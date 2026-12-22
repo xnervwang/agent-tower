@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * The plan format as plan-row.py writes it: a plan it starts carries the format number, and a plan or a closed-rows
+ * The plan format as plan-row.js writes it, with each agent's plan_agent.js in a copy of that agent's plugin (which
+ * node build/copies.js makes from shared/plugin/): a plan it starts carries the format number, and a plan or a closed-rows
  * archive of a later format than the script writes is left byte for byte as it is, with a sentence to the model and a
  * failing exit. A later format comes from a newer Agent Tower, and an older plugin copy that rewrote it would drop what
  * the newer format holds.
@@ -17,21 +18,17 @@ const { PLAN_FORMAT } = require('../../src/workplan');
 const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the row command was not run'); return; }
+module.exports = async ({ eq, tmp, root }) => {
   const DAY = 86400;
   const iso = (sec) => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, '+00:00');
   for (const agent of AGENTS) {
-    const hooks = path.join(tmp(`format-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(hooks, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
-    const row = (file, ...args) => cp.spawnSync(python, ['-B', path.join(hooks, 'plan-row.py'), file, ...args],
-      { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-    const probe = cp.spawnSync(python, ['-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import plan_path; print(plan_path.PLAN_FORMAT)', hooks],
-      { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    const plugin = tmp(`format-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), plugin, { recursive: true });
+    const hooks = path.join(plugin, 'hooks');
+    const row = (file, ...args) => cp.spawnSync(process.execPath, [path.join(hooks, 'plan-row.js'), file, ...args],
+      { encoding: 'utf8', env: { ...process.env } });
+    const probe = cp.spawnSync(process.execPath, ['-e', "process.stdout.write(String(require(require('path').join(process.argv[1], 'plan_path.js')).PLAN_FORMAT) + '\\n')", hooks],
+      { encoding: 'utf8', env: { ...process.env } });
     eq(probe.stdout.trim(), String(PLAN_FORMAT), `${agent}: the plugin's PLAN_FORMAT is the format src/workplan.js reads`);
 
     /* ── A plan the row command starts carries the format ── */

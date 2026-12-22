@@ -7,8 +7,8 @@
  * The token mode in a Codex conversation that is already open. Such a conversation goes on running the plugin's hooks
  * after Interface features tells Codex not to load the plugin, so each hook that adds text reads the plugin's
  * config.json, which Agent Tower rewrites at each change of mode (src/engines/codex/plugin.js settingsValues). From the
- * next message the supervisor note (tell-supervisor.py) and the note on a message from another conversation
- * (tell-message-from.py, which run-event.py runs) are left out in Interface features, as nothing is added in a Claude
+ * next message the supervisor note (tell-supervisor.js) and the note on a message from another conversation
+ * (tell-message-from.js, which run-event.js runs) are left out in Interface features, as nothing is added in a Claude
  * Code conversation then, and come back in every other mode. The modes are written here by the extension's own code, in
  * the order a user may choose them: All, Interface, All again, Essential, Custom.
  */
@@ -16,16 +16,14 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the Codex plugin\'s notes under the token mode were not checked'); return; }
+module.exports = async ({ eq, tmp, root }) => {
   const plugin = require(path.join(root, 'src', 'engines', 'codex', 'plugin.js'));
   const names = require(path.join(root, 'src', 'engines', 'codex', 'plugin-names'));
   const hooks = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks');
   const codexHome = tmp('tokenmode-codex-home');
   const sup = tmp('tokenmode-supervisors');
   const data = names.planDir(codexHome);
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CODEX_HOME: codexHome, AGENT_TOWER_SUPERVISORS: sup,
+  const env = { ...process.env, CODEX_HOME: codexHome, AGENT_TOWER_SUPERVISORS: sup,
     AGENT_WORK_PLAN_HOME: tmp('tokenmode-shared'), CLAUDE_CONFIG_DIR: tmp('tokenmode-claude') };
 
   /* A Codex supervisor S that the user gave one Codex conversation M to look after. */
@@ -36,7 +34,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* What a hook adds to the turn, as Codex reads its answer: "" when it prints nothing. */
   const added = (script, payload) => {
-    const r = cp.spawnSync(python, [path.join(hooks, script), data], { input: JSON.stringify(payload), env, encoding: 'utf8', timeout: 120000 });
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, script), data], { input: JSON.stringify(payload), env, encoding: 'utf8', timeout: 120000 });
     const out = String(r.stdout || '').trim();
     if (!out) return '';
     try { return String(JSON.parse(out).hookSpecificOutput.additionalContext || ''); } catch (_) { return `unreadable: ${out.slice(0, 200)}`; }
@@ -46,8 +44,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const seen = [];
   for (const mode of ['all', 'interface', 'all', 'essential', 'custom']) {
     plugin.writeSettings(codexHome, plugin.settingsValues({ mode }));
-    const lead = added('tell-supervisor.py', turn(M, 'Go on.'));
-    const list = added('tell-supervisor.py', turn(S, 'Go on.'));
+    const lead = added('tell-supervisor.js', turn(M, 'Go on.'));
+    const list = added('tell-supervisor.js', turn(S, 'Go on.'));
     seen.push([mode, /^Your lead supervisor is (still )?"Release supervisor"/.test(lead), /^You are the supervisor of 1 conversation/.test(list),
       [lead, list].filter((t) => t === '').length]);
   }
@@ -60,7 +58,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const told = [];
   for (const mode of ['all', 'interface', 'all', 'essential', 'custom']) {
     plugin.writeSettings(codexHome, plugin.settingsValues({ mode }));
-    const text = added('run-event.py', turn(M, relayed));
+    const text = added('run-event.js', turn(M, relayed));
     told.push([mode, /^You received a message from another conversation in this turn/.test(text), text === '']);
   }
   eq(told, [['all', true, false], ['interface', false, true], ['all', true, false], ['essential', true, false], ['custom', true, false]],

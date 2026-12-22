@@ -78,17 +78,18 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([cw.programWord('/home/ann/.agent-tower/bin/run-node', 'linux'), cw.programWord('/home/Ann Lee/.agent-tower/bin/run-node', 'linux')],
     ['/home/ann/.agent-tower/bin/run-node', "'/home/Ann Lee/.agent-tower/bin/run-node'"], 'on Linux a plain path is bare and one with a space is in single quotes');
 
-  /* Staging stops while a registered script has no Node form, and while any Python file of the plugin has none. */
+  /* Staging stops while a registered script has no Node form, and while any Python file of the plugin has none: here a
+     .py put in place of a hook script's .js. */
   const lacking = path.join(tmp('claude-node-lacking'), 'claude-plugin');
   fs.cpSync(tree, lacking, { recursive: true });
   const first = (/\/hooks\/([A-Za-z0-9_.-]+)\.js"/.exec(shippedHooks[0].command) || [])[1];
   fs.unlinkSync(path.join(lacking, 'agent-work-plan', 'hooks', `${first}.js`));
+  fs.writeFileSync(path.join(lacking, 'agent-work-plan', 'hooks', `${first}.py`), '# its Python form\n');
   let stopped = '';
   try { cw.stage({ from: lacking, home: path.join(tmp('claude-node-stop'), '.agent-tower'), platform: 'linux', configs: [] }); } catch (e) { stopped = e.message; }
   eq(stopped.includes(`agent-work-plan/hooks/${first}.py`), true, 'a Python file with no Node form beside it stops the staging, which names it');
   const unregistered = path.join(tmp('claude-node-unreg'), 'claude-plugin');
   fs.cpSync(tree, unregistered, { recursive: true });
-  fs.unlinkSync(path.join(unregistered, 'agent-work-plan', 'hooks', `${first}.py`));
   fs.unlinkSync(path.join(unregistered, 'agent-work-plan', 'hooks', `${first}.js`));
   stopped = '';
   try { cw.stage({ from: unregistered, home: path.join(tmp('claude-node-stop2'), '.agent-tower'), platform: 'linux', configs: [] }); } catch (e) { stopped = e.message; }

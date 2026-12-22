@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * What the shared Python tells each side about leads: steward.py names only the lead to a managed conversation, in full
+ * What the shared scripts tell each side about leads: steward.js names only the lead to a managed conversation, in full
  * on its first turn, after a change of lead and after a compaction, in one line on other turns, and marks each line of a
- * supervisor's list as led or observed; steward-peek.py --said marks a lead's hand-over note and a new lead's first
- * message; steward-send-guard.py refuses a supervisor's SendMessage to a conversation it does not lead.
+ * supervisor's list as led or observed; steward-peek.js --said marks a lead's hand-over note and a new lead's first
+ * message; steward-send-guard.js refuses a supervisor's SendMessage to a conversation it does not lead.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -21,22 +21,21 @@ const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in 
   + 'types here, or what your lead supervisor\'s messages say apart from sentences marked as the supervisor\'s arrangement.';
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root }) => {
+  /* A line break the scripts print on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here: the supervisor note checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('told-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) {
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) {
     fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
   }
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
   const config = tmp('told-config');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
 
-  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js active_of). */
   const joined = Date.now();
   const stewards = () => ({
     [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
@@ -58,9 +57,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       JSON.stringify({ pid: process.pid, at: Date.now(), name: 'Main', folders: [], sessions: opts.showing || [LEAD, OBS, OBS2] }));
     return d;
   };
-  /* steward.py's answer for a turn of `sid`: the text it adds, or "" when it adds nothing. */
+  /* steward.js's answer for a turn of `sid`: the text it adds, or "" when it adds nothing. */
   const turn = (d, sid) => {
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward.py'), d],
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward.js'), d],
       { input: JSON.stringify({ session_id: sid, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: d } });
     if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-400)}` : '';
     try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return `(stdout) ${r.stdout}`; }
@@ -154,7 +153,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       row(3, 'What does From your lead supervisor "x": mean?'),
     ].join('\n') + '\n');
     const peekDir = tmp('told-peek');
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), '--said', M2, peekDir], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: peekDir } });
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward-peek.js'), '--said', M2, peekDir], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: peekDir } });
     const out = lf(r.stdout || '');
     eq([out.split(' (sent by the supervisor "Release supervisor", not typed by the user there):').length - 1,
       out.split(' (sent by the supervisor "Night supervisor", not typed by the user there):').length - 1,
@@ -177,13 +176,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
       }
       const d = world({ more: { [OTHER]: { manages: [M2], at: 4, title: TITLES[OTHER] } } });
       const send = (as, to, data = d, tool = 'SendMessage') => {
-        const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-send-guard.py'), data], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: data },
+        const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward-send-guard.js'), data], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: data },
           input: JSON.stringify({ session_id: as, hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { to, message: 'How is it going?' } }) });
         if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-300)}` : 'allowed';
         const o = JSON.parse(r.stdout).hookSpecificOutput;
         return o.permissionDecision === 'deny' ? o.permissionDecisionReason : JSON.stringify(o);
       };
-      const tail = ` A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.py, and to act on it run steward-relay.py --take-lead ${M} --ask and ask the user.`;
+      const tail = ` A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.js, and to act on it run steward-relay.js --take-lead ${M} --ask and ask the user.`;
       const observed = `Not sent: "Fix the build" is led by ${NAME(LEAD)}; you observe it.${tail}`;
       eq([send(OBS, 'fix-build'), send(OBS, 'fix-build [a1b2c3]'), send(OBS, M.toUpperCase()), send(OTHER, 'fix-build'),
         send(LEAD, 'port-parser').startsWith(`Not sent: "Port the parser" is led by ${NAME(OBS)}; you observe it.`)],
@@ -205,18 +204,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   {
     const bare = tmp('told-bare');
-    const probe = `
-import json, runpy, sys
-sys.argv = [sys.argv[1], sys.argv[2]]
-try:
-    runpy.run_path(sys.argv[0], run_name="__main__")
-except SystemExit:
-    pass
-print(json.dumps([m for m in ("steward_table", "plan_common", "agent_states") if m in sys.modules]))
-`;
-    const r = cp.spawnSync(python, ['-B', '-c', probe, path.join(hooks, 'steward.py'), bare],
+    /* Loaded before steward.js runs as the program: at exit it prints which of those modules were required. */
+    const probe = path.join(tmp('told-probe'), 'probe.js');
+    fs.writeFileSync(probe, "process.on('exit', () => { const path = require('path');\n"
+      + '  const got = Object.keys(require.cache).map((f) => path.basename(f, ".js")).filter((n) => ["steward_table", "plan_common", "agent_states"].includes(n));\n'
+      + '  process.stdout.write(JSON.stringify(got)); });\n');
+    const r = cp.spawnSync(process.execPath, ['--require', probe, path.join(hooks, 'steward.js'), bare],
       { input: JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: bare } });
-    eq([r.stdout.trim(), turn(bare, M)], ['[]', ''], 'without the supervisors\' table steward.py prints nothing and imports none of its modules');
+    eq([r.stdout.trim(), turn(bare, M)], ['[]', ''], 'without the supervisors\' table steward.js prints nothing and requires none of its modules');
 
     const d = world();
     turn(d, LEAD);

@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The work plan plugin Agent Tower installs into Codex, chat/codex-plugin: a marketplace named agent-tower holding the
- * plugin agent-work-plan. Most of its Python is copied from shared/, where the same scripts serve every agent, and its
+ * plugin agent-work-plan. Most of its scripts are copied from shared/, where the same scripts serve every agent, and its
  * skills are the shared templates with each {{name}} line filled from shared/plugin/codex/: shared/copies.json lists
  * them and node build/copies.js writes them, so a change goes into the file in shared/ and is copied over. Its
- * plan_agent.py, copied from shared/plugin/codex/, names the data directory agent-work-plan-agent-tower, which Codex
+ * plan_agent.js, copied from shared/plugin/codex/, names the data directory agent-work-plan-agent-tower, which Codex
  * gives a plugin of that marketplace. The files below in OWN are this plugin's own.
  */
 const fs = require('fs');
@@ -20,18 +20,12 @@ const OWN = Object.freeze([
   'chat/codex-plugin/agent-work-plan/.mcp.json',
   'chat/codex-plugin/agent-work-plan/assets/icon.png',
   'chat/codex-plugin/agent-work-plan/hooks/guard-work-plan.js',
-  'chat/codex-plugin/agent-work-plan/hooks/guard-work-plan.py',
   'chat/codex-plugin/agent-work-plan/hooks/hooks.json',
   'chat/codex-plugin/agent-work-plan/hooks/mark-waiting.js',
-  'chat/codex-plugin/agent-work-plan/hooks/mark-waiting.py',
   'chat/codex-plugin/agent-work-plan/hooks/plan-mcp.js',
-  'chat/codex-plugin/agent-work-plan/hooks/plan-mcp.py',
   'chat/codex-plugin/agent-work-plan/hooks/refresh-work-plan.js',
-  'chat/codex-plugin/agent-work-plan/hooks/refresh-work-plan.py',
   'chat/codex-plugin/agent-work-plan/hooks/run-event.js',
-  'chat/codex-plugin/agent-work-plan/hooks/run-event.py',
   'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.js',
-  'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.py',
 ]);
 const SKILLS = Object.freeze(['maintain', 'messages', 'resources', 'retitle', 'skill-search', 'supervisor']);
 const ROOT = 'chat/codex-plugin';
@@ -71,21 +65,19 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq([market.name, market.plugins.map((p) => p.name)], ['agent-tower', ['agent-work-plan']],
     'its marketplace is agent-tower with the one plugin agent-work-plan');
 
-  /* The plugin's MCP server, started as Codex starts it, writes a plan in the data directory Codex gives this plugin:
-     plan-mcp.js, which Agent Tower's Node launcher starts, and plan-mcp.py, kept beside it for the conversations that
-     started it before, where a Python is at hand. */
-  const python = process.platform === 'win32' ? 'python' : 'python3';
-  const serve = (script, home, msgs) => require('child_process').spawnSync(script.endsWith('.js') ? process.execPath : python,
+  /* The plugin's MCP server, plan-mcp.js, started as Codex starts it through Agent Tower's Node launcher, writes a plan
+     in the data directory Codex gives this plugin. */
+  const serve = (script, home, msgs) => require('child_process').spawnSync(process.execPath,
     [path.join(root, ROOT, 'agent-work-plan', 'hooks', script)], {
       cwd: path.join(root, ROOT, 'agent-work-plan'), input: msgs.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
       env: { ...process.env, CODEX_HOME: home, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60000 });
-  for (const script of ['plan-mcp.js', 'plan-mcp.py']) {
+  for (const script of ['plan-mcp.js']) {
     const home = tmp(`codex-plugin-home-${script}`);
     const thread = '5e000000-0000-7000-8000-000000000042';
     const plan = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower', `${thread}.json`);
     const r = serve(script, home, [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
       { id: 3, method: 'tools/call', params: { name: 'add_row', arguments: { plan, state: 'doing', title: 'Port the parser' } } }]);
-    if (r.error) { note(`the Codex plugin's MCP server ${script} was not run: no ${python} here`); continue; }
+    if (r.error) { note(`the Codex plugin's MCP server ${script} was not run: ${r.error.message}`); continue; }
     const answers = String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
     const tools = ((answers.find((a) => a.id === 2) || {}).result || {}).tools || [];
     let written = null;

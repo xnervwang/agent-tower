@@ -11,10 +11,8 @@
  *
  * A .vsix is a zip. Every entry of the package is copied into the new one as it is, but for:
  *   extension/build-id.json                                  a record of the same commit, made now
- *   extension/chat/<agent>-plugin/agent-work-plan/hooks/plan_common.py   (claude, codex, opencode, antigravity)
+ *   extension/chat/<agent>-plugin/agent-work-plan/hooks/plan_common.js   (claude, codex, opencode, antigravity)
  *   extension/src/agent-host/main.js                         each with a comment line added at its end
- * and, where the package has it, each agent's plan_common.js beside plan_common.py (NODE_FILE), with one too: a copy
- * of the plugin that runs the scripts on Node holds only that one (OpenCode's, chat/src/workplan installScripts()).
  *
  *   make(vsix, out, { mark, at })   writes the package to `out`; resolves to { id, was, changed }: the new build id, the
  *                                   package's own and the entries changed. Throws when the package lacks one of them.
@@ -26,8 +24,7 @@ const zlib = require('zlib');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
-const PLUGIN_FILE = (agent) => `extension/chat/${agent}-plugin/agent-work-plan/hooks/plan_common.py`;
-const NODE_FILE = (agent) => `extension/chat/${agent}-plugin/agent-work-plan/hooks/plan_common.js`;
+const PLUGIN_FILE = (agent) => `extension/chat/${agent}-plugin/agent-work-plan/hooks/plan_common.js`;
 const HOST_FILE = 'extension/src/agent-host/main.js';
 const BUILD_ID = 'extension/build-id.json';
 
@@ -113,13 +110,11 @@ function make(vsix, out, { mark = 'a second package of this version', at = Date.
   const record = buildId.make({ commit: String(was.commit || ''), dirty: was.dirty === true, at: ms });
   byName.get(BUILD_ID).data = Buffer.from(`${JSON.stringify(record, null, 2)}\n`);
   const line = String(mark).replace(/[\r\n]+/g, ' ');
-  for (const n of AGENTS.map(PLUGIN_FILE)) byName.get(n).data = Buffer.concat([byName.get(n).data, Buffer.from(`\n# ${line}\n`)]);
-  const nodes = AGENTS.map(NODE_FILE).filter((n) => byName.has(n));
-  for (const n of nodes) byName.get(n).data = Buffer.concat([byName.get(n).data, Buffer.from(`\n// ${line}\n`)]);
+  for (const n of AGENTS.map(PLUGIN_FILE)) byName.get(n).data = Buffer.concat([byName.get(n).data, Buffer.from(`\n// ${line}\n`)]);
   byName.get(HOST_FILE).data = Buffer.concat([byName.get(HOST_FILE).data, Buffer.from(`\n/* ${line.replace(/\*\//g, '* /')} */\n`)]);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   write(out, entries);
-  return { id: record.id, was: String(was.id || ''), changed: [...wanted, ...nodes] };
+  return { id: record.id, was: String(was.id || ''), changed: wanted };
 }
 
-module.exports = { make, read, write, AGENTS, PLUGIN_FILE, NODE_FILE, HOST_FILE, BUILD_ID };
+module.exports = { make, read, write, AGENTS, PLUGIN_FILE, HOST_FILE, BUILD_ID };

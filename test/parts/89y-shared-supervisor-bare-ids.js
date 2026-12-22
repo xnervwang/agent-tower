@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation of another agent named to steward-relay.py by its bare id (shared/plugin/claude/steward-relay.py,
+ * A conversation of another agent named to steward-relay.js by its bare id (shared/plugin/claude/steward-relay.js,
  * steward_table.key_for): an OpenCode session id, which starts with ses_, is read as an OpenCode conversation's key;
  * an id shaped like a Claude Code session id that the supervisor's list holds only as a Codex conversation is read as
  * that one's key, since Codex's thread ids have the same shape. One the list holds both ways is refused before anything
@@ -22,17 +22,16 @@ const CXID = '019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d', CX = `codex:${CXID}`;
 const OCID = 'ses_d84ed0000ffeFakeSession007', OC = `opencode:${OCID}`;
 const NOT_MANAGED = 'that conversation is not one this supervisor manages';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+module.exports = async ({ eq, tmp, root }) => {
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here, so a supervisor\'s requests for conversations named by bare ids were not checked'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('bare-ids-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
-  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+  for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
   /* OpenCode's conversations go by the id "opencode" here. */
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: tmp('bare-ids-config'), AGENT_TOWER_OPENCODE_ID: 'opencode' };
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('bare-ids-config'), AGENT_TOWER_OPENCODE_ID: 'opencode' };
   const data = tmp('bare-ids-data');
   env.AGENT_TOWER_SUPERVISORS = data;
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
@@ -48,18 +47,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const dir = path.join(data, 'relay');
   fs.mkdirSync(dir, { recursive: true });
 
-  /* Runs steward-relay.py as supervisor `as`; with `answer`, a window takes each request and answers with what it
+  /* Runs steward-relay.js as supervisor `as`; with `answer`, a window takes each request and answers with what it
      returns. Without it, no window takes any request, and the script waits one second. */
   const relay = async (as, args, { input = '', answer } = {}) => {
     const f = path.join(tmp('bare-ids-input'), 'input.txt');
     fs.writeFileSync(f, input);
     const fd = fs.openSync(f, 'r');
-    const quick = ['import importlib.util, sys',
-      'spec = importlib.util.spec_from_file_location("relay", sys.argv[1])',
-      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = 1',
-      'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n');
-    const kid = cp.spawn(python, answer ? ['-B', path.join(hooks, 'steward-relay.py'), ...args, data] : ['-B', '-c', quick, path.join(hooks, 'steward-relay.py'), ...args, data],
+    const quick = ["const path = require('path');",
+      "const m = require(process.argv[1]), { run_cli } = require(path.join(path.dirname(process.argv[1]), 'pycompat.js'));",
+      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = 1;',
+      'run_cli(m.main, { argv: process.argv.slice(2) });'].join('\n');
+    const script = path.join(hooks, 'steward-relay.js');
+    const kid = cp.spawn(process.execPath, answer ? [script, ...args, data] : ['-e', quick, script, ...args, data],
       { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
     fs.closeSync(fd);
     let out = '', err = '';

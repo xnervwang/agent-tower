@@ -6,14 +6,14 @@
 /*
  * The stand-in app-server's answer for the window step of a conversation that renames itself from a shell
  * (test/vscode/chat/lib/retitle-shells.js), loaded through FAKE_CODEX_EXTRA:
- *   "retitle-line powershell <title>"   the conversation runs the work plan plugin's retitle.py as Codex runs a command
- *                                       on Windows: Windows PowerShell with -Command and the script, the title in a
- *                                       here-string piped into retitle.py
+ *   "retitle-line powershell <title>"   the conversation runs the work plan plugin's retitle.js with Node as Codex runs a
+ *                                       command on Windows: Windows PowerShell with -Command and the script, the title
+ *                                       in a here-string piped into retitle.js
  *   "retitle-line bash <title>"         as Codex runs one on Linux and macOS: /bin/bash -lc and the script, the title in
  *                                       a here-document
  * The command's item holds those words joined into the line Codex's app-server reports (command-line.js). The window
  * that has the conversation open reads the script out of the line as that shell reads it, on any system, takes the
- * request and renames the conversation. retitle.py runs as in tempmark.js, and the turn ends with what it printed.
+ * request and renames the conversation. retitle.js runs as in tempmark.js, and the turn ends with what it printed.
  */
 const { retitle, SCRIPT, dataDir } = require('./tempmark');
 const { shlexJoin } = require('./command-line');
@@ -22,8 +22,8 @@ const { shlexJoin } = require('./command-line');
 const POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
 const quote = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
 const WORDS = {
-  powershell: (title) => [POWERSHELL, '-Command', `$OutputEncoding = [Text.UTF8Encoding]::new($false)\n@'\n${title}\n'@ | python3 "${SCRIPT}" "${dataDir()}"`],
-  bash: (title) => ['/bin/bash', '-lc', `python3 ${quote(SCRIPT)} ${quote(dataDir())} <<'EOF'\n${title}\nEOF`],
+  powershell: (title) => [POWERSHELL, '-Command', `$OutputEncoding = [Text.UTF8Encoding]::new($false)\n@'\n${title}\n'@ | node "${SCRIPT}" "${dataDir()}"`],
+  bash: (title) => ['/bin/bash', '-lc', `node ${quote(SCRIPT)} ${quote(dataDir())} <<'EOF'\n${title}\nEOF`],
 };
 const line = (shell, title) => shlexJoin(WORDS[shell](title));
 
@@ -42,7 +42,7 @@ function handle(method, params, fake) {
   setImmediate(async () => {
     n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     n('item/started', { item, startedAtMs: Date.now() });
-    /* Gives the window time to see the command before retitle.py writes the request. */
+    /* Gives the window time to see the command before retitle.js writes the request. */
     await new Promise((r) => setTimeout(r, 300));
     const at = Date.now();
     const r = await retitle(title, threadId);

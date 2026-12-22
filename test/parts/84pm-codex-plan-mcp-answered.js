@@ -8,8 +8,7 @@
  * (list_conversations, message_conversation, set_title, the supervise_* requests and the schedule_* tools), answered by
  * a stand-in that writes the result file beside each request as it appears: test/py-js/compare.js runs a script with
  * its input and nothing beside it, so its cases reach these tools only as far as a refusal. The server runs as Codex
- * starts it, plan-mcp.js, and, where a Python is at hand, as plan-mcp.py, whose answers must be the same. The Python
- * form answers these calls on threads of their own, so the two are compared by request id, not in the order written.
+ * starts it, plan-mcp.js.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -66,9 +65,8 @@ function answerer(root) {
 
 const call = (id, name, args) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, tmp, root }) => {
   const hooks = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   const run = (script) => new Promise((resolve) => {
     const base = fs.realpathSync(tmp(`plan-mcp-answered-${script}`));
     const data = path.join(base, ...DATA);
@@ -97,12 +95,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
       call(12, 'schedule_delete', { thread: T, id: 'a1b2c3d4e5f6' }),
     ];
     const stand = answerer(base);
-    const program = script.endsWith('.js') ? process.execPath : python;
-    const child = cp.spawn(program, [path.join(hooks, script)], { cwd: base, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env,
+    const child = cp.spawn(process.execPath, [path.join(hooks, script)], { cwd: base, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env,
       HOME: path.join(base, 'home'), CODEX_HOME: path.join(base, 'codexhome'), CODEX_THREAD_ID: '', CLAUDE_CONFIG_DIR: path.join(base, 'config'),
       AGENT_WORK_PLAN_HOME: path.join(base, 'shared'), AGENT_TOWER_SUPERVISORS: path.join(base, 'sup'), AGENT_TOWER_HOST_HOME: path.join(base, 'host'),
       AGENT_TOWER_CHAT_HOME: path.join(base, 'chat'), CLAUDE_PLUGIN_DATA: '', PLUGIN_DATA: '', CLAUDE_CODE_SESSION_ID: '',
-      PYTHONDONTWRITEBYTECODE: '1', ELECTRON_RUN_AS_NODE: '1' } });
+      ELECTRON_RUN_AS_NODE: '1' } });
     let out = '';
     let err = '';
     child.stdout.on('data', (b) => { out += b; });
@@ -133,7 +130,4 @@ module.exports = async ({ eq, note, tmp, root }) => {
     said(6, 'Ask the user this, word for word'), said(7, 'Handed over: '), said(8, 'Not done') || said(8, 'Already'),
     said(9, 'Submitted: the task "Queue check" (id a1b2c3d4e5f6).'), said(10, 'No scheduled task'), said(11, 'Submitted: the change'), said(12, 'Stopped: ')],
   [true, true, 'Renamed to "Port the parser".', true, true, true, true, false, true, true, true, true], 'and says each outcome in the words the model is given');
-  if (!python) { note('no Python 3.7 or later here: plan-mcp.py\'s answers were not compared'); return; }
-  const py = await run('plan-mcp.py');
-  eq([py.code, py.answers], [0, js.answers], 'plan-mcp.py gives the same answers to the same requests and window answers');
 };

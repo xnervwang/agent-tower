@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The supervisor's requests in the shared Python (shared/plugin/hooks/supervising.py): request_relay, request_manage,
+ * The supervisor's requests in the shared scripts (shared/plugin/hooks/supervising.js): request_relay, request_manage,
  * request_take_lead and request_hand_over against a stand-in window: answered, never taken, taken and left unanswered,
  * refused before a request is written, and not written at all; the request's caller, via and call; describe() for a
- * tool; steward-relay.py writing through them the request it always wrote, plus those three fields; and the injection's
+ * tool; steward-relay.js writing through them the request it always wrote, plus those three fields; and the injection's
  * check for a supervisor in another agent's plugin.
  */
 const cp = require('child_process');
@@ -22,25 +22,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 /* `o` with its keys in order, for comparing requests whatever order their fields were written in. */
 const sorted = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
 
-module.exports = async ({ eq, note, tmp, root, claudeData }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the supervisor request checks were not run'); return; }
+module.exports = async ({ eq, tmp, root, claudeData }) => {
   const shared = path.join(root, 'shared', 'plugin');
   const hooksOf = {};
   for (const agent of ['claude', 'codex', 'opencode']) {
     const dir = path.join(tmp(`requests-${agent}`), 'hooks');
     fs.mkdirSync(dir, { recursive: true });
     for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
-    /* Every agent's plugin has the table reader its supervisor tools need; only Claude Code's has its own plan_agent.py among them. */
-    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
+    /* Every agent's plugin has the table reader its supervisor tools need; only Claude Code's has its own plan_agent.js among them. */
+    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
+    fs.copyFileSync(path.join(shared, agent, 'plan_agent.js'), path.join(dir, 'plan_agent.js'));
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(dir, 'text-width.js'));
     hooksOf[agent] = dir;
   }
   const config = tmp('requests-config');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
-  /* `table` is the folder of the supervisors' table the scripts are told of (AGENT_TOWER_SUPERVISORS). */
-  const py = (agent, body, args = [], table = '') => {
-    const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[agent])})\n${body}`, ...args],
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+  /* `body` run by Node with `args` after it (process.argv[1] on), need(name) giving the script `name` of `agent`'s
+     hooks folder; it prints its answer as JSON. `table` is the folder of the supervisors' table the scripts are told of
+     (AGENT_TOWER_SUPERVISORS). */
+  const js = (agent, body, args = [], table = '') => {
+    const r = cp.spawnSync(process.execPath, ['-e', `const need = (n) => require(require('path').join(${JSON.stringify(hooksOf[agent])}, n + '.js'));\n${body}`, ...args],
       { encoding: 'utf8', env: table ? { ...env, AGENT_TOWER_SUPERVISORS: table } : env, timeout: 120000 });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-900) }; }
   };
@@ -64,116 +65,126 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   {
     const data = tmp('requests-data');
     fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table()));
-    const got = py('codex', `
-import os, re, threading, time
-import supervising as S, plan_common as C
-data, plan, tables = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
-relay = os.path.join(data, "relay")
-REQ = re.compile(r"^([0-9a-f-]{36})\\.v4\\.json$")
+    /* The stand-in window, run in a thread of its own while the call waits: it takes the first request it finds and
+       answers it with `answer`, gives it no answer (null), or with `hand_back` puts it back after 0.3 s; the requests it
+       took go to `seenFile`. */
+    const windowFile = path.join(tmp('requests-window'), 'window.js');
+    fs.writeFileSync(windowFile, [
+      "const fs = require('fs'), path = require('path');",
+      "const { workerData: w } = require('worker_threads');",
+      'const C = require(w.common);',
+      'const nap = (s) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, s * 1000);',
+      'const REQ = /^([0-9a-f-]{36})\\.v4\\.json$/;',
+      'const seen = [];',
+      'const end = Date.now() + 20000;',
+      'outer: while (Date.now() < end) {',
+      '  let names = [];',
+      '  try { names = fs.readdirSync(w.relay); } catch (_) { names = []; }',
+      '  for (const n of names) {',
+      '    const m = REQ.exec(n);',
+      '    if (!m) continue;',
+      "    const taken = path.join(w.relay, m[1] + '.taken-123');",
+      '    fs.renameSync(path.join(w.relay, n), taken);',
+      "    seen.push(JSON.parse(fs.readFileSync(taken, 'utf8')));",
+      '    if (w.hand_back) { nap(0.3); fs.renameSync(taken, path.join(w.relay, n)); }',
+      "    else if (w.answer !== null) { C.write_atomic(path.join(w.relay, m[1] + '.result.json'), JSON.stringify(w.answer)); fs.unlinkSync(taken); }",
+      '    break outer;',
+      '  }',
+      '  nap(0.02);',
+      '}',
+      'fs.writeFileSync(w.seenFile, JSON.stringify(seen));',
+    ].join('\n') + '\n');
+    const got = js('codex', `
+(async () => {
+const fs = require('fs'), path = require('path');
+const { Worker } = require('worker_threads');
+const S = need('supervising');
+const [data, plan, tablesText, windowFile, common] = process.argv.slice(1);
+const tables = JSON.parse(tablesText);
+const relay = path.join(data, "relay");
+const use = (name) => fs.writeFileSync(path.join(data, "stewards.json"), JSON.stringify(tables[name]));
+const nul = (v) => (v === undefined ? null : v);
+let count = 0;
 
-def use(name):
-    with open(os.path.join(data, "stewards.json"), "w") as fh:
-        json.dump(tables[name], fh)
+/* The result, the requests the window saw, the files left and the time it took. */
+const ask = async (answer, fn, args, kw = {}) => {
+  const o = Object.assign({}, kw);
+  const handBack = o.hand_back === true;
+  delete o.hand_back;
+  const seenFile = path.join(path.dirname(windowFile), "seen-" + (++count) + ".json");
+  const worker = answer === false ? null
+    : new Worker(windowFile, { workerData: { relay, answer, hand_back: handBack, seenFile, common } });
+  const started = Date.now();
+  const result = fn(...args, Object.assign({ data }, o));
+  const took = (Date.now() - started) / 1000;
+  if (worker) await new Promise((r) => worker.on("exit", r));
+  const seen = worker ? JSON.parse(fs.readFileSync(seenFile, "utf8")) : [];
+  let left = [];
+  try { left = fs.readdirSync(relay).sort(); } catch (_) { left = []; }
+  for (const n of left) fs.unlinkSync(path.join(relay, n));
+  return [result, seen, left, took];
+};
 
-def window(answer, seen, hand_back):
-    end = time.time() + 20
-    while time.time() < end:
-        for n in (os.listdir(relay) if os.path.isdir(relay) else []):
-            m = REQ.match(n)
-            if not m:
-                continue
-            taken = os.path.join(relay, m.group(1) + ".taken-123")
-            os.rename(os.path.join(relay, n), taken)
-            with open(taken, encoding="utf-8") as fh:
-                seen.append(json.load(fh))
-            if hand_back:
-                time.sleep(0.3)
-                os.rename(taken, os.path.join(relay, n))
-            elif answer is not None:
-                C.write_atomic(os.path.join(relay, m.group(1) + ".result.json"), json.dumps(answer))
-                os.remove(taken)
-            return
-        time.sleep(0.02)
+const KIND = new Map([[S.request_relay, "relay"], [S.request_manage, "manage"], [S.request_take_lead, "take-lead"], [S.request_hand_over, "hand-over"]]);
+const res = {};
+const kase = async (name, answer, fn, args, kw) => {
+  const [r, seen, left, took] = await ask(answer, fn, args, kw);
+  res[name] = { outcome: nul(r.outcome), reason: nul(r.reason), extra: nul(r.extra), check: nul(r.local.check),
+    request: seen.length ? seen[0] : null, left, said: S.describe(r, KIND.get(fn)), ok: S.succeeded(r, KIND.get(fn)), quick: took < 3 };
+};
 
-def ask(answer, fn, *args, **kw):
-    """The result, the requests the window saw, the files left, the time it took and describe()'s words."""
-    seen, hand_back = [], kw.pop("hand_back", False)
-    t = threading.Thread(target=window, args=(answer, seen, hand_back))
-    if answer is not False:
-        t.start()
-    started = time.time()
-    got = fn(*args, data=kw.pop("data", data), **kw)
-    took = time.time() - started
-    if answer is not False:
-        t.join()
-    left = sorted(os.listdir(relay)) if os.path.isdir(relay) else []
-    for n in left:
-        os.remove(os.path.join(relay, n))
-    return got, seen, left, took
+use("base");
+await kase("send", { outcome: "submitted", reason: "", extra: 1 }, S.request_relay, ["${CX}", " ${CXM}", "  Run the tests.\\n"]);
+await kase("untaken", false, S.request_relay, ["${CX}", "${CXM}", "Run the tests."], { wait: 1 });
+await kase("unclear", null, S.request_relay, ["${CX}", "${CXM}", "Run the tests."], { wait: 5, claimed_wait: 1 });
+await kase("handedBack", true, S.request_relay, ["${CX}", "${CXM}", "Run the tests."], { wait: 5, claimed_wait: 1, hand_back: true });
+await kase("claudeUntaken", false, S.request_relay, ["${LEAD}", "${M}", "Go on."], { via: "command", wait: 0.5 });
+await kase("claudeUntakenTool", false, S.request_relay, ["${LEAD}", "${M}", "Go on."], { wait: 0.5 });
+await kase("observer", false, S.request_relay, ["${CX}", "${M}", "Go on."]);
+await kase("noCaller", false, S.request_relay, ["not a key", "${CXM}", "Go on."]);
+await kase("noAction", false, S.request_relay, ["${CX}", "${CXM}", "Go on."], { action: "close" });
+await kase("noKey", false, S.request_relay, ["${CX}", "Port the parser", "Go on."]);
+await kase("source", false, S.request_relay, ["${CX}", "gemini:abc", "Go on."]);
+await kase("empty", false, S.request_relay, ["${CX}", "${CXM}", "  \\n"]);
+await kase("dated", false, S.request_relay, ["${CX}", "${CXM}", "Release 2026-11-30"], { action: "rename" });
+fs.writeFileSync(plan.slice(0, -5) + ".title.json", JSON.stringify({ format: 1, title: "Port the parser", by: "user", at: Date.now() - 3600000, steward: "" }));
+await kase("usersTitle", false, S.request_relay, ["${CX}", "${CXM}", "Parser port"], { action: "rename" });
+await kase("asked", { outcome: "submitted", reason: "" }, S.request_relay, ["${CX}", "${CXM}", "Parser port"], { action: "rename", asked: true });
+fs.unlinkSync(plan.slice(0, -5) + ".title.json");
+const titling = path.join(data, "codex__019a-Thread1.titling.json");
+res.askedNotRecorded = fs.existsSync(titling);
+await kase("renamed", { outcome: "submitted", reason: "", ticked: true }, S.request_relay, ["${CX}", "${CXM}", "Parser work"], { action: "rename" });
+res.recorded = JSON.parse(fs.readFileSync(titling, "utf8")).last.key;
+await kase("renamedAgain", { outcome: "submitted", reason: "" }, S.request_relay, ["${CX}", "${CXM}", "Parser port"], { action: "rename" });
+process.env.AGENT_TOWER_SUPERVISORS = path.join(data, "stewards.json");
+await kase("failed", false, S.request_relay, ["${CX}", "${CXM}", "Go on."]);
+process.env.AGENT_TOWER_SUPERVISORS = data;
 
-def kind_of(fn):
-    return {S.request_relay: "relay", S.request_manage: "manage", S.request_take_lead: "take-lead", S.request_hand_over: "hand-over"}[fn]
+await kase("take", { outcome: "submitted", reason: "Ticked." }, S.request_manage, ["${CX}", "take"], { key: " Docs pass " });
+await kase("all", { outcome: "submitted", reason: "Turned on" }, S.request_manage, ["${CX}", "all"], { value: "on" });
+await kase("manageUntaken", false, S.request_manage, ["${OC}", "new"], { value: "off", wait: 1 });
+await kase("noOp", false, S.request_manage, ["${CX}", "close"], { key: "x" });
+await kase("noName", false, S.request_manage, ["${CX}", "drop"], { key: "  " });
+await kase("noValue", false, S.request_manage, ["${CX}", "all"], { value: "maybe" });
 
-out = {}
-def case(name, answer, fn, *args, **kw):
-    got, seen, left, took = ask(answer, fn, *args, **kw)
-    out[name] = {"outcome": got.get("outcome"), "reason": got.get("reason"), "extra": got.get("extra"), "check": got["local"].get("check"),
-                 "request": seen[0] if seen else None, "left": left, "said": S.describe(got, kind_of(fn)), "ok": S.succeeded(got, kind_of(fn)),
-                 "quick": took < 3}
-
-use("base")
-case("send", {"outcome": "submitted", "reason": "", "extra": 1}, S.request_relay, "${CX}", " ${CXM}", "  Run the tests.\\n")
-case("untaken", False, S.request_relay, "${CX}", "${CXM}", "Run the tests.", wait=1)
-case("unclear", None, S.request_relay, "${CX}", "${CXM}", "Run the tests.", wait=5, claimed_wait=1)
-case("handedBack", True, S.request_relay, "${CX}", "${CXM}", "Run the tests.", wait=5, claimed_wait=1, hand_back=True)
-case("claudeUntaken", False, S.request_relay, "${LEAD}", "${M}", "Go on.", via="command", wait=0.5)
-case("claudeUntakenTool", False, S.request_relay, "${LEAD}", "${M}", "Go on.", wait=0.5)
-case("observer", False, S.request_relay, "${CX}", "${M}", "Go on.")
-case("noCaller", False, S.request_relay, "not a key", "${CXM}", "Go on.")
-case("noAction", False, S.request_relay, "${CX}", "${CXM}", "Go on.", action="close")
-case("noKey", False, S.request_relay, "${CX}", "Port the parser", "Go on.")
-case("source", False, S.request_relay, "${CX}", "gemini:abc", "Go on.")
-case("empty", False, S.request_relay, "${CX}", "${CXM}", "  \\n")
-case("dated", False, S.request_relay, "${CX}", "${CXM}", "Release 2026-11-30", action="rename")
-with open(plan[:-5] + ".title.json", "w") as fh:
-    json.dump({"format": 1, "title": "Port the parser", "by": "user", "at": int(time.time() * 1000) - 3600000, "steward": ""}, fh)
-case("usersTitle", False, S.request_relay, "${CX}", "${CXM}", "Parser port", action="rename")
-case("asked", {"outcome": "submitted", "reason": ""}, S.request_relay, "${CX}", "${CXM}", "Parser port", action="rename", asked=True)
-os.remove(plan[:-5] + ".title.json")
-titling = os.path.join(data, "codex__019a-Thread1.titling.json")
-out["askedNotRecorded"] = os.path.exists(titling)
-case("renamed", {"outcome": "submitted", "reason": "", "ticked": True}, S.request_relay, "${CX}", "${CXM}", "Parser work", action="rename")
-with open(titling) as fh:
-    out["recorded"] = json.load(fh)["last"]["key"]
-case("renamedAgain", {"outcome": "submitted", "reason": ""}, S.request_relay, "${CX}", "${CXM}", "Parser port", action="rename")
-os.environ["AGENT_TOWER_SUPERVISORS"] = os.path.join(data, "stewards.json")
-case("failed", False, S.request_relay, "${CX}", "${CXM}", "Go on.")
-os.environ["AGENT_TOWER_SUPERVISORS"] = data
-
-case("take", {"outcome": "submitted", "reason": "Ticked."}, S.request_manage, "${CX}", "take", key=" Docs pass ")
-case("all", {"outcome": "submitted", "reason": "Turned on"}, S.request_manage, "${CX}", "all", value="on")
-case("manageUntaken", False, S.request_manage, "${OC}", "new", value="off", wait=1)
-case("noOp", False, S.request_manage, "${CX}", "close", key="x")
-case("noName", False, S.request_manage, "${CX}", "drop", key="  ")
-case("noValue", False, S.request_manage, "${CX}", "all", value="maybe")
-
-case("ask", {"outcome": "ask", "question": "Should I take over?"}, S.request_take_lead, "${CX}", "${M}", ask=True)
-case("noTicket", False, S.request_take_lead, "${CX}", "${M}")
-case("already", False, S.request_take_lead, "${CX}", "${CXM}")
-use("ticket")
-case("pending", {"outcome": "pending", "lead": "${LEAD}"}, S.request_take_lead, "${CX}", "${M}")
-case("leadNow", {"outcome": "lead"}, S.request_take_lead, "${CX}", "${M}")
-use("handing")
-case("handedOver", {"outcome": "submitted", "lead": "${OC}"}, S.request_hand_over, "${CX}", "${CXM}", " Over to OpenCode.\\n")
-case("kept", {"outcome": "kept"}, S.request_hand_over, "${CX}", "${CXM}", "Over to OpenCode.")
-case("notTheLead", False, S.request_hand_over, "${OC}", "${CXM}", "I take it.")
-case("noNote", False, S.request_hand_over, "${CX}", "${CXM}", "")
-case("handUnclear", None, S.request_hand_over, "${CX}", "${CXM}", "Over to OpenCode.", claimed_wait=1)
-print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
+await kase("ask", { outcome: "ask", question: "Should I take over?" }, S.request_take_lead, ["${CX}", "${M}"], { ask: true });
+await kase("noTicket", false, S.request_take_lead, ["${CX}", "${M}"]);
+await kase("already", false, S.request_take_lead, ["${CX}", "${CXM}"]);
+use("ticket");
+await kase("pending", { outcome: "pending", lead: "${LEAD}" }, S.request_take_lead, ["${CX}", "${M}"]);
+await kase("leadNow", { outcome: "lead" }, S.request_take_lead, ["${CX}", "${M}"]);
+use("handing");
+await kase("handedOver", { outcome: "submitted", lead: "${OC}" }, S.request_hand_over, ["${CX}", "${CXM}", " Over to OpenCode.\\n"]);
+await kase("kept", { outcome: "kept" }, S.request_hand_over, ["${CX}", "${CXM}", "Over to OpenCode."]);
+await kase("notTheLead", false, S.request_hand_over, ["${OC}", "${CXM}", "I take it."]);
+await kase("noNote", false, S.request_hand_over, ["${CX}", "${CXM}", ""]);
+await kase("handUnclear", null, S.request_hand_over, ["${CX}", "${CXM}", "Over to OpenCode."], { claimed_wait: 1 });
+process.stdout.write(JSON.stringify(res));
+})();`, [data, cxPlan, JSON.stringify({
       base: table(),
       ticket: table({ tickets: { [`${CX} ${M}`]: { at: Date.now() - 60000, term: 3 } } }),
       handing: table({ leads: { [CXM]: { lead: CX, term: 2, at: 1, why: 'first', pending: { to: OC, at: Date.now(), by: 'consent' } } } }),
-    })], data);
+    }), windowFile, path.join(hooksOf.codex, 'plan_common.js')], data);
     if (got.err) { eq(got.err, '', 'the request cases ran'); return; }
     const req = (r) => r && Object.assign({}, r, { id: UUID.test(r.id), at: typeof r.at === 'number' });
     const g = got;
@@ -204,7 +215,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
         + 'other than send and rename, a source no supervisor reaches, an empty text and a title the rules refuse');
     eq([g.observer.reason, g.observer.said, g.source.said, g.empty.said, /^Not done: the title has "2026-11-30", a date, which goes stale/.test(g.dated.said)],
       [observed, `Not sent: ${observed}`, 'Not done: a supervisor cannot send to conversations of gemini.', 'Not done: the message is empty.', true],
-      'the reasons are steward-relay.py\'s, with the supervise tool named where the script names a command');
+      'the reasons are steward-relay.js\'s, with the supervise tool named where the script names a command');
     eq([g.usersTitle.check, g.usersTitle.said.endsWith('; suggest the new title in your reply instead. Once the user agrees, rename it with supervise_relay, action rename and asked true.'),
       /the user named this conversation/.test(g.usersTitle.said)], ['title', true, true],
     'a rename of a conversation whose title the user set says to suggest it first and how to rename once the user agrees, with the tool');
@@ -254,7 +265,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       'a hand-over by anyone but the outgoing lead, or with no note, is refused; one taken without an answer is unclear');
   }
 
-  /* ── steward-relay.py through the functions ── */
+  /* ── steward-relay.js through the functions ── */
   {
     const data = tmp('requests-relay');
     fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table({ leads: { [M]: { lead: LEAD, term: 3, at: 1, why: 'first',
@@ -267,7 +278,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       const f = path.join(tmp('requests-input'), 'input.txt');
       fs.writeFileSync(f, input);
       const fd = fs.openSync(f, 'r');
-      const kid = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'steward-relay.py'), ...args, data],
+      const kid = cp.spawn(process.execPath, [path.join(hooksOf.claude, 'steward-relay.js'), ...args, data],
         { env: { ...env, CLAUDE_CODE_SESSION_ID: as, AGENT_TOWER_SUPERVISORS: data }, stdio: [fd, 'pipe', 'pipe'] });
       fs.closeSync(fd);
       let out = '';
@@ -312,7 +323,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
         call: { tool: 'supervise_take_lead', text: '', key: M, ask: true } }))],
       [0, sorted(Object.assign({}, base, { action: 'hand-over', to: M, text: 'Over to the night supervisor.', term: 3,
         call: { tool: 'supervise_hand_over', text: 'Over to the night supervisor.', key: M } }))]],
-    'steward-relay.py writes each of its plain message, rename, --take, --all, --take-lead and --hand-over requests with the fields it always had, '
+    'steward-relay.js writes each of its plain message, rename, --take, --all, --take-lead and --hand-over requests with the fields it always had, '
       + 'and caller, "command" as via and the call as given');
     eq(runs.map((r) => r.out), ['Sent: it reached the conversation as the user\'s message.', 'Renamed.', 'Done: submitted.',
       'Done: submitted.', 'Not done: submitted.', `Handed over: the note was sent to "Fix the build", and "Night supervisor" (${OBS}) leads it now; you observe it.`],
@@ -327,11 +338,9 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       const d = tmp(`requests-inject-${agent}`);
       const plan = path.join(d, `${session}.json`);
       if (steward) fs.writeFileSync(path.join(d, `${session}.steward.json`), JSON.stringify({ format: 1, lead: steward, stewards: [] }));
-      return py(agent, `
-import importlib.util
-spec = importlib.util.spec_from_file_location("inject", sys.argv[1])
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-print(json.dumps(m.managed(sys.argv[2], {"session_id": sys.argv[3]})))`, [path.join(hooksOf[agent], 'inject-work-plan.py'), plan, session], data);
+      return js(agent, `
+const m = need('inject-work-plan');
+process.stdout.write(JSON.stringify(m.managed(process.argv[1], { session_id: process.argv[2] })));`, [plan, session], data);
     };
     eq([managed('codex', 'Managed2'), managed('codex', 'Other7'), managed('opencode', 'ses_Managed03'), managed('opencode', 'ses_Alone0001'),
       managed('opencode', 'ses_Alone0002', { sourceId: 'codex', sessionId: 'x' })],

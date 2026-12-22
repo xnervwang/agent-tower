@@ -5,14 +5,14 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:retitle-powershell] <title>`, for the window
    step of a conversation that renames itself from a shell (lib/retitle-shells.js): the conversation runs the work plan
-   plugin's retitle.py from its PowerShell tool in the form the plugin's retitle skill teaches for it, the
+   plugin's retitle.js with Node from its PowerShell tool in the form the plugin's retitle skill teaches for it, the
    $OutputEncoding line and then the title in a here-string piped into the script. The window reads the command as
    PowerShell reads it, on any system, takes the rename request and renames the conversation. The machine need not have
-   PowerShell: retitle.py runs as in tempmark-retitle.js, with the title on standard input, and the turn ends with what
+   PowerShell: retitle.js runs as in tempmark-retitle.js, with the title on standard input, and the turn ends with what
    it printed. */
 const { run, SCRIPT, dataDir } = require('./tempmark-retitle');
 
-const command = (title) => `$OutputEncoding = [Text.UTF8Encoding]::new($false)\n@'\n${title}\n'@ | python3 "${SCRIPT}" "${dataDir()}"`;
+const command = (title) => `$OutputEncoding = [Text.UTF8Encoding]::new($false)\n@'\n${title}\n'@ | node "${SCRIPT}" "${dataDir()}"`;
 
 async function play(ctx, words) {
   const title = String(words || '').trim() || 'Renamed from PowerShell';

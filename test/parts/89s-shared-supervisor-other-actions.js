@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code supervisor's --close, --resume and --archive for another agent's conversation, named by its key
- * (shared/plugin/claude/steward-relay.py): each writes its request for the window that shows the supervisor, which
+ * (shared/plugin/claude/steward-relay.js): each writes its request for the window that shows the supervisor, which
  * passes it to Agent Tower, as for a Claude Code conversation; --resume skips the search for a Claude Code
  * conversation's folder, and --archive takes session ids and keys together. An observer's request is refused before
  * anything is written, and so is one for a key whose agent a supervisor cannot act on. A small stand-in for a window
@@ -19,17 +19,16 @@ const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`
 const LEAD = S(1), OBS = S(2), M = S(4);
 const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_Managed03', WATCHED = 'codex:Watched2';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root }) => {
+  /* A line break the script prints on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here, so a supervisor\'s close, resume and archive of another agent\'s conversation were not checked'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('other-actions-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
-  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: tmp('other-actions-config') };
+  for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('other-actions-config') };
 
   const data = tmp('other-actions-data');
   /* The scripts are told it is the folder of the supervisors' table. */
@@ -47,18 +46,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const dir = path.join(data, 'relay');
   fs.mkdirSync(dir, { recursive: true });
 
-  /* Runs steward-relay.py as supervisor `as`; with `answer`, a window takes each request and answers with what it
+  /* Runs steward-relay.js as supervisor `as`; with `answer`, a window takes each request and answers with what it
      returns. Without it, no window takes any request, and the script waits one second instead of its usual time. */
   const relay = async (as, args, { input = '', answer } = {}) => {
     const f = path.join(tmp('other-actions-input'), 'input.txt');
     fs.writeFileSync(f, input);
     const fd = fs.openSync(f, 'r');
-    const quick = ['import importlib.util, sys',
-      'spec = importlib.util.spec_from_file_location("relay", sys.argv[1])',
-      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = 1',
-      'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n');
-    const kid = cp.spawn(python, answer ? ['-B', path.join(hooks, 'steward-relay.py'), ...args, data] : ['-B', '-c', quick, path.join(hooks, 'steward-relay.py'), ...args, data],
+    const quick = ["const path = require('path');",
+      "const m = require(process.argv[1]), { run_cli } = require(path.join(path.dirname(process.argv[1]), 'pycompat.js'));",
+      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = 1;',
+      'run_cli(m.main, { argv: process.argv.slice(2) });'].join('\n');
+    const script = path.join(hooks, 'steward-relay.js');
+    const kid = cp.spawn(process.execPath, answer ? [script, ...args, data] : ['-e', quick, script, ...args, data],
       { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
     fs.closeSync(fd);
     let out = '', err = '';
@@ -151,7 +150,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* Refused before a request is written. */
   {
-    const why = `"Port the parser" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, run steward-relay.py --take-lead ${CX} --ask and ask the user.`;
+    const why = `"Port the parser" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, run steward-relay.js --take-lead ${CX} --ask and ask the user.`;
     const runs = [await relay(OBS, ['--close', CX]), await relay(OBS, ['--resume', CX], { input: 'Go on.' })];
     const archived = await relay(OBS, ['--archive', CX]);
     eq([runs.map((r) => [r.code, r.out, r.asked.length]), [archived.code, archived.out, archived.asked.length]],

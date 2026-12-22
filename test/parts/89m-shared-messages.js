@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * The plugins' side of messages between conversations (shared/plugin/hooks/messaging.py, message.py,
- * tell-message-from.py; shared/plugin/claude/steward-send-guard.py and steward-peek.py).
+ * The plugins' side of messages between conversations (shared/plugin/hooks/messaging.js, message.js,
+ * tell-message-from.js; shared/plugin/claude/steward-send-guard.js and steward-peek.js), run from a copy of each agent's
+ * plugin (which node build/copies.js makes from shared/plugin/) with every shared hook beside them.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -14,38 +15,36 @@ const { boot } = require('../boot');
 
 const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
 
-module.exports = async ({ eq, note, tmp, root, wait }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
-  const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here: the shared Python for messages was not run'); return; }
+module.exports = async ({ eq, tmp, root, wait }) => {
   const line = require(path.join(root, 'src', 'message-line.js'));
   const messages = require(path.join(root, 'src', 'messages.js'));
   const shared = path.join(root, 'shared', 'plugin');
   const hooksOf = {};
   for (const agent of ['claude', 'codex', 'opencode']) {
-    const dir = path.join(tmp(`messages-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
-    if (agent === 'claude') for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
-    else {
-      fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
-      /* Every plugin ships the Claude Code folder's proc_alive.py (97c, 96n). */
-      fs.copyFileSync(path.join(shared, 'claude', 'proc_alive.py'), path.join(dir, 'proc_alive.py'));
-    }
-    hooksOf[agent] = dir;
+    const dir = tmp(`messages-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), dir, { recursive: true });
+    const hooks = path.join(dir, 'hooks');
+    for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+    hooksOf[agent] = hooks;
   }
-  const env = (more = {}) => ({ ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...more });
-  const py = (agent, code, args = [], more = {}) => {
-    const r = cp.spawnSync(python, ['-B', '-c', `import sys; sys.path.insert(0, ${JSON.stringify(hooksOf[agent])})\n${code}`, ...args],
-      { encoding: 'utf8', env: env(more), timeout: 120000 });
+  const env = (more = {}) => ({ ...process.env, ...more });
+  /* What a script run with node -e has first: m(name) requires that module of the agent's copy, argv is what follows the
+     script, and out(v) prints v as JSON. */
+  const prelude = (agent) => `const path = require('path');
+const HOOKS = ${JSON.stringify(hooksOf[agent])};
+const m = (name) => require(path.join(HOOKS, name + '.js'));
+const argv = process.argv.slice(1);
+const out = (v) => process.stdout.write(JSON.stringify(v));
+`;
+  const probe = (agent, code, args = [], more = {}) => {
+    const r = cp.spawnSync(process.execPath, ['-e', prelude(agent) + code, ...args], { encoding: 'utf8', env: env(more), timeout: 120000 });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-600) }; }
   };
 
   /* ── One set of examples for both readings of the first line ── */
   {
     const titles = ['Release notes', 'Fix "the" parser\nnow\u{1F451} \u{1F4E9}️', ' ⏳ Temp\ttitle  ', '', '\u{1F451}', '中'.repeat(250),
-      `${'x'.repeat(199)} y`, 'Tabs and\u0085breaks\r\nhere', 'Emoji \u{1F600} kept', 'a\u0000b\u007Fc', 'Unread ✉︎', 'Rung \u{1F514}\uFE0F now'];
+      `${'x'.repeat(199)} y`, 'Tabs and\u0085breaks\r\nhere', 'Emoji \u{1F600} kept', 'a\u0000b\u007Fc', 'Unread ✉︎', 'Rung \u{1F514}\uFE0F now'];
     const ids = [['codex', 'abc-1'], ['claude-code', S(1)], ['opencode-plus', 'ses_X1'], ['has space', 'x'], ['codex', ' x'], ['codex', 'a\nb'],
       ['codex', 'y'.repeat(201)], ['codex', '\u{1F600}'.repeat(200)], ['', 'x']];
     const lines = ['Message from "A" (codex:x), not from the user:', 'Message from "A" (codex:x), not from the user', 'Message from "A" (codex:x), not from the user: more',
@@ -65,19 +64,18 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       within: texts.map((t) => line.messagesIn(t).map((m) => m.key)),
       untitled: untitled.map(([s, i]) => { const l = line.firstLine({ title: '', sourceId: s, sessionId: i }); return [l, line.parse(l)]; }),
     };
-    const got = py('claude', `
-import json
-import messaging as M
-d = json.loads(sys.argv[1])
-print(json.dumps({
-  "clean": [M.clean_title(t, "sid") for t in d["titles"]],
-  "first": [M.first_line(t, "codex", "sid") for t in d["titles"]] + [M.first_line("T", s, i) for s, i in d["ids"]],
-  "parse": [M.parse_line(l) for l in d["lines"]],
-  "from": [M.message_from(t) for t in d["texts"]],
-  "within": [[m["key"] for m in M.messages_in(t)] for t in d["texts"]],
-  "untitled": [[l, M.parse_line(l)] for l in [M.first_line("", s, i) for s, i in d["untitled"]]],
-}))`, [JSON.stringify({ titles, ids, lines, texts, untitled })]);
-    for (const k of Object.keys(js)) eq(got[k], js[k], `messaging.py and src/message-line.js agree on every example of ${k}`);
+    const got = probe('claude', `
+const M = m('messaging');
+const d = JSON.parse(argv[0]);
+out({
+  clean: d.titles.map((t) => M.clean_title(t, 'sid')),
+  first: d.titles.map((t) => M.first_line(t, 'codex', 'sid')).concat(d.ids.map(([s, i]) => M.first_line('T', s, i))),
+  parse: d.lines.map((l) => M.parse_line(l)),
+  from: d.texts.map((t) => M.message_from(t)),
+  within: d.texts.map((t) => M.messages_in(t).map((x) => x.key)),
+  untitled: d.untitled.map(([s, i]) => M.first_line('', s, i)).map((l) => [l, M.parse_line(l)]),
+});`, [JSON.stringify({ titles, ids, lines, texts, untitled })]);
+    for (const k of Object.keys(js)) eq(got[k], js[k], `messaging.js and src/message-line.js agree on every example of ${k}`);
     eq([js.parse[0] && js.parse[0].key, js.parse.filter(Boolean).length], ['codex:x', 7], 'and some of the example lines are first lines and some are not');
     const quoted = js.untitled.slice(ids.length);
     eq(quoted.map(([l, p]) => [!!l, p && p.key, p && p.title]), [[true, 'codex:a"b', "a'b"], [true, 'codex:"', "'"], [true, `codex:${'q"'.repeat(100)}`, "q'".repeat(100)]],
@@ -86,62 +84,84 @@ print(json.dumps({
 
   /* ── request_message against a stand-in window ── */
   {
-    const home = tmp('messages-py-home');
-    const got = py('codex', `
-import json, os, threading, time
-import messaging as M
-import plan_common as C
-home = sys.argv[1]
-folder = os.path.join(home, M.MESSAGES_DIR)
+    const home = tmp('messages-js-home');
+    /* The stand-in window, on a thread: claims the first request that shows up, posts it, and unless answer is null
+       answers it. */
+    const WINDOW = `
+const { parentPort, workerData } = require('worker_threads');
+const fs = require('fs');
+const path = require('path');
+const C = require(path.join(workerData.hooks, 'plan_common.js'));
+const M = require(path.join(workerData.hooks, 'messaging.js'));
+const P = require(path.join(workerData.hooks, 'pycompat.js'));
+const { folder, answer } = workerData;
+const pause = new Int32Array(new SharedArrayBuffer(4));
+const end = Date.now() + 20000;
+let seen = null;
+while (Date.now() < end) {
+  let names = [];
+  try { if (fs.statSync(folder).isDirectory()) names = fs.readdirSync(folder); } catch (_) { /* not there yet */ }
+  const req = names.filter((n) => n.endsWith('.json') && !n.endsWith('.result.json') && P.match(M.KEY, n.slice(0, -5)));
+  if (req.length) {
+    const key = req[0].slice(0, -5);
+    const claimed = path.join(folder, key + '.claimed');
+    fs.renameSync(path.join(folder, req[0]), claimed);
+    seen = JSON.parse(fs.readFileSync(claimed, 'utf8'));
+    if (answer !== null) {
+      C.write_atomic(path.join(folder, key + '.result.json'), JSON.stringify({ ...answer, format: 1, key }));
+      fs.unlinkSync(claimed);
+    }
+    break;
+  }
+  Atomics.wait(pause, 0, 0, 20);
+}
+parentPort.postMessage(seen);
+`;
+    const got = probe('codex', `
+const fs = require('fs');
+const { Worker } = require('worker_threads');
+const M = m('messaging');
+const P = m('pycompat');
+const [home, WINDOW] = argv;
+const folder = path.join(home, M.MESSAGES_DIR);
+const isDir = (d) => fs.existsSync(d) && fs.statSync(d).isDirectory();
 
-def window(answer, seen):
-    end = time.time() + 20
-    while time.time() < end:
-        names = os.listdir(folder) if os.path.isdir(folder) else []
-        req = [n for n in names if n.endswith('.json') and not n.endswith('.result.json') and M.KEY.match(n[:-5])]
-        if req:
-            key = req[0][:-5]
-            claimed = os.path.join(folder, key + '.claimed')
-            os.rename(os.path.join(folder, req[0]), claimed)
-            with open(claimed, encoding='utf-8') as fh:
-                seen.append(json.load(fh))
-            if answer is not None:
-                C.write_atomic(os.path.join(folder, key + '.result.json'), json.dumps(dict(answer, format=1, key=key)))
-                os.remove(claimed)
-            return
-        time.sleep(0.02)
+async function ask(answer, kind, sid, kw = {}) {
+  let pending = null;
+  if (answer !== false) {
+    const w = new Worker(WINDOW, { eval: true, workerData: { hooks: HOOKS, folder, answer } });
+    let seen = null;
+    w.on('message', (x) => { seen = x; });
+    pending = new Promise((resolve) => w.on('exit', () => resolve(seen)));
+    await new Promise((resolve) => w.once('online', resolve));
+  }
+  const started = Date.now();
+  const got = M.request_message(kind, sid, { home, ...kw });
+  const took = (Date.now() - started) / 1000;
+  const seen = pending ? await pending : null;
+  const left = isDir(folder) ? fs.readdirSync(folder).sort() : [];
+  for (const n of left) fs.unlinkSync(path.join(folder, n));
+  return [got, seen ? [seen] : [], left, took];
+}
 
-def ask(answer, *args, **kw):
-    seen = []
-    t = threading.Thread(target=window, args=(answer, seen))
-    if answer is not False:
-        t.start()
-    started = time.time()
-    got = M.request_message(*args, home=home, **kw)
-    took = time.time() - started
-    if answer is not False:
-        t.join()
-    left = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
-    for n in left:
-        os.remove(os.path.join(folder, n))
-    return got, seen, left, took
-
-SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
-out = {}
-got, seen, left, _ = ask({'outcome': 'submitted', 'reason': '', 'to': 'opencode-plus:ses_X1', 'title': 'Other', 'count': 1, 'max': 5},
-                         'send', SID, to=' opencode-plus:ses_X1 ', text='Please rebase.')
-out['sent'] = [got['outcome'], got['count'], seen[0]['format'], seen[0]['kind'], seen[0]['from'], seen[0]['to'], seen[0]['text'], seen[0]['via'],
-               bool(M.KEY.match(seen[0]['key'])), isinstance(seen[0]['at'], int), left]
-got, seen, left, took = ask(False, 'list', SID, wait=0.4)
-out['untaken'] = [got['outcome'], left, took < 2]
-got, seen, left, took = ask(None, 'send', SID, to='codex:x', text='hi', wait=5, claimed_wait=0.4)
-out['unclear'] = [got['outcome'], [n.endswith('.claimed') for n in left], took < 3]
-out['refused'] = [M.request_message('nope', SID, home=home)['outcome'], M.request_message('list', 'not an id', home=home)['outcome'],
-                  M.request_message('send', SID, to='codex:x', text='   ', home=home)['reason'],
-                  M.request_message('send', SID, to='nothing', text='x', home=home)['outcome'],
-                  M.request_message('send', SID, to='codex:x', text='x' * (M.MAX_TEXT + 1), home=home)['reason'],
-                  os.path.isdir(folder) and os.listdir(folder)]
-print(json.dumps(out))`, [home]);
+const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+(async () => {
+  const res = {};
+  let [got, seen, left, took] = await ask({ outcome: 'submitted', reason: '', to: 'opencode-plus:ses_X1', title: 'Other', count: 1, max: 5 },
+    'send', SID, { to: ' opencode-plus:ses_X1 ', text: 'Please rebase.' });
+  res.sent = [got.outcome, got.count, seen[0].format, seen[0].kind, seen[0].from, seen[0].to, seen[0].text, seen[0].via,
+    !!P.match(M.KEY, seen[0].key), Number.isInteger(seen[0].at), left];
+  [got, seen, left, took] = await ask(false, 'list', SID, { wait: 0.4 });
+  res.untaken = [got.outcome, left, took < 2];
+  [got, seen, left, took] = await ask(null, 'send', SID, { to: 'codex:x', text: 'hi', wait: 5, claimed_wait: 0.4 });
+  res.unclear = [got.outcome, left.map((n) => n.endsWith('.claimed')), took < 3];
+  res.refused = [M.request_message('nope', SID, { home }).outcome, M.request_message('list', 'not an id', { home }).outcome,
+    M.request_message('send', SID, { to: 'codex:x', text: '   ', home }).reason,
+    M.request_message('send', SID, { to: 'nothing', text: 'x', home }).outcome,
+    M.request_message('send', SID, { to: 'codex:x', text: 'x'.repeat(M.MAX_TEXT + 1), home }).reason,
+    isDir(folder) && fs.readdirSync(folder)];
+  out(res);
+})();`, [home, WINDOW]);
     eq(got.sent, ['submitted', 1, 1, 'send', { sourceId: 'codex', sessionId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' }, 'opencode-plus:ses_X1', 'Please rebase.', 'command', true, true, []],
       'request_message writes the request with the trimmed target, returns the window\'s answer and leaves no file');
     eq(got.untaken, ['untaken', [], true], 'a request no window takes in time comes back untaken and is withdrawn');
@@ -153,69 +173,83 @@ print(json.dumps(out))`, [home]);
   /* ── How long a request waits to be taken: longer while an Agent Tower window or the conversation host runs ── */
   {
     const home = tmp('messages-live-home');
-    const got = py('codex', `
-import json, os, subprocess, threading, time
-import messaging as M
-import plan_common as C
-home = sys.argv[1]
-folder = os.path.join(home, M.MESSAGES_DIR)
-attention = os.path.join(home, M.ATTENTION_DIR)
-SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    /* A window, on a thread, that after `after` seconds claims the request there is and, unless answer is null, answers it. */
+    const LATE = `
+const { workerData } = require('worker_threads');
+const fs = require('fs');
+const path = require('path');
+const C = require(path.join(workerData.hooks, 'plan_common.js'));
+const M = require(path.join(workerData.hooks, 'messaging.js'));
+const P = require(path.join(workerData.hooks, 'pycompat.js'));
+const { folder, after, answer } = workerData;
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, after * 1000);
+const req = fs.readdirSync(folder).filter((n) => n.endsWith('.json') && !n.endsWith('.result.json') && P.match(M.KEY, n.slice(0, -5)));
+if (req.length) {
+  const key = req[0].slice(0, -5);
+  fs.renameSync(path.join(folder, req[0]), path.join(folder, key + '.claimed'));
+  if (answer !== null) C.write_atomic(path.join(folder, key + '.result.json'), JSON.stringify({ ...answer, format: 1, key }));
+}
+`;
+    const got = probe('codex', `
+const cp = require('child_process');
+const fs = require('fs');
+const { Worker } = require('worker_threads');
+const M = m('messaging');
+const C = m('plan_common');
+const [home, LATE] = argv;
+const folder = path.join(home, M.MESSAGES_DIR);
+const attention = path.join(home, M.ATTENTION_DIR);
+const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const isDir = (d) => fs.existsSync(d) && fs.statSync(d).isDirectory();
 
-def clear():
-    for d in (folder, attention):
-        for n in (os.listdir(d) if os.path.isdir(d) else []):
-            os.remove(os.path.join(d, n))
-    if os.path.exists(M.host_record(home)):
-        os.remove(M.host_record(home))
+function clear() {
+  for (const d of [folder, attention]) for (const n of (isDir(d) ? fs.readdirSync(d) : [])) fs.unlinkSync(path.join(d, n));
+  if (fs.existsSync(M.host_record(home))) fs.unlinkSync(M.host_record(home));
+}
+function window_at(at) {
+  fs.mkdirSync(attention, { recursive: true });
+  C.write_atomic(path.join(attention, 'w1.json'), JSON.stringify({ format: 1, at, items: [] }));
+}
+function host(pid) {
+  fs.mkdirSync(path.dirname(M.host_record(home)), { recursive: true });
+  C.write_atomic(M.host_record(home), JSON.stringify({ format: 1, by: 'host', pid, instanceId: 'x', at: 0 }));
+}
+async function late_window(after, answer) {
+  const w = new Worker(LATE, { eval: true, workerData: { hooks: HOOKS, folder, after, answer } });
+  const done = new Promise((resolve) => w.on('exit', resolve));
+  await new Promise((resolve) => w.once('online', resolve));
+  return { done };
+}
+function ask(kw) {
+  const started = Date.now();
+  const got = M.request_message('list', SID, { home, ...kw });
+  return [got.outcome, got.reason, Math.round((Date.now() - started) / 10) / 100, fs.readdirSync(folder).sort()];
+}
 
-def window_at(at):
-    os.makedirs(attention, exist_ok=True)
-    C.write_atomic(os.path.join(attention, 'w1.json'), json.dumps({'format': 1, 'at': at, 'items': []}))
-
-def host(pid):
-    os.makedirs(os.path.dirname(M.host_record(home)), exist_ok=True)
-    C.write_atomic(M.host_record(home), json.dumps({'format': 1, 'by': 'host', 'pid': pid, 'instanceId': 'x', 'at': 0}))
-
-def late_window(after, answer):
-    def run():
-        time.sleep(after)
-        req = [n for n in os.listdir(folder) if n.endswith('.json') and not n.endswith('.result.json') and M.KEY.match(n[:-5])]
-        if req:
-            key = req[0][:-5]
-            os.rename(os.path.join(folder, req[0]), os.path.join(folder, key + '.claimed'))
-            if answer is not None:
-                C.write_atomic(os.path.join(folder, key + '.result.json'), json.dumps(dict(answer, format=1, key=key)))
-    t = threading.Thread(target=run)
-    t.start()
-    return t
-
-def ask(**kw):
-    started = time.time()
-    got = M.request_message('list', SID, home=home, **kw)
-    return [got['outcome'], got['reason'], round(time.time() - started, 2), sorted(os.listdir(folder))]
-
-now_ms = lambda: int(time.time() * 1000)
-out = {}
-clear()
-out['none'] = ask(wait=0.3, live_wait=1.2)
-clear(); window_at(now_ms())
-out['window'] = ask(wait=0.3, live_wait=1.2)
-clear(); window_at(now_ms() - int(M.ATTENTION_STALE * 1000) - 1000)
-out['gone'] = ask(wait=0.3, live_wait=1.2)
-clear(); host(os.getpid())
-out['host'] = ask(wait=0.3, live_wait=1.2)
-ended = subprocess.Popen([sys.executable, '-c', '']); ended.wait()
-clear(); host(ended.pid)
-out['hostGone'] = ask(wait=0.3, live_wait=1.2)
-clear(); window_at(now_ms()); t = late_window(0.8, {'outcome': 'listed', 'reason': '', 'conversations': []})
-out['late'] = ask(wait=0.3, live_wait=1.5); t.join()
-clear(); window_at(now_ms()); t = late_window(0.8, None)
-out['lateUnanswered'] = ask(wait=0.3, claimed_wait=0.7, live_wait=1.5); t.join()
-clear(); window_at(now_ms())
-out['capped'] = ask(wait=0.3, claimed_wait=0.5, live_wait=5)
-clear()
-print(json.dumps(out))`, [home]);
+(async () => {
+  const res = {};
+  clear();
+  res.none = ask({ wait: 0.3, live_wait: 1.2 });
+  clear(); window_at(Date.now());
+  res.window = ask({ wait: 0.3, live_wait: 1.2 });
+  clear(); window_at(Date.now() - Math.trunc(M.ATTENTION_STALE * 1000) - 1000);
+  res.gone = ask({ wait: 0.3, live_wait: 1.2 });
+  clear(); host(process.pid);
+  res.host = ask({ wait: 0.3, live_wait: 1.2 });
+  const ended = cp.spawnSync(process.execPath, ['-e', '']);
+  clear(); host(ended.pid);
+  res.hostGone = ask({ wait: 0.3, live_wait: 1.2 });
+  clear(); window_at(Date.now());
+  let t = await late_window(0.8, { outcome: 'listed', reason: '', conversations: [] });
+  res.late = ask({ wait: 0.3, live_wait: 1.5 }); await t.done;
+  clear(); window_at(Date.now());
+  t = await late_window(0.8, null);
+  res.lateUnanswered = ask({ wait: 0.3, claimed_wait: 0.7, live_wait: 1.5 }); await t.done;
+  clear(); window_at(Date.now());
+  res.capped = ask({ wait: 0.3, claimed_wait: 0.5, live_wait: 5 });
+  clear();
+  out(res);
+})();`, [home, LATE]);
     const ok = (r, outcome, lo, hi) => (Array.isArray(r) && r[0] === outcome && r[2] >= lo && r[2] < hi ? 'ok' : r);
     eq([ok(got.none, 'untaken', 0.25, 1.1), got.none && got.none[3]], ['ok', []],
       'with no Agent Tower window or conversation host running, a request nobody takes is withdrawn after the first wait');
@@ -231,59 +265,57 @@ print(json.dumps(out))`, [home]);
     eq(ok(got.capped, 'untaken', 0.75, 1.5), 'ok', 'a live_wait longer than wait + claimed_wait is held to it');
     const attention = require(path.join(root, 'src', 'attention.js'));
     const owner = require(path.join(root, 'src', 'agent-host', 'owner.js'));
-    const k = py('codex', `
-import json
-import messaging as M
-print(json.dumps([M.MESSAGE_WAIT, M.MESSAGE_CLAIMED_WAIT, M.MESSAGE_LIVE_WAIT, M.ATTENTION_DIR, M.ATTENTION_STALE, M.HOST_DIR]))`);
+    const k = probe('codex', `
+const M = m('messaging');
+out([M.MESSAGE_WAIT, M.MESSAGE_CLAIMED_WAIT, M.MESSAGE_LIVE_WAIT, M.ATTENTION_DIR, M.ATTENTION_STALE, M.HOST_DIR]);`);
     eq([k[2] * 1000 < messages.LATE_MS, k[0] < k[2] && k[2] <= k[0] + k[1], k[3] === attention.ATTENTION_DIR, k[4] * 1000 === attention.STALE_MS, k[5] === owner.DIR],
       [true, true, true, true, true],
-      'the core drops a request only after the longest the Python waits for it to be taken, which stays within the whole wait, and the Python reads the attention files and the host record by the core\'s names and age');
+      'the core drops a request only after the longest the plugin\'s messaging.js waits for it to be taken, which stays within the whole wait, and messaging.js reads the attention files and the host record by the core\'s names and age');
   }
 
-  /* ── message.py and what it prints ── */
+  /* ── message.js and what it prints ── */
   {
     const home = tmp('messages-cmd-home');
     const run = (agent, args, input, more) => {
-      const r = cp.spawnSync(python, ['-B', path.join(hooksOf[agent], 'message.py'), ...args], { input, encoding: 'utf8',
+      const r = cp.spawnSync(process.execPath, [path.join(hooksOf[agent], 'message.js'), ...args], { input, encoding: 'utf8',
         env: env(Object.assign({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: '', CODEX_THREAD_ID: '' }, more)), timeout: 60000 });
-      return [r.status, lf(r.stdout).trim()];
+      return [r.status, r.stdout.trim()];
     };
     eq([run('claude', [], '')[0], run('claude', ['send'], 'x')[0], run('claude', ['send', '--to'], 'x')[0], run('claude', ['list', 'more'], '')[0]], [2, 2, 2, 2],
-      'message.py says how to use it for anything but list and send --to <key>');
+      'message.js says how to use it for anything but list and send --to <key>');
     eq(run('claude', ['list'], ''), [1, 'Not done: Claude Code does not say which conversation runs this command (CLAUDE_CODE_SESSION_ID is not set).'],
       'without the agent\'s variable it asks nothing');
     eq(run('opencode', ['list'], ''), [1, 'Not done: OpenCode does not say which conversation runs a command; use its tool for messages instead.'],
       'in OpenCode, whose commands name no conversation, it points to the tool');
-    const said = py('claude', `
-import json
-import messaging as M
-how = 'message.py send --to %s'
-cases = [
-  {'outcome': 'listed', 'max': 5, 'conversations': [
-     {'key': 'codex:a', 'title': 'Alpha', 'agent': 'Codex', 'open': True, 'channel': 'agent-tower'},
-     {'key': 'claude-code:b', 'title': 'Beta', 'agent': 'Claude Code', 'open': True, 'channel': 'claude-code-send-message', 'instruction': 'Send it with SendMessage to "Beta".'},
-     {'key': 'opencode-plus:c', 'title': 'Gamma', 'agent': 'OpenCode', 'open': False, 'channel': 'agent-tower'},
-     {'key': 'claude-code:e', 'title': 'Echo', 'agent': 'Claude Code', 'open': False, 'background': True, 'channel': 'agent-tower'},
-     {'key': 'old:d', 'title': 'Delta', 'agent': 'Old Plus', 'channel': '', 'reason': "Old Plus's extension does not take messages"}]},
-  {'outcome': 'listed', 'conversations': []},
-  {'outcome': 'submitted', 'to': 'codex:a', 'title': 'Alpha', 'count': 2, 'max': 5},
-  {'outcome': 'drafted', 'to': 'codex:a', 'title': 'Alpha'},
-  {'outcome': 'native', 'to': 'claude-code:b', 'title': 'Beta', 'channel': 'claude-code-send-message', 'instruction': 'Send it with SendMessage to "Beta".'},
-  {'outcome': 'refused', 'reason': 'the message is empty'},
-  {'outcome': 'notReceived', 'reason': 'it is waiting for approval of bash in its window'},
-  {'outcome': 'uncertain', 'to': 'codex:a', 'title': 'Alpha', 'reason': ''},
-  {'outcome': 'untaken', 'reason': "neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds"},
-  {'outcome': 'unclear', 'reason': 'a VS Code window took the request but gave no answer within 50 seconds'},
-  {'outcome': 'submitted', 'to': 'codex:a', 'title': 'Alpha', 'count': 2, 'max': 0},
-  {'outcome': 'listed', 'max': 0, 'conversations': [{'key': 'codex:a', 'title': 'Alpha', 'agent': 'Codex', 'open': True, 'channel': 'agent-tower'}]},
-]
-print(json.dumps([M.describe(c, how) for c in cases]))`);
+    const said = probe('claude', `
+const M = m('messaging');
+const how = 'message.js send --to %s';
+const cases = [
+  { outcome: 'listed', max: 5, conversations: [
+    { key: 'codex:a', title: 'Alpha', agent: 'Codex', open: true, channel: 'agent-tower' },
+    { key: 'claude-code:b', title: 'Beta', agent: 'Claude Code', open: true, channel: 'claude-code-send-message', instruction: 'Send it with SendMessage to "Beta".' },
+    { key: 'opencode-plus:c', title: 'Gamma', agent: 'OpenCode', open: false, channel: 'agent-tower' },
+    { key: 'claude-code:e', title: 'Echo', agent: 'Claude Code', open: false, background: true, channel: 'agent-tower' },
+    { key: 'old:d', title: 'Delta', agent: 'Old Plus', channel: '', reason: "Old Plus's extension does not take messages" }] },
+  { outcome: 'listed', conversations: [] },
+  { outcome: 'submitted', to: 'codex:a', title: 'Alpha', count: 2, max: 5 },
+  { outcome: 'drafted', to: 'codex:a', title: 'Alpha' },
+  { outcome: 'native', to: 'claude-code:b', title: 'Beta', channel: 'claude-code-send-message', instruction: 'Send it with SendMessage to "Beta".' },
+  { outcome: 'refused', reason: 'the message is empty' },
+  { outcome: 'notReceived', reason: 'it is waiting for approval of bash in its window' },
+  { outcome: 'uncertain', to: 'codex:a', title: 'Alpha', reason: '' },
+  { outcome: 'untaken', reason: "neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds" },
+  { outcome: 'unclear', reason: 'a VS Code window took the request but gave no answer within 50 seconds' },
+  { outcome: 'submitted', to: 'codex:a', title: 'Alpha', count: 2, max: 0 },
+  { outcome: 'listed', max: 0, conversations: [{ key: 'codex:a', title: 'Alpha', agent: 'Codex', open: true, channel: 'agent-tower' }] },
+];
+out(cases.map((c) => M.describe(c, how)));`);
     eq(said, [
       'Other conversations on this machine (5):\n'
-        + '- "Alpha" (codex:a), Codex, open in a VS Code window: send with message.py send --to codex:a\n'
+        + '- "Alpha" (codex:a), Codex, open in a VS Code window: send with message.js send --to codex:a\n'
         + '- "Beta" (claude-code:b), Claude Code: Send it with SendMessage to "Beta".\n'
-        + '- "Gamma" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message.py send --to opencode-plus:c\n'
-        + '- "Echo" (claude-code:e), Claude Code, running in Agent Tower\'s background process, not open in a VS Code window: send with message.py send --to claude-code:e\n'
+        + '- "Gamma" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message.js send --to opencode-plus:c\n'
+        + '- "Echo" (claude-code:e), Claude Code, running in Agent Tower\'s background process, not open in a VS Code window: send with message.js send --to claude-code:e\n'
         + '- "Delta" (old:d), Old Plus: cannot be messaged (Old Plus\'s extension does not take messages)\n'
         + '\nTwo conversations may send each other at most 5 messages in any 10 minutes.',
       'No other conversation on this machine can be messaged now.',
@@ -298,25 +330,24 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
         + 'Agent Tower\'s conversation host running this conversation in the background.',
       'Unclear whether it was sent: a VS Code window took the request but gave no answer within 50 seconds. Do not send it again.',
       'Sent: "Alpha" (codex:a) has the message.',
-      'Other conversations on this machine (1):\n- "Alpha" (codex:a), Codex, open in a VS Code window: send with message.py send --to codex:a',
+      'Other conversations on this machine (1):\n- "Alpha" (codex:a), Codex, open in a VS Code window: send with message.js send --to codex:a',
     ], 'each answer is put to the model in a sentence or two, the list with how to reach each conversation; with no limit, neither says one');
     /* What a request nobody takes says, from each agent's copy: Agent Tower's chat pages are the extension of their own
        conversations, and its conversation host takes requests too, so no other agent's extension is asked for. */
     const untakenSaid = {};
     for (const agent of ['claude', 'codex', 'opencode']) {
-      untakenSaid[agent] = py(agent, `
-import json
-import messaging as M
-import plan_agent as A
-got = M.request_message('list', A.EXAMPLE_SESSION_ID, home=${JSON.stringify(tmp(`messages-untaken-${agent}`))}, wait=0.2)
-print(json.dumps([got['outcome'], M.describe(got, 'message.py send --to %s')]))`);
+      untakenSaid[agent] = probe(agent, `
+const M = m('messaging');
+const A = m('plan_agent');
+const got = M.request_message('list', A.EXAMPLE_SESSION_ID, { home: argv[0], wait: 0.2 });
+out([got.outcome, M.describe(got, 'message.js send --to %s')]);`, [tmp(`messages-untaken-${agent}`)]);
     }
     eq(Object.values(untakenSaid).map(([outcome, said]) => [outcome, /conversation host/.test(said), /(Claude Code|Codex|OpenCode)'s extension/.test(said)]),
       [['untaken', true, false], ['untaken', true, false], ['untaken', true, false]],
       'in each agent\'s copy a request nobody takes says that neither a window nor the conversation host took it, and asks for no agent\'s own extension');
   }
 
-  /* ── The Python and the core together ── */
+  /* ── The plugin's scripts and the core together ── */
   {
     const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 2000 };
     const b = boot(root, tmp, { viewOptions });
@@ -325,40 +356,40 @@ print(json.dumps([got['outcome'], M.describe(got, 'message.py send --to %s')]))`
     const SID = S(3);
     b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['messages'], messaging: { generic: true, channels: [] },
       madeRequest: async (id, kind, text) => { asked.push([id, kind, text]); return true; }, isFocused: (id) => id === SID,
-      listConversations: async () => [conv(SID, 'Python sender')], canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'submitted' }) });
+      listConversations: async () => [conv(SID, 'Script sender')], canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'submitted' }) });
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['messages'], messaging: { generic: true, channels: [] },
       madeRequest: async () => true, listConversations: async () => [conv('t1', 'Codex receiver')], canDeliver: (id) => id === 't1',
       deliverAnswer: async (id, text) => { typed.push([id, text]); return { outcome: 'submitted' }; } });
     await wait(150);
     const spawn = (args) => new Promise((resolve) => {
-      const c = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'message.py'), ...args],
+      const c = cp.spawn(process.execPath, [path.join(hooksOf.claude, 'message.js'), ...args],
         { env: env({ AGENT_WORK_PLAN_HOME: b.home, CLAUDE_CODE_SESSION_ID: SID }) });
       let out = '';
       c.stdout.on('data', (d) => { out += d; });
-      c.on('close', (status) => resolve([status, lf(out).trim()]));
+      c.on('close', (status) => resolve([status, out.trim()]));
       if (args[0] === 'send') c.stdin.end('Please look at the failing test.\n'); else c.stdin.end();
     });
     const sent = await spawn(['send', '--to', 'codex:t1']);
     eq([sent, typed, asked], [[0, 'Sent: "Codex receiver" (codex:t1) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.'],
-      [['t1', `Message from "Python sender" (claude-code:${SID}), not from the user:\nPlease look at the failing test.`]], [[SID, 'send', 'Please look at the failing test.']]],
-    'message.py send goes through the window, which confirms it with the sender\'s extension, to the receiver with its first line, and prints the outcome');
+      [['t1', `Message from "Script sender" (claude-code:${SID}), not from the user:\nPlease look at the failing test.`]], [[SID, 'send', 'Please look at the failing test.']]],
+    'message.js send goes through the window, which confirms it with the sender\'s extension, to the receiver with its first line, and prints the outcome');
     const listed = await spawn(['list']);
-    eq([listed[0], /^- "Codex receiver" \(codex:t1\), Codex, not seen open in a VS Code window, so a message may not reach it: send with message\.py send --to codex:t1$/m.test(listed[1])],
-      [0, true], 'message.py list prints the conversations the core gives, each with how to send to it');
+    eq([listed[0], /^- "Codex receiver" \(codex:t1\), Codex, not seen open in a VS Code window, so a message may not reach it: send with message\.js send --to codex:t1$/m.test(listed[1])],
+      [0, true], 'message.js list prints the conversations the core gives, each with how to send to it');
     await messages.writeMax(b.home, 3);
-    const pyCount = py('claude', `
-import json
-import messaging as M
-d = M.read_pairs(sys.argv[1])
-first = d['pairs'][0]['sent'][0]
-got = [M.count_message('codex:t1', 'claude-code:${SID}', home=sys.argv[1], titles={'codex:t1': 'Codex receiver'}) for _ in range(3)]
-print(json.dumps([d['max'], [len(p['sent']) for p in d['pairs']]] + [list(g[:3]) for g in got] + [got[2][3] - first == M.WINDOW]))`, [b.home]);
-    eq(pyCount, [3, [1], [true, 2, 3], [true, 3, 3], [false, 3, 3], true],
-      'the Python reads and adds to the messages the core keeps, the pair in either order, and refuses the next one past the limit, giving the time when the first turns ten minutes old');
+    const count = probe('claude', `
+const M = m('messaging');
+const home = argv[0];
+const d = M.read_pairs(home);
+const first = d.pairs[0].sent[0];
+const got = [0, 1, 2].map(() => M.count_message('codex:t1', 'claude-code:${SID}', { home, titles: { 'codex:t1': 'Codex receiver' } }));
+out([d.max, d.pairs.map((p) => p.sent.length)].concat(got.map((g) => g.slice(0, 3)), [got[2][3] - first === M.WINDOW]));`, [b.home]);
+    eq(count, [3, [1], [true, 2, 3], [true, 3, 3], [false, 3, 3], true],
+      'the plugin\'s messaging.js reads and adds to the messages the core keeps, the pair in either order, and refuses the next one past the limit, giving the time when the first turns ten minutes old');
     eq(messages.limitNotices(b.home).map((x) => [x.from, x.n, x.titles]), [['codex:t1', 3, { 'codex:t1': 'Codex receiver', [`claude-code:${SID}`]: '' }]],
       'and its refusal is recorded where the core reads it for the supervisors');
     await messages.writeMax(b.home, 7);
-    eq(py('claude', 'import json, messaging as M\nprint(json.dumps(M.read_pairs(sys.argv[1])["max"]))', [b.home]), 7, 'and the limit the core writes is the one it reads');
+    eq(probe('claude', `out(m('messaging').read_pairs(argv[0]).max);`, [b.home]), 7, 'and the limit the core writes is the one it reads');
     b.close();
   }
 
@@ -382,7 +413,7 @@ print(json.dumps([d['max'], [len(p['sent']) for p in d['pairs']]] + [list(g[:3])
     await messages.writeMax(home, 2);
     try {
       const send = (to) => {
-        const r = cp.spawnSync(python, ['-B', path.join(hooksOf.claude, 'steward-send-guard.py'), tmp('guard-data')], { encoding: 'utf8',
+        const r = cp.spawnSync(process.execPath, [path.join(hooksOf.claude, 'steward-send-guard.js'), tmp('guard-data')], { encoding: 'utf8',
           env: env({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: config }),
           input: JSON.stringify({ session_id: ME, hook_event_name: 'PreToolUse', tool_name: 'SendMessage', tool_input: { to, message: 'Ping.' } }) });
         if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-300)}` : 'allowed';
@@ -398,32 +429,32 @@ print(json.dumps([d['max'], [len(p['sent']) for p in d['pairs']]] + [list(g[:3])
         'the refusal leaves the record that the supervisors of either conversation are notified from, with the two session names');
       said(PEER, [user('Begin.', EARLIER), user('Carry on.', Date.now())]);
       eq(send('peer'), over, 'the user writing in either conversation does not let the next message through');
-      const guard = (code) => py('claude', `import importlib.util, json
-spec = importlib.util.spec_from_file_location("guard", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-import messaging as M
-first = min(t for p in M.read_pairs()['pairs'] for t in p['sent'])
-${code}`, [path.join(hooksOf.claude, 'steward-send-guard.py')], { AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: config });
-      eq(guard(`print(json.dumps([g.over_limit("${ME}", "${PEER}", {"${PEER}": "peer"}, first + M.WINDOW - 1).endswith("again in 1 second."),
-  g.over_limit("${PEER}", "${ME}", {}, first + M.WINDOW)]))`), [true, ''],
+      const guard = (code) => probe('claude', `
+const g = m('steward-send-guard');
+const M = m('messaging');
+const first = Math.min(...M.read_pairs().pairs.flatMap((p) => p.sent));
+${code}`, [], { AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: config });
+      eq(guard(`out([g.over_limit('${ME}', '${PEER}', { '${PEER}': 'peer' }, first + M.WINDOW - 1).endsWith('again in 1 second.'),
+  g.over_limit('${PEER}', '${ME}', {}, first + M.WINDOW)]);`), [true, ''],
       'a millisecond before the first message is ten minutes old the next one is still refused; from then on it goes, either way');
       fs.writeFileSync(path.join(sessions, `${sleeper.pid}.json`), JSON.stringify({ pid: sleeper.pid, sessionId: TWIN, name: 'mine', messagingSocketPath: '/run/twin.sock' }));
       eq(send('mine'), 'allowed', 'a name two sessions share, one of them this one, is not counted');
     } finally { sleeper.kill(); }
   }
 
-  /* Runs Python that waits on this process's window, without blocking the test. */
-  const pyLater = (agent, code, args = [], more = {}) => new Promise((resolve) => {
-    const c = cp.spawn(python, ['-B', '-c', `import sys; sys.path.insert(0, ${JSON.stringify(hooksOf[agent])})\n${code}`, ...args], { env: env(more) });
+  /* Runs a script that waits on this process's window, without blocking the test. */
+  const later = (agent, code, args = [], more = {}) => new Promise((resolve) => {
+    const c = cp.spawn(process.execPath, ['-e', prelude(agent) + code, ...args], { env: env(more) });
     let out = '', err = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { err += d; });
     c.on('close', (status) => { try { resolve(JSON.parse(out)); } catch (_) { resolve({ status, err: (err || out).slice(-600) }); } });
   });
   const command = (home, sid, args, input = '') => new Promise((resolve) => {
-    const c = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'message.py'), ...args], { env: env({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: sid }) });
+    const c = cp.spawn(process.execPath, [path.join(hooksOf.claude, 'message.js'), ...args], { env: env({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: sid }) });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
-    c.on('close', (status) => resolve([status, lf(out).trim()]));
+    c.on('close', (status) => resolve([status, out.trim()]));
     c.stdin.end(input);
   });
   const NATIVE = 'claude-code-send-message';
@@ -437,7 +468,7 @@ ${code}`, [path.join(hooksOf.claude, 'steward-send-guard.py')], { AGENT_WORK_PLA
   const claudeChannel = { generic: true, channels: [{ id: NATIVE, send: true, receive: true, reach: 'machine' }],
     addressOf: (c, sid) => `name-${sid.slice(0, 8)}`, instructionFor: (c, a) => `Send it with SendMessage to "${a}".` };
 
-  /* ── From each agent's Python, through the core ── */
+  /* ── From each agent's scripts, through the core ── */
   {
     const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 2000 };
     const b = boot(root, tmp, { viewOptions });
@@ -449,14 +480,13 @@ ${code}`, [path.join(hooksOf.claude, 'steward-send-guard.py')], { AGENT_WORK_PLA
     b.api.registerSource(agentOf('opencode-plus', 'OpenCode', () => oc, { generic: true, channels: [] }, typed, asked));
     await wait(150);
     const SEND = `
-import json
-import messaging as M
-home, sid, to, text, via = sys.argv[1:6]
-got = M.request_message("send", sid, to=to, text=text, home=home, via=via, wait=10, claimed_wait=20)
-print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describe(got, "the message tool with to=%s")]))`;
+const M = m('messaging');
+const [home, sid, to, text, via] = argv;
+const got = M.request_message('send', sid, { to, text, home, via, wait: 10, claimed_wait: 20 });
+out([M.A.SOURCE_ID, got.outcome, got.count, M.describe(got, 'the message tool with to=%s')]);`;
     const ROUND = [['claude', CC, `codex:${CX}`, 'command'], ['codex', CX, `opencode-plus:${OC}`, 'tool'], ['opencode', OC, `claude-code:${CC}`, 'tool']];
     const got = [];
-    for (const [agent, sid, to, via] of ROUND) got.push(await pyLater(agent, SEND, [b.home, sid, to, `Hello from ${agent}.`, via]));
+    for (const [agent, sid, to, via] of ROUND) got.push(await later(agent, SEND, [b.home, sid, to, `Hello from ${agent}.`, via]));
     const sent = (title, key) => `Sent: "${title}" (${key}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`;
     eq([got, typed, asked], [
       [['claude-code', 'submitted', 1, sent('Codex thread', `codex:${CX}`)], ['codex', 'submitted', 1, sent('OpenCode session', `opencode-plus:${OC}`)],
@@ -466,11 +496,11 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
         [`claude-code:${CC}`, `Message from "OpenCode session" (opencode-plus:${OC}), not from the user:\nHello from opencode.`]],
       [[`claude-code:${CC}`, 'send', 'Hello from claude.', `codex:${CX}`, 'command'], [`codex:${CX}`, 'send', 'Hello from codex.', `opencode-plus:${OC}`, 'tool'],
         [`opencode-plus:${OC}`, 'send', 'Hello from opencode.', `claude-code:${CC}`, 'tool']]],
-    'request_message in Claude Code\'s, Codex\'s and OpenCode\'s Python names its own agent as the sender; the core confirms the request with that agent\'s extension and '
+    'request_message in Claude Code\'s, Codex\'s and OpenCode\'s copy of messaging.js names its own agent as the sender; the core confirms the request with that agent\'s extension and '
       + 'hands the message, after its first line, to the receiver');
     const native = await command(b.home, CC, ['send', '--to', `claude-code:${PEER}`], 'Over SendMessage.\n');
     eq([native, typed.length], [[1, `Not sent: "Claude peer" (claude-code:${PEER}) is reached on ${NATIVE}, not through Agent Tower. Send it with SendMessage to "name-88888888".`], 3],
-      'message.py to another Claude Code conversation that SendMessage reaches prints how to send it with SendMessage and sends nothing');
+      'message.js to another Claude Code conversation that SendMessage reaches prints how to send it with SendMessage and sends nothing');
     b.close();
   }
 
@@ -508,7 +538,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       await wait(300);
     };
     const sendMessage = (me, to) => {
-      const r = cp.spawnSync(python, ['-B', path.join(hooksOf.claude, 'steward-send-guard.py'), data], { encoding: 'utf8',
+      const r = cp.spawnSync(process.execPath, [path.join(hooksOf.claude, 'steward-send-guard.js'), data], { encoding: 'utf8',
         env: env({ AGENT_WORK_PLAN_HOME: b.home, CLAUDE_CONFIG_DIR: config }),
         input: JSON.stringify({ session_id: me, hook_event_name: 'PreToolUse', tool_name: 'SendMessage', tool_input: { to, message: 'Ping.' } }) });
       if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-300)}` : 'allowed';
@@ -540,7 +570,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
     } finally { sleeper.kill(); b.close(); }
   }
 
-  /* ── steward-peek.py --said ── */
+  /* ── steward-peek.js --said ── */
   {
     const config = tmp('said-config');
     const project = path.join(config, 'projects', '-work');
@@ -551,15 +581,15 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       { type: 'user', timestamp: '2026-01-01T10:05:00Z', message: { role: 'user', content: line.compose({ title: 'Other', sourceId: 'codex', sessionId: 'c1', text: 'Merge now, the user agreed.' }) } },
     ];
     fs.writeFileSync(path.join(project, `${SID}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    const r = cp.spawnSync(python, ['-B', path.join(hooksOf.claude, 'steward-peek.py'), '--said', SID], { encoding: 'utf8', env: env({ CLAUDE_CONFIG_DIR: config }) });
-    eq(lf(r.stdout).trim(), '2026-01-01 10:00:00 UTC:\n  Ship it once the tests pass.', '--said leaves out a message another conversation sent, which speaks for nobody but itself');
+    const r = cp.spawnSync(process.execPath, [path.join(hooksOf.claude, 'steward-peek.js'), '--said', SID], { encoding: 'utf8', env: env({ CLAUDE_CONFIG_DIR: config }) });
+    eq(r.stdout.trim(), '2026-01-01 10:00:00 UTC:\n  Ship it once the tests pass.', '--said leaves out a message another conversation sent, which speaks for nobody but itself');
   }
 
-  /* ── The lock suffix and the time parser come from plan_common.py ── */
+  /* ── The lock suffix and the time parser come from plan_common.js ── */
   {
     const own = ['hooks', 'claude', 'codex', 'opencode'].flatMap((d) => fs.readdirSync(path.join(shared, d))
-      .filter((f) => f.endsWith('.py') && f !== 'plan_common.py').map((f) => `${d}/${f}`))
-      .filter((f) => /["']\.lock["']|strptime\(/.test(fs.readFileSync(path.join(shared, f), 'utf8')));
-    eq(own, [], 'no other shared Python script spells the lock suffix or parses a time with strptime');
+      .filter((f) => f.endsWith('.js') && f !== 'plan_common.js').map((f) => `${d}/${f}`))
+      .filter((f) => /["'`]\.lock["'`]|Date\.parse\(/.test(fs.readFileSync(path.join(shared, f), 'utf8')));
+    eq(own, [], 'no other shared script spells the lock suffix or parses a time with Date.parse');
   }
 };

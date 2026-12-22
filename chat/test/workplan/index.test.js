@@ -100,6 +100,10 @@ function pythonCopy(root) {
   fs.cpSync(SHIPPED, to, { recursive: true, filter: (p) => path.basename(p) !== '__pycache__' });
   fs.appendFileSync(path.join(to, rel('index.js')), '\n// a build that ran the scripts on Python\n');
   fs.writeFileSync(path.join(to, rel('hooks', 'launcher.json')), '{"row":["python3"]}\n');
+  /* The Python form of each script of hooks/, which such a build shipped beside it and this repository no longer has. */
+  for (const n of fs.readdirSync(path.join(to, rel('hooks'))).filter((f) => f.endsWith('.js'))) {
+    fs.writeFileSync(path.join(to, rel('hooks', `${n.slice(0, -3)}.py`)), `"""${n.slice(0, -3)}, as a build that ran Python shipped it."""\n`);
+  }
   return to;
 }
 /* Every file of the copy in `group`, relative, leaving out the note and the machines' Python records. */

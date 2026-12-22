@@ -6,15 +6,16 @@
 /*
  * The engine registry (src/engines/registry.js): the checks its descriptions pass as it loads, what package.json
  * declares of each engine, that no table written out by engine comes back elsewhere in the code, and that the shared
- * scripts' tables of the agents, in their Python form and in their Node form, say what the registry says.
+ * scripts' tables of the agents say what the registry says.
  *
  * The scan reads every JavaScript file of the repository outside the tests and the docs, with its comments left out,
  * and finds four shapes: an object of display names by engine id ({ opencode: 'OpenCode', claude: 'Claude Code' }),
  * an object between engine ids and source ids ({ claude: 'claude-code' }), an object keyed by three engine ids or more,
  * a list of three engines or more (by engine id or source id, OpenCode's two ids spread in counting as one), and a
  * list of objects that carry two engines' labels. Each table kept on purpose is in KEPT with the reason it is not made
- * from the registry. A script's Node form (a .js with a .py of the same name beside it) runs where the registry is not
- * loaded, as its Python form does, so the scan leaves it, and its tables are compared with the registry below.
+ * from the registry. The plugins' scripts (under shared/plugin/ and shared/vendor/, and in each plugin's hooks/ and
+ * vendor/ under chat/<agent>-plugin/agent-work-plan/) run where the registry is not loaded, so the scan leaves them,
+ * and their tables are compared with the registry below.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -132,7 +133,7 @@ function scan(root, files, known) {
   return out;
 }
 
-module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
+module.exports = async ({ eq, ok, bad, note, root }) => {
   const registry = require(path.join(root, 'src', 'engines', 'registry.js'));
   const { FIELDS, ENGINES, check } = registry;
 
@@ -206,7 +207,7 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     try { listed = cp.execFileSync('git', ['-C', root, 'ls-files', '*.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { listed = ''; }
     const files = listed.split('\n').filter(Boolean)
       .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f))
-        && !fs.existsSync(path.join(root, f.replace(/\.js$/, '.py'))));
+        && !/^(shared\/(plugin|vendor)|chat\/[a-z]+-plugin\/agent-work-plan\/(hooks|vendor))\//.test(f));
     if (!files.length) { note('git lists no JavaScript files here (not a git checkout): the scan for tables written out by engine was not run'); } else {
       const known = {
         label: Object.fromEntries(ENGINES.map((d) => [d.id, d.label])),
@@ -236,7 +237,7 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
   }
 
   /* What each table of the agents in the shared scripts should hold, from the registry, by `what` it is in `form`
-     ("py" or "js"): [the table's value as read, the registry's, what it says]. */
+     (the scripts' extension, "js"): [the table's value as read, the registry's, what it says]. */
   const sortedOf = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
   const tables = (t, form) => {
     const bare = ENGINES.find((d) => d.bareKey);
@@ -278,29 +279,5 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
       if (!js) bad(`the shared scripts' tables in Node could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`);
       else compare(tables(js, 'js'));
     }
-  }
-
-  /* ── The shared Python's tables of the agents ── */
-  {
-    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-    if (!python) { note('no Python 3.7 or later here: the Python tables were not compared with the registry'); return; }
-    const shared = path.join(root, 'shared', 'plugin');
-    const dir = path.join(tmp('engine-registry-python'), 'hooks');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const sub of ['hooks', 'claude']) {
-      for (const f of fs.readdirSync(path.join(shared, sub)).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, sub, f), path.join(dir, f));
-    }
-    const body = [
-      'import json, sys',
-      `sys.path.insert(0, ${JSON.stringify(dir)})`,
-      'import source_ids, steward_table, agent_states, hook_runner',
-      'print(json.dumps({"OPENCODE_IDS": list(source_ids.OPENCODE_IDS), "CLAUDE": steward_table.CLAUDE, "OTHER_SOURCES": list(steward_table.OTHER_SOURCES),',
-      '  "LABELS": steward_table.LABELS, "HOST_SOURCE": agent_states.HOST_SOURCE, "HOSTS": sorted(hook_runner.HOSTS)}))',
-    ].join('\n');
-    const r = cp.spawnSync(python, ['-B', '-c', body], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-    let py = null;
-    try { py = JSON.parse(r.stdout); } catch (_) { py = null; }
-    if (!py) { bad(`the shared Python's tables could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`); return; }
-    compare(tables(py, 'py'));
   }
 };

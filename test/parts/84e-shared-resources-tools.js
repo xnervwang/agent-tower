@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The `resources` tool of the Codex plugin's MCP server and of the OpenCode plugin: each runs resources.py, or the
- * Codex server's Node form resources.js, so a call writes the conversation's registration in Agent Tower's own folder.
- * OpenCode's tool is there only while config.json does not switch registering off.
+ * The `resources` tool of the Codex plugin's MCP server and of the OpenCode plugin: each runs resources.js, so a call
+ * writes the conversation's registration in Agent Tower's own folder. OpenCode's tool is there only while config.json
+ * does not switch registering off.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -15,17 +15,14 @@ const path = require('path');
 const THREAD = '5e000000-0000-7000-8000-0000000000b2';
 const SES = 'ses_df3c20000ffeFakeSession0b3';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+module.exports = async ({ eq, tmp, root }) => {
   const base = fs.realpathSync(tmp('resources-tools'));
   const chatHome = path.join(base, 'chat-home');
   const made = path.join(base, 'made');
   fs.mkdirSync(made);
 
-  /* ── Codex: its server in Node, which Agent Tower's launcher starts, and in Python, kept for the conversations that
-     started it before ── */
-  for (const script of ['plan-mcp.js', 'plan-mcp.py']) {
-    if (script.endsWith('.py') && !python) { note('no Python 3.7 or later here: the Codex server\'s Python form was not run'); continue; }
+  /* ── Codex: its server, which Agent Tower's launcher starts ── */
+  for (const script of ['plan-mcp.js']) {
     const home = path.join(base, `codex-home-${script}`);
     const chat = path.join(base, `codex-chat-home-${script}`);
     const plan = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower', `${THREAD}.json`);
@@ -33,9 +30,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
       call(3, { plan, action: 'add', path: made, note: 'the build output' }), call(4, { plan, action: 'list' }),
       call(5, { plan, action: 'add', path: 'relative/path' }), call(6, { plan, action: 'remove', path: made })];
-    const r = cp.spawnSync(script.endsWith('.js') ? process.execPath : python, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', script)], {
+    const r = cp.spawnSync(process.execPath, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', script)], {
       cwd: base, input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
-      env: { ...process.env, CODEX_HOME: home, AGENT_TOWER_CHAT_HOME: chat, PYTHONDONTWRITEBYTECODE: '1', ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60000 });
+      env: { ...process.env, CODEX_HOME: home, AGENT_TOWER_CHAT_HOME: chat, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60000 });
     const answers = String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
     const of = (id) => (answers.find((a) => a.id === id) || {}).result || {};
     const text = (id) => ((of(id).content || [])[0] || {}).text || '';
@@ -53,7 +50,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
       `a relative path, or an action resources does not have, is refused before the script runs (${script})`);
   }
 
-  if (!python) { note('no Python 3.7 or later here: the OpenCode resources tool was not run'); return; }
   /* ── OpenCode ── */
   {
     const hooks = path.join(base, 'opencode-hooks');

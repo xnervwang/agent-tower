@@ -29,8 +29,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const hooksDir = path.join(shipped, 'agent-work-plan', 'hooks');
   eq(scripts.filter((n) => !fs.existsSync(path.join(hooksDir, `${n}.js`))), [],
     `every script the plugin registers has its Node form beside it (${scripts.length} scripts: ${scripts.join(', ')})`);
-  const table = [...new Set([...fs.readFileSync(path.join(hooksDir, 'run-event.py'), 'utf8').matchAll(/\("([A-Za-z0-9_.-]+)\.py", \d+\)/g)].map((m) => m[1]))].sort();
-  eq(table.filter((n) => !fs.existsSync(path.join(hooksDir, `${n}.js`))), [],
+  const table = [...new Set([...fs.readFileSync(path.join(hooksDir, 'run-event.js'), 'utf8').matchAll(/\['([A-Za-z0-9_.-]+)\.js', \d+\]/g)].map((m) => m[1]))].sort();
+  eq([table.length > 0, table.filter((n) => !fs.existsSync(path.join(hooksDir, `${n}.js`)))], [true, []],
     `every script run-event runs has its Node form beside it (${table.length} scripts: ${table.join(', ')})`);
 
   /* The plugin's own hooks.json and .mcp.json, in a copy of it where every registered script has a Node form. */

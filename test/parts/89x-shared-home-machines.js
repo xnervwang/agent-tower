@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The work plan plugin's Python on a home folder that several machines share, as a home on NFS: this machine is played
+ * The work plan plugin's scripts, in a copy of the Claude Code plugin (which node build/copies.js makes from
+ * shared/plugin/), on a home folder that several machines share, as a home on NFS: this machine is played
  * by a pid domain set in AGENT_WORK_PLAN_PID_DOMAIN, and the records of another machine carry another domain. A pid of
  * another machine is never checked here, and what each reader does with such a record: Claude Code's session records
- * count as running (steward.py, peeking.py) or are not this machine's to message (steward-send-guard.py), a window entry
+ * count as running (steward.js, peeking.js) or are not this machine's to message (steward-send-guard.js), a window entry
  * is open by its time alone, and a conversation host there is not one here. The pid domain and the file names agree
  * with Agent Tower's JavaScript, and a temporary file's name cannot be another machine's.
  */
@@ -23,63 +24,43 @@ const THERE = 'linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]';
 /* A pid no process has here. */
 const GONE = 2147483000;
 
-module.exports = async ({ eq, note, tmp, root, claudeData }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the shared home folder checks of the plugin\'s Python were not run'); return; }
-  const shared = path.join(root, 'shared', 'plugin');
-  const hooks = path.join(tmp('machines-plugin'), 'hooks');
-  fs.mkdirSync(hooks, { recursive: true });
-  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+module.exports = async ({ eq, tmp, root, claudeData }) => {
+  const plugin = tmp('machines-plugin');
+  fs.cpSync(path.join(root, 'chat', 'claude-plugin', 'agent-work-plan'), plugin, { recursive: true });
+  const hooks = path.join(plugin, 'hooks');
   const config = tmp('machines-config'), home = tmp('machines-shared');
   const data = claudeData(config);
-  const base = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_SUPERVISORS: data,
+  const base = { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_SUPERVISORS: data,
     CLAUDE_PLUGIN_DATA: data, CLAUDE_CODE_SESSION_ID: '' };
   const py = (body, { domain = HERE, input = '' } = {}) => {
     const env = { ...base };
     if (domain === null) delete env.AGENT_WORK_PLAN_PID_DOMAIN; else env.AGENT_WORK_PLAN_PID_DOMAIN = domain;
-    const r = cp.spawnSync(python, ['-B', '-c', `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\n${body}`], { encoding: 'utf8', env, input });
+    const r = cp.spawnSync(process.execPath, ['-e', `const fs = require('fs');
+const path = require('path');
+const m = (name) => require(path.join(${JSON.stringify(hooks)}, name + '.js'));
+const out = (v) => process.stdout.write(JSON.stringify(v));
+${body}`], { encoding: 'utf8', env, input });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-900) }; }
   };
 
   /* The pid domain and the names made of it, as the JavaScript gives them. */
   const machine = require(path.join(root, 'src', 'engines', 'claude', 'machine.js'));
   const pythons = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
-  eq(py('import proc_alive\nprint(json.dumps(proc_alive.pid_domain()))', { domain: null }), machine.pidDomain(),
-    'Python gives this machine the pid domain src/engines/claude/machine.js gives it');
+  eq(py("out(m('proc_alive').pid_domain());", { domain: null }), machine.pidDomain(),
+    'the plugin gives this machine the pid domain src/engines/claude/machine.js gives it');
   const domains = [HERE, 'linux-host:build-7.example:pid:[4026532001]', 'darwin:macbook.local', 'linux:abc:', 'odd domain:/x'];
-  eq(py(`import proc_alive\nprint(json.dumps([proc_alive.machine_name(d) for d in ${JSON.stringify(domains)}]))`), domains.map(pythons.nameOf),
+  eq(py(`out(${JSON.stringify(domains)}.map((d) => m('proc_alive').machine_name(d)));`), domains.map(pythons.nameOf),
     'and each domain the file name pythons.js gives it');
-  /* Each system as a supported Python names it (sys.platform; on Android before 3.13 "linux" with
-     sys.getandroidapilevel()), and the name Node gives it (process.platform). */
-  const systems = [['linux', false, 'linux'], ['darwin', false, 'darwin'], ['win32', false, 'win32'], ['freebsd', false, 'freebsd'],
-    ['freebsd14', false, 'freebsd'], ['openbsd7', false, 'openbsd'], ['sunos5', false, 'sunos'], ['aix', false, 'aix'], ['aix7', false, 'aix'],
-    ['android', false, 'android'], ['linux', true, 'android'], ['cygwin', false, 'cygwin']];
-  eq(py(`import proc_alive
-real, out = sys.platform, []
-for name, android in [${systems.map(([n, a]) => `(${JSON.stringify(n)}, ${a ? 'True' : 'False'})`).join(', ')}]:
-    sys.platform = name
-    if android:
-        sys.getandroidapilevel = lambda: 24
-    elif hasattr(sys, "getandroidapilevel"):
-        del sys.getandroidapilevel
-    out.append(proc_alive._platform())
-sys.platform = real
-print(json.dumps(out))`), systems.map((s) => s[2]),
-    'and of each system the name Node gives it; Cygwin\'s, whose pids are not the Windows ones, stays its own');
 
   /* A temporary file's name: the pid and a random number, in the form the sweeps know. */
-  const names = py(`import plan_common
-seen = []
-real = os.replace
-def spy(a, b):
-    seen.append(os.path.basename(a))
-    real(a, b)
-os.replace = spy
-target = os.path.join(${JSON.stringify(tmp('machines-write'))}, "x.json")
-plan_common.write_atomic(target, "1")
-plan_common.write_atomic(target, "2")
-print(json.dumps([seen, os.getpid()]))`);
+  const names = py(`const C = m('plan_common');
+const seen = [];
+const real = fs.renameSync;
+fs.renameSync = (a, b) => { seen.push(path.basename(a)); return real(a, b); };
+const target = path.join(${JSON.stringify(tmp('machines-write'))}, 'x.json');
+C.write_atomic(target, '1');
+C.write_atomic(target, '2');
+out([seen, process.pid]);`);
   eq([Array.isArray(names[0]) && names[0].every((n) => new RegExp(`^x\\.json\\.${names[1]}\\.\\d+\\.tmp$`).test(n)), names[0] && names[0][0] !== names[0][1]], [true, true],
     'write_atomic names its temporary file by the pid and a random number, so that the same pid on another machine writes another file');
 
@@ -91,16 +72,12 @@ print(json.dumps([seen, os.getpid()]))`);
   rec(GONE - 1, S(2), { status: 'busy', pidDomain: HERE });
   rec(GONE - 2, S(3), { status: 'busy' });
   rec(process.pid, S(4), { status: 'idle', pidDomain: HERE, name: 'local' });
-  eq(py('import steward\nprint(json.dumps(steward.states(), sort_keys=True))'), { [S(1)]: 'working', [S(4)]: 'idle' },
-    'steward.py counts another machine\'s record as running in the state it gives, and judges this machine\'s by the pid');
-  eq(py(`import peeking\nprint(json.dumps([peeking.state_of(s) for s in ${JSON.stringify([S(1), S(2), S(3), S(4)])}]))`), ['working', 'not running', 'not running', 'idle'],
-    'peeking.py reads the state of a conversation the same way');
+  eq(py("const s = m('steward').states(); out(Object.fromEntries(Object.keys(s).sort().map((k) => [k, s[k]])));"), { [S(1)]: 'working', [S(4)]: 'idle' },
+    'steward.js counts another machine\'s record as running in the state it gives, and judges this machine\'s by the pid');
+  eq(py(`out(${JSON.stringify([S(1), S(2), S(3), S(4)])}.map((s) => m('peeking').state_of(s)));`), ['working', 'not running', 'not running', 'idle'],
+    'peeking.js reads the state of a conversation the same way');
   rec(process.pid + 1, S(5), { status: 'idle', pidDomain: THERE, name: 'local' });
-  const guard = `import importlib.util
-spec = importlib.util.spec_from_file_location("guard", os.path.join(${JSON.stringify(hooks)}, "steward-send-guard.py"))
-guard = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(guard)
-print(json.dumps(sorted(s[1] for s in guard.sessions())))`;
+  const guard = "out(m('steward-send-guard').sessions().map((s) => s[1]).sort());";
   eq(py(guard), [S(4)], 'the send guard lists only this machine\'s live sessions: SendMessage reaches none on another machine');
 
   /* The windows' entries. */
@@ -112,7 +89,7 @@ print(json.dumps(sorted(s[1] for s in guard.sessions())))`;
   entry(2, { pid: GONE, domain: HERE, at: now });
   entry(3, { pid: GONE, domain: THERE, at: now - 10 * 60000 });
   entry(4, { pid: process.pid, at: now });
-  eq(py(`import steward_table\nprint(json.dumps(sorted(w["name"] for w in steward_table.open_windows(${JSON.stringify(data)}))))`), ['w1', 'w4'],
+  eq(py(`out(m('steward_table').open_windows(${JSON.stringify(data)}).map((w) => w.name).sort());`), ['w1', 'w4'],
     'a window entry of another machine is open while it is fresh, whatever its pid does here; this machine\'s also needs its process');
 
   /* The conversation host's record. */
@@ -122,7 +99,7 @@ print(json.dumps(sorted(s[1] for s in guard.sessions())))`;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ format: 1, by: 'host', pid: process.pid, start: '1', at: now, ...more }));
   };
-  const runs = () => py(`import messaging\nprint(json.dumps(messaging.taker_runs(${JSON.stringify(home)})))`);
+  const runs = () => py(`out(m('messaging').taker_runs(${JSON.stringify(home)}));`);
   host(record(THERE), { domain: THERE });
   const there = runs();
   host(record(HERE), { domain: THERE });
@@ -134,7 +111,7 @@ print(json.dumps(sorted(s[1] for s in guard.sessions())))`;
     'a conversation host of another machine, in its own record or in this one\'s, does not take this machine\'s requests; one of this machine, or one with no domain in this machine\'s record, as before');
 
   /* The record of a conversation's background work names the pid domain beside the pid. */
-  const out = cp.spawnSync(python, ['-B', path.join(hooks, 'record-background.py'), data], { encoding: 'utf8',
+  const out = cp.spawnSync(process.execPath, [path.join(hooks, 'record-background.js'), data], { encoding: 'utf8',
     env: { ...base, AGENT_WORK_PLAN_PID_DOMAIN: THERE, CLAUDE_PID: '4321' },
     input: JSON.stringify({ session_id: S(6), hook_event_name: 'Stop', background_tasks: [{ id: 't1', type: 'shell', status: 'running' }] }) });
   let tasks = null;
