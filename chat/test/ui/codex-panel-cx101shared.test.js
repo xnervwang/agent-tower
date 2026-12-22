@@ -410,6 +410,10 @@ test("the banner's button says Try again on a Claude Code or OpenCode page, as t
     assert.equal(bar.querySelector('.held-retry').classList.contains('secondary'), true, `${agent}: the secondary button`);
     p.applyReadOnly({ text: 'Opening this conversation here…', retry: true, busy: true });
     assert.equal(bar.querySelector('.held-retry').textContent, 'Try again', `${agent}: while it opens`);
+    p.applyReadOnly({ text: 'Failed to resume chat\nno rollout found', retry: true, error: true });
+    assert.equal(bar.querySelector('.held-retry').textContent, 'Retry', `${agent}: Codex's red row keeps Retry on whatever page it is drawn`);
+    p.applyReadOnly({ text: 'Open in another process.', retry: true });
+    assert.equal(bar.querySelector('.held-retry').textContent, 'Try again', `${agent}: and the banner after it says Try again again`);
   }
   const cx = lockPage('Codex');
   cx.applyReadOnly({ text: HELD, retry: true });
