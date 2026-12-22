@@ -365,3 +365,75 @@ test('malformed links and maps are read as far as they go', () => {
   sound(r, 'malformed');
   assert.ok(r.cards.length >= 2);
 });
+
+/* The agent map and the links the window step agent-map-view gives each page (test/vscode/chat/lib/agent-map-view.js). */
+const stepMap = (engine) => ({
+  shown: true, me: { title: 'Agent map view', dot: 'waiting' },
+  subagents: [1, 2].map((i) => ({ key: `subagent:0:sub${i}`, kind: 'subagent', id: `sub${i}`, title: 'Explore the parser', startMs: 1000 })),
+  background: [{ key: 'command:0:am-bg', kind: 'command', id: 'am-bg', command: 'npm run watch', title: '', startMs: 1000 }],
+  scheduled: engine === 'claude' ? [{ key: 'scheduled:0:am-cron', kind: 'scheduled', id: 'am-cron', prompt: 'Look at the CI run again', recurring: true }] : [],
+});
+const stepLinks = () => ({
+  key: 'test:agent-map-view', title: 'Agent map view',
+  supervisors: [
+    { key: 'claude-code:lead', sourceId: 'claude-code', sessionId: 'lead', title: 'Plugin supervisor', lead: true, where: { kind: 'window', label: 'tower [SSH: dev]' } },
+    { key: 'codex:t-observer', sourceId: 'codex', sessionId: 't-observer', title: 'Release watcher', lead: false, where: { kind: 'background' } },
+  ],
+  manages: [],
+  rows: [
+    { number: '1', title: 'Lay out the cards', state: 'doing' },
+    { number: '2', title: 'Pick the colour of a mutual wait', state: 'waiting', waitingOn: 'user', question: 'Red or orange?' },
+    { number: '3', title: 'Merge the page half', state: 'waiting', waitingOn: 'session',
+      awaits: { kind: 'session', key: 'opencode:ses_amint', sourceId: 'opencode', sessionId: 'ses_amint', title: 'Integration', where: { kind: 'background' }, mutual: true } },
+    { number: '4', title: 'Name the map button', state: 'waiting', waitingOn: 'user', question: 'Agent map or Map?' },
+    { number: '5', title: 'Wait for a reviewer', state: 'waiting', waitingOn: 'session' },
+    { number: '6', title: 'Keep the legend short', state: 'waiting', waitingOn: 'user', question: 'One line or two?' },
+    { number: '7', title: 'Shots after the layout', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'Lay out the cards', state: '' } },
+  ],
+  waitedBy: [{ key: 'opencode:ses_amint', sourceId: 'opencode', sessionId: 'ses_amint', title: 'Integration', where: { kind: 'background' }, rows: [{ number: '4', title: 'Take the map' }, { number: '5', title: 'Pack the trial' }] }],
+  relays: [{ key: 'claude-code:lead', sourceId: 'claude-code', sessionId: 'lead', title: 'Plugin supervisor', direction: 'in', count: 3 }],
+  talks: [],
+});
+/* Pictures to read: the window step's on each page, wide and narrow, and this file's own. */
+function pictures() {
+  const out = [];
+  for (const narrow of [false, true]) {
+    for (const engine of ['claude', 'codex', 'opencode']) out.push([`the step's ${engine} page${narrow ? ', narrow' : ''}`, G.build({ map: stepMap(engine), links: stepLinks(), me: { title: 'Agent map view', dot: 'waiting', engine }, narrow })]);
+    out.push([`the links and map of this file${narrow ? ', narrow' : ''}`, G.build({ map: map(), links: links(), me: { title: 'Main', engine: 'claude' }, narrow })]);
+  }
+  return out;
+}
+const rectGap = (a, b) => Math.hypot(Math.max(0, a.x1 - b.x2, b.x1 - a.x2), Math.max(0, a.y1 - b.y2, b.y1 - a.y2));
+
+test('no two lines run along one another: no level or upright stretch drawn by two lines, or closer than 3 px', () => {
+  for (const [what, r] of pictures()) {
+    const lines = r.edges.map((e) => ({ e, pieces: piecesOf(e.d) }));
+    for (let a = 0; a < lines.length; a++) for (let b = a + 1; b < lines.length; b++) {
+      for (const p of lines[a].pieces) for (const q of lines[b].pieces) {
+        const level = p.level && !p.upright && q.level && !q.upright && Math.abs(p.y1 - q.y1) < 3 && Math.min(p.x2, q.x2) - Math.max(p.x1, q.x1) > 1;
+        const upright = p.upright && !p.level && q.upright && !q.level && Math.abs(p.x1 - q.x1) < 3 && Math.min(p.y2, q.y2) - Math.max(p.y1, q.y1) > 1;
+        assert.ok(!level && !upright, `${what}: the lines ${lines[a].e.from}>${lines[a].e.to} and ${lines[b].e.from}>${lines[b].e.to} run along one another at ${JSON.stringify(p)} and ${JSON.stringify(q)}`);
+      }
+    }
+  }
+});
+
+test('a count sits on its line with nothing else within 3 px: no other line, count, card or chip', () => {
+  let counted = 0;
+  for (const [what, r] of pictures()) {
+    const pills = r.edges.filter((e) => e.label).map((e) => ({ e, rect: { x1: e.mid.x - G.countW(e.label) / 2, x2: e.mid.x + G.countW(e.label) / 2, y1: e.mid.y - G.COUNT_H / 2, y2: e.mid.y + G.COUNT_H / 2 } }));
+    const boxes = all(r).map((b) => ({ id: b.id, x1: b.x - b.w / 2, x2: b.x + b.w / 2, y1: b.y - b.h / 2, y2: b.y + b.h / 2 }));
+    for (const { e, rect } of pills) {
+      counted++;
+      /* On its own line: the pill's middle on one of its pieces. */
+      assert.ok(piecesOf(e.d).some((p) => e.mid.x >= p.x1 - 0.11 && e.mid.x <= p.x2 + 0.11 && e.mid.y >= p.y1 - 0.11 && e.mid.y <= p.y2 + 0.11), `${what}: the count of ${e.from}>${e.to} is on its line`);
+      for (const o of r.edges) {
+        if (o === e) continue;
+        for (const p of piecesOf(o.d)) assert.ok(rectGap(rect, p) >= G.COUNT_CLEAR - 0.15, `${what}: the count "${e.label}" of ${e.from}>${e.to} at ${e.mid.x},${e.mid.y} is ${rectGap(rect, p).toFixed(1)} px from the line ${o.from}>${o.to}`);
+      }
+      for (const b of boxes) assert.ok(rectGap(rect, b) >= G.COUNT_CLEAR - 0.15, `${what}: the count of ${e.from}>${e.to} is ${rectGap(rect, b).toFixed(1)} px from ${b.id}`);
+      for (const q of pills) if (q.e !== e) assert.ok(rectGap(rect, q.rect) >= G.COUNT_CLEAR - 0.15, `${what}: two counts meet`);
+    }
+  }
+  assert.ok(counted >= 12, `the pictures have counts to read (${counted})`);
+});
