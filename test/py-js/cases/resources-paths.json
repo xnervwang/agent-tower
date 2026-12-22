@@ -1,0 +1,224 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "chat_home"
+  },
+  {
+   "function": "registry_dir"
+  },
+  {
+   "function": "file_for",
+   "args": [
+    "claude-code",
+    "ABCDEF01-0000"
+   ]
+  },
+  {
+   "function": "file_for",
+   "args": [
+    "codex",
+    "ABCDEF01-0000"
+   ]
+  },
+  {
+   "function": "file_for",
+   "args": [
+    "opencode",
+    "ses_Ab"
+   ]
+  },
+  {
+   "function": "own_file",
+   "args": [
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "own_file",
+   "args": [
+    "/x/y/ABC.def.json"
+   ]
+  },
+  {
+   "function": "own_file",
+   "args": [
+    "noext"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "{ROOT}/a/../b/./c"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "rel/x"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "~"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "~/x"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "/"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "//x/y"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "///x/y"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "~root/x"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "~no-such-user-here/x"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "/proc/self/cwd/x"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "/proc/self/cwd/../x"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "normal",
+   "args": [
+    "/proc/self/cwd/"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "real",
+   "args": [
+    "/proc/self/cwd"
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "real",
+   "args": [
+    "{ROOT}/no/such/../x"
+   ]
+  },
+  {
+   "function": "real",
+   "args": [
+    ".."
+   ]
+  },
+  {
+   "function": "within",
+   "args": [
+    "/a/b",
+    "/a"
+   ]
+  },
+  {
+   "function": "within",
+   "args": [
+    "/ab",
+    "/a"
+   ]
+  },
+  {
+   "function": "within",
+   "args": [
+    "/a",
+    "/a/"
+   ]
+  },
+  {
+   "function": "within",
+   "args": [
+    "/a",
+    "/a"
+   ]
+  },
+  {
+   "function": "within",
+   "args": [
+    "/x",
+    "/"
+   ]
+  },
+  {
+   "function": "within",
+   "args": [
+    "/a/b",
+    "/a//"
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*",
+  "/proc/[0-9]+"
+ ]
+}
