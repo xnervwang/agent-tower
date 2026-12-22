@@ -1,10 +1,10 @@
 {
  "calls": [
   {
-   "value": "The user is in America/Los_Angeles (PDT, UTC-07:00), where it is now Sun 2026-10-18 09:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+   "value": "The user is in America/Los_Angeles (PDT, UTC-07:00), where it is now Sun 2026-10-18 09:41. This machine runs on <masked> (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
   },
   {
-   "value": "The user is in America/Los_Angeles (PST, UTC-08:00), where it is now Fri 2026-12-18 08:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+   "value": "The user is in America/Los_Angeles (PST, UTC-08:00), where it is now Fri 2026-12-18 08:41. This machine runs on <masked> (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
   },
   {
    "value": [

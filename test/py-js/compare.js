@@ -80,6 +80,8 @@
  *             (below); with a later one it is not run and its line is "skip" rather than "ok" or "FAIL"
  *   skip_on   [<process.platform>, ...]: the case is not run on those systems, as a call's (below), and its line is
  *             "skip"
+ *   needs     [<absolute path>, ...]: files of the system the case reads that some machines leave out, as a zone
+ *             database without its right/ zones: where one is not there the case is not run and its line is "skip"
  * and for a script:
  *   script    the script's name without .py or .js, e.g. "plan-row"
  *   args      its arguments
@@ -591,6 +593,16 @@ function main(argv) {
     if (c.skip_on !== undefined && !Array.isArray(c.skip_on)) { process.stderr.write(`${file}: skip_on is a list of systems\n`); return 2; }
     if (Array.isArray(c.skip_on) && c.skip_on.includes(process.platform)) {
       process.stdout.write(`skip  ${file} (not made on ${process.platform})\n`);
+      continue;
+    }
+    if (c.needs !== undefined && !(Array.isArray(c.needs) && c.needs.every((p) => typeof p === 'string' && path.isAbsolute(p)))) {
+      process.stderr.write(`${file}: needs is a list of absolute paths\n`);
+      return 2;
+    }
+    const missing = (c.needs || []).filter((p) => !fs.existsSync(p));
+    if (missing.length) {
+      process.stdout.write(`skip  ${file} (this machine has no ${missing.join(', ')})\n`);
+      if (mode === 'write') process.stdout.write('      expected value not written: the case was not made\n');
       continue;
     }
     const dir = path.dirname(path.resolve(file));
