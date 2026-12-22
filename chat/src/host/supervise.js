@@ -8,10 +8,10 @@
  * them. A conversation the user picked as a supervisor makes them in its agent's way:
  *
  *   OpenCode     the plugin's supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over and
- *                supervise_model tools, which have the shared supervising.py write the request (`via` 'tool')
+ *                supervise_model tools, which have the shared supervising.js write the request (`via` 'tool')
  *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
- *   Claude Code  steward-relay.py from its Bash or PowerShell tool, which writes the same requests through
- *                supervising.py (`via` 'command'; src/host/shell-calls.js reads the command back)
+ *   Claude Code  steward-relay.js from its Bash or PowerShell tool, which writes the same requests through
+ *                supervising.js (`via` 'command'; src/host/shell-calls.js reads the command back)
  *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand()), in PowerShell on
  *                Windows (shellDialect())
  *
@@ -22,7 +22,7 @@
  * src/agent-host/checks.js) for those calls, as src/host/messages.js watches the messages'.
  * A request is confirmed only by a call of its kind in that conversation's own events, made the way `via` says, whose
  * parameters, with defaults filled in, equal `text` and the other fields of `details` string for string. Besides `at`
- * and `via`, `details` holds exactly the tool's parameters; a command's are what steward-relay.py passes supervising.py
+ * and `via`, `details` holds exactly the tool's parameters; a command's are what steward-relay.js passes supervising.js
  * for it. The time this window saw the call stands for when it was made, and must lie between CALL_BEFORE_MS before
  * the request was written and CALL_AFTER_MS after; a call that waited at its permission prompt counts from the moment
  * it was allowed (approved-calls.js). A subagent's calls come inside `subagent` events and are not read.
@@ -38,7 +38,7 @@ const approvedCalls = require('./approved-calls');
 const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model))$/;
 /* Per kind: its tool, whether the request's `text` comes from the tool's `text` parameter (else it is ''), the tool's
    other parameters with their defaults (`undefined` for a required one), and `flags`: the parameters a request carries
-   only when the command gave them, each then `true` (--tab and --show, as steward-relay.py writes them). */
+   only when the command gave them, each then `true` (--tab and --show, as steward-relay.js writes them). */
 const SHOWN = Object.freeze(['tab', 'show']);
 const KINDS = Object.freeze({
   relay: Object.freeze({ tool: 'supervise_relay', text: true, fields: Object.freeze({ to: undefined, action: 'send', asked: false }) }),
@@ -46,16 +46,16 @@ const KINDS = Object.freeze({
   'take-lead': Object.freeze({ tool: 'supervise_take_lead', text: false, fields: Object.freeze({ key: undefined, ask: false }) }),
   'hand-over': Object.freeze({ tool: 'supervise_hand_over', text: true, fields: Object.freeze({ key: undefined }) }),
   model: Object.freeze({ tool: 'supervise_model', text: false, fields: Object.freeze({ key: undefined, model: '', effort: '' }) }),
-  /* Only steward-relay.py makes these, run by a Claude Code or an Antigravity supervisor; no tool does. */
-  close: Object.freeze({ tool: 'steward-relay.py', text: false, fields: Object.freeze({ to: undefined, confirmed: false }) }),
-  open: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ folder: undefined, temp: false }), flags: SHOWN }),
-  resume: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined }), flags: SHOWN }),
-  handoff: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({}) }),
-  draft: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined, row: undefined }) }),
+  /* Only steward-relay.js makes these, run by a Claude Code or an Antigravity supervisor; no tool does. */
+  close: Object.freeze({ tool: 'steward-relay.js', text: false, fields: Object.freeze({ to: undefined, confirmed: false }) }),
+  open: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ folder: undefined, temp: false }), flags: SHOWN }),
+  resume: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ to: undefined }), flags: SHOWN }),
+  handoff: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({}) }),
+  draft: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ to: undefined, row: undefined }) }),
   /* `ids`: the conversations named, each as the script reads its key, joined with single spaces. */
-  archive: Object.freeze({ tool: 'steward-relay.py', text: false, fields: Object.freeze({ ids: undefined }) }),
+  archive: Object.freeze({ tool: 'steward-relay.js', text: false, fields: Object.freeze({ ids: undefined }) }),
   /* `to`: the conversation they are moved to; `ids` as for archive; `text` the reason of a move with `auto`. */
-  transfer: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined, ids: undefined, auto: false }) }),
+  transfer: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ to: undefined, ids: undefined, auto: false }) }),
 });
 /* Codex reports an MCP tool's call as <server>_<tool>. */
 const CODEX_SERVER = 'work_plan';
@@ -190,7 +190,7 @@ function createSuperviseChecks(deps = {}) {
       if (waited >= confirmMs) break;
       await sleep(pollMs);
     }
-    log(`${kind} request from ${id}: no ${details.via === 'command' ? 'steward-relay.py command' : `${spec.tool} call`} with those parameters was seen in it`);
+    log(`${kind} request from ${id}: no ${details.via === 'command' ? 'steward-relay.js command' : `${spec.tool} call`} with those parameters was seen in it`);
     return false;
   }
 
