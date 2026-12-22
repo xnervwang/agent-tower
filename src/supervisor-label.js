@@ -12,7 +12,7 @@
 const { withoutMarks } = require('./title-marks');
 
 /* At most this many conversations in each of `leading` and `observing`. */
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
 const MAX_TITLE = 200;
 
 /* `{ lead, observers, leading, observing, manages, self }` for the plan summary of conversation `self`, or null when

@@ -85,7 +85,7 @@ print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(),
     fs.mkdirSync(m.ap, { recursive: true });
     fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Fix the parser', state: 'doing' }] }));
     fs.writeFileSync(path.join(m.sup, 'stewards.json'), JSON.stringify({ version: 5,
-      stewards: { [CX]: { manages: [M], at: 1, title: 'Codex supervisor', names: { [M]: 'Fix the build' }, paths: { [M]: plan } } },
+      stewards: { [CX]: { manages: [M], at: 1, title: 'Codex supervisor', names: { [M]: 'Fix the build' }, paths: { [M]: plan }, since: { [M]: Date.now() } } },
       leads: { [M]: { lead: CX, term: 2, at: 1, why: 'first' } } }));
     const got = py(m, 'codex', `
 import os, supervising as S

@@ -16,7 +16,7 @@ Supervisor panel.
    should work in and give you its session id (see step 3 for where it shows); the move makes it a supervisor. Any
    conversation you start with `--open` is an Antigravity conversation like yours.
 
-3. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first,
+3. Move up to 100 conversations per command. Give the target's session ID first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
    conversations you manage: `- "<title>" (<session id>): lead; ...`. Hover over any conversation's row in Agent
    Tower's session list to see `Session ID: <session id>`.
@@ -43,9 +43,10 @@ Supervisor panel.
 
    Agent Tower moves conversations on your list that you lead or that have no lead. It skips the target itself, any
    supervisor, any conversation off your list and any conversation being handed over to another supervisor. If another
-   supervisor leads a conversation, the script names that supervisor and skips the conversation. When the target's list
-   is full, Agent Tower unticks the conversations idle longest on that list to make room and says which it unticked.
-   It skips a conversation if none on the target's list can make room for it.
+   supervisor leads a conversation, the script names that supervisor and skips the conversation. It skips a
+   conversation while the target's list has 100 active conversations. When the target's list holds 1000, Agent Tower
+   unticks the inactive conversations idle longest on it to make room and says which it unticked, and skips a
+   conversation when none there is inactive.
 
    Check the output: the script prints `The user's message that asked for it: <time> UTC, "<text>"`, then `Moved: ...`
    or `Not moved: ...: <reason>` for each conversation. The final line says the target leads the moved conversations

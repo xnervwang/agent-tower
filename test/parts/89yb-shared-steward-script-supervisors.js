@@ -54,7 +54,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
   const sup = tmp('script-sup-supervisors');
   fs.mkdirSync(path.join(sup, 'windows'), { recursive: true });
-  const st = (list, title, at) => ({ manages: list, at, title, names: Object.fromEntries(list.map((k, i) => [k, `${title} job ${i + 1}`])) });
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const st = (list, title, at) => ({ manages: list, at, title, names: Object.fromEntries(list.map((k, i) => [k, `${title} job ${i + 1}`])),
+    since: Object.fromEntries(list.map((k) => [k, Date.now()])) });
   const first = (lead) => ({ lead, term: 1, at: 1, why: 'first' });
   fs.writeFileSync(path.join(sup, 'stewards.json'), JSON.stringify({ version: 5,
     stewards: { [CXS]: st([M1, AGM1, CL2], 'Codex lead', 1), [OCS]: st([M2, OCM2], 'OpenCode lead', 2),

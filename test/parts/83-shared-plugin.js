@@ -147,7 +147,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
           'only a Claude Code supervisor'].filter((w) => s.includes(w)),
         relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
         [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
-        missing(s, ['steward-relay.js', 'steward-peek.js', 'steward.js --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list', 'run_command',
+        missing(s, ['steward-relay.js', 'steward-peek.js', '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --list', 'run_command',
           OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
           'The Codex conversations you lead cannot hand you a message this way',
@@ -159,7 +159,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         UNNAMED.filter((w) => s.includes(w))],
       [true, true, true, [], [], [], [true, false], [], true, [], [1, true, 1], []],
       'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.js, steward-peek.js and '
-        + 'steward-relay.js by their full path in the plugin\'s folder, started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row '
+        + 'steward-relay.js, its whole list from steward-relay.js --list, by their full path in the plugin\'s folder, started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row '
         + 'command names, run as Node, and names no Python, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
         + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, says the script refuses --temp, and takes '
         + 'a handoff from a Claude Code, an OpenCode or an Antigravity conversation it leads');

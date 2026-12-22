@@ -27,6 +27,8 @@
 ### Changes
 
 - `agentTower.chat.scheduledNewConversations` is now on by default, so the **New Scheduled Task** form offers both **Start a new conversation** and **Start a new temporary conversation** under **Each time** without a settings change. Turning the setting off still stops tasks that use either choice from running.
+- Each supervisor's list now holds up to 1000 conversations, and only active conversations count toward the limit of 100, whether you tick a row, the supervisor opens a conversation, or **New conversations** adds it. A Claude Code, Codex, Antigravity or OpenCode conversation counts as active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started; it also counts for an hour after it joins the list and for an hour after its last activity. When one more conversation joins a list of 1000, Agent Tower unticks the inactive conversation that has been idle longest to make room. While some conversations on the list are inactive, the **Supervisor** heading shows `, <A> active` after the list count, and hovering over `<A> active` shows what counts as active and that a list can have at most 100 active conversations. [Conversation limits](docs/supervisor.md#conversation-limits)
+  - At the start of each turn, the supervisor gets one line per active conversation on its list, up to 30 lines, and one sentence counting the others. That sentence names the command that prints the whole list, inactive conversations included: `steward-relay.py --list` for a Claude Code or Antigravity supervisor and `supervise_list` for a Codex or OpenCode one.
 
 ## 2.0.0 - 2026-12-20
 
