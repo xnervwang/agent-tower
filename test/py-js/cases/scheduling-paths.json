@@ -1,30 +1,200 @@
 {
-  "module": "scheduling",
-  "env": {"AGENT_TOWER_HOST_HOME":""},
-  "calls": [
-    {"function":"base_dir","args":[]},
-    {"function":"requests_dir","args":[]},
-    {"function":"base_dir","args":[null]},
-    {"function":"base_dir","args":[{}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"{ROOT}/host"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"{ROOT}/host/"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"{ROOT}/a/../host/./x//y"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"rel/dir"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"./rel/../../up"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"//x//y/"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"///x"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"/"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"//"}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":"/../.."}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":""}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":null}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":0}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":5}]},
-    {"function":"base_dir","args":[{"AGENT_TOWER_HOST_HOME":["x"]}]},
-    {"function":"base_dir","args":[{"OTHER":"{ROOT}/other"}]},
-    {"function":"requests_dir","args":[{"AGENT_TOWER_HOST_HOME":"{ROOT}/host"}]},
-    {"function":"requests_dir","args":[{"AGENT_TOWER_HOST_HOME":"/"}]},
-    {"function":"requests_dir","args":[{"AGENT_TOWER_HOST_HOME":"//"}]},
-    {"function":"requests_dir","args":[{}]}
-  ]
+ "module": "scheduling",
+ "env": {
+  "AGENT_TOWER_HOST_HOME": ""
+ },
+ "calls": [
+  {
+   "function": "base_dir",
+   "args": []
+  },
+  {
+   "function": "requests_dir",
+   "args": []
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "{ROOT}/host"
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "{ROOT}/host/"
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "{ROOT}/a/../host/./x//y"
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "rel/dir"
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "./rel/../../up"
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "//x//y/"
+    }
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "///x"
+    }
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "/"
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "//"
+    }
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "/../.."
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": ""
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": null
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": 0
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": 5
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": [
+      "x"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "base_dir",
+   "args": [
+    {
+     "OTHER": "{ROOT}/other"
+    }
+   ]
+  },
+  {
+   "function": "requests_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "{ROOT}/host"
+    }
+   ]
+  },
+  {
+   "function": "requests_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "/"
+    }
+   ]
+  },
+  {
+   "function": "requests_dir",
+   "args": [
+    {
+     "AGENT_TOWER_HOST_HOME": "//"
+    }
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "requests_dir",
+   "args": [
+    {}
+   ]
+  }
+ ]
 }

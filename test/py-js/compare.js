@@ -39,7 +39,10 @@
  *   module    the module's name, e.g. "plan_common"
  *   calls     [{ "function": "<name>", "args": [...], "kwargs": { ... } } | { "get": "<name>" }, ...], each made in turn
  *             in one process per side; kwargs is the options object the Node form takes last. A value that cannot be
- *             written as JSON is compared by its kind. An exception is compared by its class name and message.
+ *             written as JSON is compared by its kind. An exception is compared by its class name and message, a
+ *             TypeError by its class alone: its wording for an argument of the wrong type changes from one Python to
+ *             the next. A call with "skip_on": [<process.platform>, ...] is not made on those systems: a path written
+ *             for POSIX is a different, unusual path on Windows, where each Python version reads it its own way.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -171,6 +174,9 @@ function norm(text, root, masks) {
   return t;
 }
 
+/* The calls of case `c` this system makes. */
+const callsHere = (c) => (c.calls || []).filter((call) => !(Array.isArray(call.skip_on) && call.skip_on.includes(process.platform)));
+
 function runSide(c, caseDir, side, { python }) {
   const root = rootFor(c, caseDir);
   const hooks = hooksOf(c.agent || 'claude');
@@ -181,8 +187,8 @@ function runSide(c, caseDir, side, { python }) {
     const file = path.join(hooks, `${c.module}.${side === 'py' ? 'py' : 'js'}`);
     if (!fs.existsSync(file)) return { root, missing: file };
     r = side === 'py'
-      ? childProcess.spawnSync(python, ['-c', PY_CALLS, hooks, c.module], { input: JSON.stringify(fill(c.calls || [], root)), env, cwd: root, encoding: 'utf8' })
-      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, hooks, c.module], { input: JSON.stringify(fill(c.calls || [], root)), env, cwd: root, encoding: 'utf8' });
+      ? childProcess.spawnSync(python, ['-c', PY_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' })
+      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' });
   } else {
     const file = path.join(hooks, `${c.script}.${side === 'py' ? 'py' : 'js'}`);
     if (!fs.existsSync(file)) return { root, missing: file };
@@ -212,7 +218,9 @@ function differences(c, py, js) {
     let b;
     try { a = JSON.parse(norm(py.stdout, py.root, masks)); } catch (_) { return [`Python's calls did not finish: ${norm(py.stderr, py.root, masks).slice(-2000)}`]; }
     try { b = JSON.parse(norm(js.stdout, js.root, masks)); } catch (_) { return [`Node's calls did not finish: ${norm(js.stderr, js.root, masks).slice(-2000)}`]; }
-    (c.calls || []).forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(a[i])), JSON.stringify(sorted(b[i]))));
+    /* A TypeError is compared by its class alone (see above). */
+    const shape = (r) => (r && r.raised === 'TypeError' ? { raised: 'TypeError' } : r);
+    callsHere(c).forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(shape(a[i]))), JSON.stringify(sorted(shape(b[i])))));
     return out;
   }
   say('exit status', py.code, js.code);
