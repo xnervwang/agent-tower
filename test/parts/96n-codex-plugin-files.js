@@ -19,6 +19,7 @@ const OWN = Object.freeze([
   'chat/codex-plugin/agent-work-plan/.codex-plugin/plugin.json',
   'chat/codex-plugin/agent-work-plan/.mcp.json',
   'chat/codex-plugin/agent-work-plan/assets/icon.png',
+  'chat/codex-plugin/agent-work-plan/hooks/guard-work-plan.js',
   'chat/codex-plugin/agent-work-plan/hooks/guard-work-plan.py',
   'chat/codex-plugin/agent-work-plan/hooks/hooks.json',
   'chat/codex-plugin/agent-work-plan/hooks/mark-waiting.py',
