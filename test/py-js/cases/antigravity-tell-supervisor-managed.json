@@ -14,10 +14,12 @@
   "PYTHONIOENCODING": "utf-8",
   "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup"
  },
+ "why": "On Windows the Node launcher is a full path, which PowerShell runs only with & in front, where Python's launcher is the bare python3: the one word before the supervisor's relay command is masked",
  "mask": [
   "\\b1[0-9]{9}\\.[0-9]+\\b",
   "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)",
-  "[0-9a-f]{32}"
+  "[0-9a-f]{32}",
+  "run (?:& )?(?=<run steward-relay>)"
  ],
  "stderr": "exact",
  "stdin": {
