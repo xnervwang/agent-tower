@@ -54,8 +54,9 @@
  *     included. It is written as json.dumps(indent=2, ensure_ascii=False) writes it.
  *   - Paths are taken apart, made absolute and resolved as os.path does (posixpath, or ntpath on Windows), and the
  *     temporary folder is the one tempfile.gettempdir() finds.
- *   - An error of the file system is Node's own, and is worded with the C library's words for its code, as Python's
- *     OSError.strerror gives them.
+ *   - An error of the file system is Node's own, and is worded as Python's OSError on this system by pycompat's
+ *     oserror() (on Windows, Windows' own words for the os functions Python ran through it), naming the path as it was
+ *     given.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -64,7 +65,7 @@ const os = require('os');
 const nodePath = require('path');
 const tty = require('tty');
 
-const { PyFloat, SystemExit, json_dumps, py_float, run_cli } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
 const A = require('./plan_agent');
 const planCommon = require('./plan_common');
 
@@ -268,26 +269,6 @@ function pyEqual(a, b) {
 
 /* ── Errors of the file system ── */
 
-/* The C library's words for an error code, which Python gives as OSError.strerror. */
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', ESRCH: 'No such process',
-  EINTR: 'Interrupted system call', EIO: 'Input/output error', ENXIO: 'No such device or address',
-  EBADF: 'Bad file descriptor', EAGAIN: 'Resource temporarily unavailable', ENOMEM: 'Cannot allocate memory',
-  EACCES: 'Permission denied', EFAULT: 'Bad address', EBUSY: 'Device or resource busy', EEXIST: 'File exists',
-  EXDEV: 'Invalid cross-device link', ENODEV: 'No such device', ENOTDIR: 'Not a directory', EISDIR: 'Is a directory',
-  EINVAL: 'Invalid argument', ENFILE: 'Too many open files in system', EMFILE: 'Too many open files',
-  ETXTBSY: 'Text file busy', EFBIG: 'File too large', ENOSPC: 'No space left on device', EROFS: 'Read-only file system',
-  EMLINK: 'Too many links', EPIPE: 'Broken pipe', ENAMETOOLONG: 'File name too long', ENOTEMPTY: 'Directory not empty',
-  ELOOP: 'Too many levels of symbolic links', EOVERFLOW: 'Value too large for defined data type',
-  ESTALE: 'Stale file handle', EDQUOT: 'Disk quota exceeded', ENOTSUP: 'Operation not supported',
-  EOPNOTSUPP: 'Operation not supported',
-};
-/* Where macOS's C library words them differently. */
-const STRERROR_DARWIN = {
-  ENXIO: 'Device not configured', EBUSY: 'Resource busy', EXDEV: 'Cross-device link',
-  ENODEV: 'Operation not supported by device', EOVERFLOW: 'Value too large to be stored in data type',
-  ESTALE: 'Stale NFS file handle', EDQUOT: 'Disc quota exceeded', EOPNOTSUPP: 'Operation not supported on socket',
-};
 /* The subclass of OSError Python raises for an error code. */
 const OS_CLASSES = {
   EEXIST: 'FileExistsError', ENOENT: 'FileNotFoundError', EISDIR: 'IsADirectoryError', ENOTDIR: 'NotADirectoryError',
@@ -308,17 +289,12 @@ class OSError extends Error {
 }
 
 /* Whether `e` is an error of the file system: Node's, or OSError above. */
-const isOSError = (e) => e instanceof OSError || (!!e && typeof e.code === 'string' && typeof e.errno === 'number'
-  && hasOwn(os.constants.errno, e.code));
+const isOSError = (e) => e instanceof OSError || is_os_error(e);
 
 /* OSError.strerror of `e`, or '' when it has none. */
 function strerror(e) {
   if (e instanceof OSError) return e.strerror;
-  if (!isOSError(e)) return '';
-  if (process.platform === 'darwin' && STRERROR_DARWIN[e.code]) return STRERROR_DARWIN[e.code];
-  if (STRERROR[e.code]) return STRERROR[e.code];
-  const said = /^[A-Z0-9_]+: ([^,]*)/.exec(String(e.message));
-  return said ? said[1].charAt(0).toUpperCase() + said[1].slice(1) : e.code;
+  return is_os_error(e) ? oserror(e).strerror : '';
 }
 
 /* `e.strerror or e` for an error Python would have raised as OSError. */
@@ -618,7 +594,8 @@ function isdir(p) {
   try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
 }
 
-/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised. */
+/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised,
+   naming the folder as it was given. */
 function makedirs(name, exist_ok = false) {
   let [head, tail] = splitPath(name);
   if (!tail) [head, tail] = splitPath(head);
@@ -633,7 +610,7 @@ function makedirs(name, exist_ok = false) {
   try {
     fs.mkdirSync(name);
   } catch (e) {
-    if (!exist_ok || !isdir(name)) throw e;
+    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
   }
 }
 
