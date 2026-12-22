@@ -49,6 +49,10 @@
   - The right shows the sub-agents, background work and scheduled prompts this conversation started, the conversations it manages and what its rows wait on.
   - **List** at the top shows everything the conversation started, with **Stop** buttons; in a Claude Code conversation, `/tasks` and `/workflows` open the same list.
   - When you reopen a conversation tab or reload its window, the tab returns to whichever view you last used: the conversation or its map.
+- Choose which agents appear when you start a conversation. `agentTower.sessions.newConversationAgents` has one check box per agent (`claude`, `codex`, `antigravity`, `opencode`), all on by default. Turning an agent off hides it from the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** in a group's menu, and the **Agent** list for a scheduled task that starts a new conversation.
+  - If Agent Tower can't find an agent's program on your machine, it leaves that agent out of all three lists even if its box is checked. In 2.0.0, the **New** bar's menu showed it with a grey icon.
+  - If you turn off the agent shown on the **New** bar or its program isn't installed, the bar switches to the first agent that's on and installed. The bar shows the original agent again once it's on and installed.
+  - Agent Tower checks for installed agents when you return to the VS Code window, when VS Code's extensions change, and when you open any of the three lists. A newly installed agent can appear without a window reload. **Agent Tower: Install an Agent…** shows which agents are installed. See [Choose which agents are offered](docs/conversations.md#choose-which-agents-are-offered).
 
 ### Changes
 
