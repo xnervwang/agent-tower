@@ -301,4 +301,4 @@ function upcoming(task, after, n = 3) {
 }
 
 module.exports = { zoneOk, wallOf, wallMs, offsetAt, instantOf, atLocal, parseCron, checkSchedule, nextSlot, lastSlot, countSlots, offsetOf, upcoming,
-  OFFSET_MAX_MS, HORIZON_DAYS, MINUTE_MS, DAY_MS };
+  OFFSET_MAX_MS, HORIZON_DAYS, MINUTE_MS, DAY_MS, MACROS };

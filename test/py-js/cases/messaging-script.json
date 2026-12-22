@@ -1,0 +1,6 @@
+{
+ "note": "run as a program it does nothing: no output, exit status 0",
+ "script": "messaging",
+ "args": [],
+ "stderr": "exact"
+}

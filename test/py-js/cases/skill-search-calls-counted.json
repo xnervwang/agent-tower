@@ -1,0 +1,92 @@
+{
+ "module": "skill-search",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "counted",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    2
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    -1
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    2.5
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    100000000000000000000
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    "3"
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "counted",
+   "args": [],
+   "kwargs": {
+    "n": 1
+   }
+  },
+  {
+   "function": "counted",
+   "args": []
+  }
+ ]
+}

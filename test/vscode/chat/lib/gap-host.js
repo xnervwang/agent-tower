@@ -353,12 +353,13 @@ async function steps(ctx) {
   const notes = path.join(folder, 'notes.txt');
   await clearBox(f);
   await openFile(notes, { beside: true, keep: false, sel: [0, 0, 0, 5] });
-  const press = async (key, command) => {
-    if (WINDOWS) await call('return vscode.commands.executeCommand(arg);', command);
+  /* On Windows the command, with the argument its key gives it (package.json keybindings), in place of the key. */
+  const press = async (key, command, ...args) => {
+    if (WINDOWS) await call('return vscode.commands.executeCommand(...arg);', [command, ...args]);
     else await page.keyboard.press(key);
   };
   await sleep(500);
-  await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput'));
+  await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput', 'editor'));
   /* The chat page whose message box has the focus, among all those on screen. */
   const focusedBox = async () => {
     for (const fr of page.frames()) {
@@ -368,6 +369,10 @@ async function steps(ctx) {
   };
   const focused = await until(async () => ((await activeChat()) ? focusedBox() : null), 15000);
   check(!!focused, `${WINDOWS ? 'Focus the Message Box' : `${FOCUS_NAME} in the editor`} moves to the message box of the chat tab in front`);
+  /* With lines selected in the editor, the key puts them in the box as a reference too, as Claude Code's own focus key
+     does (claude-vscode.focus from the editor). */
+  const withLines = focused ? await until(() => focused.evaluate(() => (/@notes\.txt#1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 10000) : null;
+  check(!!withLines, `${WINDOWS ? 'Focus the Message Box' : FOCUS_NAME} with lines selected in the editor puts @notes.txt#1 in the box, as Claude Code's key does`, withLines || (focused && await inputOf(focused)));
   const inFront = () => call('const e = vscode.window.activeTextEditor; const t = vscode.window.tabGroups.activeTabGroup.activeTab; return { editor: e ? e.document.uri.fsPath : "", tab: t ? t.label : "", text: !!t && t.input instanceof vscode.TabInputText };');
   const isBack = async () => { const a = await inFront(); return a.text && a.editor && path.relative(a.editor, notes) === '' ? a : null; };
   /* VS Code takes a moment to note that the text editor lost the focus; pressed before it has, the key focuses the box
@@ -381,14 +386,17 @@ async function steps(ctx) {
     backInEditor = await until(isBack, 15000);
   }
   check(!!backInEditor, `${WINDOWS ? 'Back to the Editor' : `${FOCUS_NAME} again`} goes back to the editor`, backInEditor || await inFront());
+  /* The box is emptied of what that key put in, so that what Alt+K puts in is all it holds. */
+  f = await chatPage();
+  if (f) await clearBox(f);
   await openFile(notes, { beside: false, keep: false, sel: [0, 0, 0, 5] });
   await sleep(400);
   await viaUi('agentTower.chat.insertAtMention', () => press('Alt+k', 'agentTower.chat.insertAtMention'));
   f = await chatPage();
-  const mentioned = f ? await until(() => f.evaluate(() => (/@notes\.txt#1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
-  check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#1 in the message box of the chat tab in front`, mentioned || (f && await inputOf(f)));
+  const mentioned = f ? await until(() => f.evaluate(() => (document.getElementById('input').value === '@notes.txt#1 ' ? document.getElementById('input').value : null)), 15000) : null;
+  check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#1 in the empty message box of the chat tab in front, once`, mentioned || (f && await inputOf(f)));
   await shot('host-05-alt-k', { features: ['alt+k'], part: '#workbench\\.parts\\.editor',
-    expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill names the selection notes.txt:1, cut short with an ellipsis in a chat this narrow.' });
+    expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" once (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill with a lines icon says "1 line selected", or "1 line" where the row is short of room, as the Claude Code panel names a selection.' });
 
   // 11g. Add to Conversation from the editor's and the Explorer's context menus, as the Claude Code panel's setup has
   // them; no Add to Codex Chat while the chat used last is not a Codex conversation's.

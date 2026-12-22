@@ -1,0 +1,23 @@
+{
+ "agent": "opencode",
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/ses_df3c20000ffeFakeSession016.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"doing\", \"since\": \"2025-12-31T23:59:00+00:00\"}]}",
+  "data/ses_df3c20000ffeFakeSession016.turn": "{\"prompt\": \"t1\", \"began\": 1767225600.5}",
+  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"text\": \"go on\"}\n"
+ },
+ "stdin": {
+  "session_id": "ses_df3c20000ffeFakeSession016",
+  "turn_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_PLAN_TOOLS": "shell"
+ }
+}

@@ -1,0 +1,174 @@
+{
+ "module": "refresh-work-plan",
+ "files": {
+  "nested.json": "{\"nodes\": [{\"title\": \"a\", \"state\": \"todo\", \"children\": [{\"title\": \"b\", \"state\": \"done\"}, {\"title\": \"c\", \"state\": \"doing\"}]}]}\n",
+  "none.json": "{\"nodes\": [{\"title\": \"a\", \"state\": \"todo\"}, {\"title\": \"b\", \"state\": \"waiting\", \"children\": \"doing\"}]}\n",
+  "top.json": "{\"nodes\": [\"doing\", {\"state\": \"doing\"}]}",
+  "bad.json": "{\"nodes\": [",
+  "list.json": "[{\"state\": \"doing\"}]",
+  "notlist.json": "{\"nodes\": {\"state\": \"doing\"}}",
+  "bom.json": "\ufeff{\"nodes\": [{\"state\": \"doing\"}]}",
+  "crlf.json": "{\r\n\"nodes\": [{\"state\": \"doing\"}]\r\n}\r\n",
+  "dir.json/keep": "x\n",
+  "nan.json": "{\"nodes\": [{\"state\": \"doing\", \"estimate\": NaN}]}",
+  "float.json": "{\"nodes\": [{\"state\": \"doing\", \"n\": 1.0}], \"format\": 1e400}"
+ },
+ "calls": [
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/nested.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/none.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/top.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/bad.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/list.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/notlist.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/bom.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/crlf.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/dir.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/missing.json"
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    null
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    0
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    0.0
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    1
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    1.5
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    true
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    99999999999.0
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    ""
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/nested.json",
+    "x"
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/missing.json",
+    1
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/missing.json",
+    "x"
+   ]
+  },
+  {
+   "function": "plan_written_since",
+   "args": [
+    "{ROOT}/dir.json",
+    1
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/nan.json"
+   ]
+  },
+  {
+   "function": "has_doing",
+   "args": [
+    "{ROOT}/float.json"
+   ]
+  }
+ ]
+}

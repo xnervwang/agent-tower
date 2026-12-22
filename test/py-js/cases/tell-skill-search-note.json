@@ -1,0 +1,118 @@
+{
+  "module": "tell-skill-search",
+  "calls": [
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        true
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "a b",
+        1
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        0
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        []
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        [
+          "x"
+        ]
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        ""
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        "no"
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        {}
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        null
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        5,
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        1.5,
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        null,
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        true,
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "日本",
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd"
+      ]
+    }
+  ]
+}

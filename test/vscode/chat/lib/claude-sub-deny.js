@@ -93,7 +93,7 @@ async function run(t) {
     const want = [`Read ${path.basename(RUN.read)}`, `Bash ${RUN.bash.description}`, `Edit ${path.basename(RUN.edit.file)}`];
     check(JSON.stringify(names) === JSON.stringify(want), `the calls are named as the panel names them: ${want.map((w) => `"${w}"`).join(', ')}, not by their whole paths or with their folders`, names);
     await shot('claude-sub-deny-02-map', { features: ['claude-sub-deny'], part: kit.EDITOR,
-      expect: `A Claude Code chat tab with the Agent map showing the details of "${RUN.agent.description}": "Tool calls (3)" with "Read notes.md sub-deny", "Bash ${RUN.bash.description}" ending in a "Declined" pill and "Edit config.js sub-deny" ending in a "Declined" pill, each file's name in the link colour and its folder "sub-deny" after it in grey. Not: "Failed" or "Stopped" on any line, a file's whole path.` });
+      expect: `A Claude Code chat tab with the Agent map showing the details of "${RUN.agent.description}": "Tool calls (3)" with "Read notes.md sub-deny", "Bash ${RUN.bash.description}" ending in a "Declined" pill and "Edit config.js sub-deny" ending in a "Declined" pill, each file's name in the link colour with no folder after it, as the Claude Code panel's details head a call (the chat's own rows name the folder "sub-deny" apart from their head). Not: "Failed" or "Stopped" on any line, a file's whole path.` });
     await c.f.click('#background .map-close').catch(() => {});
   } finally {
     await c.close();

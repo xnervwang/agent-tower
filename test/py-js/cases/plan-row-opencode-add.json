@@ -1,0 +1,21 @@
+{
+ "script": "plan-row",
+ "args": [
+  "{ROOT}/data/ses_fakeSession0001.json",
+  "add",
+  "todo",
+  "OpenCode row"
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ],
+ "files": {},
+ "agent": "opencode"
+}

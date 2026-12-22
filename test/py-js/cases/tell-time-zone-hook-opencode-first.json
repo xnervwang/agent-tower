@@ -1,0 +1,27 @@
+{
+ "script": "tell-time-zone",
+ "agent": "opencode",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "TZ": "UTC"
+ },
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 20000, \"window\": 200000}\n"
+ },
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "ses_df3c20000ffeFakeSession016",
+  "turn_id": "t1",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "prompt": "hi",
+  "cwd": "/w",
+  "in_panel": true
+ },
+ "mask": [
+  "[A-Z][a-z]{2} \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
+  "\\d{4}-\\d\\d-\\d\\d"
+ ]
+}

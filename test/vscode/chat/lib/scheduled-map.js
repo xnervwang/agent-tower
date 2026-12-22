@@ -12,7 +12,9 @@
  * the setting off and on, which has the window read the list again. Then:
  *
  * - the pill under the message box counts the tasks with the timers, and the Agent map's Scheduled tasks section lists
- *   both, each with its next run (in the task's zone and in the reader's for the user's task), its state, and Run now,
+ *   both, each with how often it runs ("Weekdays at 09:03 · 3 9 * * 1-5" on a line of its own, the card's hover text
+ *   naming the whole cron line and the zone), its next run (in the task's zone and in the reader's for the user's
+ *   task), its state, and Run now,
  *   Pause or Resume, Edit and Delete; the model's task cannot run or pause before it is approved; under them is
  *   Schedule a task for this conversation;
  * - Pause pauses the user's task (Paused, Resume in place of Pause) and Resume makes it active again;
@@ -42,7 +44,11 @@ function read() {
   const dlg = document.querySelector('#background .map-dialog');
   const sec = dlg && dlg.querySelector('.map-sched');
   const rows = sec ? [...sec.querySelectorAll('.map-item')].map((it) => ({
-    key: it.dataset.key || '', name: text(it.querySelector('.map-name')), lines: [...it.querySelectorAll('.map-meta')].map(text),
+    key: it.dataset.key || '', name: text(it.querySelector('.map-name')), lines: [...it.querySelectorAll('.map-meta')].map(text), title: (it.querySelector('.map-card') || {}).title || '',
+    freq: text(it.querySelector('.map-sched-freq')),
+    /* Whether the frequency's words start inside the card's text column: a line clips the room left of its parts. */
+    freqWhole: (() => { const l = it.querySelector('.map-sched-freq'), p = l && l.querySelector('.map-part'), n = it.querySelector('.map-name');
+      return !!p && !!n && p.getBoundingClientRect().left >= n.getBoundingClientRect().left - 1; })(),
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),
   })) : [];
@@ -125,22 +131,25 @@ async function run(t) {
     const listed = await when((r) => r.open && r.rows.length === 2 && r.entry);
     const mine = listed && listed.rows.find((x) => x.key === `schedule:${MINE}`);
     const model = listed && listed.rows.find((x) => x.key === `schedule:${MODEL}`);
-    check(!!mine && /^SCHEDULED TASKS ?2$|^Scheduled tasks ?2$/i.test(listed.heading) && /next .* GMT\+9|next .* JST/.test(mine.lines[0]) && /your time /.test(mine.lines[0])
+    check(!!mine && /^SCHEDULED TASKS ?2$|^Scheduled tasks ?2$/i.test(listed.heading) && /next .* GMT\+9|next .* JST/.test(mine.lines[1]) && /your time /.test(mine.lines[1])
       && mine.dot.includes('dot-timer') && mine.buttons.map((b) => b.text).join() === 'Run now,Pause,Edit,Delete' && mine.buttons.every((b) => !b.off),
     "scheduled-map: the map's Scheduled tasks section lists the user's task with its next run in its zone and in the reader's, and its four buttons", listed || await now());
+    check(!!mine && mine.freq === 'Weekdays at 09:03 · 3 9 * * 1-5' && mine.freqWhole && mine.lines[0] === mine.freq && mine.title.split('\n')[1] === `Cron: 3 9 * * 1-5 · Time zone: ${ZONE}`,
+      'scheduled-map: each card says how often its task runs on a line under its name, and its hover text names the whole cron line and the zone', mine || null);
     check(!!model && model.lines.some((l) => /Waiting for your approval/.test(l)) && model.buttons.filter((b) => b.off).map((b) => b.act).join() === 'run,pause',
       "scheduled-map: the model's task waits for approval and cannot run or pause yet", model || null);
     await shot('scheduled-map-00-map', { features: ['scheduled-map'], part: oc.EDITOR,
       expect: 'An OpenCode chat tab with the Agent map open: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, "Model check" (grey dot, '
-        + '"Waiting for your approval", Run now and Pause greyed out) and "Weekday check" (orange dot, "next Mon ... GMT+9 · your time ...", "not run yet"), each with Run now, Pause, Edit '
+        + '"Weekdays at 09:03 · 3 9 * * 1-5", "Waiting for your approval", Run now and Pause greyed out) and "Weekday check" (orange dot, "Weekdays at 09:03 · 3 9 * * 1-5", '
+        + '"next Mon ... GMT+9 · your time ...", "not run yet"), each with Run now, Pause, Edit '
         + 'and Delete under it, then a "Schedule a task for this conversation" button. Nothing is cut off, overlaps or wraps inside a word.' });
 
     // S3. Pause and Resume on the user's task.
     await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="pause"]`); if (b) b.click(); }, `schedule:${MINE}`);
-    const paused = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /Paused/.test(x.lines[0]) && x.buttons.some((b) => b.act === 'resume'); });
+    const paused = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /Paused/.test(x.lines[1]) && x.buttons.some((b) => b.act === 'resume'); });
     check(!!paused, 'scheduled-map: Pause pauses the task, which offers Resume', paused || await now());
     await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="resume"]`); if (b) b.click(); }, `schedule:${MINE}`);
-    const resumed = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /^next /.test(x.lines[0]) && x.buttons.some((b) => b.act === 'pause'); });
+    const resumed = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /^next /.test(x.lines[1]) && x.buttons.some((b) => b.act === 'pause'); });
     check(!!resumed, 'scheduled-map: Resume makes it active again', resumed || await now());
 
     // S3b. Run now: the task's message, folded to a line naming the task.

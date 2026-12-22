@@ -1,0 +1,143 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "calls": [
+  {
+   "function": "fixture_reply",
+   "args": [
+    "hi é \"q\" \n"
+   ]
+  },
+  {
+   "function": "fixture_reply",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "fixture_reply",
+   "args": [
+    [
+     1,
+     "a"
+    ]
+   ]
+  },
+  {
+   "function": "fixture_tool_call"
+  },
+  {
+   "function": "fixture_tool_call",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "fixture_usage",
+   "args": [
+    123
+   ]
+  },
+  {
+   "function": "fixture_usage",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "fixture_usage",
+   "args": [
+    2.5
+   ]
+  },
+  {
+   "function": "fixture_agent_told",
+   "args": [
+    "Europe/Paris"
+   ]
+  },
+  {
+   "function": "fixture_agent_told",
+   "args": [
+    7
+   ]
+  },
+  {
+   "function": "fixture_agent_told",
+   "args": [
+    "東京"
+   ]
+  },
+  {
+   "function": "fixture_compacted"
+  },
+  {
+   "function": "fixture_scratch_suffix",
+   "args": [
+    "5e000000-0000"
+   ]
+  },
+  {
+   "function": "fixture_scratch_suffix",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "fixture_session_meta",
+   "args": [
+    "agent_tower"
+   ]
+  },
+  {
+   "function": "fixture_session_meta",
+   "args": [
+    "codex_exec",
+    "/w/x"
+   ]
+  },
+  {
+   "function": "fixture_session_meta",
+   "args": [
+    "codex_exec"
+   ],
+   "kwargs": {
+    "cwd": null
+   }
+  },
+  {
+   "function": "fixture_session_meta",
+   "args": [],
+   "kwargs": {
+    "originator": "o",
+    "cwd": "C:\\w"
+   }
+  },
+  {
+   "function": "fixture_session_meta"
+  },
+  {
+   "function": "agent_told",
+   "args": [
+    null,
+    "UTC"
+   ]
+  },
+  {
+   "function": "agent_told",
+   "args": [
+    "a tail",
+    "UTC"
+   ]
+  },
+  {
+   "function": "agent_told",
+   "args": [
+    null
+   ]
+  }
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "module": "refresh-work-plan",
+  "calls": [
+    { "function": "marks_in", "args": ["# x\n\n- fired: 170000, 180000\n- nagged: 170000\n", "fired"] },
+    { "function": "marks_in", "args": ["# x\n\n- fired: 170000, 180000\n- nagged: 170000\n", "nagged"] },
+    { "function": "marks_in", "args": ["- fired:\t 111,222 , x, 333,, -444, 5_5\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: \n", "fired"] },
+    { "function": "marks_in", "args": ["- fired:", "fired"] },
+    { "function": "marks_in", "args": ["nothing here\n", "fired"] },
+    { "function": "marks_in", "args": ["x- fired: 5\n - fired: 6\n- fired: 7\n- fired: 8\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: 170000\r\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: 5\u2028- nagged: 6\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: 5\u2028- nagged: 6\n", "nagged"] },
+    { "function": "marks_in", "args": ["- fired: \uff11\uff17\uff10, \u0661\u0667\u0660, \u0967\u096d\u0966\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: \u3000170\u00a0\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: \u00b2\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: 5, \u2460\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: \u001c5\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: 5\u001f\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: \u00855\n", "fired"] },
+    { "function": "marks_in", "args": ["- fired: 99999999999999999999\n", "nagged"] },
+    { "function": "copy_state", "args": [{ "fired": [5, 6], "asked_at": 1.5, "nagged": [], "context": 5000, "window": [true, "m", 7] }] },
+    { "function": "copy_state", "args": [{ "fired": [], "asked_at": null, "nagged": [9], "context": null, "window": null }] }
+  ]
+}

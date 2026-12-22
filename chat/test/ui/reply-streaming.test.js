@@ -716,6 +716,43 @@ test('a reset that comes while the page shows a running turn shows the reply its
   }
 });
 
+test('a reset made while a turn runs shows every reply its rows put a row after, and keeps the view\'s last one held while it is written', () => {
+  for (const mode of ['paragraphs', 'lines']) {
+    for (const [agent, engine] of AGENTS) {
+      const { ctx, c } = pagePart(agent, mode);
+      /* Show older messages while a message is being sent, or a turn runs: the reset's rows are made one after another
+         under the head of the turn running (makeRows), so each reply is the last row for a moment as it is made. */
+      ctx.resetting = true;
+      ctx.makingRows = true;
+      const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'userMessage', text: 'Check the build.', at: 1000 }, { type: 'turnStart', turnId: 'rr1', at: 1000 },
+        { type: 'text', delta: 'The build passes.\n\nIt took a minute.', at: 2000 }, { type: 'turnEnd', turnId: 'rr1', reason: 'endTurn', at: 3000 }], vm.initialState(), 4000);
+      const item = vm.toView(s).items.find((it) => it.kind === 'text');
+      const old = { el: { hidden: false }, item };
+      ctx.ordered.push(old);
+      old.full = item.text;
+      ctx.textGrew(old);
+      /* The message being sent comes after it, then the running turn's reply, the view's last row, being written. */
+      ctx.ordered.push({ el: { hidden: false }, item: { kind: 'user' } });
+      const now = { el: { hidden: false }, item: { kind: 'text', id: 'i9', text: 'Looking at the log.\n\nThe first fail' } };
+      ctx.ordered.push(now);
+      now.full = now.item.text;
+      ctx.textGrew(now);
+      ctx.resetting = false;
+      ctx.makingRows = false;
+      /* The end of the reset branch, its head that of the turn running. */
+      ctx.heldReply.release();
+      c.run(500);
+      assert.equal(old.rendered, 'The build passes.\n\nIt took a minute.', `${agent}, ${mode}: the earlier reply is drawn whole`);
+      assert.equal(old.el.hidden, false, `${agent}, ${mode}: and its row shows`);
+      assert.notEqual(now.rendered, now.full, `${agent}, ${mode}: the reply being written is still held`);
+    }
+  }
+  /* The page's reset branch lets the held replies go once its rows are in and its head is drawn, as an update does. */
+  const a = PAGE.indexOf("if (m.type === 'reset') {"), b = PAGE.indexOf("} else if (m.type === 'update') {", a);
+  const branch = PAGE.slice(a, b);
+  assert.match(branch, /if \(m\.head\) applyHead\(m\.head\);(?:\n\s*\/\*[\s\S]*?\*\/)?\n\s*heldReply\.release\(\);/, 'the reset branch calls heldReply.release() after it draws the head');
+});
+
 /* The page's own streaming() and 'update' branch, around the part pagePart() runs: an update's rows are put with
    upsert(), here a row of text taking its item's words as fill() does, and its head with applyHead(). */
 function updatePart(agent, mode) {

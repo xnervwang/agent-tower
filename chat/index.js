@@ -115,6 +115,7 @@ const OFFICIAL_TABS_KNOWN_TRIES = 40;
 /* How long the move waits on Windows for the table that gives the parents of Claude Code's panel processes. */
 const OFFICIAL_TABS_PARENTS_MS = 12000;
 const ownId = require('./src/host/source-id');
+const nodeLauncher = require('../src/node-launcher');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
@@ -305,6 +306,11 @@ function start(context, log, gate, channel, core) {
 
   /* Before the source registers and OpenCode starts: readers in other processes learn the source id from the file. */
   log(`source id ${ownId.decide({ log })}`);
+
+  /* The launcher the work plan plugin's scripts run through, pointed at the Node running this window
+     (src/node-launcher.js): hooks, MCP servers and the model's commands name it rather than a Node whose folder changes
+     with each VS Code update. */
+  try { log(`node launcher ${nodeLauncher.write()}`); } catch (e) { log(`writing the node launcher failed: ${(e && e.message) || e}`); }
 
   /* Edited files are saved before a message goes and before a request is allowed (agentTower.chat.autosave):
      OpenCode reads and writes the files on disk, not what the editor holds. */
@@ -874,7 +880,7 @@ function start(context, log, gate, channel, core) {
      (src/host/claude-process-stop.js). */
   subs.push(require('./src/host/claude-process-stop').offerClaudeStop({ engine: () => backend.engine('claude') }));
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
-  subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
+  subs.push(claudePlan);
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Antigravity's work plan plugin (src/host/antigravity-work-plan.js): installed at activation, turned off in the token
      mode's Interface features. */
@@ -4713,14 +4719,13 @@ function start(context, log, gate, channel, core) {
         steward: (id) => supervisorMarks.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
         records: titleRecords,
-        /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
-           OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
-           own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
+        /* Claude Code's plugin runs its hooks on Node, so its plans have no row above them. Codex's plugin has its own
+           row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
         /* What the conversation host's state file says of each Claude Code and Codex conversation it runs, for the rows
            no page of this window shows, as for the OpenCode source. */
         hosted: async (engine) => hostStates(engine),
-        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
+        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : null),
         /* Claude Code's, Codex's and Antigravity's plugins keep a brief while the token mode gives them the plan and the
            brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,

@@ -1,0 +1,120 @@
+{
+ "module": "inject-work-plan",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "age",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    59
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    60
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    119
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    3599
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    3600
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    7199
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    172799
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    172800
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    259205
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    -30
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    -7200
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    90.5
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    3600.5
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    1000000000
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "age",
+   "args": [
+    null
+   ]
+  }
+ ]
+}

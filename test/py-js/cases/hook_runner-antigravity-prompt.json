@@ -1,0 +1,8 @@
+{
+  "script": "../../../../test/py-js/cases/hook_runner-run/entry",
+  "files": "hook_runner-run/scripts",
+  "env": {"HR_HOST":"antigravity","HR_FOLDER":"{ROOT}","HR_TABLE":"{\"UserPromptSubmit\":[[\"act\",5],[\"act\",5],[\"act\",5]]}"},
+  "args": ["data"],
+  "stdin": {"hook_event_name":"UserPromptSubmit","session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","say":"hi","steps":[{"context":true},{"answer":{"decision":"block","reason":"R1"}},{"answer":{"decision":"block","reason":"R2","systemMessage":"M","hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"C"}}}],"prompt":"go on"},
+  "mask": ["\\.(?:py|js)\\b","broken<masked> failed: .*"]
+}

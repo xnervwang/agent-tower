@@ -1,0 +1,49 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "COMPUTERNAME": "Build-PC7",
+  "AGENT_TOWER_NODE": "{ROOT}/given/node.exe"
+ },
+ "files": {
+  "given/node.exe": "x",
+  "home/.agent-tower/bin/nodes/win32-build-pc7": "{ROOT}/code/Code.exe\nelectron\n",
+  "code/Code.exe": "x"
+ },
+ "calls": [
+  {
+   "get": "LAUNCHER_CMD"
+  },
+  {
+   "function": "recorded_node",
+   "args": [
+    "{ROOT}/home/.agent-tower/bin/run-node.cmd"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "'{ROOT}/home/.agent-tower/bin/run-node.cmd' '{ROOT}/h/plan-row.js' '{ROOT}/p/plan it'\"'\"'s.json'"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "'{ROOT}/elsewhere/RUN-NODE.CMD' a"
+   ]
+  },
+  {
+   "function": "recorded_node",
+   "args": [
+    "run-node.cmd"
+   ]
+  },
+  {
+   "function": "recorded_node",
+   "args": [
+    5
+   ]
+  }
+ ]
+}

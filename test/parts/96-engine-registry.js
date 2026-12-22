@@ -6,14 +6,15 @@
 /*
  * The engine registry (src/engines/registry.js): the checks its descriptions pass as it loads, what package.json
  * declares of each engine, that no table written out by engine comes back elsewhere in the code, and that the shared
- * Python's tables of the agents say what the registry says.
+ * scripts' tables of the agents, in their Python form and in their Node form, say what the registry says.
  *
  * The scan reads every JavaScript file of the repository outside the tests and the docs, with its comments left out,
  * and finds four shapes: an object of display names by engine id ({ opencode: 'OpenCode', claude: 'Claude Code' }),
  * an object between engine ids and source ids ({ claude: 'claude-code' }), an object keyed by three engine ids or more,
  * a list of three engines or more (by engine id or source id, OpenCode's two ids spread in counting as one), and a
  * list of objects that carry two engines' labels. Each table kept on purpose is in KEPT with the reason it is not made
- * from the registry.
+ * from the registry. A script's Node form (a .js with a .py of the same name beside it) runs where the registry is not
+ * loaded, as its Python form does, so the scan leaves it, and its tables are compared with the registry below.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -204,7 +205,8 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     let listed = '';
     try { listed = cp.execFileSync('git', ['-C', root, 'ls-files', '*.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { listed = ''; }
     const files = listed.split('\n').filter(Boolean)
-      .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f)));
+      .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f))
+        && !fs.existsSync(path.join(root, f.replace(/\.js$/, '.py'))));
     if (!files.length) { note('git lists no JavaScript files here (not a git checkout): the scan for tables written out by engine was not run'); } else {
       const known = {
         label: Object.fromEntries(ENGINES.map((d) => [d.id, d.label])),
@@ -233,6 +235,51 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     }
   }
 
+  /* What each table of the agents in the shared scripts should hold, from the registry, by `what` it is in `form`
+     ("py" or "js"): [the table's value as read, the registry's, what it says]. */
+  const sortedOf = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const tables = (t, form) => {
+    const bare = ENGINES.find((d) => d.bareKey);
+    return {
+      [`source_ids.${form} OPENCODE_IDS`]: [t.OPENCODE_IDS, [...registry.sourceIdsOf('opencode')], 'its source ids'],
+      [`steward_table.${form} CLAUDE`]: [t.CLAUDE, bare ? bare.sourceIds[0] : '', 'the source id of the engine keyed by session id alone (bareKey)'],
+      [`steward_table.${form} OTHER_SOURCES`]: [[...t.OTHER_SOURCES].sort(), ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds).sort(), 'the source ids of the other engines'],
+      [`steward_table.${form} LABELS`]: [sortedOf(t.LABELS), sortedOf(Object.fromEntries(ENGINES.flatMap((d) => d.sourceIds.map((s) => [s, d.label])))), 'every source id with its engine\'s label'],
+      [`agent_states.${form} HOST_SOURCE`]: [sortedOf(t.HOST_SOURCE), sortedOf(Object.fromEntries(ENGINES.filter((d) => d.inHost).map((d) => [d.id, d.sourceIds[0]]))),
+        'each engine that runs in the host (inHost) with its first source id'],
+      [`hook_runner.${form} HOSTS`]: [t.HOSTS, registry.ids((d) => d.planHooks).slice().sort(), 'the engines whose plan plugin runs the shared hooks (planHooks)'],
+    };
+  };
+  const compare = (want) => {
+    for (const [what, [got, expected, says]] of Object.entries(want)) {
+      if (JSON.stringify(got) === JSON.stringify(expected)) ok(`${what} says what the registry says: ${says}`);
+      else bad(`${what} is ${JSON.stringify(got)} where src/engines/registry.js gives ${JSON.stringify(expected)} (${says})`);
+    }
+  };
+
+  /* ── The shared scripts' tables of the agents, in their Node form ── */
+  {
+    const hooks = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks');
+    const names = ['source_ids', 'steward_table', 'agent_states', 'hook_runner'];
+    const missing = names.filter((n) => !fs.existsSync(path.join(hooks, `${n}.js`)));
+    if (missing.length) note(`no Node form of ${missing.join(', ')} in the Claude Code plugin's hooks: their tables in Node were not compared with the registry`);
+    else {
+      const body = [
+        `const at = (n) => require(require('path').join(${JSON.stringify(hooks)}, n + '.js'));`,
+        "const s = at('source_ids'), t = at('steward_table'), a = at('agent_states'), h = at('hook_runner');",
+        'process.stdout.write(JSON.stringify({ OPENCODE_IDS: [...s.OPENCODE_IDS], CLAUDE: t.CLAUDE, OTHER_SOURCES: [...t.OTHER_SOURCES],',
+        '  LABELS: t.LABELS, HOST_SOURCE: a.HOST_SOURCE, HOSTS: Object.keys(h.HOSTS).sort() }));',
+      ].join('\n');
+      const env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const r = cp.spawnSync(process.execPath, ['-e', body], { encoding: 'utf8', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } });
+      let js = null;
+      try { js = JSON.parse(r.stdout); } catch (_) { js = null; }
+      if (!js) bad(`the shared scripts' tables in Node could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`);
+      else compare(tables(js, 'js'));
+    }
+  }
+
   /* ── The shared Python's tables of the agents ── */
   {
     const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -254,20 +301,6 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     let py = null;
     try { py = JSON.parse(r.stdout); } catch (_) { py = null; }
     if (!py) { bad(`the shared Python's tables could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`); return; }
-    const sortedOf = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-    const bare = ENGINES.find((d) => d.bareKey);
-    const want = {
-      'source_ids.py OPENCODE_IDS': [py.OPENCODE_IDS, [...registry.sourceIdsOf('opencode')], 'its source ids'],
-      'steward_table.py CLAUDE': [py.CLAUDE, bare ? bare.sourceIds[0] : '', 'the source id of the engine keyed by session id alone (bareKey)'],
-      'steward_table.py OTHER_SOURCES': [[...py.OTHER_SOURCES].sort(), ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds).sort(), 'the source ids of the other engines'],
-      'steward_table.py LABELS': [sortedOf(py.LABELS), sortedOf(Object.fromEntries(ENGINES.flatMap((d) => d.sourceIds.map((s) => [s, d.label])))), 'every source id with its engine\'s label'],
-      'agent_states.py HOST_SOURCE': [sortedOf(py.HOST_SOURCE), sortedOf(Object.fromEntries(ENGINES.filter((d) => d.inHost).map((d) => [d.id, d.sourceIds[0]]))),
-        'each engine that runs in the host (inHost) with its first source id'],
-      'hook_runner.py HOSTS': [py.HOSTS, registry.ids((d) => d.planHooks).slice().sort(), 'the engines whose plan plugin runs the shared hooks (planHooks)'],
-    };
-    for (const [what, [got, expected, says]] of Object.entries(want)) {
-      if (JSON.stringify(got) === JSON.stringify(expected)) ok(`${what} says what the registry says: ${says}`);
-      else bad(`${what} is ${JSON.stringify(got)} where src/engines/registry.js gives ${JSON.stringify(expected)} (${says})`);
-    }
+    compare(tables(py, 'py'));
   }
 };

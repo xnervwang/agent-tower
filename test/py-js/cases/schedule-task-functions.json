@@ -1,0 +1,39 @@
+{
+ "module": "schedule-task",
+ "files": "schedule-task-host",
+ "calls": [
+  {
+   "get": "USAGE"
+  },
+  {
+   "function": "reader_zone",
+   "args": [
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "reader_zone",
+   "args": [
+    "{ROOT}/nozone"
+   ]
+  },
+  {
+   "function": "reader_zone",
+   "args": [
+    "{ROOT}/badzone"
+   ]
+  },
+  {
+   "function": "reader_zone",
+   "args": [
+    "{ROOT}/nowhere"
+   ]
+  },
+  {
+   "function": "reader_zone",
+   "args": [
+    "{ROOT}/hostfile"
+   ]
+  }
+ ]
+}

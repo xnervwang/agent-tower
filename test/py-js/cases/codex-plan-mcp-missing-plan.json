@@ -1,0 +1,23 @@
+{
+ "agent": "codex",
+ "script": "plan-mcp",
+ "args": [],
+ "env": {
+  "CODEX_HOME": "{ROOT}/codexhome",
+  "CODEX_THREAD_ID": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+ },
+ "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"set_row\",\"arguments\":{\"plan\":\"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json\",\"row\":\"1\",\"state\":\"doing\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"set_summary\",\"arguments\":{\"plan\":\"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json\",\"text\":\"What it is for\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"set_status\",\"arguments\":{\"plan\":\"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json\",\"doing\":\"a\",\"progress\":\"b\",\"next\":\"c\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"add_row\",\"arguments\":{\"plan\":\"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json\",\"state\":\"doing\",\"title\":\"Port the parser\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"set_row\",\"arguments\":{\"plan\":\"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json\",\"row\":\"1\",\"note\":\"now\"}}}\n",
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

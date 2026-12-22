@@ -1,0 +1,20 @@
+{
+  "agent": "opencode",
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/plans"
+  ],
+  "stdin": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "ses_0123456789abcdefFake",
+    "turn_id": "msg_1",
+    "prompt": "hi",
+    "cwd": "/w",
+    "transcript_path": "{ROOT}/turn.jsonl",
+    "in_panel": true
+  },
+  "files": {
+    "plans/config.json": "{\"skillSearch\":\"auto\"}",
+    "plans/ses_0123456789abcdefFake.skills": "{\"format\":1,\"agent\":\"opencode\",\"writtenAt\":\"2026-01-01T00:00:00Z\",\"fits\":false,\"why\":\"test\",\"skills\":[]}"
+  }
+}

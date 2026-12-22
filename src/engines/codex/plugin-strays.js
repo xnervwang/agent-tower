@@ -73,6 +73,8 @@
  *                    marketplaces whose cache went.
  *   installedHere(id, home)     whether an editor on this machine holds a copy of extension `id` it has not marked for
  *                    deletion (chat/src/shared/installed-copies.js)
+ *   machinesOf(mine, machine, now)  the machines that may run codex with the CODEX_HOME of plan folder `mine`, as
+ *                    dropOldCaches waits for them (plugin-python.js waits for the same)
  */
 const fs = require('fs');
 const os = require('os');
@@ -319,4 +321,4 @@ async function dropOffStrays({ server, installed = installedHere, readConfig }) 
 }
 
 module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, dropOffStrays, takeOverPlans, dropOldLinks, dropOldCaches, REPLACED_MARKETS, cacheLeftFile, cacheClearFile, otherDataDirs, ownerOf, installedHere,
-  LINK_MS, movedFile };
+  LINK_MS, movedFile, machinesOf };

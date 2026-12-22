@@ -994,7 +994,7 @@
   const CARD_HEAD = /^\s*(?:(?:Supervisor|Steward) notice from [^,.:\n]+|Agent Tower notice|Codex Plus notice)\s*[,.:]?\s*(?:(?:it is )?not a message from the user[.:]?\s*)?/i;
   const CARD_END = '[End of this Agent Tower notice.';
   const CARD_LIST = /^Conversations you (?:manage|lead) changed:$/;
-  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.py) only if you need its latest reply\./,
+  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.(?:py|js)) only if you need its latest reply\./,
     /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
   /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
      "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */
@@ -20726,6 +20726,10 @@
         /* The rail is measured in the next frame, once the view is laid out (reset-dock.js). */
         if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
+        /* Each reply was the last row for a moment as the rows were made, and one made while a turn runs was held back
+           then as if it were being written: the rows after it came in the same reset, so it shows now, as after an
+           update. The view's last row stays held while its turn runs. */
+        heldReply.release();
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();

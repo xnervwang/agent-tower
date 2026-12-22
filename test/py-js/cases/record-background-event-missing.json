@@ -1,0 +1,28 @@
+{
+ "script": "record-background",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PID": "4321",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ],
+ "stderr": "exact",
+ "files": {},
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000036",
+  "background_tasks": [
+   {
+    "id": "b1",
+    "type": "local_bash",
+    "status": "running",
+    "description": "Build the engine"
+   }
+  ]
+ }
+}

@@ -1,0 +1,435 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "test:here"
+  },
+  "files": {
+    "w1/windows/a.json": "{\"name\":\"a\",\"at\":1e+300,\"pid\":1,\"sessions\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"]}",
+    "w1/windows/b.json": "{\"name\":\"b dead here\",\"at\":1e+300,\"pid\":2147483646,\"domain\":\"test:here\"}",
+    "w1/windows/c.json": "{\"name\":\"c elsewhere\",\"at\":1e+300,\"pid\":2147483646,\"domain\":\"other:machine\"}",
+    "w1/windows/d.json": "{\"name\":\"d stale\",\"at\":0,\"pid\":1}",
+    "w1/windows/e.json": "{\"name\":\"e no time\",\"pid\":1}",
+    "w1/windows/f.json": "{\"name\": \"f float pid\", \"at\": 1e+300, \"pid\": 1.0}",
+    "w1/windows/g.json": "{\"name\":\"g string pid\",\"at\":1e+300,\"pid\":\"1\"}",
+    "w1/windows/h.json": "{\"name\": \"h minus infinity\", \"at\": -Infinity, \"pid\": 1}",
+    "w1/windows/i.json": "[1]",
+    "w1/windows/j.json": "{\"name\": \"j broken",
+    "w1/windows/k.json/x": "",
+    "w1/windows/notes.txt": "{}",
+    "w1/windows/l.json": "{\"name\":\"l at true\",\"at\":true,\"pid\":1}",
+    "w1/windows/m.json": "﻿{\"name\":\"m bom\",\"at\":1e+300,\"pid\":1}",
+    "w1/windows/n.json": "{\"name\": \"n nan\", \"at\": NaN, \"pid\": 1}",
+    "w1/windows/o.json": "{\"name\":\"o domain empty\",\"at\":1e+300,\"pid\":1,\"domain\":\"\"}",
+    "w1/windows/p.json": "{\"name\":\"p domain null\",\"at\":1e+300,\"pid\":2147483646,\"domain\":null}",
+    "w1/windows/q.json": "{\"name\":\"q pid true\",\"at\":1e+300,\"pid\":true}",
+    "w1/windows/r.json": "{\"name\":\"r pid 0\",\"at\":1e+300,\"pid\":0,\"domain\":\"other:machine\"}",
+    "w1/windows/～.json": "{\"name\":\"fullwidth tilde\",\"at\":1e+300,\"pid\":1}",
+    "w1/windows/😀.json": "{\"name\":\"emoji\",\"at\":1e+300,\"pid\":1}",
+    "w1/windows/Z.json": "{\"name\":\"upper Z\",\"at\":1e+300,\"pid\":1}",
+    "w2/windows/a.json": "{\"at\":\"soon\"}",
+    "w3/windows/a.json": "{\"at\":null}",
+    "w4/windows/a.json": "{\"at\":[]}",
+    "w5/windows/a.json": "{\"at\":{}}",
+    "w6/windows": "a file"
+  },
+  "calls": [
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/w1"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/w2"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/w3"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/w4"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/w5"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/w6"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        "{ROOT}/none"
+      ]
+    },
+    {
+      "function": "open_windows",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "12345678"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "none"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "TRUE"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "1.5"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "['x', 2]"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "{'k': none}"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        "nope"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        null
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [
+          {
+            "sessions": [
+              "x",
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+              12345678,
+              null,
+              true,
+              1.5,
+              [
+                "x",
+                2
+              ],
+              {
+                "k": null
+              }
+            ]
+          },
+          {
+            "sessions": "notalist"
+          },
+          {
+            "other": 1
+          }
+        ],
+        12345678
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        [],
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+      ]
+    }
+  ]
+}

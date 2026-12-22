@@ -1,0 +1,10 @@
+{
+  "agent": "claude",
+  "script": "tell-skill-search",
+  "args": [
+    "--selftest"
+  ],
+  "mask": [
+    "with the whole command: (this Python|the launcher)"
+  ]
+}

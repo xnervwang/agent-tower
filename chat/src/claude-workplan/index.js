@@ -21,11 +21,13 @@
  * newer build's copy as it is, and of two builds neither of which is newer, as two of one version that VS Code did not
  * both stamp, neither replaces the other's. So windows of two builds do not take turns replacing it.
  *
- * Machines that share a home folder share that folder too, and so does Claude Code's record of it, while each machine
- * has its own Python. So on Linux and macOS the copy names no machine's Python: every hook is run-python.sh with the
- * script, and the Python each machine found is kept beside the hooks in a file of that machine's (pythons.js), which a
- * machine writes for itself after staging. Those files are not part of the copy's digest and are carried over to a new
- * copy, so machines with different Pythons stage the same copy and do not take turns replacing it.
+ * Every hook runs the Node form of its script (hooks/<script>.js) through Agent Tower's Node launcher,
+ * <home>/.agent-tower/bin/run-node (run-node.cmd on Windows, src/node-launcher.js), which each window writes as it
+ * starts and which runs the script with the Node of the machine it runs on. Machines that share a home folder share the
+ * marketplace folder too, and so does Claude Code's record of it, while each has its own Node: the copy names only the
+ * launcher, so it is the same whichever machine stages it, and no machine needs Python. The copy holds no Python file
+ * of its own; while Claude Code conversations that started with a copy whose hooks ran Python may still run, it keeps
+ * that copy's Python files, which are not part of its digest (old-python.js).
  *
  * The resources skill (RESOURCES_SKILL) is in the copy only while resource registration runs: Claude Code lists the
  * skills of this copy in each conversation it starts. Windows of editors whose settings differ would stage it in turn,
@@ -106,6 +108,9 @@ const { compareVersions, newerBuild } = require('../../../src/build-order');
 const STAGED_BY = '.staged-by.json';
 const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 const pythons = require('./pythons');
+const oldPython = require('./old-python');
+/* The launcher every hook starts its script with. */
+const nodeLauncher = require('../../../src/node-launcher');
 /* When a process started, which tells it from a later one of the same pid; and every Agent Tower window's entry for the
    supervisors, in the shared folder (~/.agent-work-plan). */
 const procStart = require('../../../src/supervisors/proc-start');
@@ -203,16 +208,20 @@ function filesUnder(dir, keep) {
   return out;
 }
 
-/* The folder of the machines' Python files (pythons.js), from the marketplace folder. */
+/* The folder of the machines' Python files (pythons.js), from the marketplace folder: an earlier copy's, kept while
+   old-python.js keeps that copy's Python files. */
 const PYTHONS_REL = path.join(PLUGIN, 'hooks', pythons.DIR);
-const hooksOf = (dir) => path.join(dir, PLUGIN, 'hooks');
 
 /* A digest of every file under `dir` and its bytes, leaving out Python's bytecode, STAGED_BY and the machines' Python
-   files; '' when it cannot be read. */
-function digest(dir) {
+   files; '' when it cannot be read. With `leftovers`, as for this plugin's own copy, it leaves out as well the Python
+   files an earlier copy left and the notes about them (old-python.js). The OpenCode plugin's copy (chat/src/workplan)
+   counts its .py files: they are its own until its registrations move to Node. */
+function digest(dir, { leftovers = false } = {}) {
   const h = crypto.createHash('sha256');
+  const kept = (r) => (leftovers ? !oldPython.isLeftover(r) && !oldPython.isNote(r) : !r.endsWith('.pyc'));
   try {
-    for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' && r !== PYTHONS_REL : !r.endsWith('.pyc') && r !== STAGED_BY)).sort()) {
+    for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' && r !== PYTHONS_REL
+      : r !== STAGED_BY && kept(r))).sort()) {
       h.update(rel).update('\0').update(fs.readFileSync(path.join(dir, rel)));
     }
   } catch (_) { return ''; }
@@ -226,66 +235,108 @@ const RESOURCES_SKILL = 'resources';
    scheduled tasks on and src/token-mode.js FEATURES scheduleTools running. */
 const SCHEDULES_SKILL = 'schedules';
 
-/* A hook as the plugin ships it: python3 and its arguments, each quoted. */
-const HOOK_COMMAND = /^python3((?: "[^"]+")+)$/;
-const SKILL_RUN = 'run with `python3`.';
-/* The script that starts a hook's Python on Linux and macOS, put beside the hooks, and how a hook runs it. */
-const RUN_PYTHON = 'run-python.sh';
-const RUN_PYTHON_COMMAND = `/bin/sh "\${CLAUDE_PLUGIN_ROOT}/hooks/${RUN_PYTHON}"`;
+/* A hook as the plugin ships it: node, then "${CLAUDE_PLUGIN_ROOT}/hooks/<script>.js" and the script's own arguments,
+   each in double quotes. Staging puts the launcher in place of node and leaves the rest of the line as it was. */
+const HOOK_COMMAND = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/([A-Za-z0-9_.-]+)\.js"((?: "[^"]*")*)$/;
+/* The words of the maintain skill that staging replaces with how this platform starts the row command when no plan
+   exists yet (skillRun()). */
+const SKILL_RUN = 'run with `node`.';
 
-/* Rewrites each hook of the hooks file `file` that is in the shipped form with `fit(m)`, m its HOOK_COMMAND match. */
-function rewriteHooks(file, fit) {
+/* The launcher in the Agent Tower folder `home` (<home>/.agent-tower by default) for `platform`, as src/node-launcher.js
+   writes it there. */
+function launcherFor({ home, platform = process.platform } = {}) {
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  return p.join(home || path.join(os.homedir(), '.agent-tower'), 'bin', platform === 'win32' ? nodeLauncher.CMD_NAME : nodeLauncher.SH_NAME);
+}
+
+/*
+ * The launcher `file` as the first word of a hook command on `platform`. Claude Code runs a hook command that has no
+ * `args` as a line for a shell: sh -c on Linux and macOS, where a path in single quotes is one word; on Windows Git
+ * Bash, or PowerShell where Git Bash is not installed (its hooks documentation, "Exec form and shell form"). The `args`
+ * form starts the program with no shell, which on Windows cannot start a .cmd, and a hook entry cannot set an
+ * environment variable, which VS Code's own program needs to run as Node; so on Windows the launcher is started by the
+ * shell. The word has to read as the one path in both shells: a bare path with backslashes is not one word in Bash,
+ * and PowerShell reads a line that starts with a quote as a string. Both read the path quoted from its second
+ * character on (C"..."), in which Bash keeps a backslash before any other character than $, `, " and \, which a
+ * Windows path does not hold; a path that holds $ or ` reads differently in the two, and is refused.
+ */
+function programWord(file, platform = process.platform) {
+  if (platform !== 'win32') return /^[A-Za-z0-9_@%+=:,./-]+$/.test(file) ? file : `'${file.replace(/'/g, "'\"'\"'")}'`;
+  if (/[$`"]/.test(file)) throw new Error(`the Node launcher's path ${file} holds a character that Git Bash and PowerShell read differently`);
+  return `${file[0]}"${file.slice(1)}"`;
+}
+
+/* Whether the plugin folder `plugin` has the Node form of script `name`. */
+const hasNode = (plugin, name) => fs.existsSync(path.join(plugin, 'hooks', `${name}.js`));
+
+/* Gives every hook of hooks file `file` (in plugin folder `plugin`) the program `program` in place of node. A hook in
+   another form, or one whose script has no .js in the plugin, stops the fitting: a copy with some hooks that cannot
+   start would put an error in every turn. Returns how many hooks there were. */
+function rewriteHooks(file, plugin, program) {
   const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let fitted = 0;
+  const strange = [], missing = [];
   for (const groups of Object.values(config.hooks || {})) {
     for (const group of groups || []) {
       for (const hook of group.hooks || []) {
         const m = HOOK_COMMAND.exec(hook.command || '');
-        if (m) fit(hook, m);
+        if (!m || hook.args !== undefined) strange.push(hook.command || '(no command)');
+        else if (!hasNode(plugin, m[1])) missing.push(`hooks/${m[1]}.js`);
+        else { hook.command = `${program} "\${CLAUDE_PLUGIN_ROOT}/hooks/${m[1]}.js"${m[2]}`; fitted++; }
       }
     }
   }
+  if (strange.length) throw new Error(`these hook commands are not in the form that can be given the Node launcher: ${strange.join('; ')}`);
+  if (missing.length) throw new Error(`the plugin has no Node form of the scripts its hooks start: ${[...new Set(missing)].join(', ')}`);
   fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+  return fitted;
+}
+
+/*
+ * How the maintain skill says to start the row command before a plan exists, when the injected block gives no command
+ * line, on `platform` with launcher `launcher`. On Linux and macOS: the launcher. On Windows the launcher is a .cmd,
+ * and cmd.exe would read %NAME%, " and the like in the text the model adds to the command, so the skill names the Node
+ * the launcher would start, which src/node-launcher.js records for each machine in bin/nodes/win32-<machine>, the way
+ * the injected block's command does (shared/plugin/claude/plan_agent.js): VS Code's own program needs
+ * ELECTRON_RUN_AS_NODE=1 to run as Node, which Bash and PowerShell set differently.
+ */
+function skillRun(launcher, platform) {
+  if (platform !== 'win32') return `run with Agent Tower's Node launcher, \`${launcher}\`.`;
+  const nodes = path.win32.join(path.win32.dirname(launcher), nodeLauncher.NODES);
+  return `run with the Node that Agent Tower recorded for this machine: the program on the first line of \`${nodes}\\win32-<this computer's name in lower case>\`. `
+    + 'When the second line of that file is `electron`, the program is VS Code\'s own and runs as Node only with `ELECTRON_RUN_AS_NODE=1` set for that '
+    + 'one command: in Bash, `ELECTRON_RUN_AS_NODE=1 \'<program>\' ...`, and in PowerShell, `$env:ELECTRON_RUN_AS_NODE=\'1\'; & \'<program>\' ...`. '
+    + `Without that file, run it with \`${launcher}\` (in PowerShell, put \`&\` and a space in front), with no %, " or ^ in the text you give it.`;
 }
 
 /**
- * Fits a staged copy of the plugin, in place, to `python`, the Python found here, on `platform`.
+ * Fits a staged copy of the plugin, in place, for `platform`: every hook starts the Node form of its script through
+ * the launcher in the Agent Tower folder `home` (launcherFor(), as programWord() writes it), and the maintain skill
+ * says how to start the row command before a plan exists (skillRun()). The copy is the same with or without a Python
+ * on any machine. A hook whose script has no Node form in the plugin stops the fitting (rewriteHooks()).
  *
- * On Linux and macOS each hook runs run-python.sh with its script and arguments, which starts the Python the machine
- * running it found (pythons.js), so the copy is the same whichever machine stages it. With no Python here and none on
- * record for another machine (`othersHavePython`), the copy keeps neither hooks nor skills.
- *
- * On Windows, with python3 nothing changes; with another, each hook is the executable and its arguments, launcher.json
- * tells the hooks how to start Python in the row command, and the maintain skill says the same. With no Python the
- * copy keeps neither hooks nor skills: hooks that cannot start would put an error in every turn.
- *
- * With `resources` false the copy leaves out skills/resources, whatever the Python: Claude Code lists a plugin's skills
- * from this copy in each conversation it starts, and registering is refused while the feature is off. With `schedules`
- * anything but true it leaves out skills/schedules, as the scheduled-task tools refuse then.
+ * With `resources` false the copy leaves out skills/resources: Claude Code lists a plugin's skills from this copy in
+ * each conversation it starts, and registering is refused while the feature is off. With `schedules` anything but
+ * true it leaves out skills/schedules, as the scheduled-task tools refuse then. Returns { hooks, launcher }.
  */
-function fitHooks(dir, python, { platform = process.platform, othersHavePython = false, resources = true, schedules = false } = {}) {
+function fitHooks(dir, { platform = process.platform, home, resources = true, schedules = false } = {}) {
   const plugin = path.join(dir, PLUGIN);
-  const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
-  const windows = platform === 'win32';
   if (resources === false) fs.rmSync(path.join(plugin, 'skills', RESOURCES_SKILL), { recursive: true, force: true });
   if (schedules !== true) fs.rmSync(path.join(plugin, 'skills', SCHEDULES_SKILL), { recursive: true, force: true });
-  if (!python && (windows || !othersHavePython)) {
-    fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
-    fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
-    return;
-  }
-  if (!windows) {
-    rewriteHooks(hooksFile, (hook, m) => { hook.command = RUN_PYTHON_COMMAND + m[1]; });
-    fs.copyFileSync(path.join(__dirname, RUN_PYTHON), path.join(plugin, 'hooks', RUN_PYTHON));
-    return;
-  }
-  if (python.launcher.length === 1 && python.launcher[0] === 'python3') return;
-  rewriteHooks(hooksFile, (hook, m) => { hook.command = python.executable; hook.args = [...m[1].matchAll(/ "([^"]+)"/g)].map((x) => x[1]); });
-  fs.writeFileSync(path.join(plugin, 'hooks', 'launcher.json'), JSON.stringify({ row: python.launcher }) + '\n');
+  const launcher = launcherFor({ home, platform });
+  const hooks = rewriteHooks(path.join(plugin, 'hooks', 'hooks.json'), plugin, programWord(launcher, platform));
   const skillFile = path.join(plugin, 'skills', 'maintain', 'SKILL.md');
-  const quote = (w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : "'" + w.replace(/'/g, "'\"'\"'") + "'");
-  const shown = python.launcher.map(quote).join(' ');
-  const amp = quote(python.launcher[0]) !== python.launcher[0] ? ' (in PowerShell, put `&` and a space in front)' : '';
-  try { fs.writeFileSync(skillFile, fs.readFileSync(skillFile, 'utf8').replace(SKILL_RUN, () => 'run with `' + shown + '`' + amp + '.')); } catch (_) { /* no skill */ }
+  let text = null;
+  try { text = fs.readFileSync(skillFile, 'utf8'); } catch (_) { /* no skill */ }
+  if (text !== null) fs.writeFileSync(skillFile, text.replace(SKILL_RUN, () => skillRun(launcher, platform)));
+  return { hooks, launcher };
+}
+
+/* The plugin's Python files in the plugin tree `from` (chat/claude-plugin) that have no Node form beside them, as paths
+   relative to it: a copy holds no Python file (old-python.js), so each would be lost from it. */
+function withoutNode(from) {
+  return filesUnder(from, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' : r.endsWith('.py') && oldPython.isLeftover(r)))
+    .filter((r) => !fs.existsSync(path.join(from, `${r.slice(0, -3)}.js`))).map((r) => r.split(path.sep).join('/')).sort();
 }
 
 /**
@@ -302,7 +353,7 @@ function buildOf(root = path.join(__dirname, '..', '..', '..')) {
   let id = '';
   try { id = require('../../../src/build-id').id(root); } catch (_) { id = ''; }
   return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root), id, build,
-    plugin: digest(path.join(root, 'chat', 'claude-plugin')), root: path.resolve(root), machine: pythons.machineName() };
+    plugin: digest(path.join(root, 'chat', 'claude-plugin'), { leftovers: true }), root: path.resolve(root), machine: pythons.machineName() };
 }
 
 /*
@@ -356,29 +407,49 @@ function choiceOf(mine, had, fallback) {
   return m;
 }
 
+/* The Claude Code folders whose conversations may run the staged copy: `given`, or this process's (configDir()) and
+   those the record of the token mode's choices names (LOADING_FILE in `home`), each window's own. */
+function configsOf(given, home) {
+  if (Array.isArray(given)) return given;
+  let named = [];
+  try { named = Object.keys(loadingRecord({ home }).configs); } catch (_) { named = []; }
+  return [...new Set([configDir(), ...named].map((c) => path.resolve(c)))];
+}
+
 /**
- * Puts the plugin, fitted to `python` on `platform`, in the marketplace folder, replacing the copy there whole when it
- * differs, unless another build staged that copy and `build` is not newer than it: newer than `build` (newerBuild()),
- * or neither of the two newer than the other. The copy is replaced when STAGED_BY names `build` itself (sameBuild()) or
- * its folder on this machine (sameFolder()), or names no build, or does not read. Several windows stage at once, so the copy is built in a folder of its own and
- * renamed into place; a rename another window won with the same copy is not a failure. A new copy takes the machines'
- * Python files of the one it replaces, and this machine's file, named `machine` (pythons.js machineName()), is then
- * written in whichever copy is in place. `resources` is the window's choice of resource registration (resourcesChoice();
- * on when not given): the copy keeps skills/resources only for a choice that has it on, and STAGED_BY notes a window's
- * choice the copy was staged for. `schedules` is the same for the scheduled-task tools (schedulesChoice(); off when not
- * given), noted beside it. Returns { changed }, with `resources`, given a choice, whether the copy suits
- * registration on (not said for a copy left to another build), `schedules` the same for the tools, `newer`, the build
- * whose copy was left in place because it is newer, or `tie`, the build whose copy was left because neither is newer.
+ * Puts the plugin, fitted for `platform` and the launcher in `home` (fitHooks()), in the marketplace folder, replacing
+ * the copy there whole when it differs, unless another build staged that copy and `build` is not newer than it: newer
+ * than `build` (newerBuild()), or neither of the two newer than the other. The copy is replaced when STAGED_BY names
+ * `build` itself (sameBuild()) or its folder on this machine (sameFolder()), or names no build, or does not read.
+ * Several windows stage at once, so the copy is built in a folder of its own and renamed into place; a rename another
+ * window won with the same copy is not a failure. `resources` is the window's choice of resource registration
+ * (resourcesChoice(); on when not given): the copy keeps skills/resources only for a choice that has it on, and
+ * STAGED_BY notes a window's choice the copy was staged for. `schedules` is the same for the scheduled-task tools
+ * (schedulesChoice(); off when not given), noted beside it.
+ *
+ * The copy is made without the plugin's Python files, and a Python file of `from` with no Node form beside it stops
+ * the staging (withoutNode()), as a hook whose script has none does (fitHooks()). A new copy takes the Python files of
+ * the one it replaces and the notes about them, and when that one registered Python, notes the moment it took its
+ * place; whichever copy is in place then has its Python files settled (old-python.js settle()), with the conversations
+ * of Claude Code's folders `configs` (configsOf()).
+ *
+ * Returns { changed, python }, `python` what settle() found ({ state, removed }), with `resources`, given a choice,
+ * whether the copy suits registration on (not said for a copy left to another build), `schedules` the same for the
+ * tools, `newer`, the build whose copy was left in place because it is newer, or `tie`, the build whose copy was left
+ * because neither is newer.
  */
-function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName(), resources, schedules }) {
+function stage({ from = sourceDir(), home, build = buildOf(), platform = process.platform, resources, schedules, configs, now = Date.now }) {
   const to = marketDir(home);
   const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${tag}.new`, old = `${tag}.old`;
+  const without = withoutNode(from);
+  if (without.length) throw new Error(`the plugin has no Node form of these Python files: ${without.join(', ')}`);
   fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
   let aside = false;
   const own = (result) => {
-    try { pythons.writeRecord(hooksOf(to), machine, python); } catch (_) { /* written when this machine stages again */ }
-    return result;
+    let python;
+    try { python = oldPython.settle(to, { configs: configsOf(configs, home), now: now() }); } catch (e) { python = { state: 'failed', removed: 0, error: (e && e.message) || String(e) }; }
+    return { ...result, python };
   };
   try {
     const staged = readJson(path.join(to, STAGED_BY));
@@ -387,10 +458,10 @@ function stage({ from = sourceDir(), home, python, build = buildOf(), platform =
     /* What the answer says of the choices, for a caller that gave them; a window's choice (one with a writer) is noted. */
     const said = Object.assign(resources === undefined ? {} : { resources: choice.on }, schedules === undefined ? {} : { schedules: sChoice.on });
     const notes = Object.assign(choice.writer ? { resources: choice } : {}, sChoice.writer ? { schedules: sChoice } : {});
-    fs.cpSync(from, next, { recursive: true });
-    fitHooks(next, python, { platform, othersHavePython: pythons.othersHavePython(hooksOf(to), machine), resources: choice.on, schedules: sChoice.on });
-    const want = digest(next);
-    if (want && digest(to) === want) {
+    fs.cpSync(from, next, { recursive: true, filter: (src) => !oldPython.isLeftover(path.relative(from, src)) });
+    fitHooks(next, { platform, home, resources: choice.on, schedules: sChoice.on });
+    const want = digest(next, { leftovers: true });
+    if (want && digest(to, { leftovers: true }) === want) {
       noteChoice(to, staged, notes, build);
       return own({ changed: false, ...said });
     }
@@ -399,12 +470,15 @@ function stage({ from = sourceDir(), home, python, build = buildOf(), platform =
       return own({ changed: false, tie: staged });
     }
     fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify({ ...build, ...notes }) + '\n');
-    pythons.carry(hooksOf(to), hooksOf(next));
+    const hadPython = fs.existsSync(path.join(to, PLUGIN)) && oldPython.registersPython(to);
+    const carried = oldPython.carry(to, next);
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, to); } catch (e) {
       if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
-      if (digest(to) !== want) throw e;
+      if (digest(to, { leftovers: true }) !== want) throw e;
     }
+    /* After the rename: a conversation that started before this moment may have read the copy that registered Python. */
+    if (hadPython && carried) { try { oldPython.noteSince(to, now()); } catch (_) { /* settle() notes it from its first pass */ } }
     return own({ changed: true, ...said });
   } finally {
     fs.rmSync(next, { recursive: true, force: true });
@@ -544,26 +618,30 @@ function takeCopies({ config = configDir(), now = Date.now } = {}) {
  * place and not registered again. Once it is registered, the plans Claude Code Plus's uninstall copied out are taken
  * in (takeCopies()).
  * `claude` is the program's path; `resources` and `schedules` are the window's choices, as stage() takes them.
- * Resolves to { ok, step?, said, changed, newer?, tie?, took? }, `newer` or `tie` the
+ * Resolves to { ok, step?, said, changed, newer?, tie?, took?, python? }, `newer` or `tie` the
  * build whose copy was left staged (stage()), `took` takeCopies()'s answer when it took from a copy, with `error` when
- * that failed.
+ * that failed, and `python` what stage() found of an earlier copy's Python files. The conversations of `config` count
+ * for those, with the other Claude Code folders stage() looks at (configsOf()).
  */
-async function register({ claude, env = process.env, config = configDir(env), home, python, from, build, resources, schedules }) {
+async function register({ claude, env = process.env, config = configDir(env), home, from, build, resources, schedules, configs }) {
   let staged;
-  try { staged = stage({ from, home, python, resources, schedules, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
+  const looked = [...new Set([path.resolve(config), ...configsOf(configs, home)])];
+  try { staged = stage({ from, home, resources, schedules, configs: looked, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
   const more = staged.newer ? { newer: staged.newer } : staged.tie ? { tie: staged.tie } : {};
+  /* What staging found of an earlier copy's Python files goes with every answer from here on, registered or not. */
+  const told = (r) => (staged.python ? { ...r, python: staged.python } : r);
   const withCopies = (r) => {
     let t;
-    try { t = takeCopies({ config }); } catch (e) { return { ...r, took: { copies: [], files: 0, error: (e && e.message) || String(e) } }; }
-    return t.copies.length ? { ...r, took: t } : r;
+    try { t = takeCopies({ config }); } catch (e) { return told({ ...r, took: { copies: [], files: 0, error: (e && e.message) || String(e) } }); }
+    return told(t.copies.length ? { ...r, took: t } : r);
   };
   if (listed(config, REF)) return withCopies({ ok: true, said: 'registered already', changed: staged.changed, ...more });
-  if (!claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: staged.changed };
+  if (!claude) return told({ ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: staged.changed });
   const added = await run(claude, ['plugin', 'marketplace', 'add', marketDir(home)], env);
-  if (!added.ok) return { ok: false, step: 'claude plugin marketplace add', said: added.said, changed: staged.changed };
+  if (!added.ok) return told({ ok: false, step: 'claude plugin marketplace add', said: added.said, changed: staged.changed });
   const installed = await run(claude, ['plugin', 'install', REF], env);
-  if (!installed.ok) return { ok: false, step: `claude plugin install ${REF}`, said: installed.said, changed: staged.changed };
-  if (!listed(config, REF)) return { ok: false, step: `claude plugin install ${REF}`, said: 'Claude Code does not list it afterwards', changed: staged.changed };
+  if (!installed.ok) return told({ ok: false, step: `claude plugin install ${REF}`, said: installed.said, changed: staged.changed });
+  if (!listed(config, REF)) return told({ ok: false, step: `claude plugin install ${REF}`, said: 'Claude Code does not list it afterwards', changed: staged.changed });
   return withCopies({ ok: true, said: installed.said, changed: staged.changed, ...more });
 }
 
@@ -1057,7 +1135,7 @@ module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
   STAGED_BY, buildOf, stampText, sameBuild, sameFolder, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
   RESOURCES_SKILL, resourcesChoice, SCHEDULES_SKILL, schedulesChoice,
-  RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
+  HOOK_COMMAND, SKILL_RUN, launcherFor, programWord, skillRun, withoutNode, configsOf, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
   follow, followTokenMode, LOADING_FILE, LOADING_FORMAT, UNDONE_TIMES, loadingFile, loadingRecord, loadingChoice, unnoted,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, marketKnown, unwritable, backupPlans, BACKUP_NOTE, runSync, removeSync,

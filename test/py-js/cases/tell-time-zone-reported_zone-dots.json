@@ -1,0 +1,22 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC",
+  "AGENT_WORK_PLAN_PID_DOMAIN": ".."
+ },
+ "files": "tell-time-zone-reported_zone",
+ "calls": [
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/machine"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/machine-only"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,641 @@
+{
+  "agent": "opencode",
+  "module": "plan_agent",
+  "env": {
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": "shell",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "calls": [
+    {
+      "function": "row_gist",
+      "args": [
+        "/p",
+        "CMD"
+      ]
+    },
+    {
+      "function": "row_gist",
+      "args": [
+        "/p",
+        5
+      ]
+    },
+    {
+      "function": "row_gist",
+      "args": [
+        "/p",
+        [
+          1,
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "row_gist",
+      "args": [
+        "/p",
+        {
+          "a": 1
+        }
+      ]
+    },
+    {
+      "function": "row_help",
+      "args": [
+        "/p",
+        "CMD",
+        true
+      ]
+    },
+    {
+      "function": "row_help",
+      "args": [
+        "/p",
+        "CMD",
+        false
+      ]
+    },
+    {
+      "function": "row_help",
+      "args": [
+        "/p",
+        "CMD",
+        0
+      ]
+    },
+    {
+      "function": "row_help",
+      "args": [
+        "/p",
+        "CMD",
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "function": "row_help",
+      "args": [
+        "/p",
+        "CMD",
+        ""
+      ]
+    },
+    {
+      "function": "status_ahead",
+      "args": [
+        "/p",
+        false
+      ]
+    },
+    {
+      "function": "status_ahead",
+      "args": [
+        "/p",
+        0
+      ]
+    },
+    {
+      "function": "status_ahead",
+      "args": [
+        "/p",
+        []
+      ]
+    },
+    {
+      "function": "status_ahead",
+      "args": [
+        "/p",
+        null
+      ]
+    },
+    {
+      "function": "fixture_reply",
+      "args": [
+        "hello"
+      ]
+    },
+    {
+      "function": "fixture_reply",
+      "args": [
+        "héllo \"q\"\n😀"
+      ]
+    },
+    {
+      "function": "fixture_reply",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "fixture_reply",
+      "args": [
+        [
+          1,
+          {
+            "a": true
+          }
+        ]
+      ]
+    },
+    {
+      "function": "fixture_tool_call",
+      "args": []
+    },
+    {
+      "function": "agent_told",
+      "args": [
+        "tail",
+        "UTC"
+      ]
+    },
+    {
+      "function": "fixture_usage",
+      "args": [
+        1234
+      ]
+    },
+    {
+      "function": "fixture_usage",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "fixture_agent_told",
+      "args": [
+        "UTC"
+      ]
+    },
+    {
+      "function": "fixture_compacted",
+      "args": []
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        {
+          "type": "tool_call",
+          "name": "bash",
+          "input": {
+            "command": "ls"
+          }
+        }
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        {
+          "type": "tool_call"
+        }
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        {
+          "type": "tool_call",
+          "name": 7,
+          "input": null
+        }
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        {
+          "type": "tool_call",
+          "name": "",
+          "input": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        {
+          "type": "tool_call",
+          "name": true
+        }
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        {
+          "type": "assistant_text",
+          "name": "bash"
+        }
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        "s"
+      ]
+    },
+    {
+      "function": "tool_calls",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "spoke",
+      "args": [
+        {
+          "type": "user_message"
+        }
+      ]
+    },
+    {
+      "function": "spoke",
+      "args": [
+        {
+          "type": "tool_call"
+        }
+      ]
+    },
+    {
+      "function": "spoke",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "spoke",
+      "args": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "function": "stop_output",
+      "args": [
+        {
+          "hook_event_name": "Stop"
+        },
+        "x"
+      ]
+    },
+    {
+      "function": "stop_output",
+      "args": [
+        {},
+        "x"
+      ]
+    },
+    {
+      "function": "stop_output",
+      "args": [
+        {
+          "hook_event_name": null
+        },
+        [
+          "y"
+        ]
+      ]
+    },
+    {
+      "function": "stop_output",
+      "args": [
+        {
+          "hook_event_name": "SubagentStop"
+        },
+        null
+      ]
+    },
+    {
+      "function": "stop_output",
+      "args": [
+        3,
+        "x"
+      ]
+    },
+    {
+      "function": "event_calls",
+      "args": [
+        {
+          "tool_name": "bash",
+          "tool_input": {
+            "command": "ls"
+          }
+        }
+      ]
+    },
+    {
+      "function": "event_calls",
+      "args": [
+        {
+          "tool_name": "bash"
+        }
+      ]
+    },
+    {
+      "function": "event_calls",
+      "args": [
+        {
+          "tool_name": ""
+        }
+      ]
+    },
+    {
+      "function": "event_calls",
+      "args": [
+        {
+          "tool_name": 0
+        }
+      ]
+    },
+    {
+      "function": "event_calls",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "event_calls",
+      "args": [
+        {
+          "tool_name": [
+            1
+          ],
+          "tool_input": 2
+        }
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "set_row",
+        {},
+        "x"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "set_status",
+        null,
+        "x"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "bash",
+        {
+          "command": "cat /p/ses_x.json"
+        },
+        "ses_x.json"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "bash",
+        {
+          "command": "ls"
+        },
+        "ses_x.json"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        null,
+        {
+          "a": "été"
+        },
+        "été"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        [
+          "set_row"
+        ],
+        {},
+        "zz"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "bash",
+        {
+          "a": 1
+        },
+        "\"a\": 1"
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "bash",
+        {
+          "a": 1
+        },
+        5
+      ]
+    },
+    {
+      "function": "keeps_plan",
+      "args": [
+        "",
+        [],
+        "[]"
+      ]
+    },
+    {
+      "function": "in_panel",
+      "args": [
+        {
+          "in_panel": true
+        }
+      ]
+    },
+    {
+      "function": "in_panel",
+      "args": [
+        {
+          "in_panel": 1
+        }
+      ]
+    },
+    {
+      "function": "in_panel",
+      "args": [
+        {
+          "in_panel": "true"
+        }
+      ]
+    },
+    {
+      "function": "in_panel",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "in_panel",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_df3c20000ffeFakeSession016"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "  ses_df3c20000ffeFakeSession016 \n"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_abcdefgh\u001c"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "﻿ses_abcdefgh"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "../x"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_short"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_abcdefgh/../../x"
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": null
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": 5
+        }
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "fixture_scratch_suffix",
+      "args": [
+        "ses_x"
+      ]
+    },
+    {
+      "function": "fixture_scratch_suffix",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "fixture_scratch_suffix",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "fixture_session_meta",
+      "args": [
+        "codex"
+      ]
+    },
+    {
+      "function": "fixture_session_meta",
+      "args": [
+        "codex",
+        "/w"
+      ]
+    },
+    {
+      "function": "fixture_session_meta",
+      "args": [
+        "codex"
+      ],
+      "kwargs": {
+        "cwd": "/w"
+      }
+    }
+  ]
+}

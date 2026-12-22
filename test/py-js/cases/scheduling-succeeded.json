@@ -1,0 +1,22 @@
+{
+  "module": "scheduling",
+  "calls": [
+    {"function":"succeeded","args":[{"outcome":"submitted"}]},
+    {"function":"succeeded","args":[{"outcome":"changed"}]},
+    {"function":"succeeded","args":[{"outcome":"listed"}]},
+    {"function":"succeeded","args":[{"outcome":"stopped"}]},
+    {"function":"succeeded","args":[{"outcome":"refused"}]},
+    {"function":"succeeded","args":[{"outcome":"untaken"}]},
+    {"function":"succeeded","args":[{"outcome":"unclear"}]},
+    {"function":"succeeded","args":[{"outcome":"failed"}]},
+    {"function":"succeeded","args":[{"outcome":""}]},
+    {"function":"succeeded","args":[{"outcome":"Submitted"}]},
+    {"function":"succeeded","args":[{}]},
+    {"function":"succeeded","args":[{"outcome":null}]},
+    {"function":"succeeded","args":[{"outcome":["submitted"]}]},
+    {"function":"succeeded","args":[{"outcome":true}]},
+    {"function":"succeeded","args":[null]},
+    {"function":"succeeded","args":["submitted"]},
+    {"function":"succeeded","args":[[{"outcome":"submitted"}]]}
+  ]
+}

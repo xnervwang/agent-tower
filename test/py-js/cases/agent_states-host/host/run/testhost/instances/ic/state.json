@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": -1,
+ "startedAt": 16,
+ "at": 1,
+ "conversations": {
+  "codex:negpid01": {
+   "engine": "codex",
+   "id": "negpid01",
+   "state": "working",
+   "title": "negpid01",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

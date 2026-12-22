@@ -1,0 +1,35 @@
+{
+  "module": "agent_states",
+  "calls": [
+    {
+      "get": "ATTENTION_DIR"
+    },
+    {
+      "get": "FORMAT"
+    },
+    {
+      "get": "STALE_SECONDS"
+    },
+    {
+      "get": "MAX_ITEMS"
+    },
+    {
+      "get": "MAX_TOOL"
+    },
+    {
+      "get": "WINDOW"
+    },
+    {
+      "get": "RANK"
+    },
+    {
+      "get": "OF_STATE"
+    },
+    {
+      "get": "KINDS"
+    },
+    {
+      "get": "HOST_SOURCE"
+    }
+  ]
+}

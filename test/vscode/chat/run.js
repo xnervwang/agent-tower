@@ -798,8 +798,10 @@ async function main() {
      environment. Its conversation host keeps its files in the home's .agent-tower (`base`), whatever
      AGENT_TOWER_HOST_HOME this run was given, so that two such windows never share a host. start() opens the window and
      resolves with its handles, as open() gives them, and ext() for the chat pages' test handle; it opens one again after
-     close(), on the same profile. logs() copies its VS Code logs into <out>. Fake backend only. */
-  const ownWindow = (name, { settings = {}, env: extra = {} } = {}) => {
+     close(), on the same profile. `vsix` installs another package the first time instead of the one under test (a
+     released one, lib/host-mix.js oldPackage()), and install(pkg) installs `pkg` over it while the window is closed, as an
+     update does. logs() copies its VS Code logs into <out>. Fake backend only. */
+  const ownWindow = (name, { settings = {}, env: extra = {}, vsix: first = '' } = {}) => {
     if (!/^[a-z0-9-]+$/.test(String(name || ''))) throw new Error(`ownWindow: name ${JSON.stringify(name)} must be lower-case letters, digits and dashes only`);
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     const home = path.join(root, `home-${name}`);
@@ -812,8 +814,9 @@ async function main() {
     const start = async () => {
       if (!installed) {
         for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
-        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
-        if (r.status !== 0) throw new Error(`installing ${vsix} for the window ${name} failed: ${r.out}`);
+        const pkg = first || vsix;
+        const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
         writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
         installed = true;
       }
@@ -823,7 +826,12 @@ async function main() {
       return { ...two, ext: ext2 };
     };
     const logs = () => { try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, `vscode-logs-${name}`), { recursive: true }); } catch (e) { console.log(`  note  the ${name} window's logs were not copied: ${e.message}`); } };
-    return { start, logs, home, base: path.join(home, '.agent-tower'), env: qEnv, user: q.user, folder: q.folder };
+    const install = (pkg = vsix) => {
+      const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+      if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
+      installed = true;
+    };
+    return { start, install, logs, home, base: path.join(home, '.agent-tower'), env: qEnv, user: q.user, folder: q.folder };
   };
   const { setting, exec, viaUi } = helpers(call);
   /* The `model` setting in Claude Code's user settings, in the window's Claude Code folder, as the run found it:

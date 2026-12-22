@@ -1,0 +1,39 @@
+{
+ "module": "inject-work-plan",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "get": "GLYPH"
+  },
+  {
+   "get": "LEGEND"
+  },
+  {
+   "get": "MAX_ROWS"
+  },
+  {
+   "get": "MAX_CHARS"
+  },
+  {
+   "get": "TITLE_CHARS"
+  },
+  {
+   "get": "NOTED_CHARS"
+  },
+  {
+   "get": "AWAITED_CHARS"
+  },
+  {
+   "get": "TIMED"
+  },
+  {
+   "get": "TITLE_HINT"
+  }
+ ]
+}

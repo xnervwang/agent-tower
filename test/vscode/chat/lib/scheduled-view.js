@@ -24,7 +24,8 @@
  *   the extension activates, so with nothing in the way the view never sees this. The view says the host is not
  *   running, with Try Again, and Pause All greyed out.
  * - The file goes. Once a conversation has started the host, Try Again reads the list, and the view says it has no task
- *   yet, New Task to make one and Pause All greyed out. Nothing in it is cut off or overlaps.
+ *   yet, New Task to make one, Pause All greyed out, and the toggle button Run While Closed, not pressed while the user
+ *   has not allowed it, on the same row. Nothing in it is cut off or overlaps.
  * - Off again: the tab and the commands go, and enabled.json says enabled false.
  *
  * Its two pictures take the whole bottom panel, its tabs over the view, to show where the view is.
@@ -120,7 +121,7 @@ async function run(t) {
     check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
     await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled) and a greyed Pause All, then a yellow-edged box "The background process is not running, so no task runs and the list cannot be read. It starts when a '
+        + '(filled), a greyed Pause All and Run While Closed at the right end of the row, then a yellow-edged box "The background process is not running, so no task runs and the list cannot be read. It starts when a '
         + 'conversation opens." with a Try Again button. Nothing is cut off or overlaps.' });
     check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
 
@@ -137,15 +138,19 @@ async function run(t) {
     }, 60000, 1000);
     check(!!tried, `${NAME}: once a conversation runs in the host, Try Again reads the list, and the view says there is no task yet`, tried || await k.read(g));
     const top = tried ? tried.top : [];
-    check(top.map((x) => x.text).join() === 'New Task,Pause All' && !top[0].disabled && top[1].disabled && top[1].title === 'No task is active',
-      `${NAME}: with New Task to make one, and Pause All greyed out with no task active`, top);
+    check(top.map((x) => x.text).join() === 'New Task,Pause All,Run While Closed' && !top[0].disabled && top[1].disabled && top[1].title === 'No task is active',
+      `${NAME}: with New Task to make one, Pause All greyed out with no task active, and Run While Closed`, top);
+    const tg = tried ? tried.toggle : null;
+    check(!!tg && tg.pressed === 'false' && tg.act === 'allowClosed' && !tg.disabled && tg.sameLine && tg.words && !tg.icon
+      && /^Runs scheduled tasks while VS Code is closed too.*Off now: tasks run only while VS Code is open\.$/.test(tg.title),
+    `${NAME}: Run While Closed is not pressed while the user has not allowed it, on the row with its words, its hover text saying how the system starts the background process`, tg);
     await k.toastsAway();
     await k.away();
     const rough = await k.look(g);
     check(rough.length === 0, `${NAME}: nothing of the empty view is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-view-01-empty', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled), a greyed Pause All and "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
+        + '(filled), a greyed Pause All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed), then "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
         + 'window is open." in grey. No box above the list. Nothing is cut off or overlaps.' });
     await c.close();
 

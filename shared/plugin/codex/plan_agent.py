@@ -9,6 +9,8 @@ from the plugin. It is this plugin's own, not a copy from shared/.
 import json
 import os
 import re
+import shlex
+import socket
 
 AGENT = "Codex"
 SETTING_PREFIX = "agentTower.chat"
@@ -130,8 +132,59 @@ SESSION_HINT = "If a sub-agent or a codex exec run you started is working on it,
 READ_HINT = "Read it with a tool (cat is enough)"
 
 
+# The characters PowerShell takes as a single quote; inside single quotes each is written twice.
+POWERSHELL_SINGLE = re.compile("(['\u2018\u2019\u201a\u201b])")
+# Agent Tower's Node launcher on Windows (its src/node-launcher.js), a batch file.
+LAUNCHER_CMD = "run-node.cmd"
+
+
+def recorded_node(launcher):
+    """[program, electron]: the Node that Agent Tower's launcher at `launcher` would start on this machine, found as the
+    launcher finds it: AGENT_TOWER_NODE when it names a file that is there, else the record of this machine beside the
+    launcher, nodes/win32-<COMPUTERNAME in lower case> (two lines: the program, then "electron" for VS Code's own
+    program, run as Node with ELECTRON_RUN_AS_NODE=1, or "node"), when the program it names is there. None otherwise."""
+    given = os.environ.get("AGENT_TOWER_NODE")
+    if given and os.path.exists(given):
+        return [given, False]
+    name = "win32-" + (os.environ.get("COMPUTERNAME") or socket.gethostname()).lower()
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", name.replace(":", "-"))
+    cut = max(launcher.rfind("\\"), launcher.rfind("/"))
+    try:
+        with open(os.path.join(launcher[:cut] if cut > 0 else launcher[:cut + 1], "nodes", name), encoding="utf-8") as fh:
+            lines = [line for line in fh.read().splitlines() if line]
+    except (OSError, ValueError):
+        return None
+    if not lines or not os.path.exists(lines[0]):
+        return None
+    return [lines[0], len(lines) > 1 and lines[1].lower() == "electron"]
+
+
+def powershell_line(command):
+    """`command`, words quoted for a POSIX shell as plan_common.row_command() gives them, as the line Windows PowerShell
+    and PowerShell 7 run: each word in single quotes, with & in front, without which PowerShell reads a quoted first
+    word as a string rather than a program. On Windows Codex runs the model's shell commands in PowerShell, and in
+    cmd.exe only where it finds no PowerShell.
+
+    A command that starts Agent Tower's launcher starts the Node the launcher would start instead (recorded_node()),
+    when there is one: the launcher is a batch file, so the words after it would go through cmd.exe, which puts the
+    value of a variable in place of %NAME% and reads ", &, | and ^ in the model's own text. Where that Node is VS Code's
+    program, the line sets ELECTRON_RUN_AS_NODE first."""
+    words = shlex.split(command)
+    prefix = ""
+    if words and re.split(r"[\\/]", words[0])[-1].lower() == LAUNCHER_CMD:
+        node = recorded_node(words[0])
+        if node:
+            words[0] = node[0]
+            prefix = "$env:ELECTRON_RUN_AS_NODE='1'; " if node[1] else ""
+    return prefix + "& " + " ".join("'%s'" % POWERSHELL_SINGLE.sub(r"\1\1", w) for w in words)
+
+
 def row_help(path, command, quoted):
-    """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it."""
+    """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it and
+    `quoted` whether PowerShell needs & in front of it. On Windows the command is given as powershell_line() writes it,
+    & included."""
+    if os.name == "nt":
+        command, quoted = powershell_line(command), False
     return ["To change a row, use %s with plan=%s: set_row takes row, state, note, detail, waiting_on, "
             "question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and "
             "awaits_title. Both read the clock themselves and need no "

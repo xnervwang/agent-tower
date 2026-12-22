@@ -1,0 +1,19 @@
+{
+ "agent": "codex",
+ "script": "run-event",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "Interrupt",
+  "session_id": "01a2fa4e-0000-7000-8000-000000000003",
+  "turn_id": "t1",
+  "transcript_path": "{ROOT}/t/rollout.jsonl"
+ },
+ "files": {
+  "data/waiting/01a2fa4e-0000-7000-8000-000000000003.f7995e58c43b5c70.json": "{\"at\": 1, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000003\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ]
+}

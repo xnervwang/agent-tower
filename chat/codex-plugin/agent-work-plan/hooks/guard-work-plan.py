@@ -45,8 +45,9 @@ def writes_plan(tool, tool_input):
         return True
     if tool == "Bash":
         command = shell_command(tool_input)
-        # The row command itself, run by hand, is how a person keeps the plan without the tools; let it ask.
-        if "plan-row.py" in command:
+        # The row command itself, run by hand, is how a person keeps the plan without the tools; let it ask. Its Python
+        # form and its Node form are the same command.
+        if "plan-row.py" in command or "plan-row.js" in command:
             return False
         return any(PLUGIN_DIR_NAME in t for t in shell_targets(command))
     return False
@@ -81,6 +82,7 @@ def selftest():
         ("Bash", {"command": "python3 -c \"open('%s','w').write('{}')\"" % plan}, True),
         ("Bash", {"command": "echo '{}' > %s" % plan}, True),
         ("Bash", {"command": "python3 /x/hooks/plan-row.py %s set 1 done" % plan}, False),
+        ("Bash", {"command": "/h/.agent-tower/bin/run-node /x/hooks/plan-row.js %s set 1 done > /tmp/out" % plan}, False),
         ("Bash", {"command": "echo hi > /tmp/other"}, False),
         ("Bash", {"command": "cp /tmp/x %s" % plan}, True),
         ("Bash", {"command": "sed -n 1,5p %s" % plan}, False),

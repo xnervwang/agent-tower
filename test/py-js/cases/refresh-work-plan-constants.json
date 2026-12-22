@@ -1,0 +1,9 @@
+{
+  "module": "refresh-work-plan",
+  "calls": [
+    { "get": "MARKS_ANY_WINDOW" }, { "get": "MARKS_1M_ONLY" }, { "get": "WINDOWS" }, { "get": "RESERVE" },
+    { "get": "STANDARD_WINDOW_CEILING" }, { "get": "ATTACHMENT_HEAD" }, { "get": "ATTACHMENT_TAIL" }, { "get": "COST_STATE_MAX" },
+    { "get": "MODEL_ENV" }, { "get": "PROJECT_SETTINGS" }, { "get": "BYTES_PER_TOKEN" }, { "get": "CONTEXT_STEP" },
+    { "get": "VERDICTS" }, { "get": "NOT_THE_USER" }
+  ]
+}

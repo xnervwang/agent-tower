@@ -1,0 +1,26 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "HOME": "{ROOT}/home//"
+ },
+ "calls": [
+  {
+   "function": "chat_home"
+  },
+  {
+   "function": "registry_dir"
+  },
+  {
+   "function": "normal",
+   "args": [
+    "~"
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

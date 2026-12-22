@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 0.5,
+ "at": 1,
+ "conversations": {
+  "codex:halftime": {
+   "engine": "codex",
+   "id": "halftime",
+   "state": "working",
+   "title": "halftime",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}
