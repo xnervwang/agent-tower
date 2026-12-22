@@ -624,19 +624,21 @@ async function register({ claude, env = process.env, config = configDir(env), ho
   let staged;
   const looked = [...new Set([path.resolve(config), ...configsOf(configs, home)])];
   try { staged = stage({ from, home, resources, schedules, configs: looked, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
-  const more = { ...(staged.newer ? { newer: staged.newer } : staged.tie ? { tie: staged.tie } : {}), ...(staged.python ? { python: staged.python } : {}) };
+  const more = staged.newer ? { newer: staged.newer } : staged.tie ? { tie: staged.tie } : {};
+  /* What staging found of an earlier copy's Python files goes with every answer from here on, registered or not. */
+  const told = (r) => (staged.python ? { ...r, python: staged.python } : r);
   const withCopies = (r) => {
     let t;
-    try { t = takeCopies({ config }); } catch (e) { return { ...r, took: { copies: [], files: 0, error: (e && e.message) || String(e) } }; }
-    return t.copies.length ? { ...r, took: t } : r;
+    try { t = takeCopies({ config }); } catch (e) { return told({ ...r, took: { copies: [], files: 0, error: (e && e.message) || String(e) } }); }
+    return told(t.copies.length ? { ...r, took: t } : r);
   };
   if (listed(config, REF)) return withCopies({ ok: true, said: 'registered already', changed: staged.changed, ...more });
-  if (!claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: staged.changed };
+  if (!claude) return told({ ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: staged.changed });
   const added = await run(claude, ['plugin', 'marketplace', 'add', marketDir(home)], env);
-  if (!added.ok) return { ok: false, step: 'claude plugin marketplace add', said: added.said, changed: staged.changed };
+  if (!added.ok) return told({ ok: false, step: 'claude plugin marketplace add', said: added.said, changed: staged.changed });
   const installed = await run(claude, ['plugin', 'install', REF], env);
-  if (!installed.ok) return { ok: false, step: `claude plugin install ${REF}`, said: installed.said, changed: staged.changed };
-  if (!listed(config, REF)) return { ok: false, step: `claude plugin install ${REF}`, said: 'Claude Code does not list it afterwards', changed: staged.changed };
+  if (!installed.ok) return told({ ok: false, step: `claude plugin install ${REF}`, said: installed.said, changed: staged.changed });
+  if (!listed(config, REF)) return told({ ok: false, step: `claude plugin install ${REF}`, said: 'Claude Code does not list it afterwards', changed: staged.changed });
   return withCopies({ ok: true, said: installed.said, changed: staged.changed, ...more });
 }
 

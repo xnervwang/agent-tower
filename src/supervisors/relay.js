@@ -490,7 +490,7 @@ function create(deps) {
     } else if (!mine) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
     } else if (transferring) {
-      if (req.via !== 'command') return { outcome: 'refused', reason: `only a supervisor that runs ${SCRIPT} (${SCRIPT_AGENTS}) moves conversations to another supervisor` };
+      if (req.via !== 'command') return { outcome: 'refused', reason: `only a supervisor that runs the relay script (${SCRIPT_AGENTS}) moves conversations to another supervisor` };
       if (!keys.isClaude(to)) return { outcome: 'refused', reason: 'conversations are moved only to a Claude Code conversation' };
       if (to === asker) return { outcome: 'refused', reason: 'a supervisor cannot move conversations to itself' };
       if (!ids.length) return { outcome: 'refused', reason: 'the request names no conversations' };

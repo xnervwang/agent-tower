@@ -31,7 +31,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { oldPackage } = require('./host-mix');
-const { withLogFilter } = require('./version-side-by-side');
+const { withLogFilter, chatLogs } = require('./version-side-by-side');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 /* The release whose hooks ran Python. */
@@ -160,6 +160,8 @@ async function run(t) {
       const kept = old.leftovers(market);
       check(kept.some((r) => r.endsWith('.py')) && fs.existsSync(path.join(market, old.SINCE_FILE)),
         `${NAME}: while the conversation that started with the release runs, the copy keeps the release's Python files and notes when it took that copy's place`, kept.slice(0, 20));
+      const keptLine = await until(() => Object.values(chatLogs(prof.user)).flat().find((l) => l.includes('the copy keeps the Python files of the copy it replaced while a Claude Code conversation of this machine')) || null, 60000);
+      check(!!keptLine, `${NAME}: the window's chat log says the copy keeps the release's Python files while that conversation runs`, keptLine);
       await withLogFilter(w, 'Python files', () => shot('cnu1-python-kept', { on: w.page, part: '#workbench\\.parts\\.panel', features: ['claude plugin node'],
         expect: 'The Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "Python files", and a line ending "Claude Code work plan: the copy keeps the Python files of the copy it replaced while a Claude Code conversation of this machine that started with that copy runs".' }), sleep);
       const after = oldHooks.flatMap((h) => runHook(h, 'after the update, read before it'));
@@ -180,6 +182,10 @@ async function run(t) {
     const cleared = await until(() => (old.leftovers(market).length === 0 && !fs.existsSync(path.join(market, old.SINCE_FILE)) ? true : null), 120000);
     report.leftAfter = old.leftovers(market);
     check(!!cleared, `${NAME}: once no conversation that started with the release runs, the next activation removes every Python file from the copy`, report.leftAfter.slice(0, 20));
+    if (pythonHere) {
+      const goneLine = await until(() => Object.values(chatLogs(prof.user)).flat().find((l) => /the Python files of an earlier copy, \d+, were removed from the staged copy/.test(l)) || null, 60000);
+      check(!!goneLine, `${NAME}: and its chat log says how many Python files went`, goneLine);
+    }
     const last = hooksIn(hooksFile).flatMap((h) => runHook(h, 'after the Python files went'));
     check(ok(last), `${NAME}: and the hooks still run through the launcher`, last.filter((r) => r.status !== 0 || MISSING.test(r.stderr) || r.error));
   } finally {
