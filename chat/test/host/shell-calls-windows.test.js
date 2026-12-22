@@ -190,7 +190,8 @@ test('the PowerShell form the Antigravity skills teach is one these checks read'
   /* Each ```powershell block, without the indent of the list item it sits in, its placeholders filled in. */
   const blocks = (text) => [...text.matchAll(/^( *)```powershell\n([\s\S]*?)^\1```$/gm)]
     .map((m) => m[2].split('\n').map((l) => l.slice(m[1].length)).join('\n')
-      .replace('<the message>', 'Run the tests.').replace('<key>', CX).replace('<session id or key>', CX));
+      .replace('<the message>', 'Run the tests.').replace('<key>', CX).replace('<session id or key>', CX)
+      .replace('<the Node program>', 'C:\\Program Files\\Microsoft VS Code\\Code.exe'));
   const message = blocks(skill('messages'));
   const supervisor = blocks(skill('supervisor'));
   assert.equal(message.length, 1);
