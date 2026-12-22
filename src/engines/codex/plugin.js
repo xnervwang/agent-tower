@@ -81,6 +81,8 @@ const names = require('./plugin-names');
 const plans = require('./plugin-plans');
 /* The other copies of the plugin no installed extension keeps, and taking out their registration. */
 const strayCopies = require('./plugin-strays');
+/* The plugin's Python files, kept in what is staged until no codex program that may run them is left. */
+const oldPython = require('./plugin-python');
 /* Which of two builds of Agent Tower is newer, as for the Claude Code plugin's copy, and which package a build is. */
 const { buildOrder, newerBuild } = require('../../build-order');
 const buildId = require('../../build-id');
@@ -337,15 +339,20 @@ function fitHooks(dir, python, { platform = process.platform, othersHavePython =
  * two renames, the old copy moved aside and the new one moved in, so that Codex, reading it from another window's
  * install, finds the whole of one or the other, or in the moment between the renames no folder, which fails its copy
  * rather than giving it half of one. `build`, when given, is noted in the copy as the build that staged it (STAGED_BY).
+ * With `withPython` false the copy leaves out the plugin's .py files that have a .js beside them (plugin-python.js
+ * leftOut), for a CODEX_HOME where no codex program that may run them is left (keepsPython).
  * Returns the path of the staged marketplace.json.
  */
-function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform, othersHavePython: others = false, build } = {}) {
+function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform, othersHavePython: others = false, build,
+  withPython = true } = {}) {
   checkSource(source);
   const tag = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${stage}.${tag}.new`, aside = `${stage}.${tag}.old`;
+  const plugin = path.join(source, PLUGIN);
+  const without = new Set(withPython ? [] : oldPython.leftOut(plugin).map((r) => path.join(plugin, ...r.split('/'))));
   fs.mkdirSync(path.dirname(stage), { recursive: true });
   try {
-    fs.cpSync(source, next, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) });
+    fs.cpSync(source, next, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) && !without.has(p) });
     fitHooks(next, python, { platform, othersHavePython: others });
     fs.writeFileSync(path.join(next, PLUGIN, DIGEST_FILE), `${sourceDigest(source)}\n${fitOf(python, { platform, othersHavePython: others })}\n`);
     if (build) fs.writeFileSync(path.join(next, STAGED_BY), `${JSON.stringify(build)}\n`);
@@ -551,7 +558,9 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), the links
  * left by earlier moves go once they are old (dropOldLinks), and Codex's cache of the plugin copies that the extensions
  * Agent Tower replaces had installed goes once no codex program can run them (dropOldCaches, not waited for; the
- * window's work-plan pass looks too, chat/src/host/codex-work-plan.js, since it may not start Codex at all).
+ * window's work-plan pass looks too, chat/src/host/codex-work-plan.js, since it may not start Codex at all). The copy is
+ * staged with the plugin's .py files until no codex program that may run them is left in this CODEX_HOME
+ * (plugin-python.js keepsPython), and once it is installed the wait for that is looked at (lookAtOldPython).
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key, and then
  * those other copies' registration is taken out of config.toml (plugin-strays.js dropOffStrays). Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
@@ -604,7 +613,8 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
     strayCopies.dropOldCaches(where, before, { starts: cacheStarts, machine }).catch(() => { /* tried again at the next install */ });
     keepRecord({ home: where, python, machine, platform });
     const by = build ? { ...build, digest, pid: process.pid, start: procStart.startOf(process.pid), domain: pythons.ownDomain() } : build;
-    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build: by });
+    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build: by,
+      withPython: oldPython.keepsPython(where) });
     const keepOff = load === false || (load === 'keep' && (offElsewhere || loadStateOf(await readConfig(server)) === 'not loaded'));
     await addMarketplace(server, into);
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
@@ -624,6 +634,7 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
     const held = installState(where, { source, python, platform, machine });
     if (!held.current) wrong.push(`Codex's cache does not hold this copy of the plugin (${held.why})`);
     if (wrong.length) throw new Error(`installing the work plan plugin into ${where}: ${wrong.join('; ')}`);
+    oldPython.lookAtOldPython(where, { starts: cacheStarts, machine }).catch(() => { /* again at the next look */ });
     return { version: pluginVersion(source), stage: into, python: installedFit(where, pluginVersion(source)), loaded: !keepOff, home: where,
       ...takeLeftPlans(where, after, { installed, platform }) };
   } finally { release(); }

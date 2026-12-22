@@ -715,11 +715,14 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    */
   /* The copies of the plugin that the extensions Agent Tower replaces installed are left in Codex's cache;
      plugin-strays.js dropOldCaches removes their cache folders once no codex program can still run those copies,
-     reading the text of config.toml in CODEX_HOME `at`, so that this works even when nothing here starts Codex. It runs
-     on every pass, and on every tick, since a codex program started earlier may end only after a pass. */
+     reading the text of config.toml in CODEX_HOME `at`, so that this works even when nothing here starts Codex. The
+     plugin's Python files are kept in what is staged for that CODEX_HOME until no codex program that may still run them
+     is left (plugin-python.js lookAtOldPython), looked at the same way. Both run on every pass, and on every tick, since
+     a codex program started earlier may end only after a pass. */
   function lookAtOldCaches(at) {
     if (!at) return;
     require('../../../src/engines/codex/plugin-strays').dropOldCaches(at, null, { starts: cacheStarts }).catch(() => { /* again on the next look */ });
+    require('../../../src/engines/codex/plugin-python').lookAtOldPython(at, { starts: cacheStarts }).catch(() => { /* again on the next look */ });
   }
 
   async function pass() {
