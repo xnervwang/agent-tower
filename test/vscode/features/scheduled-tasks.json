@@ -11,7 +11,8 @@
     "chat/scheduled-summary",
     "chat/scheduled-new",
     "chat/scheduled-antigravity",
-    "chat/scheduled-history"
+    "chat/scheduled-history",
+    "chat/scheduled-rename"
   ],
   "looks": [
     "scheduled-view-00-no-host",
@@ -33,7 +34,8 @@
     "scheduled-history-00-button",
     "scheduled-history-01-first",
     "scheduled-history-02-last",
-    "scheduled-history-03-narrow"
+    "scheduled-history-03-narrow",
+    "scheduled-rename-00-renamed"
   ],
   "settings": [],
   "commands": [
