@@ -635,10 +635,10 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
     assert.equal(command(id) && command(id).title, title, id);
   }
   const palette = (id) => c.menus.commandPalette.find((m) => m.command === id);
-  assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'isWorkspaceTrusted');
-  assert.equal(palette('agentTower.chat.openCodex').when, 'isWorkspaceTrusted');
-  assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'agentTower.chat.codexFound && isWorkspaceTrusted', 'listed once Codex is found, as Codex\'s own');
-  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted', 'listed with a file open, as Codex\'s own, while a Codex chat page was used last');
+  assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'false', 'left out of the Command Palette: Ctrl+N in a Codex chat tab\'s message box runs it');
+  assert.equal(palette('agentTower.chat.openCodex').when, 'false', 'left out of the Command Palette: the Codex button in an editor\'s title bar runs it');
+  assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'false', 'left out of the Command Palette: the Codex button runs it as Agent Tower: Open Codex Sidebar');
+  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'false', 'left out of the Command Palette: a file tab\'s right-click menu runs it');
   assert.equal(palette('agentTower.chat.implementTodo').when, 'false');
   const tabMenu = c.menus['editor/title/context'].find((m) => m.command === 'agentTower.chat.addFileToConversation');
   assert.match(tabMenu.when, /resourceScheme == file/);
@@ -648,7 +648,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.match(codexTab.when, /config\.agentTower\.chat\.tabBarButton != 'sidebar'/, 'the tab button is not shown with sidebar');
   assert.match(codexSide.when, /agentTower\.chat\.codexFound && config\.agentTower\.chat\.tabBarButton == 'sidebar'/);
   /* With sidebar the Codex button runs a command of its own, named as Claude Code names its title bar buttons: Codex's
-     extension always has a button named Open Codex Sidebar on that bar. The Command Palette keeps Open Codex Sidebar. */
+     extension always has a button named Open Codex Sidebar on that bar. Open Codex Sidebar is not in the Command Palette either. */
   assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex Sidebar');
   assert.equal(palette('agentTower.chat.tabBarOpenCodexSidebar').when, 'false', 'the button\'s command is not in the Command Palette');
   assert.deepEqual(title.map((m) => command(m.command)).filter((x) => x && x.title === 'Open Codex Sidebar'), [],

@@ -201,12 +201,12 @@ test('the commands put the cards in, the drafts kept for a page that takes no te
   assert.match(HOST, /const inFolder = !!uri && uri\.scheme === 'file' && !!vscode\.workspace\.getWorkspaceFolder\(uri\)/, 'only a test in a workspace folder is referred to');
 });
 
-test('package.json names the cell\'s command as Claude Code\'s Add Cell to Chat, in the cell\'s menu and while a notebook is in front', () => {
+test('package.json names the cell\'s command as Claude Code\'s Add Cell to Chat, in the cell\'s menu, and leaves it out of the Command Palette', () => {
   const c = PKG.contributes;
   const cmd = c.commands.find((x) => x.command === 'agentTower.chat.addCellToConversation');
   assert.deepEqual(cmd, { command: 'agentTower.chat.addCellToConversation', title: 'Agent Tower: Add Cell to Chat' });
   assert.deepEqual(c.menus['notebook/cell/title'].filter((m) => m.command === cmd.command), [{ command: cmd.command, when: 'isWorkspaceTrusted', group: '0_chat@1' }]);
-  assert.equal(c.menus.commandPalette.find((m) => m.command === cmd.command).when, "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted");
+  assert.equal(c.menus.commandPalette.find((m) => m.command === cmd.command).when, 'false', 'a notebook cell\'s title bar runs it');
   for (const id of ['agentTower.chat.fixWithOpenCode', 'agentTower.chat.fixTestFailure']) assert.equal(c.commands.find((x) => x.command === id).title, 'Fix with Agent Tower');
 });
 

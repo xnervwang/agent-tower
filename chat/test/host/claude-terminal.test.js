@@ -281,11 +281,11 @@ test("a Claude Code page's /terminal stands in for the program's and runs the co
   x.dispose();
 });
 
-test('the command is registered and contributed, in the Command Palette of a trusted folder', () => {
+test('the command is registered and contributed, and left out of the Command Palette: a Claude Code conversation\'s command menu and /terminal run it', () => {
   assert.equal(COMMAND, 'agentTower.chat.openClaudeInTerminal');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /registerCommand\(`\$\{brand\.prefix\}\.openClaudeInTerminal`, \(arg\) => claudeTerminal\.open\(/);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   assert.deepEqual(pkg.contributes.commands.filter((x) => x.command === COMMAND), [{ command: COMMAND, title: 'Open Claude Code in Terminal', category: 'Agent Tower' }]);
-  assert.deepEqual(pkg.contributes.menus.commandPalette.filter((x) => x.command === COMMAND), [{ command: COMMAND, when: 'isWorkspaceTrusted' }]);
+  assert.deepEqual(pkg.contributes.menus.commandPalette.filter((x) => x.command === COMMAND), [{ command: COMMAND, when: 'false' }]);
 });

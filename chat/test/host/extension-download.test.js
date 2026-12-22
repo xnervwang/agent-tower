@@ -113,12 +113,12 @@ test('the command downloads OpenCode, and the list and a new conversation work w
   assert.doesNotMatch(restored.webview.html, /could not be opened/);
 });
 
-test('the download command shows in the Command Palette only in a trusted workspace', () => {
+test('the download command is left out of the Command Palette: Download OpenCode in the notice, the dialog and the Conversations sidebar\'s OpenCode note runs it', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   assert.deepStrictEqual(pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.downloadOpenCode'),
     { command: 'agentTower.chat.downloadOpenCode', title: 'Download OpenCode 2.4.1', category: 'Agent Tower' });
   assert.deepStrictEqual(pkg.contributes.menus.commandPalette.find((c) => c.command === 'agentTower.chat.downloadOpenCode'),
-    { command: 'agentTower.chat.downloadOpenCode', when: 'isWorkspaceTrusted' });
+    { command: 'agentTower.chat.downloadOpenCode', when: 'false' });
   assert.strictEqual(pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.downloadOpenCode').title.endsWith(dl.VERSION), true);
 });
 

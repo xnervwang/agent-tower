@@ -19,10 +19,10 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'src', 'host', 'engine-source.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
-test('the commands are in package.json, in the Command Palette of a trusted workspace, Log Out of Codex not where Codex offers no log out', () => {
+test('the commands are in package.json, Log Out of Codex in the Command Palette of a trusted workspace but not where Codex offers no log out, the other three left out of it: /settings, Open config.toml in Codex Settings and the Speed rows of the model list run them', () => {
   for (const id of Object.values(COMMANDS)) {
     assert.ok(PKG.contributes.commands.some((c) => c.command === id && c.category === 'Agent Tower'), id);
-    const when = id === COMMANDS.signOut ? `!${NO_LOG_OUT_KEY} && isWorkspaceTrusted` : 'isWorkspaceTrusted';
+    const when = id === COMMANDS.signOut ? `!${NO_LOG_OUT_KEY} && isWorkspaceTrusted` : 'false';
     assert.ok(PKG.contributes.menus.commandPalette.some((c) => c.command === id && c.when === when), id);
   }
   assert.deepEqual(Object.values(COMMANDS).map((id) => PKG.contributes.commands.find((c) => c.command === id).title),
