@@ -1,0 +1,96 @@
+{
+ "module": "tell-reply-images",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "note",
+   "args": [
+    "/tmp/x y"
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    "C:/Users/é/😀"
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    "%s %d"
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    [
+     "a",
+     "b'c"
+    ]
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    {
+     "a": 1,
+     "b": [
+      null,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "function": "note"
+  },
+  {
+   "function": "note",
+   "args": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "function": "note",
+   "kwargs": {
+    "folder": "/k"
+   }
+  }
+ ]
+}

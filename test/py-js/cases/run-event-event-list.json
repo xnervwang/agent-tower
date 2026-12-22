@@ -1,0 +1,19 @@
+{
+ "script": "run-event",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "files": {
+  "data/config.json": "{}\n"
+ },
+ "stdin": {
+  "hook_event_name": [
+   "Stop"
+  ],
+  "session_id": "5e000000-0000-0000-0000-0000000000e1"
+ }
+}

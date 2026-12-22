@@ -1,0 +1,22 @@
+{
+ "agent": "codex",
+ "script": "remind-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000002.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\"}]}",
+  "data/5e000000-0000-0000-0000-000000000002.turn": "{\"prompt\": \"t1\", \"began\": 1766361600.25, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false, \"calls\": 2}"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000002",
+  "turn_id": "t1",
+  "hook_event_name": "PostToolUse",
+  "cwd": "{ROOT}",
+  "tool_name": "mcp__work_plan__set_row",
+  "tool_input": {
+   "row": "1",
+   "state": "doing"
+  }
+ }
+}

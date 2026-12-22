@@ -1,0 +1,7 @@
+{
+ "agent": "opencode",
+ "script": "tell-reply-images",
+ "args": [
+  "--selftest"
+ ]
+}

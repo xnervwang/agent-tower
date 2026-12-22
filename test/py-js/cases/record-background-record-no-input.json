@@ -1,0 +1,17 @@
+{
+ "module": "record-background",
+ "env": {
+  "CLAUDE_PID": "4321",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "calls": [
+  {
+   "function": "record"
+  },
+  {
+   "function": "main"
+  }
+ ]
+}
