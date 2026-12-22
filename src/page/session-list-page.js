@@ -898,7 +898,7 @@ function dimShare(fg, bg, least) {
      `right` ends there instead of starting at `x`. `opener`, the button that opened the menu, reads as expanded while
      it is open. One given `agents`, a menu that offers the agents for a new conversation, is opened again with it once
      the agents it offers change while it is open (agentsKey). */
-  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '', agents = null } = {}) {
+  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '', agents = null, place = null } = {}) {
     closeCtx();
     hideHover();
     const { box, buttons } = menuBox(items, false, kind);
@@ -913,7 +913,7 @@ function dimShare(fg, bg, least) {
       if (i >= 0) hoverItem(i);
     });
     root.appendChild(box);
-    cm = { box, buttons, items, run, rebuild, right, opener, kind, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
+    cm = { box, buttons, items, run, rebuild, right, opener, kind, place, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
       moved: false, opening: -1, openTimer: 0, agents, agentsKey: agents ? agentsKey() : '' };
     if (opener) opener.setAttribute('aria-expanded', 'true');
     box.style.left = `${mainLeft(right === null ? x : right - box.offsetWidth, box.offsetWidth, items.some((it) => it.submenu))}px`;
@@ -1031,8 +1031,11 @@ function dimShare(fg, bg, least) {
     const run = cm.run, pick = j >= 0 ? it.submenu[j].pick : undefined;
     if (cm.rebuild) {
       run(it, pick);
-      const { x, y, rebuild, back, right, opener, kind } = cm;
-      openCtx(x, y, rebuild(), run, { rebuild, right, opener, kind });
+      /* Drawn again where its opener is now: a pick that shortens the list takes away its scrollbar, and the button the
+         menu hangs from moves with the list's right edge. */
+      const { rebuild, back, opener, kind, place } = cm;
+      const at = place ? place() : { x: cm.x, y: cm.y, right: cm.right };
+      openCtx(at.x, at.y, rebuild(), run, { rebuild, right: at.right, opener, kind, place });
       cm.back = back;
       if (cm.buttons[i]) cm.buttons[i].focus();
       return;
@@ -1140,8 +1143,9 @@ function dimShare(fg, bg, least) {
     filter();
   }
   function openStatusMenu() {
-    const at = rectOf(filterBtn);
-    openCtx(at.left, at.bottom + 2, statusItems(), (it) => toggleChoice(it.filter), { rebuild: statusItems, right: at.right, opener: filterBtn, kind: 'filter' });
+    const place = () => { const at = rectOf(filterBtn); return { x: at.left, y: at.bottom + 2, right: at.right }; };
+    const at = place();
+    openCtx(at.x, at.y, statusItems(), (it) => toggleChoice(it.filter), { rebuild: statusItems, right: at.right, opener: filterBtn, kind: 'filter', place });
   }
   /* The open menu's counts, kept current as the list changes under it. */
   function setStatusCounts() {
@@ -1163,7 +1167,8 @@ function dimShare(fg, bg, least) {
     const items = () => (model.sources || []).map((s) => ({ label: s.label, pick: s.id, logo: s.id, checkbox: true, checked: !ui.hidden[s.id] }));
     const list = items();
     if (!list.length) return;
-    openCtx(root.clientWidth - 8, 4, list, (it) => { if (ui.hidden[it.pick]) delete ui.hidden[it.pick]; else ui.hidden[it.pick] = true; keep(); filter(); }, { rebuild: items });
+    const place = () => ({ x: root.clientWidth - 8, y: 4, right: null });
+    openCtx(place().x, 4, list, (it) => { if (ui.hidden[it.pick]) delete ui.hidden[it.pick]; else ui.hidden[it.pick] = true; keep(); filter(); }, { rebuild: items, place });
   }
   function aimAt(r, pointer) {
     ctxRow = r;

@@ -816,6 +816,11 @@
           "id": "agentTower.sessions",
           "name": "Agent Tower - Conversations",
           "when": "!agentTower.alone"
+        },
+        {
+          "id": "agentTower.sessionsCount",
+          "name": "Agent Tower - Conversations",
+          "when": "false"
         }
       ],
       "agentTowerChat": [

@@ -20,6 +20,8 @@ const { SessionListView } = require('./session-list-view');
 const rules = require('./session-rules');
 
 const VIEW_ID = 'agentTower.sessions';
+/* The list's container's tree view that is never shown and carries the activity bar's count until the list's view is made. */
+const COUNT_VIEW_ID = 'agentTower.sessionsCount';
 const SETTINGS = 'agentTower.sessions';
 const TEMP_SETTINGS = 'agentTower.temporaryConversations';
 const CLOSED_KEY = 'agentTower.lastClosedWasConversation';
@@ -119,7 +121,9 @@ function startSessionList(host, opts = {}) {
     const m = list.model();
     return m.newSource ? list.create(m.newSource, m.newWhere, '', { temporary: list.takeTemporaryNext(m.newSource) }) : 'nowhere';
   };
-  const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say,
+  const counter = typeof vscode.window.createTreeView === 'function'
+    ? keep(vscode.window.createTreeView(COUNT_VIEW_ID, { treeDataProvider: { getChildren: () => [], getTreeItem: (x) => x } })) : null;
+  const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say, counter,
     missed: () => { startHere().catch((e) => say(`session list: New Session: ${(e && e.message) || e}`)); } });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));
   keep({ dispose: () => view.dispose() });
