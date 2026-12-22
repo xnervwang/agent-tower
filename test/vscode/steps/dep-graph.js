@@ -98,7 +98,7 @@ module.exports = {
     check(!!every, 'Show all draws each folded conversation as a card of its own, and no folded box', every && Object.values(every.cards).map((c) => c.title));
     check(dgClean(every), 'and still no overlap, no words cut out of a card, no line under a card', dgProblems(every));
     check(!!every && every.fill.inView, 'every card is in the view', every && every.fill);
-    await look('dep-graph-all', { expect: 'The same tab with Show all ticked: the four conversations that were folded are cards of their own, around the others in the free room, none overlapping another, no line running under a card, the whole graph in the view.' },
+    await look('dep-graph-all', { expect: 'The same tab with Show all ticked: the conversations that were folded, as many as the dashed box counted (the window lists those of earlier steps too), are cards of their own, close around the others in the free room, none overlapping another, no line running under a card, the whole graph in the view with its cards near their size in the previous picture, their words as readable.' },
       page.locator('#workbench\\.parts\\.editor'));
     await f.locator('#all').click();
     await until(async () => { const s = await dgState(f); return !s.all && s.cards.others; }, 10000, 300);
@@ -115,7 +115,7 @@ module.exports = {
       'a click on a card opens a popover with the conversation\'s title, Open conversation and Show agent map', popped && popped.pop);
     check(!!popped && (!popped.pop.covers.length || !popped.pop.room) && popped.pop.inView && !popped.pop.cut.length,
       'the popover covers no other card where the view has room for that, stays in the view and cuts none of its words', popped && popped.pop);
-    await look('dep-graph-popover', { expect: 'The graph with Add CSV export selected and a popover beside it: its title, where it is, its latest line, what it waits on with counts (you, Review: currency rounding, a conversation not named), its sub-agents, the rows under way, and two buttons, Open conversation and Show agent map, side by side and not cut. Where the view has free room the popover covers no other card; in a view too small for that it may cover the least of them.' },
+    await look('dep-graph-popover', { expect: 'The graph with Add CSV export selected and a popover beside it: its title, where it is, its latest line (— when it has not replied yet), what it waits on with counts (you, Review: currency rounding, a conversation not named), its sub-agents, the rows under way, and two buttons, Open conversation and Show agent map, side by side and not cut. Where the view has free room the popover covers no other card; in a view too small for that it may cover the least of them.' },
       page.locator('#workbench\\.parts\\.editor'));
 
     /* Open conversation brings the conversation's tab to the front. */
