@@ -5,9 +5,9 @@
 'use strict';
 /*
  * shared/plugin/hooks/pycompat.js gives what Python gave (the expected values below are Python's own output), and the
- * cases of test/py-js/cases/ find the Python and Node forms of the plugin's modules agreeing, where a Python is at hand,
- * and the Node forms giving the cases' expected values (test/py-js/expected/) where none is. Every case has its expected
- * values, and the comparison with them finds one that changed or is missing.
+ * cases of test/py-js/cases/ find the Python and Node forms of the plugin's modules agreeing, where a Python is at hand.
+ * Every case has its expected values (test/py-js/expected/), the comparison with them finds one that changed or is
+ * missing, and the Node forms give them in every case, where the system keeps them.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -79,61 +79,85 @@ module.exports = async ({ eq, root, note, tmp }) => {
   P.makedirs(made, true);
   eq([P.os_path.isdir(made), code], [true, 'EEXIST'], 'makedirs makes each folder; one already there is FileExistsError (EEXIST) unless exist_ok');
 
-  const COMPARE = path.join(root, 'test', 'py-js', 'compare.js');
-  const C = require(COMPARE);
-  const dir = path.join(root, 'test', 'py-js', 'cases');
-  const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
+  /* The cases' expected values, which the Node forms are compared with where their Python forms are not there. */
+  {
+    const COMPARE = path.join(root, 'test', 'py-js', 'compare.js');
+    const E = require(path.join(root, 'test', 'py-js', 'expected-values.js'));
+    const caseDir = path.join(root, 'test', 'py-js', 'cases');
+    const caseFiles = fs.readdirSync(caseDir).filter((f) => f.endsWith('.json')).map((f) => path.join(caseDir, f));
 
-  /* Every case has an expected value on each system that keeps them and makes the case, and every expected value is one
-     of a case's. */
-  const wanted = new Set();
-  for (const f of cases) {
-    const c = JSON.parse(fs.readFileSync(f, 'utf8'));
-    for (const system of C.EXPECTED_ON) {
-      if (!(Array.isArray(c.skip_on) && c.skip_on.includes(system))) wanted.add(`${path.basename(f, '.json')}.${system}.json`);
+    /* Every case has an expected value on each system that keeps them and makes the case, and every expected value is
+       one of a case's. */
+    const wanted = new Set();
+    for (const f of caseFiles) {
+      const c = JSON.parse(fs.readFileSync(f, 'utf8'));
+      for (const system of E.EXPECTED_ON) {
+        if (!(Array.isArray(c.skip_on) && c.skip_on.includes(system))) wanted.add(path.basename(E.expectedPath('', f, system)));
+      }
     }
-  }
-  const kept = fs.readdirSync(C.EXPECTED);
-  eq([[...wanted].filter((n) => !kept.includes(n)), kept.filter((n) => !wanted.has(n))], [[], []],
-    `every case of test/py-js/cases/ has its expected value for ${C.EXPECTED_ON.join(' and ')} where it is made, and every file of test/py-js/expected/ is one`);
+    const kept = fs.readdirSync(E.EXPECTED);
+    eq([[...wanted].filter((n) => !kept.includes(n)), kept.filter((n) => !wanted.has(n))], [[], []],
+      `every case of test/py-js/cases/ has its expected value for ${E.EXPECTED_ON.join(' and ')} where it is made, and every file of test/py-js/expected/ is one`);
 
-  /* The comparison with an expected value finds a change of one character in it, and one that is not there. */
-  const sync = (args, preload = []) => cp.spawnSync(process.execPath, [...preload, COMPARE, ...args], { encoding: 'utf8', env: { ...process.env, PYTHON: path.join(tmp('no-python'), 'python3') } });
-  const one = path.join(dir, 'scheduling-describe-numbers.json');
-  if (C.EXPECTED_ON.includes(process.platform)) {
-    const t = tmp('expected');
-    const copy = C.expectedPath(t, one);
-    fs.copyFileSync(C.expectedPath(C.EXPECTED, one), copy);
-    const same = sync(['--expected', '--expected-dir', t, one]);
-    fs.writeFileSync(copy, fs.readFileSync(copy, 'utf8').replace('123456789012345680000', '123456789012345680001'));
-    const changed = sync(['--expected', '--expected-dir', t, one]);
-    fs.rmSync(copy);
-    const gone = sync(['--expected', '--expected-dir', t, one]);
-    eq([same.status, changed.status, /^FAIL .*\n  call 1 \(describe\) differs:/m.test(changed.stdout), gone.status, gone.stdout.includes(`no expected value for ${process.platform}`)],
+    /* The comparison with an expected value finds a change of one character in it, and one that is not there. */
+    const sync = (args, preload = []) => cp.spawnSync(process.execPath, [...preload, COMPARE, ...args],
+      { encoding: 'utf8', env: { ...process.env, PYTHON: path.join(tmp('no-python'), 'python3') } });
+    const one = path.join(caseDir, 'scheduling-describe-numbers.json');
+    const here = E.EXPECTED_ON.includes(process.platform);
+    if (here) {
+      const t = tmp('expected');
+      const copy = E.expectedPath(t, one);
+      fs.copyFileSync(E.expectedPath(E.EXPECTED, one), copy);
+      const same = sync(['--expected', '--expected-dir', t, one]);
+      fs.writeFileSync(copy, fs.readFileSync(copy, 'utf8').replace('123456789012345680000', '123456789012345680001'));
+      const changed = sync(['--expected', '--expected-dir', t, one]);
+      fs.rmSync(copy);
+      const gone = sync(['--expected', '--expected-dir', t, one]);
+      eq([same.status, changed.status, /^FAIL .*\n  call 1 \(describe\) differs:/m.test(changed.stdout), gone.status,
+        gone.stdout.includes(`no expected value for ${process.platform}`)],
       [0, 1, true, 1, true], 'a case is compared with its expected value alone, and one changed or missing is found');
-  }
-  /* On a system that keeps no expected values (macOS), a case without its Python form is skipped and none is written. */
-  const darwin = path.join(tmp('darwin'), 'darwin.js');
-  fs.writeFileSync(darwin, "Object.defineProperty(process, 'platform', { value: 'darwin' });\n");
-  const skipped = sync(['--expected', one], ['-r', darwin]);
-  const refused = sync(['--write-expected', '--expected-dir', tmp('darwin-written'), one], ['-r', darwin]);
-  eq([skipped.status, skipped.stdout.trim(), refused.status], [0, `skip  ${one} (no expected values are kept for darwin)`, 2],
-    'where no expected values are kept, a case compared with them is skipped, not taken to agree, and none is written');
+    }
+    /* On a system that keeps no expected values (macOS), a case compared with them is skipped and none is written. */
+    const darwin = path.join(tmp('darwin'), 'darwin.js');
+    fs.writeFileSync(darwin, "Object.defineProperty(process, 'platform', { value: 'darwin' });\n");
+    const skipped = sync(['--expected', one], ['-r', darwin]);
+    const refused = sync(['--write-expected', '--expected-dir', tmp('darwin-written'), one], ['-r', darwin]);
+    eq([skipped.status, skipped.stdout.trim(), refused.status], [0, `skip  ${one} (no expected values are kept for darwin)`, 2],
+      'where no expected values are kept, a case compared with them is skipped, not taken to agree, and none is written');
 
-  /* The cases themselves: in both forms where a Python is at hand, and with their expected values where this system
-     keeps them, so that an expected value the Node form no longer gives is found while the Python forms are still here. */
+    /* Every case compared with its expected value, while the Python forms are still here too, so that an expected
+       value the Node form no longer gives is found before they go; in four batches side by side, as below. */
+    if (here) {
+      const batch = (list) => new Promise((resolve) => {
+        const child = cp.spawn(process.execPath, [COMPARE, '--expected', ...list]);
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (d) => { stdout += d; });
+        child.stderr.on('data', (d) => { stderr += d; });
+        child.on('error', (e) => resolve({ status: -1, stdout, stderr: `${stderr}${e.message}` }));
+        child.on('close', (status) => resolve({ status, stdout, stderr }));
+      });
+      const results = await Promise.all([0, 1, 2, 3].map((i) => caseFiles.filter((_, j) => j % 4 === i)).filter((b) => b.length).map(batch));
+      const status = results.some((x) => x.status !== 0) ? 1 : 0;
+      const stdout = results.map((x) => x.stdout).join('');
+      const stderr = results.map((x) => x.stderr).join('');
+      const skips = stdout.split('\n').filter((l) => l.startsWith('skip'));
+      if (skips.length) say(`${skips.length} of the ${caseFiles.length} cases are not compared with an expected value here:\n${skips.join('\n')}`);
+      eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []],
+        `the Node forms give their expected values in every case of test/py-js/cases/ (${caseFiles.length})${status ? `:\n${stdout}${stderr}` : ''}`);
+    } else say(`no expected values are kept for ${process.platform}: the Node forms are not compared with them`);
+  }
+
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });
-  const passes = [];
-  if (!has.error && has.status === 0) passes.push({ flags: [], what: 'the Python and Node forms agree' });
-  else say(`no ${python} here: the Python and Node forms are not compared`);
-  if (C.EXPECTED_ON.includes(process.platform)) passes.push({ flags: ['--expected'], what: 'the Node forms give their expected values' });
-  else say(`no expected values are kept for ${process.platform}: the Node forms are not compared with them`);
+  if (has.error || has.status !== 0) { say(`no ${python} here: the Python and Node forms are not compared`); return; }
+  const dir = path.join(root, 'test', 'py-js', 'cases');
+  const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
   /* The cases in four batches run side by side, each a process of its own that this one waits for without blocking, so
      that the run's guard against a part that stops answering does not end it while the cases take minutes. */
   const BATCHES = 4;
-  const run = (flags, batch) => new Promise((resolve) => {
-    const child = cp.spawn(process.execPath, [COMPARE, ...flags, ...batch], { env: { ...process.env, PYTHON: python } });
+  const run = (batch) => new Promise((resolve) => {
+    const child = cp.spawn(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...batch], { env: { ...process.env, PYTHON: python } });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
@@ -142,14 +166,9 @@ module.exports = async ({ eq, root, note, tmp }) => {
     child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
   const batches = Array.from({ length: BATCHES }, (_, i) => cases.filter((_, j) => j % BATCHES === i)).filter((b) => b.length);
-  for (const { flags, what } of passes) {
-    const results = await Promise.all(batches.map((b) => run(flags, b)));
-    const status = results.some((x) => x.status !== 0) ? 1 : 0;
-    const stdout = results.map((x) => x.stdout).join('');
-    const stderr = results.map((x) => x.stderr).join('');
-    const skips = stdout.split('\n').filter((l) => l.startsWith('skip'));
-    if (skips.length) say(`${what}: ${skips.length} of the ${cases.length} cases skipped here:\n${skips.join('\n')}`);
-    eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []],
-      `${what} in every case of test/py-js/cases/ (${cases.length})${status ? `:\n${stdout}${stderr}` : ''}`);
-  }
+  const results = await Promise.all(batches.map(run));
+  const status = results.some((x) => x.status !== 0) ? 1 : 0;
+  const stdout = results.map((x) => x.stdout).join('');
+  const stderr = results.map((x) => x.stderr).join('');
+  eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []], `the Python and Node forms agree in every case of test/py-js/cases/ (${cases.length})${status ? `:\n${stdout}${stderr}` : ''}`);
 };

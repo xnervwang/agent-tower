@@ -103,29 +103,12 @@ const childProcess = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+/* The folder of the cases' expected values, the systems they are kept for, and a case's (see above). */
+const { EXPECTED, EXPECTED_ON, expectedPath } = require('./expected-values');
 
 const REPO = path.join(__dirname, '..', '..');
 const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
 const hooksOf = (agent) => path.join(REPO, 'chat', `${agent}-plugin`, 'agent-work-plan', 'hooks');
-
-/* The folder of the cases' expected values, and the systems they are kept for (see above). */
-const EXPECTED = path.join(__dirname, 'expected');
-const EXPECTED_ON = Object.freeze(['linux', 'win32']);
-/* The expected value of case file `file` on this system, in folder `dir`. */
-const expectedPath = (dir, file) => path.join(dir, `${path.basename(file, '.json')}.${process.platform}.json`);
-
-/* The variables of this check's environment a side is not given (see above): the plugin's, Agent Tower's and the
-   agents' own, which would point a script at folders outside the root or name a conversation for it. */
-const NOT_INHERITED = /^(?:AGENT_WORK_PLAN_|AGENT_TOWER_|CLAUDE|CODEX_|OPENCODE_|VSCODE_|ELECTRON_|XDG_|HOOK_RUNNER_|NODE_OPTIONS$)/i;
-
-/* The file case `c` runs in the form with extension `ext` ("py" or "js"): its module, its script, or its package's
-   __main__. */
-function sideFile(c, ext) {
-  const hooks = hooksOf(c.agent || 'claude');
-  const base = c.dir ? path.join(path.dirname(hooks), ...c.dir.split('/')) : hooks;
-  if (c.module) return path.join(base, ...c.module.split('.')) + `.${ext}`;
-  return c.dir ? path.join(base, c.script, `__main__.${ext}`) : path.join(hooks, `${c.script}.${ext}`);
-}
 
 /* Python's side of a calls case: reads the case's calls on stdin, prints one JSON line of results. */
 const PY_CALLS = `
@@ -196,6 +179,19 @@ runpy.run_module(name, run_name="__main__", alter_sys=True)
 /* This machine's name, and the name of its folder under the host's run/ (dirs.js hostName()). */
 const HOSTNAME = os.hostname();
 const HOST = (HOSTNAME.split('.')[0] || 'localhost').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'localhost';
+
+/* The variables of this check's environment a side is not given (see above): the plugin's, Agent Tower's and the
+   agents' own, which would point a script at folders outside the root or name a conversation for it. */
+const NOT_INHERITED = /^(?:AGENT_WORK_PLAN_|AGENT_TOWER_|CLAUDE|CODEX_|OPENCODE_|VSCODE_|ELECTRON_|XDG_|HOOK_RUNNER_|NODE_OPTIONS$)/i;
+
+/* The file case `c` runs in the form with extension `ext` ("py" or "js"): its module, its script, or its package's
+   __main__. */
+function sideFile(c, ext) {
+  const hooks = hooksOf(c.agent || 'claude');
+  const base = c.dir ? path.join(path.dirname(hooks), ...c.dir.split('/')) : hooks;
+  if (c.module) return path.join(base, ...c.module.split('.')) + `.${ext}`;
+  return c.dir ? path.join(base, c.script, `__main__.${ext}`) : path.join(hooks, `${c.script}.${ext}`);
+}
 
 /* `value` with "{ROOT}", "{HOST}" and "{HOSTNAME}" in every string replaced. */
 function fill(value, root) {
@@ -625,4 +621,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, differences, fill, hooksOf, EXPECTED, EXPECTED_ON, expectedPath, sideFile };
+module.exports = { main, differences, fill, hooksOf };
