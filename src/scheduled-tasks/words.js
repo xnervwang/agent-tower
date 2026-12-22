@@ -20,6 +20,13 @@
  *                         Run while VS Code is closed box: the host cannot continue the agent's conversations with no
  *                         window (src/engines/registry.js resumesWithoutWindow), or, for kind 'new', start a new one
  *                         (startsWithoutWindow); '' for an agent whose it can
+ *   tempText(engine)      why a task cannot start a temporary conversation of that agent, as the form says it by the
+ *                         agent and on Save: its agent cannot start temporary conversations (src/engines/registry.js
+ *                         deletes); '' for an agent that can
+ *   tempRunText(temp, now)
+ *                         what a run of a task whose new conversations are temporary says of its conversation
+ *                         (schedules.list's `temporary`, src/agent-host/schedule-temps.js): how long it has left while
+ *                         it counts down, that it was deleted once it was; '' otherwise
  *   protectedText(folder, { platform, home })
  *                         what the form says under Run while VS Code is closed for a task whose folder is one macOS
  *                         asks the user about before a program may use it (src/schedules/protected-folder.js): that
@@ -78,6 +85,7 @@ const REASONS = Object.freeze({
   'settings-refused': 'the new conversation does not offer the effort or mode the task names',
   'start-failed': 'the new conversation could not be started',
   'unasked-unconfirmed': 'its new conversations would run every tool without asking, which you have not confirmed',
+  'temporary-unsupported': 'its agent cannot start temporary conversations',
 });
 
 /* A pause after three runs in a row that ended alike (src/schedules/scheduler.js): pausedReason `failures: <class>`, the
@@ -161,6 +169,19 @@ function closedText(engine, kind = 'conversation') {
   return `${(d && d.label) || 'Its agent'} cannot ${starts ? 'start' : 'continue'} a conversation while no VS Code window is open, so this task runs only while VS Code is open.`;
 }
 
+function tempText(engine) {
+  const d = registry.byId(engine);
+  return d && d.deletes ? '' : `${(d && d.label) || 'Its agent'} cannot start temporary conversations.`;
+}
+
+function tempRunText(temp, now = Date.now()) {
+  const t = temp && typeof temp === 'object' ? temp : {};
+  if (t.state === 'deleted') return 'The temporary conversation was deleted';
+  if (t.state !== 'counting' || !(Number(t.deleteAt) > 0)) return '';
+  const left = Math.max(1, Math.ceil((Number(t.deleteAt) - now) / 60e3));
+  return `Temporary conversation: deleted in ${left} minute${left === 1 ? '' : 's'}`;
+}
+
 function protectedText(folder, opts = {}) {
   const p = placeOf(folder, opts);
   if (!p) return '';
@@ -175,4 +196,4 @@ function timeText(ms, tz, now = Date.now()) {
   return f.format(new Date(ms));
 }
 
-module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, protectedText, REASONS };
+module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, REASONS };
