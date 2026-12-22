@@ -13,8 +13,10 @@
  *
  * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
  * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
- * log is hidden, the message box stays, and the line at the top counts the request waiting; its Answer shows the
- * conversation at the request, whose card takes an answer. The view is read for being laid out cleanly, not for
+ * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
+ * conversation at the request, whose card takes an answer. A Codex page puts a waiting request in the message box's
+ * place, with the box's buttons and the pill: there the view keeps Back to conversation and the line leading to the
+ * request, and the map button and the pill are tried with the turn ended. The view is read for being laid out cleanly, not for
  * pixels: every card's and chip's words inside its frame, no two frames overlapping, the cards of a column at one left
  * edge and one width, no line running over a card or chip it does not join; and List opens the map's dialog over the
  * view, a click on a subagent's card its details beside the picture. Read in a dark and a light theme, and with the
@@ -36,15 +38,19 @@ const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light
 /* About a side bar's width. */
 const NARROW = 420;
 
-/* A view whose last turn waits for a permission to run a command. */
-function viewWithRequest(engine) {
+/* Requests given so far: each view with one names a new one, which no earlier answer has settled. */
+let asked = 0;
+/* A view whose last turn waits for a permission to run a command, or with `ask` false, whose turn ran it and ended. */
+function viewWithRequest(engine, ask = true) {
   const now = Date.now();
   const bash = engine === 'claude' ? 'Bash' : 'bash';
+  const n = ++asked;
   const ev = [
     { type: 'userMessage', text: 'Run the tests and tell me what failed.', at: now - 60000 },
-    { type: 'turnStart', turnId: 'am-1', at: now - 60000 },
-    { type: 'toolCall', id: 'am-call', name: bash, input: { command: 'npm test', description: 'Run the tests' }, at: now - 59000 },
-    { type: 'permission', requestId: 'am-req', toolId: 'am-call', at: now - 58000, request: { kind: 'command', tool: bash, command: 'npm test', summary: 'Run the tests' } },
+    { type: 'turnStart', turnId: `am-${n}`, at: now - 60000 },
+    { type: 'toolCall', id: `am-call-${n}`, name: bash, input: { command: 'npm test', description: 'Run the tests' }, at: now - 59000 },
+    ...(ask ? [{ type: 'permission', requestId: `am-req-${n}`, toolId: `am-call-${n}`, at: now - 58000, request: { kind: 'command', tool: bash, command: 'npm test', summary: 'Run the tests' } }]
+      : [{ type: 'toolResult', id: `am-call-${n}`, content: 'All tests passed.', isError: false, at: now - 58000 }, { type: 'turnEnd', turnId: `am-${n}`, reason: 'endTurn', at: now - 57000 }]),
   ];
   return vm.toView(vm.reduceAll(ev, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), now));
 }
@@ -81,9 +87,9 @@ const LINKS = {
   talks: [],
 };
 
-/* Gives page `f` its view, map and links. */
-async function feed(f, engine) {
-  const v = viewWithRequest(engine);
+/* Gives page `f` its view, map and links; the view's turn waits for a request unless `ask` is false. */
+async function feed(f, engine, ask = true) {
+  const v = viewWithRequest(engine, ask);
   await f.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
   await f.evaluate((m) => window.postMessage(m, '*'), mapOf(engine));
   await f.evaluate((l) => window.postMessage({ type: 'agentLinks', links: l, off: false, now: Date.now() }, '*'), LINKS);
@@ -91,9 +97,9 @@ async function feed(f, engine) {
 
 /* Gives the page its view, map and links until the view draws them: the extension sends a page its own map and links
    as they change, which can come after ours. Resolves to the view's reading, or null. */
-async function fed(f, engine, when) {
+async function fed(f, engine, when, ask = true) {
   for (let i = 0; i < 5; i++) {
-    await feed(f, engine);
+    await feed(f, engine, ask);
     const r = await when((x) => x.on && x.view && !x.log && x.things.length >= 10, 4000);
     if (r) return r;
   }
@@ -126,7 +132,8 @@ function readView() {
   return {
     on: document.body.classList.contains('map-view'), view: shown(view), log: shown(document.getElementById('log')), box: shown(document.getElementById('input')),
     pressed: b ? b.getAttribute('aria-pressed') : null, things, lines, heads: svg ? [...svg.querySelectorAll('.am-head')].map((t) => t.textContent) : [],
-    asks: asks && !asks.hidden ? asks.textContent : '', list: shown(view && view.querySelector('.mv-list')), legend: view ? view.querySelectorAll('.gc-legend-item').length : 0,
+    asks: asks && !asks.hidden ? asks.textContent : '', list: shown(view && view.querySelector('.mv-list')),
+    back: shown(view && view.querySelector('.mv-back:not(.mv-list)')), legend: view ? view.querySelectorAll('.gc-legend-item').length : 0,
     dialog: (() => { const bg = document.getElementById('background'); const d = bg && bg.querySelector('.map-dialog'); return bg && bg.open && d ? { box: R(d), pane: document.body.classList.contains('map-pane') } : null; })(),
     vw: document.documentElement.clientWidth, theme: (document.body.className.match(/vscode-(dark|light)/) || [])[1] || '',
     /* The request's card: in the log, or over the message box where a page docks it; whether it is in sight, and
@@ -190,6 +197,14 @@ async function onePage(t, p, theme) {
   const when = (ok, ms = 15000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
+  /* The page's turn ended, no request waiting: the message box and its buttons are shown again. */
+  const calm = async () => {
+    for (let i = 0; i < 5; i++) {
+      await feed(f, engine, false);
+      if (await when((r) => r.box && !r.request, 4000)) return true;
+    }
+    return check(false, `agent map view, ${label}: with the turn ended the message box shows again`, await read());
+  };
   const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
   /* Clicks `sel` as a person would, after checking that it is shown and nothing covers it, which a click from the page
      itself would not need; one that is not reachable fails its own check and is clicked from the page all the same,
@@ -228,6 +243,15 @@ async function onePage(t, p, theme) {
     check(on.heads.includes('Supervised by') && on.heads.includes('Under way') && on.heads.includes('Waits on') && on.legend >= 4,
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
+    /* A Codex page puts a waiting request in the message box's place, its own buttons and the pill under the box with
+       it, as the Codex panel does: the view's Back to conversation and Answer lead out of the view meanwhile. The map
+       button and the pill are tried on it with its turn ended. */
+    if (engine === 'codex') {
+      const gone = await read();
+      check(gone.on && !gone.box && gone.back && /1 request waits/.test(gone.asks),
+        `agent map view, ${label}: while a request stands in the message box's place, the view keeps its own way out and the line leading to the request`, gone);
+      await calm();
+    }
     await press(f, '#mapBtn', `${label}: the map button`);
     check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the map button again shows the conversation`, await read());
 
@@ -265,6 +289,7 @@ async function onePage(t, p, theme) {
 
     // The request: a card over the message box stays in sight and takes clicks while the view shows; one in the log is
     // counted at the view's top, whose Answer shows the conversation at the card. Either takes an answer.
+    if (engine === 'codex' && !(await fed(f, engine, when))) check(false, `agent map view, ${label}: the view shows with the request waiting again`, await read());
     const now = await read();
     if (now.request && now.request.docked) {
       check(now.on && now.request.inView && now.request.reachable, `agent map view, ${label}: the request's card over the message box stays in sight and takes clicks while the view shows`, now.request);
@@ -285,6 +310,7 @@ async function onePage(t, p, theme) {
     // Each theme, at the page's width and about a side bar's width: laid out cleanly, and its pictures.
     for (const [name, tag] of THEMES) {
       await theme(name);
+      if (engine === 'codex') await calm();
       await press(f, '#mapBtn', `${label}: the map button`);
       const r = (await fed(f, engine, when)) ? await when((x) => x.on && x.theme === tag && x.things.length >= 10) : null;
       if (!check(!!r, `agent map view, ${label}, ${tag}: the view shows`, await read())) { await off(); continue; }
@@ -292,7 +318,9 @@ async function onePage(t, p, theme) {
       const n = { claude: [1, 2, 7], codex: [3, 4, 8], opencode: [5, 6, 9] }[engine];
       await page.mouse.move(2, 2);
       await pictureOf(shot, `agent-map-view-0${tag === 'dark' ? n[0] : n[1]}-${engine}-${tag}`, { features: ['agent-map-view'], part: EDITOR,
-        expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, the message box still at the bottom. A thin bar at the top: "Agent map", Show ended, List and Back to conversation; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
+        expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, ${engine === 'codex'
+          ? 'and at the bottom only the row under the message box (Work locally): a Codex page puts a waiting request in the box\'s place, at the foot of the conversation, which the view covers'
+          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map", Show ended, List and Back to conversation; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
       if (tag === 'dark') {
         const laid = await widthTo(t, f, NARROW);
         const nr = await fed(f, engine, when);
