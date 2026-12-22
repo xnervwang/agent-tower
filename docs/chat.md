@@ -10,7 +10,7 @@ For where Agent Tower finds each program and how to sign in, see [Claude Code](c
 
 ## Start a conversation
 
-**New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
+**New Conversation** in the Command Palette opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
 
 Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs. Setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection. The bar skips an agent you turn off in `agentTower.sessions.newConversationAgents`, and one whose program Agent Tower can't find; see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered).
 
@@ -114,7 +114,7 @@ You can open a conversation from any of the four agents in the **Agent Tower Cha
 
 A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view says so and a notification offers **Take over here**, as for a chat tab. If you choose it, the conversation opens here. The other window closes its tab or clears its **Agent Tower Chat** view.
 
-Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar. To remove the conversation then, run **Close the Sidebar's Conversation** from the Command Palette.
+Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar. At that width, run **Close the Sidebar's Conversation** from the Command Palette to remove the conversation.
 
 The view remembers its conversation for the workspace and shows it again after a reload. Hiding the view or switching the side bar to another view leaves the conversation running.
 
@@ -524,7 +524,7 @@ On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside 
 
 Right-click a web link in a reply and select **Open in Integrated Browser** to open it in VS Code. In versions without an integrated browser, the link opens in **Simple Browser**. Right-click a file link for **Reveal in Explorer View**, or select **Copy Link** for either kind of link.
 
-Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread** and **Rename Session Tab**.
+Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code, Antigravity or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread** and **Rename Session Tab**.
 
 Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box with the image's name at the top, or `Image` for a pasted or sent picture. Select **Open in editor** to view the image in an editor tab beside the conversation. To close the box, select **Close preview**, press Esc or click outside it.
 

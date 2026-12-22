@@ -193,9 +193,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Fork Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Mark as Unread** | no | A chat tab's right-click menu; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Add to Group...** | no | A Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
-| **Mark Session as Unread** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Mark as Unread** | [Chat pages](chat.md#commands) |
+| **Mark Session as Unread** | no | A Claude Code, Antigravity or OpenCode chat page's right-click menu; same as **Mark as Unread** | [Chat pages](chat.md#commands) |
 | **Rename Session Tab** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Rename Conversation** | [Chat pages](chat.md#commands) |
-| **Add Session Tab to Group** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Add to Group...** | [Chat pages](chat.md#commands) |
+| **Add Session Tab to Group** | no | A Claude Code, Antigravity or OpenCode chat page's right-click menu; same as **Add to Group...** | [Chat pages](chat.md#commands) |
 | **Copy Link** | no | The chat page's right-click menu on a link | [Chat pages](chat.md#commands) |
 | **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
