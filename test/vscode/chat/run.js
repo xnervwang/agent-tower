@@ -3144,13 +3144,14 @@ async function main() {
             const unread = await until(async () => {
               const sn = await ext('return api.test.snapshot(arg);', sessionId);
               const t = await tabOf(sessionId);
-              return sn && sn.activity === 'stopped' && sn.unseen && t && t.label.endsWith('\u{1F514}') ? { label: t.label, active: t.active } : null;
+              const icon = t ? require('./lib/tab-icons').fileOf(await iconOf(t.label)) : '';
+              return sn && sn.activity === 'stopped' && sn.unseen && t && t.label === NEW_TAB && require('./lib/tab-icons').isUnread(icon) ? { label: t.label, icon, active: t.active } : null;
             }, 180000);
             const apUnseen = ((await ext('return api.test.source.listConversations();')) || []).find((x) => x.sessionId === sessionId);
             check(!!secondId && !!delivered && delivered.outcome === 'submitted' && !!unread && !unread.active && !!apUnseen && apUnseen.unseen === true,
-              'a reply in a tab not in front puts a bell after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
+              'a reply in a tab not in front puts the bell on its icon and nothing after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen, tab: await tabOf(sessionId) });
             await shot('15-unread-envelope', { features: ['unread envelope', 'tab state dot'],
-              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 🔔", the bell after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
+              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB}" with nothing after its title, and a small white bell edged in black sits on its icon's bottom right corner. The mark is an upright rectangular frame, fainter in the lower half inside.`,
               part: '#workbench\\.parts\\.editor' });
             const all = (await ext('return api.test.source.listAllConversations();')) || [];
             let windowFile = null;

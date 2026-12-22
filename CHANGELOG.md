@@ -8,6 +8,10 @@
   - The same install starts from **Install** under a conversation's error, from a tab that can't open its conversation, from the note above the **Conversations** list and from **Agent Tower: Install an Agent…**, which lists the four agents and which are installed.
   - Agent Tower finds a `codex` that OpenAI's install script put in `~/.local/bin` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` without a restart of VS Code, and also looks in npm's global folder, `/opt/homebrew/bin` and `/usr/local/bin`.
 
+### Changes
+
+- A chat tab with a reply you haven't read shows the bell on its icon, as a small white bell on the bottom right corner, the same bell the **Conversations** sidebar draws. The golden 🔔 after the tab's title is gone. VS Code draws tab titles as plain text, and no bell character looks the same on Linux, macOS and Windows.
+
 ## 2.0.0 - 2026-12-20
 
 ### Fixes

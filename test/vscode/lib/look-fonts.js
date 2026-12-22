@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Whether a look run's pictures can show the marks Agent Tower puts where VS Code draws only text: the bell 🔔
- * after a Conversations view row and a chat tab's title, and the hourglass ⏳ in a tab's title. Only an
+ * after a Conversations view row, and the hourglass ⏳ in a chat tab's title. A chat tab's bell is on its icon and
+ * needs no font. Only an
  * emoji font has them. macOS and Windows always have one, as do Ubuntu's desktop and GitHub's Linux runners (Noto
  * Color Emoji), but a server image does not, and there every picture of them shows a box. run.js stops a look run on
  * Linux before VS Code starts when fontconfig knows of no font with both, in the environment VS Code gets.

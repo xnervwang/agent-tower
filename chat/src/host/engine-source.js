@@ -1303,7 +1303,7 @@ function createEngineSource(agent, deps) {
   /* Codex's own read marks, its archive, sections and pins, when its engine keeps them (markSeen(), importSessions()).
      The engine is looked up when asked, as for Account & usage. */
   /* What the list marks read or unread reaches this window's tabs of the conversations open here (deps.seenInList):
-     their own unread mark, which only the source clears, and the envelope after their tab's title. */
+     their own unread mark, which only the source clears, and the bell on their tab's icon. */
   const seenHere = (ids, seen) => {
     if (typeof deps.seenInList !== 'function' || !ids.length) return;
     try { deps.seenInList(ids, seen !== false); } catch (e) { log(`read marks here: ${(e && e.message) || e}`); }

@@ -30,7 +30,7 @@
  *   src/host/program-runs.js      whether a conversation's own program runs, which fills its tab's icon and its rows' icons
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Tower's temporary conversations: which tabs get an hourglass, and deleting them
- *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
+ *   src/host/unread-marks.js      Mark as Unread on a chat tab: the bell on the tab's icon until the user looks again
  *   src/host/rewind.js            rewinding a conversation to before one of the user's messages
  *   src/host/ide-context.js       the IDE context a Codex conversation's messages carry while its toggle is on
  *   src/host/reply-images.js      reads the local image files a reply shows
@@ -685,7 +685,7 @@ function start(context, log, gate, channel, core) {
   const interrupted = createInterrupted({ store: () => path.join(context.globalStorageUri.fsPath, 'interrupted-turns'), log });
   const unsent = createUnsent({ store: () => path.join(context.globalStorageUri.fsPath, 'unsent-messages'), log });
   unsent.prune();
-  /* The conversations with a reply nobody here has looked at, so that a reload keeps their envelope (unseen-record.js). */
+  /* The conversations with a reply nobody here has looked at, so that a reload keeps them unread (unseen-record.js). */
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   /* The messages typed in Claude Code, OpenCode and Codex conversations, for Up on a page of the same kind
@@ -3054,7 +3054,7 @@ function start(context, log, gate, channel, core) {
     manager.onDidChange((e) => { if (e && e.sessionId && !manager.has(e.sessionId)) unreadMarks.forget(e.sessionId); }));
   if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(() => unreadMarks.tabsChanged()));
   /* The session list's Mark as Read and Mark as Unread, and its seeing the conversation in front, for the conversations
-     open here: read clears the reply nobody had looked at and the tab's mark, unread puts the envelope on the tab. */
+     open here: read clears the reply nobody had looked at and the tab's mark, unread puts the bell on the tab's icon. */
   const seenInList = (ids, seen) => {
     for (const id of Array.isArray(ids) ? ids : []) {
       if (typeof id !== 'string') continue;
@@ -3065,9 +3065,10 @@ function start(context, log, gate, channel, core) {
   };
 
   /* A chat tab's icon shows what its conversation is doing, a wait too for a question in its plan
-     (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons: its letter icon, drawn for each state (src/host/logo.js). */
+     (src/host/plan-asks.js), and a bell on it a reply the user has not read yet. */
+  /* Each agent's tab icons: its letter icon, drawn for each state (src/host/logo.js), and the same with the bell. */
   const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
+  const unreadIconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f), unread: true });
   /* The icons of each agent's rows in the session list: its tab icons, and while its program is not found
      (installs.missing) the grey one too, which the New bar's agent button and its menu draw (docs/protocol.md rowIcons
      `missing`). */
@@ -3092,13 +3093,14 @@ function start(context, log, gate, channel, core) {
      agent not known. Filled while the conversation's program runs, whether or not a tab shows it; framed once it has
      stopped (programRunsHere false), as Claude Code's claude process leaves after a while idle with its tab still open,
      and for `s.running` false, a tab whose conversation did not open. A tab whose conversation the background process
-     has is drawn as it runs there. */
+     has is drawn as it runs there. A conversation's own snapshot (`s.unseen` there) with a reply nobody has read, or
+     one marked unread here, has the icon with the bell; the tab's title has no mark of it. */
   const iconFor = (activity, s) => {
     const id = s && s.sessionId;
-    const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || (s && typeof s.engine === 'string' && s.engine) || '');
+    const unread = !!s && typeof s.unseen === 'boolean' && (s.unseen || (!!id && unreadMarks.has(id)));
+    const set = (unread ? unreadIconSetOf : iconSetOf)((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || (s && typeof s.engine === 'string' && s.engine) || '');
     if (!set) return undefined;
-    /* A reply nobody has read is marked in the tab's title (label), not on its icon. A supervisor's tab has the
-       supervisor's icon of its state, a gold crown in place of the letter. */
+    /* A supervisor's tab has the supervisor's icon of its state, a gold crown in place of the letter. */
     const state = tabStateOf(dotOf(activity, planAsks.asks(s)), { running: s && s.running, programRuns: id ? programRunsHere(id) : null });
     return set[id && supervisorMarks.has(id) ? stewardOf(state) : state];
   };
@@ -3185,7 +3187,9 @@ function start(context, log, gate, channel, core) {
         run: () => installs.offer(f.engine, { then: () => editor.reopenFailed((x) => x.notInstalled === true && x.engine === f.engine) }) };
     },
     label: (s) => {
-      const t = marks.withMarks(s.title, { unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
+      /* Without the marks a title may carry, the bell an earlier build put after it included: a reply nobody has read
+         is marked on the tab's icon (iconFor). */
+      const t = marks.withoutMarks(s.title);
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
     /* As a restored tab is named (restoredTitleOf): a list or record read before the conversation's own title says
@@ -3456,8 +3460,9 @@ function start(context, log, gate, channel, core) {
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     /* The tab that was in front of its group opens in front of it again, and its page is made there, as VS Code makes the
        page of a tab it restores in front. One that was behind opens behind, as VS Code restores it: no page until it is
-       clicked, named as a restored tab is (restoredName below), with the envelope while its reply is unread; opened in
-       front, its page would take its reply for seen and the session list its row for read. */
+       clicked, named as a restored tab is (restoredName below), with the icon of a conversation not started until then
+       (src/host/logo.js), whose reply unread only its session list row shows meanwhile; opened in front, its page would
+       take its reply for seen and the session list its row for read. */
     reopen: (t, { later = [] } = {}) => {
       if (t.active === true) {
         return Promise.resolve(vscode.commands.executeCommand('vscode.openWith', ap.uriOf(t.sessionId, t.title), ap.VIEW_TYPE,
@@ -3505,14 +3510,12 @@ function start(context, log, gate, channel, core) {
     const engine = engineKnown(id) || hostEngine(id) || (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
     return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
   };
-  /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
-     is clicked, as the Claude Code panel's does; a restored tab of a temporary conversation carries the hourglass
-     before its title, as its page draws it. Once its page is built, the page names it. */
-  const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
+  /* A restored tab of a temporary conversation carries the hourglass before its title, as its page draws it. A reply
+     nobody here has seen is marked on the icon VS Code saved with the tab, not in its name. Once its page is built, the
+     page names it. */
   const restoredName = (id, t) => {
     const n = ap.tabName(t);
-    const dressed = n && temporaries.is(id) ? marks.withTemporary(n) : n;
-    return dressed && unseenHere(id) ? marks.withEnvelope(dressed, true, envelope.envelope(vscode)) : dressed;
+    return n && temporaries.is(id) ? marks.withTemporary(n) : n;
   };
   const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
     resolved: (u) => editor.resolved(u), titleOf: (id) => restoredTitleOf(id), tabName: (t, id) => restoredName(id, t),

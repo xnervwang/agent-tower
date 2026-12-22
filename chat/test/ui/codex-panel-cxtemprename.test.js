@@ -9,7 +9,7 @@
  * menu offers no Rename and the command refuses, saying why, and Codex is asked for no name; once the message is sent
  * its tab's menu offers Rename, and a rename asks Codex for the name as for any conversation (thread/name/set), without
  * the hourglass, which its tab still draws before the new title. A reply that comes while the window has no focus is
- * unread, and a rename then keeps the envelope after the new title, which the window step cx-cxtemprename accepts
+ * unread, and a rename then keeps the bell on its tab's icon with nothing after the new title, which the window step cx-cxtemprename accepts
  * (test/vscode/chat/lib/cx-cxtemprename.js titledOk). Codex here is the stand-in app-server
  * (test/fake-codex-app-server.js), whose requests are logged.
  */
@@ -39,6 +39,8 @@ test.after(() => extension.deactivate());
 const SOURCE = 'codex';
 const HOURGLASS = '⏳';
 const ENVELOPE = require('../../../src/envelope').COLOUR;
+/* The name of the file of a tab's icon in a dark theme. */
+const iconName = (p) => path.basename(String((p.iconPath && p.iconPath.dark && p.iconPath.dark.path) || ''));
 const STEP = require(path.join(REPO, 'test', 'vscode', 'chat', 'lib', 'cx-cxtemprename.js'));
 const REFUSAL = 'A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.';
 const RENAME_TABS = 'agentTower.chat.renamableTabs';
@@ -134,8 +136,8 @@ test('a temporary Codex conversation is renamed once its first message is sent, 
   assert.ok(await until(() => panel.title === `${HOURGLASS} From the page`), panel.title);
   assert.strictEqual(api.test.told().filter((t) => t === REFUSAL).length, 1, 'the refusal was said only before the first message');
 
-  /* A reply that comes while the window has no focus, as when it sits beside another window, is unread: its tab draws
-     the envelope after the title and keeps it after a rename. */
+  /* A reply that comes while the window has no focus, as when it sits beside another window, is unread: its tab's icon
+     has the bell, nothing follows the title, and both stay so after a rename. */
   vscode.window.state.focused = false;
   try {
     const at = api.test.snapshot(id).lastReplyAt;
@@ -143,13 +145,18 @@ test('a temporary Codex conversation is renamed once its first message is sent, 
     assert.ok(await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt > at; }), 'it answers');
     assert.strictEqual(api.test.snapshot(id).unseen, true, 'the reply is unread');
     assert.strictEqual(await rename(id, 'While away'), true);
-    assert.ok(await until(() => panel.title === `${HOURGLASS} While away ${ENVELOPE}`), 'its tab draws the hourglass, the new title and the envelope', panel.title);
-    const read = { label: panel.title, unseen: api.test.snapshot(id).unseen };
+    assert.ok(await until(() => panel.title === `${HOURGLASS} While away` && /^codex-tab-stopped-unread-dark-/.test(iconName(panel))),
+      'its tab draws the hourglass and the new title, and its icon the bell', { title: panel.title, icon: iconName(panel) });
+    const read = { label: panel.title, unseen: api.test.snapshot(id).unseen, icon: iconName(panel) };
+    const plain = read.icon.replace('-unread-', '-');
     assert.strictEqual(STEP.titledOk(read, `${HOURGLASS} While away`), true, 'the window step takes it for the new title');
-    assert.strictEqual(STEP.titledOk({ ...read, unseen: false }, `${HOURGLASS} While away`), false, 'an envelope with no unread reply is refused');
-    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} While away`, unseen: true }, `${HOURGLASS} While away`), false, 'an unread reply with no envelope is refused');
-    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} Something else ${ENVELOPE}`, unseen: true }, `${HOURGLASS} While away`), false, 'another title is refused');
-    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} While away`, unseen: null }, `${HOURGLASS} While away`), false, 'a reading with no record of the reply is refused');
+    assert.strictEqual(STEP.titledOk({ ...read, unseen: false }, `${HOURGLASS} While away`), false, 'the bell with no unread reply is refused');
+    assert.strictEqual(STEP.titledOk({ ...read, icon: plain }, `${HOURGLASS} While away`), false, 'an unread reply with no bell is refused');
+    assert.strictEqual(STEP.titledOk({ ...read, unseen: false, icon: plain }, `${HOURGLASS} While away`), true, 'and a read one with the plain icon taken');
+    assert.strictEqual(STEP.titledOk({ ...read, label: `${HOURGLASS} While away ${ENVELOPE}` }, `${HOURGLASS} While away`), false, 'a bell after the title is refused');
+    assert.strictEqual(STEP.titledOk({ ...read, label: `${HOURGLASS} Something else` }, `${HOURGLASS} While away`), false, 'another title is refused');
+    assert.strictEqual(STEP.titledOk({ ...read, unseen: null }, `${HOURGLASS} While away`), false, 'a reading with no record of the reply is refused');
+    assert.strictEqual(STEP.titledOk({ ...read, icon: '' }, `${HOURGLASS} While away`), false, 'and one with no icon read');
   } finally {
     vscode.window.state.focused = true;
   }

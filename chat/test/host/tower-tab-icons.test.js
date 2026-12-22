@@ -13,7 +13,8 @@
  * while it waits for the user, sits in a black ring on the top right corner of the square, inside the icon, the square
  * and the letter as they are with no dot; no dot otherwise. No agent's official logo is drawn on a tab, and the icons are the
  * same whether or not Claude Code's and Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
- * reply is shown by the envelope after the tab's title, not by a mark on the icon. A supervisor's icon of each state is
+ * reply is shown on the icon, not after the tab's title: the session list's bell, white edged in black, on the bottom
+ * right corner of each state's icon, in a set of files of its own, everything else as it was. A supervisor's icon of each state is
  * that state's square or frame and dot with a crown filled in bright gold in place of the letter, no other colour round
  * it (STEWARD_STATES), which its tab has in place of a crown after its title.
  */
@@ -25,7 +26,7 @@ const path = require('path');
 const { colour } = require('../ui/palette');
 const logo = require('../../src/host/logo');
 
-const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER, TAB_DOT } = logo;
+const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER, TAB_DOT, TAB_UNREAD } = logo;
 /* Every icon an agent has: each state's, then a supervisor's of each state. */
 const ALL_STATES = [...ICON_STATES, ...STEWARD_STATES];
 const ROOT = path.join(__dirname, '..', '..');
@@ -71,6 +72,14 @@ function expected(letter, fill, solid, frame = 2.2, dot = '') {
   return `${open}${figure}${DOT(dot)}</svg>`;
 }
 const GREEN = '#22c55e', RED = '#ef4444', GOLD = '#FFD84A';
+/* The bell of a reply nobody has read, as every icon with it ends: the session list's bell (src/page/session-list-page.js
+   ICONS.mail) drawn 0.72 times its size from (13.08, 12.72), first in black 1.2 wider all round (3.333 at that size),
+   then filled white. */
+const BELL_STROKES = ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'];
+const bellPass = (colour, more) => `<path d="${BELL_STROKES[0]}" fill="${colour}" stroke="${colour}" stroke-width="${more}" stroke-linejoin="round"/>`
+  + `<path d="${BELL_STROKES[1]}" fill="${colour}" stroke="${colour}" stroke-width="${more}" stroke-linejoin="round"/>`
+  + `<path d="${BELL_STROKES[2]}" fill="none" stroke="${colour}" stroke-width="${more ? 5.133 : 1.8}" stroke-linecap="round"/>`;
+const BELL = `<g transform="translate(13.08 12.72) scale(0.72)">${bellPass('#000000', 3.333)}${bellPass('#FFFFFF', 0)}</g>`;
 /* The crown, a band with three points, as a supervisor's icon draws it: filled with the gold, its corners rounded by a
    stroke of the same gold, drawn 0.78 times its size from (2.64, 3.92). */
 const CROWN = 'M2 18 L2 7 L7 11.5 L12 4 L17 11.5 L22 7 L22 18 Z';
@@ -206,6 +215,34 @@ test("a supervisor's icon of each state is that state's square or frame with a g
   }
 });
 
+test("a reply nobody has read adds the session list's bell, white edged in black, on the bottom right corner of each icon, and changes nothing else", () => {
+  for (const engine of ENGINES) {
+    const plain = tabDrawings(ROOT, engine), unread = tabDrawings(ROOT, engine, { unread: true });
+    assert.deepStrictEqual(Object.keys(unread), ALL_STATES, `${engine}: an icon with the bell for every state, a supervisor's too`);
+    for (const state of ALL_STATES) {
+      for (const theme of THEMES) {
+        assert.strictEqual(unread[state][theme], plain[state][theme].replace(/<\/svg>$/, `${BELL}</svg>`), `${engine}, ${state}, ${theme}: the icon as it is, with the bell last`);
+      }
+    }
+  }
+  const list = (/mail: \[([^\]]*)\]/.exec(read(path.join(ROOT, '..', 'src', 'page', 'session-list-page.js'))) || ['', ''])[1];
+  assert.deepStrictEqual([...list.matchAll(/'([^']+)'/g)].map((m) => m[1]), BELL_STROKES, "its strokes are the session list's bell's");
+  assert.deepStrictEqual([TAB_UNREAD.body, TAB_UNREAD.clapper, TAB_UNREAD.stem], BELL_STROKES);
+});
+
+test('the bell reaches the bottom and right edges of the icon with its black edge, as the dot\'s ring reaches the top and right, and stays clear of the dot', () => {
+  const { right, bottom, scale, edge, stemWidth } = TAB_UNREAD;
+  const [tx, ty] = [13.08, 12.72];
+  assert.deepStrictEqual([Number((tx + right * scale + edge).toFixed(6)), Number((ty + bottom * scale + edge).toFixed(6))], [24, 24], 'its edge ends at the box\'s right and bottom');
+  assert.strictEqual(Number((TAB_DOT.cx + TAB_DOT.r + TAB_DOT.edge / 2).toFixed(6)), 24, "as the dot's ring ends at the right");
+  /* The top of its edge: the stem's round cap above the stem's top, and the edge round that. */
+  const top = ty + (1.5 - stemWidth / 2) * scale - edge;
+  const dotBottom = TAB_DOT.cy + TAB_DOT.r + TAB_DOT.edge / 2;
+  assert.ok(top - dotBottom >= 0.7, `a gap of ${(top - dotBottom).toFixed(2)} units between the dot's ring and the bell's edge`);
+  /* Its figure is about 9.7 units tall, 6.5px at 16px. */
+  assert.ok(Math.abs((bottom - (1.5 - stemWidth / 2)) * scale - 9.65) < 0.05);
+});
+
 test("no tab icon draws an agent's official logo", () => {
   const official = fs.readdirSync(LOGOS).map((f) => read(path.join(LOGOS, f)));
   const paths = official.flatMap((svg) => [...svg.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1]));
@@ -285,6 +322,26 @@ test("an icon.svg in which logo.js cannot find three blocks gives no tab icons",
   assert.strictEqual(tabDrawings(ROOT, 'nobody'), null, 'an agent with no block of its own');
 });
 
+test('the icons with the bell are written to files of their own, named unread, beside the plain ones, which stay as they were', () => {
+  const store = temp('tab-unread');
+  try {
+    const plain = tabIcons(ROOT, store, 'claude');
+    const unread = tabIcons(ROOT, store, 'claude', { unread: true });
+    assert.deepStrictEqual(Object.keys(unread), ALL_STATES);
+    for (const state of ALL_STATES) {
+      for (const theme of THEMES) {
+        assert.match(path.basename(unread[state][theme]), new RegExp(`^claude-tab-${state}-unread-${theme}-[0-9a-f]{10}\\.svg$`));
+        assert.match(path.basename(plain[state][theme]), new RegExp(`^claude-tab-${state}-${theme}-[0-9a-f]{10}\\.svg$`));
+        assert.ok(read(unread[state][theme]).endsWith(`${BELL}</svg>`) && !read(plain[state][theme]).includes(BELL), `${state}, ${theme}`);
+      }
+    }
+    const setOf = tabIconSets({ extensionPath: ROOT, storageDir: store, uri: (f) => ({ fsPath: f }), unread: true });
+    assert.match(path.basename(setOf('codex').stopped.dark.fsPath), /^codex-tab-stopped-unread-dark-/, 'tabIconSets with unread gives those');
+    assert.match(path.basename(setOf('codex').stewardWaiting.light.fsPath), /^codex-tab-stewardWaiting-unread-light-/);
+    assert.strictEqual(setOf('codex'), setOf('codex'), 'made once');
+  } finally { fs.rmSync(store, { recursive: true, force: true }); }
+});
+
 test("an agent's set is made the first time it is asked for and kept the same after that", () => {
   const store = temp('tab-sets');
   try {
@@ -304,21 +361,24 @@ test("an agent's set is made the first time it is asked for and kept the same af
 test("index.js gives each tab its agent's set, with no folder of an official extension and no redraw when extensions change", () => {
   const INDEX = read(path.join(ROOT, 'index.js'));
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\) \}\);/);
+  assert.match(INDEX, /const unreadIconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\), unread: true \}\);/);
   /* The router's agent first; a tab whose conversation the router has not given out (held by the background process
-     after a reload, or one whose resume failed) is drawn as the agent its snapshot names (extension-held-tab-icon.test.js). */
-  assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| \(s && typeof s\.engine === 'string' && s\.engine\) \|\| ''\);\n\s*if \(!set\) return undefined;\n/);
-  /* Every conversation's tab takes its state's icon, a supervisor's tab the supervisor's of that state; an unread reply
-     or a conversation marked unread changes only its title, where the window adds the envelope for every agent alike
-     (label). */
+     after a reload, or one whose resume failed) is drawn as the agent its snapshot names (extension-held-tab-icon.test.js).
+     An unread reply or a conversation marked unread takes the set with the bell, for every agent alike; a snapshot with
+     no unseen of its own, as those tabs give, takes the plain set. */
+  assert.match(INDEX, /const unread = !!s && typeof s\.unseen === 'boolean' && \(s\.unseen \|\| \(!!id && unreadMarks\.has\(id\)\)\);\n\s*const set = \(unread \? unreadIconSetOf : iconSetOf\)\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| \(s && typeof s\.engine === 'string' && s\.engine\) \|\| ''\);\n\s*if \(!set\) return undefined;\n/);
+  /* Every conversation's tab takes its state's icon, a supervisor's tab the supervisor's of that state; the title has
+     no mark of an unread reply (label). */
   assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const state = tabStateOf\(dotOf\(activity, planAsks\.asks\(s\)\), \{ running: s && s\.running, programRuns: id \? programRunsHere\(id\) : null \}\);\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];\n\s*\};/);
   assert.match(INDEX, /const \{ logoFiles, tabIconSets, missingIconSets, stewardOf \} = require\('\.\/src\/host\/logo'\);/);
   assert.doesNotMatch(INDEX, /set\.done|\? 'done'/);
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);
   assert.ok(label, 'the window gives the editor its tabs\' titles');
-  assert.match(label[1], /marks\.withMarks\(s\.title, \{ unseen: s\.unseen \|\| unreadMarks\.has\(s\.sessionId\), envelope: envelope\.envelope\(vscode\) \}\)/);
+  assert.match(label[1], /const t = marks\.withoutMarks\(s\.title\);/);
+  assert.doesNotMatch(label[1], /envelope|unseen|unreadMarks/, 'the title has no mark of an unread reply');
   assert.doesNotMatch(INDEX, /steward: (?:true|crowns|supervisorMarks)[^\n]*\}\)/, 'no title is given a supervisor\'s mark');
   assert.doesNotMatch(INDEX, /\bcrown(?:s|ed)\b/, 'and nothing in the window is named after a crown any more');
-  assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same for every agent");
+  assert.doesNotMatch(label[1], /engine/i, 'a title is drawn the same for every agent');
   assert.doesNotMatch(INDEX, /extensionFolder|vscode\.extensions\.onDidChange/);
   /* tabsDrawnAs, the tabs drawn as another agent's, is filled only through the test handle the window tests get. */
   assert.deepStrictEqual([...INDEX.matchAll(/tabsDrawnAs\.(set|delete)\(/g)].length, 2);

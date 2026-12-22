@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const { openClaude } = require('./t4-context');
 const sessionList = require('./session-list');
+const { isUnread, tabIconFile } = require('./tab-icons');
 
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const ENVELOPE = require('../../../../src/envelope').COLOUR;
@@ -140,9 +141,11 @@ async function run(t) {
       const follow = await watch(quiet.ended, (x) => !!x.row && x.unseen !== null && x.row.unread === x.unseen, 15000);
       const engine = await until(async () => { const e = await engineRow(); return e && was && e.lastActiveAt > was.lastActiveAt ? e : null; }, 15000) || await engineRow();
       const row = follow.got ? follow.got.row : await listRow(), tab = await tabOf(), unseen = follow.got ? follow.got.unseen : null;
-      check(quiet.behind && !!quiet.snap && !!quiet.running && !!quiet.stopped && !quiet.stopped.unread && !!row && !row.unread && !!tab && !tab.label.includes(ENVELOPE) && unseen === false,
-        `a turn that answers ${what} while the tab is behind another leaves its session list row and its tab without the bell`,
-        { quiet, row, tab, unseen, trail: ['ms', 'unread', 'dot', 'unseen', 'tabActive', 'focused', ...follow.trail] });
+      const icon = tab ? await tabIconFile(page, tab.label) : '';
+      check(quiet.behind && !!quiet.snap && !!quiet.running && !!quiet.stopped && !quiet.stopped.unread && !!row && !row.unread && !!tab && !tab.label.includes(ENVELOPE)
+        && /tab-[A-Za-z]+-/.test(icon) && !isUnread(icon) && unseen === false,
+        `a turn that answers ${what} while the tab is behind another leaves its session list row and its tab's icon without the bell`,
+        { quiet, row, tab, icon, unseen, trail: ['ms', 'unread', 'dot', 'unseen', 'tabActive', 'focused', ...follow.trail] });
       check(!!engine && engine.lastReplyAt === lastWords && !!was && engine.lastActiveAt > was.lastActiveAt,
         `after the turn that answers ${what}, the engine's row still has the reply with words as its last reply, and its last activity has moved on`,
         { lastWords, engine: engine && { lastReplyAt: engine.lastReplyAt, lastActiveAt: engine.lastActiveAt }, was: was && { lastReplyAt: was.lastReplyAt, lastActiveAt: was.lastActiveAt } });

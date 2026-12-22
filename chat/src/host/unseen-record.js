@@ -5,8 +5,7 @@
 'use strict';
 /*
  * The conversations of this window whose latest reply nobody has looked at, kept in the workspace's storage, so that
- * after a reload their tabs carry the envelope again: VS Code names a restored tab after its resource until its page is
- * built, and a conversation opens with no reply unseen. A conversation leaves the record once it is seen here or the
+ * after a reload their tabs and rows show them unread again: a conversation opens with no reply unseen. A conversation leaves the record once it is seen here or the
  * session list marks it read; closing its tab keeps it, as the list still shows it unread.
  *
  *   createUnseenRecord({ memo, key, max })   memo is a vscode.Memento (workspaceState), or nothing to keep none

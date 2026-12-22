@@ -4,8 +4,9 @@
 
 /* A chat tab VS Code did not bring back with its window, which Agent Tower opens again from its record of the
    window's chat tabs (chat/src/host/tab-record.js, docs/chat.md "Chat tabs after you reopen a window"), opens behind
-   the tab in front as VS Code restores a tab behind another: its page not made, the bell of a reply not looked
-   at yet after its title and its session list row unread, 10 and 20 seconds after the reload, until it is clicked.
+   the tab in front as VS Code restores a tab behind another: its page not made, nothing after its title, and its
+   session list row unread, 10 and 20 seconds after the reload, until it is clicked. A tab opened so has no icon of its
+   own until its page is made, so the bell of its reply not looked at yet is on its row only.
    VS Code is made to drop the tab as a window does whose extension host was gone when VS Code saved its tabs: the
    tab is closed, and once the record has followed, the record is put back as it was. */
 module.exports = {
@@ -23,8 +24,10 @@ module.exports = {
     if (!check(await cxBehind(id), 'set up: notes.txt opens in front of its tab, in its group', await cxTabs())) return;
     await sleep(1000);
     await cxSend(id, 'Say what you found');
-    const told = await until(async () => { const x = await cxTab(id); return x && x.label.endsWith(` ${COLOUR}`) ? x : null; }, 20000, 300);
-    if (!check(!!told && !told.active, 'set up: its reply in the tab behind notes.txt puts the bell after the tab\'s title', told || await cxTab(id))) return;
+    const { isUnread, tabIconFile } = require('./chat/lib/tab-icons');
+    const tabNow = async () => { const x = await cxTab(id); return x ? { ...x, icon: await tabIconFile(page, x.label) } : null; };
+    const told = await until(async () => { const x = await tabNow(); return x && isUnread(x.icon) ? x : null; }, 20000, 300);
+    if (!check(!!told && !told.active && told.label === name, 'set up: its reply in the tab behind notes.txt puts the bell on the tab\'s icon, and nothing after its title', told || await tabNow())) return;
     if (!check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'set up: and its row in the session list has the bell', await cxRow(id))) return;
     const before = told.label;
     /* So that the session list still lists the conversation after the reload: the stand-in app-server lists the
@@ -66,9 +69,10 @@ module.exports = {
     const labels = [];
     for (const ms of [10000, 10000]) {
       await sleep(ms);
-      labels.push(await cxTab(id));
+      labels.push(await tabNow());
     }
-    check(labels.every((x) => !!x && x.label === before && !x.active), `after the reload Agent Tower opens the dropped tab again behind notes.txt, and not clicked it still says "${before}" with the bell, 10 and 20 seconds on`, { before, after: labels, tabs: await cxTabs() });
+    check(labels.every((x) => !!x && x.label === before && !x.active && !x.label.includes(COLOUR) && !x.label.includes(TEXT)), `after the reload Agent Tower opens the dropped tab again behind notes.txt, and not clicked it still says "${before}" with nothing after it, 10 and 20 seconds on`, { before, after: labels, tabs: await cxTabs() });
+    note(`cx-dropped-envelope: the icon file of the tab opened again, before its page is made: ${JSON.stringify(labels.map((x) => x && x.icon))}`);
     check(!(await pages()).includes(id), 'and its page has not been made: the tab was not looked at', await pages());
     /* The session list's page is a new one after the reload. */
     await showSessions('agentTower.sessions');
@@ -80,9 +84,9 @@ module.exports = {
       const lists = cxRequests().slice(logAt).filter((r) => r.method === 'thread/list').map((r) => (r.params && r.params.cwd ? 'folder' : 'other'));
       note(`cx-dropped-envelope: the list's rows: ${JSON.stringify(await cxRows())}; thread/list since the reload: ${lists.filter((x) => x === 'folder').length} for the window's folder, ${lists.filter((x) => x === 'other').length} others`);
     }
-    await look('cx-dropped-envelope', { expect: `The window after a reload: notes.txt in front in the editor area, and behind it a tab titled ${before}, with the bell after its title, that Agent Tower opened again.` });
+    await look('cx-dropped-envelope', { expect: `The window after a reload: notes.txt in front in the editor area, and behind it a tab titled ${before}, with nothing after its title, that Agent Tower opened again; its icon is Codex's X in a green frame, the icon of a tab whose page is not made yet.` });
     await page.locator('.tabs-container .tab', { hasText: name }).first().click();
-    const clicked = await until(async () => { const x = await cxTab(id); return x && x.active && !x.label.includes(COLOUR) && !x.label.includes(TEXT) ? x : null; }, 20000, 300);
-    check(!!clicked, 'clicked, the tab comes to the front and its title loses the bell', clicked || await cxTab(id));
+    const clicked = await until(async () => { const x = await tabNow(); return x && x.active && /tab-[A-Za-z]+-/.test(x.icon) && !isUnread(x.icon) && !x.label.includes(COLOUR) && !x.label.includes(TEXT) ? x : null; }, 20000, 300);
+    check(!!clicked, 'clicked, the tab comes to the front with its page and no bell on its icon', clicked || await tabNow());
   })(); },
 };

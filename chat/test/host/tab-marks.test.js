@@ -3,8 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* A chat tab's state dot (its icon), the bell after its title while a reply is unread, and a supervisor's gold
-   letter icon, with no crown in its title. */
+/* A chat tab's state dot (its icon), the bell on its icon while a reply is unread with no mark in its title, and a
+   supervisor's gold letter icon, with no crown in its title. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -39,22 +39,25 @@ function setup(title = 'Saved title') {
   });
   let theme = 2;
   const look = new Set();
-  const icons = { stopped: { light: 'stopped-l', dark: 'stopped-d' }, working: { light: 'working-l', dark: 'working-d' }, waiting: { light: 'waiting-l', dark: 'waiting-d' } };
+  const set = (tag) => Object.fromEntries(['stopped', 'working', 'waiting'].map((st) => [st, { light: `${st}${tag}-l`, dark: `${st}${tag}-d` }]));
+  /* The plain icons, and those with the bell of a reply nobody has read. */
+  const icons = set(''), unread = set('-unread');
   const env = { window: { get activeColorTheme() { return { kind: theme }; }, onDidChangeActiveColorTheme: (fn) => { look.add(fn); return { dispose: () => look.delete(fn) }; } } };
+  /* As extension.js titles a chat tab and picks its icon. */
   const provider = new ChatEditorProvider({
     manager,
     show: () => ({ dispose() {} }),
     focus: () => {},
-    label: (s) => marks.withMarks(s.title, { unseen: s.unseen, envelope: envelope.envelope(env) }),
-    iconFor: (a) => icons[a === 'working' || a === 'waiting' ? a : 'stopped'],
+    label: (s) => marks.withoutMarks(s.title),
+    iconFor: (a, s) => (s && s.unseen ? unread : icons)[a === 'working' || a === 'waiting' ? a : 'stopped'],
     onDidChangeLook: (fn) => envelope.onEnvelopeChange(env, fn),
   });
-  return { manager, provider, convs, icons, setTheme: (k) => { theme = k; for (const fn of [...look]) fn(); }, looks: () => look.size };
+  return { manager, provider, convs, icons, unread, setTheme: (k) => { theme = k; for (const fn of [...look]) fn(); }, looks: () => look.size };
 }
 
 const open = (provider, uri, panel) => provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
 
-test('the tab icon follows working, waiting and stopped; an unread reply puts a bell after the title until seen', async () => {
+test('the tab icon follows working, waiting and stopped; an unread reply puts the bell on it until seen, and nothing after the title', async () => {
   const s = setup();
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
@@ -67,13 +70,13 @@ test('the tab icon follows working, waiting and stopped; an unread reply puts a 
   s.convs[0].fire({ type: 'permissionSettled', requestId: 'p1', decision: 'allowOnce' });
   assert.strictEqual(panel.iconPath, s.icons.working);
   s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
-  assert.strictEqual(panel.iconPath, s.icons.stopped);
-  assert.strictEqual(panel.title, 'Saved title \u{1F514}', 'a reply not read is the bell after the title');
+  assert.strictEqual(panel.iconPath, s.unread.stopped, 'a reply not read is the stopped icon with the bell');
+  assert.strictEqual(panel.title, 'Saved title', 'and no mark after the title');
   s.setTheme(1);
-  assert.strictEqual(panel.title, 'Saved title \u{1F514}', 'a light theme draws the same bell');
+  assert.deepStrictEqual([panel.iconPath, panel.title], [s.unread.stopped, 'Saved title'], 'a light theme draws the same');
   panel.setActive(false);
   panel.setActive(true);
-  assert.strictEqual(panel.title, 'Saved title', 'coming to the front takes the bell away');
+  assert.deepStrictEqual([panel.iconPath, panel.title], [s.icons.stopped, 'Saved title'], 'coming to the front takes the bell away');
   panel.dispose();
   assert.strictEqual(s.looks(), 0, 'the theme listener goes with the tab');
 });
@@ -126,16 +129,17 @@ test("once no turn runs, a plan question asked after the user's last message tur
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a title that already carries a bell, an earlier build\'s envelope or a crown shows without them, and one bell while unread', async () => {
+test('a title that already carries the bell an earlier build put after it, an envelope or a crown shows without them, unread or not', async () => {
   const s = setup('Report \u{1F4E9} draft \u{1F451} \u{1F514}');
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
   assert.strictEqual(panel.title, 'Report draft');
   s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
-  assert.strictEqual(panel.title, 'Report draft \u{1F514}');
+  assert.deepStrictEqual([panel.title, panel.iconPath], ['Report draft', s.unread.stopped], 'unread: the bell on the icon, none after the title');
   s.convs[0].fire({ type: 'turnStart', at: 6 });
   s.convs[0].fire({ type: 'turnEnd', reason: 'aborted', at: 7 });
-  assert.strictEqual(panel.title, 'Report draft \u{1F514}', 'a stopped turn leaves the earlier unread reply unread');
+  assert.deepStrictEqual([panel.title, panel.iconPath], ['Report draft', s.unread.stopped], 'a stopped turn leaves the earlier unread reply unread');
+  for (const old of ['Report \u{1F514}\uFE0F', 'Report \u{1F514}\uFE0E', '\u{1F514} Report']) assert.strictEqual(marks.withoutMarks(old), 'Report', `${JSON.stringify(old)}: an earlier build's bell in either form is taken off`);
 });
 
 test("a supervisor's tab: its state's gold-framed letter icon while the table names it, and no crown in its title", async () => {
@@ -155,16 +159,17 @@ test("a supervisor's tab: its state's gold-framed letter icon while the table na
     },
   });
   const icons = Object.fromEntries(['stopped', 'working', 'waiting', 'background'].flatMap((st) => [[st, st], [stewardOf(st), stewardOf(st)]]));
+  const unread = Object.fromEntries(Object.keys(icons).map((k) => [k, `${k}+bell`]));
   /* As extension.js titles a chat tab and picks its icon. */
   const provider = new ChatEditorProvider({
     manager,
     show: () => ({ dispose() {} }),
     focus: () => {},
     label: (s) => {
-      const t = marks.withMarks(s.title, { unseen: s.unseen, envelope: envelope.COLOUR });
+      const t = marks.withoutMarks(s.title);
       return temporary ? marks.withTemporary(t) : t;
     },
-    iconFor: (a, s) => { const st = dotOf(a, false); return icons[s && supervisorMarks.has(s.sessionId) ? stewardOf(st) : st]; },
+    iconFor: (a, s) => { const st = dotOf(a, false); return (s && s.unseen ? unread : icons)[s && supervisorMarks.has(s.sessionId) ? stewardOf(st) : st]; },
     onDidChangeLook: (fn) => supervisorMarks.onDidChange(() => fn()),
   });
   try {
@@ -179,25 +184,25 @@ test("a supervisor's tab: its state's gold-framed letter icon while the table na
     convs[0].fire({ type: 'turnStart', at: 1 });
     assert.strictEqual(panel.iconPath, 'stewardWorking', 'a running turn: the supervisor\'s icon with the green dot');
     convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 2 });
-    assert.strictEqual(panel.title, 'Report \u{1F514}', 'the bell of an unread reply is the one mark after the title');
-    assert.strictEqual(panel.iconPath, 'stewardStopped');
+    assert.strictEqual(panel.title, 'Report', 'an unread reply puts no mark after the title');
+    assert.strictEqual(panel.iconPath, 'stewardStopped+bell', "the supervisor's icon with the bell");
     write({});
     supervisorMarks.check();
-    assert.strictEqual(panel.iconPath, 'stopped', 'off the table, the tab has the plain icon again');
+    assert.strictEqual(panel.iconPath, 'stopped+bell', 'off the table, the plain icon with the bell');
     write({ [`opencode-plus:${A}`]: { manages: [], all: true } });
     supervisorMarks.check();
-    assert.strictEqual(panel.iconPath, 'stewardStopped');
+    assert.strictEqual(panel.iconPath, 'stewardStopped+bell');
     panel.setActive(false);
     panel.setActive(true);
-    assert.strictEqual(panel.title, 'Report', 'once the reply is seen, nothing follows the title');
+    assert.deepStrictEqual([panel.title, panel.iconPath], ['Report', 'stewardStopped'], 'once the reply is seen, the bell goes');
     temporary = true;
     write({ [`opencode-plus:${A}`]: { manages: [], newSince: 1 } });
     supervisorMarks.check();
     assert.strictEqual(supervisorMarks.has(A), true);
     convs[0].fire({ type: 'turnStart', at: 3 });
     convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 4 });
-    assert.strictEqual(panel.title, '\u23F3 Report \u{1F514}', 'a temporary supervisor: the hourglass before the title and the bell after it');
-    assert.strictEqual(panel.iconPath, 'stewardStopped');
+    assert.strictEqual(panel.title, '\u23F3 Report', 'a temporary supervisor: the hourglass before the title and nothing after it');
+    assert.strictEqual(panel.iconPath, 'stewardStopped+bell', 'its unread reply on its icon');
     panel.dispose();
   } finally {
     supervisorMarks.dispose();

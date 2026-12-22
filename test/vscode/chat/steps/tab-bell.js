@@ -3,8 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* The bell after a chat tab's title while its reply is not read, in a dark and a light theme, beside the bell the
-   session list draws for it (lib/tab-bell.js). */
+/* The bell of a reply not read yet on a chat tab's icon, nothing after its title, in a dark and a light theme, beside
+   the bell the session list draws for it (lib/tab-bell.js). */
 module.exports = {
   order: 6972,
   needs: [],

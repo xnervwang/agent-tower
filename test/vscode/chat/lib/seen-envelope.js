@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * The bell of a reply not read yet, on a chat tab's title and on its session list row, for test/vscode/chat/run.js
- * on the fake backend: the two say the same thing at the same time. Every tenth of a second for four seconds the step
- * reads both, and prints when each showed the bell.
+ * The bell of a reply not read yet, on a chat tab's icon (chat/src/host/logo.js, the icon with the bell) and on its
+ * session list row, for test/vscode/chat/run.js on the fake backend: the two say the same thing at the same time, and
+ * no tab's title has a bell after it at any reading. Every tenth of a second for four seconds the step reads both, and
+ * prints when each showed the bell.
  *   E1  A reply that lands in the conversation in front, while the user looks at it, is read: no bell on its tab,
  *       and none on its row, not even for a moment.
  *   E2  One that lands in a conversation that came to the front less than a moment before, the user moving on to
@@ -18,6 +19,7 @@
  */
 const path = require('path');
 const sessionList = require('./session-list');
+const { isUnread, tabIconFile } = require('./tab-icons');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { COLOUR, TEXT } = require(path.join(ROOT, 'src', 'envelope.js'));
@@ -50,14 +52,17 @@ async function run(t) {
   };
   const front = (id) => call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "" });`, id).catch(() => {});
   const inFront = async (id) => ((await chatTabs(call)) || []).some((y) => y.id === id && y.active);
-  /* Whether conversation `id`'s tab title and its session list row show the bell. */
+  /* The readings in which a tab's title had a bell after it, which none may have. */
+  const titled = [];
+  /* Whether conversation `id`'s tab icon and its session list row show the bell. */
   const marks = async (id) => {
     const tab = ((await chatTabs(call)) || []).find((y) => y.id === id);
     const row = await list.sl.evaluate((x) => {
       const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, x])}']`)).find(Boolean);
       return r ? !!r.querySelector('.sl-unread') : null;
     }, id).catch(() => null);
-    return { tab: tab ? enveloped(tab.label) : null, row };
+    if (tab && enveloped(tab.label)) titled.push(tab.label);
+    return { tab: tab ? isUnread(await tabIconFile(page, tab.label)) : null, row };
   };
   /* Reads them every tenth of a second for `ms`: [ms since `from`, tab, row] each. */
   const follow = async (id, from, ms = 4000) => {
@@ -122,9 +127,10 @@ async function run(t) {
     const at2s = line3.find((x) => x[0] >= 2000) || [];
     check(!!tabGone && !!rowGone && rowGone[0] - tabGone[0] < 1000 && at2s[1] === false && at2s[2] === false,
       'brought to the front, its tab loses the bell at once and its row within a second of it, well before the 1.5 seconds in front after which the list counts any conversation seen', { tabGone, rowGone, at2s, line: line3 });
+    check(!titled.length, 'no reading found a bell after a tab\'s title: the bell is on the tab\'s icon', titled.slice(0, 5));
     await page.mouse.move(2, 450);
     await shot('se2-front-read-together', { features: ['unread envelope'],
-      expect: 'The chat tab "Seen ahead" in front, its title with no bell after it; the tab "Seen behind" beside it, with no bell either. In the side bar\'s session list neither row "Seen ahead" nor "Seen behind" has a bell icon. Rows and tabs an earlier step left may be there too. No error.' });
+      expect: 'The chat tab "Seen ahead" in front, nothing after its title and no bell on its icon; the tab "Seen behind" beside it, with no bell either. In the side bar\'s session list neither row "Seen ahead" nor "Seen behind" has a bell icon. Rows and tabs an earlier step left may be there too. No error.' });
   } finally {
     await list.away().catch(() => {});
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', made).catch(() => false);

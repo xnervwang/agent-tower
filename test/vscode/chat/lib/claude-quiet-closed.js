@@ -9,11 +9,12 @@
  * session list, for test/vscode/chat/run.js on the fake backend. A reply that comes with its tab closed marks its row
  * in Agent Tower's session list unread within seconds; opened from the list and read, the row is read. A turn that
  * answers [[quiet]] with the tab closed leaves the row read and puts up no "finished" notification. Opened from the
- * list again, a reply that comes with its tab behind another marks the row unread within seconds, and the tab has the
- * bell after its title. The settings go back as they were and the window reloads with the host off.
+ * list again, a reply that comes with its tab behind another marks the row unread within seconds, and the tab's icon
+ * has the bell (chat/src/host/logo.js), with nothing after its title. The settings go back as they were and the window reloads with the host off.
  */
 const fs = require('fs');
 const path = require('path');
+const { isUnread, tabIconFile } = require('./tab-icons');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -166,7 +167,8 @@ async function run(t) {
     check(!!markedBehind, 'after a quiet turn with its tab closed, a reply that comes with its tab behind another marks its row unread within seconds, as without that turn',
       { ms: Date.now() - charlieAt, trail });
     const tab = await tabOf(id);
-    check(!!tab && tab.label.includes('\u{1F514}'), 'its tab has the bell after its title', tab);
+    const icon = tab ? await until(async () => { const f = await tabIconFile(page, tab.label); return isUnread(f) ? f : null; }, 10000, 300) || await tabIconFile(page, tab.label) : '';
+    check(!!tab && isUnread(icon) && !tab.label.includes('\u{1F514}'), "its tab's icon has the bell, and nothing follows its title", { tab, icon });
     await list.away();
     await shot('qc1-reply-after-quiet', { features: ['quiet reply with tab closed'], part: '#workbench\\.parts\\.sidebar',
       expect: `Agent Tower's session list in the side bar. The row "${ask('ALPHA')}" (cut at the list's width) has the bell of an unread reply at its right end and the blue stripe of a conversation open here. No notification is on the screen, and none says that conversation finished.` });

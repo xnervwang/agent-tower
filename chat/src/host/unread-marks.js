@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Mark as Unread on a chat tab, or inside its page: the tab shows the envelope after its title until the user looks at
+ * Mark as Unread on a chat tab, or inside its page: the tab's icon has the bell (src/host/logo.js) until the user looks at
  * the conversation again, as the session list's row does after its own Mark as Unread. Looking again is its tab coming
  * to the front; one marked while its tab is in front stays unread until another tab has been in front. A conversation
  * whose tab closes is forgotten. The marks are this window's and are not stored.
  *
  *   createUnreadMarks({ front })   front() is the conversation of the chat tab in front, or ''
  *     mark(id)                     marks it unread
- *     has(id)                      whether its tab shows the envelope for the mark
+ *     has(id)                      whether its tab shows the bell for the mark
  *     tabsChanged()                called when the tabs or the group in front change
  *     forget(id)                   its last tab closed
  *     clear(id)                    the user marked it read elsewhere, as in the session list

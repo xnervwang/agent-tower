@@ -49,7 +49,8 @@ const SOURCE = path.join(__dirname, 'source');
 const FEATURES = require('./lib/features').load();
 const LOOK_SETTINGS = {};
 const SCALE = 2;
-/* src/envelope.js: the bell 🔔 in every theme. */
+/* src/envelope.js: the bell 🔔 in every theme, at the end of a Conversations view row; no chat tab's title carries it
+   (chat tabs put the bell on their icon), and the steps check that none does. */
 const COLOUR = '\u{1F514}', TEXT = COLOUR;
 const THEMES = { dark: 'Default Dark Modern', light: 'Default Light Modern', hcDark: 'Default High Contrast', hcLight: 'Default High Contrast Light' };
 const SW = 'out/vs/workbench/contrib/webview/browser/pre/service-worker.js';

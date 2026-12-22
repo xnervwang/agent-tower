@@ -11,8 +11,8 @@
  * a 20px column; Open in editor's ArrowOutSquare on a write's row; the turn error's Copy, 16px; the arrow of a held
  * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for the
  * check, the page's own rules drawing them); and the tab: its icon with no dot while the conversation is
- * stopped, read or not, and once it is marked unread a bell after its title, in the form the theme gives it, with
- * none of the panel's badges on the icon. Sizes within half a pixel; the drawings are compared with the panel's
+ * stopped, read or not, and once it is marked unread the same icon with the bell on its bottom right corner
+ * (chat/src/host/logo.js) and nothing after its title, with none of the panel's badges on the icon. Sizes within half a pixel; the drawings are compared with the panel's
  * icon table word for word. In Dark 2026, a file written outside VS Code after the @ list has been read comes into
  * the list, and leaves it once deleted, each within 10 seconds, well before the 30 seconds the extension keeps a list
  * it read (chat/src/host/file-search.js).
@@ -116,8 +116,10 @@ function readFiles() {
 
 const has = (text, parts) => !!text && parts.every((p) => text.includes(p));
 const near = (a, b) => Math.abs(a - b) <= NEAR;
-/* The name of the file in which Agent Tower draws a Claude Code tab's icon for `state` and `theme`. */
-const iconName = (state, theme) => `claude-tab-${state}-${theme}-${crypto.createHash('sha256').update(tabDrawings(path.join(ROOT, 'chat'), 'claude')[state][theme]).digest('hex').slice(0, 10)}.svg`;
+/* The name of the file in which Agent Tower draws a Claude Code tab's icon for `state` and `theme`; with `unread`, the
+   icon with the bell. */
+const iconName = (state, theme, unread = false) => `claude-tab-${state}-${unread ? 'unread-' : ''}${theme}-${crypto.createHash('sha256')
+  .update(tabDrawings(path.join(ROOT, 'chat'), 'claude', { unread })[state][theme]).digest('hex').slice(0, 10)}.svg`;
 const fileOf = (image) => ((/\/([^/"')]+\.svg)/.exec(String(image || '')) || [])[1] || '');
 
 /* t: { page, call, check, shot, until, folder, root, proc }, `proc` the window's VS Code process */
@@ -250,14 +252,13 @@ async function look(t) {
           { icon: await tabIcon(), focused: (await isFocused().catch(() => null)) === true, fronted: read.fronted.length > 12 ? [...read.fronted.slice(0, 6), `… ${read.fronted.length - 12} more …`, ...read.fronted.slice(-6)] : read.fronted });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }
-      const plain = iconName('stopped', tag);
-      const envelope = ` ${tag === 'dark' ? COLOUR : TEXT}`;
-      const after = await until(async () => { const v = await tabIcon(); const l = await tabLabel(); return fileOf(v) === plain && l.endsWith(envelope) ? { icon: v, label: l } : null; }, 15000, 200);
-      check(!!after, `${name}: marked unread, the tab keeps its icon with no dot (${plain}) and its title ends in a bell (${JSON.stringify(envelope)})`,
+      const marked = iconName('stopped', tag, true);
+      const after = await until(async () => { const v = await tabIcon(); const l = await tabLabel(); return fileOf(v) === marked && !l.includes(COLOUR) && !l.includes(TEXT) ? { icon: v, label: l } : null; }, 15000, 200);
+      check(!!after, `${name}: marked unread, the tab's icon is its stopped one, no dot, with the bell (${marked}), and nothing follows its title`,
         { icon: await tabIcon(), label: await tabLabel() });
       if (tag === 'dark') {
         await shot('claude-official-glyphs-02-dark-tab-unread', { features: ['claude-official-glyphs'], part: TAB_ROW,
-          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is three orange blocks with a thin light grey edge, a wide one on top whose lower corners are cut off and two side by side under it, with no dot of any colour and no ring, and its title is followed by a bell, a golden bell where the machine has a colour emoji font, and otherwise a bell outline.` });
+          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is three orange blocks with a thin light grey edge, a wide one on top whose lower corners are cut off and two side by side under it, with no dot of any colour and no ring, and a small white bell edged in black sits on the icon's bottom right corner, and nothing follows its title.` });
       }
     }
   } finally {

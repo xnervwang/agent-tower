@@ -22,8 +22,13 @@
  * red while it waits for the user, none otherwise. The square and the letter are the same with a dot or without: the
  * dot is laid over them, nothing cut away round it, in the top right corner of the square, its ring reaching the icon's
  * top and right edges, whose edges go on past it on both sides, in a thin black ring of its own that parts it from the
- * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the
- * icon: the window puts a bell after the tab's title (../src/title-marks.js).
+ * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read puts a bell on the
+ * bottom right corner (TAB_UNREAD), over the square and the letter as the dot is, on a set of icons of its own
+ * (tabIconSets with `unread`): the session list's bell (src/page/session-list-page.js ICONS.mail), filled white and
+ * edged in black so that it parts from the square and the tab bar in either theme. It is on the icon and not after the
+ * title because VS Code draws a tab's title as text alone, and no character draws a bell of one colour on every system:
+ * the emoji bell is golden wherever a colour emoji font has it, and a server image of Linux has no font for any bell.
+ * A tab VS Code restored and has not shown yet keeps the icon it was saved with, the bell too.
  * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's square or frame in the
  * agent's colour and its dot, with a crown filled in a bright gold in place of the letter, no other colour round it,
  * which its tab, its rows, the Conversations view's rows and the Supervisor panel draw.
@@ -111,6 +116,25 @@ const TAB_STEWARD = Object.freeze({ gold: '#FFD84A', crown: 'M2 18 L2 7 L7 11.5 
 /* The icon of an agent whose program is not found, named `state` among the session list's row icons (src/sources.js
    rowIconsOf): the filled square in `fill`, the letter white, no dot, in both themes. */
 const MISSING = Object.freeze({ state: 'missing', fill: '#808080' });
+/* The bell on the bottom right corner of the icon of a tab whose reply nobody has read: the strokes of the session
+   list's bell on its 16-unit grid (src/page/session-list-page.js ICONS.mail: `body`, the `clapper` under it and the
+   `stem` on its top, `stemWidth` wide), drawn `scale` times that size and filled with `fill`, each figure drawn first in
+   `edgeColour` `edge` wider all round, as the dot has its black ring. Its figures end at (`right`, `bottom`) of that
+   grid, and that point is `edge` in from the icon's bottom right corner, so that with its edge the bell reaches the
+   icon's bottom and right edges as the dot's ring reaches its top and right ones; it stays clear of the dot above it,
+   about 6.5px tall at 16px. */
+const TAB_UNREAD = Object.freeze({ body: 'M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', clapper: 'M6.5 12.5a1.5 1.5 0 0 0 3 0', stem: 'M8 1.5V3', stemWidth: 1.8,
+  right: 13.5, bottom: 14, scale: 0.72, fill: '#FFFFFF', edge: 1.2, edgeColour: '#000000' });
+/* TAB_UNREAD drawn on the icon's 24-unit box. */
+function unreadMark() {
+  const { body, clapper, stem, stemWidth, right, bottom, scale, fill, edge, edgeColour } = TAB_UNREAD;
+  const n = (v) => Number(v.toFixed(3));
+  const wider = n((2 * edge) / scale);
+  const figures = (colour, more) => `<path d="${body}" fill="${colour}" stroke="${colour}" stroke-width="${more || 0}" stroke-linejoin="round"/>`
+    + `<path d="${clapper}" fill="${colour}" stroke="${colour}" stroke-width="${more || 0}" stroke-linejoin="round"/>`
+    + `<path d="${stem}" fill="none" stroke="${colour}" stroke-width="${n(stemWidth + (more || 0))}" stroke-linecap="round"/>`;
+  return `<g transform="translate(${n(BOX - edge - right * scale)} ${n(BOX - edge - bottom * scale)}) scale(${scale})">${figures(edgeColour, wider)}${figures(fill, 0)}</g>`;
+}
 
 /* The transform that draws a LETTERS path TAB_LETTER.scale times its size round TAB_LETTER's centre, and the stroke
    width that a path drawn so must have to be `width` wide as drawn. */
@@ -184,8 +208,8 @@ function towerBlocks(extensionPath) {
 /* A letter icon in `fill`, a frame's line `frame` wide: with `solid`, the filled square with `letter` (LETTERS) on it in
    white, and otherwise a frame with the letter in `fill`, the letter drawn large (TAB_LETTER); with a `dot` colour, the
    dot in its black ring on the square's top right corner, over the square and the letter. A `steward`'s has the gold
-   crown in place of the letter (TAB_STEWARD). */
-function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', steward = false) {
+   crown in place of the letter (TAB_STEWARD). With `unread`, the bell of TAB_UNREAD on the bottom right corner. */
+function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', steward = false, unread = false) {
   const { x, y, size, r: corner } = TAB_SQUARE;
   const square = solid ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${corner}" fill="${fill}"/>`
     : `<rect x="${x + frame / 2}" y="${y + frame / 2}" width="${size - frame}" height="${size - frame}" rx="${corner - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
@@ -194,9 +218,10 @@ function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', stew
   const figure = !steward ? `${square}<g transform="${letterTransform()}">${stroke(solid ? TAB_LETTER.colour : fill, letterWidth(letter))}</g>`
     : `${square}<g transform="translate(${cx0} ${cy0}) scale(${scale})"><path d="${crown}" fill="${gold}" stroke="${gold}" stroke-width="${join}" stroke-linejoin="round"/></g>`;
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`;
-  if (!dot) return `${open}${figure}</svg>`;
+  const bell = unread ? unreadMark() : '';
+  if (!dot) return `${open}${figure}${bell}</svg>`;
   const { cx, cy, r, edge, edgeColour } = TAB_DOT;
-  return `${open}${figure}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}" stroke="${edgeColour}" stroke-width="${edge}"/></svg>`;
+  return `${open}${figure}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}" stroke="${edgeColour}" stroke-width="${edge}"/>${bell}</svg>`;
 }
 
 
@@ -213,8 +238,9 @@ function logoFiles(extensionPath, engine = 'opencode') {
 
 /* What the tab icons of `engine`'s conversations draw: { [state]: { light, dark } } of SVG text (ICON_STATES, then
    STEWARD_STATES), or null for an engine with no entry in TAB_BLOCKS, or with a block when Agent Tower's icon cannot be
-   read: the agent's letter icon in its colour, drawn as the state's TAB_LOOK says, and a supervisor's of each state. */
-function tabDrawings(extensionPath, engine = 'opencode') {
+   read: the agent's letter icon in its colour, drawn as the state's TAB_LOOK says, and a supervisor's of each state;
+   with `unread`, each with the bell of a reply nobody has read (TAB_UNREAD). */
+function tabDrawings(extensionPath, engine = 'opencode', { unread = false } = {}) {
   const kind = TAB_BLOCKS[engine];
   if (!kind) return null;
   const blocks = kind.colour ? null : towerBlocks(extensionPath);
@@ -227,7 +253,7 @@ function tabDrawings(extensionPath, engine = 'opencode') {
       out[name] = {};
       for (const theme of THEMES) {
         const look = TAB_LOOK[state];
-        out[name][theme] = tabDrawing(fill, kind.letter, look.solid, TAB_FRAME[theme][engine] || TAB_FRAME.width, look.dot ? DOTS[look.dot] : '', steward);
+        out[name][theme] = tabDrawing(fill, kind.letter, look.solid, TAB_FRAME[theme][engine] || TAB_FRAME.width, look.dot ? DOTS[look.dot] : '', steward, unread);
       }
     }
   }
@@ -244,9 +270,9 @@ function missingDrawing(engine = 'opencode') {
 }
 
 /* Writes each of `drawn`'s { [state]: { light, dark } } of SVG text to a file of `engine`'s under storageDir, named
-   after its state, its theme and a hash of it: { [state]: { light, dark } } of the files, or null when they cannot be
-   written. */
-function written(drawn, storageDir, engine) {
+   after its state, `tag` ('unread' for the icons with the bell, or none), its theme and a hash of it:
+   { [state]: { light, dark } } of the files, or null when they cannot be written. */
+function written(drawn, storageDir, engine, tag = '') {
   const out = {};
   try {
     fs.mkdirSync(storageDir, { recursive: true });
@@ -255,7 +281,7 @@ function written(drawn, storageDir, engine) {
       for (const theme of THEMES) {
         const body = drawn[state][theme];
         const hash = crypto.createHash('sha256').update(body).digest('hex').slice(0, 10);
-        const file = path.join(storageDir, `${prefixOf(engine)}tab-${state}-${theme}-${hash}.svg`);
+        const file = path.join(storageDir, `${prefixOf(engine)}tab-${state}-${tag ? `${tag}-` : ''}${theme}-${hash}.svg`);
         keep(file, body);
         out[state][theme] = file;
       }
@@ -264,11 +290,11 @@ function written(drawn, storageDir, engine) {
   return out;
 }
 
-/* The tab icons' { light, dark } file paths for each of ICON_STATES and STEWARD_STATES; null when Agent Tower's icon
-   cannot be read or the icons cannot be written. */
-function tabIcons(extensionPath, storageDir, engine = 'opencode') {
-  const drawn = tabDrawings(extensionPath, engine);
-  return drawn ? written(drawn, storageDir, engine) : null;
+/* The tab icons' { light, dark } file paths for each of ICON_STATES and STEWARD_STATES, with `unread` those with the
+   bell; null when Agent Tower's icon cannot be read or the icons cannot be written. */
+function tabIcons(extensionPath, storageDir, engine = 'opencode', { unread = false } = {}) {
+  const drawn = tabDrawings(extensionPath, engine, { unread });
+  return drawn ? written(drawn, storageDir, engine, unread ? 'unread' : '') : null;
 }
 
 /* The { light, dark } file paths of `engine`'s icon while its program is not found (missingDrawing), or null. */
@@ -279,14 +305,15 @@ function missingIcon(storageDir, engine = 'opencode') {
 }
 
 /*
- * The tab icons by agent, as { [state]: { light, dark } } of uri(file), or null. An agent's set is made the first time it
- * is asked for and the same objects come back after that, so a tab that is given the icon it has does not draw it again.
+ * The tab icons by agent, as { [state]: { light, dark } } of uri(file), or null; with `unread`, those with the bell of a
+ * reply nobody has read. An agent's set is made the first time it is asked for and the same objects come back after
+ * that, so a tab that is given the icon it has does not draw it again.
  */
-function tabIconSets({ extensionPath, storageDir, uri }) {
+function tabIconSets({ extensionPath, storageDir, uri, unread = false }) {
   const kept = new Map();
   return (engine = 'opencode') => {
     if (!kept.has(engine)) {
-      const files = tabIcons(extensionPath, storageDir, engine);
+      const files = tabIcons(extensionPath, storageDir, engine, { unread });
       kept.set(engine, files ? Object.fromEntries(Object.entries(files).map(([s, v]) => [s, { light: uri(v.light), dark: uri(v.dark) }])) : null);
     }
     return kept.get(engine);
@@ -307,5 +334,5 @@ function missingIconSets({ storageDir, uri }) {
 }
 
 module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, missingDrawing, missingIcon, missingIconSets, towerBlocks, blocksOf, stewardOf, THEMES, DOTS,
-  TAB_STATES, CLOSED_STATES, ICON_STATES, STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, MISSING,
+  TAB_STATES, CLOSED_STATES, ICON_STATES, STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, TAB_UNREAD, MISSING,
   letterTransform, letterWidth };

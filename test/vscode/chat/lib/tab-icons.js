@@ -17,7 +17,8 @@
  * question in its plan for the user, OpenCode's stopped. In a light and a dark theme, the row then shows a green dot, a
  * red dot and none: every agent's tabs carry the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
  * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
- * marked unread, which puts a bell after its title and keeps the stopped icon.
+ * marked unread, which gives it the stopped icon with the bell of an unread reply on its bottom right corner, a white
+ * bell edged in black (chat/src/host/logo.js TAB_UNREAD), and puts nothing after its title.
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
  * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
@@ -36,6 +37,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LOOK, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
 const { COLOUR, TEXT } = require(path.join(ROOT, 'src', 'envelope.js'));
+/* The bells earlier builds put after a title with an unread reply, none of which a title may carry now. */
+const OLD_BELLS = [COLOUR, TEXT];
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
@@ -59,8 +62,6 @@ const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).j
 /* A turn that leaves a command running in the background for long enough to take two pictures, then ends it with a turn
    of its own (chat/test/vscode/fake-backend.js). */
 const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
-/* The bell after a title with an unread reply, by theme (src/envelope.js). */
-const ENVELOPES = { dark: COLOUR, light: TEXT };
 /* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
   stopped: 'filling the icon, with no dot',
@@ -82,7 +83,8 @@ const FIGURE = (agent) => `a rounded square filled ${HUE[agent]} with a bold whi
    and O are hollow, all off the dot; the square's right side, under no dot; the middle of the dot, off the letter's
    tips; and a point on its black ring, at the icon's right edge, which the square covers when there is no dot. An A is
    read at its own points: the middle of its left stroke, the middle of its bar and the gap between its legs just under
-   the bar. */
+   the bar. The bell of an unread reply is read in the middle of its body and on its black edge under its rim, off
+   every letter, where the square shows when there is no bell. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -96,14 +98,15 @@ async function readIcon(url) {
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
   return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.4, 5.6), rim: at(23.4, 5.6),
-    aStroke: at(8.5, 12.5), aBar: at(12, 15.8), aGap: at(12, 18.6) };
+    aStroke: at(8.5, 12.5), aBar: at(12, 15.8), aGap: at(12, 18.6), bell: at(18.8, 19.2), bellEdge: at(16, 22.4) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const isColour = (px, hex) => !!px && px[3] >= 250 && rgb(hex).every((v, i) => Math.abs(v - px[i]) <= 6);
 const isClear = (px) => !!px && px[3] <= 5;
-/* What is wrong with an icon read by readIcon for `agent`'s tab in `state` and `theme`: [] when it is right. */
-function wrongIn(px, agent, state, theme) {
+/* What is wrong with an icon read by readIcon for `agent`'s tab in `state` and `theme`, with the bell of an unread reply
+   when `unread`: [] when it is right. */
+function wrongIn(px, agent, state, theme, unread = false) {
   const out = [];
   if (!px || px.error) return [`not read: ${px ? px.error : 'nothing'}`];
   const look = TAB_LOOK[state];
@@ -130,6 +133,10 @@ function wrongIn(px, agent, state, theme) {
     if (!isColour(px.rim, '#000000')) out.push('no black ring round the dot');
     if (!isColour(px.dot, dot)) out.push(`dot not ${dot}`);
   }
+  if (unread) {
+    if (!isColour(px.bell, WHITE)) out.push('no white bell on the bottom right corner');
+    if (!isColour(px.bellEdge, '#000000')) out.push('no black edge under the bell');
+  } else if (!isColour(px.bellEdge, colour)) out.push('a mark on the square\'s bottom right corner');
   return out;
 }
 /* The words of a check on that icon. */
@@ -247,14 +254,27 @@ function writeJson(file, value) {
 }
 
 /* The name of the file Agent Tower draws the tab icon of `agent`'s conversation in, in `state` and `theme`: its
-   drawing's hash is in the name. */
-function iconName(agent, state, theme) {
-  const body = tabDrawings(path.join(ROOT, 'chat'), agent)[state][theme];
-  return `${agent === 'opencode' ? '' : `${agent}-`}tab-${state}-${theme}-${crypto.createHash('sha256').update(body).digest('hex').slice(0, 10)}.svg`;
+   drawing's hash is in the name. With `unread`, the icon with the bell of a reply nobody has read. */
+function iconName(agent, state, theme, unread = false) {
+  const body = tabDrawings(path.join(ROOT, 'chat'), agent, { unread })[state][theme];
+  return `${agent === 'opencode' ? '' : `${agent}-`}tab-${state}-${unread ? 'unread-' : ''}${theme}-${crypto.createHash('sha256').update(body).digest('hex').slice(0, 10)}.svg`;
 }
 
 /* The icon file's name in a tab's background-image, or ''. */
 const fileOf = (image) => ((/\/([^/"')]+\.svg)/.exec(String(image || '')) || [])[1] || '');
+/* Whether an icon file's name is one of Agent Tower's tab icons with the bell (chat/src/host/logo.js), as opposed to a
+   plain one or none. */
+const isUnread = (name) => /(?:^|-)tab-[A-Za-z]+-unread-(?:light|dark)-[0-9a-f]{10}\.svg$/.test(String(name || ''));
+/* The name of the icon file the tab row of `page` draws for the tab labelled exactly `label`, or ''. */
+const tabIconFile = (page, label) => page.evaluate((l) => {
+  for (const el of document.querySelectorAll('.tabs-container .tab')) {
+    const n = el.querySelector('.label-name');
+    if (!n || n.textContent !== l) continue;
+    const icon = el.querySelector('.monaco-icon-label-iconpath');
+    return icon ? icon.style.backgroundImage : '';
+  }
+  return '';
+}, label).then(fileOf).catch(() => '');
 
 /*
  * t: { check, shot, until, sleep, own, dir }: own(name, extra .vsix files) opens a window of its own, each on the same
@@ -388,24 +408,26 @@ async function run(t) {
         check(!!inFront, `${name}: Claude Code's tab, the first of the row, comes to the front`, await tabs());
         const labelOf = async () => (((await tabs()) || []).find((x) => x.id === ids.claude) || {}).label || '';
         /* Checks Claude Code's tab in `state` and theme `which`: its icon must be the file Agent Tower draws for that
-           state, with a bell after its title when `unread`; then `pic` takes the row. */
+           state, the one with the bell when `unread`, and its title must be its own with nothing after it; then `pic`
+           takes the row. */
         const claudeIs = async (state, which, pic, { unread = false, why } = {}) => {
           await theme(which);
-          const want = iconName('claude', state, which);
-          const env = ` ${ENVELOPES[which]}`;
+          const want = iconName('claude', state, which, unread);
           const got = await until(async () => {
             const v = fileOf(await iconOf(ids.claude));
             const l = await labelOf();
-            return v === want && (!unread || l.endsWith(env)) ? { icon: v, label: l } : null;
+            return v === want && l === TITLES.claude ? { icon: v, label: l } : null;
           }, 20000, 200);
-          check(!!got, `${name}, ${which} theme: ${why}, Claude Code's tab has the ${state} icon (${want})${unread ? ` and a bell after its title (${JSON.stringify(env)})` : ''}`,
+          check(!!got, `${name}, ${which} theme: ${why}, Claude Code's tab has the ${state} icon${unread ? ' with the bell' : ''} (${want}) and nothing after its title`,
             { icon: fileOf(await iconOf(ids.claude)), label: await labelOf() });
+          const label = await labelOf();
+          check(!OLD_BELLS.some((b) => label.includes(b)), `${name}, ${which} theme: ${why}, no bell after Claude Code's tab title`, label);
           const px = await lookOf(await iconOf(ids.claude));
-          const wrong = wrongIn(px, 'claude', state, which);
-          check(!wrong.length, `${name}, ${which} theme: ${why}, Claude Code's tab icon is drawn as ${drawnAs('claude', state)}`, { wrong, px });
+          const wrong = wrongIn(px, 'claude', state, which, unread);
+          check(!wrong.length, `${name}, ${which} theme: ${why}, Claude Code's tab icon is drawn as ${drawnAs('claude', state)}${unread ? ', with a white bell edged in black on its bottom right corner' : ''}`, { wrong, px });
           await clear();
           await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by a bell (a golden bell where the machine has a colour emoji font, and otherwise a bell outline, easy to see on the ${which} background)` : ''}. Its icon is ${FIGURE('claude')}, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; a hollow ring or a blue dot.` });
+            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}" with nothing after the title. Its icon is ${FIGURE('claude')}, ${MARKS[state]}${unread ? `, and a small white bell edged in black on the icon's bottom right corner, the mark of a reply not read, easy to see on the orange square and the ${which} tab bar` : ''}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; a hollow ring or a blue dot; a golden bell or any mark after a title.` });
         };
         /* Only its background command runs once the turn has ended: a green ring. */
         await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: BACKGROUND });
@@ -422,7 +444,7 @@ async function run(t) {
         writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'waiting', waitingOn: 'user', question: 'Which port should the server listen on?', asked: new Date(Date.now() + 1000).toISOString() }] });
         for (const which of ['dark', 'light']) await claudeIs('waiting', which, states.waiting[which], { why: 'a question in its plan waiting for the user' });
         writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'done' }] });
-        /* Stopped, its reply marked unread: the stopped icon, and the bell after the title. */
+        /* Stopped, its reply marked unread: the stopped icon with the bell, and nothing after the title. */
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', ids.claude);
         for (const which of ['dark', 'light']) await claudeIs('stopped', which, states.unread[which], { unread: true, why: 'stopped with its reply marked unread' });
       }
@@ -465,4 +487,4 @@ async function run(t) {
   void sleep;
 }
 
-module.exports = { run, pack, readIcon, wrongIn, iconName, fileOf, FILES, TITLES };
+module.exports = { run, pack, readIcon, wrongIn, iconName, fileOf, isUnread, tabIconFile, FILES, TITLES };

@@ -11,7 +11,7 @@
  * Rename in its header's Chat actions and the rename command are refused, saying why, and Codex is asked for no name.
  * Once a message is sent and answered, Rename Conversation in its tab's menu and Rename in Chat actions each rename it:
  * Codex is asked to keep each name (thread/name/set) without the hourglass, its tab still draws the hourglass before
- * the new title, with the bell after it while its reply is unread, and Agent Tower's session list still leaves it
+ * the new title, nothing after it, and its icon has the bell while its reply is unread, and Agent Tower's session list still leaves it
  * out. Once its tab is closed, Delete Now deletes it in Codex (thread/delete) and Agent Tower no longer has it
  * registered as temporary. The channel setting and the New bar's agent go back as they were.
  */
@@ -32,14 +32,13 @@ const FROM_TAB = 'Named from the tab';
 const FROM_PAGE = 'Named from the header';
 const REFUSAL = 'A temporary Codex conversation cannot be renamed';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* The bell a dark theme draws after the title of a conversation with an unread reply. */
-const ENVELOPE = require(path.join(ROOT, 'src', 'envelope.js')).COLOUR;
-
-/* Whether `r` (a tab's label and its snapshot's `unseen`, the conversation's own record of an unread reply) is `title`,
-   followed by the bell while that reply is unread. A reply that comes while the window has no focus is unread, and
-   the tab keeps the bell until the conversation is looked at again. */
+/* Whether `r` (a tab's label, the name of its icon's file and its snapshot's `unseen`, the conversation's own record of
+   an unread reply) is `title` with nothing after it, its icon the one with the bell (chat/src/host/logo.js, a file
+   named tab-<state>-unread-…) while that reply is unread and a plain one otherwise. A reply that comes while the window
+   has no focus is unread, and the tab keeps the bell until the conversation is looked at again. */
 function titledOk(r, title) {
-  return !!r && typeof r.unseen === 'boolean' && r.label === (r.unseen ? `${title} ${ENVELOPE}` : title);
+  return !!r && typeof r.unseen === 'boolean' && r.label === title && typeof r.icon === 'string' && /tab-[A-Za-z]+-/.test(r.icon)
+    && /tab-[A-Za-z]+-unread-/.test(r.icon) === r.unseen;
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
@@ -55,11 +54,21 @@ async function run(t) {
     return !!a && typeof a.isTemporary === "function" && a.isTemporary("codex", arg) === true;`, id).catch(() => false);
   const labelOf = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     return t ? t.label : null;`, id).catch(() => null);
+  /* The name of the icon file the tab row draws for the tab labelled `label`, or ''. */
+  const iconOf = (label) => page.evaluate((l) => {
+    for (const el of document.querySelectorAll('.tabs-container .tab')) {
+      const n = el.querySelector('.label-name');
+      if (!n || n.textContent !== l) continue;
+      const icon = el.querySelector('.monaco-icon-label-iconpath');
+      return ((/\/([^/"')]+\.svg)/.exec(icon ? icon.style.backgroundImage : '') || [])[1]) || '';
+    }
+    return '';
+  }, label).catch(() => '');
   const titleOf = async (id) => {
     const [label, unseen, focused] = await Promise.all([labelOf(id),
       ext('const s = api.test.snapshot(arg); return s ? s.unseen === true : null;', id).catch(() => null),
       call('return vscode.window.state.focused;').catch(() => null)]);
-    return { label, unseen, focused };
+    return { label, unseen, focused, icon: label ? await iconOf(label) : '' };
   };
   const titled = (id, title) => until(async () => { const r = await titleOf(id); return titledOk(r, title) ? r : null; }, 15000);
   const toast = (text) => page.locator('.notifications-toasts .notification-toast', { hasText: text }).first();

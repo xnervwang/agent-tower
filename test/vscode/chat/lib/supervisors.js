@@ -9,8 +9,9 @@
  * in Agent Tower's folder of this window makes OpenCode lead Docs pass's lead, in the form the Supervisor panel writes
  * it. Agent Tower lists the source's conversations with `supervises`, and OpenCode lead also with `steward`. OpenCode
  * lead's tab and its session list row have the supervisor's gold crown icon until the table no longer names it, and
- * no title has a mark for it. With a reply not read yet, the bell comes after the title on both; a later turn whose
- * whole reply is [[quiet]] brings no bell.
+ * no title has a mark for it. With a reply not read yet, the tab's icon is the supervisor's with the bell on its
+ * bottom right corner and the row has its bell, and still nothing follows the title; a later turn whose whole reply is
+ * [[quiet]] brings no bell.
  *
  * OpenCode lead calls supervise_list and supervise_relay; for each, the fake backend runs the plugin's own
  * supervise-tool.py, which lists its conversations and writes the request through the shared Python. Agent Tower in
@@ -26,6 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const sessionList = require('./session-list');
+const { isUnread, tabIconFile } = require('./tab-icons');
 
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -334,22 +336,24 @@ async function run(t) {
       const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
       return r ? [...r.querySelectorAll('.sl-steward, .sl-unread')].map((m) => m.className) : null;
     }, X).catch(async () => { await sl.show().catch(() => null); return null; });
+    /* The tab's label and the name of its icon's file. */
+    const tabLook = async (id) => { const tab = await tabLabel(id); return { tab, icon: tab ? await tabIconFile(page, tab) : '' }; };
     const both = await until(async () => {
-      const tab = await tabLabel(X), row = await rowMarks();
-      return tab === `OpenCode lead ${ENVELOPE}` && row && row.length === 1 ? { tab, row } : null;
-    }, 30000) || { tab: await tabLabel(X), row: await rowMarks() };
-    check(both.tab === `OpenCode lead ${ENVELOPE}` && !!both.row && both.row.join() === 'sl-unread',
-      "with a reply not read yet, OpenCode lead's tab title and its session list row both show the bell, and nothing else after the title", both);
+      const look = await tabLook(X), row = await rowMarks();
+      return look.tab === 'OpenCode lead' && /tab-steward[A-Za-z]+-unread-/.test(look.icon) && row && row.length === 1 ? { ...look, row } : null;
+    }, 30000) || { ...await tabLook(X), row: await rowMarks() };
+    check(both.tab === 'OpenCode lead' && /tab-steward[A-Za-z]+-unread-/.test(both.icon) && !!both.row && both.row.join() === 'sl-unread',
+      "with a reply not read yet, OpenCode lead's tab has the supervisor's icon with the bell and nothing after its title, and its session list row the bell", both);
     await page.mouse.move(2, 450);
     await shot('sv3-supervisor-icon-and-envelope', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, and shows its title, then a bell. In the side bar\'s session list, the "OpenCode lead" row has the same crown icon at its start and a bell for its unread reply. No tab or row has a crown. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, with a small white bell edged in black on its bottom right corner, and shows its title with nothing after it. In the side bar\'s session list, the "OpenCode lead" row has the crown icon at its start, with no bell on it, and a bell for its unread reply near its end. No tab or row has a crown after its title. No error notice.' });
 
     // V7c. Once it has been seen, a turn of OpenCode lead's whose whole reply is [[quiet]] leaves its tab and its session
     // list row without the bell: there is nothing in it to read.
     await frameOf(X);
-    const read = await until(async () => { const tab = await tabLabel(X), row = await rowMarks(); return !tab.includes(ENVELOPE) && row && row.join() === '' ? { tab, row } : null; }, 30000)
-      || { tab: await tabLabel(X), row: await rowMarks() };
-    check(!read.tab.includes(ENVELOPE) && !!read.row && read.row.join() === '', 'once OpenCode lead has been in front a moment, its tab and row have no bell', read);
+    const read = await until(async () => { const look = await tabLook(X), row = await rowMarks(); return look.tab && !look.tab.includes(ENVELOPE) && /tab-steward/.test(look.icon) && !isUnread(look.icon) && row && row.join() === '' ? { ...look, row } : null; }, 30000)
+      || { ...await tabLook(X), row: await rowMarks() };
+    check(!!read.tab && !read.tab.includes(ENVELOPE) && /tab-steward/.test(read.icon) && !isUnread(read.icon) && !!read.row && read.row.join() === '', 'once OpenCode lead has been in front a moment, its tab and row have no bell', read);
     await frameOf(Y);
     const quietFrom = await listed(X);
     await call(`${CORE} return ap.deliver({ sourceId: "opencode", sessionId: arg.id, text: arg.text });`,
@@ -357,12 +361,12 @@ async function run(t) {
     const ended = await until(async () => { const r = await listed(X); return r && r.activity === 'stopped' && r.lastActiveAt > quietFrom.lastActiveAt ? r : null; }, 30000);
     /* Longer than the list takes to read its rows again and to count a reply unread. */
     await sleep(8000);
-    const hushed = { ended: !!ended, tab: await tabLabel(X), row: await rowMarks() };
-    check(hushed.ended && !hushed.tab.includes(ENVELOPE) && !!hushed.row && hushed.row.join() === '',
+    const hushed = { ended: !!ended, ...await tabLook(X), row: await rowMarks() };
+    check(hushed.ended && !!hushed.tab && !hushed.tab.includes(ENVELOPE) && !isUnread(hushed.icon) && !!hushed.row && hushed.row.join() === '',
       "after a turn of OpenCode lead's whose whole reply is [[quiet]], its tab and session list row still have no bell", hushed);
     await page.mouse.move(2, 450);
     await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, and its title, and no bell. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no bell. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, with no bell on it, and its title, with nothing after it. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no bell. No error notice.' });
 
     // V7d. A rename a supervisor passes on is not one the user asked for: Docs pass calls set_title with asked true on
     // OpenCode lead's message, the user having typed in it a few minutes before, and is refused, its title kept. The

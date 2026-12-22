@@ -4,9 +4,11 @@
 
 'use strict';
 /*
- * Through extension.js: after a reload, a chat tab VS Code restored behind another tab keeps the envelope of a reply
- * nobody here has seen (src/host/unseen-record.js) after its title until it is clicked, as the Claude Code panel's
- * restored tab does; one whose resource still carries an envelope from before, with its reply seen since, loses it.
+ * Through extension.js: after a reload, a chat tab VS Code restored behind another tab is put under its title with no
+ * mark after it, whether or not a reply nobody here has seen waits in it (src/host/unseen-record.js): that reply is
+ * marked on the icon VS Code saved with the tab (src/host/logo.js), so a tab whose resource carries its title already
+ * is left where it is, with that icon. One whose resource still carries the bell an earlier build put after its title
+ * loses it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -23,7 +25,6 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-const marks = require('../../../src/title-marks');
 const envelope = require('../../../src/envelope');
 const ap = require('../../src/host/agenttower-source');
 
@@ -67,7 +68,7 @@ function editorModel(group) {
 }
 const names = () => control.groups[0].tabs.map((t) => (t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split('/').slice(1).join('/') : t.label));
 
-test('a restored tab of a conversation with an unseen reply carries the envelope after its title; one seen since loses it', async () => {
+test('a restored tab is put under its title with no mark, unread or not; one whose resource carries an earlier build\'s bell loses it', async () => {
   fs.mkdirSync(STORE, { recursive: true });
   fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs: [
     { sessionId: OC, title: 'Docs for the parser', viewColumn: 1, engine: 'opencode' },
@@ -82,22 +83,22 @@ test('a restored tab of a conversation with an unseen reply carries the envelope
   const opened = editorModel(control.groups[0]);
   const api = extension.activate(context);
   assert.strictEqual(await api.test.startTabs(), true);
-  assert.deepStrictEqual(names(), [`${OC}/Docs for the parser ${env}`, 'notes.txt', `${CL}/Port the lexer to Rust a\u2026 ${env}`, `${CX}/Fix the build`],
-    'an unseen one takes the envelope after its title, shortened as a tab\'s title is, so the envelope is never cut; one seen since loses it');
-  assert.deepStrictEqual(opened.map((o) => o.opts.index), [0, 2, 3], 'each in its own place');
+  assert.deepStrictEqual(names(), [`${OC}/Docs for the parser`, 'notes.txt', `${CL}/Port the lexer to Rust a\u2026`, `${CX}/Fix the build`],
+    'each under its title, shortened as a tab\'s title is, with no bell after it, unread or not; the earlier build\'s bell is gone');
+  assert.deepStrictEqual(opened.map((o) => o.opts.index), [2, 3], 'each renamed one in its own place; the one whose resource carries its title is not opened again, and keeps the icon it was saved with');
   assert.strictEqual(control.groups[0].activeTab.label, 'notes.txt', 'the tab in front stays in front');
   assert.deepStrictEqual(api.test.chatPages(), [], 'no page is made');
   assert.deepStrictEqual([ap.nameOfUri(chatUri(OC, `Docs for the parser ${env}`)), ap.rawNameOfUri(chatUri(OC, `Docs for the parser ${env}`))],
-    ['Docs for the parser', `Docs for the parser ${env}`], 'the title a resource carries is without its envelope');
-  assert.strictEqual(marks.withEnvelope('Docs for the parser', true, env), `Docs for the parser ${env}`);
+    ['Docs for the parser', `Docs for the parser ${env}`], 'the title a resource carries is without the bell an earlier build put in it');
   close();
 });
 
 /* A tab VS Code did not bring back (src/host/tab-record.js) opens again as VS Code restores a tab behind another: with
-   no page, named with the envelope of a reply nobody here has looked at, in its place in its group. Only the tab that
-   was in front of its group opens in front, first, so that a tab opened behind it does not take an empty group's front
-   and get a page. */
-test('a dropped tab behind another opens again with no page and keeps its envelope; the one in front opens in front', async () => {
+   no page, under its title with no mark, in its place in its group; a reply nobody here has looked at stays unread
+   (src/host/unseen-record.js), which its session list row shows until its page is made. Only the tab that was in front
+   of its group opens in front, first, so that a tab opened behind it does not take an empty group's front and get a
+   page. */
+test('a dropped tab behind another opens again with no page and no mark after its title; the one in front opens in front', async () => {
   const BH = 'ses_droppedenvelope000001';
   const FR = 'ses_droppedenvelope000002';
   fs.mkdirSync(STORE, { recursive: true });
@@ -127,8 +128,9 @@ test('a dropped tab behind another opens again with no page and keeps its envelo
   assert.deepStrictEqual([...new Set(inFront.map((o) => o.id))], [FR], 'only the tab that was in front of its group opens in front');
   assert.deepStrictEqual(behind.map((o) => [o.uri.includes(BH) ? BH : o.uri, o.opts.inactive, o.opts.preserveFocus]), [[BH, true, true]],
     'the one behind it opens behind, without the focus, so that no page is made for it');
-  assert.deepStrictEqual(names(), ['notes.txt', `${BH}/Look over the parser ${env}`, `${FR}/Docs`],
-    'it carries the envelope of its unseen reply after its title, in its place before the tab in front');
+  assert.deepStrictEqual(names(), ['notes.txt', `${BH}/Look over the parser`, `${FR}/Docs`],
+    'it is under its title with no bell after it, though its reply is unseen, in its place before the tab in front');
+  assert.ok(!names().join().includes(env));
   assert.strictEqual(group.activeTab.label, 'Docs', 'the tab that was in front is in front again');
   close();
 });

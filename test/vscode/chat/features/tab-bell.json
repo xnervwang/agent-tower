@@ -1,16 +1,14 @@
 {
   "id": "tab-bell",
-  "what": "The bell after a chat tab's title while its reply is not read, drawn as text by the tab row, in a dark and a light theme, beside the bell the session list draws for the same conversation",
+  "what": "The bell of a reply not read yet on a chat tab: the session list's bell, white edged in black, on the bottom right corner of the tab's icon, nothing after its title, in a dark and a light theme, beside the bell the session list draws for the same conversation",
   "steps": [
     "tab-bell"
   ],
   "looks": [
     "tab-bell-01-dark",
     "tab-bell-02-light",
-    "tab-bell-03-dark-zoomed",
-    "tab-bell-04-light-zoomed",
-    "tab-bell-05-list-dark",
-    "tab-bell-06-list-light"
+    "tab-bell-03-list-dark",
+    "tab-bell-04-list-light"
   ],
   "settings": [],
   "commands": [],

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: Mark as Unread from a chat tab's menu and from the page's
- * puts the envelope after the tab's title and has Agent Tower's session list mark the row, until the user looks at the
- * conversation again. The rename box starts without the envelope.
+ * gives the tab its icon with the bell (src/host/logo.js) and has Agent Tower's session list mark the row, until the user
+ * looks at the conversation again; its title takes no mark. The rename box starts without the bell.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -68,19 +68,23 @@ test('Mark as Unread from a chat tab and from its page', async () => {
   const a = await start();
   const b = await start();
   const run = (...args) => control.state.handlers['agentTower.chat.markUnread'](...args);
-  const unread = (p) => p.title.endsWith(COLOUR);
+  /* Whether the tab's icon is the one with the bell; its title never carries one. */
+  const unread = (p) => {
+    assert.ok(!p.title.includes(COLOUR), `no bell after the title: ${JSON.stringify(p.title)}`);
+    return !!p.iconPath && [p.iconPath.light, p.iconPath.dark].every((u) => /-unread-(?:light|dark)-[0-9a-f]{10}\.svg$/.test(String((u && u.path) || '')));
+  };
 
   control.setTabs([a.tab, b.tab], 0);
   assert.strictEqual(unread(a.panel), false);
   assert.strictEqual(await run(a.tab.input.uri), true, "from the tab's menu");
-  assert.strictEqual(unread(a.panel), true, 'the envelope after the title of the tab in front');
+  assert.strictEqual(unread(a.panel), true, 'the bell on the icon of the tab in front');
   assert.strictEqual(unread(b.panel), false, 'and on no other tab');
   assert.deepStrictEqual(core.marked, [[source.id, [a.id]]], "Agent Tower's session list is asked to mark its row");
 
   control.state.inputAnswer = () => undefined;
   assert.strictEqual(await control.state.handlers['agentTower.chat.renameConversation'](a.id), false);
   const box = control.state.inputs[control.state.inputs.length - 1].value;
-  assert.ok(!box.includes(COLOUR) && box.trim() === box, `the rename box starts without the envelope: ${JSON.stringify(box)}`);
+  assert.ok(!box.includes(COLOUR) && box.trim() === box, `the rename box starts without the bell: ${JSON.stringify(box)}`);
 
   control.setTabs([a.tab, b.tab], 0);
   assert.strictEqual(unread(a.panel), true, 'it stays unread while its tab stays in front');

@@ -13,7 +13,8 @@
  * they stand, and withMarks() and withTemporary() put back one of each that applies. No dependency on Claude Code or
  * VS Code. The mark to draw is passed in (src/envelope.js). The envelopes that earlier builds drew for a reply not
  * read, the one with an arrow and the plain one in both its forms, are taken off as well, since titles saved then
- * still carry them.
+ * still carry them. Agent Tower's chat tabs put no bell after their title: they draw it on their icon
+ * (chat/src/host/logo.js), and the bell an earlier build put after a tab's title is taken off as the other marks are.
  */
 
 /* The crown earlier builds put after a supervisor's title, which titles they wrote may still carry. */
