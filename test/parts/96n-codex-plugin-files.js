@@ -29,6 +29,7 @@ const OWN = Object.freeze([
   'chat/codex-plugin/agent-work-plan/hooks/refresh-work-plan.py',
   'chat/codex-plugin/agent-work-plan/hooks/run-event.js',
   'chat/codex-plugin/agent-work-plan/hooks/run-event.py',
+  'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.js',
   'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.py',
 ]);
 const SKILLS = Object.freeze(['maintain', 'messages', 'resources', 'retitle', 'skill-search', 'supervisor']);
