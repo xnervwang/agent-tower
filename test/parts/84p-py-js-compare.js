@@ -38,10 +38,22 @@ module.exports = async ({ eq, root, note }) => {
   const dir = path.join(root, 'test', 'py-js', 'cases');
   const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
   /* The cases in four batches run side by side, each a process of its own that this one waits for without blocking, so
-     that the run's guard against a part that stops answering does not end it while the cases take minutes. */
+     that the run's guard against a part that stops answering does not end it while the cases take minutes. Each batch
+     goes to compare.js in runs, one after another, whose command lines stay within COMMAND_CHARS: Windows starts no
+     process whose command line is longer than 32,767 characters (spawn ENAMETOOLONG), and a quarter of the cases named
+     by their full paths is longer than that. */
   const BATCHES = 4;
-  const run = (batch) => new Promise((resolve) => {
-    const child = cp.spawn(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...batch], { env: { ...process.env, PYTHON: python } });
+  const COMMAND_CHARS = 24000;
+  const WINDOWS_COMMAND_CHARS = 32767;
+  const compare = path.join(root, 'test', 'py-js', 'compare.js');
+  /* A command line as Windows is given it: each word quoted, one space between them. */
+  const commandChars = (words) => words.reduce((n, w) => n + w.length + 3, -1);
+  let longest = 0;
+  const once = (files) => new Promise((resolve) => {
+    const words = [process.execPath, compare, ...files];
+    longest = Math.max(longest, commandChars(words));
+    let child;
+    try { child = cp.spawn(words[0], words.slice(1), { env: { ...process.env, PYTHON: python } }); } catch (e) { resolve({ status: -1, stdout: '', stderr: e.message }); return; }
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
@@ -49,8 +61,26 @@ module.exports = async ({ eq, root, note }) => {
     child.on('error', (e) => resolve({ status: -1, stdout, stderr: `${stderr}${e.message}` }));
     child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
+  /* `files` cut into runs, each as many as fit in one command line of at most COMMAND_CHARS. */
+  const runsOf = (files) => {
+    const out = [];
+    let at = commandChars([process.execPath, compare]);
+    for (const f of files) {
+      const n = f.length + 3;
+      if (!out.length || (out[out.length - 1].length && at + n > COMMAND_CHARS)) { out.push([]); at = commandChars([process.execPath, compare]); }
+      out[out.length - 1].push(f);
+      at += n;
+    }
+    return out;
+  };
+  const run = async (batch) => {
+    const done = [];
+    for (const files of runsOf(batch)) done.push(await once(files));
+    return { status: done.some((x) => x.status !== 0) ? 1 : 0, stdout: done.map((x) => x.stdout).join(''), stderr: done.map((x) => x.stderr).join('') };
+  };
   const batches = Array.from({ length: BATCHES }, (_, i) => cases.filter((_, j) => j % BATCHES === i)).filter((b) => b.length);
   const results = await Promise.all(batches.map(run));
+  eq(longest <= WINDOWS_COMMAND_CHARS, true, `every command line given to compare.js is within Windows's ${WINDOWS_COMMAND_CHARS} characters (the longest has ${longest})`);
   const status = results.some((x) => x.status !== 0) ? 1 : 0;
   const stdout = results.map((x) => x.stdout).join('');
   const stderr = results.map((x) => x.stderr).join('');
