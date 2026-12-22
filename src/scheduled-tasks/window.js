@@ -62,8 +62,15 @@
  * (`<engine>:<session id>`) shows; page.act(id, action, revision) does one of a task's buttons, those of the view
  * (run, pause, resume, edit, remove) as the view does them and Approve or Reject (approve, reject) for the revision the
  * card showed, resolving to whether it was done; page.schedule(key) opens the form for a new task with that
- * conversation chosen; page.onDidChange(fn) fires each time the view is drawn again, which follows every reading of the
- * list, and when the setting changes.
+ * conversation chosen; page.targets() is alarms.keys() below, for the chat tabs' titles; page.onDidChange(fn) fires
+ * each time the view is drawn again, which follows every reading of the list, and when the setting changes.
+ *
+ * The conversations a task will send to, which have the alarm clock before their titles and which the session list's
+ * filter Scheduled keeps (alarms.js targetsOf decides, from the latest list and the two settings): alarms.keys() names
+ * them as `<engine>:<session id>`, alarms.has(sourceId, sessionId) says it of a session list row, and
+ * alarms.onDidChange(fn) fires once they changed. They are worked out each time the view is drawn, so they follow a
+ * task made, paused, resumed, deleted or run now here or anywhere else (the host's schedules.changed), and the settings
+ * turned off or on, at once.
  *
  * deps: vscode, context (its globalState keeps what the summary told), say(line), trusted(), folders() (this window's
  * folders), rows() (the session list's rows), others() (the core's allConversations()), onRowsChange(fn) (the session
@@ -88,6 +95,7 @@ const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
+const { targetsOf } = require('./alarms');
 
 const SETTING = 'agentTower.chat.scheduledTasks';
 /* Whether a task may start a new conversation each time; used only while SETTING is on. */
@@ -278,11 +286,31 @@ function create(deps) {
   }
   const rowsSub = typeof deps.onRowsChange === 'function' ? (() => { try { return deps.onRowsChange(() => renamed()); } catch (_) { return null; } })() : null;
 
+  /* ── The alarm clocks ── */
+  let alarmKeys = Object.freeze([]);
+  const alarmHeard = new Set();
+  function noteAlarms() {
+    const next = closed ? [] : targetsOf(on() ? list : null, { on: on(), background: background(), now: now() });
+    if (next.join('\n') === alarmKeys.join('\n')) return;
+    alarmKeys = Object.freeze(next);
+    for (const fn of [...alarmHeard]) { try { fn(); } catch (e) { say(`scheduled tasks: the alarm clocks: ${(e && e.message) || e}`); } }
+  }
+  const alarms = Object.freeze({
+    keys: () => alarmKeys,
+    has: (sourceId, sessionId) => { const e = engineOf(sourceId); return !!e && typeof sessionId === 'string' && alarmKeys.includes(`${e}:${sessionId}`); },
+    onDidChange(fn) {
+      if (typeof fn !== 'function') return { dispose() {} };
+      alarmHeard.add(fn);
+      return { dispose: () => { alarmHeard.delete(fn); } };
+    },
+  });
+
   const paint = () => {
     namesDrawn = namesNow();
     const m = model();
     view.badge(m.unseen, `${m.unseen} scheduled task result${m.unseen === 1 ? '' : 's'} not seen yet`);
     view.paint();
+    noteAlarms();
     tellPages();
     return m;
   };
@@ -571,7 +599,7 @@ function create(deps) {
     });
   }
   const page = Object.freeze({
-    of: pageOf, act: pageAct, schedule: scheduleFor,
+    of: pageOf, act: pageAct, schedule: scheduleFor, targets: () => alarms.keys(),
     onDidChange(fn) {
       if (typeof fn !== 'function') return { dispose() {} };
       pageHeard.add(fn);
@@ -595,10 +623,12 @@ function create(deps) {
   if (on()) { ask(); ask().running().then(() => refresh()); }
 
   return {
-    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page,
+    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page, alarms,
     dispose() {
       closed = true;
       pageHeard.clear();
+      alarmHeard.clear();
+      alarmKeys = Object.freeze([]);
       clearInterval(timer); timer = 0;
       try { changes.dispose(); } catch (_) { /* gone */ }
       if (rowsSub) { try { rowsSub.dispose(); } catch (_) { /* gone */ } }

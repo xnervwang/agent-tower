@@ -69,6 +69,8 @@ For all four agents, a dot on the top right corner of the square shows the conve
 
 A [supervisor](supervisor.md)'s tab shows a gold crown in place of the letter. The square's fill or outline and the status dots work as they do on other chat tabs. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
 
+An alarm clock (⏰) appears before a conversation's title in the **Conversations** sidebar and at the start of its chat tab title while at least one scheduled task will send its prompt there. On a [temporary conversation](temporary-conversations.md)'s tab, the hourglass comes first, as in `⏳ ⏰ Fix the parser`; the bell (🔔) for an unread reply stays after the title. See [Conversations with an alarm clock](scheduled-tasks-manage.md#conversations-with-an-alarm-clock).
+
 ### While a conversation opens
 
 As soon as the chat tab opens, you see the agent logo in the middle of the page. It stays there until your conversation appears. The buttons are under the message box. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.

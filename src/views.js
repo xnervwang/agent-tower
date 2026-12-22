@@ -868,8 +868,12 @@ function create(host, opts = {}) {
   /* Who waits on whom across conversations (src/dep-graph-host.js), made once the session list is there; the list asks it
      for each row's small counts. */
   let depGraph = null;
+  /* The scheduled tasks' alarm clocks (src/scheduled-tasks/window.js alarms), made with the scheduled tasks below; a
+     row of a conversation a task will send to carries the clock, which the row draws and the filter Scheduled keeps. */
+  let alarms = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
+    alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
@@ -2036,12 +2040,15 @@ function create(host, opts = {}) {
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   /* The scheduled tasks (src/scheduled-tasks/window.js): their view, their form and commands, while
-     agentTower.chat.scheduledTasks is on; `scheduledTasks: false`, for tests, leaves them out of this window. */
+     agentTower.chat.scheduledTasks is on; `scheduledTasks: false`, for tests, leaves them out of this window, and an
+     object of window.js's test seams (link, machine, now, pollMs, autostart) is passed on to it. The session list is
+     drawn again each time the alarm clocks change. */
   let scheduledHere = null;
   if (opts.scheduledTasks !== false) {
     try {
       const scheduled = require('./scheduled-tasks/window');
-      scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
+      const seams = opts.scheduledTasks && typeof opts.scheduledTasks === 'object' ? opts.scheduledTasks : {};
+      scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders, ...seams,
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
         onRowsChange: (fn) => sessionList.list.onDidChange(fn),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
@@ -2050,6 +2057,10 @@ function create(host, opts = {}) {
         missingAgents: () => sessionList.list.missingAgents(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
+      if (scheduledHere && scheduledHere.alarms) {
+        alarms = scheduledHere.alarms;
+        keep(alarms.onDidChange(() => sessionList.list.schedule(0)));
+      }
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
   }
   commands.newScheduledTask = () => (scheduledHere ? scheduledHere.newTask() : undefined);
