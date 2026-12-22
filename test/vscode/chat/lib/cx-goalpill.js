@@ -10,8 +10,8 @@
  * pill: on pages 440 to 566 pixels wide every part is on one line where it fits once IDE context and the approval mode
  * show their icons alone, as the row gives up those words before it takes a line under it (media/codex-chrome.js
  * rowLayout), and where it does not, at widths the system's font decides, the row keeps +, /, the model's name, IDE
- * context, the approval mode and the send button, and a line under it holds the information, Focus view and sound
- * buttons at its left, the context ring after them and then the pill, no gap in the line's middle; 786 pixels wide
+ * context, the approval mode and the send button, and a line under it holds the information, Focus view, agent map and
+ * sound buttons at its left, the context ring after them and then the pill, no gap in the line's middle; 786 pixels wide
  * every part is on one line
  * with every word; on one line the pill is at the end of its left part, right before the information button, so that no
  * part moves aside as the pill comes and goes; in the narrow box (262 to 393) the model's name has a line of its own
@@ -160,7 +160,7 @@ function placed(m) {
   if (m.layout === 'line') {
     const [row, under] = m.lines;
     return m.lines.length === 2 && ['attach', 'slashBtn', 'model', 'send'].every((x) => row.includes(x))
-      && under.slice(-2).join(' ') === 'ring background' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
+      && under.slice(-2).join(' ') === 'ring background' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'mapBtn', 'sound'].includes(x)) && atEnd;
   }
   /* In the narrow box the model's name is on a line over the buttons, and + and / are on the send button's line. Where
      the model's line has room, the pill is last on it and the row has two lines; otherwise the pill is alone on a line
@@ -293,7 +293,7 @@ async function run(t) {
           || await chat.evaluate(measure, w);
         const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of the model\'s line'
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line over the model\'s, at the right end, the buttons\' line last',
-          line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left, then the context ring and the pill',
+          line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view, agent map and sound buttons at its left, then the context ring and the pill',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
         const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'IDE context and the approval mode each show their words whole or only their icon, as the row gives up their words to stay on one line'
           : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w < 393 ? 'its words whole where the footer\'s one line has room for them, else its icon alone' : 'its words whole'}, as the official footer`;
@@ -314,7 +314,7 @@ async function run(t) {
     await chat.evaluate(widen, 440);
     await page.mouse.move(2, 450);
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
-      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left, then right after them the round context ring with the share in use after it, such as "0%", and the "goal blocked" pill, its dot grey, no wide gap between them. No word is cut short and nothing runs past the box.' });
+      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view, agent map and sound buttons at its left, then right after them the round context ring with the share in use after it, such as "0%", and the "goal blocked" pill, its dot grey, no wide gap between them. No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
     /* Work locally depends on the window's width, which its rule reads: the conversation's editor group is made as wide
        as each page, with an empty group beside it. */
