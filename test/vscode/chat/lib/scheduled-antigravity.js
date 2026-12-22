@@ -11,9 +11,11 @@
  * prompt whose first word names no kind of turn, as a scheduled task's does with its first line, is answered with the
  * mode the conversation runs in (FAKE_AGY_TURN=mode).
  *
- * - An Antigravity conversation with a turn of its own is listed in the session list, and New Scheduled Task's list of
- *   conversations offers it by its title, under this window's folder (an option names its agent only where the row it
- *   comes from carries one, which the session list's do not). Chosen, Run while VS Code is closed is off and greyed,
+ * - An Antigravity conversation with a turn of its own is listed in the session list under the title agy gives it once
+ *   that turn ends (the step waits for it: the list shows another before, and the form follows the list's renames), and
+ *   New Scheduled Task's list of conversations offers it by that title, under this window's folder (an option names
+ *   its agent only where the row it comes from carries one, which the session list's do not). Chosen, Run while VS
+ *   Code is closed is off and greyed,
  *   with why under it: the conversation host cannot continue an Antigravity conversation with no window
  *   (src/engines/registry.js resumesWithoutWindow). Create makes the task, kept as running only while VS Code is
  *   open, with the permission mode the conversation was in as it was made (src/schedules/permission.js, Antigravity's
@@ -44,6 +46,10 @@ const TASK = 'Agy check';
 const NEW_TASK = 'Agy fresh look';
 const PROMPT = 'Look at the build.';
 const FIRST = 'text Ready for a scheduled task.';
+/* The title the stand-in gives the conversation once its first turn ends: the first 60 characters of that prompt
+   (test/fake-agy.js turn()). The session list shows another until the title reaches it, and the form renames its
+   options to the list's titles as they change, so the step reads the title only once the list shows this one. */
+const AGY_TITLE = FIRST.slice(0, 60);
 const CLOSED = 'Antigravity cannot continue a conversation while no VS Code window is open, so this task runs only while VS Code is open.';
 const CLOSED_NEW = 'Antigravity cannot start a conversation while no VS Code window is open, so this task runs only while VS Code is open.';
 /* What looks rough in the conversation's page, around the folded line (problems()). */
@@ -94,9 +100,9 @@ async function run(t) {
     const answered = await until(() => a.answered(FIRST), 30000);
     if (!check(!!answered, `${NAME}: the conversation has a turn of its own, which agy answers`, agy.prompts(log))) return;
     const h = sessionList.create({ page: w.page, call: w.call, until, sleep });
-    const rows = (await h.show()) ? await h.wait((rs) => rs.some((r) => r.id === c.id && r.source === 'antigravity' && r.title), 30000) : null;
+    const rows = (await h.show()) ? await h.wait((rs) => rs.some((r) => r.id === c.id && r.source === 'antigravity' && r.title.trim() === AGY_TITLE), 30000) : null;
     const row = rows ? rows.find((r) => r.id === c.id) : null;
-    if (!check(!!row, `${NAME}: the session list lists the conversation, with its title`, rows || (h.sl ? await h.rows().catch(() => null) : null))) return;
+    if (!check(!!row, `${NAME}: the session list lists the conversation, with the title agy gave it`, rows || (h.sl ? await h.rows().catch(() => null) : null))) return;
     const title = row.title.trim();
     await front(c.id);
 
@@ -106,7 +112,7 @@ async function run(t) {
     const was = await k.readForm(f);
     const offered = was ? was.groups.find((g) => g.options.includes(title)) : null;
     check(!!offered && offered.label === `${path.basename(folder)} (this window)`,
-      `${NAME}: the form's list of conversations offers the Antigravity conversation by its title, under this window's folder`, was && was.groups);
+      `${NAME}: the form's list of conversations offers the Antigravity conversation by its title, under this window's folder`, { title, groups: was && was.groups });
     await k.fill(f, { name: TASK, target: c.id, prompt: PROMPT, preset: 'daily', time: '06:00', tz: 'UTC' });
     const box = await f.evaluate(closedBox).catch(() => null);
     check(!!box && !box.checked && box.disabled && box.why === CLOSED,
