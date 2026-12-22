@@ -31,9 +31,11 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-logo { position: relative; flex: none; width: 16px; height: 16px; }
 /* A dot's ring, which parts it from its logo, and a hollow dot's inside take the colour of what lies under the dot:
    the row's own background over its section's, over the list's. Otherwise a row under the pointer, in front,
-   selected or in a lit group would show a ring of the list's own colour. */
+   selected or in a lit group would show a ring of the list's own colour.
+   The dot sits on the logo's top right corner. With its ring it reaches 5.5px above the logo and past its right edge,
+   which leaves it inside a 28px row and short of the title 6px after the logo. */
 .sl-dot {
-  position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box;
+  position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box;
   --sl-ring: 0 0 0 1.5px var(--sl-row-bg, transparent), 0 0 0 1.5px var(--sl-drop-bg, transparent), 0 0 0 1.5px var(--vscode-sideBar-background);
   --sl-under: linear-gradient(var(--sl-row-bg, transparent), var(--sl-row-bg, transparent)),
     linear-gradient(var(--sl-drop-bg, transparent), var(--sl-drop-bg, transparent)), var(--vscode-sideBar-background);

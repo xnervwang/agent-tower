@@ -36,6 +36,34 @@ module.exports = {
     const run = slFind(rows, SLT.run), other = slFind(rows, SLT.other), term = slFind(rows, SLT.ocTerm);
     check(run.stripe === 'here' && !run.dim && other.stripe === 'elsewhere' && other.dim && term.stripe === 'elsewhere' && term.dim && dot(SLT.ocTerm) === 'green',
       'the conversation in this window\'s tab has the solid stripe; one in another VS Code window and one in a terminal have the outlined stripe and are dimmed but keep their dot', [run, other, term]);
+    /* Each dot drawn, red, green or a green ring, is 10px across. With the 1.5px ring that parts it from the logo it
+       stays inside its row, is cut by no box that clips what overflows it, and meets nothing on the row but its logo.
+       Rows scrolled out of the list's view are passed over. */
+    const dotFit = await sl.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const out = [];
+      for (const r of document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')) {
+        const d = r.querySelector('.sl-dot:not(.d-none)');
+        if (!d || !d.offsetParent) continue;
+        const b = box(d), rb = box(r);
+        const g = { left: b.left - 1.5, top: b.top - 1.5, right: b.right + 1.5, bottom: b.bottom + 1.5 };
+        const holds = (o, x) => x.left >= o.left - 0.01 && x.top >= o.top - 0.01 && x.right <= o.right + 0.01 && x.bottom <= o.bottom + 0.01;
+        const clipping = [];
+        for (let e = d.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+          const s = getComputedStyle(e);
+          if (s.overflowX !== 'visible' || s.overflowY !== 'visible') clipping.push(e);
+        }
+        if (clipping.some((e) => !holds(box(e), rb))) continue;
+        const meets = (o) => o.width > 0 && o.height > 0 && g.left < o.right && g.right > o.left && g.top < o.bottom && g.bottom > o.top;
+        out.push({ title: (r.querySelector('.sl-title') || {}).textContent, kind: d.className.replace('sl-dot d-', ''), size: [b.width, b.height],
+          inRow: holds(rb, g), cut: clipping.filter((e) => !holds(box(e), g)).map((e) => e.className || e.tagName),
+          meets: [...r.querySelectorAll('.sl-stripe, .sl-name, .sl-time, .sl-acts')].filter((e) => meets(box(e))).map((e) => e.className) });
+      }
+      return out;
+    });
+    check(['red', 'green', 'greenRing'].every((k) => dotFit.some((x) => x.kind === k))
+      && dotFit.every((x) => x.size.every((v) => Math.abs(v - 10) < 0.5) && x.inRow && !x.cut.length && !x.meets.length),
+    'each dot, red, green or a green ring, is 10px across, and with its ring stays inside its row, cut by nothing and clear of the stripe, the title and the time', dotFit);
     const unreadMark = (t) => sl.evaluate((x) => [...document.querySelectorAll('.sl-row')].some((r) => r.querySelector('.sl-title').textContent === x && !!r.querySelector('.sl-unread svg')), t);
     check(!slFind(rows, SLT.kid) && await unreadMark(SLT.unread) && !await unreadMark(SLT.quiet),
       'a sub-agent is hidden, and only the unread conversation has the bell', rows.map((r) => [r.title, r.marks]));
