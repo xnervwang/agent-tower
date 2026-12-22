@@ -86,8 +86,8 @@ const CORPUS_STEPS = /^corpus-/;
  * runner and no other: a class of machine that packs a package of its own from the commit says cannot: ['build-id'].
  * test/parts checks that each name is a step and that every step whose code fetches the released package is here.
  */
-const BUILD_ID = ['host-mix', 'host-handover', 'host-handover-codex', 'host-handover-each', 'host-handover-mix', 'host-handover-queued',
-  'version-side-by-side', 'version-side-by-side-builds'];
+const BUILD_ID = ['claude-node-upgrade', 'host-mix', 'host-handover', 'host-handover-codex', 'host-handover-each', 'host-handover-mix',
+  'host-handover-queued', 'version-side-by-side', 'version-side-by-side-builds'];
 /* The kinds of segment, and the tags a segment can have; a class of machine names those it cannot run in `cannot`. */
 const KINDS = ['chat', 'corpus', 'restricted', 'core', 'look'];
 const TAGS = ['build-id'];
