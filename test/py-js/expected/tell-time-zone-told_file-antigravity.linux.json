@@ -16,16 +16,16 @@
    "value": null
   },
   {
-   "value": "{REPO}/chat/antigravity-plugin/agent-work-plan/hooks/a9000000-0000-4000-8000-000000000000.tz"
+   "value": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/a9000000-0000-4000-8000-000000000000.tz"
   },
   {
    "value": "{ROOT}/e/a9000000-0000-4000-8000-000000000000.tz"
   },
   {
-   "value": "{REPO}/chat/antigravity-plugin/agent-work-plan/hooks/a9000000-0000-4000-8000-000000000000.tz"
+   "value": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/a9000000-0000-4000-8000-000000000000.tz"
   },
   {
-   "value": "{REPO}/chat/antigravity-plugin/agent-work-plan/hooks/a9000000-0000-4000-8000-000000000000.tz"
+   "value": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/a9000000-0000-4000-8000-000000000000.tz"
   },
   {
    "raised": "TypeError"

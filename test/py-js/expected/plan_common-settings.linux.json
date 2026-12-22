@@ -294,7 +294,7 @@
    }
   },
   {
-   "value": "{REPO}/chat/claude-plugin/agent-work-plan/hooks"
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower"
   },
   {
    "value": true

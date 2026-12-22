@@ -16,16 +16,16 @@
    "value": null
   },
   {
-   "value": "{REPO}\\chat\\opencode-plugin\\agent-work-plan\\hooks\\ses_df3c20000ffeFakeSession016.tz"
+   "value": "{ROOT}\\home\\.agent-tower-chat\\plans\\ses_df3c20000ffeFakeSession016.tz"
   },
   {
    "value": "{ROOT}/e\\ses_df3c20000ffeFakeSession016.tz"
   },
   {
-   "value": "{REPO}\\chat\\opencode-plugin\\agent-work-plan\\hooks\\ses_df3c20000ffeFakeSession016.tz"
+   "value": "{ROOT}\\home\\.agent-tower-chat\\plans\\ses_df3c20000ffeFakeSession016.tz"
   },
   {
-   "value": "{REPO}\\chat\\opencode-plugin\\agent-work-plan\\hooks\\ses_df3c20000ffeFakeSession016.tz"
+   "value": "{ROOT}\\home\\.agent-tower-chat\\plans\\ses_df3c20000ffeFakeSession016.tz"
   },
   {
    "raised": "TypeError"

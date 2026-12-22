@@ -16,16 +16,16 @@
    "value": null
   },
   {
-   "value": "{REPO}\\chat\\codex-plugin\\agent-work-plan\\hooks\\5e000000-0000-0000-0000-000000000000.tz"
+   "value": "{ROOT}\\home\\.codex\\plugins\\data\\agent-work-plan-agent-tower\\5e000000-0000-0000-0000-000000000000.tz"
   },
   {
    "value": "{ROOT}/e\\5e000000-0000-0000-0000-000000000000.tz"
   },
   {
-   "value": "{REPO}\\chat\\codex-plugin\\agent-work-plan\\hooks\\5e000000-0000-0000-0000-000000000000.tz"
+   "value": "{ROOT}\\home\\.codex\\plugins\\data\\agent-work-plan-agent-tower\\5e000000-0000-0000-0000-000000000000.tz"
   },
   {
-   "value": "{REPO}\\chat\\codex-plugin\\agent-work-plan\\hooks\\5e000000-0000-0000-0000-000000000000.tz"
+   "value": "{ROOT}\\home\\.codex\\plugins\\data\\agent-work-plan-agent-tower\\5e000000-0000-0000-0000-000000000000.tz"
   },
   {
    "raised": "TypeError"

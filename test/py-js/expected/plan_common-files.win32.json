@@ -25,7 +25,7 @@
    "value": "{ROOT}/elsewhere\\5e000000-0000-0000-0000-000000000001.json"
   },
   {
-   "value": "{REPO}\\chat\\claude-plugin\\agent-work-plan\\hooks\\5e000000-0000-0000-0000-000000000001.json"
+   "value": "{ROOT}\\home\\.claude\\plugins\\data\\agent-work-plan-agent-tower\\5e000000-0000-0000-0000-000000000001.json"
   },
   {
    "message": "'list' object has no attribute 'get'",
