@@ -16,8 +16,10 @@
  *   deleted   by an engine that deletes temporary conversations itself (deleteTemporary: Claude Code's, which takes its
  *             plan files and scratch folder with it, and Codex's, whose plan files for it and each sub-agent go next,
  *             as chat/src/host/engine-source.js removeTemporary removes them), else by the engine's deleteSession
- *             (OpenCode's, which deletes its sub-agents' sessions too), its plan files and scratch folder removed next
- *             (chat/src/workplan removePlan, removeScratch), as chat/src/host/temporary.js remover does;
+ *             (OpenCode's, which deletes its sub-agents' sessions too), its plan files and scratch folder and those of
+ *             each sub-agent's session removed next (chat/src/workplan removePlan, removeScratch), as
+ *             chat/src/host/temporary.js remover does; the sub-agents' sessions are the ones the engine names before
+ *             the delete (subagentsOf: their parents from OpenCode's session list), as a window's are its records';
  *   last      the registered items resources.js ticks by default are removed, and the registration goes.
  *
  * Resolves to { outcome: 'done' | 'refused' | 'failed', reason }; never rejects. One the engine has no record of counts as
@@ -65,10 +67,16 @@ async function deleteTemporary({ engine, id, cwd = '', backend, letGo, planOf, r
       }
     }
   } else {
+    let subagents = [];
+    if (typeof e.subagentsOf === 'function') {
+      try { const r = await e.subagentsOf(id); subagents = Array.isArray(r) ? r.map(String).filter((x) => x && x !== id) : []; } catch (err) { say(`the sub-agents of ${engine}:${id}: ${said(err)}`); }
+    }
     try { await e.deleteSession(id); } catch (err) { if (!GONE.test(said(err))) return { outcome: 'failed', reason: said(err) }; }
-    const dir = dirOf(id);
-    try { if (dir) workplan.removePlan(id, dir); } catch (err) { say(`the plan files of ${id}: ${said(err)}`); }
-    try { workplan.removeScratch(id); } catch (err) { say(`the scratch folder of ${id}: ${said(err)}`); }
+    for (const x of [id, ...subagents]) {
+      const dir = dirOf(x);
+      try { if (dir) workplan.removePlan(x, dir); } catch (err) { say(`the plan files of ${x}: ${said(err)}`); }
+      try { workplan.removeScratch(x); } catch (err) { say(`the scratch folder of ${x}: ${said(err)}`); }
+    }
   }
   if (res && planned.length) {
     try {

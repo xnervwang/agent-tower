@@ -11,7 +11,9 @@
  * each engine, with no window: the run starts a conversation, registers it in the session list's record as the
  * schedule's temporary one, names it the task's name and the day, and ends done; the keeper counts it down once its
  * turn has ended, deleteAfterMinutes from then; and once that time has passed the host deletes it with its engine,
- * so that its agent no longer lists it, and its record goes. The run's record says so in schedules.list.
+ * so that its agent no longer lists it, and its record goes. The run's record says so in schedules.list. OpenCode's
+ * turn starts a session for a subagent (FAKE_OPENCODE_SUBAGENT), which OpenCode deletes with it; the plan files and
+ * scratch folders of both go with them, as a window's delete removes them.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,8 +47,10 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
       return { codex: { channels: () => [{ name: 'Stand-in', program: process.execPath, args, env: { FAKE_CODEX_MODE: 'auto' } }], storageDir: base, codexSettings: () => ({ wakeUps: false }) } };
     }
     const exe = path.join(base, 'opencode');
-    /* The stand-in deletes a session it is asked to (FAKE_OPENCODE_DELETE), as OpenCode does. */
-    fs.writeFileSync(exe, `#!/bin/sh\nFAKE_OPENCODE_DELETE=1 exec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
+    /* The stand-in deletes a session it is asked to (FAKE_OPENCODE_DELETE), as OpenCode does, starts one for a subagent
+       in each turn (FAKE_OPENCODE_SUBAGENT) and keeps them where `api session.list` reads them (FAKE_OPENCODE_SESSIONS). */
+    const env = `FAKE_OPENCODE_DELETE=1 FAKE_OPENCODE_SUBAGENT=1 FAKE_OPENCODE_SESSIONS="${path.join(base, 'fake-opencode-sessions.json')}"`;
+    fs.writeFileSync(exe, `#!/bin/sh\n${env} exec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
     const chatHome = path.join(base, 'chat');
     fs.mkdirSync(chatHome, { recursive: true });
     return { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } };
@@ -113,12 +117,28 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
       await api.relist();
       const listed = api.sessions().find((x) => api.hostKeyOf(x.sourceId, x.sessionId) === key);
       if (engine === 'claude') eq(listed && listed.title, title, `${L}: it is named the task's name and the day of the run`);
+      /* The plan files and scratch folders a conversation and its subagent's session keep, for OpenCode. */
+      const workplan = require(path.join(root, 'chat', 'src', 'workplan'));
+      let subagents = [];
+      if (engine === 'opencode') {
+        try { subagents = Object.entries(JSON.parse(fs.readFileSync(path.join(s.base, 'fake-opencode-sessions.json'), 'utf8'))).filter(([, x]) => x && x.parentID === id).map(([x]) => x); } catch (_) { subagents = []; }
+        for (const x of [id, ...subagents]) {
+          writeJson(workplan.planPath(x), { nodes: [] });
+          fs.mkdirSync(workplan.scratchDir(x), { recursive: true });
+          fs.writeFileSync(path.join(workplan.scratchDir(x), 'notes.txt'), 'kept');
+        }
+      }
       skew += 3 * 60e3;
       await p.temps.pass();
       const done = p.temps.runState(made.id, run.runId) || {};
       await api.relist();
       eq([done.state, S.recordIn(dir, S.projectOf([cwd]).key, sourceId, id).found, !!api.sessions().find((x) => x.sessionId === id)], ['deleted', false, false],
         `${L}: once its time has passed the host deletes it, with no window open: its agent no longer lists it and its record is gone${done.state !== 'deleted' ? ` (${JSON.stringify(done)}; ${s.logs.filter((l) => /temporar|deleted|letting go|registered/i.test(l)).slice(-6).join(' | ')})` : ''}`);
+      if (engine === 'opencode') {
+        const left = (x) => [fs.existsSync(workplan.planPath(x)), fs.existsSync(workplan.scratchDir(x))];
+        eq([subagents.length, left(id), subagents.map(left)], [1, [false, false], [[false, false]]],
+          `${L}: the plan files and scratch folders of it and of its subagent's session are deleted with it`);
+      }
       const l = p.scheduler.list({}).tasks.find((x) => x.task.id === made.id);
       eq([l && l.lastRuns[0] && l.lastRuns[0].outcome, l && l.lastRuns[0] && l.lastRuns[0].summary], ['done', run.summary], `${L}: the run keeps its outcome and its summary`);
     } catch (e) { bad(`${L}: ${(e && e.stack) || e}`); }

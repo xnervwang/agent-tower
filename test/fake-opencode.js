@@ -15,17 +15,23 @@
  * session/cancel ends the turn that runs as cancelled. Each line it reads is appended to FAKE_OPENCODE_LOG, when set.
  * With FAKE_OPENCODE_SESSIONS set, its sessions are kept in that file after each turn, so that a stand-in started
  * again loads them, as OpenCode loads the ones of its database. With FAKE_OPENCODE_DELETE set, it offers session/delete,
- * which removes the session from its list, as OpenCode's own does.
+ * which removes the session and its subagents' from its list, as OpenCode's own does. With FAKE_OPENCODE_SUBAGENT set,
+ * each turn of a session that is no subagent's starts one session for a subagent, which ACP does not name as one; `api
+ * session.list` gives each kept session's parent (parentID), as OpenCode 2's /api session.list does.
  */
 const fs = require('fs');
 
 const args = process.argv.slice(2);
 if (args[0] === '--version') { process.stdout.write('2.4.1\n'); process.exit(0); }
-if (args[0] === 'api') { process.stdout.write('{"data":[]}\n'); process.exit(0); }
-if (args[0] !== 'acp') { process.stderr.write(`fake opencode: ${args.join(' ')} is not here\n`); process.exit(1); }
-
 const keptFile = process.env.FAKE_OPENCODE_SESSIONS || '';
 const readKept = () => { try { return Object.entries(JSON.parse(fs.readFileSync(keptFile, 'utf8'))); } catch (_) { return []; } };
+if (args[0] === 'api') {
+  const rows = args[1] === 'session.list' && keptFile ? readKept().map(([id, s]) => ({ id, parentID: (s && s.parentID) || undefined, directory: (s && s.cwd) || '' })) : [];
+  process.stdout.write(`${JSON.stringify({ data: rows })}\n`);
+  process.exit(0);
+}
+if (args[0] !== 'acp') { process.stderr.write(`fake opencode: ${args.join(' ')} is not here\n`); process.exit(1); }
+
 const sessions = new Map(keptFile ? readKept() : []);
 const keep = () => {
   if (!keptFile) return;
@@ -39,6 +45,13 @@ const send = (msg) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', .
 const update = (sessionId, u) => send({ method: 'session/update', params: { sessionId, update: u } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ask = (method, params) => new Promise((resolve) => { const id = agentId++; waiting.set(id, resolve); send({ id, method, params }); });
+const newId = () => `ses_fake${String(++n).padStart(6, '0')}`;
+/* `id` and the sessions of its subagents and theirs. */
+const withSubagents = (id) => {
+  const out = [id];
+  for (let i = 0; i < out.length; i++) for (const [c, s] of sessions) if (s && s.parentID === out[i] && !out.includes(c)) out.push(c);
+  return out;
+};
 
 async function prompt(id, p) {
   const s = sessions.get(p.sessionId);
@@ -57,6 +70,7 @@ async function prompt(id, p) {
   } else if (m) {
     for (let i = 0; i < Number(m[1]) && !s.cancelled; i++) { say(`${i},`); await wait(Number(m[2])); }
   } else say(`you said ${text}`);
+  if (process.env.FAKE_OPENCODE_SUBAGENT && !s.parentID) sessions.set(newId(), { cwd: s.cwd, parentID: p.sessionId, turns: [{ user: 'Look into it.', reply: 'looked' }], cancelled: false });
   keep();
   send({ id, result: { stopReason: s.cancelled ? 'cancelled' : 'end_turn' } });
 }
@@ -70,8 +84,8 @@ function onMessage(msg) {
         agentCapabilities: { loadSession: true, promptCapabilities: {}, sessionCapabilities: { list: {}, close: {}, ...(process.env.FAKE_OPENCODE_DELETE ? { delete: {} } : {}) } } } });
       return;
     case 'session/new': {
-      const sessionId = `ses_fake${String(++n).padStart(6, '0')}`;
-      sessions.set(sessionId, { cwd: p.cwd || '', turns: [], cancelled: false });
+      const sessionId = newId();
+      sessions.set(sessionId, { cwd: p.cwd || '', parentID: '', turns: [], cancelled: false });
       keep();
       send({ id: msg.id, result: { sessionId, configOptions: [] } });
       return;
@@ -94,7 +108,7 @@ function onMessage(msg) {
     case 'session/close': case 'session/set_config_option': send({ id: msg.id, result: { configOptions: [] } }); return;
     case 'session/delete':
       if (!process.env.FAKE_OPENCODE_DELETE) { send({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } }); return; }
-      sessions.delete(p.sessionId);
+      for (const x of withSubagents(p.sessionId)) sessions.delete(x);
       keep();
       send({ id: msg.id, result: {} });
       return;
