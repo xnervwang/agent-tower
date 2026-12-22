@@ -1,10 +1,9 @@
 {
  "agent": "codex",
  "script": "run-event",
- "args": [],
- "env": {
-  "PLUGIN_DATA": "{ROOT}/data"
- },
+ "args": [
+  "{ROOT}/data"
+ ],
  "stdin": "{",
  "files": {},
  "stderr": "ignore",
