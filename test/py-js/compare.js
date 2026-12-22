@@ -22,8 +22,10 @@
  * HOME is {ROOT}/home unless the case sets it. Python runs as `python3` (--python or PYTHON to change it) with
  * PYTHONDONTWRITEBYTECODE=1 and PYTHONIOENCODING=utf-8 (on Windows Python's pipes are cp1252 otherwise); Node is the
  * program running this check. On Windows a line end of \r\n counts as \n in what either side wrote: Python writes
- * text there with \r\n and the Node scripts with \n, and each side reads the other's. Exit status 0 when every case agrees, 1 when one
- * does not, 2 for a case that cannot be read.
+ * text there with \r\n and the Node scripts with \n, and each side reads the other's. argparse writes the choices of
+ * an "invalid choice" error with repr() in some Python releases and with str() in others ("(choose from 'a', 'b')" or
+ * "(choose from a, b)"), where the Node scripts write them with repr(): such a list is written without the quotes in
+ * what either side wrote. Exit status 0 when every case agrees, 1 when one does not, 2 for a case that cannot be read.
  *
  * The name of one of the plugin's scripts is the one place the two forms differ on purpose: each names the scripts in its
  * own form. A command that runs one, "<python> <hooks>/<name>.py" from Python and "<Agent Tower's launcher>
@@ -236,11 +238,18 @@ function scriptsOf(hooks) {
 /* A script's name with .py or .js, not inside a longer name. */
 const SCRIPT_NAME = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_-]+)\.(py|js)(?![A-Za-z0-9_.-])/g;
 
+/* The list of choices in argparse's "invalid choice" error, and the list with each choice written as str() writes it:
+   a choice repr() wrote as '<word>' without its quotes. */
+const CHOICES = /\(choose from ([^()\n]*)\)/g;
+const unquoted = (list) => list.split(', ').map((c) => (/^'[^'\\]*'$/.test(c) ? c.slice(1, -1) : c)).join(', ');
+
 /* `text` from side `side` ("py" or "js") with this side's root written as "{ROOT}", the plugin's scripts named as
-   above (`scripts`, scriptsOf() the case's hooks folder) and the case's masks applied. */
-function norm(text, root, masks, side, scripts) {
+   above (`scripts`, scriptsOf() the case's hooks folder), the choices of an argparse error as str() writes them, and
+   the case's masks applied. */
+function norm(text, root, masks, side, scripts = { py: new Set(), js: new Set() }) {
   let t = String(text);
   if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
+  t = t.replace(CHOICES, (all, list) => `(choose from ${unquoted(list)})`);
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
   if (process.platform === 'win32') {
     for (const form of rootForms(root)) if (form.toLowerCase() !== form) t = t.split(form.toLowerCase()).join('{root}');
@@ -395,4 +404,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, differences, fill, hooksOf };
+module.exports = { main, differences, fill, hooksOf, norm };

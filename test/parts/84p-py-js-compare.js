@@ -11,7 +11,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, root, note }) => {
+module.exports = async ({ eq, root, note, tmp }) => {
   const say = typeof note === 'function' ? note : () => {};
   const P = require(path.join(root, 'shared', 'plugin', 'hooks', 'pycompat.js'));
   eq(P.json_dumps({ a: '中文é', b: [1, 2.5, {}], c: [], d: null, e: true, 'f"': 'x\\y\n\u007f' }),
@@ -31,6 +31,16 @@ module.exports = async ({ eq, root, note }) => {
   eq([P.shlex_quote(''), P.shlex_quote('a-b/c.d'), P.shlex_quote("it's"), P.shlex_quote('a b')], ["''", 'a-b/c.d', "'it'\"'\"'s'", "'a b'"], 'shlex.quote');
   eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678)), '2026-01-02T03:04:05+00:00', 'isoformat in seconds, with +00:00');
   eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678), { timespec: 'microseconds' }), '2026-01-02T03:04:05.678000+00:00', 'isoformat in microseconds');
+
+  /* argparse writes the choices of an invalid choice error with repr() in some Python releases and with str() in
+     others; the comparison takes the two as the same list, and keeps a choice that is not a plain quoted word. */
+  const { norm } = require(path.join(root, 'test', 'py-js', 'compare.js'));
+  const someRoot = tmp('choices');
+  const invalid = (list) => `error: argument state: invalid choice: 'nope' (choose from ${list})\n`;
+  eq([norm(invalid("'todo', 'done'"), someRoot, [], 'js'), norm(invalid('todo, done'), someRoot, [], 'py'),
+    norm(invalid("'it\\'s', done"), someRoot, [], 'py')],
+  [invalid('todo, done'), invalid('todo, done'), invalid("'it\\'s', done")],
+  'the comparison reads the choices of an argparse error written with repr() and with str() as one list');
 
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });
