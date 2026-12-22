@@ -297,6 +297,40 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['sl-dep sl-dep-out', '\u21923', '3 rows of its plan wait on other conversations'], ['sl-dep sl-dep-in', '\u21902', '2 rows of other conversations\' plans wait on it']],
     'a session list row draws its three counts, each with what it counts');
     eq([drawn(null), drawn({ user: 0, others: 0, waitedBy: 1 }).map((x) => x[1])], [[], ['\u21901']], 'a row with none draws none, and a zero count is left out');
+
+    /* The row's hover (src/session-list.js rowView) says what each count it draws counts: one line for each, the count
+       as the row shows it and then its tooltip's words, and none for a count left out. */
+    const L = require(path.join(root, 'src', 'session-list.js'));
+    const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+    const { vscode } = fake.create({ trusted: true });
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file('/w') }];
+    const SID = '5a5a5a5a-0001-4000-8000-00000000ab01';
+    const hoverOf = async (deps) => {
+      const source = { protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['sessions'],
+        listSessions: async () => ({ sessions: [{ sessionId: SID, title: 'Counted', cwd: '/w', createdAt: Date.now() - 60e3, lastActiveAt: Date.now() - 30e3 }], cursor: null }),
+        onDidChangeSessions: () => ({ dispose() {} }), sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true }, runSessionAction: async () => ({ results: [] }) };
+      const entries = [{ id: 'claude-code', source }];
+      const registry = { entries, get: (x) => (x === 'claude-code' ? source : null), entry: (x) => entries.find((e) => e.id === x) || null };
+      const list = L.createSessionList({ vscode, registry, trusted: () => true, memento: fake.memento(), globalMemento: fake.memento(),
+        shared: (n) => path.join(tmp('dg-counts-hover'), n), asksOf: () => false, open: async () => 'sent', settings: () => ({}),
+        depCounts: (s, id) => (s === 'claude-code' && id === SID ? deps : null) });
+      try {
+        await list.refresh();
+        const r = list.model().sections.flatMap((x) => x.rows).find((x) => x.id === SID);
+        return r ? r.hover.split('\n') : null;
+      } finally { list.dispose(); }
+    };
+    const countLines = (lines) => (lines || []).filter((l) => /^[\u2192\u2190]?\d+: \d+ rows? of .* wait on (you|other conversations|it)\b/.test(l));
+    const three = { user: 5, others: 24, waitedBy: 1 };
+    const hover = await hoverOf(three);
+    const lines = countLines(hover);
+    eq([drawn(three).every(([, text, tip], i) => (lines[i] || '').startsWith(`${text}: ${tip}`)), lines],
+      [true, ['5: 5 rows of its plan wait on you, including any asked before you last wrote in it and not yet closed', '\u219224: 24 rows of its plan wait on other conversations',
+        '\u21901: 1 row of other conversations\' plans wait on it']],
+      'the row\'s hover has a line for each of its counts, in the words of the count\'s tooltip; the one for the rows waiting on you also says it takes those asked before you last wrote in it, which Needs input leaves out', hover);
+    const some = await hoverOf({ user: 0, others: 2, waitedBy: 0 });
+    eq(countLines(some), ['\u21922: 2 rows of its plan wait on other conversations'], 'and none for a count of 0, which the row does not draw', some);
+    eq(countLines(await hoverOf(null)), [], 'nor any for a row with no counts');
   }
   {
     /* Hundreds of plans on disk: one full scan, and a rebuild after one plan changes, within generous bounds. */
