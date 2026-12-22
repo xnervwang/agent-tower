@@ -8,18 +8,18 @@
  * A supervisor's requests for the conversations it looks after (Agent Tower's docs/protocol.md, "Supervisors in any
  * agent"): pass the user's words on to a conversation or rename it (request_relay), change the supervisor's own list
  * (request_manage), take a conversation over (request_take_lead), hand one over (request_hand_over) and change the model
- * or effort a conversation uses (request_model). steward-relay.py runs them for a Claude Code or an Antigravity
+ * or effort a conversation uses (request_model). steward-relay.js runs them for a Claude Code or an Antigravity
  * supervisor, with "command" as `via`; the Codex plugin's MCP tools and the OpenCode plugin's tools call them with "tool"
  * and the caller's key, "codex:<thread>" or "opencode:<session id>".
  *
  * Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():
  * Agent Tower's supervisors folder), which the VS Code window where Agent Tower shows the supervisor takes by renaming it
- * and answers with <id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the
+ * and answers with <id>.result.json. The request has the fields steward-relay.js writes, plus three: `caller`, the
  * caller's key, the same as `steward`; `via`; and `call`, the tool's or the command's parameters with their defaults
  * filled in, which the window passes to Agent Tower's confirmRequest() for a caller that is not a Claude Code
  * conversation.
  *
- * Before it writes a request, a function makes the same checks as steward-relay.py: a conversation another supervisor
+ * Before it writes a request, a function makes the same checks as steward-relay.js: a conversation another supervisor
  * leads, a title the rules refuse, a take-over the user was not asked about, a hand-over by anyone but the lead handing
  * the conversation over, a model or effort the conversation's model record does not offer. A check that fails gives
  * "refused" and writes nothing. Each result is an object with "outcome" and "reason": the window's answer unchanged, or
@@ -30,7 +30,7 @@
  * the kind, the action, the conversation's key and name, `via`, the check that refused ("check") and any note to give
  * first ("notes").
  *
- * succeeded(result, kind) is true when steward-relay.py would exit 0 for that result.
+ * succeeded(result, kind) is true when steward-relay.js would exit 0 for that result.
  *
  * The table is read here (steward_table) only to make those checks; the window reads it again before it acts.
  *
@@ -80,7 +80,7 @@ const TICKED = ' It is now ticked for you in the Supervisor panel.';
 const SOON = 'Your last rename or title suggestion was %s ago. Within 30 minutes of one, rename or suggest another title '
   + 'only after the user agrees.';
 // Added to a refusal while the user's title stands.
-const SUGGEST_FIRST = ' Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason '
+const SUGGEST_FIRST = ' Record it first with steward-relay.js --suggest-title %s, the title on the first line and the reason '
   + 'after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.';
 const SUGGEST_FIRST_TOOL = ' Once the user agrees, rename it with supervise_relay, action rename and asked true.';
 // A window of an older build shows the conversation but leaves a <id>.v4.json request alone.
@@ -365,7 +365,7 @@ function _tool(via) {
 
 function _ask_how(key, via) {
   return _tool(via) ? pct('call supervise_take_lead with key %s and ask true', key)
-    : pct('run steward-relay.py --take-lead %s --ask and ask the user', key);
+    : pct('run steward-relay.js --take-lead %s --ask and ask the user', key);
 }
 
 /* The window's reason for refusing what supervisor `me` asks of `key` when another supervisor leads it and `me` only
@@ -630,7 +630,7 @@ function _source_refused(local, key) {
 
 /**
  * Asks for `text` to be passed on to conversation `to` as the user's message (`action` "send"), or to be its new title
- * ("rename"). steward-relay.py also gives `said_at`, the time of the user's message in epoch milliseconds, which the
+ * ("rename"). steward-relay.js also gives `said_at`, the time of the user's message in epoch milliseconds, which the
  * window checks in the supervisor's transcript.
  *   request_relay(caller, to, text, { action = 'send', asked = false, via = 'tool', data = null, wait = WAIT,
  *                 claimed_wait = RELAY_CLAIMED_WAIT, said_at = null })
@@ -801,7 +801,7 @@ function _effort_words(effort) {
 /**
  * Writes a request for conversation `key` to use `model` and `effort` from its next message, as the user asked: ""
  * leaves that one as it is, and a new model that does not take the current effort gets its default one.
- * steward-relay.py gives `said_at`, the time of the user's message in epoch milliseconds, which the window checks in
+ * steward-relay.js gives `said_at`, the time of the user's message in epoch milliseconds, which the window checks in
  * the supervisor's transcript; the command is refused without it. When the conversation's model record lists
  * `choices`, the model has to be one of them, and the effort one of that model's efforts if it has any.
  *   request_model(caller, key, { model = '', effort = '', via = 'tool', data = null, wait = WAIT,
@@ -892,7 +892,7 @@ function _said_line(result) {
   return pct('The user\'s message that asked for it: %s UTC, "%s"', utc_second(Number(at) / 1000), get(said, 'text'));
 }
 
-/* [the lines describe() gives, whether steward-relay.py exits 0 for it]. */
+/* [the lines describe() gives, whether steward-relay.js exits 0 for it]. */
 function _said(result, kind) {
   const local = is_dict(get(result, 'local')) ? get(result, 'local') : {};
   const outcome = py_str(or(get(result, 'outcome'), ''));
@@ -934,7 +934,7 @@ function _said(result, kind) {
     const question = get(result, 'question');
     if (outcome === 'ask' && typeof question === 'string' && strip(question)) {
       const then = tool ? pct('call supervise_take_lead with key %s and ask false', key)
-        : pct('run steward-relay.py --take-lead %s, without --ask', key);
+        : pct('run steward-relay.js --take-lead %s, without --ask', key);
       return [[...lines, pct('Ask the user this, word for word, and end your turn without acting on the conversation:\n\n%s\n\n'
         + "Only a clear yes in the user's next message counts. Then %s. Otherwise take nothing over, and "
         + 'say so in one line.', strip(question), then)], true];

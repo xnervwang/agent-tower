@@ -18,7 +18,7 @@
  * for them to add to the turn. The table is read from Agent Tower's supervisors folder (steward_table.claude_data_dir()),
  * and the directory given is that agent's own, where its plans and their compaction marks are. A Claude Code
  * conversation's plan is where the table recorded it, else in the folder of Claude Code's plans
- * (steward_table.claude_plans()). The words that name what a supervisor runs name steward-relay.py for a supervisor that
+ * (steward_table.claude_plans()). The words that name what a supervisor runs name steward-relay.js for a supervisor that
  * runs it, a Claude Code or an Antigravity conversation (steward_table.SCRIPT_SOURCES), and the supervise_* tools for a
  * Codex or an OpenCode one (steward_table.uses_tools). With --list it gives the whole list whatever the last turn saw and
  * records nothing.
@@ -43,13 +43,13 @@
  * For a conversation the steward observes, the line also names its lead (steward_table). The seen file keeps each
  * conversation's role too, so the turn after one changes says so once.
  *
- * Both forms start with lead(), which also gives RELAYED: a message the lead passes on with steward-relay.py (or, for a
+ * Both forms start with lead(), which also gives RELAYED: a message the lead passes on with steward-relay.js (or, for a
  * steward with the supervise_* tools, with supervise_relay) is the user's own in that conversation.
  *
  * A managed conversation is told about its lead (watched()); the stewards that observe it are not mentioned. The whole
  * note comes on its first turn, after its lead or the lead's term changed, and after each compaction; any other turn gets
- * the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a conversation whose plugin
- * runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
+ * the one line of still_led(). A hand-off (steward-relay.js --handoff) is offered only to a conversation whose plugin
+ * runs steward-relay.js, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
  * told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin; on
  * Windows an Antigravity conversation is told to pipe the words into it in a here-string, with $OutputEncoding set to
  * UTF-8, not a here-document, and gets the command as PowerShell reads it: quoted words in its single quotes, and & in
@@ -124,7 +124,7 @@ const TITLE_CHARS = 80;
 const STATE_WORDS = { busy: 'working', shell: 'running a command', waiting: 'waiting for the user', idle: 'idle' };
 const STOPPED = 'not running';
 const HOOKS = __dirname;
-const RELAY = join(HOOKS, 'steward-relay.py');
+const RELAY = join(HOOKS, 'steward-relay.js');
 // Where each agent's plugin keeps the supervisor skill: Claude Code's and Codex's beside the hooks folder
 // (<plugin>/skills/), OpenCode's one folder further up, beside the folder that holds the hooks. A skill is
 // named after its folder, and an older plugin shipped this one as "steward".
@@ -137,7 +137,7 @@ const SKILL_CHANGED_ELSEWHERE = 'The supervisor skill has changed since your pre
 const WORKING_FILE = 'working.json';
 const OTHERS_HINT = 'While one of the conversations of other agents above waits at a prompt for tool approval or an answer to a '
   + 'question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
-const RELAYED = 'A message you pass on with steward-relay.py to a conversation you lead is the user\'s own message there, '
+const RELAYED = 'A message you pass on with steward-relay.js to a conversation you lead is the user\'s own message there, '
   + 'approvals included. Do not ask the user to say it there themselves.';
 // RELAYED and ONLY_SENDS for a supervisor that asks with the supervise_* tools (steward_table.uses_tools): ONLY_SENDS as
 // docs/protocol.md, "Claude Code and Antigravity supervisors only", has it.
@@ -1152,7 +1152,7 @@ function main(argv, io) {
     const key = i + 1 < args.length ? steward_table.managed_id(args[i + 1]) : '';
     const rest = args.slice(0, i).concat(args.slice(i + 2)).filter((a) => a !== '--list');
     if (!key || rest.some((a) => !isabs(a))) {
-      io.err('usage: steward.py --key <key> [--list] [<plugin data directory>]\n');
+      io.err('usage: steward.js --key <key> [--list] [<plugin data directory>]\n');
       return 2;
     }
     const text = turn_text(key, steward_table.claude_data_dir(), own_dir(rest), { record: !args.includes('--list') });

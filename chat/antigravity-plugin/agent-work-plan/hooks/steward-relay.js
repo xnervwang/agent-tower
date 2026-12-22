@@ -305,9 +305,9 @@ const HANDED = 'Handed off to your lead supervisor %s, marked as not from the us
 const NOT_HANDED = ' Say in your reply where it seems to belong, so the user decides.';
 
 const windows = steward_table.open_windows;
-/* The name a request's call gives this script: Agent Tower's window confirms a request only when its call names
-   steward-relay.py (src/supervisors/relay.js SCRIPT), so this file gives that name too. */
-const SCRIPT = 'steward-relay.py';
+/* The name a request's call gives this script: Agent Tower's window confirms a request only when its call names one of
+   the relay's scripts (src/supervisors/relay.js SCRIPT_TOOLS), steward-relay.js among them. */
+const SCRIPT = 'steward-relay.js';
 
 /*
  * What the code below needs of Python's semantics: str.split(), str.strip() and str.splitlines() with Python's
@@ -627,19 +627,19 @@ function read_input() {
   return strip(String(raw));
 }
 
-const USAGE = 'usage: steward-relay.py [--rename | --close [--confirmed] | --open [--temp] [--tab | --show] | --resume [--tab | --show]]'
+const USAGE = 'usage: steward-relay.js [--rename | --close [--confirmed] | --open [--temp] [--tab | --show] | --resume [--tab | --show]]'
   + ' <session id, key or folder> [<plugin data directory>] < text\n'
-  + '       steward-relay.py --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n'
-  + '       steward-relay.py --suggest-title <session id or key> [<plugin data directory>] < title and reason\n'
-  + '       steward-relay.py --handoff [<plugin data directory>] < text\n'
-  + '       steward-relay.py --take-lead <session id or key> [--ask] [<plugin data directory>]\n'
-  + '       steward-relay.py --hand-over <session id or key> [<plugin data directory>] < note\n'
-  + '       steward-relay.py --take | --drop <session id, key or title> [<plugin data directory>]\n'
-  + '       steward-relay.py --all | --new on|off [<plugin data directory>]\n'
-  + '       steward-relay.py --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n'
-  + '       steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n'
-  + '       steward-relay.py --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason\n'
-  + '       steward-relay.py --model <session id or key> <model or \'\'> [--effort <effort>] --said-at <time> [<plugin data directory>]';
+  + '       steward-relay.js --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n'
+  + '       steward-relay.js --suggest-title <session id or key> [<plugin data directory>] < title and reason\n'
+  + '       steward-relay.js --handoff [<plugin data directory>] < text\n'
+  + '       steward-relay.js --take-lead <session id or key> [--ask] [<plugin data directory>]\n'
+  + '       steward-relay.js --hand-over <session id or key> [<plugin data directory>] < note\n'
+  + '       steward-relay.js --take | --drop <session id, key or title> [<plugin data directory>]\n'
+  + '       steward-relay.js --all | --new on|off [<plugin data directory>]\n'
+  + '       steward-relay.js --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n'
+  + '       steward-relay.js --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n'
+  + '       steward-relay.js --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason\n'
+  + '       steward-relay.js --model <session id or key> <model or \'\'> [--effort <effort>] --said-at <time> [<plugin data directory>]';
 
 /* The usage error for a flag this script no longer takes, or "". */
 function gone(args) {

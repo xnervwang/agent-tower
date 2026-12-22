@@ -23,7 +23,8 @@ module.exports = async ({ eq, tmp, root, note }) => {
   eq(L.machineName({ platform: 'win32', env: { COMPUTERNAME: 'Build-PC7' } }), 'win32-build-pc7', 'on Windows the record is named win32-<COMPUTERNAME> in lower case, which the .cmd finds as Windows ignores case');
   if (process.platform !== 'win32') eq(L.machineName(), pythons.machineName(), 'elsewhere the record is named as the Python records are, the name run-python.sh computes');
   eq(L.commandWords('/p/hooks/plan-row.js', ['a b'], { home: '/h', platform: 'linux' }), ['/h/.agent-tower/bin/run-node', '/p/hooks/plan-row.js', 'a b'], 'a script is run as the launcher, the script, its arguments');
-  eq(L.launcherPath({ home: 'C:\\Users\\u', platform: 'win32' }).endsWith('run-node.cmd'), true, 'on Windows the launcher is run-node.cmd');
+  eq(L.launcherPath({ home: 'C:\\Users\\u', platform: 'win32' }), 'C:\\Users\\u\\.agent-tower\\bin\\run-node.cmd',
+    'on Windows the launcher is run-node.cmd, its path written with \\ wherever the path is made');
 
   const cmd = L.CMD;
   eq([cmd.includes('\r\n'), cmd.split('\r\n').filter((l) => l.includes('(') && !/^(rem|for \/f) /.test(l)).length],
