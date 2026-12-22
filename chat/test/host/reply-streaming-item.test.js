@@ -178,11 +178,11 @@ test('without a status bar the list still works, and dispose() takes the item aw
   assert.equal(w.item.text, '$(quote) By paragraphs', 'no longer painted');
 });
 
-test('the command is in package.json, named in English and in Chinese, in the Command Palette of a trusted workspace', () => {
+test('the command is in package.json, named in English and in Chinese, and left out of the Command Palette: a click on the status bar item runs it', () => {
   const c = PKG.contributes;
   assert.deepEqual(c.commands.find((x) => x.command === COMMAND), { command: COMMAND, title: `%${COMMAND}.title%`, category: 'Agent Tower' });
   assert.deepEqual([NLS[`${COMMAND}.title`], NLS_ZH[`${COMMAND}.title`]], ['Choose How Replies Stream', '选择回复出字方式']);
-  assert.deepEqual(c.menus.commandPalette.filter((m) => m.command === COMMAND), [{ command: COMMAND, when: 'isWorkspaceTrusted' }]);
+  assert.deepEqual(c.menus.commandPalette.filter((m) => m.command === COMMAND), [{ command: COMMAND, when: 'false' }]);
 });
 
 /* Through extension.js with the window tests' fake backend. */

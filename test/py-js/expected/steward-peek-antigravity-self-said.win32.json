@@ -1,0 +1,10 @@
+{
+ "files": {
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/30000000-0000-4000-8000-0000000000a9.json": "{\n \"nodes\": [\n  {\n   \"title\": \"Supervise the port\",\n   \"state\": \"doing\"\n  }\n ]\n}\n",
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/30000000-0000-4000-8000-0000000000a9.reply.json": "{\n \"format\": 1,\n \"at\": 1767262100000,\n \"said\": [\n  {\n   \"text\": \"Rename the parser conversation.\",\n   \"at\": 1767261600000\n  }\n ],\n \"reply\": \"Renamed it.\"\n}\n",
+  "shared/supervisors/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"a0000000-0000-4000-8000-000000000001\": {\n   \"manages\": [\n    \"b0000000-0000-4000-8000-0000000000b2\",\n    \"c0000000-0000-4000-8000-0000000000c3\",\n    \"codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61\",\n    \"antigravity:20000000-0000-4000-8000-000000000008\"\n   ],\n   \"at\": 1000,\n   \"title\": \"Main steward\",\n   \"names\": {\n    \"b0000000-0000-4000-8000-0000000000b2\": \"Docs pass\",\n    \"c0000000-0000-4000-8000-0000000000c3\": \"Build fix\",\n    \"codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61\": \"Codex review\",\n    \"antigravity:20000000-0000-4000-8000-000000000008\": \"Port the parser\"\n   },\n   \"paths\": {}\n  },\n  \"d0000000-0000-4000-8000-000000000004\": {\n   \"manages\": [\n    \"c0000000-0000-4000-8000-0000000000c3\"\n   ],\n   \"at\": 2000,\n   \"title\": \"Release steward\",\n   \"names\": {\n    \"c0000000-0000-4000-8000-0000000000c3\": \"Build fix\"\n   },\n   \"paths\": {}\n  }\n },\n \"leads\": {\n  \"b0000000-0000-4000-8000-0000000000b2\": {\n   \"lead\": \"a0000000-0000-4000-8000-000000000001\",\n   \"term\": 3,\n   \"at\": 1000,\n   \"why\": \"first\"\n  },\n  \"c0000000-0000-4000-8000-0000000000c3\": {\n   \"lead\": \"d0000000-0000-4000-8000-000000000004\",\n   \"term\": 2,\n   \"at\": 1000,\n   \"why\": \"first\"\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "2026-01-01 10:00:00 UTC:\n  Rename the parser conversation.\n"
+}

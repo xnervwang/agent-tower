@@ -135,13 +135,13 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 
 | Command | In the Command Palette | Where else | Explained in |
 | --- | --- | --- | --- |
-| **Agent Tower: Refresh** | yes | The Work plan view's title bar | [Work plan](work-plan.md#open-the-plan-file) |
-| **Agent Tower: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
+| **Agent Tower: Refresh** | no | The Work plan view's title bar | [Work plan](work-plan.md#open-the-plan-file) |
+| **Agent Tower: Open the Work Plan File** | no | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
 | **Agent Tower: Show Conversations** | yes | The Work plan view's title bar, a click on the **Conversations** status bar entry while `agentTower.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
 | **Agent Tower: Show Status** | yes |  | [Getting started](getting-started.md#check-that-it-works) |
 | **Agent Tower: Settings** | yes |  | [Settings and commands](settings.md#settings) |
 | **Agent Tower: Put Back VS Code's Request Limit** | yes |  | [VS Code's request limit](request-limit.md#put-the-limit-back) |
-| **Agent Tower: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
+| **Agent Tower: Choose the Token Mode** | no | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
 | **Agent Tower: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
 | **Agent Tower: Remove Now** | no | The trash button on an item of the Resources view | [Resources](resources.md#remove-or-unregister-an-item) |
 | **Agent Tower: Unregister** | no | The X button on an item of the Resources view | [Resources](resources.md#remove-or-unregister-an-item) |
@@ -149,115 +149,115 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Go to a Conversation** | no | A click on a doing row in the Conversations view, a waiting row's link, a plan bar's supervisor label | [Work plan](work-plan.md#rows-that-wait-for-something) |
 | **Agent Tower: Show Where a Conversation Stands** | no | A click on a conversation in the Conversations view | [Conversations panel](conversations-panel.md#see-where-a-conversation-stands) |
 | **Agent Tower: Go to the Conversation** | no | The arrow at the end of a conversation's row in the Conversations view | [Conversations panel](conversations-panel.md#the-conversations-view) |
-| **Agent Tower: Show the Conversations That Need You** | yes | A click on the **Conversations** status bar entry while `agentTower.conversationsView` is off | [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
+| **Agent Tower: Show the Conversations That Need You** | no | A click on the **Conversations** status bar entry while `agentTower.conversationsView` is off | [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
 | **Agent Tower: Open a Conversation That Needs You** | no | **Open** on a notification | [Notifications and the status bar](notifications.md#open-the-conversation-from-a-notification) |
 | **Agent Tower: Show a Conversation's Work Plan** | no | A click on a plan bar | [Plan bar](plan-bar.md#read-the-bar) |
 | **Agent Tower: Answer a Question in a Conversation's Plan** | no | `to decide` on a plan bar, a question row in the Work plan view | [Plan bar](plan-bar.md#read-the-bar) |
 | **Agent Tower: Write About This Row in Its Conversation** | no | The pen at the end of a row in the Work plan view | [Work plan](work-plan.md#write-about-a-row-in-its-conversation) |
-| **Agent Tower: Search Conversations** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
-| **Agent Tower: Choose the Agents Shown** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
+| **Agent Tower: Search Conversations** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
+| **Agent Tower: Choose the Agents Shown** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
 | **New Session** | no | The plus button in the Conversations sidebar's title bar | [Conversations sidebar](conversations.md#start-a-conversation) |
-| **New Group** | yes, as **Agent Tower: New Group**, in a trusted workspace | The folder button in the Conversations sidebar's title bar | [Organize conversations](organize-conversations.md#group-conversations) |
+| **New Group** | no | The folder button in the Conversations sidebar's title bar | [Organize conversations](organize-conversations.md#group-conversations) |
 | **Agent Tower: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
-| **Agent Tower: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
-| **Agent Tower: Show Conversation Dependencies** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#see-who-waits-on-whom) |
+| **Agent Tower: Find Conversation by Title or ID...** | no | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
+| **Agent Tower: Show Conversation Dependencies** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#see-who-waits-on-whom) |
 | **Agent Tower: Next Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: Previous Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes |  | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
-| **Agent Tower: New Scheduled Task** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **New Task** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks.md#make-a-task) |
-| **Agent Tower: Show Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on |  | [Scheduled tasks](scheduled-tasks-manage.md#use-the-scheduled-tasks-view) |
-| **Agent Tower: Pause All Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **Pause All** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks-manage.md#run-pause-edit-and-delete) |
+| **Agent Tower: New Scheduled Task** | no | **New Task** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks.md#make-a-task) |
+| **Agent Tower: Show Scheduled Tasks** | no | The **Scheduled tasks** tab in the bottom panel; **Show Scheduled Tasks** in the notice that sums up runs | [Scheduled tasks](scheduled-tasks-manage.md#use-the-scheduled-tasks-view) |
+| **Agent Tower: Pause All Scheduled Tasks** | no | **Pause All** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks-manage.md#run-pause-edit-and-delete) |
 | **New Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
+| **Open Walkthrough** | no | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
 | **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar | [Chat pages](chat.md#commands) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
-| **New Claude Code Conversation** | yes, in a trusted workspace |  | [Claude Code](claude.md#start-a-claude-code-conversation) |
-| **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
-| **New Chat in ChatGPT Sidebar** | yes, in a trusted workspace | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
-| **New Antigravity Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Open Codex** | yes, in a trusted workspace |  | [Codex](codex.md#start-a-codex-conversation) |
-| **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
+| **New Claude Code Conversation** | no | The **New** bar in the Conversations sidebar with Claude Code chosen; `/new` in a Claude Code conversation | [Claude Code](claude.md#start-a-claude-code-conversation) |
+| **New Codex Conversation in a Tab** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
+| **New Chat in ChatGPT Sidebar** | no | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New Antigravity Conversation** | no | The **New** bar in the Conversations sidebar with Antigravity chosen; `/new` in an Antigravity conversation | [Chat pages](chat.md#commands) |
+| **New OpenCode Conversation** | no | The **New** bar in the Conversations sidebar with OpenCode chosen; `/new` in an OpenCode conversation | [Chat pages](chat.md#commands) |
+| **Open Codex** | no | The button with Codex's logo in an editor's title bar | [Codex](codex.md#start-a-codex-conversation) |
+| **Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
 | **Agent Tower: Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |
-| **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last, in a trusted workspace | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
+| **Add File to Codex Chat** | no | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
 | **Implement TODO Comment** | no | The link above a TODO comment in a file, named for the agent `agentTower.chat.commentCodeLens` picks (**Implement with Claude Code**, **Implement with Codex** or **Implement with OpenCode**) | [Chat pages](chat.md#start-a-conversation) |
-| **Session History** | yes, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
-| **Hide Session History** | yes, while the view's list is open, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view, while the list is open | [Chat pages](chat.md#commands) |
+| **Session History** | no | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Hide Session History** | no | The history button in the title bar of the Agent Tower Chat view, while the list is open | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes, in a trusted workspace | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open in New Window** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes, in a trusted workspace | The button with the Work plan view's icon in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
-| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view, while the view is at least 400 pixels wide | [Chat pages](chat.md#commands) |
+| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation and is narrower than 400 pixels, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view, while the view is at least 400 pixels wide | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes, in a trusted workspace | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
-| **Rename Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
-| **Fork Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
-| **Mark as Unread** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
-| **Add to Group...** | yes, with a chat tab in front, in a trusted workspace | A Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
-| **Mark Session as Unread** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Mark as Unread** | [Chat pages](chat.md#commands) |
+| **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Fork Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Mark as Unread** | no | A chat tab's right-click menu; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Add to Group...** | no | A Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Mark Session as Unread** | no | A Claude Code, Antigravity or OpenCode chat page's right-click menu; same as **Mark as Unread** | [Chat pages](chat.md#commands) |
 | **Rename Session Tab** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Rename Conversation** | [Chat pages](chat.md#commands) |
-| **Add Session Tab to Group** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Add to Group...** | [Chat pages](chat.md#commands) |
+| **Add Session Tab to Group** | no | A Claude Code, Antigravity or OpenCode chat page's right-click menu; same as **Add to Group...** | [Chat pages](chat.md#commands) |
 | **Copy Link** | no | The chat page's right-click menu on a link | [Chat pages](chat.md#commands) |
 | **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
 | **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |
 | **Ask Side Question About Reply Text** | no | The chat page's right-click menu on words selected in a reply, in a Claude Code conversation | [Claude Code](claude.md#side-questions-and-suggestions) |
-| **Archive Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page of a Claude Code or OpenCode conversation | [Chat pages](chat.md#commands) |
-| **Set Goal...** | yes, with a chat tab in front, in a trusted workspace | `/goal <objective>` in a Codex conversation | [Codex](codex.md#goals) |
-| **Pause Goal** | yes, with a chat tab in front, in a trusted workspace | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
-| **Resume Goal** | yes, with a chat tab in front, in a trusted workspace | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
-| **Clear Goal** | yes, with a chat tab in front, in a trusted workspace | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
+| **Archive Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page of a Claude Code or OpenCode conversation | [Chat pages](chat.md#commands) |
+| **Set Goal...** | no | `/goal <objective>` in a Codex conversation | [Codex](codex.md#goals) |
+| **Pause Goal** | no | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
+| **Resume Goal** | no | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
+| **Clear Goal** | no | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
 | **Install the Work Plan Plugin into Codex** | yes, in a trusted workspace | The row above a Codex conversation's plan, when the plugin is not installed | [Codex](codex.md#the-work-plan-in-codex) |
 | **Stop Loading the Work Plan Plugin in Codex** | yes, in a trusted workspace |  | [Codex](codex.md#the-work-plan-in-codex) |
-| **Trust the Work Plan Hooks in Codex** | yes, in a trusted workspace | The row above a Codex conversation's plan, when its hooks are not trusted | [Codex](codex.md#the-work-plan-in-codex) |
+| **Trust the Work Plan Hooks in Codex** | no | The row above a Codex conversation's plan, when its hooks are not trusted | [Codex](codex.md#the-work-plan-in-codex) |
 | **Install the Work Plan Plugin into Claude Code** | yes, in a trusted workspace |  | [Claude Code](claude.md#commands) |
 | **Stop Loading the Work Plan Plugin in Claude Code** | yes, in a trusted workspace |  | [Claude Code](claude.md#commands) |
 | **Choose Model for New Conversations** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Test OpenCode Connection** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
-| **Download OpenCode 2.4.1** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
+| **Download OpenCode 2.4.1** | no | **Download OpenCode** in the notice or dialog when Agent Tower can't find OpenCode, and in the OpenCode note of the Conversations sidebar | [OpenCode](opencode.md#commands) |
 | **Set Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Clear Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
-| **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
+| **Show MCP Servers** | no | `/mcp` in an OpenCode conversation | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Choose How Replies Stream** | yes, in a trusted workspace | A click on the reply streaming item at the right end of the status bar | [Chat pages](chat.md#commands) |
+| **Choose How Replies Stream** | no | A click on the reply streaming item at the right end of the status bar | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Restart Background Process** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Move Conversations from Claude Code's Panel and Codex's Page** | yes, in a trusted workspace |  | [Coming from another extension](migrate.md#coming-from-the-claude-code-and-codex-extensions) |
-| **Toggle Focus View** | yes, with a chat tab in front, in a trusted workspace | Ctrl+Alt+F in a chat tab or the Agent Tower Chat view; the **Focus** button under the message box | [Chat pages](chat.md#commands), [Claude Code](claude.md#focus-view) |
-| **Connect a Model Provider** | yes, in a trusted workspace | `Connect a provider…` in a chat tab's model list | [OpenCode](opencode.md#commands) |
+| **Toggle Focus View** | no | Ctrl+Alt+F in a chat tab or the Agent Tower Chat view; the **Focus** button under the message box | [Chat pages](chat.md#commands), [Claude Code](claude.md#focus-view) |
+| **Connect a Model Provider** | no | `Connect a provider…` in a chat tab's model list | [OpenCode](opencode.md#commands) |
 | **Sign In to an Agent** | yes, in a trusted workspace | **Sign in** in Claude Code's or Codex's part of Account & usage, while it needs a sign-in and has none | [Claude Code](claude.md#sign-in), [Codex](codex.md#sign-in) |
 | **Install an Agent…** | yes, in a trusted workspace | The install dialog that opens when an agent is not installed, **Install** under a conversation's error, a tab that can't open its conversation and the note above the **Conversations** list; a link in the descriptions of the settings that name the agents' programs (`program` in each agent's channels, and `agentTower.chat.opencode.path`) | [Install the agents](install-agents.md#let-agent-tower-install-it) |
-| **Codex Settings** | yes, in a trusted workspace | `/settings` in a Codex conversation | [Codex](codex.md#codex-settings) |
-| **Open Codex config.toml** | yes, in a trusted workspace | **Open config.toml** in Codex Settings | [Codex](codex.md#codex-settings) |
+| **Codex Settings** | no | `/settings` in a Codex conversation | [Codex](codex.md#codex-settings) |
+| **Open Codex config.toml** | no | **Open config.toml** in Codex Settings | [Codex](codex.md#codex-settings) |
 | **Log Out of Codex** | yes, in a trusted workspace | **Log out** in Codex's part of Account & usage, while Codex is signed in with a ChatGPT account or an API key | [Codex](codex.md#check-the-account-and-log-out) |
 | **Log Out of Claude Code** | yes, in a trusted workspace | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Claude Code](claude.md#sign-in) |
-| **Claude Code Account and Usage** | yes, in a trusted workspace | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Claude Code](claude.md#sign-in) |
-| **Open Claude Code in Terminal** | yes, in a trusted workspace | **Open Claude in Terminal** in a Claude Code conversation's command menu, and `/terminal` there | [Claude Code](claude.md#claude-codes-dialogs-cards-and-commands) |
-| **Open a New opencode Session in Terminal** | yes, in a trusted workspace | **Open new opencode session in Terminal** in an OpenCode conversation's command menu, and `/terminal` there | [OpenCode](opencode.md#commands) |
-| **Open a New Codex Session in Terminal** | yes, in a trusted workspace | **Open new Codex session in Terminal** in a Codex conversation's command menu, and `/terminal` there | [Codex](codex.md#commands) |
-| **Cycle Codex Speed** | yes, in a trusted workspace | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Codex](codex.md#speed) |
+| **Claude Code Account and Usage** | no | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Claude Code](claude.md#sign-in) |
+| **Open Claude Code in Terminal** | no | **Open Claude in Terminal** in a Claude Code conversation's command menu, and `/terminal` there | [Claude Code](claude.md#claude-codes-dialogs-cards-and-commands) |
+| **Open a New opencode Session in Terminal** | no | **Open new opencode session in Terminal** in an OpenCode conversation's command menu, and `/terminal` there | [OpenCode](opencode.md#commands) |
+| **Open a New Codex Session in Terminal** | no | **Open new Codex session in Terminal** in a Codex conversation's command menu, and `/terminal` there | [Codex](codex.md#commands) |
+| **Cycle Codex Speed** | no | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Codex](codex.md#speed) |
 | **Open Codex Command Menu** | yes, while a Codex program is found, in a trusted workspace | VS Code's **Show All Commands** (Ctrl+Shift+P, Cmd+Shift+P on macOS), which it opens, as Codex's command of that name does | [Codex](codex.md#commands) |
-| **Focus the Message Box** | yes, in a trusted workspace | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |
+| **Focus the Message Box** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |
 | **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
-| **Go to Next Prompt** | yes, in a trusted workspace | Ctrl+Alt+Down (Cmd+Alt+Down on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
-| **Go to Previous Prompt** | yes, in a trusted workspace | Ctrl+Alt+Up (Cmd+Alt+Up on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Go to Next Prompt** | no | Ctrl+Alt+Down (Cmd+Alt+Down on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Go to Previous Prompt** | no | Ctrl+Alt+Up (Cmd+Alt+Up on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Focus Last Message** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Find in Conversation** | no | Ctrl+F (Cmd+F on macOS) in a chat tab with the keyboard outside its page, such as on the tab's title | [Chat pages](chat.md#finding-your-way-in-a-conversation) |
-| **Insert @-Mention Reference** | yes, with an editor open, in a trusted workspace | Alt+K in an editor | [Chat pages](chat.md#commands) |
-| **Add to Conversation** | yes, with an editor open, in a trusted workspace | The right-click menus of a file or folder in the Explorer and of a changed file in the Source Control view, and the editor's right-click menu unless the chat page you used last is a Codex conversation's | [Chat pages](chat.md#commands) |
-| **Add to Codex Chat** | yes, with an editor open and a Codex chat page used last, in a trusted workspace | The editor's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
+| **Insert @-Mention Reference** | no | Alt+K in an editor | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | no | The right-click menus of a file or folder in the Explorer and of a changed file in the Source Control view, and the editor's right-click menu unless the chat page you used last is a Codex conversation's | [Chat pages](chat.md#commands) |
+| **Add to Codex Chat** | no | The editor's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
-| **Agent Tower: Add Cell to Chat** | yes, in a notebook, in a trusted workspace | A notebook cell's title bar | [Chat pages](chat.md#commands) |
-| **Resolve Merge Conflicts** | yes, in a trusted workspace | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
-| **Allow Once** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Agent Tower: Add Cell to Chat** | no | A notebook cell's title bar | [Chat pages](chat.md#commands) |
+| **Resolve Merge Conflicts** | no | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
+| **Allow Once** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
 | **Allow in This Project** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Deny** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Accept Proposed Changes** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
-| **Reject Proposed Changes** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
-| **Review Session Changes** | yes, in a trusted workspace |  | [Claude Code](claude.md#changed-files) |
+| **Deny** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Accept Proposed Changes** | no | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
+| **Reject Proposed Changes** | no | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
+| **Review Session Changes** | no | The `+N −M` button in a Claude Code conversation's header | [Claude Code](claude.md#changed-files) |
 | **Show Latest Changes** | no | The title bar of a Claude Code conversation's changes | [Claude Code](claude.md#changed-files) |
-| **Accept Change at Cursor** | yes, in such a diff, in a trusted workspace | The context menu of the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
-| **Reject Change at Cursor** | yes, in such a diff, in a trusted workspace | The context menu of the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
+| **Accept Change at Cursor** | no | The context menu of the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
+| **Reject Change at Cursor** | no | The context menu of the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Accept this change** | no | The bar under a change in the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Reject this change** | no | The bar under a change in the diff a Claude Code request to edit a file opens | [Claude Code](claude.md#requests-to-change-a-file) |
 

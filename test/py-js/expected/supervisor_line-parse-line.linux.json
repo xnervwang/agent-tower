@@ -1,0 +1,252 @@
+{
+ "calls": [
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": "Release"
+   }
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": "Release"
+   }
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": "Old"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "Codex one"
+   }
+  },
+  {
+   "value": {
+    "key": "opencode-plus:ses_SuperVisor01",
+    "sessionId": "ses_SuperVisor01",
+    "sourceId": "opencode-plus",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A (x)"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A\" (B"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A\tB"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "abc:def\n",
+    "sessionId": "def\n",
+    "sourceId": "abc",
+    "title": "T"
+   }
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111\n",
+    "sessionId": "11111111-0000-4000-8000-111111111111\n",
+    "sourceId": "claude-code",
+    "title": "T"
+   }
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": "T"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "😀中"
+   }
+  },
+  {
+   "value": {
+    "key": "opencode-plus:ses_SuperVisor01",
+    "sessionId": "ses_SuperVisor01",
+    "sourceId": "opencode-plus",
+    "title": "👑"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "a\" \"b"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "("
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": {
+    "key": "antigravity:Conv-01",
+    "sessionId": "Conv-01",
+    "sourceId": "antigravity",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

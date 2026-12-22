@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": {
+    "done": "Renamed: the conversation is now titled %(title)r.",
+    "failed": "Not renamed: %(reason)s.",
+    "refused": "Not renamed: %(reason)s.",
+    "unclear": "Unclear whether it was renamed: %(reason)s.",
+    "untaken": "Not renamed: %(reason)s. The title changes only through a VS Code window that shows %(agent)s conversations."
+   }
+  },
+  {
+   "value": " Record the suggestion first with retitle.<script> --suggest, the title on the first line and the reason after it."
+  },
+  {
+   "value": "Not renamed: \"%s\" is kept as a suggestion. Put it to the user in your reply with the reason. If they agree, run retitle.<script> --asked with it."
+  },
+  {
+   "value": "Not noted: \"%s\" was already suggested at %s; do not bring it up again."
+  },
+  {
+   "value": "Not renamed: --asked and --suggest cannot be used together."
+  },
+  {
+   "value": [
+    "--asked",
+    "--suggest"
+   ]
+  },
+  {
+   "value": "usage: retitle.<script> [--asked | --suggest] [DATA_DIR] < title (with --suggest, the reason on the lines after it)"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/chat/resources/opencode-plus/ses_0123456789abcdefABCD.json"
+  },
+  {
+   "value": [
+    "{ROOT}/chat/scratch",
+    1,
+    "ses_0123456789abcdefABCD"
+   ]
+  },
+  {
+   "value": "{ROOT}/chat/resources/opencode-ai/ses_x.json"
+  }
+ ]
+}

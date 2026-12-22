@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data": "not a folder\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the request could not be written ([WinError 3] The system cannot find the path specified: '{ROOT}/data\\\\retitle').\n"
+}

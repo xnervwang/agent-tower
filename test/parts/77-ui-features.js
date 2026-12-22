@@ -145,7 +145,8 @@ module.exports = async ({ eq, root }) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const commands = pkg.contributes.commands.map((c) => c.command);
   const settings = Object.keys(pkg.contributes.configuration.properties);
-  const views = Object.values(pkg.contributes.views).flat().map((v) => v.id);
+  /* A view whose when is false is never shown, as the tree that carries the session list's count in the activity bar. */
+  const views = Object.values(pkg.contributes.views).flat().filter((v) => v.when !== 'false').map((v) => v.id);
   const ours = (x) => !x.startsWith(CHAT);
   /* The views shown only behind a setting off by default, each with that setting. */
   const props = pkg.contributes.configuration.properties;

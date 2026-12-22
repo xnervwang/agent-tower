@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "usage: resources.<script> plan add\n       [-h]\n       [--kind {file,dir,worktree}]\n       [--note NOTE]\n       path\nresources.<script> plan add: error: the following arguments are required: path\n",
+ "stdout": ""
+}

@@ -1,0 +1,22 @@
+{
+ "calls": [
+  {
+   "value": "."
+  },
+  {
+   "value": ".\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "./shared/../other//"
+  },
+  {
+   "value": "./shared/../other//supervisors"
+  },
+  {
+   "value": "./shared/../other//supervisors"
+  },
+  {
+   "value": ".\\plugins\\data\\agent-work-plan-agent-tower"
+  }
+ ]
+}

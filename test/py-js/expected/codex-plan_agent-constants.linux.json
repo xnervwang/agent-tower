@@ -1,0 +1,173 @@
+{
+ "calls": [
+  {
+   "value": "Codex"
+  },
+  {
+   "value": "agentTower.chat"
+  },
+  {
+   "value": "codex"
+  },
+  {
+   "value": "agent-work-plan-agent-tower"
+  },
+  {
+   "value": [
+    "PLUGIN_DATA",
+    "CLAUDE_PLUGIN_DATA"
+   ]
+  },
+  {
+   "value": "{ROOT}/ch/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": {
+    "compactTokenLimit": 0,
+    "unloaded": false
+   }
+  },
+  {
+   "value": "[0-9A-Fa-f][0-9A-Fa-f-]{7,}"
+  },
+  {
+   "value": "5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "turn_id"
+  },
+  {
+   "value": "CODEX_THREAD_ID"
+  },
+  {
+   "value": "it is grouped by date, not by project"
+  },
+  {
+   "value": ".wakeup"
+  },
+  {
+   "value": ".woke"
+  },
+  {
+   "value": "work_plan"
+  },
+  {
+   "value": "the `work_plan` MCP server's `set_row` and `add_row` tools"
+  },
+  {
+   "value": "waiting_on"
+  },
+  {
+   "value": "question"
+  },
+  {
+   "value": "awaits"
+  },
+  {
+   "value": "awaits_title"
+  },
+  {
+   "value": "If a sub-agent or a codex exec run you started is working on it, set the row to doing."
+  },
+  {
+   "value": "Read it with a tool (cat is enough)"
+  },
+  {
+   "value": {
+    "pattern": "(['‘’‚‛])"
+   }
+  },
+  {
+   "value": [
+    "apply_patch",
+    "Write",
+    "Edit"
+   ]
+  },
+  {
+   "value": [
+    "Bash",
+    "exec_command",
+    "shell_command",
+    "shell",
+    "local_shell"
+   ]
+  },
+  {
+   "value": "codex"
+  },
+  {
+   "value": "codex_apps_client_time_context"
+  },
+  {
+   "value": {
+    "pattern": "codex_apps_client_time_context>\\s*<timezone>([^<\\\"\\\\]+)</timezone>"
+   }
+  },
+  {
+   "value": [
+    "\"function_call\"",
+    "\"custom_tool_call\""
+   ]
+  },
+  {
+   "value": [
+    "\"UserMessage\"",
+    "\"user_message\""
+   ]
+  },
+  {
+   "value": "note"
+  },
+  {
+   "value": " Otherwise finish as you were."
+  },
+  {
+   "value": "agent-work-plan:maintain"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "PostToolUse"
+  },
+  {
+   "value": [
+    "agent_tower",
+    "codex_vscode"
+   ]
+  },
+  {
+   "value": {
+    "pattern": "\"(originator|cwd)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""
+   }
+  },
+  {
+   "value": 262144
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "in a shell command"
+  },
+  {
+   "value": "open its SKILL.md and follow it"
+  },
+  {
+   "value": "agent-work-plan:skill-search"
+  },
+  {
+   "value": "{ROOT}/ch"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

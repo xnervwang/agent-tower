@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000000.tz": "{\"offset\": 0, \"theirDate\": \"<masked>\", \"ourDate\": \"<masked>\", \"context\": 1, \"compactedFrom\": 50000.0}",
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"usage\": {\"input_tokens\": 60000}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

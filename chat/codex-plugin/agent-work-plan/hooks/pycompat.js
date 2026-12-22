@@ -12,6 +12,8 @@
  * constants) and runs only on Node's own modules. Its rules:
  *   - A Python keyword argument is a key of an options object given last, under the same name:
  *     request_message(kind, session, to=x, via="tool") is request_message(kind, session, { to: x, via: 'tool' }).
+ *     kw() below makes such a function of one that takes its parameters in order, binding a call as Python binds it
+ *     (bind()).
  *   - Everything is synchronous, as it is in Python: files with fs.*Sync, waits with sleep() below.
  *   - A script exports main(argv, io) and leaves the process alone: it writes with io.out() and io.err(), reads its
  *     input with io.stdin(), its environment with io.env, and returns its exit status (sys.exit(n) is
@@ -25,12 +27,21 @@
  *   - Paths are put together with os_path below (posixpath's, or ntpath's on Windows), not with Node's path module,
  *     which changes the separators and resolves "..". An error of Node's fs is worded as Python's OSError by
  *     oserror() below, which on Windows is "[WinError n] ..." for the os functions Python ran through Windows itself;
- *     where Python names the file, the fs call's error carries the path as the caller gave it (given_paths()).
+ *     where Python names the file, the fs call's error carries the path as the caller gave it (given_paths()). os_path
+ *     also tells whether a path exists, is a folder or is a link (exists, isdir, islink) and normalises one (normpath);
+ *     os.fspath(), os.makedirs() and os.path.expanduser('~') are fspath(), makedirs() and home().
  *   - JSON goes out through json_dumps() below, never JSON.stringify, so that a file written by the Node script has the
  *     bytes the Python one wrote. JavaScript has one number type, so a value Python kept as a float is given as
  *     py_float(n) wherever it can be whole (json_dumps writes py_float(2) as 2.0, as Python wrote 2.0). An object whose
  *     keys look like integers is ordered differently by JavaScript (integer keys first, in order); the plugin's files
  *     have none.
+ *   - What Python makes of a value is written once below, and a module takes it from here rather than writing its own:
+ *     isinstance(v, dict) (is_dict, or the looser is_object some modules use) and isinstance(v, int) (is_int), bool(v)
+ *     (truthy), the number Python compares a value as (numeric), the type name Python's messages give (type_name), an
+ *     exception of one of Python's classes (py_error); a str's white space and digits as Python reads them (SPACE,
+ *     is_space, strip, str_split, isdigit), its length and head in code points (cp_length, cp_head), and hex; repr()
+ *     and str() of a str (repr_str), of a float (float_repr) and of any value json.load gives (py_repr, py_str). A
+ *     module that keeps one of its own says beside it how it differs.
  */
 const fs = require('fs');
 const os = require('os');
@@ -71,6 +82,104 @@ class PyFloat {
 }
 const py_float = (value) => new PyFloat(value);
 
+/* ── A value as Python reads it ──
+   What json.load gives is a dict (a plain object), a list, a str, an int or a float (a number, or a PyFloat), True or
+   False, or None (null, which undefined stands for too). */
+
+/* isinstance(v, dict): a plain object, or one made with no prototype. */
+const is_dict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
+/* The looser test some modules take for isinstance(v, dict): any object but a list, so a PyFloat, a Set or an Error
+   as well. For what JSON.parse gives it is is_dict. */
+const is_object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/* bool(v): None, False, 0, '' and an empty list or dict are false, NaN is true; any other object is true. */
+function truthy(v) {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'number') return v !== 0;
+  if (v instanceof PyFloat) return v.value !== 0;
+  if (Array.isArray(v)) return v.length > 0;
+  if (is_dict(v)) return Object.keys(v).length > 0;
+  return Boolean(v);
+}
+
+/* type(v).__name__, as Python's messages name it: NoneType, str, bool, int, float, list, dict, and function for a
+   function; any other object is a dict, and any other value is named by its typeof (bigint, symbol). */
+function type_name(v) {
+  if (v === null || v === undefined) return 'NoneType';
+  if (typeof v === 'string') return 'str';
+  if (typeof v === 'boolean') return 'bool';
+  if (v instanceof PyFloat) return 'float';
+  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
+  if (Array.isArray(v)) return 'list';
+  if (typeof v === 'function') return 'function';
+  if (typeof v === 'object') return 'dict';
+  return typeof v;
+}
+
+/* An exception of Python's class `name` (ValueError, AttributeError, ...): an Error with that name. */
+function py_error(name, message) {
+  const e = new Error(message);
+  e.name = name;
+  return e;
+}
+
+/* isinstance(v, int): a whole number, or a bool, which Python's int includes. */
+const is_int = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
+
+/* The number Python compares `v` as (a bool as 0 or 1, a PyFloat as its value), or null for anything else. */
+function numeric(v) {
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number') return v;
+  if (v instanceof PyFloat) return v.value;
+  return null;
+}
+
+/* ── A call with keyword arguments ── */
+
+/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
+   bound as Python binds them: in order, then by name from a last options object, a plain object with at least one key
+   and every key a parameter name. A parameter not given is undefined, so that its default applies; a call that fits
+   none raises the TypeError Python raised for it. With `tail`, a last plain object is taken for the options only while
+   fewer than `required` arguments come before it, so that a dict given for the last parameter stays one. */
+function bind(fn, names, required, given, tail = false) {
+  const args = [...given];
+  const last = args[args.length - 1];
+  let named = {};
+  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype
+    && (!tail || args.length < required)) {
+    const keys = Object.keys(last);
+    if (keys.length && keys.every((k) => names.includes(k))) {
+      named = last;
+      args.pop();
+    }
+  }
+  if (args.length > names.length) {
+    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
+      : `from ${required} to ${names.length} positional arguments`;
+    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
+  }
+  const out = names.map((_, i) => args[i]);
+  for (const [k, v] of Object.entries(named)) {
+    const i = names.indexOf(k);
+    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
+    out[i] = v;
+  }
+  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
+  if (missing.length) {
+    const list = missing.map((k) => `'${k}'`);
+    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
+  }
+  return out;
+}
+
+/* `impl` taking its parameters `names` in order or by name, as bind() binds them, under Python's name `name`. */
+function kw(names, required, impl, name = impl.name) {
+  const fn = (...given) => impl(...bind(name, names, required, given));
+  Object.defineProperty(fn, 'name', { value: name });
+  return fn;
+}
+
 /* Python's repr of float `n`: the shortest form that reads back as `n`, with ".0" on a whole one and Python's exponent
    (1e-07, 1e+16) past the range Python writes in full. */
 function floatRepr(n) {
@@ -86,6 +195,14 @@ function floatRepr(n) {
   }
   const s = String(n);
   return /[.e]/.test(s) ? s : `${s}.0`;
+}
+
+/* repr(n) and str(n) of float `n`: floatRepr's form, with nan, inf and -inf where JSON writes NaN and Infinity. */
+function float_repr(n) {
+  if (Number.isNaN(n)) return 'nan';
+  if (n === Infinity) return 'inf';
+  if (n === -Infinity) return '-inf';
+  return floatRepr(n);
 }
 
 /* What Python wrote for number `n`: an int when it is whole and short of 1e16, else its float repr. */
@@ -155,6 +272,58 @@ function shlex_quote(s) {
   return `'${t.replace(/'/g, "'\"'\"'")}'`;
 }
 
+/* ── Text as Python reads it ──
+   A str is a run of code points where a JavaScript string is one of UTF-16 units, so lengths and slices below count
+   code points. */
+
+/* The characters str.isspace() is true of, which str.strip() and str.split() take away. */
+const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
+  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
+/* c.isspace() of a single character `c`. */
+const is_space = (c) => c.length === 1 && SPACE.includes(c);
+
+/* s.strip(). */
+function strip(s) {
+  let i = 0;
+  let j = s.length;
+  while (i < j && is_space(s[i])) i += 1;
+  while (j > i && is_space(s[j - 1])) j -= 1;
+  return s.slice(i, j);
+}
+
+/* s.split(): the words between runs of white space. */
+function str_split(s) {
+  const out = [];
+  let word = '';
+  for (const c of s) {
+    if (is_space(c)) {
+      if (word) out.push(word);
+      word = '';
+    } else word += c;
+  }
+  if (word) out.push(word);
+  return out;
+}
+
+/* len(s), in code points. */
+function cp_length(s) {
+  let n = 0;
+  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
+  return n;
+}
+
+/* s[:n], in code points; a negative `n` counts from the end. */
+const cp_head = (s, n) => (s.length <= n ? s : [...s].slice(0, n).join(''));
+
+/* The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit. */
+const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
+  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
+  + '\u{1f100}-\u{1f10a}';
+const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
+/* s.isdigit(). */
+const isdigit = (s) => DIGITS.test(s);
+
+/* Number `n` in hexadecimal, padded with zeros to `width` digits. */
 const hex = (n, width) => n.toString(16).padStart(width, '0');
 /* The characters str.isprintable() refuses, which repr() writes as escapes. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
@@ -175,6 +344,27 @@ function repr_str(s) {
   }
   return out + quote;
 }
+
+/* repr(v) of a value json.load can give: None, True and False, a str as repr_str writes it, an int in full, a float
+   (a PyFloat, or a number with a fraction) as float_repr writes it, and a list and a dict as Python writes them.
+   Anything else is written as String() writes it. */
+function py_repr(v) {
+  if (typeof v === 'string') return repr_str(v);
+  if (v === null || v === undefined) return 'None';
+  if (v === true) return 'True';
+  if (v === false) return 'False';
+  if (v instanceof PyFloat) return float_repr(v.value);
+  if (typeof v === 'number') {
+    if (!Number.isInteger(v)) return float_repr(v);
+    return Math.abs(v) < 1e21 ? String(v) : BigInt(v).toString();
+  }
+  if (Array.isArray(v)) return `[${v.map(py_repr).join(', ')}]`;
+  if (is_dict(v)) return `{${Object.keys(v).map((k) => `${repr_str(k)}: ${py_repr(v[k])}`).join(', ')}}`;
+  return String(v);
+}
+
+/* str(v) of such a value: a str as it is, anything else as py_repr() writes it. */
+const py_str = (v) => (typeof v === 'string' ? v : py_repr(v));
 
 /* ── os.path: posixpath, or ntpath on Windows ──
    Each function takes and gives strings as Python's does, putting paths together as given, without the clean-up of
@@ -263,7 +453,95 @@ function isabs(p) {
   return rest.length > 0 && SEPS.includes(rest[0]);
 }
 
-const os_path = { sep: WINDOWS ? '\\' : '/', splitdrive, join, split, dirname, basename, isabs };
+/* os.path.normpath(p): "." and empty parts dropped and ".." taken back where it can be; on Windows with \ for the
+   separators, and a \\.\ or \\?\ path left as it is. */
+function normpath(p) {
+  if (!WINDOWS) {
+    if (!p) return '.';
+    let initial = p.startsWith('/') ? 1 : 0;
+    if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
+    const comps = [];
+    for (const comp of p.split('/')) {
+      if (comp === '' || comp === '.') continue;
+      if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
+      else if (comps.length) comps.pop();
+    }
+    return ('/'.repeat(initial) + comps.join('/')) || '.';
+  }
+  if (p.startsWith('\\\\.\\') || p.startsWith('\\\\?\\')) return p;
+  let [prefix, rest] = splitdrive(p.replace(/\//g, '\\'));
+  if (rest.startsWith('\\')) {
+    prefix += '\\';
+    rest = rest.replace(/^\\+/, '');
+  }
+  const comps = rest.split('\\');
+  let i = 0;
+  while (i < comps.length) {
+    if (!comps[i] || comps[i] === '.') comps.splice(i, 1);
+    else if (comps[i] === '..') {
+      if (i > 0 && comps[i - 1] !== '..') {
+        comps.splice(i - 1, 2);
+        i -= 1;
+      } else if (i === 0 && prefix.endsWith('\\')) comps.splice(i, 1);
+      else i += 1;
+    } else i += 1;
+  }
+  if (!prefix && !comps.length) comps.push('.');
+  return prefix + comps.join('\\');
+}
+
+/* os.path.exists(p), os.path.isdir(p) and os.path.islink(p): false, as Python's, where the file system cannot tell. */
+const exists = (p) => statOf(p) !== null;
+const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
+function islink(p) {
+  try { return fs.lstatSync(p).isSymbolicLink(); } catch (_) { return false; }
+}
+
+const os_path = { sep: WINDOWS ? '\\' : '/', splitdrive, join, split, dirname, basename, isabs, normpath, exists, isdir,
+  islink };
+
+/* os.fspath(v) for a str: `v`, or the TypeError Python raises for anything else. */
+function fspath(v) {
+  if (typeof v === 'string') return v;
+  throw new TypeError(`expected str, bytes or os.PathLike object, not ${type_name(v)}`);
+}
+
+/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
+   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
+function home() {
+  const env = process.env;
+  if (WINDOWS) {
+    if ('USERPROFILE' in env) return env.USERPROFILE;
+    if (!('HOMEPATH' in env)) return '~';
+    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
+  }
+  let userhome;
+  if ('HOME' in env) userhome = env.HOME;
+  else {
+    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
+  }
+  return userhome.replace(/\/+$/, '') || '/';
+}
+
+/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised,
+   named as the caller wrote the path (given_paths()); with `exist_ok` a folder already there is no error. */
+function makedirs(name, exist_ok = false) {
+  let [head, tail] = split(fspath(name));
+  if (!tail) [head, tail] = split(head);
+  if (head && tail && !exists(head)) {
+    try {
+      makedirs(head, exist_ok);
+    } catch (e) {
+      if (!(is_os_error(e) && e.code === 'EEXIST')) throw e;
+    }
+    if (tail === '.') return;
+  }
+  try {
+    fs.mkdirSync(name);
+  } catch (e) {
+    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
+  }
+}
 
 /* ── OSError ──
    An error of one of Node's fs calls (its code, errno, syscall, path and dest) as the OSError Python raised for the same
@@ -490,6 +768,8 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
 }
 
 module.exports = {
-  SystemExit, PyFloat, py_float, json_dumps, json_loads, match, fullmatch, search, shlex_quote, repr_str, os_path,
-  OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
+  SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, is_int, numeric, bind, kw, json_dumps,
+  json_loads, match, fullmatch, search, shlex_quote, SPACE, is_space, strip, str_split, cp_length, cp_head, isdigit,
+  hex, repr_str, float_repr, py_repr, py_str, os_path, fspath, home, makedirs, OSError, is_os_error, given_paths,
+  oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
 };

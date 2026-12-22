@@ -228,6 +228,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       changed.fire();
       eq([asks, hidden.badge && hidden.badge.value], [0, 4], 'a hidden view takes its badge from the list\'s counts and does not ask for the model');
     }
+    {
+      /* After a reload with the side bar closed VS Code has not made the list's view: the never-shown tree view of its
+         container carries the count until it is made, and again once it is gone; never both, as the bar adds them up. */
+      const changed = new fake.EventEmitter();
+      const counted = { sections: [], counts: { all: 5, needs: 3 }, sources: [] };
+      const quiet = { model: () => counted, counts: () => counted.counts, onDidChange: changed.event, schedule: () => {} };
+      const counter = { badge: undefined };
+      const lv = new V.SessionListView(vscode, { list: quiet, extensionUri: vscode.Uri.file('/ext'), counter });
+      changed.fire();
+      const before = counter.badge;
+      const shown = viewOf(vscode);
+      lv.resolveWebviewView(shown);
+      changed.fire();
+      const onView = [counter.badge, shown.badge && shown.badge.value];
+      shown.gone();
+      eq([before, onView, counter.badge && counter.badge.value], [{ value: 3, tooltip: '3 conversations need you' }, [undefined, 3], 3],
+        'before the list\'s view is made its count is on the never-shown view, on the list\'s view once it is made, and back when it is gone');
+    }
     view.show();
     await wait(0);
     eq([view.sent.length, asked.pop()], [1, ['schedule']], 'and once on screen again, it is sent and the list read again');

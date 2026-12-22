@@ -38,7 +38,7 @@ const ROUNDS = 20;
 /* A copy of the plugin this extension carries with one extra line in a hook script, so it has another digest. */
 function treeOf(dir) {
   fs.cpSync(plugin.SOURCE, dir, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) });
-  fs.appendFileSync(path.join(dir, 'agent-work-plan', 'hooks', 'run-event.py'), '\n# another build\n');
+  fs.appendFileSync(path.join(dir, 'agent-work-plan', 'hooks', 'run-event.js'), '\n// another build\n');
   return dir;
 }
 

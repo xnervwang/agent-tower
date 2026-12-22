@@ -83,7 +83,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       'a plugin tree whose marketplace is not agent-tower is refused before anything is staged');
 
     /* Every hook and the MCP server start the Node form of their script through the launcher in the Agent Tower folder,
-       whatever the Python found here, and the copy holds no file the plugin does not ship (no launcher.json). */
+       whatever the Python found here, and the copy holds the files the plugin ships but its Python files, which come only
+       from the copy in Codex's cache it replaces (96zf3-codex-old-python), and nothing else (no launcher.json). */
     const aph = path.join(tmp('codex-stage-aph'), 'u s', '.agent-tower');
     const copyFor = (platform, python) => {
       const at = path.join(tmp(`codex-stage-${platform}`), 'codex');
@@ -92,7 +93,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       return { at, hooks: read(path.join(p, 'hooks', 'hooks.json')), mcp: read(path.join(p, '.mcp.json')), digest: read(path.join(p, plugin.DIGEST_FILE)).split('\n'),
         files: listing(p).map((l) => l.split('=')[0]).filter((f) => f !== plugin.DIGEST_FILE) };
     };
-    const shippedFiles = listing(path.join(tree, 'agent-work-plan')).map((l) => l.split('=')[0]);
+    const shippedFiles = listing(path.join(tree, 'agent-work-plan')).map((l) => l.split('=')[0]).filter((f) => !/^hooks\/(.*\.py|run-python\.sh)$/.test(f));
     for (const platform of ['win32', 'linux']) {
       const launcher = plugin.launcherFor({ agentTowerHome: aph, platform });
       const c3 = copyFor(platform, plugin.SHIPPED_PYTHON), cOther = copyFor(platform, OTHER), cNone = copyFor(platform, null);

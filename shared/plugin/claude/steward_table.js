@@ -47,7 +47,9 @@
  * "constructor".
  */
 const fs = require('fs');
-const { match, os_path, sleep } = require('./pycompat');
+const { match, os_path, sleep, is_object: isDict, repr_str: reprString,
+  float_repr: floatRepr } = require('./pycompat');
+const { exists, isdir } = os_path;
 const claude_data = require('./claude_data');
 const { LOCK_SUFFIX, listed } = require('./plan_path');
 const { alive, here } = require('./proc_alive');
@@ -96,14 +98,13 @@ const TICKET_SECONDS = 30 * 60;
 
 const WINDOWS = process.platform === 'win32';
 
-/* Whether `v` is what Python reads as a dict: an object that is not a list (a Table is one). */
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /* `key in d` for dict `d`, whose keys are strings: an own key only, never an inherited name. */
 const has = (d, key) => isDict(d) && typeof key === 'string' && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, dflt). */
 const get = (d, key, dflt = null) => (has(d, key) ? d[key] : dflt);
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. */
+/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. Unlike
+   pycompat's truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set false). */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'number') return v !== 0;
@@ -151,7 +152,8 @@ const floatAt = (holder, key) => {
 };
 
 /* json.loads(text): JSON as Python reads it, which takes NaN, Infinity and -Infinity for numbers. Each number written as
-   a float is noted in FLOATS. A text Python cannot read throws SyntaxError. */
+   a float is noted in FLOATS. A text Python cannot read throws SyntaxError. Kept in this module: the floats it notes go
+   to this module's FLOATS, which floatAt() here reads. */
 function load_json(text) {
   const tag = `NaN ${Math.random()}`;
   const nan = `\u0000${tag}`;
@@ -199,10 +201,12 @@ const read_text = (file) => DECODER.decode(fs.readFileSync(file));
 /* Whether `e` is what Python's OSError or ValueError would have been for a read of a file as JSON. */
 const readFailed = (e) => Boolean(e) && (typeof e.syscall === 'string' || e instanceof SyntaxError
   || e.code === 'ERR_ENCODING_INVALID_ENCODED_DATA' || e.code === 'ERR_INVALID_ARG_VALUE');
-/* Whether `e` is what Python's OSError would have been. */
+/* Whether `e` is what Python's OSError would have been. Unlike pycompat's is_os_error, an error counts by having a
+   system call named, and an OSError made here does not. */
 const isOSError = (e) => Boolean(e) && typeof e.syscall === 'string';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat is a
+   dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -219,40 +223,9 @@ function minus(a, b) {
   throw new TypeError(`unsupported operand type(s) for -: 'float' and '${typeName(b)}'`);
 }
 
-/* Characters repr() writes as an escape (str.isprintable() is false for them), the space aside. */
-const UNPRINTED = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-/* repr() of str `s`. */
-function reprString(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (ch !== ' ' && UNPRINTED.test(ch)) {
-      const [mark, width] = c < 0x100 ? ['x', 2] : c < 0x10000 ? ['u', 4] : ['U', 8];
-      out += `\\${mark}${c.toString(16).padStart(width, '0')}`;
-    } else out += ch;
-  }
-  return out + quote;
-}
-/* repr() of float `n`. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = Object.is(n, -0) ? '-0' : String(n);
-  return /[.e]/.test(s) ? s : `${s}.0`;
-}
-/* repr() of a value read from JSON; `float` when it is a number Python read as a float. */
+/* repr() of a value read from JSON; `float` when it is a number Python read as a float. Unlike pycompat's py_repr, a
+   float is told by `float` rather than by being a PyFloat, and a whole number is written with all its digits at any
+   size. */
 function pyRepr(v, float = false) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -262,37 +235,22 @@ function pyRepr(v, float = false) {
   if (Array.isArray(v)) return `[${v.map((x, i) => pyRepr(x, floatAt(v, String(i)))).join(', ')}]`;
   return `{${Object.keys(v).map((k) => `${reprString(k)}: ${pyRepr(v[k], floatAt(v, k))}`).join(', ')}}`;
 }
-/* str(v) of a value read from JSON. */
+/* str(v) of a value read from JSON: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v, float = false) => (typeof v === 'string' ? v : pyRepr(v, float));
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a PyFloat a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
-/* os.path.join(a, ...parts), which unlike path.join leaves "..", "." and doubled separators as they are. */
+/* os.path.join(a, ...parts), which unlike path.join leaves "..", "." and doubled separators as they are. Kept here for
+   the TypeError Python raised for a first part that is not a str, which pycompat's os_path.join does not raise. */
 const join = (a, ...parts) => os_path.join(fspath(a), ...parts);
 /* os.path.isabs(s). */
 const isabs = os_path.isabs;
 /* os.path.basename(p): what follows the last separator, '' when the path ends in one (path.basename drops it). */
 const basename = os_path.basename;
-/* os.path.exists(p). */
-function exists(p) {
-  try {
-    fs.statSync(p);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-/* os.path.isdir(p). */
-function isdir(p) {
-  try {
-    return fs.statSync(p).isDirectory();
-  } catch (_) {
-    return false;
-  }
-}
 /* time.monotonic(). */
 const monotonic = () => Number(process.hrtime.bigint()) / 1e9;
 

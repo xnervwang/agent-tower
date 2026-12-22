@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}\\home\\.codex\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}\\home\\.codex"
+  }
+ ]
+}

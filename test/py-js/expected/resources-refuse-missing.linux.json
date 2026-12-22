@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "Not registered: {ROOT}/nope does not exist; register a path once it is made.\n",
+ "stdout": ""
+}

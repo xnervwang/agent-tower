@@ -56,7 +56,9 @@
  */
 const fs = require('fs');
 
-const { PyFloat, py_float, json_dumps, search, os_path, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict, py_error: pyError, strip,
+  cp_head: cpHead, repr_str: reprStr, py_repr: pyRepr, py_str: pyStr, is_int: isInt } = require('./pycompat');
+const { exists } = os_path;
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -99,19 +101,12 @@ const DEFAULT_IO = {
 
 /* ── The few pieces of Python the code below relies on ── */
 
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key) on a dict. */
 const get = (d, key) => (has(d, key) && d[key] !== undefined ? d[key] : null);
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a Set is a set,
+   and any value but None, a str, a bool, a number, a list or a dict is an object (a bigint, a function, a Map). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -136,7 +131,8 @@ function item(d, key) {
   return d[key];
 }
 
-/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. */
+/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. Unlike pycompat's truthy, a Set
+   counts by its size and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'boolean') return v;
@@ -150,9 +146,6 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-/* isinstance(v, int), for which a bool counts. */
-const isInt = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
-
 /* The number Python compares `v` as, or undefined for a value that is not one. */
 function numberOf(v) {
   if (typeof v === 'boolean') return v ? 1 : 0;
@@ -162,7 +155,8 @@ function numberOf(v) {
 }
 
 /* a == b for values json.load gives. The same object is equal to itself first, as Python's containers compare their
-   items, so a NaN kept in both is equal; a bool equals the int it is. */
+   items, so a NaN kept in both is equal; a bool equals the int it is. Not shared through pycompat: each module's
+   pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (a === b) return true;
   const x = numberOf(a);
@@ -190,26 +184,11 @@ function iterate(v) {
 const SPACE = new Set('\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
   + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000');
 
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && SPACE.has(s[i])) i += 1;
-  while (j > i && SPACE.has(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
 /* s.lstrip(). */
 function lstrip(s) {
   let i = 0;
   while (i < s.length && SPACE.has(s[i])) i += 1;
   return s.slice(i);
-}
-
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  if (s.length <= n) return s;
-  return [...s].slice(0, n).join('');
 }
 
 /* Two strings compared as Python compares them, code point by code point. */
@@ -223,56 +202,8 @@ function cpCompare(a, b) {
   return x.length - y.length;
 }
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-
-/* Characters str.isprintable() refuses: the Other and Separator categories, the ASCII space excepted. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-
-/* repr() of a str, with Python's choice of quote and its escapes. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* repr() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* repr() of a value json.load can give. */
-function pyRepr(v) {
-  if (typeof v === 'string') return reprStr(v);
-  if (v === null || v === undefined) return 'None';
-  if (v === true) return 'True';
-  if (v === false) return 'False';
-  if (v instanceof PyFloat) return floatStr(v.value);
-  if (typeof v === 'number') {
-    if (!Number.isInteger(v)) return floatStr(v);
-    return Math.abs(v) < 1e21 ? String(v) : BigInt(v).toString();
-  }
-  if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`;
-  if (isDict(v)) return `{${Object.keys(v).map((k) => `${reprStr(k)}: ${pyRepr(v[k])}`).join(', ')}}`;
-  return String(v);
-}
-
-/* str() of a value json.load can give. */
-const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
-
-/* "%d" % n. */
+/* "%d" % n. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 function pyD(n) {
   const v = numberOf(n);
   if (v === undefined) throw new TypeError(`%d format: a number is required, not ${typeName(n)}`);
@@ -280,7 +211,8 @@ function pyD(n) {
 }
 
 /* `args`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object, then `defaults` for the rest. */
+   bound as Python binds them: in order, then by name from a last options object, then `defaults` for the rest. Unlike
+   pycompat's bind(), it fills in the defaults and words its TypeErrors otherwise. */
 function bind(fn, names, required, given, defaults) {
   const args = [...given];
   const last = args[args.length - 1];
@@ -325,7 +257,9 @@ const JSON_CONSTANTS = [['null', () => null], ['true', () => true], ['false', ()
   ['Infinity', () => py_float(Infinity)], ['-Infinity', () => py_float(-Infinity)]];
 
 /* json.loads(text), as Python's decoder reads it: a whole number as a number, one written with a fraction or an
-   exponent, and NaN, Infinity and -Infinity, as PyFloat, so that each is written back as it was read. */
+   exponent, and NaN, Infinity and -Infinity, as PyFloat, so that each is written back as it was read. Not pycompat's
+   json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a dict and a
+   refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   const refuse = (what) => { throw new JSONDecodeError(what); };
@@ -427,7 +361,8 @@ function readText(path) {
   return text.replace(/\r\n?/g, '\n');
 }
 
-/* Whether `e` is an error of the file system, as Python's OSError. */
+/* Whether `e` is an error of the file system, as Python's OSError. Unlike pycompat's is_os_error, any error with a
+   string code and a number errno counts, whether or not the code is one of os.constants.errno. */
 const isOSError = (e) => Boolean(e) && typeof e.code === 'string' && typeof e.errno === 'number';
 
 /* os.stat(path).st_mtime, a float: the seconds plus the nanoseconds times 1e-9, the two added as doubles as Python adds
@@ -444,20 +379,11 @@ function st_mtime(path) {
   return py_float(Number(sec) + Number(nsec) * 1e-9);
 }
 
-/* os.path.exists(path). */
-function exists(path) {
-  try {
-    fs.statSync(path);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
 /* os.path.dirname(p): posixpath's, or ntpath's on Windows. */
 const dirname = os_path.dirname;
 
-/* os.makedirs(name, exist_ok=True): raises when `name` is not a folder afterwards. */
+/* os.makedirs(name, exist_ok=True): raises when `name` is not a folder afterwards. Kept here rather than pycompat's
+   makedirs, which makes each folder itself and takes exist_ok. */
 function makedirs(name) {
   if (!name) throw pyError('FileNotFoundError', "[Errno 2] No such file or directory: ''");
   fs.mkdirSync(name, { recursive: true });

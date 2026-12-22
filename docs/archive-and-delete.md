@@ -6,7 +6,7 @@ You can archive a conversation in Agent Tower to move it to the **Archived sessi
 
 Click **Archive** on a conversation's row or choose **Archive** from its menu. You can archive any conversation this way, even one that's open or running. Archiving removes the conversation from its group and unpins it without stopping it or closing it.
 
-From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
+From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
 
 For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive**. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
 

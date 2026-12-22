@@ -1,0 +1,43 @@
+{
+ "calls": [
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {TMP}/x y (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in  (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in C:/Users/é/😀 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in %s %d (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in None (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in 5 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in True (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in 1.5 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in ['a', \"b'c\"] (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {'a': 1, 'b': [None, False]} (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in /k (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  }
+ ]
+}

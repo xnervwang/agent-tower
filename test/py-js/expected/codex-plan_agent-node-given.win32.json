@@ -1,0 +1,31 @@
+{
+ "calls": [
+  {
+   "value": "run-node.cmd"
+  },
+  {
+   "value": [
+    "{ROOT}/given/node.exe",
+    false
+   ]
+  },
+  {
+   "value": "& '{ROOT}/given/node.exe' '{ROOT}/h/plan-row.<script>' '{ROOT}/p/plan it''s.json'"
+  },
+  {
+   "value": "& '{ROOT}/given/node.exe' 'a'"
+  },
+  {
+   "value": [
+    "{ROOT}/given/node.exe",
+    false
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/given/node.exe",
+    false
+   ]
+  }
+ ]
+}

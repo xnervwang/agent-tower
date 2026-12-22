@@ -1,0 +1,9 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json.lock/held": "",
+  "data/keep.txt": "x"
+ },
+ "status": 1,
+ "stderr": "Nothing was changed, because the lock could not be taken: {ROOT}/chat\\resources\\claude-code\\aa000000-0000-4000-8000-0000000000a1.json.lock was still held after 11 seconds. Run the same command again.\n",
+ "stdout": ""
+}

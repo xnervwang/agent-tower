@@ -28,7 +28,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, run_cli } = require('./pycompat');
+const { json_dumps, run_cli, is_dict: isDict, truthy, type_name: typeName, py_error: pyError, py_str: pyStr,
+  kw } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -52,131 +53,10 @@ let in_panel = planPath.in_panel;
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
 
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
-
-/* Python's name for the type of `v`, as its messages give it. */
-function typeName(v) {
-  if (v === null || v === undefined) return 'NoneType';
-  if (typeof v === 'string') return 'str';
-  if (typeof v === 'boolean') return 'bool';
-  if (v instanceof PyFloat) return 'float';
-  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
-  if (Array.isArray(v)) return 'list';
-  if (typeof v === 'function') return 'function';
-  if (typeof v === 'object') return 'dict';
-  return typeof v;
-}
-
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
-
 /* d.get(key, dflt): the value of an own key, else `dflt`; the AttributeError Python raised when `d` is not a dict. */
 function dictGet(d, key, dflt = null) {
   if (!isDict(d)) throw pyError('AttributeError', `'${typeName(d)}' object has no attribute 'get'`);
   return Object.prototype.hasOwnProperty.call(d, key) ? d[key] : dflt;
-}
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-
-/* repr() of a str. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(new PyFloat(n));
-}
-
-/* repr() of a value json.load can give. */
-function pyRepr(v) {
-  if (typeof v === 'string') return reprStr(v);
-  if (v === null || v === undefined) return 'None';
-  if (v === true) return 'True';
-  if (v === false) return 'False';
-  if (v instanceof PyFloat) return floatStr(v.value);
-  if (typeof v === 'number') {
-    if (!Number.isInteger(v)) return floatStr(v);
-    return Math.abs(v) < 1e21 ? String(v) : BigInt(v).toString();
-  }
-  if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`;
-  if (isDict(v)) return `{${Object.keys(v).map((k) => `${reprStr(k)}: ${pyRepr(v[k])}`).join(', ')}}`;
-  return String(v);
-}
-
-/* str() of a value json.load can give, which is what "%s" puts in. */
-const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
-
-/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object. A parameter not given is undefined,
-   so that its default applies. */
-function bind(fn, names, required, given) {
-  const args = [...given];
-  const last = args[args.length - 1];
-  let named = {};
-  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-    const keys = Object.keys(last);
-    if (keys.length && keys.every((k) => names.includes(k))) {
-      named = last;
-      args.pop();
-    }
-  }
-  if (args.length > names.length) {
-    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-      : `from ${required} to ${names.length} positional arguments`;
-    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
-  }
-  const out = names.map((_, i) => args[i]);
-  for (const [k, v] of Object.entries(named)) {
-    const i = names.indexOf(k);
-    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
-    out[i] = v;
-  }
-  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-  if (missing.length) {
-    const list = missing.map((k) => `'${k}'`);
-    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-  }
-  return out;
-}
-
-/* `impl` taking its parameters `names` in order or by name, as bind() binds them. */
-function kw(names, required, impl) {
-  const fn = (...given) => impl(...bind(impl.name, names, required, given));
-  Object.defineProperty(fn, 'name', { value: impl.name });
-  return fn;
 }
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

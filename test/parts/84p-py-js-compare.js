@@ -6,6 +6,8 @@
 /*
  * shared/plugin/hooks/pycompat.js gives what Python gave (the expected values below are Python's own output), and the
  * cases of test/py-js/cases/ find the Python and Node forms of the plugin's modules agreeing, where a Python is at hand.
+ * Every case has its expected values (test/py-js/expected/), the comparison with them finds one that changed or is
+ * missing, and the Node forms give them in every case, where the system keeps them.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -31,6 +33,143 @@ module.exports = async ({ eq, root, note, tmp }) => {
   eq([P.shlex_quote(''), P.shlex_quote('a-b/c.d'), P.shlex_quote("it's"), P.shlex_quote('a b')], ["''", 'a-b/c.d', "'it'\"'\"'s'", "'a b'"], 'shlex.quote');
   eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678)), '2026-01-02T03:04:05+00:00', 'isoformat in seconds, with +00:00');
   eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678), { timespec: 'microseconds' }), '2026-01-02T03:04:05.678000+00:00', 'isoformat in microseconds');
+  eq([null, false, true, 0, P.py_float(0), P.py_float(-0), NaN, 2.5, '', 'a', [], [0], {}, { a: 1 }].map(P.truthy),
+    [false, false, true, false, false, false, true, true, false, true, false, true, false, true], 'truthy as bool()');
+  eq([null, 'a', true, 1, 2.5, P.py_float(2), [], {}].map(P.type_name), ['NoneType', 'str', 'bool', 'int', 'float', 'float', 'list', 'dict'],
+    'type_name as type(v).__name__');
+  eq([{}, { a: [1] }, [], null, 'x', 1].map(P.is_dict), [true, true, false, false, false, false], 'is_dict as isinstance(v, dict)');
+  eq([{}, [], null, P.py_float(1)].map(P.is_object), [true, false, false, true], 'is_object: any object but a list');
+  const e = P.py_error('ValueError', 'bad value');
+  eq([e.name, e.message, e instanceof Error], ['ValueError', 'bad value', true], "py_error as ValueError('bad value')");
+  eq([P.strip('  \u3000a b\u0085\n'), P.strip('\ufeffx ')], ['a b', '\ufeffx'], 'strip as str.strip(): white space is what str.isspace() takes');
+  eq(P.str_split(' a\u00a0b\tc\u200bd\x1c'), ['a', 'b', 'c\u200bd'], 'str_split as str.split()');
+  eq(['\x1c', '\u200b', '\ufeff', ' ', '\u3000', 'a', '\x85'].map(P.is_space), [true, false, false, true, true, false, true], 'is_space as str.isspace()');
+  eq([P.cp_length('a\u{1f600}b'), P.cp_head('a\u{1f600}bc', 2), P.cp_head('a\u{1f600}bc', -1)], [3, 'a\u{1f600}', 'a\u{1f600}b'],
+    'cp_length and cp_head count code points, as len(s) and s[:n]');
+  eq(['12', '\u00b2', '\u0661\u0662', '\u00bd', '', '1a', '\u2460'].map(P.isdigit), [true, true, true, false, false, false, true], 'isdigit as str.isdigit()');
+  eq(P.hex(255, 4), '00ff', "hex as format(n, '04x')");
+  eq([1, 1e-7, 1e16, NaN, Infinity, -0, 0.1, 123.456].map(P.float_repr), ['1.0', '1e-07', '1e+16', 'nan', 'inf', '-0.0', '0.1', '123.456'],
+    'float_repr as repr() of a float');
+  eq(P.py_repr({ a: [1, P.py_float(2), null, true, "it's", 2 ** 70] }), "{'a': [1, 2.0, None, True, \"it's\", 1180591620717411303424]}",
+    'py_repr as repr() of what json.load gives');
+  eq(['x', null, P.py_float(2), [1]].map(P.py_str), ['x', 'None', '2.0', '[1]'], 'py_str as str()');
+  eq([true, 1, P.py_float(1), 2.5, '1', null].map(P.is_int), [true, true, false, false, false, false], 'is_int as isinstance(v, int)');
+  eq([true, 2.5, P.py_float(3), 'x'].map(P.numeric), [1, 2.5, 3, null], 'numeric: the number Python compares a value as');
+  const f = P.kw(['a', 'b'], 1, function f(a, b = 2) { return [a, b]; });
+  const raised = (call) => { try { call(); return null; } catch (err) { return [err.name, err.message]; } };
+  eq([f(1), f({ b: 3, a: 1 }), raised(() => f()), raised(() => f(1, 2, 3)), raised(() => f(1, { a: 2 }))],
+    [[1, 2], [1, 3], ['TypeError', "f() missing 1 required positional argument: 'a'"],
+      ['TypeError', 'f() takes from 1 to 2 positional arguments but 3 were given'], ['TypeError', "f() got multiple values for argument 'a'"]],
+    'kw binds arguments as def f(a, b=2) binds them, with the TypeErrors Python raises');
+  const windows = process.platform === 'win32';
+  eq(['a//b/./c/../d', '', windows ? 'C:/x/../y' : '//x/../y'].map(P.os_path.normpath), windows ? ['a\\b\\d', '.', 'C:\\y'] : ['a/b/d', '.', '//y'],
+    'os_path.normpath as os.path.normpath (ntpath on Windows)');
+  const pkg = path.join(root, 'package.json');
+  eq([P.os_path.exists(pkg), P.os_path.isdir(pkg), P.os_path.isdir(root), P.os_path.exists(path.join(root, 'no such file')), P.os_path.islink(root)],
+    [true, false, true, false, false], 'os_path.exists, isdir and islink as os.path gives them');
+  eq([P.fspath('a'), raised(() => P.fspath(null))], ['a', ['TypeError', 'expected str, bytes or os.PathLike object, not NoneType']], 'fspath as os.fspath');
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  if (windows) process.env.USERPROFILE = 'C:\\Users\\u'; else process.env.HOME = '/h/u/';
+  const home = P.home();
+  for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  eq(home, windows ? 'C:\\Users\\u' : '/h/u', "home as os.path.expanduser('~'), from USERPROFILE on Windows and HOME elsewhere");
+  const made = path.join(tmp('makedirs'), 'x', 'y');
+  P.makedirs(made);
+  const code = (() => { try { P.makedirs(made); return null; } catch (err) { return err.code; } })();
+  P.makedirs(made, true);
+  eq([P.os_path.isdir(made), code], [true, 'EEXIST'], 'makedirs makes each folder; one already there is FileExistsError (EEXIST) unless exist_ok');
+
+  /* The cases' expected values, which the Node forms are compared with where their Python forms are not there. */
+  {
+    const COMPARE = path.join(root, 'test', 'py-js', 'compare.js');
+    const E = require(path.join(root, 'test', 'py-js', 'expected-values.js'));
+    const caseDir = path.join(root, 'test', 'py-js', 'cases');
+    const caseFiles = fs.readdirSync(caseDir).filter((f) => f.endsWith('.json')).map((f) => path.join(caseDir, f));
+
+    /* Every case has an expected value on each system that keeps them and makes the case, and every expected value is
+       one of a case's. */
+    const wanted = new Set();
+    for (const f of caseFiles) {
+      const c = JSON.parse(fs.readFileSync(f, 'utf8'));
+      for (const system of E.EXPECTED_ON) {
+        if (!(Array.isArray(c.skip_on) && c.skip_on.includes(system))) wanted.add(path.basename(E.expectedPath('', f, system)));
+      }
+    }
+    const kept = fs.readdirSync(E.EXPECTED);
+    eq([[...wanted].filter((n) => !kept.includes(n)), kept.filter((n) => !wanted.has(n))], [[], []],
+      `every case of test/py-js/cases/ has its expected value for ${E.EXPECTED_ON.join(' and ')} where it is made, and every file of test/py-js/expected/ is one`);
+
+    /* The comparison with an expected value finds a change of one character in it, and one that is not there. */
+    const sync = (args, preload = []) => cp.spawnSync(process.execPath, [...preload, COMPARE, ...args],
+      { encoding: 'utf8', env: { ...process.env, PYTHON: path.join(tmp('no-python'), 'python3') } });
+    const one = path.join(caseDir, 'scheduling-describe-numbers.json');
+    const here = E.EXPECTED_ON.includes(process.platform);
+    if (here) {
+      const t = tmp('expected');
+      const copy = E.expectedPath(t, one);
+      fs.copyFileSync(E.expectedPath(E.EXPECTED, one), copy);
+      const same = sync(['--expected', '--expected-dir', t, one]);
+      fs.writeFileSync(copy, fs.readFileSync(copy, 'utf8').replace('123456789012345680000', '123456789012345680001'));
+      const changed = sync(['--expected', '--expected-dir', t, one]);
+      fs.rmSync(copy);
+      const gone = sync(['--expected', '--expected-dir', t, one]);
+      eq([same.status, changed.status, /^FAIL .*\n  call 1 \(describe\) differs:/m.test(changed.stdout), gone.status,
+        gone.stdout.includes(`no expected value for ${process.platform}`)],
+      [0, 1, true, 1, true], 'a case is compared with its expected value alone, and one changed or missing is found');
+
+      /* A call marked "unordered" returns its list in the order the file system lists a folder in. Its expected value
+         is kept once with call 1's two records in one order and once in the other: with the mark both agree, and
+         without it exactly one does, whichever order this file system lists them in. */
+      const listed = path.join(caseDir, 'peeking-records.json');
+      const orders = [tmp('unordered-a'), tmp('unordered-b')];
+      const cases = tmp('unordered-cases');
+      fs.cpSync(path.join(caseDir, 'peeking-records'), path.join(cases, 'peeking-records'), { recursive: true });
+      const marked = JSON.parse(fs.readFileSync(listed, 'utf8'));
+      const kept = JSON.parse(fs.readFileSync(E.expectedPath(E.EXPECTED, listed), 'utf8'));
+      const pair = kept.calls[0].value;
+      orders.forEach((t, i) => {
+        const value = { ...kept, calls: [{ ...kept.calls[0], value: i ? [...pair].reverse() : pair }, ...kept.calls.slice(1)] };
+        fs.writeFileSync(E.expectedPath(t, listed), `${JSON.stringify(value, null, 1)}\n`);
+      });
+      const agreeing = (c) => {
+        const file = path.join(cases, 'peeking-records.json');
+        fs.writeFileSync(file, `${JSON.stringify(c, null, 2)}\n`);
+        return orders.filter((t) => sync(['--expected', '--expected-dir', t, file]).status === 0).length;
+      };
+      const unmarked = { ...marked, calls: marked.calls.map(({ unordered, ...call }) => call) };
+      eq([pair.length, marked.calls[0].unordered, agreeing(marked), agreeing(unmarked)], [2, true, 2, 1],
+        'a call marked unordered is compared whatever order its list comes in, and one not marked in the order it comes in');
+    }
+    /* On a system that keeps no expected values (macOS), a case compared with them is skipped and none is written. */
+    const darwin = path.join(tmp('darwin'), 'darwin.js');
+    fs.writeFileSync(darwin, "Object.defineProperty(process, 'platform', { value: 'darwin' });\n");
+    const skipped = sync(['--expected', one], ['-r', darwin]);
+    const refused = sync(['--write-expected', '--expected-dir', tmp('darwin-written'), one], ['-r', darwin]);
+    eq([skipped.status, skipped.stdout.trim(), refused.status], [0, `skip  ${one} (no expected values are kept for darwin)`, 2],
+      'where no expected values are kept, a case compared with them is skipped, not taken to agree, and none is written');
+
+    /* Every case compared with its expected value, while the Python forms are still here too, so that an expected
+       value the Node form no longer gives is found before they go; in four batches side by side, as below. */
+    if (here) {
+      const batch = (list) => new Promise((resolve) => {
+        const child = cp.spawn(process.execPath, [COMPARE, '--expected', ...list]);
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (d) => { stdout += d; });
+        child.stderr.on('data', (d) => { stderr += d; });
+        child.on('error', (e) => resolve({ status: -1, stdout, stderr: `${stderr}${e.message}` }));
+        child.on('close', (status) => resolve({ status, stdout, stderr }));
+      });
+      const results = await Promise.all([0, 1, 2, 3].map((i) => caseFiles.filter((_, j) => j % 4 === i)).filter((b) => b.length).map(batch));
+      const status = results.some((x) => x.status !== 0) ? 1 : 0;
+      const stdout = results.map((x) => x.stdout).join('');
+      const stderr = results.map((x) => x.stderr).join('');
+      const skips = stdout.split('\n').filter((l) => l.startsWith('skip'));
+      if (skips.length) say(`${skips.length} of the ${caseFiles.length} cases are not compared with an expected value here:\n${skips.join('\n')}`);
+      eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []],
+        `the Node forms give their expected values in every case of test/py-js/cases/ (${caseFiles.length})${status ? `:\n${stdout}${stderr}` : ''}`);
+    } else say(`no expected values are kept for ${process.platform}: the Node forms are not compared with them`);
+  }
 
   /* argparse writes the choices of an invalid choice error with repr() in some Python releases and with str() in
      others; the comparison takes the two as the same list, and keeps a choice that is not a plain quoted word. */

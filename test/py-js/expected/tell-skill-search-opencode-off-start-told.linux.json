@@ -1,0 +1,9 @@
+{
+ "files": {
+  "plans/config.json": "{\"skillSearch\":\"off\"}",
+  "plans/ses_0123456789abcdefFake.skill-search-told": "{\"told\": false}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

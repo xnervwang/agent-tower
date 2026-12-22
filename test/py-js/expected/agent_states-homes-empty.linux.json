@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "/.agent-work-plan"
+  },
+  {
+   "value": "{ROOT}"
+  }
+ ]
+}

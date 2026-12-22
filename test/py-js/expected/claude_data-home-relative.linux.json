@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "value": "rel/home/.claude"
+  },
+  {
+   "value": "rel/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "rel/home/.agent-work-plan"
+  },
+  {
+   "value": "rel/home/.agent-work-plan/supervisors"
+  },
+  {
+   "value": "rel/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  }
+ ]
+}

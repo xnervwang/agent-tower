@@ -1,0 +1,8 @@
+{
+ "files": {
+  "tmpd/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {TMP} is the working folder or a folder above it.\n",
+ "stdout": ""
+}

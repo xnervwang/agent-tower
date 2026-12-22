@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/d/5e000000-0000-0000-0000-000000000000.tz"
+  },
+  {
+   "value": "{ROOT}/d/5e000000-0000-0000-0000-000000000000.tz"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower/5e000000-0000-0000-0000-000000000000.tz"
+  },
+  {
+   "value": "{ROOT}/e/5e000000-0000-0000-0000-000000000000.tz"
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower/5e000000-0000-0000-0000-000000000000.tz"
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower/5e000000-0000-0000-0000-000000000000.tz"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

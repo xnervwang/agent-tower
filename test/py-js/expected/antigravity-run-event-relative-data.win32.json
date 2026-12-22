@@ -1,0 +1,9 @@
+{
+ "files": {
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/antigravity-turns/c0ffee00-0000-4000-8000-0000000000a1.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"<masked>\", \"text\": \"fix the parser\"}\n",
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/antigravity-turns/c0ffee00-0000-4000-8000-0000000000a1.turn.json": "{\"turn\": \"<masked>\", \"open\": true, \"said\": \"fix the parser\"}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{}\n"
+}

@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done."
+  },
+  {
+   "value": "This is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  }
+ ]
+}

@@ -51,10 +51,13 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerChat'],
     'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
   /* When a container holds one view, the side bar's title is "<container>: <view>", unless the two names are the same
-     and it shows the name once, as it does for the session list's container, which holds the session list alone. */
-  eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentTowerSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
-    ['Agent Tower - Conversations', ['Agent Tower - Conversations'], 'Conversations'],
-    'the session list\'s container and its one view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
+     and it shows the name once, as it does for the session list's container, which shows the session list alone; its
+     other view, a tree that is never shown, carries the activity bar's count until the list's view is made. */
+  const sessionViews = pkg.contributes.views.agentTowerSessions;
+  eq([pkg.contributes.viewsContainers.activitybar[0].title, sessionViews.filter((v) => v.when !== 'false').map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title,
+    sessionViews.filter((v) => v.when === 'false').map((v) => [v.id, v.type || 'tree'])],
+    ['Agent Tower - Conversations', ['Agent Tower - Conversations'], 'Conversations', [['agentTower.sessionsCount', 'tree']]],
+    'the session list\'s container and the one view it shows are both titled Agent Tower - Conversations, beside a tree never shown; the panel\'s container Conversations');
   /* The Scheduled tasks view has a tab of its own in the bottom panel, after the Supervisor's, titled as the view is:
      the Conversations tab keeps its three views. A container's one view takes the container's title in the tab, and a
      container whose views are all hidden has no tab, so with the setting off there is no Scheduled tasks tab. */

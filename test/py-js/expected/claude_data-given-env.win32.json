@@ -1,0 +1,76 @@
+{
+ "calls": [
+  {
+   "value": "/c"
+  },
+  {
+   "value": "{ROOT}\\home\\.claude"
+  },
+  {
+   "value": "{ROOT}\\home\\.claude"
+  },
+  {
+   "value": "{ROOT}\\home\\.claude"
+  },
+  {
+   "value": "{ROOT}/process-config"
+  },
+  {
+   "value": "/k"
+  },
+  {
+   "value": "{ROOT}/process-config"
+  },
+  {
+   "value": "/c/plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}\\home\\.claude\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/s"
+  },
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan"
+  },
+  {
+   "value": "/s\\supervisors"
+  },
+  {
+   "value": "/s\\supervisors"
+  },
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan\\supervisors"
+  },
+  {
+   "value": "/s\\supervisors"
+  },
+  {
+   "value": "/s\\supervisors"
+  },
+  {
+   "value": "/t\\supervisors"
+  },
+  {
+   "value": "/c\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/c\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/process-config\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/d"
+  },
+  {
+   "value": "/k\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/d"
+  },
+  {
+   "value": "/k\\plugins\\data\\agent-work-plan-agent-tower"
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "calls": [
+  {
+   "value": {
+    "brief": true,
+    "enabled": false,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "off",
+    "tellTimeZone": false,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": false,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "on",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  }
+ ]
+}

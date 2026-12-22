@@ -32,7 +32,8 @@ const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, match, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, match, run_cli, kw, os_path } = require('./pycompat');
+const { splitdrive } = os_path;
 
 const planPath = require('./plan_path');
 
@@ -70,7 +71,7 @@ class OverflowError extends Error {
   constructor(message) { super(message); this.name = 'OverflowError'; }
 }
 
-/* Whether `v` is a dict: a Map (as loads() gives one) or an object of no class. */
+/* Whether `v` is a dict: a Map (as loads() gives one) or an object of no class; pycompat's is_dict takes no Map. */
 function isDict(v) {
   if (v instanceof Map) return true;
   if (v === null || typeof v !== 'object' || Array.isArray(v) || v instanceof PyFloat) return false;
@@ -83,7 +84,9 @@ const dictGet = (d, k, fallback = null) => (hasKey(d, k) ? (d instanceof Map ? d
 /* The entries of dict `d` in order. */
 const entriesOf = (d) => (d instanceof Map ? [...d.entries()] : Object.keys(d).map((k) => [k, d[k]]));
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
+   int (loads() gives every int as one) and an object other than a dict or a list is named by its
+   typeof (a Set, an Error). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -96,7 +99,7 @@ function typeName(v) {
   return typeof v;
 }
 
-/* bool(v) as Python gives it. */
+/* bool(v) as Python gives it. Unlike pycompat's truthy, a Map (as loads() gives a dict) counts by its size. */
 function truthy(v) {
   if (v === null || v === undefined || v === false || v === '' || v === 0 || v === 0n) return false;
   if (v instanceof PyFloat) return v.value !== 0;
@@ -106,7 +109,8 @@ function truthy(v) {
   return true;
 }
 
-/* Whether `v` is a Python int: a whole number (a bool is one). */
+/* Whether `v` is a Python int: a whole number (a bool is one), or a BigInt, as loads() gives every int, which
+   pycompat's is_int does not take. */
 const isInt = (v) => typeof v === 'boolean' || typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
 /* Whether `v` is a Python number. */
 const isNumber = (v) => isInt(v) || typeof v === 'number' || v instanceof PyFloat;
@@ -118,7 +122,8 @@ const difference = (a, b) => (isInt(a) && isInt(b) ? BigInt(a) - BigInt(b) : num
 const atLeast = (a, b) => (isInt(a) && isInt(b) ? BigInt(a) >= BigInt(b) : numberOf(a) >= numberOf(b));
 
 /* a == b for values read from JSON, as Python compares them: numbers by value whatever their type (True == 1), lists
-   item by item, dicts by their keys and values. */
+   item by item, dicts by their keys and values. Not shared through pycompat: each module's pyEq compares a bool, a
+   BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (isNumber(a) && isNumber(b)) return isInt(a) && isInt(b) ? BigInt(a) === BigInt(b) : numberOf(a) === numberOf(b);
   if (typeof a === 'string' || typeof b === 'string') return a === b;
@@ -162,25 +167,8 @@ function attr(t, name) {
 /* getattr(t, name, fallback). */
 const attrOr = (t, name, fallback) => (hasAttr(t, name) ? t[name] : fallback);
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.join(a, *parts). */
+/* os.path.join(a, *parts). Kept here for the TypeError Python raised for a part that is not a str, which pycompat's
+   os_path.join does not raise. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
   if (!WINDOWS) {
@@ -220,45 +208,6 @@ function isfile(p) {
   try { return fs.statSync(p).isFile(); } catch (_) { return false; }
 }
 
-/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object. */
-function bind(fn, names, required, given) {
-  const args = [...given];
-  const last = args[args.length - 1];
-  let named = {};
-  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-    const keys = Object.keys(last);
-    if (keys.length && keys.every((k) => names.includes(k))) {
-      named = last;
-      args.pop();
-    }
-  }
-  if (args.length > names.length) {
-    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-      : `from ${required} to ${names.length} positional arguments`;
-    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
-  }
-  const out = names.map((_, i) => args[i]);
-  for (const [k, v] of Object.entries(named)) {
-    const i = names.indexOf(k);
-    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
-    out[i] = v;
-  }
-  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-  if (missing.length) {
-    const list = missing.map((k) => `'${k}'`);
-    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-  }
-  return out;
-}
-/* `impl` taking its parameters `names` in order or by name, as bind() binds them. */
-function kw(names, required, impl) {
-  const fn = (...given) => impl(...bind(impl.name, names, required, given));
-  Object.defineProperty(fn, 'name', { value: impl.name });
-  return fn;
-}
-
 /* What json.loads raises for text that is not JSON (a ValueError). */
 class JSONDecodeError extends ValueError {
   constructor(message) { super(message); this.name = 'JSONDecodeError'; }
@@ -269,6 +218,8 @@ class JSONDecodeError extends ValueError {
  * NaN, Infinity and -Infinity are numbers; a whole number is a BigInt, exact however long it is, and one written with a
  * fraction or an exponent a PyFloat (20000.0 stays 20000.0); an object is a Map, in the order of its keys whatever they
  * look like. A byte order mark is not JSON, as for Python.
+ * Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+ * dict and a refusal its own way.
  */
 function loads(text) {
   const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;

@@ -1,0 +1,79 @@
+{
+ "calls": [
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "a b c"
+  },
+  {
+   "value": "abcdef..."
+  },
+  {
+   "value": "abcdef ghi"
+  },
+  {
+   "value": "😀😀..."
+  },
+  {
+   "value": "😀😀😀😀"
+  },
+  {
+   "value": "abc d..."
+  },
+  {
+   "value": "..."
+  },
+  {
+   "value": "..."
+  },
+  {
+   "value": "['a', 'b']"
+  },
+  {
+   "value": "{'k..."
+  },
+  {
+   "value": "x y​z w﻿v"
+  },
+  {
+   "value": "a..."
+  },
+  {
+   "value": "..."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "ab"
+  },
+  {
+   "value": "1.5"
+  },
+  {
+   "value": "a..."
+  },
+  {
+   "value": "a b"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

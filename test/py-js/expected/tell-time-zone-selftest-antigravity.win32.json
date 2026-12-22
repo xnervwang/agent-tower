@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS without time.tzset nothing is said\nSKIP the rest: this Python has no time.tzset\nall checks pass\n"
+}

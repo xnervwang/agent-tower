@@ -39,7 +39,7 @@ test('with the times off the day lines go too', () => {
 
 test('Toggle Focus View works from a chat in the sidebar, and the sidebar\'s history button closes its list', () => {
   const palette = PKG.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.toggleFocusView');
-  assert.match(palette.when, /focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'/);
+  assert.equal(palette.when, 'false', 'left out of the Command Palette: Ctrl+Alt+F and the Focus button run it, in the sidebar as in a tab');
   assert.match(INDEX, /return history\.show\(webview, \{ at: 'top', toggle: true \}\);/);
 });
 

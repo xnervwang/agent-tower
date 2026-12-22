@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/config.json": "{\"replyImages\":true}",
+  "data/ses_df3c20000ffeFakeSession0a1.images-told": "{\"told\": true, \"folder\": \"{ROOT}/chat-home/scratch/ses_df3c20000ffeFakeSession0a1\"}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

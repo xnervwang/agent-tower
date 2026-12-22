@@ -1,0 +1,130 @@
+{
+ "calls": [
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 'make'; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no None; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 5; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 1.5; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no True; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no ['create']; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no {'op': 'create'}; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 'Create'; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no \"it's\"; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 'both \\' and \"'; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 'tab\\tnew\\nline\\\\ \\x07 \\x7f é \\xa0 \\u200b \\u2028 \\ud800 😀 \\U000e0001'; use create, list, update or delete"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "this was not run from a conversation Agent Tower knows"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "this was not run from a conversation Agent Tower knows"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "this was not run from a conversation Agent Tower knows"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "this was not run from a conversation Agent Tower knows"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "this was not run from a conversation Agent Tower knows"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the parameters are not an object"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the parameters are not an object"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the parameters are not an object"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the parameters are not an object"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "there is no 'make'; use create, list, update or delete"
+   }
+  }
+ ]
+}

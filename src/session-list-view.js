@@ -49,8 +49,13 @@ function logoUri(file) {
 class SessionListView {
   /* `list` is src/session-list.js's; `missed()` is called when the page answers New Session with no model to start it
      from. */
-  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {} }) {
+  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {}, counter = null }) {
     this.vscode = vscode;
+    /* A tree view of the list's container that is never shown (package.json agentTower.sessionsCount): VS Code makes a
+       webview view only once it is shown, so until the list's view is made, as after a reload with the side bar closed,
+       the activity bar's count of conversations that need you is on this one; a tree view's badge reaches the bar
+       without its view being made. The bar adds up the counts of a container's views, so one of the two carries it. */
+    this.counter = counter;
     this.list = list;
     this.extensionUri = extensionUri;
     this.say = say;
@@ -86,7 +91,7 @@ class SessionListView {
       /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
       view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else this.inView([]); }),
     ];
-    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; this.inView([]); } });
+    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; this.inView([]); this.post(); } });
     this.list.schedule();
   }
 
@@ -102,10 +107,10 @@ class SessionListView {
   }
 
   post() {
-    if (this.view) {
-      const n = this.list.counts().needs || 0;
-      this.view.badge = n ? { value: n, tooltip: `${n} conversation${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you` } : undefined;
-    }
+    const n = this.list.counts().needs || 0;
+    const badge = n ? { value: n, tooltip: `${n} conversation${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you` } : undefined;
+    if (this.view) this.view.badge = badge;
+    if (this.counter) this.counter.badge = this.view ? undefined : badge;
     if (!this.visible) return false;
     const model = this.pageModel();
     const json = JSON.stringify(model);

@@ -4,7 +4,7 @@ In VS Code, you can use Agent Tower's chat page for Claude Code, Codex, Antigrav
 
 ![A Codex conversation in an editor tab: the last reply shows a bar chart of October spending by category. Below the chart, Agent Tower's plan bar lists the conversation's work plan. Work locally is also visible, and the message box displays the model and approval mode.](../images/shots/codex-conversation.png)
 
-Open an existing Codex conversation from the [Conversations sidebar](conversations.md). To start a new one, run **New Codex Conversation in a Tab** from the Command Palette, or use one of the [other ways to start](#start-a-codex-conversation). If you've used the Codex extension, see [what changes](#coming-from-the-codex-extension).
+Open an existing Codex conversation from the [Conversations sidebar](conversations.md). To start a new one, click the button with the current agent's logo (tooltip: `Choose the agent of a new conversation`) on the **New** bar at the top of the **Conversations** sidebar, pick **Codex**, then click **New in tab**. You can also use one of the [other ways to start](#start-a-codex-conversation). If you've used the Codex extension, see [what changes](#coming-from-the-codex-extension).
 
 ## The Codex program
 
@@ -47,7 +47,9 @@ This entry adds a channel named `Work` that starts its own program with the argu
 
 ## Sign in
 
-Use **New Chat in ChatGPT Sidebar** to open a new Codex conversation in the Agent Tower Chat view in the sidebar (see [Start a Codex conversation](#start-a-codex-conversation)). If Codex has no credentials and its model provider requires an OpenAI sign-in, you see Codex's sign-in page in place of the new conversation. While that page is open in the sidebar, the title bar has no **Session History** or **New Session** button. If you open a new Codex conversation in an editor tab, the same sign-in page appears while the conversation has no messages, as it does in the Codex extension's own tab. Once you sign in, the tab shows the new conversation.
+To open a new Codex conversation in the **Agent Tower Chat** view in the sidebar, pick **Codex** on the **New** bar in the **Conversations** sidebar and click **New in sidebar**. You can also press Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab (see [Start a Codex conversation](#start-a-codex-conversation)).
+
+If Codex has no credentials and its model provider requires an OpenAI sign-in, you see Codex's sign-in page in place of the new conversation. While that page is open in the sidebar, the title bar has no **Session History** or **New Session** button. If you open a new Codex conversation in an editor tab, the same sign-in page appears while the conversation has no messages, as it does in the Codex extension's own tab. Once you sign in, the tab shows the new conversation.
 
 ![The sign-in page in the Agent Tower Chat sidebar: Sign in with ChatGPT, Use API Key and Use device code.](../images/shots/codex-signin.png)
 
@@ -83,21 +85,23 @@ Whichever way you log out, you see `Log out?` with the message `You’ll need to
 
 ## Start a Codex conversation
 
-[Chat pages](chat.md#start-a-conversation) covers the ways you can start a conversation with any agent. Codex also has commands that open a conversation in a chat tab or in the Agent Tower Chat view in the sidebar.
+[Chat pages](chat.md#start-a-conversation) covers the ways you can start a conversation with any agent.
 
 Opening a new conversation page in the sidebar does not start a Codex thread, so no MCP servers run for it yet. Your first message starts the conversation with the model, effort, [approval mode](#permissions-and-approvals) and [plan mode](#plan-mode) you choose on the page.
 
-Run **New Codex Conversation in a Tab** to start in a chat tab. For a new conversation page in the sidebar, use **New Chat in ChatGPT Sidebar** (the Codex extension's name for it; in the Command Palette it is **Agent Tower: New Chat in ChatGPT Sidebar**) or press Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab. When Codex needs a sign-in, the sidebar shows the sign-in page instead ([Sign in](#sign-in)). **Open Codex Sidebar** shows the sidebar's current Codex conversation. If there is no conversation there, the command opens a new conversation page.
+Once Agent Tower finds the Codex program, the `agentTower.chat.tabBarButton` setting controls the button with Codex's logo in an editor's title bar. With the default value (`tab`), click the button to start a Codex conversation in a chat tab. The button is hidden in this mode if the **New** bar already shows Codex. With `sidebar`, click the button to show the current Codex conversation in the sidebar or open a new conversation page there if none is open.
+
+To open a new Codex conversation page in the sidebar from a Codex chat tab, press Ctrl+N (Cmd+N on macOS) in the message box. If Codex needs you to sign in, the sidebar shows its sign-in page instead ([Sign in](#sign-in)).
 
 The default value for `agentTower.chat.commentCodeLens` is `codex`. With that value, select **Implement with Codex** above a TODO comment to start a Codex conversation in the sidebar's **Agent Tower Chat** view. See [Start a conversation](chat.md#start-a-conversation) for when the link appears and what it asks Codex to do.
 
-Run **Open Codex** to start a conversation. It opens in a chat tab unless `agentTower.chat.tabBarButton` is `sidebar`, in which case it opens in the sidebar. If you see Codex in the **New** bar of the **Conversations** sidebar, selecting **New Conversation** starts a Codex conversation. See [Start a conversation](chat.md#start-a-conversation).
+If you see Codex in the **New** bar of the **Conversations** sidebar, selecting **New Conversation** starts a Codex conversation. See [Start a conversation](chat.md#start-a-conversation).
 
 ### The first message of a new conversation
 
 Your first message waits for Codex to return [your administrator's requirements and Codex's permission profiles](#permissions-and-approvals) for the conversation's folder. The Codex extension waits for them too. While you wait, a spinner replaces the arrow on the send button. Hover over the button to see `Loading…`. If you send a message during the wait, it stays in the message box. When Codex returns the requirements and profiles, Agent Tower sends the message automatically and starts the conversation in an approval mode they allow. If you've already exchanged messages in the conversation, Agent Tower sends your next message at once.
 
-Agent Tower opens a new conversation page only after Codex returns `config.toml` for the conversation's folder. If the file hasn't arrived within 60 seconds, the page stays closed. Opening it could show you a model the file doesn't name ([Choose a model and effort](#choose-a-model-and-effort)). **New Codex Conversation in a Tab** then shows an error notification ending with `Try again.` In the sidebar, the Agent Tower Chat view shows its home page.
+Agent Tower opens a new conversation page only after Codex returns `config.toml` for the conversation's folder. If the file hasn't arrived within 60 seconds, the page stays closed. Opening it could show you a model the file doesn't name ([Choose a model and effort](#choose-a-model-and-effort)). When you start the conversation in a tab, an error notification ending with `Try again.` appears. In the sidebar, the Agent Tower Chat view shows its home page.
 
 ## On the conversation page
 
@@ -241,7 +245,7 @@ Choosing **Full access** in the approval mode menu, or reaching it with Shift+Ta
 
 When a subagent needs approval, you see Codex's own wording with the subagent's name, such as `Do you want Test runner to run this command?`.
 
-If the approval settings in `config.toml` match none of the three modes, the menu adds `Custom (config.toml)` with the description `Uses permissions defined in config.toml`. You can also choose any permission profile defined in a `[permissions.<id>]` table in `config.toml`. The menu shows each profile's id and description, or `Uses the permissions defined by this profile` if the profile has no description. To edit the file, run **Open Codex config.toml** ([Codex Settings](#codex-settings)).
+If the approval settings in `config.toml` match none of the three modes, the menu adds `Custom (config.toml)` with the description `Uses permissions defined in config.toml`. You can also choose any permission profile defined in a `[permissions.<id>]` table in `config.toml`. The menu shows each profile's id and description, or `Uses the permissions defined by this profile` if the profile has no description. To edit the file, click **Open config.toml** in the [Codex Settings](#codex-settings) tab.
 
 An administrator can limit your choice with requirements set in `requirements.toml` or a device policy. Agent Tower reads the requirements and `config.toml` that apply to the conversation's folder.
 
@@ -328,7 +332,7 @@ As on Codex's own page, `Implement this plan?` replaces the message box. When yo
 
 ### Goals
 
-To give a conversation a goal, run **Set Goal...** from the Command Palette or type `/goal <objective>` in the conversation. You can then follow and manage the goal from the goal bar above the message box.
+To give a conversation a goal, type `/goal <objective>` in the conversation. You can then follow and manage the goal from the goal bar above the message box.
 
 ![The Edit goal box open over a Codex conversation, with the goal bar, Pursuing goal and the time spent, below it.](../images/shots/codex-goal.png)
 
@@ -338,7 +342,7 @@ From the bar, you can pause a goal marked `Pursuing goal`, and resume one marked
 
 You can also edit the objective or clear the goal from the bar. When you edit, the current objective is already filled in. When Codex achieves the goal, the bar disappears and `Goal achieved in <time>` appears under the reply until you set another goal.
 
-Use **Pause Goal**, **Resume Goal** or **Clear Goal** to manage the goal in the active chat tab, or choose one of these commands on a row in the Conversations sidebar to act on that conversation's goal. Agent Tower reads goals only for the rows you can see, so a row shows its goal and these commands a moment after it scrolls into view. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
+To manage a conversation's goal, right-click its row in the **Conversations** sidebar and choose **Pause Goal**, **Resume Goal** or **Clear Goal**. Agent Tower reads goals only for the rows you can see, so a row shows its goal and these commands a moment after it scrolls into view. The conversation's [Agent map](chat.md#agent-map) also lists the goal, where you can use **Pause**, **Resume** or **Clear**.
 
 ### Wake-ups
 
@@ -412,7 +416,7 @@ If you use an API key or set your own provider in `config.toml` (such as Amazon 
 
 ### Speed
 
-If you sign in with ChatGPT or Amazon Bedrock, you can choose from the speeds Codex offers for your model in the **Speed** row of the model list. You can also type `/fast` or `/ultrafast` to pick a speed. Run **Cycle Codex Speed** to cycle from `Standard` through the speeds your model offers and back to `Standard`.
+If you sign in with ChatGPT or Amazon Bedrock, you can choose from the speeds Codex offers for your model in the **Speed** row of the model list. You can also type `/fast` or `/ultrafast` to pick a speed.
 
 The conversation you pick a speed in uses it from its next turn, and Agent Tower saves it to `config.toml` for the conversations you start after it, as Codex's own page does. Other open conversations keep their own speed until you open them again. To return to `Standard`, pick the same speed again.
 
@@ -435,7 +439,7 @@ Agent Tower sends the value with the request to start or open a conversation and
 
 ## Codex Settings
 
-Run **Codex Settings** to change Codex's configuration in an editor tab. From a Codex conversation, you can also type `/settings` or choose **Codex settings** from the header's **Settings** menu. Each of these opens the tab at **General**. Changes you make to Codex's configuration are written to `config.toml` or `AGENTS.md` and apply on Codex's own page and in the terminal.
+To change Codex's configuration in an editor tab, type `/settings` in a Codex conversation or choose **Codex settings** from the header's **Settings** menu. Both open the tab at **General**. Changes you make to Codex's configuration are written to `config.toml` or `AGENTS.md` and apply on Codex's own page and in the terminal.
 
 ![The General section of the Codex Settings tab: app language, review delivery, speed and the message box options.](../images/shots/codex-settings.png)
 
@@ -473,7 +477,9 @@ Select **Log out** to end a ChatGPT or API key session.
 
 The [work plan](work-plan.md) in Codex requires the `agent-work-plan@agent-tower` plugin. Agent Tower installs it in `CODEX_HOME`. Agent Tower trusts the plugin's hooks only after you agree: see [Trust the work plan hooks](#trust-the-work-plan-hooks).
 
-If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. It shows you the hooks first. If Codex lists none of the plugin's hooks, for example because Codex's plugins feature is off (`features.plugins = false` in `config.toml`), the command says there is nothing to trust. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it. Picking another [token mode](token-costs.md#choose-a-token-mode) afterwards doesn't load it again; **Install the Work Plan Plugin into Codex** does.
+If the plugin is missing or its hooks are not trusted, click the warning row above the plan in the Work plan view to install the missing plugin or trust its hooks. Before trusting the hooks, Agent Tower shows them to you. If Codex lists none of the plugin's hooks, for example because Codex's plugins feature is off (`features.plugins = false` in `config.toml`), Agent Tower says there is nothing to trust.
+
+Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it. Picking another [token mode](token-costs.md#choose-a-token-mode) afterwards doesn't load it again; **Install the Work Plan Plugin into Codex** does.
 
 Codex can load the work plan plugin from another extension's marketplace. Agent Tower installs and loads its own copy, `agent-work-plan@agent-tower`, even when Codex loads another copy. While both copies are loaded, each Codex conversation runs the hooks from both copies, and you see the row `Another work plan plugin is loaded in Codex` in the Work plan view. To stop loading Agent Tower's copy, run **Agent Tower: Stop Loading the Work Plan Plugin in Codex**. To load it again, run **Agent Tower: Install the Work Plan Plugin into Codex**. Agent Tower removes the entry that Codex Plus registered in Codex's `config.toml` even if Codex Plus is still installed. It also removes the entry for a copy left by an extension that is no longer installed.
 
@@ -491,9 +497,9 @@ If the builds have the same version and their install times can't be compared, t
 
 Agent Tower 1.4.0 and earlier do not record which build installed the plugin. A window running one of those builds puts its copy back within seconds of another window replacing it. The first time this happens in a newer window, you see a warning that names the older versions installed on your machine. It asks you to reload or close the window running the older build to stop it from putting its copy back. The newer window leaves the older copy in place for 1 minute before installing its own again. If the older window puts its copy back soon after each retry, the newer window waits 2 minutes before the next retry, then 4, 8, 16 and 30 minutes, and 30 minutes between retries after that. Once its own copy stays in place for 30 minutes, the wait resets to 1 minute.
 
-Codex runs the hooks only after you trust them. It keeps one trusted hash per hook, so it asks again when another build's copy replaces the one you trusted. Only a window running the build whose copy is in Codex asks you to trust the hooks. In that window, the card appears above the message box when you next send a message to a Codex conversation. You can also use the row above the plan or run **Trust the Work Plan Hooks in Codex**.
+Codex runs the hooks only after you trust them. It keeps one trusted hash per hook, so it asks again when another build's copy replaces the one you trusted. Only a window running the build whose copy is in Codex asks you to trust the hooks. In that window, the card appears above the message box when you next send a message to a Codex conversation. You can also use the row above the plan.
 
-A newer window may leave an older build's copy in place. If it does, it asks you to trust its hooks only after it installs its own copy again. In windows running other builds, the row says the hooks are waiting for trust. Clicking the row or running **Trust the Work Plan Hooks in Codex** there only tells you which window will ask. Codex Settings > Hooks also lets you trust the hooks.
+A newer window may leave an older build's copy in place. If it does, it asks you to trust its hooks only after it installs its own copy again. In windows running other builds, the row says the hooks are waiting for trust. Clicking the row there only tells you which window will ask. Codex Settings > Hooks also lets you trust the hooks.
 
 ### Trust the work plan hooks
 
@@ -503,7 +509,7 @@ Agent Tower asks nothing when a window opens, when it installs or updates the pl
 
 - **Trust them** approves the hooks the card counts. The card disappears from every Codex page in the window. Codex starts running those hooks with your next message.
 - **Show the hooks** opens `Work plan hooks`, which lists each hook's command. The card stays.
-- **Not now** puts the card away. The window doesn't ask about the same hooks again until you reload it. To trust them later, use **Review hooks** among the message box tools, the warning row above the plan, or **Trust the Work Plan Hooks in Codex**.
+- **Not now** puts the card away. The window doesn't ask about the same hooks again until you reload it. To trust them later, use **Review hooks** among the message box tools or the warning row above the plan.
 
 While an approval, a question or a plan is waiting on a Codex page, the page hides the card that asks you to [choose a token mode](token-costs.md#choose-a-token-mode) and the `Trust work plan hooks?` card. Once no request is waiting, each card returns to its place, still unanswered.
 
@@ -582,7 +588,7 @@ These are Agent Tower's settings for Codex conversations; the ones all four agen
 
 ## Commands
 
-In the Command Palette, each title starts with `Agent Tower: `. Commands all four agents share are in [Chat pages](chat.md#commands).
+In the Command Palette, each title starts with `Agent Tower: `. [Commands](settings.md#commands) lists which commands are in the Command Palette and where else you can use each one. Commands all four agents share are in [Chat pages](chat.md#commands).
 
 | Command | What it does |
 | --- | --- |
@@ -597,7 +603,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all fou
 | **Codex Settings**, **Open Codex config.toml** | Open the Codex Settings tab, or Codex's `config.toml` in the editor: [Codex Settings](#codex-settings) |
 | **Cycle Codex Speed** | Switches Codex to its next speed, with a ChatGPT or Amazon Bedrock sign-in: [Speed](#speed) |
 | **Open Codex Command Menu** | Opens VS Code's **Show All Commands**, as Codex's command of that name does. Shown while a Codex program is found |
-| **Open a New Codex Session in Terminal** (also **Open new Codex session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `codex` session in a terminal named `Codex`. From a conversation it opens at the bottom of the window, in the conversation's folder and with its channel; from the Command Palette it opens beside the editor, with the channel you pick when there are several. The terminal session is separate from the conversation. If the help for `codex` lists `--no-daemon`, Agent Tower adds that option to the command so the session neither uses nor starts Codex's shared background server. The terminal closes when `codex` exits with code 0 |
+| **Open a New Codex Session in Terminal** (also **Open new Codex session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `codex` session in a terminal named `Codex`. From a conversation it opens at the bottom of the window, in the conversation's folder and with its channel. The terminal session is separate from the conversation. If the help for `codex` lists `--no-daemon`, Agent Tower adds that option to the command so the session neither uses nor starts Codex's shared background server. The terminal closes when `codex` exits with code 0 |
 | **Show MCP Servers** | When the chat tab in front is a Codex conversation, shows Codex's MCP servers and the state of each server. Lists servers from `config.toml` first, then servers from plugins. Both lists are sorted by name |
 
 ## Limits

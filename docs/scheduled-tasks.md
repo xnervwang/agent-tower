@@ -14,9 +14,9 @@ Agent Tower's background process runs your tasks (see [Conversations in the back
 
 ## Where scheduled tasks appear
 
-Scheduled tasks are on by default. Open the **Scheduled tasks** tab in VS Code's bottom panel. If your VS Code display language is Simplified Chinese, the tab is called **定时任务**. With `workbench.panel.showLabels` set to `false`, or with the tab dragged to the activity bar, the tab shows a calendar icon instead of its name. You can drag the view elsewhere, and VS Code keeps it where you put it. The Command Palette has three commands for scheduled tasks: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**.
+Scheduled tasks are on by default. Open the **Scheduled tasks** tab in VS Code's bottom panel. If your VS Code display language is Simplified Chinese, the tab is called **定时任务**. With `workbench.panel.showLabels` set to `false`, or with the tab dragged to the activity bar, the tab shows a calendar icon instead of its name. You can drag the view elsewhere, and VS Code keeps it where you put it.
 
-To disable scheduled tasks, set the user setting `agentTower.chat.scheduledTasks` to `false`. This hides the tab and all three commands, and no task runs until you turn the setting on again.
+To disable scheduled tasks, set the user setting `agentTower.chat.scheduledTasks` to `false`. This hides the tab, and no task runs until you turn the setting on again.
 
 Only Agent Tower's background process runs tasks, so `agentTower.chat.runInBackground` must also be on. It's on by default. If tasks won't run or you can't read or change the list, check the message at the top of the **Scheduled tasks** view.
 
@@ -26,11 +26,11 @@ Only Agent Tower's background process runs tasks, so `agentTower.chat.runInBackg
 | The background conversations are stopped (**Stop Background Conversations**) | No task runs, and the list cannot be read | Open a conversation: the background process starts again |
 | The background process is not running | No task runs, and the list cannot be read | Open a conversation, then choose **Try Again** |
 | The background process runs an earlier build of Agent Tower, which has no scheduled tasks | No task runs | Choose **Restart Background Process** |
-| This workspace is not trusted | The tasks are listed, but you cannot make, change or pause them from this window, and **Agent Tower: New Scheduled Task** and **Agent Tower: Pause All Scheduled Tasks** are not in the Command Palette | Trust the workspace |
+| This workspace is not trusted | The tasks are listed, but you cannot make, change or pause them from this window | Trust the workspace |
 
 ## Make a task
 
-Choose **New Task** at the top of the **Scheduled tasks** view, or run **Agent Tower: New Scheduled Task**. The form opens in an editor tab titled **New Scheduled Task**. You can also open the form from a chat page with that conversation already selected. See [On the chat page](scheduled-tasks-manage.md#on-the-chat-page).
+Choose **New Task** at the top of the **Scheduled tasks** view. The form opens in an editor tab titled **New Scheduled Task**. You can also open the form from a chat page with that conversation already selected. See [On the chat page](scheduled-tasks-manage.md#on-the-chat-page).
 
 ### Name the task and write the prompt
 

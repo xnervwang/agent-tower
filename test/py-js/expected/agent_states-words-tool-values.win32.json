@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": "waiting for the user to approve [1, 'x'] in its window"
+  },
+  {
+   "value": "waiting for the user to approve {'a': 1, 'b': [None, True]} in its window"
+  },
+  {
+   "value": "waiting for the user to approve 1e-05 in its window"
+  },
+  {
+   "value": "waiting for the user to approve 2.5e-07 in its window"
+  },
+  {
+   "value": "waiting for the user to approve 0.5 in its window"
+  },
+  {
+   "value": "waiting for the user to approve 10000000000000000 in its window"
+  },
+  {
+   "value": "waiting for the user to approve 1e+21 in its window"
+  },
+  {
+   "value": "waiting for the user to approve True in its window"
+  },
+  {
+   "value": "waiting for the user to approve a tool in its window"
+  },
+  {
+   "value": "waiting for the user to approve a tool in its window"
+  }
+ ]
+}

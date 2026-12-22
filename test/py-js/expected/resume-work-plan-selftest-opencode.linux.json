@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS no plan -> silent\nPASS plan with no open row -> says the context is now at its smallest\nPASS   and that the plan has no open rows\nPASS   without the plan's path or asking for it to be read\nPASS   and that it is not the user speaking\nPASS an open row under a closed one -> the whole message\nPASS a plan that cannot be read -> the whole message\nPASS plan with an open row -> points at it by absolute path\nPASS   says the context is now at its smallest\nPASS   asks for it to be read with a tool first\nPASS   and says where the next step is written\nPASS   and hands back nothing from the transcript\nPASS another conversation's plan is not this one's\nPASS source=startup -> silent\nPASS another event -> silent\nPASS malformed input fails open\nPASS latest reply matches the quiet pattern -> silent\nPASS   still matched past a turn of tool calls alone\nPASS an ordinary reply after a relay -> speaks\nPASS a pattern that does not compile matches nothing\nPASS plans switched off -> silent\n\nall checks pass\n"
+}

@@ -59,7 +59,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(/\| `agentTower\.tokenMode` \| `all` \|/.test(settingsDoc), true, 'and the settings chapter has a row for it');
     const cmd = pkg.contributes.commands.find((c) => c.command === choice.COMMAND);
     eq([!!cmd, (pkg.contributes.menus.commandPalette.find((c) => c.command === choice.COMMAND) || {}).when],
-      [true, '!agentTower.alone'], 'the command behind the status bar entry is declared and in the palette while something uses this extension');
+      [true, 'false'], 'the command behind the status bar entry is declared and left out of the command palette, the status bar entry being its way in');
     const undo = fake.install(fake.create().vscode);
     fake.fresh(root);
     eq(require(path.join(root, 'src', 'host.js')).COMMANDS.includes('chooseTokenMode'), true, 'and registered with the others');

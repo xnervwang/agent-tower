@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/01a2fa4e-0000-7000-8000-000000000003.json": "{\n \"version\": 1,\n \"nodes\": [\n  {\n   \"state\": \"doing\",\n   \"title\": \"first row doing\"\n  },\n  {\n   \"state\": \"todo\",\n   \"title\": \"x\",\n   \"children\": [\n    {\n     \"state\": \"doing\",\n     \"title\": \"a child doing \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"\n    },\n    {\n     \"state\": \"done\",\n     \"title\": \"d\"\n    }\n   ]\n  },\n  {\n   \"state\": \"doing\",\n   \"title\": 5\n  },\n  {\n   \"state\": \"doing\",\n   \"title\": null\n  },\n  \"not a row\",\n  {\n   \"state\": \"doing\",\n   \"title\": \"r5\"\n  },\n  {\n   \"state\": \"doing\",\n   \"title\": \"r6\"\n  },\n  {\n   \"state\": \"doing\",\n   \"title\": \"r7\"\n  }\n ]\n}\n",
+  "data/01a2fa4e-0000-7000-8000-000000000003.json.watermark": "{\"spoken\": [0.7, 0.85], \"context\": 2}\n",
+  "t/rollout.jsonl": "{\"timestamp\": \"t\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"assistant\", \"content\": [{\"type\": \"output_text\", \"text\": \"earlier\"}]}}\n{\"timestamp\": \"t\", \"type\": \"event_msg\", \"payload\": {\"type\": \"token_count\", \"info\": {\"last_token_usage\": {\"input_tokens\": 24480}, \"model_context_window\": 258400}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

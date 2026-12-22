@@ -10,9 +10,12 @@
  * Earlier builds registered each hook as `python3 <script>.py` (on Linux and macOS through hooks/run-python.sh) and the
  * MCP server as a Python program. A Codex conversation started before Codex held a Node copy keeps the hooks and the
  * MCP server it read at its start: its hook commands name <copy>/hooks/<script>.py, and its MCP server, a Python
- * process, runs other scripts of the copy as it needs them. Codex installs a copy at the same path for the same plugin
- * version, so the copy that replaced it keeps the .py files the plugin still carries, and the conversation finds them
- * there. They stop being needed once no codex program that may have started before then is running.
+ * process, runs other scripts of the copy and imports the skill search's library from vendor/ as it needs them. Codex
+ * installs a copy at the same path for the same plugin version, in place of the one there. So a copy staged for it takes
+ * the plugin's Python files (isPython) from the copy in Codex's cache at that path (cachedCopy, carry), before Codex
+ * installs it in place of that one, and never from the plugin this extension carries: the conversation finds there the
+ * very files it started with, and a copy that has none passes none on. They stop being needed once no codex program that
+ * may have started before then is running.
  *
  *   lookAtOldPython(home, { now, starts, machine })
  *            Called at each install and at each pass of the window (chat/src/host/codex-work-plan.js), as plugin-strays.js
@@ -28,12 +31,18 @@
  *            (PYCACHE) goes, and the record says `done`. Resolves to what it found: 'no copy', 'python registered',
  *            'recorded', 'cannot tell', 'running', 'other machines', 'done' (this call) or 'gone' (an earlier one).
  *   keepsPython(home)
- *            Whether a copy staged for CODEX_HOME `home` carries the plugin's .py files: until the record says `done`.
- *            From then on staging leaves out what leftOut() names.
- *   leftOut(pluginDir)
- *            The files of the plugin folder `pluginDir` a copy without Python leaves out, as paths relative to it with
- *            forward slashes: each hooks/<script>.py that has a hooks/<script>.js beside it, and hooks/run-python.sh
- *            once no other .py is left in hooks/.
+ *            Whether a copy staged for CODEX_HOME `home` takes the Python files of the copy in Codex's cache: until the
+ *            record says `done`. From then on a staged copy holds none.
+ *   isPython(rel), pythonFiles(pluginDir)
+ *            The plugin's Python files: each .py under hooks/ and vendor/, and hooks/run-python.sh; Python's bytecode
+ *            folders are not among them. pythonFiles() lists those of plugin folder `pluginDir`, as paths relative to it
+ *            with forward slashes.
+ *   cachedCopy(home, version)
+ *            The folder of the copy of version `version` in Codex's cache for CODEX_HOME `home`, or null when there is
+ *            none.
+ *   carry(from, to)
+ *            Copies the Python files of plugin folder `from` into plugin folder `to`, each to the same place and with
+ *            its mode, so that run-python.sh can still be run; a file that cannot be copied stops it.
  *
  * Nothing here changes a copy in Codex's cache. Codex runs every conversation's hooks from that copy and checks the
  * hash of all its files before each hook it runs, so a file taken out of it would stop every hook until the user trusts
@@ -85,13 +94,43 @@ function cachedCopies(home) {
   return list.map((v) => path.join(dir, v)).filter((d) => fs.existsSync(path.join(d, '.codex-plugin')));
 }
 
-function leftOut(pluginDir) {
-  let list = [];
-  try { list = fs.readdirSync(path.join(pluginDir, 'hooks')); } catch (_) { return []; }
-  const out = list.filter((n) => n.endsWith('.py') && list.includes(`${n.slice(0, -3)}.js`)).map((n) => `hooks/${n}`);
-  const pyLeft = list.some((n) => n.endsWith('.py') && !out.includes(`hooks/${n}`));
-  if (!pyLeft && list.includes(RUN_PYTHON)) out.push(`hooks/${RUN_PYTHON}`);
+function cachedCopy(home, version) {
+  const dir = path.join(names.cacheDir(home), String(version || ''));
+  return version && fs.existsSync(path.join(dir, '.codex-plugin')) ? dir : null;
+}
+
+function isPython(rel) {
+  const p = String(rel || '').split(/[\\/]+/).filter(Boolean);
+  if (p.length < 2 || (p[0] !== 'hooks' && p[0] !== 'vendor') || p.includes('__pycache__')) return false;
+  const name = p[p.length - 1];
+  return name.endsWith('.py') || (p.length === 2 && p[0] === 'hooks' && name === RUN_PYTHON);
+}
+
+function pythonFiles(pluginDir) {
+  const out = [];
+  const walk = (rel) => {
+    let list = [];
+    try { list = fs.readdirSync(path.join(pluginDir, ...rel.split('/')), { withFileTypes: true }); } catch (_) { return; }
+    for (const e of list) {
+      const r = `${rel}/${e.name}`;
+      if (e.isDirectory()) { if (e.name !== '__pycache__') walk(r); } else if (e.isFile() && isPython(r)) out.push(r);
+    }
+  };
+  walk('hooks');
+  walk('vendor');
   return out.sort();
+}
+
+function carry(from, to) {
+  const list = pythonFiles(from);
+  for (const rel of list) {
+    const src = path.join(from, ...rel.split('/'));
+    const dst = path.join(to, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+    fs.chmodSync(dst, fs.statSync(src).mode & 0o7777);
+  }
+  return list;
 }
 
 function keepsPython(home) {
@@ -136,4 +175,5 @@ async function lookAtOldPython(home, { now = Date.now(), starts = codexStarts, m
   return 'done';
 }
 
-module.exports = { LEFT_FILE, CLEAR_PREFIX, clearFile, PYCACHE, registersPython, cachedCopies, leftOut, keepsPython, lookAtOldPython };
+module.exports = { LEFT_FILE, CLEAR_PREFIX, clearFile, PYCACHE, registersPython, cachedCopies, cachedCopy, isPython, pythonFiles, carry, keepsPython,
+  lookAtOldPython };
