@@ -247,7 +247,8 @@ function makedirs(name) {
 // kept, which json.load then refuses.
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-/* json.load() of file `file`; throws where Python raises OSError or ValueError. */
+/* json.load() of file `file`; throws where Python raises OSError or ValueError. Kept here: the other modules' load_json
+   take the text, or give null for a file they cannot read. */
 const load_json = (file) => JSON.parse(UTF8.decode(fs.readFileSync(file)));
 
 /* ---- the module ---- */

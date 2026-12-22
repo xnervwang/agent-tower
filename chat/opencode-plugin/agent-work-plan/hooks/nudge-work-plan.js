@@ -256,7 +256,9 @@ const JSON_CONSTANTS = [['null', () => null], ['true', () => true], ['false', ()
   ['Infinity', () => py_float(Infinity)], ['-Infinity', () => py_float(-Infinity)]];
 
 /* json.loads(text), as Python's decoder reads it: a whole number as a number, one written with a fraction or an
-   exponent, and NaN, Infinity and -Infinity, as PyFloat, so that each is written back as it was read. */
+   exponent, and NaN, Infinity and -Infinity, as PyFloat, so that each is written back as it was read. Not pycompat's
+   json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a dict and a
+   refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   const refuse = (what) => { throw new JSONDecodeError(what); };

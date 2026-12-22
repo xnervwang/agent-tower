@@ -276,7 +276,9 @@ const JSON_WORDS = [['null', () => null], ['true', () => true], ['false', () => 
 
 /* json.loads(text) as Python's decoder reads it: NaN, Infinity and -Infinity are numbers, a number written with a fraction
    or an exponent is a float (a PyFloat), a whole one an int, and an object a dict in the order its keys first appear,
-   the last value of a repeated key kept. Throws a ValueError for anything Python refuses, a byte order mark included. */
+   the last value of a repeated key kept. Throws a ValueError for anything Python refuses, a byte order mark included.
+   Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+   dict and a refusal its own way. */
 function loads(s) {
   const refuse = (what) => {
     const e = new Error(what);
@@ -526,6 +528,8 @@ function config_dir() {
   return process.env.CLAUDE_CONFIG_DIR || join(userHome(), '.claude');
 }
 
+/* The JSON in the file at `p` as loads() reads it, or null where Python's json.load raised. Kept here: the other
+   modules' load_json take the text, or raise. */
 const load_json = kw(['path'], 1, function load_json(p) {
   try {
     return loads(readText(p));

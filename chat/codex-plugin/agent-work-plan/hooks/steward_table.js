@@ -151,7 +151,8 @@ const floatAt = (holder, key) => {
 };
 
 /* json.loads(text): JSON as Python reads it, which takes NaN, Infinity and -Infinity for numbers. Each number written as
-   a float is noted in FLOATS. A text Python cannot read throws SyntaxError. */
+   a float is noted in FLOATS. A text Python cannot read throws SyntaxError. Kept in this module: the floats it notes go
+   to this module's FLOATS, which floatAt() here reads. */
 function load_json(text) {
   const tag = `NaN ${Math.random()}`;
   const nan = `\u0000${tag}`;

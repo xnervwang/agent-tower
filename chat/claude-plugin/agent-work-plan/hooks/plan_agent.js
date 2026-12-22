@@ -136,6 +136,8 @@ const ESCAPES = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: 
 const CONSTANTS = [['null', () => null], ['true', () => true], ['false', () => false], ['NaN', () => new PyFloat(NaN)],
   ['Infinity', () => new PyFloat(Infinity)], ['-Infinity', () => new PyFloat(-Infinity)]];
 
+/* Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+   dict and a refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   if (s.startsWith('\ufeff')) throw new Refused('Unexpected UTF-8 BOM (decode using utf-8-sig)');

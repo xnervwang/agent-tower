@@ -125,6 +125,8 @@ class JSONDecodeError extends Error {}
  * The value of JSON `text` as json.loads gives it: NaN, Infinity and -Infinity are numbers, a whole number is a
  * BigInt and one written with a fraction or an exponent a PyFloat (so that each is written back as it was read), an
  * object is a Map in the order of its keys. Throws JSONDecodeError for text that is not JSON.
+ * Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+ * dict and a refusal its own way.
  */
 function loads(text) {
   const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;

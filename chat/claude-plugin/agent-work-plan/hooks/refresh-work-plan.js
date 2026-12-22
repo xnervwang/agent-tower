@@ -445,7 +445,9 @@ const CONSTANTS = [['null', () => null], ['true', () => true], ['false', () => f
 
 /* json.loads(s): the document `s` holds, or a Refused for one Python's decoder refuses. A number with a fraction or an
    exponent, and NaN, Infinity and -Infinity, come back as PyFloat, a whole number written without either as a number,
-   so that what is read here is told apart as Python tells it (str() of 5.0 is "5.0", and 5.0 is no int). */
+   so that what is read here is told apart as Python tells it (str() of 5.0 is "5.0", and 5.0 is no int). Not pycompat's
+   json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a dict and a
+   refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   if (s.startsWith('\ufeff')) throw new Refused('Unexpected UTF-8 BOM (decode using utf-8-sig)');

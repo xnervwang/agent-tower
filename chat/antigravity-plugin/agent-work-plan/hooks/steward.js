@@ -340,7 +340,8 @@ const read_text = (file) => decode(fs.readFileSync(file));
 
 const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
 const ESCAPES = new Map([['"', '"'], ['\\', '\\'], ['/', '/'], ['b', '\b'], ['f', '\f'], ['n', '\n'], ['r', '\r'], ['t', '\t']]);
-/* json.loads(text). */
+/* json.loads(text). Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads()
+   gives a large int, a dict and a refusal its own way. */
 function loads(text) {
   const s = String(text);
   const n = s.length;

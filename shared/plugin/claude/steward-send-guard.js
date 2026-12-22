@@ -175,7 +175,9 @@ const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
 const ESCAPES = new Map([['"', '"'], ['\\', '\\'], ['/', '/'], ['b', '\b'], ['f', '\f'], ['n', '\n'], ['r', '\r'], ['t', '\t']]);
 const CONSTANTS = [['null', null], ['true', true], ['false', false]];
 const FLOATS = [['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity]];
-/* json.loads(text): what it reads and what it refuses (a byte order mark at the start among them). */
+/* json.loads(text): what it reads and what it refuses (a byte order mark at the start among them). Not pycompat's
+   json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a dict and a
+   refusal its own way. */
 function loads(text) {
   const s = String(text);
   const n = s.length;

@@ -234,6 +234,8 @@ class JSONDecodeError extends ValueError {
  * NaN, Infinity and -Infinity are numbers; a whole number is a BigInt, exact however long it is, and one written with a
  * fraction or an exponent a PyFloat (20000.0 stays 20000.0); an object is a Map, in the order of its keys whatever they
  * look like. A byte order mark is not JSON, as for Python.
+ * Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+ * dict and a refusal its own way.
  */
 function loads(text) {
   const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;

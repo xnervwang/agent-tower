@@ -252,7 +252,8 @@ const CONSTANTS = [['null', null], ['true', true], ['false', false], ['NaN', NAN
 
 /* json.loads(s): the document `s` holds, or a JSONDecodeError where Python's decoder refuses it. A number with a fraction
    or an exponent comes back as PyFloat, a whole one as a number, or as a BigInt past 2**53 so that str() of it keeps
-   every digit. */
+   every digit. Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a
+   large int, a dict and a refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   const refuse = (what) => { throw pyError('JSONDecodeError', what); };
