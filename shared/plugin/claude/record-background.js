@@ -68,7 +68,8 @@ function typeName(v) {
 /*
  * The arguments `given` to function `fn`, whose parameters `names` are all required, as Python binds them: in order, or
  * by name in an options object given last (a plain object with at least one key, every key one of `names`). A call
- * that fits none of them raises the TypeError Python raised for it.
+ * that fits none of them raises the TypeError Python raised for it. Unlike pycompat's bind(), every parameter is
+ * required, and the message for a missing one says "argument(s)" and leaves the names unquoted.
  */
 function bind(fn, names, given) {
   const args = [...given];

@@ -122,7 +122,8 @@ function keysOf(d) {
 
 /* d.get(key) on a dict: its value at `key`, or null. */
 const get = (d, key) => (isDict(d) && hasOwn(d, key) && d[key] !== undefined ? d[key] : null);
-/* Whether `v` is a Python int (not a bool): a whole JavaScript number, or a BigInt. */
+/* Whether `v` is a Python int (not a bool): a whole JavaScript number, or a BigInt; pycompat's is_int takes a bool and
+   no BigInt. */
 const isInt = (v) => (typeof v === 'number' && Number.isInteger(v)) || typeof v === 'bigint';
 
 /* s.rstrip(chars). */

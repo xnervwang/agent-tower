@@ -12,6 +12,8 @@
  * constants) and runs only on Node's own modules. Its rules:
  *   - A Python keyword argument is a key of an options object given last, under the same name:
  *     request_message(kind, session, to=x, via="tool") is request_message(kind, session, { to: x, via: 'tool' }).
+ *     kw() below makes such a function of one that takes its parameters in order, binding a call as Python binds it
+ *     (bind()).
  *   - Everything is synchronous, as it is in Python: files with fs.*Sync, waits with sleep() below.
  *   - A script exports main(argv, io) and leaves the process alone: it writes with io.out() and io.err(), reads its
  *     input with io.stdin(), its environment with io.env, and returns its exit status (sys.exit(n) is
@@ -31,10 +33,11 @@
  *     py_float(n) wherever it can be whole (json_dumps writes py_float(2) as 2.0, as Python wrote 2.0). An object whose
  *     keys look like integers is ordered differently by JavaScript (integer keys first, in order); the plugin's files
  *     have none.
- *   - What Python makes of a value is written once below and taken from here: isinstance(v, dict) (is_dict, or the
- *     looser is_object some modules use), bool(v) (truthy), the type name Python's messages give (type_name) and an
- *     exception of one of Python's classes (py_error); and a str's white space and digits as Python reads them (SPACE,
- *     is_space, strip, str_split, isdigit), its length and head in code points (cp_length, cp_head) and hex; and repr()
+ *   - What Python makes of a value is written once below, and a module takes it from here rather than writing its own:
+ *     isinstance(v, dict) (is_dict, or the looser is_object some modules use) and isinstance(v, int) (is_int), bool(v)
+ *     (truthy), the number Python compares a value as (numeric), the type name Python's messages give (type_name), an
+ *     exception of one of Python's classes (py_error); a str's white space and digits as Python reads them (SPACE,
+ *     is_space, strip, str_split, isdigit), its length and head in code points (cp_length, cp_head), and hex; repr()
  *     and str() of a str (repr_str), of a float (float_repr) and of any value json.load gives (py_repr, py_str). A
  *     module that keeps one of its own says beside it how it differs.
  */
@@ -116,6 +119,63 @@ function py_error(name, message) {
   const e = new Error(message);
   e.name = name;
   return e;
+}
+
+/* isinstance(v, int): a whole number, or a bool, which Python's int includes. */
+const is_int = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
+
+/* The number Python compares `v` as (a bool as 0 or 1, a PyFloat as its value), or null for anything else. */
+function numeric(v) {
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number') return v;
+  if (v instanceof PyFloat) return v.value;
+  return null;
+}
+
+/* ── A call with keyword arguments ── */
+
+/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
+   bound as Python binds them: in order, then by name from a last options object, a plain object with at least one key
+   and every key a parameter name. A parameter not given is undefined, so that its default applies; a call that fits
+   none raises the TypeError Python raised for it. With `tail`, a last plain object is taken for the options only while
+   fewer than `required` arguments come before it, so that a dict given for the last parameter stays one. */
+function bind(fn, names, required, given, tail = false) {
+  const args = [...given];
+  const last = args[args.length - 1];
+  let named = {};
+  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype
+    && (!tail || args.length < required)) {
+    const keys = Object.keys(last);
+    if (keys.length && keys.every((k) => names.includes(k))) {
+      named = last;
+      args.pop();
+    }
+  }
+  if (args.length > names.length) {
+    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
+      : `from ${required} to ${names.length} positional arguments`;
+    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
+  }
+  const out = names.map((_, i) => args[i]);
+  for (const [k, v] of Object.entries(named)) {
+    const i = names.indexOf(k);
+    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
+    out[i] = v;
+  }
+  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
+  if (missing.length) {
+    const list = missing.map((k) => `'${k}'`);
+    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
+  }
+  return out;
+}
+
+/* `impl` taking its parameters `names` in order or by name, as bind() binds them, under Python's name `name`. */
+function kw(names, required, impl, name = impl.name) {
+  const fn = (...given) => impl(...bind(name, names, required, given));
+  Object.defineProperty(fn, 'name', { value: name });
+  return fn;
 }
 
 /* Python's repr of float `n`: the shortest form that reads back as `n`, with ".0" on a whole one and Python's exponent
@@ -618,8 +678,8 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
 }
 
 module.exports = {
-  SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, json_dumps, json_loads, match,
-  fullmatch, search, shlex_quote, SPACE, is_space, strip, str_split, cp_length, cp_head, isdigit, hex, repr_str,
-  float_repr, py_repr, py_str, os_path, OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN,
-  OS_CLASSES, isoformat, sleep, run_cli,
+  SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, is_int, numeric, bind, kw, json_dumps,
+  json_loads, match, fullmatch, search, shlex_quote, SPACE, is_space, strip, str_split, cp_length, cp_head, isdigit,
+  hex, repr_str, float_repr, py_repr, py_str, os_path, OSError, is_os_error, given_paths, oserror, STRERROR,
+  STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
 };

@@ -79,7 +79,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_int: isInt, numeric } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -178,15 +178,8 @@ function copyDict(d) {
   return out;
 }
 
-/* A bool, int or float as the number it compares as, or null for anything else. */
-function numeric(v) {
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  if (typeof v === 'number') return v;
-  if (v instanceof PyFloat) return v.value;
-  return null;
-}
-
-/* Python's a == b for values read from JSON or made here: True == 1 == 1.0, dicts equal whatever their order. */
+/* Python's a == b for values read from JSON or made here: True == 1 == 1.0, dicts equal whatever their order. Not
+   shared through pycompat: each module's pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   const x = numeric(a);
   const y = numeric(b);
@@ -208,7 +201,8 @@ function pyEq(a, b) {
 /* `impl` taking its parameters `names` in order or by name, the ones given by name in an options object last
    (pycompat.js): a plain object with at least one key, every key one of `names`. A parameter left out takes `impl`'s
    default; one of the first `required` left out raises the TypeError Python raised. Only for a function whose last
-   parameter is never a dict, which could not be told from the options. */
+   parameter is never a dict, which could not be told from the options. Unlike pycompat's kw(), its TypeErrors name
+   neither the parameters missing nor a range of counts. */
 function kw(names, required, impl) {
   const fn = (...given) => {
     let args = given;
@@ -244,9 +238,6 @@ function kw(names, required, impl) {
   Object.defineProperty(fn, 'name', { value: impl.name });
   return fn;
 }
-
-/* isinstance(v, int): bool is one, a float is not. */
-const isInt = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
 
 /* str.partition(sep). */
 function partition(s, sep) {

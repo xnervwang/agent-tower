@@ -161,7 +161,8 @@ function pyIntStr(s) {
   for (const c of m[2]) if (c !== '_') n = n * 10n + BigInt(digitValue(c));
   return m[1] === '-' ? -n : n;
 }
-/* int(s) of a str, as a number. */
+/* int(s) of a str, as a number. Not shared through pycompat: each module's pyInt takes a str, a bool or a BigInt its
+   own way. */
 const pyInt = (s) => Number(pyIntStr(s));
 
 /* ── Paths, as os.path gives them (posixpath, or ntpath on Windows) ── */

@@ -113,7 +113,8 @@ function put(d, key, value) {
   Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });
 }
 
-/* The value of a number Python compares as one (int, float, bool), or undefined for anything else. */
+/* The value of a number Python compares as one (int, float, bool), or undefined for anything else. Unlike pycompat's
+   numeric(), a BigInt is a number and anything else is undefined rather than null. */
 function numeric(v) {
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (typeof v === 'number' || typeof v === 'bigint') return v;
@@ -122,8 +123,9 @@ function numeric(v) {
 }
 const num = (v) => (v instanceof PyFloat ? v.value : v);
 
-/* a == b as Python compares two values json.load gave: an int, a float and a bool by value, a list and a dict item by
-   item; a value is equal to itself first, as Python's containers compare it, so the same NaN is equal to itself. */
+/* a == b as Python compares two values json.load gave: an int, a float and a bool by value, a list and a dict item
+   by item; a value is equal to itself first, as Python's containers compare it, so the same NaN is equal to itself.
+   Not shared through pycompat: each module's pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (a === b) return true;
   const x = numeric(a);
@@ -181,7 +183,8 @@ function pyStr(v) {
   return String(v);
 }
 
-/* "%d" % n. */
+/* "%d" % n. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 function pyD(n) {
   if (typeof n === 'boolean') return n ? '1' : '0';
   if (typeof n === 'bigint') return String(n);
@@ -193,7 +196,7 @@ function pyD(n) {
   return Math.abs(t) < 1e21 ? String(t === 0 ? 0 : t) : BigInt(t).toString();
 }
 
-/* int(x) of a number. */
+/* int(x) of a number. Not shared through pycompat: each module's pyInt takes a str, a bool or a BigInt its own way. */
 function pyInt(x) {
   const n = num(x);
   if (typeof n === 'bigint') return n;
@@ -204,7 +207,8 @@ function pyInt(x) {
 }
 
 /* An options object given last for the parameters `names`: a plain object with at least one key, all of them names.
-   A Python keyword argument is a key of it, as pycompat.js says. */
+   A Python keyword argument is a key of it, as pycompat.js says. Unlike pycompat's kw(), it takes no count of required
+   parameters and raises only for too many arguments ("takes at most n positional arguments"). */
 function kw(names, impl) {
   const fn = (...given) => {
     let opts = {};

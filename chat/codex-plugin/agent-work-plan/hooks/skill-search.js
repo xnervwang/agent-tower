@@ -20,7 +20,7 @@ const fs = require('fs');
 const nodePath = require('path');
 
 const { PyFloat, run_cli, is_dict: isDict, truthy, py_error: pyError, is_space: isSpace, repr_str: reprStr,
-  py_repr: pyRepr, py_str: pyStr } = require('./pycompat');
+  py_repr: pyRepr, py_str: pyStr, is_int: isInt, numeric, bind } = require('./pycompat');
 const { SKILLS_SUFFIX, plan_file, read_skills, side_file } = require('./plan_path');
 
 const WINDOWS = process.platform === 'win32';
@@ -72,16 +72,6 @@ function pitem(d, key) {
   if (!has(d, key)) throw pyError('KeyError', reprStr(key));
   return d[key];
 }
-
-/* The number Python reads `v` as in arithmetic and comparisons (a bool as 0 or 1), or null for one that is not a number. */
-function numeric(v) {
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  if (typeof v === 'number') return v;
-  if (v instanceof PyFloat) return v.value;
-  return null;
-}
-/* Whether `v` is an int to Python (a bool is one). */
-const isInt = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
 
 /* "%d" % v. */
 function percentD(v) {
@@ -256,43 +246,9 @@ function isdir(p) {
 
 /* ── Arguments ── */
 
-/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object. A parameter not given is undefined,
-   so that its default applies. With `tail`, the last object is taken as the options only when fewer than `required`
-   arguments are given: for a function whose last parameter is itself a dict that may carry a key named like a
-   parameter (a skill list's "skills"), as a positional argument it would leave nothing missing. */
-function bind(fn, names, required, given, tail = false) {
-  const args = [...given];
-  const last = args[args.length - 1];
-  let named = {};
-  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype && (!tail || args.length < required)) {
-    const keys = Object.keys(last);
-    if (keys.length && keys.every((k) => names.includes(k))) {
-      named = last;
-      args.pop();
-    }
-  }
-  if (args.length > names.length) {
-    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-      : `from ${required} to ${names.length} positional arguments`;
-    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
-  }
-  const out = names.map((_, i) => args[i]);
-  for (const [k, v] of Object.entries(named)) {
-    const i = names.indexOf(k);
-    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
-    out[i] = v;
-  }
-  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-  if (missing.length) {
-    const list = missing.map((k) => `'${k}'`);
-    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-  }
-  return out;
-}
-
-/* `impl` under Python's name `name`, taking its parameters `names` in order or by name, as bind() binds them. */
+/* `impl` under Python's name `name`, taking its parameters `names` in order or by name, as pycompat's bind() binds
+   them; `tail` for a function whose last parameter is itself a dict that may carry a key named like a parameter (a
+   skill list's "skills"). Kept here rather than pycompat's kw() for the name given first and `tail`. */
 function kw(name, names, required, impl, { tail = false } = {}) {
   const fn = (...given) => impl(...bind(name, names, required, given, tail));
   Object.defineProperty(fn, 'name', { value: name });

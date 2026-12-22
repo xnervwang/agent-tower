@@ -57,7 +57,7 @@
 const fs = require('fs');
 
 const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict, py_error: pyError, strip,
-  cp_head: cpHead, repr_str: reprStr, py_repr: pyRepr, py_str: pyStr } = require('./pycompat');
+  cp_head: cpHead, repr_str: reprStr, py_repr: pyRepr, py_str: pyStr, is_int: isInt } = require('./pycompat');
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -145,9 +145,6 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-/* isinstance(v, int), for which a bool counts. */
-const isInt = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
-
 /* The number Python compares `v` as, or undefined for a value that is not one. */
 function numberOf(v) {
   if (typeof v === 'boolean') return v ? 1 : 0;
@@ -157,7 +154,8 @@ function numberOf(v) {
 }
 
 /* a == b for values json.load gives. The same object is equal to itself first, as Python's containers compare their
-   items, so a NaN kept in both is equal; a bool equals the int it is. */
+   items, so a NaN kept in both is equal; a bool equals the int it is. Not shared through pycompat: each module's
+   pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (a === b) return true;
   const x = numberOf(a);
@@ -203,7 +201,8 @@ function cpCompare(a, b) {
   return x.length - y.length;
 }
 
-/* "%d" % n. */
+/* "%d" % n. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 function pyD(n) {
   const v = numberOf(n);
   if (v === undefined) throw new TypeError(`%d format: a number is required, not ${typeName(n)}`);
@@ -211,7 +210,8 @@ function pyD(n) {
 }
 
 /* `args`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object, then `defaults` for the rest. */
+   bound as Python binds them: in order, then by name from a last options object, then `defaults` for the rest. Unlike
+   pycompat's bind(), it fills in the defaults and words its TypeErrors otherwise. */
 function bind(fn, names, required, given, defaults) {
   const args = [...given];
   const last = args[args.length - 1];

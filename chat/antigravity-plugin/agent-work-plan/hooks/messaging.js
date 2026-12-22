@@ -38,7 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const { PyFloat, py_float, json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict: isDict, truthy,
   type_name: typeName, py_error: pyError, cp_length: cpLength, cp_head: cpHead, hex, SPACE, repr_str: reprStr,
-  float_repr: floatStr } = require('./pycompat');
+  float_repr: floatStr, kw } = require('./pycompat');
 const A = require('./plan_agent');
 const { LOCK_SUFFIX, SESSION_NAME, refused_write, write_atomic, match_end } = require('./plan_common');
 
@@ -66,13 +66,15 @@ function setKey(d, key, value) {
 
 /* Whether `v` is an int or a float, not a bool. */
 const isNum = (v) => typeof v === 'number' || v instanceof PyFloat;
-/* Whether `v` is an int, not a bool: a float read from a file is a PyFloat, one a caller gives has a fraction. */
+/* Whether `v` is an int, not a bool: a float read from a file is a PyFloat, one a caller gives has a fraction. Unlike
+   pycompat's is_int, a bool is not one here. */
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
 /* isinstance(v, int), which a bool is too. */
 const isPyInt = (v) => isInt(v) || typeof v === 'boolean';
 /* Whether `v` is a float. */
 const isFloat = (v) => v instanceof PyFloat || (typeof v === 'number' && !Number.isInteger(v));
-/* Whether Python takes `v` as a number in arithmetic: an int, a float or a bool. */
+/* Whether Python takes `v` as a number in arithmetic: an int, a float or a bool; a test, where pycompat's numeric()
+   gives the number. */
 const numeric = (v) => isNum(v) || typeof v === 'boolean';
 /* The value of number `v`. */
 const num = (v) => (v instanceof PyFloat ? v.value : typeof v === 'boolean' ? Number(v) : v);
@@ -152,7 +154,8 @@ function pyAscii(v) {
   return out;
 }
 
-/* int(v): a number truncated, a bool as 0 or 1, a string of decimal digits read; Python's errors for anything else. */
+/* int(v): a number truncated, a bool as 0 or 1, a string of decimal digits read; Python's errors for anything else.
+   Not shared through pycompat: each module's pyInt takes a str, a bool or a BigInt its own way. */
 function pyInt(v) {
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (typeof v === 'string') {
@@ -186,7 +189,8 @@ function dValue(v) {
   if (!isNum(v)) throw new TypeError(`%d format: a number is required, not ${typeName(v)}`);
   return pyInt(v);
 }
-/* "%d" % v. */
+/* "%d" % v. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 const pyD = (v) => intStr(dValue(v));
 
 /* Python's `fmt % arg` for one argument that is not a tuple: the conversions %s, %r, %a, %d, %i, %u, %x, %X, %o, %c and
@@ -298,44 +302,6 @@ function pyPercent(fmt, arg) {
   }
   if (!used && !mapping) throw new TypeError('not all arguments converted during string formatting');
   return out;
-}
-
-/* `impl` taking its parameters `names` in order or by name, as Python binds them: in order, then by name from a last
-   options object (a plain object with at least one key, every key a parameter name). A parameter not given is
-   undefined, so that its default applies; a call that fits none raises the TypeError Python raised for it. */
-function kw(names, required, impl, name = impl.name) {
-  const fn = (...given) => {
-    const args = [...given];
-    const last = args[args.length - 1];
-    let named = {};
-    if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-      const keys = Object.keys(last);
-      if (keys.length && keys.every((k) => names.includes(k))) {
-        named = last;
-        args.pop();
-      }
-    }
-    if (args.length > names.length) {
-      const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-        : `from ${required} to ${names.length} positional arguments`;
-      throw new TypeError(`${name}() takes ${takes} but ${args.length} were given`);
-    }
-    const out = names.map((_, i) => args[i]);
-    for (const [k, v] of Object.entries(named)) {
-      const i = names.indexOf(k);
-      if (i < args.length) throw new TypeError(`${name}() got multiple values for argument '${k}'`);
-      out[i] = v;
-    }
-    const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-    if (missing.length) {
-      const list = missing.map((k) => `'${k}'`);
-      const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-      throw new TypeError(`${name}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-    }
-    return impl(...out);
-  };
-  Object.defineProperty(fn, 'name', { value: name });
-  return fn;
 }
 
 /* ---- os.path ---- */

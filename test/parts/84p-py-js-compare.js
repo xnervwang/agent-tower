@@ -51,6 +51,14 @@ module.exports = async ({ eq, root, note }) => {
   eq(P.py_repr({ a: [1, P.py_float(2), null, true, "it's", 2 ** 70] }), "{'a': [1, 2.0, None, True, \"it's\", 1180591620717411303424]}",
     'py_repr as repr() of what json.load gives');
   eq(['x', null, P.py_float(2), [1]].map(P.py_str), ['x', 'None', '2.0', '[1]'], 'py_str as str()');
+  eq([true, 1, P.py_float(1), 2.5, '1', null].map(P.is_int), [true, true, false, false, false, false], 'is_int as isinstance(v, int)');
+  eq([true, 2.5, P.py_float(3), 'x'].map(P.numeric), [1, 2.5, 3, null], 'numeric: the number Python compares a value as');
+  const f = P.kw(['a', 'b'], 1, function f(a, b = 2) { return [a, b]; });
+  const raised = (call) => { try { call(); return null; } catch (err) { return [err.name, err.message]; } };
+  eq([f(1), f({ b: 3, a: 1 }), raised(() => f()), raised(() => f(1, 2, 3)), raised(() => f(1, { a: 2 }))],
+    [[1, 2], [1, 3], ['TypeError', "f() missing 1 required positional argument: 'a'"],
+      ['TypeError', 'f() takes from 1 to 2 positional arguments but 3 were given'], ['TypeError', "f() got multiple values for argument 'a'"]],
+    'kw binds arguments as def f(a, b=2) binds them, with the TypeErrors Python raises');
 
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });

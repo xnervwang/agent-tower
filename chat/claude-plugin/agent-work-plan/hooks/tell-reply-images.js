@@ -28,8 +28,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { json_dumps, run_cli, is_dict: isDict, truthy, type_name: typeName, py_error: pyError,
-  py_str: pyStr } = require('./pycompat');
+const { json_dumps, run_cli, is_dict: isDict, truthy, type_name: typeName, py_error: pyError, py_str: pyStr,
+  kw } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -57,47 +57,6 @@ let in_panel = planPath.in_panel;
 function dictGet(d, key, dflt = null) {
   if (!isDict(d)) throw pyError('AttributeError', `'${typeName(d)}' object has no attribute 'get'`);
   return Object.prototype.hasOwnProperty.call(d, key) ? d[key] : dflt;
-}
-
-/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object. A parameter not given is undefined,
-   so that its default applies. */
-function bind(fn, names, required, given) {
-  const args = [...given];
-  const last = args[args.length - 1];
-  let named = {};
-  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-    const keys = Object.keys(last);
-    if (keys.length && keys.every((k) => names.includes(k))) {
-      named = last;
-      args.pop();
-    }
-  }
-  if (args.length > names.length) {
-    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-      : `from ${required} to ${names.length} positional arguments`;
-    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
-  }
-  const out = names.map((_, i) => args[i]);
-  for (const [k, v] of Object.entries(named)) {
-    const i = names.indexOf(k);
-    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
-    out[i] = v;
-  }
-  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-  if (missing.length) {
-    const list = missing.map((k) => `'${k}'`);
-    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-  }
-  return out;
-}
-
-/* `impl` taking its parameters `names` in order or by name, as bind() binds them. */
-function kw(names, required, impl) {
-  const fn = (...given) => impl(...bind(impl.name, names, required, given));
-  Object.defineProperty(fn, 'name', { value: impl.name });
-  return fn;
 }
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

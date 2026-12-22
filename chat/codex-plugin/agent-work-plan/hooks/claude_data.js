@@ -83,7 +83,8 @@ function home() {
 }
 
 /* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound to the parameters as Python binds them: in order, then by name from a last options object. */
+   bound to the parameters as Python binds them: in order, then by name from a last options object. Unlike pycompat's
+   bind(), a parameter not given is null rather than undefined. */
 function bind(fn, names, required, given) {
   const args = [...given];
   const last = args[args.length - 1];

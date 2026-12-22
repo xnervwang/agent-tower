@@ -244,7 +244,8 @@ function py_truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (py_truthy(a) ? a : b);
 
-/* The number Python compares `v` as (a bool is 0 or 1), or undefined for anything else. */
+/* The number Python compares `v` as (a bool is 0 or 1), or undefined for anything else, where pycompat's numeric()
+   gives null. */
 function numeric(v) {
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;

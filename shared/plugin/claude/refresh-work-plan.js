@@ -155,7 +155,8 @@ function named(args, names) {
   }
   return [args, {}];
 }
-/* `args` bound to `names` in order, then from a last options object; null for what neither gives. */
+/* `args` bound to `names` in order, then from a last options object; null for what neither gives. Unlike pycompat's
+   bind(), it raises nothing for a call that does not fit. */
 function bind(args, names) {
   const [given, opts] = named(args, names);
   return names.map((k, i) => (i < given.length && given[i] !== undefined ? given[i] : k in opts ? opts[k] : null));
@@ -232,7 +233,8 @@ function pyStr(v) {
   return String(v);
 }
 
-/* "%d" % n. */
+/* "%d" % n. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 function pyD(n) {
   if (n instanceof PyFloat) return pyD(n.value);
   if (typeof n === 'bigint') return String(n);
@@ -924,7 +926,8 @@ function copy_state(state) {
   return { ...state, fired: new Set(state.fired), nagged: new Set(state.nagged) };
 }
 
-/* Python's == for the values a state holds: sets, the window's list, numbers that may be BigInts, null. */
+/* Python's == for the values a state holds: sets, the window's list, numbers that may be BigInts, null. Not shared
+   through pycompat: each module's pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (a instanceof Set && b instanceof Set) return a.size === b.size && [...a].every((x) => b.has(x));
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => pyEq(x, b[i]));

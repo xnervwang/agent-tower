@@ -32,7 +32,7 @@ const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, match, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, match, run_cli, kw } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -108,7 +108,8 @@ function truthy(v) {
   return true;
 }
 
-/* Whether `v` is a Python int: a whole number (a bool is one). */
+/* Whether `v` is a Python int: a whole number (a bool is one), or a BigInt, which loads() gives for a large int and
+   pycompat's is_int does not take. */
 const isInt = (v) => typeof v === 'boolean' || typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
 /* Whether `v` is a Python number. */
 const isNumber = (v) => isInt(v) || typeof v === 'number' || v instanceof PyFloat;
@@ -120,7 +121,8 @@ const difference = (a, b) => (isInt(a) && isInt(b) ? BigInt(a) - BigInt(b) : num
 const atLeast = (a, b) => (isInt(a) && isInt(b) ? BigInt(a) >= BigInt(b) : numberOf(a) >= numberOf(b));
 
 /* a == b for values read from JSON, as Python compares them: numbers by value whatever their type (True == 1), lists
-   item by item, dicts by their keys and values. */
+   item by item, dicts by their keys and values. Not shared through pycompat: each module's pyEq compares a bool, a
+   BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (isNumber(a) && isNumber(b)) return isInt(a) && isInt(b) ? BigInt(a) === BigInt(b) : numberOf(a) === numberOf(b);
   if (typeof a === 'string' || typeof b === 'string') return a === b;
@@ -220,45 +222,6 @@ function join(a, ...parts) {
 /* os.path.isfile(p). */
 function isfile(p) {
   try { return fs.statSync(p).isFile(); } catch (_) { return false; }
-}
-
-/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound as Python binds them: in order, then by name from a last options object. */
-function bind(fn, names, required, given) {
-  const args = [...given];
-  const last = args[args.length - 1];
-  let named = {};
-  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-    const keys = Object.keys(last);
-    if (keys.length && keys.every((k) => names.includes(k))) {
-      named = last;
-      args.pop();
-    }
-  }
-  if (args.length > names.length) {
-    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-      : `from ${required} to ${names.length} positional arguments`;
-    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
-  }
-  const out = names.map((_, i) => args[i]);
-  for (const [k, v] of Object.entries(named)) {
-    const i = names.indexOf(k);
-    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
-    out[i] = v;
-  }
-  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-  if (missing.length) {
-    const list = missing.map((k) => `'${k}'`);
-    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-  }
-  return out;
-}
-/* `impl` taking its parameters `names` in order or by name, as bind() binds them. */
-function kw(names, required, impl) {
-  const fn = (...given) => impl(...bind(impl.name, names, required, given));
-  Object.defineProperty(fn, 'name', { value: impl.name });
-  return fn;
 }
 
 /* What json.loads raises for text that is not JSON (a ValueError). */
