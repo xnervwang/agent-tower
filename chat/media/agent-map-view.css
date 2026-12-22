@@ -8,15 +8,18 @@
    over the rest, and the page's keys keep working. The view covers the log, the welcome page, the rail and the
    outline, which chat.js makes inert meanwhile, rather than taking them out of the layout: nothing the page lays out
    from the log's size changes as the view comes and goes (its observers would lay the page out again, which the
-   browser reports as a loop of theirs), and the log comes back where it was scrolled to. Its z-index is above the
-   rail's (21); its bottom is the message box's top, so it covers nothing of the bottom bar. */
+   browser reports as a loop of theirs), and the log comes back where it was scrolled to. It stands under the bottom
+   bar (z-index 20), whose map dialog, menus and boxes open over it, and its bottom is the message box's top; the rail
+   and the outline, which stand over the bottom bar (21), are hidden meanwhile, as they take no room of the log's. */
+body.map-view #rail,
+body.map-view #outline,
 body.map-view #toBottom {
   visibility: hidden !important;
 }
 #mapView {
   position: absolute;
   inset: 0;
-  z-index: 22;
+  z-index: 19;
   background: var(--page-bg, var(--vscode-editor-background));
   display: flex;
   flex-direction: column;

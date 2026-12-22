@@ -217,7 +217,11 @@ async function onePage(t, p, theme) {
     // The map button: the view in the conversation's place, the box kept, the request counted; again: the conversation.
     await press(f, '#mapBtn', `${label}: the map button`);
     const on = await fed(f, engine, when);
-    if (!check(!!on && (on.box || (!!on.request && on.request.docked)) && on.pressed === 'true',
+    /* A Codex page puts a waiting request in the message box's place at the foot of the log, which the view covers: there
+       the line at the top that leads to it stands for it. */
+    const boxOrAsk = (r) => r.box || (!!r.request && r.request.docked) || (engine === 'codex' && /1 request waits/.test(r.asks));
+    const held = on && (boxOrAsk(on) ? on : await when((r) => r.on && boxOrAsk(r), 5000));
+    if (!check(!!held && held.pressed === 'true',
       `agent map view, ${label}: the map button shows the view in the conversation's place, the message box (or the request standing in its place) still under it`, on || await read())) return;
     const counted = await when((r) => /1 request waits/.test(r.asks) || (!!r.request && r.request.docked), 5000);
     check(!!counted, `agent map view, ${label}: its top line counts the request waiting in the conversation, unless the card stands over the message box`, counted || await read());
