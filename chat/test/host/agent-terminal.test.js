@@ -122,7 +122,7 @@ test('from an OpenCode page it opens a new opencode beside the editor, named and
   assert.deepEqual([s.events.integration.live, s.events.ended.live, s.events.closed.live], [0, 0, 0]);
 });
 
-test('OpenCode 1 gets no argument; the Command Palette opens it beside the editor with no folder', async () => {
+test('OpenCode 1 gets no argument; run with no argument, it opens beside the editor with no folder', async () => {
   assert.deepEqual(argsFor(OC1.version), []);
   assert.deepEqual(argsFor(OC2.version), ['--standalone']);
   assert.deepEqual(argsFor(undefined), []);
@@ -194,7 +194,7 @@ test('a codex whose help does not list --no-daemon, or whose help cannot be read
   x.dispose();
 });
 
-test('from the Command Palette it asks which Codex channel when there are several, and opens beside the editor', async () => {
+test('run with no argument, it asks which Codex channel when there are several, and opens beside the editor', async () => {
   let s = codex({ picked: 'Work' });
   assert.equal(await s.t.open(), true);
   assert.equal(s.picks.length, 1);

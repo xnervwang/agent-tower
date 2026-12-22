@@ -194,7 +194,7 @@ test('a channel with no program starts the engine\'s; one no longer in the setti
   x.dispose();
 });
 
-test('from the Command Palette it asks which channel when there are several, and opens beside the editor', async () => {
+test('run with no argument, it asks which channel when there are several, and opens beside the editor', async () => {
   let s = setup({ picked: 'Work' });
   assert.equal(await s.t.open(), true);
   assert.equal(s.picks.length, 1);
