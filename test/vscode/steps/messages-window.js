@@ -14,7 +14,19 @@ module.exports = {
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
-    const MESSAGES = 'const m = require(require("path").join(vscode.extensions.getExtension("xnervwang.agent-tower").extensionPath, "src", "messages.js"));';
+    /* The copy of src/messages.js Agent Tower itself loaded, found from its main module in Node's module cache with
+       the file compared without case (as lib/temp-close.js does): on Windows a path made from extensionPath can write
+       the drive letter otherwise than the extension's own requires did, and requiring it loads another copy, whose
+       clock the extension never reads. Only when no such copy is found is the module required at that path. */
+    const MESSAGES = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const p = require("path");'
+      + ' const low = (f) => String(f || "").toLowerCase();'
+      + ' const names = (rel) => { const j = p.join(e.extensionPath, ...rel); let r = j; try { r = require("fs").realpathSync(j); } catch (_) {} return [low(j), low(r)]; };'
+      + ' const mainRel = String(e.packageJSON.main || "extension.js").replace(/\\.js$/, "") + ".js";'
+      + ' const root = Object.values(require.cache).find((x) => x && names([mainRel]).includes(low(x.filename)));'
+      + ' const want = names(["src", "messages.js"]); let m = null; const seen = new Set(), todo = root ? [root] : [];'
+      + ' while (todo.length && !m) { const x = todo.shift(); if (!x || seen.has(x)) continue; seen.add(x);'
+      + ' if (want.includes(low(x.filename))) m = x.exports; else todo.push(...(x.children || [])); }'
+      + ' if (!m) m = require(p.join(e.extensionPath, "src", "messages.js"));';
     const moveClock = (ms) => call(`${MESSAGES} return m.moveClock(arg);`, ms);
     const dir = path.join(profile.shared, 'messages');
     const sup = path.join(profile.shared, 'supervisors');
