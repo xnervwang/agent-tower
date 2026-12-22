@@ -674,7 +674,7 @@ function readText(p) {
   let raw;
   try {
     // Python opens a folder on Windows as access denied, not as a folder.
-    if (WINDOWS && isdir(p)) throw Object.assign(new Error(`EACCES: permission denied, open '${p}'`), { code: 'EACCES', errno: os.constants.errno.EACCES, path: p });
+    if (WINDOWS && isdir(p)) throw Object.assign(new Error(`EACCES: permission denied, open '${p}'`), { code: 'EACCES', errno: os.constants.errno.EACCES, syscall: 'open', path: p });
     raw = fs.readFileSync(p);
   } catch (e) {
     if (isNulPath(e)) throw new ValueError('embedded null byte');
