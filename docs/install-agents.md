@@ -155,7 +155,7 @@ You can also install the **Google Antigravity** extension for VS Code from the [
 
 | Account | What to do |
 | --- | --- |
-| Personal Google account | Run **Agent Tower: Sign In to an Agent** in the **Command Palette** and choose Antigravity. It runs `agy acp --login` in a terminal. Open the address it prints, sign in, and paste the code from your browser into the terminal. |
+| Personal Google account | Run **Agent Tower: Sign In to an Agent** in the **Command Palette** and choose Antigravity. If `agy` is already signed in, no terminal opens and a notification tells you so and offers **Sign In Again**. Otherwise, the command runs `agy acp --login` in a terminal; open the address it prints, sign in, and paste the code from your browser into the terminal. |
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. Agent Tower uses the saved sign-in. |
 | Gemini API key, or Google Cloud credentials set up with `gcloud` | Follow [Sign in](antigravity-setup.md#sign-in) in Set up Antigravity. |
 
