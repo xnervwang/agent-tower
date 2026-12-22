@@ -1,0 +1,552 @@
+{
+ "agent": "antigravity",
+ "module": "run-event",
+ "env": {
+  "HOME": "{ROOT}/home",
+  "USERPROFILE": "{ROOT}/home",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "AGENT_TOWER_ANTIGRAVITY_PANEL": "",
+  "PYTHONIOENCODING": "utf-8"
+ },
+ "mask": [
+  "\\b1[0-9]{9}\\.[0-9]+\\b",
+  "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)",
+  "[0-9a-f]{32}"
+ ],
+ "calls": [
+  {
+   "get": "HOST"
+  },
+  {
+   "get": "EVENTS"
+  },
+  {
+   "get": "TIMEOUTS"
+  },
+  {
+   "get": "MARGIN"
+  },
+  {
+   "get": "TURNS_DIR"
+  },
+  {
+   "get": "KEEP_LINES"
+  },
+  {
+   "get": "SWEEP_DAYS"
+  },
+  {
+   "get": "ARG_CHARS"
+  },
+  {
+   "function": "data_dir",
+   "args": [
+    [
+     "run-event.py",
+     "{ROOT}/data"
+    ]
+   ]
+  },
+  {
+   "function": "data_dir",
+   "args": [
+    [
+     "run-event.py",
+     "rel"
+    ]
+   ]
+  },
+  {
+   "function": "data_dir",
+   "args": [
+    [
+     "run-event.py"
+    ]
+   ]
+  },
+  {
+   "function": "data_dir",
+   "args": [
+    [
+     "run-event.py",
+     ""
+    ]
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000b2",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": null,
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": " c0ffee00-0000-4000-8000-0000000000a1\t",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": "﻿c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": 12345678,
+     "rootConversationId": "",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {
+     "hookEventName": "X",
+     "conversationId": "zz",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    }
+   ]
+  },
+  {
+   "function": "conversation_of",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    {
+     "CommandLine": "ls",
+     "Cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    {
+     "CommandLine": 5
+    }
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    {
+     "command": "a",
+     "CommandLine": "b"
+    }
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    {
+     "a": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+     "b": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+     "c": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ]
+  },
+  {
+   "function": "short_args",
+   "args": [
+    {
+     "__proto__": {
+      "x": 1
+     },
+     "constructor": "c"
+    }
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "SessionStart",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    },
+    "SessionStart",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r.jsonl",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PreInvocation",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": null
+    },
+    "UserPromptSubmit",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r.jsonl",
+    ""
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PostToolUse",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser",
+     "toolCall": {
+      "name": "run_command",
+      "args": {
+       "CommandLine": "ls"
+      }
+     }
+    },
+    "PostToolUse",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PostToolUse",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser",
+     "toolCall": {
+      "name": null
+     }
+    },
+    "PostToolUse",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PostToolUse",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser",
+     "toolCall": "x"
+    },
+    "PostToolUse",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "Stop",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser",
+     "continuationActive": true
+    },
+    "Stop",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "Stop",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "/work/repo",
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser",
+     "continuationActive": "yes"
+    },
+    "Stop",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PreInvocation",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": "",
+     "workspacePaths": [
+      "/ws/a",
+      "/ws/b"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    },
+    "UserPromptSubmit",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PreInvocation",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": null,
+     "workspacePaths": "nope",
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    },
+    "UserPromptSubmit",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PreInvocation",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": null,
+     "workspacePaths": [
+      ""
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    },
+    "UserPromptSubmit",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "payload_of",
+   "args": [
+    {
+     "hookEventName": "PreInvocation",
+     "conversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "rootConversationId": "c0ffee00-0000-4000-8000-0000000000a1",
+     "cwd": 7,
+     "workspacePaths": [
+      "/work/repo"
+     ],
+     "modelName": "gemini-test",
+     "lastUserInput": "fix the parser"
+    },
+    "UserPromptSubmit",
+    "c0ffee00-0000-4000-8000-0000000000a1",
+    "{ROOT}/r",
+    "t"
+   ]
+  },
+  {
+   "function": "context_of",
+   "args": [
+    {
+     "hookSpecificOutput": {
+      "additionalContext": "  a note \n"
+     }
+    }
+   ]
+  },
+  {
+   "function": "context_of",
+   "args": [
+    {
+     "hookSpecificOutput": {
+      "additionalContext": 5
+     }
+    }
+   ]
+  },
+  {
+   "function": "context_of",
+   "args": [
+    {
+     "hookSpecificOutput": "x"
+    }
+   ]
+  },
+  {
+   "function": "context_of",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "read_json",
+   "args": [
+    "{ROOT}/ok.json"
+   ]
+  },
+  {
+   "function": "read_json",
+   "args": [
+    "{ROOT}/list.json"
+   ]
+  },
+  {
+   "function": "read_json",
+   "args": [
+    "{ROOT}/bad.json"
+   ]
+  },
+  {
+   "function": "read_json",
+   "args": [
+    "{ROOT}/missing.json"
+   ]
+  }
+ ],
+ "files": {
+  "ok.json": "{\"a\": 1}\r\n",
+  "list.json": "[1]",
+  "bad.json": "{"
+ }
+}

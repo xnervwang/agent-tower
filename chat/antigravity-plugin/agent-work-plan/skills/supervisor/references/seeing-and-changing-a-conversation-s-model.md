@@ -32,8 +32,8 @@ Use the model id in parentheses on the `It can switch to:` line, or the id the u
 To change just the effort, leave the model empty. If you omit the effort, the current one stays when the new model
 supports it; otherwise the new model uses its default effort.
 
-Run `steward-relay.py --model <session id or key> <model id or ''> [--effort <effort>] --said-at <time>`. Run
-`steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID` and set `--said-at` to the time it prints for the
+Run `steward-relay.js --model <session id or key> <model id or ''> [--effort <effort>] --said-at <time>`. Run
+`steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID` and set `--said-at` to the time it prints for the
 user's message asking for the change. If you proposed a model and effort, use the time of the user's message agreeing to
 that proposal. Agent Tower refuses a command without `--said-at`. It accepts the time only if the user typed the
 matching message in this supervisor conversation within the previous 30 minutes.

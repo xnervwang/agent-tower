@@ -5,12 +5,14 @@
 'use strict';
 /*
  * The work plan of Antigravity conversations in this window: the plugin agent-work-plan in Antigravity's plugins folder
- * (src/engines/antigravity/plugin.js). A pass runs at activation and again when the token mode changes: Python is looked
- * for, the plugin is installed when Antigravity's copy is not this build's, and config.json and the reader's time zone are
- * written for the hooks. Antigravity finds a plugin folder by itself, so nothing is registered and no program is run.
- * Python is looked for again on each pass while none has been found. A copy a newer build of Agent Tower put there, or
- * one a build neither newer nor older put there while its window runs, is left in place (plugin.js install), and the log
- * says so once for each such build.
+ * (src/engines/antigravity/plugin.js). A pass runs at activation and again when the token mode changes: the plugin is
+ * installed when Antigravity's copy is not this build's, its scripts run by the Node launcher in this home
+ * (src/node-launcher.js, which chat/index.js writes at activation), and config.json and the reader's time zone are written
+ * for the hooks. Antigravity finds a plugin folder by itself, so nothing is registered and no program is run. A copy a
+ * newer build of Agent Tower put there, or one a build neither newer nor older put there while its window runs, is left
+ * in place (plugin.js install), and the log says so once for each such build. The Python files a copy fitted to Python
+ * leaves for the conversations agy started before go once none of those can still run (plugin.js settleLegacy), and the
+ * log says when.
  *
  * The token mode's Interface features turns the plugin off in its own plugin.json (setLoaded) and leaves UNLOADED_MARKER
  * beside the plans; the first pass in any other mode that finds the marker turns the plugin on again and removes it. A
@@ -30,9 +32,9 @@
  *                 Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's, which every
  *                 agent of the chat pages shares, are src/host/work-plan.js's to tell about.
  *
- * deps: vscode, storage (this extension's global storage folder: the marker in config.json, where Python is looked for),
- * log(line), zone() (the reader's time zone); for tests find (python-runtime's findPython), env, userHome, platform,
- * machine, everyMs (how long planOn(true) keeps what it found of the plugin).
+ * deps: vscode, storage (this extension's global storage folder: the marker in config.json), log(line), zone() (the
+ * reader's time zone); for tests env, userHome, platform, launcher (the launcher's path, the one in userHome by default),
+ * agy (plugin.js install's), everyMs (how long planOn(true) keeps what it found of the plugin).
  */
 const fs = require('fs');
 const os = require('os');
@@ -41,7 +43,7 @@ const tokenMode = require('../../../src/token-mode');
 const plugin = require('../../../src/engines/antigravity/plugin');
 const planOnState = require('../../../src/antigravity-plan-on');
 const planOffer = require('./plan-offer');
-const runtime = require('../shared/python-runtime');
+const nodeLauncher = require('../../../src/node-launcher');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellAntigravityYourTimeZone' });
@@ -52,14 +54,13 @@ const UNLOADED_MARKER = 'unloaded-by-token-mode';
 const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
   ...(b && b.id ? [`build ${b.id}`] : [])].join(', ');
 
-function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, env = process.env, userHome = os.homedir(),
-  platform = process.platform, machine, everyMs } = {}) {
+function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () => '', env = process.env, userHome = os.homedir(),
+  platform = process.platform, launcher = nodeLauncher.launcherPath({ home: userHome, platform }), agy, everyMs } = {}) {
   const subs = [];
   const home = plugin.homeIn(env, userHome);
   const state = planOnState.createAntigravityPlanOn({ home: () => home, ...(everyMs !== undefined ? { everyMs } : {}) });
   const changed = new vscode.EventEmitter();
   subs.push(changed);
-  let python;
   let started = false;
   let running = null;
   const told = new Set();
@@ -94,14 +95,8 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
     try { return plugin.writeClientZone(home, z); } catch (e) { log(`writing the time zone for Antigravity failed: ${e.message}`); return false; }
   }
 
-  async function locate() {
-    try { python = await find(undefined, runtime.pythons(storage)); } catch (e) { python = null; log(`looking for Python failed: ${e.message}`); }
-    if (python === undefined) python = null;
-    log(python ? `Antigravity work plan Python: ${python.executable} (${python.version})` : 'Antigravity work plan Python: none found');
-  }
-
   const marker = () => path.join(plugin.planDir(home), UNLOADED_MARKER);
-  const machineOpts = machine ? { machine } : {};
+  const agyOpts = agy ? { agy } : {};
 
   /* One pass; a pass already running is waited for rather than run twice. */
   function sync() {
@@ -119,15 +114,15 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
           log('Antigravity work plan: turned off for the token mode Interface features');
         }
       } else if (v.enabled || plugin.status({ home }).ours) {
-        if (!python) await locate();
-        r = await plugin.install({ home, python, platform, ...machineOpts });
+        r = await plugin.install({ home, launcher, platform, ...agyOpts });
         if (r.skipped) tellOnce('foreign', `Antigravity work plan: ${r.path} is another plugin of the same name, so the work plan plugin was not installed`);
-        else if (r.changed) log(`Antigravity work plan: the plugin ${r.version} is in ${r.path} (${r.python})`);
+        else if (r.changed) log(`Antigravity work plan: the plugin ${r.version} is in ${r.path} (${r.launcher})${r.fromPython ? ', in place of the copy fitted to Python, whose .py files stay while a conversation agy started before may run them' : ''}`);
         else if (r.newer) tellOnce(`newer ${buildText(r.newer)}`, `Antigravity work plan: the copy a newer build of Agent Tower put in ${r.path} (${buildText(r.newer)}) is left in place`);
         else if (r.tied) {
           tellOnce(`tied ${buildText(r.tied)}`, `Antigravity work plan: the copy another build of Agent Tower put in ${r.path} (${buildText(r.tied)}) is left in place: `
             + 'neither build is newer than the other, and the window that put it there is still running');
         }
+        if (r.legacy === 'removed') log(`Antigravity work plan: the Python files left in ${r.path} for conversations started before it moved to Node are removed, none of those running now`);
         if (!r.skipped && fs.existsSync(marker())) {
           plugin.setLoaded({ home, enabled: true });
           fs.rmSync(marker(), { force: true });
@@ -174,7 +169,6 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
     },
     again: () => state.again(),
     onDidChange: changed.event,
-    get python() { return python || null; },
     dispose() {
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },

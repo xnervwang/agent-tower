@@ -1,0 +1,207 @@
+{
+ "agent": "antigravity",
+ "module": "plan-mcp",
+ "env": {
+  "HOME": "{ROOT}/home",
+  "USERPROFILE": "{ROOT}/home",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "AGENT_TOWER_ANTIGRAVITY_PANEL": "",
+  "PYTHONIOENCODING": "utf-8"
+ },
+ "mask": [
+  "\\b1[0-9]{9}\\.[0-9]+\\b",
+  "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)",
+  "[0-9a-f]{32}"
+ ],
+ "calls": [
+  {
+   "get": "PROTOCOL"
+  },
+  {
+   "get": "PLAN_DIR"
+  },
+  {
+   "get": "PLAN"
+  },
+  {
+   "get": "COMMON"
+  },
+  {
+   "get": "ANNOTATIONS"
+  },
+  {
+   "get": "LISTED"
+  },
+  {
+   "get": "TOOLS"
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    "~/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/sub/../c0ffee00-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.JSON"
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    "~nosuchuser/x/c0ffee00-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "plan_path",
+   "args": [
+    "{ROOT}/link/c0ffee00-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "call",
+   "args": [
+    "set_row",
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "call",
+   "args": [
+    [
+     "set_row"
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "call",
+   "args": [
+    5,
+    {}
+   ]
+  },
+  {
+   "function": "call",
+   "args": [
+    "add_row",
+    {
+     "plan": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json",
+     "state": {
+      "a": 1
+     },
+     "title": "t"
+    }
+   ]
+  },
+  {
+   "function": "call",
+   "args": [
+    "set_row",
+    {
+     "plan": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json",
+     "row": "1",
+     "state": 3
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": "ping"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": "initialize",
+     "params": {
+      "protocolVersion": []
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": "initialize",
+     "params": null
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": "initialize",
+     "params": "x"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": "tools/call",
+     "params": {
+      "name": "set_row",
+      "arguments": []
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": "tools/call",
+     "params": 5
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "method": null
+    }
+   ]
+  }
+ ],
+ "files": {
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/config.json": {}
+ }
+}

@@ -8,7 +8,7 @@ Agent Tower's instructions tell the agent to register paths created solely for t
 
 | Agent | How it registers a path |
 | --- | --- |
-| Claude Code | The [work plan](work-plan.md) plugin gives the agent a `resources` skill. The agent runs the plugin's `resources.py` script with the path to the conversation's work plan file. |
+| Claude Code | The [work plan](work-plan.md) plugin gives the agent a `resources` skill. The agent runs the plugin's `resources.js` script with the path to the conversation's work plan file. |
 | Codex | The work plan plugin gives the agent a `resources` skill too, and the plugin's MCP server adds a `resources` tool that runs the same script. The tool can write outside your workspace without the approval a shell command would need. |
 | OpenCode | The plugin adds a `resources` tool that runs the same script. OpenCode gets no skill for it. The tool's description tells the agent when to use it. There is no such tool on OpenCode 1, where the plugin adds nothing. |
 

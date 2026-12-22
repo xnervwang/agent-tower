@@ -39,13 +39,13 @@ OpenCode conversation, "Its reply began:" shows the reply that agent wrote besid
 
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
-the user that its lead has not been given yet. Most notices need no command. Run `steward-peek.py` when you need a
+the user that its lead has not been given yet. Most notices need no command. Run `steward-peek.js` when you need a
 conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call
 for.
 
 
 If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
-`steward-peek.py --said` and the conversation's session id or key, and send the message again only if it is missing.
+`steward-peek.js --said` and the conversation's session id or key, and send the message again only if it is missing.
 
 ### A conversation that has stopped
 
@@ -54,7 +54,7 @@ In the notice's list headed "Conversations you manage changed:", a line that say
 user and it runs no background work. You get this notice once per stop, after those conditions have held for 20 minutes
 with no alarm set by the conversation.
 
-Read its latest reply and plan with `steward-peek.py` to judge whether it is stuck or waiting for something else. If it
+Read its latest reply and plan with `steward-peek.js` to judge whether it is stuck or waiting for something else. If it
 is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
 restart or close the conversation because of this notice.
 
@@ -91,7 +91,7 @@ The line for a Codex or OpenCode conversation names it "<title>" (<key>). The ke
 If no chat page in a VS Code window shows the conversation, whichever agent it is, its line says it runs no background command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm that would wake it. Agent Tower sends that line only when the conversation's agent extension reports its background work.
 
 Judge what the row waits for from its title and note; if they do not say, read the conversation's latest reply with
-`steward-peek.py`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,
+`steward-peek.js`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,
 send nothing, do not tell the user, and reply with a single dash (`-`) and nothing else.
 
 Otherwise, send the conversation one message: if a command can detect the event, such as a CI run finishing, a job
@@ -127,5 +127,5 @@ closed inside another row is not reported.
 You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
 or has only background work left running, whoever started that turn. Agent Tower reports each closed row once, retrying
 a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's "finished its
-turn." line. `steward-peek.py` with the conversation's session id or key shows its latest reply.
+turn." line. `steward-peek.js` with the conversation's session id or key shows its latest reply.
 

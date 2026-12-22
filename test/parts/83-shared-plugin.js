@@ -132,11 +132,14 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
        opens is an Antigravity one, which cannot be temporary, and does not tell it to add --temp after the folder as
        Claude Code's skill does. It names none of the supervise tools and none of Claude Code's own tools, and does not
        say that only a Claude Code supervisor can open, close or archive conversations. Every command names a script by
-       its full path. */
+       its full path and starts its .js with Agent Tower's Node launcher; on Windows, where run_command's PowerShell would
+       pass the launcher's words through cmd.exe, the command starts the Node the row command names, set to run as Node. */
     {
       const s = made.antigravity || '';
       const [, description, version] = front(s);
-      const commands = s.split('\n').map((l) => l.trim()).filter((l) => /^python3 \S*steward/.test(l));
+      const lines = s.split('\n').map((l) => l.trim());
+      const commands = lines.filter((l) => /^\S*run-node \S*steward/.test(l));
+      const piped = lines.filter((l) => l.startsWith("'@ |"));
       const flatS = s.replace(/\s+/g, ' ');
       const tempSentences = flatS.split(/(?<=\.) /).filter((x) => x.includes('--temp'));
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
@@ -144,18 +147,35 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
           'only a Claude Code supervisor'].filter((w) => s.includes(w)),
         relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
         [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
-        missing(s, ['steward-relay.py', 'steward-peek.py', 'python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --list', 'run_command',
-          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
+        missing(s, ['steward-relay.js', 'steward-peek.js', '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --list', 'run_command',
+          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
           'The Codex conversations you lead cannot hand you a message this way',
-          'python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key>']),
-        commands.length >= 10 && commands.every((l) => l.startsWith('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/')),
+          '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --suggest-title <session id or key>']),
+        commands.length >= 10 && commands.every((l) => l.startsWith('~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/')),
+        ['.py', 'python3 '].filter((w) => s.includes(w)),
+        [piped.length, piped.every((l) => /^'@ \| & '<the Node program>' "\$HOME\\\.gemini\\config\\plugins\\agent-work-plan\\hooks\\steward-relay\.js" /.test(l)),
+          lines.filter((l) => l === "$env:ELECTRON_RUN_AS_NODE = '1'").length],
         UNNAMED.filter((w) => s.includes(w))],
-      [true, true, true, [], [], [], [true, false], [], true, []],
-      'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward-peek.py and '
-        + 'steward-relay.py, its whole list from steward-relay.py --list, by their full path in the plugin\'s folder, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
+      [true, true, true, [], [], [], [true, false], [], true, [], [1, true, 1], []],
+      'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.js, steward-peek.js and '
+        + 'steward-relay.js, its whole list from steward-relay.js --list, by their full path in the plugin\'s folder, started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row '
+        + 'command names, run as Node, and names no Python, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
         + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, says the script refuses --temp, and takes '
         + 'a handoff from a Claude Code, an OpenCode or an Antigravity conversation it leads');
+    }
+    /* Antigravity's messages skill sends in the same two forms: message.js by the launcher, or in PowerShell by the Node
+       the row command names, run as Node. */
+    {
+      const s = sync.render(fs.readFileSync(path.join(shared, 'skills', 'messages', 'SKILL.md'), 'utf8'),
+        fs.readFileSync(path.join(shared, 'antigravity', 'messages-skill.txt'), 'utf8'));
+      const lines = s.split('\n').map((l) => l.trim());
+      eq([lines.includes("~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js send --to <key> <<'EOF'"),
+        lines.filter((l) => l.startsWith("'@ |")), lines.filter((l) => l === "$env:ELECTRON_RUN_AS_NODE = '1'").length,
+        ['.py', 'python3 '].filter((w) => s.includes(w))],
+      [true, ["'@ | & '<the Node program>' \"$HOME\\.gemini\\config\\plugins\\agent-work-plan\\hooks\\message.js\" send --to <key>"], 1, []],
+      'the antigravity messages skill sends with message.js started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row command '
+        + 'names, run as Node, and names no Python');
     }
     /* Codex's and OpenCode's know Antigravity conversations as Claude Code's does: the key, the list line and the refused
        rename. In every skill a sentence names what it refers to: the conversation a prompt waits in, which may have no
@@ -177,7 +197,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         codex: [[...ANTIGRAVITY, '`supervise_relay` refuses a rename', 'and `supervise_relay` gives the reason', 'the prompt is waiting in that conversation', LEAD],
           ['three agents', 'The tool refuses a rename', 'does not accept your message, and the tool gives the reason', 'waiting in that window',
             'if there is none, it has no lead']],
-        antigravity: [['`steward-relay.py` refuses a rename', TAB, 'If it has no tab, or it still does not load',
+        antigravity: [['`steward-relay.js` refuses a rename', TAB, 'If it has no tab, or it still does not load',
           'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation',
           '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'in the folder the new supervisor should work in',
           'Close your rows for the moved conversations as dropped', LEAD],

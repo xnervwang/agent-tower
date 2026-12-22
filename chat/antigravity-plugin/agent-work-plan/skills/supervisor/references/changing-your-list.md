@@ -4,10 +4,10 @@
 When the user asks you in this conversation to change your list, run one of these:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --take <session id, key or exact title>
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --drop <session id, key or exact title>
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --all on
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --new on
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --take <session id, key or exact title>
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --drop <session id, key or exact title>
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --all on
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --new on
 ```
 
 `--take` ticks a conversation for you in the Supervisor panel. `--drop` unticks one. Use `--all on` or `--all off` for

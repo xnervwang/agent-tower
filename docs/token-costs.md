@@ -112,8 +112,6 @@ The model also gets the following, with sizes in characters as above.
 
 In Claude Code, the plugin loads hooks and skills but no tools; in Codex it loads tools too.
 
-Without Python on the machine where you run OpenCode, the work plan scripts add no plan and no notes to requests. The plugin still adds its tool descriptions, and also the note naming the conversation's lead supervisor and the supervisor guide when they apply.
-
 ## Turn additions off
 
 **Agent Tower: Stop Loading the Work Plan Plugin in Claude Code** keeps the plugin out of new Claude Code conversations. It asks `Stop Claude Code loading the work plan plugin? This edits Claude Code's own settings, and saves the skill descriptions it loads in every conversation. Your plans are left as they are.` Choose **Stop loading it** to confirm.
