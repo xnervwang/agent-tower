@@ -7,8 +7,9 @@
  * Where the agent map view stands among the page's parts (media/agent-map-view.css, its wiring in media/chat.js): under
  * the bottom bar, so that what opens there (the map dialog its List button opens, the menus, the boxes) is over it and
  * takes the pointer; over the log and the welcome page, which stay in the layout and are made inert meanwhile, so that
- * nothing the page lays out from the log's size changes as the view comes and goes; and with the rail, the outline and
- * the jump-to-latest button hidden, as the rail of a Claude Code page stands over the bottom bar. The window step
+ * nothing the page lays out from the log's size changes as the view comes and goes; with the rail, the outline and the
+ * jump-to-latest button hidden, as the rail of a Claude Code page stands over the bottom bar; and with the bottom bar's
+ * strip that fades the log out on the page's ground, so that the log does not show through it. The window step
  * agent-map-view, and the older steps that open the map dialog through the view, click what these rules leave on top.
  */
 const test = require('node:test');
@@ -60,6 +61,9 @@ test('while the view shows, the rail, the outline and the jump-to-latest button 
       sel.split(',').some((s) => /body\.map-view\b/.test(s) && new RegExp(`#${id}\\b`).test(s)) && /display:\s*none/.test(body));
     assert.equal(m, undefined, `#${id} is not display: none in the view: ${m && m[1].trim()}`);
   }
+  /* The bottom bar's strip where it fades the log out takes the page's ground, so that the log does not show through
+     it under the view's bottom edge. */
+  assert.equal(value(rule(VIEW, 'body.map-view #bottom'), 'background'), 'var(--page-bg, var(--vscode-editor-background)) !important');
   /* The rail of a Claude Code page stands over the bottom bar, so over the view too, unless hidden. */
   const ccRail = Number(value(rule(PANEL_LOOK, 'body[data-look="panel"] #rail'), 'z-index'));
   const view = Number(value(rule(VIEW, '#mapView'), 'z-index'));

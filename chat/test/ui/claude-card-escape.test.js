@@ -54,7 +54,7 @@ const HANDLER = slice('  /* Esc closes the open box or list, and otherwise decli
 const BODY = HANDLER.slice(HANDLER.indexOf(HEAD) + HEAD.length);
 const NAMES = ['openPermission', 'dockedAsk', 'C', 'infoBox', 'bgEl', 'subMenu', 'ctxBox', 'menu', 'outlineOpen', 'outlineEl', 'head', 'composerSet',
   'CESC', 'NEW_LOOK', 'document', 'P', 'foldedAsks', 'escapeFromDeny', 'mapDetail', 'showDetail', 'closeInfo', 'closeSubMenu', 'closeCtxBox',
-  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'AGENT', 'LOOK', 'input', 'canFocus', 'selectedInLog'];
+  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'AGENT', 'LOOK', 'input', 'canFocus', 'selectedInLog', 'mapOn', 'setMapView'];
 
 function page(o = {}) {
   const calls = [];
@@ -82,6 +82,7 @@ function page(o = {}) {
     closeMenu: rec('closeMenu'), closeOutline: rec('closeOutline'), stopTurn: rec('stopTurn'),
     answer: (en, d, op) => calls.push(`answer ${d}${op && op.withoutWords ? ' without words' : ''}`), answerAsk: rec('answerAsk'),
     AGENT: 'Claude Code', LOOK: 'panel', input, canFocus: () => true, selectedInLog: () => false,
+    mapOn: !!o.map, setMapView: (on) => calls.push(`setMapView ${on}`),
   };
   const onKey = new Function(...NAMES, `return (e) => {${BODY}};`)(...NAMES.map((n) => env[n]));
   const ev = { key: 'Escape', ctrlKey: !!o.ctrl, metaKey: !!o.meta, altKey: !!o.alt, repeat: !!o.repeat, isComposing: false, defaultPrevented: false, prevented: false,
@@ -117,6 +118,12 @@ test('elsewhere, and on other pages, Esc does what the page\'s Esc does', () => 
   assert.deepEqual(page({ infoOpen: true }).calls, ['closeInfo', 'closeSubMenu', 'closeCtxBox'], 'an open box is closed first, the request left waiting');
   const ctrl = page({ ctrl: true });
   assert.deepEqual([ctrl.calls, ctrl.prevented], [[], false], 'Ctrl+Esc: not the page\'s key at all');
+});
+
+test('over the agent map view, Esc with nothing open on it shows the conversation, and an open box is closed first', () => {
+  const r = page({ map: true, focus: 'body' });
+  assert.deepEqual([r.calls, r.prevented], [['setMapView false'], true], 'nothing focused: the conversation, the request left waiting');
+  assert.deepEqual(page({ map: true, infoOpen: true }).calls, ['closeInfo', 'closeSubMenu', 'closeCtxBox'], 'an open box: closed, the view kept');
 });
 
 test('with the page\'s own escapeFromDeny: the words go to the message box and the request is answered no without them', () => {

@@ -16,6 +16,11 @@ body.map-view #outline,
 body.map-view #toBottom {
   visibility: hidden !important;
 }
+/* The bottom bar's top strip, where the bar fades the log out (chat-composer.css #bottom, --fade), takes the page's
+   ground while the view shows: the view ends at the bar, and the log it covers would show through the strip. */
+body.map-view #bottom {
+  background: var(--page-bg, var(--vscode-editor-background)) !important;
+}
 #mapView {
   position: absolute;
   inset: 0;
