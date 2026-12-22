@@ -174,9 +174,19 @@ function sleep(seconds) {
 
 /* The whole of this process's standard input, read once; '' when there is none to read. */
 let stdinText = null;
+/* Standard input as Python's sys.stdin gives it in a UTF-8 locale: decoded strictly, so that bytes that are not UTF-8
+   raise UnicodeDecodeError (a ValueError in Python) each time it is read, as a script's read of it would have. */
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 function readStdin() {
   if (stdinText === null) {
-    try { stdinText = fs.readFileSync(0, 'utf8'); } catch (_) { stdinText = ''; }
+    let buf;
+    try { buf = fs.readFileSync(0); } catch (_) { buf = Buffer.alloc(0); }
+    try { stdinText = STRICT_UTF8.decode(buf); } catch (_) { stdinText = { undecodable: true }; }
+  }
+  if (typeof stdinText !== 'string') {
+    const e = new Error("'utf-8' codec can't decode the bytes of standard input: invalid utf-8");
+    e.name = 'UnicodeDecodeError';
+    throw e;
   }
   return stdinText;
 }
