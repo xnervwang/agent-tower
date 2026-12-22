@@ -55,13 +55,17 @@
  * which is set for the step and put back as it was when the step ends. The step does not pick Manual on the page: a
  * mode picked on a page is kept as the one used last (claude.lastPermissionMode), and the Claude Code conversations of
  * later steps would start in it.
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
+ * New bar moves to an agent whose program is found, and the empty side bar shows that agent's page rather than Claude
+ * Code's. The step sends no message from the Claude Code page, so the stand-in never starts.
  */
 const fs = require('fs');
 const path = require('path');
 const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
 const FR = require('./frame-rows');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -722,4 +726,4 @@ async function keepingStartMode(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(keepingStartMode) };
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => keepingStartMode(t))) };

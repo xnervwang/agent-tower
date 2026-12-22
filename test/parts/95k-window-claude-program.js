@@ -15,6 +15,12 @@
  * itself, through withClaudeProgram(), a kit's standIn() or the setting, or is one of the listed files, whose steps run
  * in a window of their own that run.js gives a Claude Code channel; so does lib/official-move.js, whose move of a Claude
  * Code tab with no message yet starts a new Claude Code conversation.
+ * The New bar also moves off an agent whose program is not found to one whose program is (src/session-list.js
+ * newSourceOf), and the empty side bar shows a new conversation of the agent New Conversation would start
+ * (chat/index.js sidebarStandby): with no Claude Code program, a step that makes Claude Code the agent gets the Chats
+ * page there, not Claude Code's. So each step file that makes Claude Code the agent and waits for the empty side bar's
+ * new conversation (api.test.sidebar()'s `standby`) names a program for Claude Code too, or is one of the listed files
+ * that go on without that part when it does not come.
  */
 const fs = require('fs');
 const path = require('path');
@@ -104,4 +110,18 @@ module.exports = async ({ eq, root }) => {
     'each listed file still starts a new Claude Code conversation and names no program for it itself');
   eq(OTHER_WAY.filter((n) => { const f = files.find((x) => x.name === n); return !f || !NAMES.test(f.text); }), [],
     'lib/official-move.js names a program for Claude Code for the move of a tab with no message, which starts a new Claude Code conversation');
+
+  // The step files that wait for the empty side bar's new Claude Code conversation.
+  const STANDBY = /\.standby\b/;
+  const waitsForStandby = (text) => CLAUDE_AGENT.test(text) && STANDBY.test(text);
+  /* Files that go on without their part over the empty side bar's Claude Code conversation when the view holds none,
+     with a note that says so. */
+  const SKIPS = { 'next-conversation': 'the empty view held no new conversation of Claude Code here' };
+  const standers = files.filter((f) => waitsForStandby(f.text));
+  eq(['narrow-sidebar', 'claude-cache-clock-room', 'sidebar'].filter((n) => !standers.some((f) => f.name === n)), [],
+    'the step files that make Claude Code the agent and wait for the empty side bar\'s new conversation are found');
+  eq(standers.filter((f) => !OWN_WINDOW.includes(f.name) && !Object.keys(SKIPS).includes(f.name) && !NAMES.test(f.text)).map((f) => f.name), [],
+    'each step file that makes Claude Code the agent and waits for the empty side bar\'s new conversation, other than the listed ones, names a program for Claude Code, as the New bar leaves out an agent whose program is not found');
+  eq(Object.entries(SKIPS).filter(([n, note]) => { const f = files.find((x) => x.name === n); return !f || !waitsForStandby(f.text) || NAMES.test(f.text) || !f.text.includes(note); }).map(([n]) => n), [],
+    'each listed file still waits for that conversation without naming a program, and says it went on without that part');
 };
