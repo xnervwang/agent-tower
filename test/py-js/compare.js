@@ -41,7 +41,11 @@
  * "{HOSTNAME}" in the same places, and in the paths of the case's files, is this machine's name as
  * socket.gethostname() gives it, and "{HOST}" the name of its folder under the host's run/ (dirs.js hostName()):
  * the first label of that name, every other character than a letter, digit, _ or - as _, at most 64 characters.
- * HOME is {ROOT}/home unless the case sets it. Python runs as `python3` (--python or PYTHON to change it) with
+ * HOME is {ROOT}/home unless the case sets it, and on Windows so are USERPROFILE, and APPDATA and LOCALAPPDATA below
+ * it. Neither side is given the variables of this check's own environment that name the plugin's, Agent Tower's or an
+ * agent's folders or conversation (AGENT_WORK_PLAN_*, AGENT_TOWER_*, CLAUDE*, CODEX_*, OPENCODE_*, XDG_*, and VSCODE_*,
+ * ELECTRON_*, HOOK_RUNNER_* and NODE_OPTIONS), only those the case sets, so that a case gives the same wherever it is
+ * run from: a test harness's or an agent's own. Python runs as `python3` (--python or PYTHON to change it) with
  * PYTHONDONTWRITEBYTECODE=1 and PYTHONIOENCODING=utf-8 (on Windows Python's pipes are cp1252 otherwise); Node is the
  * program running this check. On Windows a line end of \r\n counts as \n in what either side wrote: Python writes
  * text there with \r\n and the Node scripts with \n, and each side reads the other's. Exit status 0 when every case agrees, 1 when one
@@ -109,6 +113,10 @@ const EXPECTED = path.join(__dirname, 'expected');
 const EXPECTED_ON = Object.freeze(['linux', 'win32']);
 /* The expected value of case file `file` on this system, in folder `dir`. */
 const expectedPath = (dir, file) => path.join(dir, `${path.basename(file, '.json')}.${process.platform}.json`);
+
+/* The variables of this check's environment a side is not given (see above): the plugin's, Agent Tower's and the
+   agents' own, which would point a script at folders outside the root or name a conversation for it. */
+const NOT_INHERITED = /^(?:AGENT_WORK_PLAN_|AGENT_TOWER_|CLAUDE|CODEX_|OPENCODE_|VSCODE_|ELECTRON_|XDG_|HOOK_RUNNER_|NODE_OPTIONS$)/i;
 
 /* The file case `c` runs in the form with extension `ext` ("py" or "js"): its module, its script, or its package's
    __main__. */
@@ -375,8 +383,14 @@ function runSide(c, caseDir, side, { python, calls = null }) {
   const root = rootFor(c, caseDir);
   const hooks = hooksOf(c.agent || 'claude');
   const base = c.dir ? path.join(path.dirname(hooks), ...c.dir.split('/')) : hooks;
-  const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', ...fill(c.env || {}, root) };
-  delete env.ELECTRON_RUN_AS_NODE;
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) if (!NOT_INHERITED.test(k)) env[k] = v;
+  const home = path.join(root, 'home');
+  Object.assign(env, { HOME: home, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' });
+  if (process.platform === 'win32') {
+    Object.assign(env, { USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
+  }
+  Object.assign(env, fill(c.env || {}, root));
   const file = sideFile(c, side === 'py' ? 'py' : 'js');
   if (!fs.existsSync(file)) return { root, missing: file };
   let r;

@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json": "{\"format\": 1, \"last\": {<masked>.5, \"kind\": \"rename\", \"key\": \"cccccccc-0000-4000-8000-cccccccccccc\"}, \"suggested\": [{\"key\": \"cccccccc-0000-4000-8000-cccccccccccc\", \"from\": \"\", \"to\": \"Port the parser\", \"why\": \"2\", <masked>.0}, {\"key\": \"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\", \"from\": \"\", \"to\": \"Other title\", \"why\": \"\", <masked>}, {\"key\": \"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\", \"from\": \"\", \"to\": \"Port the parser\", \"why\": \"why\", <masked>}]}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "Not renamed: \"Port the parser\" is kept as a suggestion. Put it to the user in your reply with the reason. If they agree, run retitle.<script> --asked with it.\n"
+}

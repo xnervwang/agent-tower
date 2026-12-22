@@ -1,0 +1,82 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "by": "claude",
+    "context": 0,
+    "offset": -25200,
+    "ourDate": "2026-10-18",
+    "theirDate": "2026-10-18"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "context": 20000,
+    "offset": -25000,
+    "x": 100
+   }
+  },
+  {
+   "value": [
+    1,
+    2
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "by": "claude",
+    "context": 0,
+    "offset": -25200,
+    "ourDate": "2026-10-18",
+    "theirDate": "2026-10-18"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "plain text é"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    1,
+    2.5,
+    null,
+    true
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

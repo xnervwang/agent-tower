@@ -1,0 +1,189 @@
+{
+ "calls": [
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "bbbbbbbb-0000-0000-0000-000000000002",
+     "check": "lead",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "relay",
+     "name": "Fix the build",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "\"Fix the build\" is being handed over from \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001) to you; send it nothing until a notice says you lead it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "lead",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "relay",
+     "name": "Fix the build",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "\"Fix the build\" is led by \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001); you observe it. To act on it, call supervise_take_lead with key cccccccc-0000-0000-0000-000000000004 and ask true."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "opencode-plus:ses_SuperVisor01",
+     "check": "lead",
+     "key": "codex:Managed2",
+     "kind": "relay",
+     "name": "Port the parser",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "\"Port the parser\" is being handed over from \"Codex supervisor\" (codex:019a-Thread1) to you; send it nothing until a notice says you lead it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "opencode-plus:ses_SuperVisor01",
+     "check": "hand-over",
+     "key": "codex:Managed2",
+     "kind": "hand-over",
+     "name": "Port the parser",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "Only \"Codex supervisor\" (codex:019a-Thread1), the lead handing \"Port the parser\" over, can call supervise_hand_over for it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "opencode-plus:ses_SuperVisor01",
+     "check": "hand-over",
+     "key": "codex:Managed2",
+     "kind": "hand-over",
+     "name": "Port the parser",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "Only \"Codex supervisor\" (codex:019a-Thread1), the lead handing \"Port the parser\" over, can run --hand-over."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "codex:019a-Thread1",
+     "id": "<masked>",
+     "key": "codex:Managed2",
+     "kind": "hand-over",
+     "name": "Port the parser",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "untaken",
+    "reason": "nothing took the request within 1 second. Agent Tower's background process carries out such requests only while agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own chat pages; otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "bbbbbbbb-0000-0000-0000-000000000002",
+     "check": "hand-over",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "hand-over",
+     "name": "Fix the build",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "Only \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001), the lead handing \"Fix the build\" over, can call supervise_hand_over for it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "opencode-plus:ses_SuperVisor01",
+     "key": "codex:Managed2",
+     "kind": "take-lead",
+     "name": "Port the parser",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "already",
+    "reason": "\"Port the parser\" is being handed over from \"Codex supervisor\" (codex:019a-Thread1) to you; send it nothing until a notice says you lead it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "bbbbbbbb-0000-0000-0000-000000000002",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "take-lead",
+     "name": "Fix the build",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "already",
+    "reason": "\"Fix the build\" is being handed over from \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001) to you; send it nothing until a notice says you lead it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "codex:019a-Thread1",
+     "check": "lead",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "take-lead",
+     "name": "Fix the build",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "\"Fix the build\" is being handed over from \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001) to \"Night supervisor\" (bbbbbbbb-0000-0000-0000-000000000002)."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "bbbbbbbb-0000-0000-0000-000000000002",
+     "check": "lead",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "model",
+     "name": "Fix the build",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "\"Fix the build\" is being handed over from \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001) to you; send it nothing until a notice says you lead it."
+   }
+  }
+ ]
+}

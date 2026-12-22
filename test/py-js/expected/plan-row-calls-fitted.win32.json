@@ -1,0 +1,40 @@
+{
+ "calls": [
+  {
+   "value": "a  b"
+  },
+  {
+   "value": "a b"
+  },
+  {
+   "message": "The next is empty. Say what it is; where there is nothing to say, write none (or the word for it in the conversation's language).",
+   "raised": "Refused"
+  },
+  {
+   "message": "The next is empty. Say what it is; where there is nothing to say, write none (or the word for it in the conversation's language).",
+   "raised": "Refused"
+  },
+  {
+   "value": "5"
+  },
+  {
+   "message": "'nope'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "The nope is empty. Say what it is; where there is nothing to say, write none (or the word for it in the conversation's language).",
+   "raised": "Refused"
+  },
+  {
+   "message": "That next is 62 wide; the limit is 60, where a CJK character counts 2 and any other 1. Nothing was written: shorten it to the gist and write it again.",
+   "raised": "Refused"
+  },
+  {
+   "value": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+  },
+  {
+   "message": "The progress is empty. Say what it is; where there is nothing to say, write none (or the word for it in the conversation's language).",
+   "raised": "Refused"
+  }
+ ]
+}

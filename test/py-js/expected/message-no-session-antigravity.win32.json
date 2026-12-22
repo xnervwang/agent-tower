@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not done: Antigravity does not say which conversation runs this command (ANTIGRAVITY_CONVERSATION_ID is not set).\n"
+}

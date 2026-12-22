@@ -1,0 +1,58 @@
+{
+ "calls": [
+  {
+   "value": {
+    "nodes": [
+     {
+      "n": 1,
+      "title": "a"
+     }
+    ]
+   }
+  },
+  {
+   "value": {
+    "format": 1,
+    "nodes": []
+   }
+  },
+  {
+   "message": "There is no plan at {ROOT}/data/5e000000-0000-0000-0000-0000000000b2.json yet. Adding a row starts one.",
+   "raised": "Refused"
+  },
+  {
+   "message": "The plan at {ROOT}/bad.json does not parse (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)). Fix it by hand rather than through this.",
+   "raised": "Refused"
+  },
+  {
+   "value": {
+    "1": {
+     "row": "1"
+    },
+    "2": {
+     "dup": true,
+     "row": "2"
+    }
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "message": "{ROOT}\\closed\\bad.json has no list of rows in it.",
+   "raised": "Refused"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

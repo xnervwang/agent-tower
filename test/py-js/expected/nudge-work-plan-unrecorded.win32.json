@@ -1,0 +1,37 @@
+{
+ "calls": [
+  {
+   "value": "Your last reply may be asking the user something, but no row got a question this turn. Put each thing you need from the user on a row of its own: <run plan-row> '{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row. Offers to carry on do not count. If it is already on a row, or needs no answer, stop here without writing more."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Your last reply may be asking the user something, but no row got a question this turn. Put each thing you need from the user on a row of its own: <run plan-row> '{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row. Offers to carry on do not count. If it is already on a row, or needs no answer, stop here without writing more."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Your last reply may be asking the user something, but no row got a question this turn. Put each thing you need from the user on a row of its own: <run plan-row> '{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row. Offers to carry on do not count. If it is already on a row, or needs no answer, stop here without writing more."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Your last reply may be asking the user something, but no row got a question this turn. Put each thing you need from the user on a row of its own: <run plan-row> '{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row. Offers to carry on do not count. If it is already on a row, or needs no answer, stop here without writing more."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

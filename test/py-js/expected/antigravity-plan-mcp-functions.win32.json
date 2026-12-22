@@ -1,0 +1,400 @@
+{
+ "calls": [
+  {
+   "value": "2025-06-18"
+  },
+  {
+   "value": "{ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": {
+    "description": "The plan file's absolute path, as the work plan block gives it at the start of the turn. Before the conversation has a plan, it is {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower/$ANTIGRAVITY_CONVERSATION_ID.json.",
+    "type": "string"
+   }
+  },
+  {
+   "value": {
+    "awaits": {
+     "description": "On a waiting row, the conversation or row it waits for. For a conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id>, opencode:<session id> or antigravity:<conversation id>. For a row of this plan (waiting_on other), give its number, such as 4 or 2.1. An empty string removes it.",
+     "type": "string"
+    },
+    "awaits_title": {
+     "description": "With awaits set to a conversation's key: that conversation's title, needed when no window lists it.",
+     "type": "string"
+    },
+    "note": {
+     "description": "Replace the row's note; an empty string removes it.",
+     "type": "string"
+    },
+    "question": {
+     "description": "With waiting_on user: the one question the user has to answer.",
+     "type": "string"
+    },
+    "waiting_on": {
+     "description": "Who a waiting row waits on; none removes it, and its question with it.",
+     "enum": [
+      "user",
+      "build",
+      "someone",
+      "session",
+      "other",
+      "none"
+     ],
+     "type": "string"
+    }
+   }
+  },
+  {
+   "value": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "value": {
+    "antigravity/alwaysLoad": true
+   }
+  },
+  {
+   "value": [
+    {
+     "_meta": {
+      "antigravity/alwaysLoad": true
+     },
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Change a work plan row"
+     },
+     "description": "Put a row of this conversation's work plan in a state, or change its note, description, or who it waits on. The time is read from the clock.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "awaits": {
+        "description": "On a waiting row, the conversation or row it waits for. For a conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id>, opencode:<session id> or antigravity:<conversation id>. For a row of this plan (waiting_on other), give its number, such as 4 or 2.1. An empty string removes it.",
+        "type": "string"
+       },
+       "awaits_title": {
+        "description": "With awaits set to a conversation's key: that conversation's title, needed when no window lists it.",
+        "type": "string"
+       },
+       "detail": {
+        "description": "Replace the row's description; an empty string removes it.",
+        "type": "string"
+       },
+       "note": {
+        "description": "Replace the row's note; an empty string removes it.",
+        "type": "string"
+       },
+       "plan": {
+        "description": "The plan file's absolute path, as the work plan block gives it at the start of the turn. Before the conversation has a plan, it is {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower/$ANTIGRAVITY_CONVERSATION_ID.json.",
+        "type": "string"
+       },
+       "question": {
+        "description": "With waiting_on user: the one question the user has to answer.",
+        "type": "string"
+       },
+       "row": {
+        "description": "The number in front of the row, such as 3 or 2.1.",
+        "type": "string"
+       },
+       "state": {
+        "description": "Leave it out to keep the row's state.",
+        "enum": [
+         "discussing",
+         "todo",
+         "doing",
+         "waiting",
+         "parked",
+         "done",
+         "dropped"
+        ],
+        "type": "string"
+       },
+       "waiting_on": {
+        "description": "Who a waiting row waits on; none removes it, and its question with it.",
+        "enum": [
+         "user",
+         "build",
+         "someone",
+         "session",
+         "other",
+         "none"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "plan",
+       "row"
+      ],
+      "type": "object"
+     },
+     "name": "set_row"
+    },
+    {
+     "_meta": {
+      "antigravity/alwaysLoad": true
+     },
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Add a work plan row"
+     },
+     "description": "Add a row to this conversation's work plan, at the end or under another row. Creates the plan file when the conversation has none.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "awaits": {
+        "description": "On a waiting row, the conversation or row it waits for. For a conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id>, opencode:<session id> or antigravity:<conversation id>. For a row of this plan (waiting_on other), give its number, such as 4 or 2.1. An empty string removes it.",
+        "type": "string"
+       },
+       "awaits_title": {
+        "description": "With awaits set to a conversation's key: that conversation's title, needed when no window lists it.",
+        "type": "string"
+       },
+       "note": {
+        "description": "Replace the row's note; an empty string removes it.",
+        "type": "string"
+       },
+       "plan": {
+        "description": "The plan file's absolute path, as the work plan block gives it at the start of the turn. Before the conversation has a plan, it is {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower/$ANTIGRAVITY_CONVERSATION_ID.json.",
+        "type": "string"
+       },
+       "question": {
+        "description": "With waiting_on user: the one question the user has to answer.",
+        "type": "string"
+       },
+       "state": {
+        "enum": [
+         "discussing",
+         "todo",
+         "doing",
+         "waiting",
+         "parked",
+         "done",
+         "dropped"
+        ],
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "under": {
+        "description": "The row to add it under, such as 2.",
+        "type": "string"
+       },
+       "waiting_on": {
+        "description": "Who a waiting row waits on; none removes it, and its question with it.",
+        "enum": [
+         "user",
+         "build",
+         "someone",
+         "session",
+         "other",
+         "none"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "plan",
+       "state",
+       "title"
+      ],
+      "type": "object"
+     },
+     "name": "add_row"
+    },
+    {
+     "_meta": {
+      "antigravity/alwaysLoad": true
+     },
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Write the conversation's summary"
+     },
+     "description": "Write this conversation's summary, which Agent Tower shows when its row is clicked: what the conversation is for, the stage it has reached, and the decisions made that later work must not forget. Write it for someone coming back to it, in the conversation's language, with no names coined in it. At most 400 wide, a CJK character counting 2 and any other 1; a longer one is refused. The time is read from the clock.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "plan": {
+        "description": "The plan file's absolute path, as the work plan block gives it at the start of the turn. Before the conversation has a plan, it is {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower/$ANTIGRAVITY_CONVERSATION_ID.json.",
+        "type": "string"
+       },
+       "text": {
+        "description": "The summary.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "plan",
+       "text"
+      ],
+      "type": "object"
+     },
+     "name": "set_summary"
+    },
+    {
+     "_meta": {
+      "antigravity/alwaysLoad": true
+     },
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Write where the conversation stands"
+     },
+     "description": "Write where this conversation stands now, in three parts, for someone who stepped away and has to pick up at once: what you are doing, the latest progress, and who it waits on or the next step. In the conversation's language; write none in a part with nothing to say. Widths count a CJK character as 2 and any other as 1, and a part past its limit is refused. The time is read from the clock.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "doing": {
+        "description": "What you are doing, at most 80 wide.",
+        "type": "string"
+       },
+       "next": {
+        "description": "Who it waits on, or the next step, at most 60 wide.",
+        "type": "string"
+       },
+       "plan": {
+        "description": "The plan file's absolute path, as the work plan block gives it at the start of the turn. Before the conversation has a plan, it is {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower/$ANTIGRAVITY_CONVERSATION_ID.json.",
+        "type": "string"
+       },
+       "progress": {
+        "description": "The latest progress, at most 100 wide.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "plan",
+       "doing",
+       "progress",
+       "next"
+      ],
+      "type": "object"
+     },
+     "name": "set_status"
+    }
+   ]
+  },
+  {
+   "value": "{ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower\\c0ffee00-0000-4000-8000-0000000000a1.json"
+  },
+  {
+   "value": "{ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower\\c0ffee00-0000-4000-8000-0000000000a1.json"
+  },
+  {
+   "value": "{ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower\\c0ffee00-0000-4000-8000-0000000000a1.json"
+  },
+  {
+   "message": "{ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower\\c0ffee00-0000-4000-8000-0000000000a1.JSON is not a work plan file: a plan is <conversation id>.json in {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT} is not a work plan file: a plan is <conversation id>.json in {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT} is not a work plan file: a plan is <conversation id>.json in {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}\\~nosuchuser\\x\\c0ffee00-0000-4000-8000-0000000000a1.json is not a work plan file: a plan is <conversation id>.json in {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}\\link\\c0ffee00-0000-4000-8000-0000000000a1.json is not a work plan file: a plan is <conversation id>.json in {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower.",
+   "raised": "Refused"
+  },
+  {
+   "message": "The arguments are not an object.",
+   "raised": "Refused"
+  },
+  {
+   "message": "There is no tool named ['set_row'].",
+   "raised": "Refused"
+  },
+  {
+   "message": "There is no tool named 5.",
+   "raised": "Refused"
+  },
+  {
+   "message": "state is one of discussing, todo, doing, waiting, parked, done, dropped, not {'a': 1}.",
+   "raised": "Refused"
+  },
+  {
+   "message": "state is one of discussing, todo, doing, waiting, parked, done, dropped, not 3.",
+   "raised": "Refused"
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {
+    "capabilities": {
+     "tools": {}
+    },
+    "instructions": "Changes rows of this conversation's work plan and writes its brief; the plan file's path is in the work plan block at the start of each turn.",
+    "protocolVersion": "2025-06-18",
+    "serverInfo": {
+     "name": "work_plan",
+     "version": "1.0.0"
+    }
+   }
+  },
+  {
+   "value": {
+    "capabilities": {
+     "tools": {}
+    },
+    "instructions": "Changes rows of this conversation's work plan and writes its brief; the plan file's path is in the work plan block at the start of each turn.",
+    "protocolVersion": "2025-06-18",
+    "serverInfo": {
+     "name": "work_plan",
+     "version": "1.0.0"
+    }
+   }
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "content": [
+     {
+      "text": "{ROOT} is not a work plan file: a plan is <conversation id>.json in {ROOT}\\home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower.",
+      "type": "text"
+     }
+    ],
+    "isError": true
+   }
+  },
+  {
+   "value": {
+    "content": [
+     {
+      "text": "The work plan tool failed: 'int' object has no attribute 'get'",
+      "type": "text"
+     }
+    ],
+    "isError": true
+   }
+  },
+  {
+   "message": "None",
+   "raised": "KeyError"
+  }
+ ]
+}

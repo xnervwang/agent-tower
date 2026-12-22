@@ -1,0 +1,9 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\n  \"format\": 1,\n  \"resources\": [\n    {\n      \"path\": \"{ROOT}\\\\data\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"note\": \"via abbreviations\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      }\n    }\n  ]\n}\n",
+  "data/keep.txt": "x"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "registered {ROOT}\\data (dir)\n"
+}

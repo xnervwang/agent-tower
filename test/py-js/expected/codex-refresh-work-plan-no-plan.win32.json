@@ -1,0 +1,8 @@
+{
+ "files": {
+  "t/rollout.jsonl": "{\"timestamp\": \"t\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"assistant\", \"content\": [{\"type\": \"output_text\", \"text\": \"earlier\"}]}}\n{\"timestamp\": \"t\", \"type\": \"event_msg\", \"payload\": {\"type\": \"token_count\", \"info\": {\"last_token_usage\": {\"input_tokens\": 220320}, \"model_context_window\": 258400}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

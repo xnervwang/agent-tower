@@ -1,0 +1,37 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{ROOT}/d\\client-time-zone\\test-one.json",
+    "{ROOT}/d\\client-time-zone.json"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/d/client-time-zone\\test-one.json",
+    "{ROOT}/d/client-time-zone.json"
+   ]
+  },
+  {
+   "value": [
+    "client-time-zone\\test-one.json",
+    "client-time-zone.json"
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    "{ROOT}/d\\client-time-zone\\test-one.json",
+    "{ROOT}/d\\client-time-zone.json"
+   ]
+  }
+ ]
+}

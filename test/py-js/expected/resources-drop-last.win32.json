@@ -1,0 +1,9 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT}/data\", \"kind\": \"dir\", \"added\": \"<masked>\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"<masked>\", \"ino\": \"<masked>\"}}]}\n",
+  "data/keep.txt": "x"
+ },
+ "status": 1,
+ "stderr": "{ROOT}\\data is not registered by this conversation; nothing was changed.\n",
+ "stdout": ""
+}

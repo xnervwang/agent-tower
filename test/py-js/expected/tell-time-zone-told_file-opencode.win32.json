@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/d\\ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{ROOT}/d\\ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{REPO}\\chat\\opencode-plugin\\agent-work-plan\\hooks\\ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{ROOT}/e\\ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{REPO}\\chat\\opencode-plugin\\agent-work-plan\\hooks\\ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{REPO}\\chat\\opencode-plugin\\agent-work-plan\\hooks\\ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

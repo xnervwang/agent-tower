@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/config.json": "{\"offerMinToolCalls\": 1, \"offerMinTurns\": 1}",
+  "data/ses_df3c20000ffeFakeSession016.offered": "",
+  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"go on\"}\n{\"type\": \"tool_call\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"name\": \"bash\", \"input\": {\"command\": \"ls\"}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"This conversation is keeping no work plan. You have spoken at least 1 times and this turn used 1 tools, which is long enough for the thread it started on to be out of sight. If the work has more than one strand to come back to, start one now with the add_row tool. This is said once per conversation and will not be raised again. The user reads anything you write after this note, so write it in the language you have been using with them, even though this note is in English.\"}}\n"
+}

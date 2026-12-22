@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}\\chat holds Agent Tower's records of this conversation.\n",
+ "stdout": ""
+}

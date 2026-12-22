@@ -1,0 +1,313 @@
+{
+ "calls": [
+  {
+   "value": "Sent by the supervisor \"Release notes\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Release notes\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Release notes\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Fix 'the' parser now\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Fix 'the' parser now\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Fix 'the' parser now\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Temp title\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Temp title\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Temp title\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"11111111-0000-4000-8000-111111111111\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"11111111-0000-4000-8000-111111111111\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"codex:019a-Thread1\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"codex:019a-Thread1\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"a b c\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"a b c\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"a b c\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Unread\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Unread\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Unread\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Rung now\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Rung now\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"Rung now\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"a b c d e\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"a b c d e\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"a b c d e\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"️ x\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"️ x\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"️ x\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"'''\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"'''\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"'''\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"lone \ud83d surrogate\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"lone \ud83d surrogate\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"lone \ud83d surrogate\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"A B\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"A B\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"A B\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \" nbsp \" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \" nbsp \" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \" nbsp \" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"　ideographic　\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"　ideographic　\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"　ideographic　\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (opencode-plus:ses_SuperVisor01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (codex:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (codex:x_-) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (11111111-0000-4000-8000-111111111111\n) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (abc:Def\n) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor \"T\" (antigravity:Conv-01) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:"
+  }
+ ]
+}

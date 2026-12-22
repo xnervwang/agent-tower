@@ -1,0 +1,10 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT}/data\", \"kind\": \"dir\", \"added\": \"<masked>\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"<masked>\", \"ino\": \"<masked>\"}, \"note\": \"data for the repro\"}, {\"path\": \"{ROOT}/real.txt\", \"kind\": \"file\", \"added\": \"<masked>\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"<masked>\", \"ino\": \"<masked>\"}, \"from\": \"codex:dd000000-0000-4000-8000-0000000000d4\"}, {\"path\": \"{ROOT}/gone\", \"kind\": \"dir\", \"machine\": \"{HOSTNAME}\"}, {\"path\": \"{ROOT}/far\", \"kind\": \"file\", \"machine\": \"another-machine\", \"note\": \"made there\"}, {\"path\": \"{ROOT}/odd\", \"kind\": null, \"machine\": 5, \"note\": [1, \"two\", 3.5, {\"a\": \"it's\"}], \"from\": {\"k\": true}}, {\"path\": \"{ROOT}/odd2\", \"kind\": 1e16, \"machine\": \"\", \"note\": 0, \"from\": \"\"}, {\"path\": \"{ROOT}/odd3\", \"kind\": [], \"note\": \"\", \"machine\": null}, {\"path\": \"{ROOT}/odd4\", \"kind\": \"dir\", \"note\": {\"z\": 1, \"2\": [true], \"1\": {\"b\": 0, \"0\": null}}, \"machine\": \"elsewhere\"}, \"text\", {\"kind\": \"dir\"}, {\"path\": [\"{ROOT}/data\"]}]}\n",
+  "data/keep.txt": "x",
+  "real.txt": "x"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{ROOT}/data (dir) - data for the repro\n{ROOT}/real.txt (file), from codex:dd000000-0000-4000-8000-0000000000d4\n{ROOT}/gone (dir), no longer there\n{ROOT}/far (file) - made there, made on another-machine\n{ROOT}/odd (None) - [1, 'two', 3.5, {'a': \"it's\"}], from {'k': True}, made on 5\n{ROOT}/odd2 (1e+16), no longer there\n{ROOT}/odd3 ([]), no longer there\n{ROOT}/odd4 (dir) - {'z': 1, '2': [True], '1': {'b': 0, '0': None}}, made on elsewhere\n"
+}
