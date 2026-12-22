@@ -299,7 +299,7 @@ function formHtml(m) {
   const typed = (name, label, value, hint) => `<div class="field p-new"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="text" list="${name}s" value="${esc(value)}" `
     + `placeholder="The agent's default" spellcheck="false" maxlength="200"><datalist id="${name}s"></datalist>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}</div>`;
   const newFields = offerNew ? `<div class="field p-new"><label for="folder">Folder</label>${folderSelect}<p class="hint">The new conversation works in this folder: this window's folders, then the folders VS Code trusts in this machine's other windows.</p></div>`
-    + `<div class="field p-new"><label for="engine">Agent</label>${agentSelect}<p class="hint why" id="temp-why"${tempWhy ? '' : ' hidden'}>${esc(tempWhy)}</p></div>`
+    + `<div class="field p-new"><label for="engine">Agent</label>${agentSelect}<p class="hint" id="temp-why"${tempWhy ? '' : ' hidden'}>${esc(tempWhy)}</p></div>`
     + typed('model', 'Model', s.model, '')
     + typed('effort', 'Effort', s.effort, '')
     + typed('mode', 'Mode', s.mode, 'One of the modes the agent offers, as its suggestions name them. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';

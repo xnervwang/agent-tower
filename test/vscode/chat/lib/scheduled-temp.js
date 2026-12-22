@@ -159,6 +159,9 @@ async function run(t) {
     }, 45000, 1000);
     check(!!counting, `${NAME}: under each task's arrow its run says its conversation is deleted in 1 minute, beside Open Conversation`,
       await Promise.all(Object.values(tasks).map((x) => v.evaluate(runsOf, x.id).catch(() => []))));
+    /* The panel at its full height, for the picture to have the three tasks; it goes back after the second picture. */
+    await k.exec('workbench.action.toggleMaximizedPanel').catch(() => {});
+    await sleep(600);
     await k.toastsAway();
     await k.away();
     const rough = await k.look(v);
@@ -182,6 +185,8 @@ async function run(t) {
     await shot('scheduled-temp-02-deleted', { on: w.page, features: ['scheduled-tasks', 'scheduled-temp-conversations'], part: PANEL,
       expect: 'The same view: each of the three runs now says "The temporary conversation was deleted" in italics where the countdown and Open Conversation were, "Done" and its reply '
         + 'kept. Nothing cut off or overlapping.' });
+    await k.exec('workbench.action.toggleMaximizedPanel').catch(() => {});
+    await sleep(600);
 
     // P5. Opened from the run, closed, kept.
     v = (await k.view()) || v;
