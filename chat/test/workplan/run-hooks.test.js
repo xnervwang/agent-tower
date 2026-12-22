@@ -131,13 +131,12 @@ test('with skillSearch on, the note gives a command that searches the skills lis
   assert.match(note, /with the shell tool: .* load it with the skill tool\.( In PowerShell, put & and a space in front of the command\.)? The skill-search skill says how to pick keywords\.$/);
   assert.equal(run(plans, ['tell-skill-search.py'], payload, { AGENT_TOWER_CHAT_HOME: home })['tell-skill-search.py'], '', 'once');
   const cache = path.join(home, 'cache');
-  const r = py(path.join(HOOKS, 'skill-search.py'), [SID, 'pdf', 'tables'], { encoding: 'utf8',
-    env: { ...process.env, AGENT_TOWER_CHAT_HOME: home, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '1', PYTHONDONTWRITEBYTECODE: '' } });
+  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'skill-search.js'), SID, 'pdf', 'tables'], { encoding: 'utf8',
+    env: { ...process.env, AGENT_TOWER_CHAT_HOME: home, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '1' } });
   assert.equal(r.status, 0, r.stderr);
-  /* Python writes \r\n for each line on Windows. */
   assert.deepEqual(r.stdout.split(/\r?\n/).slice(0, 4), ['Best matches for pdf tables among the 2 skills this conversation can use:', '1. pdf-tools',
     '   Extract text and tables from PDF files.', `   ${path.join(skills, 'pdf-tools', 'SKILL.md')}`]);
   const vendored = path.join(HOOKS, '..', 'vendor', 'skillfind');
-  assert.ok(fs.existsSync(path.join(vendored, 'skillfind', 'cli.py')) && !fs.existsSync(path.join(vendored, 'skillfind', '__pycache__')),
+  assert.ok(fs.existsSync(path.join(vendored, 'skillfind', 'cli.js')) && !fs.existsSync(path.join(vendored, 'skillfind', '__pycache__')),
     'the search wrote no __pycache__ into vendor/skillfind');
 });
