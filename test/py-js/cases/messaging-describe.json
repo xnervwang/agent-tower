@@ -48,7 +48,7 @@
       }
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -58,7 +58,7 @@
      "outcome": "listed",
      "conversations": []
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -67,7 +67,7 @@
     {
      "outcome": "listed"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -80,7 +80,7 @@
      "count": 2,
      "max": 5
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -91,7 +91,7 @@
      "to": "codex:a",
      "title": "Alpha"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -104,7 +104,7 @@
      "count": 1,
      "max": 1
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -117,7 +117,7 @@
      "channel": "claude-code-send-message",
      "instruction": "Send it with SendMessage to \"Beta\"."
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -127,7 +127,7 @@
      "outcome": "native",
      "to": "claude-code:b"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -137,7 +137,7 @@
      "outcome": "refused",
      "reason": "the message is empty"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -147,7 +147,7 @@
      "outcome": "notReceived",
      "reason": "it is waiting for approval of bash in its window"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -159,7 +159,7 @@
      "title": "Alpha",
      "reason": ""
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -169,7 +169,7 @@
      "outcome": "uncertain",
      "reason": "the window closed"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -179,7 +179,7 @@
      "outcome": "untaken",
      "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -189,7 +189,7 @@
      "outcome": "unclear",
      "reason": "a VS Code window took the request but gave no answer within 50 seconds"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -202,7 +202,7 @@
      "count": 2,
      "max": 0
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -215,7 +215,7 @@
      "count": 0,
      "max": 5
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -228,7 +228,7 @@
      "count": 2.5,
      "max": 5
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -241,7 +241,7 @@
      "count": true,
      "max": true
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -254,7 +254,7 @@
      "count": "2",
      "max": 5
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -264,7 +264,7 @@
      "outcome": "submitted",
      "title": "Only a title"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -273,7 +273,7 @@
     {
      "outcome": "submitted"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -286,7 +286,7 @@
       "t"
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -297,7 +297,7 @@
      "to": "",
      "title": 0
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -316,7 +316,7 @@
       }
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -386,7 +386,7 @@
       }
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -402,7 +402,7 @@
       }
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -412,7 +412,7 @@
      "outcome": "listed",
      "conversations": "abc"
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -424,7 +424,7 @@
       "key": "x"
      }
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -434,7 +434,7 @@
      "outcome": "listed",
      "conversations": 5
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -444,7 +444,7 @@
      "outcome": "listed",
      "conversations": 0
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -455,7 +455,7 @@
      "reason": "the request could not be written ([Errno 13] Permission denied)",
      "why": " The sandbox refused it."
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -465,7 +465,7 @@
      "outcome": "failed",
      "why": 5
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -477,14 +477,14 @@
       "x"
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
    "function": "describe",
    "args": [
     {},
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -495,7 +495,7 @@
       "r": 1
      }
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -1704,7 +1704,7 @@
    "function": "describe",
    "args": [
     null,
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -1713,14 +1713,14 @@
     [
      "outcome"
     ],
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
    "function": "describe",
    "args": [
     "submitted",
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -1769,7 +1769,7 @@
       }
      ]
     },
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
@@ -1790,14 +1790,14 @@
    "function": "_listing",
    "args": [
     {},
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
    "function": "_listing",
    "args": [
     5,
-    "message.py send --to %s"
+    "message.js send --to %s"
    ]
   },
   {
