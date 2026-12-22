@@ -885,7 +885,7 @@ function start(context, log, gate, channel, core) {
   /* Antigravity's work plan plugin (src/host/antigravity-work-plan.js): installed at activation, turned off in the token
      mode's Interface features. */
   const antigravityPlan = createAntigravityWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
-  subs.push(antigravityPlan, plan.onDidChangeNotice(() => { if (plan.python && !antigravityPlan.python) antigravityPlan.sync(); }));
+  subs.push(antigravityPlan);
   antigravityPlan.start().catch((e) => log(`Antigravity work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages

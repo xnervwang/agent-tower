@@ -2,7 +2,7 @@
 ## Moving conversations to another supervisor
 
 When the user asks you here to move conversations to a Claude Code conversation, handle the move yourself. Run
-`steward-relay.py --transfer` yourself. Agent Tower refuses the command if a subagent ran it. For a Claude Code target,
+`steward-relay.js --transfer` yourself. Agent Tower refuses the command if a subagent ran it. For a Claude Code target,
 the user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
 Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. If the target is a Codex, OpenCode or
@@ -22,15 +22,15 @@ Supervisor panel.
    Tower's session list to see `Session ID: <session id>`.
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --transfer <session id> <session id or key> [<session id or key> ...]
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <session id> <session id or key> [<session id or key> ...]
    ```
 
    You can also give one ID or key per line in a here-document. Add `--said-at` only if the user typed something else
    in this conversation after asking for the move. Use the time printed for the request by
-   `steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID`, such as `2026-01-15 09:30:00 UTC`.
+   `steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID`, such as `2026-01-15 09:30:00 UTC`.
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --transfer <session id> --said-at "<time>" <<'EOF'
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <session id> --said-at "<time>" <<'EOF'
    <session id or key>
    <session id or key>
    EOF
@@ -61,8 +61,8 @@ Supervisor panel.
    The target's first message to each moved conversation starts with a line saying you handed it over at the user's
    request.
 
-4. After the move, use `message.py send` (the messages skill) to send the target the work plan rows for the
-   conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends messages
+4. After the move, use `message.js send` (the messages skill) to send the target the work plan rows for the
+   conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.js` sends messages
    only to conversations you manage. Close your rows for the moved conversations as dropped and name the receiving
    supervisor in each note.
 

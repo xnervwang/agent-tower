@@ -9,8 +9,7 @@
  * folder by itself, with nothing to register. Antigravity's folder (`home` below) is ~/.gemini.
  *
  *   <home>/config/plugins/agent-work-plan/          the plugin, with MARKER, which says Agent Tower put it there
- *   <home>/plugins/data/agent-work-plan-agent-tower/ the plans, one <conversation id>.json per conversation, and
- *                                                   pythons/, the Python each machine found (pythons.js)
+ *   <home>/plugins/data/agent-work-plan-agent-tower/ the plans, one <conversation id>.json per conversation
  *   <home>/config/config.json                       the user's settings, read here, written only by uninstall()
  *
  * The copy is built beside the plugin's folder and put in its place by two renames, the old copy moved aside and the new
@@ -22,11 +21,25 @@
  * (the token mode) through plugin.json alone, so that the user's choice in config.json always stands; an install keeps
  * the `disabled` the copy it replaces had, unless told to load it or not.
  *
- * As for Codex (src/engines/codex/plugin.js fitHooks), on Linux and macOS each hook and the MCP server start
- * hooks/run-python.sh, which runs the Python the machine running it found, read from pythons/ in the plans folder; on
- * Windows the copy is fitted to the Python found here; with no Python the copy keeps no hooks, no MCP server and no
- * skills. MARKER records the digest of the plugin's files here and what the copy was fitted to, and an install that
- * finds both as they would be, with the same `disabled`, changes nothing.
+ * The plugin's scripts are Node's. Each hook and the MCP server start them with Agent Tower's Node launcher
+ * (src/node-launcher.js), at a path that does not change with VS Code's updates: the plugin's hooks.json and
+ * mcp_config.json name `node`, and the copy is fitted to the launcher (fitCopy): a hook runs `<launcher>
+ * ./hooks/<script>.js`, on Windows `cmd.exe /d /c call "<launcher>" ./hooks/<script>.js`; the MCP server is the
+ * launcher with the script as its argument, on Windows cmd.exe with /d /c call, the launcher and the script, since agy
+ * starts a server as a program rather than through a shell and a .cmd runs only in cmd.exe. `call` keeps cmd.exe from
+ * taking the quotes off the first and the last word of a line that holds two quoted paths. MARKER records the digest of
+ * the plugin's files here, `runtime` "node" and the launcher the copy was fitted to (`fit`), and an install that finds
+ * them as they would be, with the same `disabled`, changes nothing.
+ *
+ * A copy fitted to Python (a MARKER without `runtime`, as the builds before wrote it) is replaced at once, so the
+ * conversations agy starts from then on run Node, and its launcher.json and run-python.sh go with it; but a
+ * conversation agy started before may still run the copy's Python scripts, so each .py of the old copy that this build's
+ * plugin no longer carries is kept in the new one, and MARKER's `legacy` records when and on which machine
+ * ({ since, domain }) and the agy processes running then (agy-processes.js list()). Each later install asks whether any
+ * of those still runs (settleLegacy): one that does keeps the .py files; the first install that finds none notes it
+ * (`none`), and the install after that, finding none again, removes them, with the Python records an earlier build kept
+ * in the plans folder (pythons/), and drops `legacy`. An install on another machine sharing the home folder cannot see
+ * that machine's processes, and leaves them for one there.
  *
  * Every window of every build of Agent Tower on the machine installs into the one folder, so MARKER also records the
  * build that put the copy there (`build`: its version and install stamp, build-order.js buildOrder; its build id,
@@ -38,17 +51,20 @@
  * build reloaded after a newer one installed does not take the newer copy away. A copy whose MARKER names no build, as
  * the builds before this record wrote it, may be replaced.
  *
- *   install({ home, source, python, platform, machine, load, build })
- *            `load` true or false sets whether the copy loads, 'keep' (the default) keeps what the copy had. `build` is
- *            the build installing ({ version, installed, id, root }, this one's by default). Resolves to
- *            { changed, version, path, loaded, python } (`python` is what the copy was fitted to), or to
+ *   install({ home, source, launcher, platform, load, build, agy })
+ *            `launcher` is the Node launcher's path (this home's, src/node-launcher.js, by default). `load` true or
+ *            false sets whether the copy loads, 'keep' (the default) keeps what the copy had. `build` is the build
+ *            installing ({ version, installed, id, root }, this one's by default); `agy` lists agy's processes
+ *            (agy-processes.js, for tests). Resolves to { changed, version, path, loaded, launcher, fromPython?,
+ *            legacy? } (`launcher` is what the copy was fitted to, `fromPython` true when it replaced a copy fitted to
+ *            Python, `legacy` 'kept' or 'removed' for the Python files left for old conversations), or to
  *            { skipped: 'foreign', path, loaded } for another plugin's folder of the same name. When the copy in place
  *            is left as above, it resolves to { changed: false, newer, ... } or { changed: false, tied, ... }, `newer`
  *            or `tied` the build MARKER names; `load` true or false still sets whether that copy loads.
- *   status({ home, source, python, platform, machine })
+ *   status({ home, source, launcher })
  *            { installed, ours, current, why, loaded, configEntry, version }: `configEntry` is config.json's `enabled`
- *            for the plugin, null without one; `why` is 'current', 'not installed', 'not ours', 'files differ' or
- *            'python differs' (that last only when `python` is given).
+ *            for the plugin, null without one; `why` is 'current', 'not installed', 'not ours', 'files differ' (a copy
+ *            fitted to Python too) or 'launcher differs' (that last only when `launcher` is given).
  *   held({ home })
  *            { ours, loaded }, as status() gives them, without reading this build's files of the plugin.
  *   setLoaded({ home, enabled })
@@ -67,6 +83,8 @@ const os = require('os');
 const path = require('path');
 const hookSettings = require('../../../chat/src/shared/hook-settings');
 const pythons = require('../../../chat/src/claude-workplan/pythons');
+const nodeLauncher = require('../../node-launcher');
+const agyProcesses = require('./agy-processes');
 /* Which of two builds of Agent Tower is newer, as for the other agents' copies of the plugin. */
 const { buildOrder, newerBuild } = require('../../build-order');
 /* When a process started, to tell the one that put a copy in place from a later process given its pid. */
@@ -76,14 +94,10 @@ const PLUGIN = 'agent-work-plan';
 const DATA_DIR = 'agent-work-plan-agent-tower';
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'antigravity-plugin', PLUGIN);
 const MARKER = '.agent-tower-plugin.json';
-const SHIPPED = 'python3';
-const SHIPPED_PYTHON = Object.freeze({ launcher: Object.freeze([SHIPPED]), executable: SHIPPED, version: '' });
-const RUN_PYTHON = 'run-python.sh';
-/* The plans folder seen from the plugin's folder, which is where Antigravity runs a hook command. */
-const PYTHONS_FROM_PLUGIN = `../../../plugins/data/${DATA_DIR}/${pythons.DIR}`;
-const RUN_PYTHON_HOOK = `/bin/sh ./hooks/${RUN_PYTHON} --pythons ${PYTHONS_FROM_PLUGIN}`;
-const RUN_PYTHON_MCP = Object.freeze([`\${PLUGIN_ROOT}/hooks/${RUN_PYTHON}`, '--pythons', `\${PLUGIN_ROOT}/${PYTHONS_FROM_PLUGIN}`]);
-const HOOK_COMMAND = /^python3 (\S.*)$/;
+/* The program the plugin's own hooks.json and mcp_config.json name, which fitCopy() puts the launcher in place of. */
+const SHIPPED = 'node';
+const RUNTIME = 'node';
+const HOOK_COMMAND = /^node (\S.*)$/;
 
 const homeIn = (env = process.env, userHome = os.homedir()) => path.join(userHome, '.gemini');
 /* The Antigravity folder agy started with `env` uses: agy takes its home folder from USERPROFILE on Windows and HOME
@@ -96,8 +110,11 @@ const pluginDir = (home) => path.join(home, 'config', 'plugins', PLUGIN);
 const planDir = (home) => path.join(home, 'plugins', 'data', DATA_DIR);
 const configFile = (home) => path.join(home, 'config', 'config.json');
 const posix = (platform) => platform !== 'win32';
-/* A Windows path cannot contain a double quote. */
-const quote = (w) => (/^[\w@%+=:,./\\-]+$/.test(w) ? w : `"${w.replace(/"/g, '')}"`);
+/* A word for sh: bare when it needs no quoting, else in single quotes (shlex.quote). */
+const shQuote = (w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\"'\"'")}'`);
+/* The start of a hook command that runs `launcher` on `platform`, before the script and its arguments. A Windows path
+   cannot contain a double quote. */
+const hookProgram = (launcher, platform) => (posix(platform) ? shQuote(launcher) : `cmd.exe /d /c call "${String(launcher).replace(/"/g, '')}"`);
 
 const readJson = (file) => {
   try {
@@ -163,15 +180,10 @@ function sourceDigest(source = SOURCE) {
   return hash.digest('hex');
 }
 
-/* What a copy fitted to `python` on `platform` is fitted to, as MARKER records it. */
-function fitOf(python, { platform = process.platform, othersHavePython = false } = {}) {
-  if (posix(platform)) return python || othersHavePython ? RUN_PYTHON : 'no python';
-  if (!python) return 'no python';
-  if (python.launcher.length === 1 && python.launcher[0] === SHIPPED) return SHIPPED;
-  return `${python.launcher.join(' ')} -> ${python.executable}`;
-}
+/* What a copy fitted to `launcher` is fitted to, as MARKER records it: the launcher's path. */
+const fitOf = (launcher) => String(launcher);
 
-/* Gives each command of hooks.json `file` the program `program` in place of python3. */
+/* Gives each command of hooks.json `file` the program `program` in place of node. */
 function rewriteHooks(file, program) {
   const config = JSON.parse(fs.readFileSync(file, 'utf8'));
   const strange = [];
@@ -186,8 +198,8 @@ function rewriteHooks(file, program) {
       }
     }
   }
-  /* Loudly, because the alternative is a plugin installed with some hooks still naming a Python that is not there. */
-  if (strange.length) throw new Error(`these hook commands are not in the form that can be fitted to another Python: ${strange.join('; ')}`);
+  /* Loudly, because the alternative is a plugin installed with some hooks still naming a program that is not there. */
+  if (strange.length) throw new Error(`these hook commands are not in the form that can be fitted to the Node launcher: ${strange.join('; ')}`);
   fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
 }
 
@@ -197,29 +209,59 @@ function rewriteMcp(file, fit) {
   fs.writeFileSync(file, `${JSON.stringify(mcp, null, 2)}\n`);
 }
 
-/* Fits the copy of the plugin in `dir`, in place, to `python` on `platform`; returns what it was fitted to. */
-function fitCopy(dir, python, { platform = process.platform, othersHavePython = false } = {}) {
-  const hooks = path.join(dir, 'hooks.json');
-  const mcp = path.join(dir, 'mcp_config.json');
-  const fit = fitOf(python, { platform, othersHavePython });
-  if (fit === 'no python') {
-    fs.writeFileSync(hooks, '{}\n');
-    fs.writeFileSync(mcp, `${JSON.stringify({ mcpServers: {} }, null, 2)}\n`);
-    fs.rmSync(path.join(dir, 'skills'), { recursive: true, force: true });
-    return fit;
+/* Fits the copy of the plugin in `dir`, in place, to the Node launcher `launcher` on `platform`; returns what it was
+   fitted to. */
+function fitCopy(dir, launcher, { platform = process.platform } = {}) {
+  rewriteHooks(path.join(dir, 'hooks.json'), hookProgram(launcher, platform));
+  rewriteMcp(path.join(dir, 'mcp_config.json'), (server) => {
+    const args = Array.isArray(server.args) ? server.args : [];
+    if (posix(platform)) { server.command = String(launcher); server.args = args; } else { server.command = 'cmd.exe'; server.args = ['/d', '/c', 'call', String(launcher), ...args]; }
+  });
+  return fitOf(launcher);
+}
+
+/* The .py files of the copy in `dir` that the plugin in `source` does not carry. */
+function legacyPy(dir, source) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(dir, 'hooks')); } catch (_) { return []; }
+  return names.filter((n) => n.endsWith('.py') && !fs.existsSync(path.join(source, 'hooks', n))).sort();
+}
+
+/* Writes MARKER `m` in `dir`. */
+const writeMarker = (dir, m) => writeAtomic(path.join(dir, MARKER), `${JSON.stringify(m)}\n`);
+
+/* Whether a conversation agy started before the copy moved to Node may still run, by MARKER's `legacy` `l`: one of the
+   agy processes it names still runs; or it could not list them, and an agy runs now; or it was written on another
+   machine, whose processes cannot be seen from here. */
+function oldSessionsRun(l, agy) {
+  if (!l.domain || l.domain !== pythons.ownDomain()) return true;
+  if (!Array.isArray(l.agy)) { const now = agy.list(); return now === null || now.length > 0; }
+  return agy.running(l.agy);
+}
+
+/*
+ * For the copy in `dir` with MARKER `m`: while conversations agy started before the copy moved to Node may still run,
+ * keeps the Python files left for them; once two installs in a row have found none (this one and the one before),
+ * removes those files and the Python records in `plans`, and drops `legacy` from MARKER. Returns null when MARKER has no
+ * `legacy`, 'kept' or 'removed'.
+ */
+function settleLegacy(dir, m, { source, plans, agy }) {
+  const l = m && m.legacy && typeof m.legacy === 'object' ? m.legacy : null;
+  if (!l) return null;
+  if (oldSessionsRun(l, agy)) {
+    if (l.none) writeMarker(dir, { ...m, legacy: { ...l, none: 0 } });
+    return 'kept';
   }
-  if (posix(platform)) {
-    if (!fs.existsSync(path.join(dir, 'hooks', RUN_PYTHON))) throw new Error(`the plugin has no hooks/${RUN_PYTHON} to start its hooks with`);
-    rewriteHooks(hooks, RUN_PYTHON_HOOK);
-    rewriteMcp(mcp, (server) => { server.command = '/bin/sh'; server.args = [...RUN_PYTHON_MCP, ...(Array.isArray(server.args) ? server.args : [])]; });
-    return fit;
+  if (!l.none) {
+    writeMarker(dir, { ...m, legacy: { ...l, none: 1 } });
+    return 'kept';
   }
-  if (fit === SHIPPED) return fit;
-  rewriteHooks(hooks, python.launcher.map(quote).join(' '));
-  /* The interpreter itself, since Antigravity starts the server as a program rather than a shell line. */
-  rewriteMcp(mcp, (server) => { server.command = python.executable; });
-  fs.writeFileSync(path.join(dir, 'hooks', 'launcher.json'), `${JSON.stringify({ row: python.launcher })}\n`);
-  return fit;
+  for (const n of legacyPy(dir, source)) fs.rmSync(path.join(dir, 'hooks', n), { force: true });
+  fs.rmSync(path.join(dir, 'hooks', '__pycache__'), { recursive: true, force: true });
+  fs.rmSync(path.join(plans, pythons.DIR), { recursive: true, force: true });
+  const { legacy, ...rest } = m;
+  writeMarker(dir, rest);
+  return 'removed';
 }
 
 /* MARKER of the copy in `dir`, or null when the folder is not one Agent Tower put there. */
@@ -251,14 +293,16 @@ function setDisabled(dir, disabled) {
   writeAtomic(file, `${JSON.stringify(m, null, 2)}\n`);
 }
 
-/* Builds the copy beside `dir` and puts it in place of whatever was there with two renames. */
-function stage(dir, { source, python, platform, others, disabled, marker }) {
+/* Builds the copy beside `dir` and puts it in place of whatever was there with two renames; the .py files `keep` names
+   come from the copy there. */
+function stage(dir, { source, launcher, platform, disabled, marker, keep = [] }) {
   const tag = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${dir}.${tag}.new`, aside = `${dir}.${tag}.old`;
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   try {
     fs.cpSync(source, next, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) });
-    fitCopy(next, python, { platform, othersHavePython: others });
+    for (const n of keep) fs.copyFileSync(path.join(dir, 'hooks', n), path.join(next, 'hooks', n));
+    fitCopy(next, launcher, { platform });
     setDisabled(next, disabled);
     fs.writeFileSync(path.join(next, MARKER), `${JSON.stringify(marker)}\n`);
     let moved = false;
@@ -273,20 +317,19 @@ function stage(dir, { source, python, platform, others, disabled, marker }) {
   }
 }
 
-async function install({ home, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform, machine = pythons.machineName(), load = 'keep',
-  build = ownBuild() } = {}) {
+async function install({ home, source = SOURCE, launcher, platform = process.platform, load = 'keep', build = ownBuild(), agy = agyProcesses } = {}) {
   const dir = pluginDir(home);
   const mine = markerOf(dir);
   if (!mine && fs.existsSync(dir)) return { skipped: 'foreign', path: dir, loaded: loadedIn(home) };
-  if (posix(platform) && python !== undefined) pythons.writeRecord(planDir(home), machine, python);
-  const others = posix(platform) && pythons.othersHavePython(planDir(home), machine);
-  const fit = fitOf(python, { platform, othersHavePython: others });
+  const fit = fitOf(launcher || nodeLauncher.launcherPath({ platform }));
   const digest = sourceDigest(source);
   const was = mine ? disabledIn(dir) : false;
   const disabled = load === true ? false : load === false ? true : was;
   const version = pluginVersion(source);
-  if (mine && mine.digest === digest && mine.fit === fit && was === disabled) {
-    return { changed: false, version, path: dir, loaded: loadedIn(home), python: fit };
+  const python = !!mine && mine.runtime !== RUNTIME;
+  if (mine && !python && mine.digest === digest && mine.fit === fit && was === disabled) {
+    const legacy = settleLegacy(dir, mine, { source, plans: planDir(home), agy });
+    return { changed: false, version, path: dir, loaded: loadedIn(home), launcher: fit, ...(legacy ? { legacy } : {}) };
   }
   const by = builtBy(mine);
   const leave = !by || !build ? ''
@@ -294,21 +337,28 @@ async function install({ home, source = SOURCE, python = SHIPPED_PYTHON, platfor
       : load !== true && tied(by, build) && mine.digest !== digest && !sameFolder(by, build.root) && putterRuns(by) ? 'tied' : '';
   if (leave) {
     if (typeof load === 'boolean' && was !== disabled) setDisabled(dir, disabled);
-    return { changed: false, [leave]: by, version: mine.version || '', path: dir, loaded: loadedIn(home), python: mine.fit || '' };
+    return { changed: false, [leave]: by, version: mine.version || '', path: dir, loaded: loadedIn(home), launcher: mine.fit || '' };
   }
-  stage(dir, { source, python, platform, others, disabled, marker: { by: 'agent-tower', version, digest, fit, ...(build ? { build: stampOf(build) } : {}) } });
-  return { changed: true, version, path: dir, loaded: loadedIn(home), python: fit };
+  /* Moving from Python records the agy processes running now; a copy already on Node keeps the record it has. */
+  const legacy = python ? { since: Date.now(), domain: pythons.ownDomain(), agy: agy.list(), none: 0 }
+    : mine && mine.legacy && typeof mine.legacy === 'object' ? mine.legacy : null;
+  stage(dir, { source, launcher: fit, platform, disabled, keep: legacy ? legacyPy(dir, source) : [],
+    marker: { by: 'agent-tower', version, digest, runtime: RUNTIME, fit, ...(legacy ? { legacy } : {}), ...(build ? { build: stampOf(build) } : {}) } });
+  /* The install that moves from Python asks next time; one that replaces a copy already on Node asks now, as any other. */
+  const settled = !python && legacy ? settleLegacy(dir, markerOf(dir), { source, plans: planDir(home), agy }) : null;
+  return { changed: true, version, path: dir, loaded: loadedIn(home), launcher: fit, ...(python ? { fromPython: true, legacy: 'kept' } : {}),
+    ...(settled ? { legacy: settled } : {}) };
 }
 
-function status({ home, source = SOURCE, python, platform = process.platform, machine = pythons.machineName() } = {}) {
+function status({ home, source = SOURCE, launcher } = {}) {
   const dir = pluginDir(home);
   const installed = fs.existsSync(dir);
   const mine = installed ? markerOf(dir) : null;
   let why = 'current';
   if (!installed) why = 'not installed';
   else if (!mine) why = 'not ours';
-  else if (mine.digest !== sourceDigest(source)) why = 'files differ';
-  else if (python !== undefined && mine.fit !== fitOf(python, { platform, othersHavePython: posix(platform) && pythons.othersHavePython(planDir(home), machine) })) why = 'python differs';
+  else if (mine.runtime !== RUNTIME || mine.digest !== sourceDigest(source)) why = 'files differ';
+  else if (launcher !== undefined && mine.fit !== fitOf(launcher)) why = 'launcher differs';
   return { installed, ours: !!mine, current: why === 'current', why, loaded: loadedIn(home), configEntry: configEntry(home), version: mine ? mine.version || '' : '' };
 }
 
@@ -355,6 +405,6 @@ const writeSettings = (home, values, { marker = '' } = {}) => hookSettings.write
 const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone);
 
 module.exports = {
-  PLUGIN, DATA_DIR, SOURCE, MARKER, SHIPPED_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, homeIn, programHome, pluginDir, planDir, configFile,
-  pluginVersion, sourceDigest, fitOf, fitCopy, configEntry, install, status, held, setLoaded, uninstall, writeSettings, writeClientZone, builtBy, ownBuild,
+  PLUGIN, DATA_DIR, SOURCE, MARKER, RUNTIME, homeIn, programHome, pluginDir, planDir, configFile, pluginVersion, sourceDigest, fitOf, fitCopy,
+  legacyPy, settleLegacy, configEntry, install, status, held, setLoaded, uninstall, writeSettings, writeClientZone, builtBy, ownBuild,
 };

@@ -3,14 +3,14 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "python3 ./hooks/run-event.py",
+        "command": "node ./hooks/run-event.js",
         "timeout": 20
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "python3 ./hooks/run-event.py",
+        "command": "node ./hooks/run-event.js",
         "timeout": 50
       }
     ],
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ./hooks/run-event.py",
+            "command": "node ./hooks/run-event.js",
             "timeout": 20
           }
         ]
@@ -29,7 +29,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "python3 ./hooks/run-event.py",
+        "command": "node ./hooks/run-event.js",
         "timeout": 40
       }
     ]

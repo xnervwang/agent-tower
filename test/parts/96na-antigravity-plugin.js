@@ -8,8 +8,8 @@
  * Antigravity loads from ~/.gemini/config/plugins/. Its shared Python is copied from shared/ (shared/copies.json, node
  * build/copies.js), its skills are the shared templates filled from shared/plugin/antigravity/, and the files in OWN
  * are its own: the manifest, hooks.json, mcp_config.json, and the scripts that translate between Antigravity's hooks
- * and the shared ones (hooks/run-event.py), serve the row tools (hooks/plan-mcp.py) and add the supervisor note
- * (hooks/tell-supervisor.py).
+ * and the shared ones (hooks/run-event), serve the row tools (hooks/plan-mcp) and add the supervisor note
+ * (hooks/tell-supervisor), each as a .py and a .js of the same name.
  *
  * run-event.py is run here as Antigravity runs it: from the plugin's folder, laid out as installed under a .gemini
  * folder, with an event in Antigravity's own fields on standard input. What it prints has only keys Antigravity reads
@@ -27,6 +27,9 @@ const OWN = Object.freeze([
   `${ROOT}/hooks/run-event.py`,
   `${ROOT}/hooks/plan-mcp.py`,
   `${ROOT}/hooks/tell-supervisor.py`,
+  `${ROOT}/hooks/run-event.js`,
+  `${ROOT}/hooks/plan-mcp.js`,
+  `${ROOT}/hooks/tell-supervisor.js`,
 ]);
 /* No retitle skill: Antigravity cannot rename a conversation over ACP, and the chat pages take no rename request from one
    (chat/src/host/retitle.js). No skill-search skill either: agy loads skills by their descriptions itself, and the
@@ -61,8 +64,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
   eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'steward.py',
-    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'run-python.sh']
-    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import, and run-python.sh');
+    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'plan_agent.js', 'pyextra.js']
+    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import');
+  eq([plain('run-python.sh'), fs.existsSync(path.join(root, ROOT, 'hooks', 'run-python.sh'))], [false, false],
+    'it does not carry run-python.sh: its scripts run with the Node launcher');
   /* Nor the rename command: nothing in the plugin tells the model to run it, and it could only answer that Antigravity
      conversations are not renamed. */
   eq([plain('retitle.py'), fs.existsSync(path.join(root, ROOT, 'hooks', 'retitle.py'))], [false, false],
@@ -95,17 +100,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const g = h[groups[0]] || {};
     const flat = (e) => (Array.isArray(g[e]) ? g[e].map((x) => x.command) : null);
     const wrapped = Array.isArray(g.PostToolUse) ? g.PostToolUse.map((x) => [x.matcher, (x.hooks || []).map((y) => y.command)]) : null;
-    const RUN = 'python3 ./hooks/run-event.py';
+    const RUN = 'node ./hooks/run-event.js';
     eq([groups, Object.keys(g).sort(), flat('SessionStart'), flat('PreInvocation'), flat('Stop'), wrapped],
       [['agent-work-plan'], ['PostToolUse', 'PreInvocation', 'SessionStart', 'Stop'], [RUN], [RUN], [RUN], [['', [RUN]]]],
-      'hooks.json has one named group that runs run-event.py from the plugin\'s folder on SessionStart, PreInvocation and Stop, and on PostToolUse for every tool');
+      'hooks.json has one named group that runs run-event.js with node from the plugin\'s folder on SessionStart, PreInvocation and Stop, and on PostToolUse for every tool');
     const timeouts = ['SessionStart', 'PreInvocation', 'Stop'].map((e) => (g[e] || [])[0] && g[e][0].timeout).concat([((g.PostToolUse || [])[0] || { hooks: [{}] }).hooks[0].timeout]);
     eq(timeouts.every((t) => Number.isInteger(t) && t > 0 && t <= 60), true, 'each handler has a timeout of a minute or less');
   }
   {
     const m = json(`${ROOT}/mcp_config.json`);
     eq([Object.keys(m.mcpServers || {}), m.mcpServers && m.mcpServers.work_plan && m.mcpServers.work_plan.command, m.mcpServers && m.mcpServers.work_plan && m.mcpServers.work_plan.args],
-      [['work_plan'], 'python3', ['${PLUGIN_ROOT}/hooks/plan-mcp.py']], 'mcp_config.json runs one server, work_plan, as plan-mcp.py in the plugin\'s folder');
+      [['work_plan'], 'node', ['${PLUGIN_ROOT}/hooks/plan-mcp.js']], 'mcp_config.json runs one server, work_plan, as plan-mcp.js in the plugin\'s folder with node');
   }
 
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -433,5 +438,31 @@ module.exports = async ({ eq, note, tmp, root }) => {
         + 'and refuses a plan elsewhere and a tool it does not have');
     eq([top.state, ((top.children || [])[0] || {}).title, JSON.parse(fs.readFileSync(outside, 'utf8')).nodes[0].state],
       ['doing', 'B', 'todo'], 'the plan in the data folder has the changes, and the file outside it is as it was');
+  }
+
+  /* A SessionStart clears the turn records nothing wrote for SWEEP_DAYS, but those of the conversation it is for, the
+     same in run-event.py and run-event.js: each sweeps a folder of its own, laid out alike, with files 31 days old and
+     new ones. test/py-js/compare.js cannot give a file an old time. */
+  {
+    const old = (Date.now() - 31 * 86400 * 1000) / 1000;
+    const lay = (name) => {
+      const folder = tmp(name);
+      const files = [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'];
+      for (const f of files) fs.writeFileSync(path.join(folder, f), '{}\n');
+      fs.mkdirSync(path.join(folder, 'a folder'));
+      for (const f of [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'a folder']) fs.utimesSync(path.join(folder, f), old, old);
+      return folder;
+    };
+    const left = (folder) => fs.readdirSync(folder).sort();
+    const pyFolder = lay('agy-sweep-py');
+    const jsFolder = lay('agy-sweep-js');
+    const hooks = path.join(root, ROOT, 'hooks');
+    const py = cp.spawnSync(python, ['-B', '-c', 'import importlib, sys; sys.path.insert(0, sys.argv[1]); importlib.import_module("run-event").sweep(sys.argv[2], sys.argv[3])',
+      hooks, pyFolder, CONV], { encoding: 'utf8', env: baseEnv });
+    const js = cp.spawnSync(process.execPath, ['-e', 'require(require("path").join(process.argv[1], "run-event.js")).sweep(process.argv[2], process.argv[3])',
+      hooks, jsFolder, CONV], { encoding: 'utf8', env: baseEnv });
+    const want = [`${CONV}.jsonl`, `${CONV}.turn.json`, 'a folder', 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'].sort();
+    eq([py.status, js.status, left(pyFolder), left(jsFolder)], [0, 0, want, want],
+      'run-event.py and run-event.js each sweep away the turn records of other conversations 31 days old, and keep this conversation\'s, the new ones and a folder');
   }
 };
