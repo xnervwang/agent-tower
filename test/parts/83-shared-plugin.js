@@ -65,7 +65,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       try { made[agent] = sync.render(template, fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8')); } catch (e) { made[agent] = ''; }
     }
     const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model'];
-    const CLAUDE_ONLY = ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
+    const CLAUDE_ONLY = ['steward-relay.js', 'steward-peek.js', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
       '--close', '--archive', '--transfer', '--draft', '--suggest-title'];
     const front = (s) => /^---\nname: supervisor\ndescription: ([^\n]+)\nversion: (\S+)\ntags: \[[^\]\n]*\]\n---\n/.exec(s) || [];
     const sections = (s) => s.split('\n').filter((l) => /^## /.test(l));
@@ -73,7 +73,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     const missing = (s, words) => words.filter((w) => !s.replace(/\s+/g, ' ').includes(w));
     const relayed = ['--rename', '--said-at', '--suggest-title', '--close', '--confirmed', '--open', '--temp', '--resume', '--windows',
       '--take', '--drop', '--all', '--new', '--archive', '--take-lead', '--hand-over', '--transfer', '--draft'];
-    eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate']),
+    eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.js', 'steward-peek.js', 'SendMessage', 'CronCreate']), ['.py', 'python3'].filter((w) => made.claude.includes(w)),
       relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(made.claude)),
       missing(made.claude, ['Claude Code, Codex, OpenCode or Antigravity conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
         '`antigravity:` followed by its conversation id', '(antigravity:', 'Antigravity)',
@@ -82,19 +82,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         'If the target is a Codex, OpenCode or Antigravity supervisor', 'A Codex conversation you lead cannot hand you a message this way',
         'turns a conversation\'s title or session id in your reply into a link']),
       made.claude.includes('source=opencode-plus&session')],
-    [true, [], [], [], [], false],
-    'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
+    [true, [], [], [], [], [], false],
+    'Claude Code\'s supervisor skill works through steward-relay.js and steward-peek.js, names no Python script, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex and Antigravity conversations as it treats OpenCode ones: the codex: and antigravity: keys, '
       + 'the list lines, --close, --resume and --archive by key, no SendMessage, no move to one, and the chat page\'s own link to a title or session '
       + 'id; of those it leads, Antigravity and OpenCode ones hand off and Codex ones do not');
-    /* Claude Code's skill has the supervisor move conversations itself with steward-relay.py --transfer, as the script
+    /* Claude Code's skill has the supervisor move conversations itself with steward-relay.js --transfer, as the script
        and Agent Tower do, and nowhere tells it not to or says that only the user can. */
     const flat = made.claude.replace(/\s+/g, ' ');
-    const FORBIDS = ['Do not run `steward-relay.py --transfer`', 'does not move conversations from one supervisor to another',
+    const FORBIDS = ['Do not run `steward-relay.js --transfer`', 'does not move conversations from one supervisor to another',
       'you cannot move one yourself', 'Untick those conversations in my Supervisor panel'];
     eq([FORBIDS.filter((w) => flat.includes(w)),
-      missing(made.claude, ['handle the move yourself', 'steward-relay.py --transfer <session id> <session id or key>',
-        'steward-relay.py --transfer <session id> --said-at "<time>"', 'steward-relay.py --transfer <target session id> --auto <session id or key>',
+      missing(made.claude, ['handle the move yourself', 'steward-relay.js --transfer <session id> <session id or key>',
+        'steward-relay.js --transfer <session id> --said-at "<time>"', 'steward-relay.js --transfer <target session id> --auto <session id or key>',
         'Moved: ...', 'Not moved: ...: <reason>', 'If the target was not a supervisor, it becomes one and leaves every list it was on'])],
     [[], []], 'Claude Code\'s supervisor skill tells it to move conversations itself with --transfer, with --said-at and with --auto, '
       + 'and nowhere tells it not to run --transfer or that only the user can move them');
@@ -169,7 +169,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       const LEAD = 'another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past 10 minutes';
       const TAB = 'and the conversation has a tab (you added `--tab` or `--show`), close the tab with';
       const want = {
-        claude: [['`steward-relay.py` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
+        claude: [['`steward-relay.js` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
           'When `--open` succeeds, it prints the new conversation\'s ID as `Session id: <session id>`', TAB, 'If it has no tab, or it still does not load',
           'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation', LEAD],
         ['The script refuses a rename', 'The rename does not count toward the 30-minute interval', 'On success, use the ID printed',

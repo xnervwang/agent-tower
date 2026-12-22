@@ -123,16 +123,13 @@ test('in Restricted Mode nothing runs until the workspace is trusted', async () 
   t.plan.dispose();
 });
 
-test('with no Python the plugin is staged without hooks, and the first pass after one turns up stages them', async () => {
-  let python = null;
-  const t = make({ find: async () => python });
+test('the plugin is staged with its hooks at the first pass, and the window looks for no Python', async () => {
+  let looked = 0;
+  const t = make({ find: async () => { looked++; return null; } });
   await t.plan.start();
-  const hooks = () => json(path.join(cw.marketDir(t.home), cw.PLUGIN, 'hooks', 'hooks.json'));
-  assert.deepEqual([t.plan.python, hooks()], [null, { hooks: {} }]);
-  python = await PY();
-  await t.plan.sync();
-  assert.equal(t.plan.python.executable, '/usr/bin/python3');
-  assert.ok(Object.keys(hooks().hooks).length > 0, 'the hooks are staged once Python is found');
+  const hooks = json(path.join(cw.marketDir(t.home), cw.PLUGIN, 'hooks', 'hooks.json'));
+  assert.ok(Object.keys(hooks.hooks).length > 0, 'the hooks are staged with no Python found anywhere');
+  assert.deepEqual([looked, 'python' in t.plan], [0, false]);
   t.plan.dispose();
 });
 
@@ -450,15 +447,14 @@ test('what this window has Claude Code do itself, as the Install command does, n
 function otherBuildsPlugin() {
   const dir = path.join(tmp(), 'claude-plugin');
   fs.cpSync(cw.sourceDir(), dir, { recursive: true, filter: (p) => path.basename(p) !== '__pycache__' });
-  fs.appendFileSync(path.join(dir, cw.PLUGIN, 'hooks', 'inject-work-plan.py'), '\n# another build\n');
+  fs.appendFileSync(path.join(dir, cw.PLUGIN, 'hooks', 'plan_path.js'), '\n// another build\n');
   return dir;
 }
-const PY_FOUND = { launcher: ['python3'], executable: '/usr/bin/python3' };
 
 test('a copy a newer build staged is left in place, and the log names that build as a note with no build id gives it', async () => {
   const logs = [];
   const t = make({ logs });
-  cw.stage({ from: otherBuildsPlugin(), home: t.home, python: PY_FOUND, build: { version: '99.0.0', installed: 1797225800604, build: 'abcdef123456' } });
+  cw.stage({ from: otherBuildsPlugin(), home: t.home, configs: [], build: { version: '99.0.0', installed: 1797225800604, build: 'abcdef123456' } });
   await t.plan.start();
   assert.ok(logs.includes('Claude Code work plan: the copy a newer build of Agent Tower staged (99.0.0, installed 2026-12-14T05:23:20.604Z, build abcdef123456) is left in place'),
     logs.join('\n'));
@@ -469,7 +465,7 @@ test('a copy a newer build staged is left in place, and the log names that build
   const logs = [];
   const t = make({ logs });
   const id = '34db0a2da164.20261220T031512345Z';
-  cw.stage({ from: otherBuildsPlugin(), home: t.home, python: PY_FOUND, build: { version: '99.0.0', installed: 1797225800604, id, build: 'abcdef123456' } });
+  cw.stage({ from: otherBuildsPlugin(), home: t.home, configs: [], build: { version: '99.0.0', installed: 1797225800604, id, build: 'abcdef123456' } });
   await t.plan.start();
   assert.ok(logs.includes(`Claude Code work plan: the copy a newer build of Agent Tower staged (99.0.0, installed 2026-12-14T05:23:20.604Z, build ${id}, host copy abcdef123456) is left in place`),
     logs.join('\n'));

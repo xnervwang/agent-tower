@@ -1546,8 +1546,13 @@ function launcher_quoted() {
 
    The launcher is given by its full path, which a POSIX shell runs as it is. On Windows a quoted path needs `&` in front
    in PowerShell, which the agent may use: an agent whose shell there is not known writes the line with plan_agent's
-   windows_line(), and the others' help says to put `&` in front when launcher_quoted() is true. */
+   windows_line(), and the others' help says to put `&` in front when launcher_quoted() is true. An agent whose
+   plan_agent has windows_row() gives its own line on Windows, where that answers one. */
 function row_command(plan) {
+  if (WINDOWS && typeof A.windows_row === 'function') {
+    const line = A.windows_row(plan);
+    if (line) return line;
+  }
   return [...launcher(), ROW_TOOL, plan].map(shlex_quote).join(' ');
 }
 

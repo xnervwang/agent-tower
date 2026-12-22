@@ -22,7 +22,7 @@ const os = require('os');
 const nodePath = require('path');
 
 const claude_data = require('./claude_data');
-const { PyFloat, json_dumps, match } = require('./pycompat');
+const { PyFloat, json_dumps, match, shlex_quote } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
@@ -464,8 +464,18 @@ const AWAITS_TITLE_WORD = '--awaits-title';
 const SESSION_HINT = 'If an agent you started with claude --bg or claude -p --resume is working on it, set the row to doing.';
 const READ_HINT = 'Read it with a tool';
 
-/* The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it. */
+/* The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it. On
+   Windows, where the row command starts the Node Agent Tower recorded for this machine (windows_row()), its line for
+   Bash is given, and a sentence gives the one for PowerShell. */
 function row_help(path, command, quoted) {
+  const node = recorded_node();
+  if (node) {
+    command = bash_line([node.program, require('./plan_common').ROW_TOOL, path], node.electron);
+    return [`To change a row: ${command} set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. `
+      + `To add one: ${command} add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both `
+      + 'read the clock themselves. That command line is for Bash. In PowerShell, start it with '
+      + `${powershell_line([node.program, require('./plan_common').ROW_TOOL, path], node.electron)} instead, followed by the same set or add and its arguments.`];
+  }
   return [`To change a row: ${str(command)} set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. `
     + `To add one: ${str(command)} add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both `
     + `read the clock themselves.${truthy(quoted) ? ' In PowerShell, put & and a space in front of either command line.' : ''}`];
@@ -568,6 +578,50 @@ function offer_how(path) {
 /* plan_common.row_command(plan), with plan_common required at the call: it requires this module as it loads. */
 function row_command(plan) {
   return require('./plan_common').row_command(plan);
+}
+
+/*
+ * The Node that Agent Tower's launcher would start on this machine, on Windows, as the launcher finds it:
+ * AGENT_TOWER_NODE when it names a file that is there, else the record src/node-launcher.js writes beside the launcher,
+ * nodes/win32-<COMPUTERNAME in lower case> (two lines: the program, then "electron" for VS Code's own program, which runs
+ * as Node only with ELECTRON_RUN_AS_NODE=1, or "node"), when the program it names is there. { program, electron }, or
+ * null elsewhere and when there is none.
+ */
+function recorded_node() {
+  if (!WINDOWS) return null;
+  const set = process.env.AGENT_TOWER_NODE;
+  if (set && fs.existsSync(set)) return { program: set, electron: false };
+  const launcher = require('./plan_common').launcher()[0];
+  const name = `win32-${String(process.env.COMPUTERNAME || os.hostname() || '').toLowerCase()}`.replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
+  let lines;
+  try { lines = fs.readFileSync(nodePath.join(nodePath.dirname(launcher), 'nodes', name), 'utf8').split(/\r?\n/); } catch (_) { return null; }
+  const program = lines[0] || '';
+  if (!program || !fs.existsSync(program)) return null;
+  return { program, electron: lines[1] === 'electron' };
+}
+
+/* `words` as a command line for Bash (Git Bash on Windows, the shell of Claude Code's Bash tool there): each word quoted
+   as shlex.quote() does, with ELECTRON_RUN_AS_NODE=1 for that one command in front when `electron`. */
+const bash_line = (words, electron) => `${electron ? 'ELECTRON_RUN_AS_NODE=1 ' : ''}${words.map(shlex_quote).join(' ')}`;
+
+/* The characters PowerShell takes as a single quote; inside single quotes each is written twice. */
+const POWERSHELL_SINGLE = /(['\u2018\u2019\u201a\u201b])/g;
+
+/* `words` as a command line for PowerShell (the shell of Claude Code's PowerShell tool): each word in single quotes,
+   with & in front, without which PowerShell reads a quoted first word as a string, and ELECTRON_RUN_AS_NODE set first
+   when `electron`, which PowerShell cannot set for one command alone. */
+const powershell_line = (words, electron) => `${electron ? "$env:ELECTRON_RUN_AS_NODE='1'; " : ''}& ${words.map((w) => `'${w.replace(POWERSHELL_SINGLE, '$1$1')}'`).join(' ')}`;
+
+/*
+ * The row command for the plan at `plan` on Windows, which plan_common.row_command() gives in place of its own: the
+ * Node of recorded_node() and the row tool, as a line for Bash, or null to leave plan_common's. The launcher is a batch
+ * file, so the words after it would go through cmd.exe, which puts the value of a variable in place of %NAME% and reads
+ * ", &, | and ^ in the text the model adds to the line; started directly, the program gets the words as the shell gives
+ * them. row_help() gives the line for PowerShell as well.
+ */
+function windows_row(plan) {
+  const node = recorded_node();
+  return node ? bash_line([node.program, require('./plan_common').ROW_TOOL, plan], node.electron) : null;
 }
 
 function settle_how(path) {
@@ -681,7 +735,7 @@ const SKILL_SEARCH_SKILL = 'agent-work-plan:skill-search';
 module.exports = {
   AGENT, SETTING_PREFIX, SOURCE_ID, DATA_ENV, FALLBACK, EXTRA_DEFAULTS, SESSION_ID, EXAMPLE_SESSION_ID, TURN_FIELD, SELF_ENV,
   NO_GROUPING, reply_text, USAGE_KEYS, usage_of, window_of, WAITING_ON_WORD, QUESTION_WORD, AWAITS_WORD, AWAITS_TITLE_WORD,
-  SESSION_HINT, READ_HINT, row_help, row_gist, fixture_reply, fixture_tool_call, CHANGING_TOOLS, SHELL_TOOLS, TOLD_BY,
+  SESSION_HINT, READ_HINT, row_help, row_gist, recorded_node, bash_line, powershell_line, windows_row, fixture_reply, fixture_tool_call, CHANGING_TOOLS, SHELL_TOOLS, TOLD_BY,
   agent_told, fixture_usage, fixture_agent_told, fixture_compacted, MAYBE_CALL, MAYBE_USER, NOTE_WORD, AFTER_OFFER,
   MAINTAIN_SKILL, STOP_REENTERS, tool_calls, spoke, stop_output, offer_how, settle_how, ask_how, brief_how,
   BRIEF_AFTER_MOVES, status_ahead, REMIND_EVENT, event_calls, keeps_plan, remind_how, PANEL_ENTRYPOINT, PANEL_SESSION_VAR,

@@ -184,17 +184,17 @@ const handoffText = (from, title, text) => `Handoff from ${title ? `"${title}"` 
 const toolUser = (who) => keys.usesTools(who);
 /* The agents whose supervisors run steward-relay.py, as a refusal names them: "Claude Code or Antigravity". */
 const SCRIPT_AGENTS = ['Claude Code', ...keys.SCRIPT_SOURCES.map((s) => keys.LABELS[s] || s)].join(' or ');
-const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${SCRIPT} --take-lead ${key} --ask`);
+const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${keys.relayScript(who)} --take-lead ${key} --ask`);
 const askUser = (who, key) => (toolUser(who) ? askHow(who, key) : `${askHow(who, key)} and ask the user`);
-const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${SCRIPT} --take ${key}`);
+const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${keys.relayScript(who)} --take ${key}`);
 const askAgain = (key, who) => (toolUser(who) ? `Ask the user again: call supervise_take_lead with key ${key} and ask true.`
-  : `Ask the user again with ${SCRIPT} --take-lead ${key} --ask.`);
+  : `Ask the user again with ${keys.relayScript(who)} --take-lead ${key} --ask.`);
 const takeFirst = (key, who) => 'Ask the user whether you should take it; once the user has said so in this conversation, '
   + `${takeHow(who, key)}, and then ${askHow(who, key)} if another supervisor still leads it.`;
 /* The notice to lead `lead` asking it to hand conversation `key` over. The Supervisor panel's take-over button sends the
    same one. */
 const handOverAsked = (key, conversation, to, lead = '') => `The user agreed to hand ${conversation} over to ${to}. `
-  + (toolUser(lead) ? `Call supervise_hand_over with key ${key} and, in text, a short note for it` : `Run ${SCRIPT} --hand-over ${key} with a short note for it in a here-document`)
+  + (toolUser(lead) ? `Call supervise_hand_over with key ${key} and, in text, a short note for it` : `Run ${keys.relayScript(lead)} --hand-over ${key} with a short note for it in a here-document`)
   + `: what you had asked it to do, and that ${to} takes over.`;
 const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why === 'moved' ? 'handed you over at the user\'s request'
   : why === 'auto' ? 'moved you here without the user\'s request' : why === 'dropped' ? 'no longer manages you'
@@ -316,11 +316,12 @@ function create(deps) {
     try { yes = (await deps.confirm(p.sourceId, p.sessionId, kind, typeof c.text === 'string' ? c.text : '', details)) === true; } catch (_) { yes = false; }
     if (!yes) {
       /* A Claude Code or Antigravity supervisor asks with the script, whichever kind; the others with a tool. */
-      const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
+      const script = keys.relayScript(asker);
+      const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${script} ${FLAGS[action]}` : script) : TOOL_OF[kind];
       /* A command is recognised from its text (the chat extension's shell-calls.js); when one is not found, the usual
          reason is a form that file cannot parse. */
       const tail = req.via === 'command'
-        ? `no command it ran was recognized as that ${SCRIPT} call: one whose script path is a variable, or that runs the script `
+        ? `no command it ran was recognized as that ${script} call: one whose script path is a variable, or that runs the script `
           + 'behind a wrapper it does not know, is not recognized, so run the script by its full path'
         : 'only its own call counts, and its extension has to be one that confirms requests';
       return { why: `${label} does not confirm that this conversation itself ran ${what} with these parameters in the 5 minutes before the request; ${tail}` };

@@ -55,9 +55,10 @@
  * with Switch to Custom (tokenMode.warnOutsideCustom); src/host/work-plan.js says so for the switches every kind of
  * conversation shares.
  *
- * Python is looked for at activation, and again on each pass while none has been found: on a machine without one the
- * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
- * the next pass stages it with them.
+ * The plugin's hooks run on Node through Agent Tower's launcher, so the plugin needs no Python. While Claude Code
+ * conversations that started with a copy whose hooks ran Python may still run, the staged copy keeps that copy's
+ * Python files, and the pass that finds none of them left removes them (src/claude-workplan/old-python.js); the log
+ * says when they went.
  *
  * Once a day, on the first pass of the day, the files of conversations whose transcript is gone and that nothing wrote
  * for a week are deleted (src/claude-workplan sweepOrphans()).
@@ -79,7 +80,6 @@ const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const pythons = require('../claude-workplan/pythons');
-const runtime = require('../shared/python-runtime');
 const noticeTime = require('../../../src/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
@@ -143,7 +143,7 @@ const buildText = plan.stampText;
  *   vscode, storage      the API, and this extension's global storage folder (the marker in config.json)
  *   log(line)            optional
  *   zone()               optional: the reader's time zone, written for the hooks
- *   find, claude, env    for tests: python-runtime's findPython, the claude program's path, the environment
+ *   claude, env          for tests: the claude program's path, the environment
  *   home                 for tests: the folder the plugin's marketplace copy is kept under (~/.agent-tower)
  *   installed(id)        for tests: whether extension `id` is installed; by default in this window or in any editor's
  *                        extensions folder on this machine
@@ -151,11 +151,10 @@ const buildText = plan.stampText;
  *   shared               for tests: the folder whose supervisors/windows/ has every Agent Tower window's entry
  *                        (~/.agent-work-plan)
  */
-function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home, now = Date.now,
+function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', claude, env = process.env, home, now = Date.now,
   installed, soonMs = SOON_MS, watchMs = WATCH_MS, shared } = {}) {
   const subs = [];
   const config = plan.configDir(env);
-  let python = null;
   /* The day of the last sweep of the plans of conversations that are gone, on this machine's clock. */
   let sweptOn = '';
   let started = false;
@@ -256,10 +255,21 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     log(`Claude Code work plan: ${what}: ${r && r.ok === false ? `${r.step || 'failed'}: ${r.said || r.error || ''}` : (r && (r.said || r.state)) || 'done'}`);
   };
 
-  async function locate() {
-    try { python = await find(undefined, runtime.pythons(storage)); } catch (e) { log(`looking for Python failed: ${e.message}`); }
-    log(python ? `Claude Code work plan Python: ${python.executable} (${python.version})` : 'Claude Code work plan Python: none found');
-  }
+  /* What the staging found of an earlier copy's Python files (src/claude-workplan/old-python.js settle()), said in the
+     log when it changes. */
+  let pythonSaid = '';
+  const saidPython = (p) => {
+    if (!p || !p.state) return;
+    const key = p.state === 'removed' ? `removed ${p.removed}` : p.state;
+    if (key === pythonSaid) return;
+    pythonSaid = key;
+    const what = { 'python registered': 'the staged copy still registers Python hooks', none: '', recorded: 'the copy keeps the Python files of the copy it replaced',
+      running: 'the copy keeps the Python files of the copy it replaced while a Claude Code conversation of this machine that started with that copy runs',
+      'other machines': 'the copy keeps the Python files of the copy it replaced until each machine sharing this home folder has none of its Claude Code conversations left that started with that copy',
+      removed: `the Python files of an earlier copy, ${p.removed}, were removed from the staged copy: no Claude Code conversation that started with that copy runs any more`,
+      failed: `looking at the Python files of an earlier copy failed: ${p.error || ''}` }[p.state];
+    if (what) log(`Claude Code work plan: ${what}`);
+  };
 
   /* The choice another window made that this one deferred to, as said in the log, so that each is said once. */
   let deferredTo = '';
@@ -324,7 +334,6 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (!trusted()) return Promise.resolve(null);
     if (running) return running;
     running = (async () => {
-      if (!python) await locate();
       const strays = await plan.dropStrays({ claude: program(), env, config, installed: isInstalled });
       if (strays.dropped.length) {
         log(`Claude Code work plan: ${strays.dropped.join(' and ')}, which no installed extension keeps, disabled in Claude Code`);
@@ -332,9 +341,10 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       }
       for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
       const wasListed = plan.listed(config, plan.REF);
-      const reg = await plan.register({ claude: program(), env, config, home, python, resources: resourcesChoice(), schedules: schedulesChoice() });
+      const reg = await plan.register({ claude: program(), env, config, home, resources: resourcesChoice(), schedules: schedulesChoice() });
       if (!wasListed) forgetOwn();
       if (!reg.ok || reg.changed) said('the plugin', reg);
+      saidPython(reg.python);
       /* The plans taken from the copies Claude Code Plus's uninstall left (chat/src/claude-workplan/index.js takeCopies). */
       if (reg.took) {
         const t = reg.took;
@@ -367,7 +377,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const choice = resourcesChoice();
     const sChoice = schedulesChoice();
     try {
-      const r = plan.stage({ home, python, resources: choice, schedules: sChoice });
+      const r = plan.stage({ home, resources: choice, schedules: sChoice, configs: [...new Set([path.resolve(config), ...plan.configsOf(undefined, home)])] });
+      saidPython(r.python);
       const kept = (on, name) => `${on ? 'with' : 'without'} the ${name} skill`;
       if (r.changed) log(`Claude Code work plan: the plugin staged again ${kept(r.resources, 'resources')} and ${kept(r.schedules, 'schedules')}`);
       else if ((r.resources !== undefined && r.resources !== choice.on) || (r.schedules !== undefined && r.schedules !== sChoice.on)) {
@@ -401,8 +412,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
      answer. */
   async function load() {
     if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
-    if (!python) await locate();
-    const r = await plan.load({ claude: program(), env, config, home, python, resources: resourcesChoice(), schedules: schedulesChoice() });
+    const r = await plan.load({ claude: program(), env, config, home, resources: resourcesChoice(), schedules: schedulesChoice() });
     forgetOwn();
     said('installing the plugin', r);
     writeSettings();
@@ -479,7 +489,6 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     describe: (id) => plan.sideFiles(id, plan.planDir(config)),
     remove: (id) => plan.removeSessionFiles(id, plan.planDir(config)),
     problem: () => problem,
-    get python() { return python; },
     dispose() {
       if (timer) clearInterval(timer);
       if (soon) clearTimeout(soon);
