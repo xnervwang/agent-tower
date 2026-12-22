@@ -70,7 +70,7 @@ For all four agents, a dot on the top right corner of the square shows the conve
 
 A [supervisor](supervisor.md)'s tab has a gold crown in place of the letter, on the same filled square or in the same outline, with the same dots.
 
-A reply you haven't read puts a small white bell with a black edge on the bottom right corner of the icon, for every agent and with any dot. It is the bell the **Conversations** sidebar shows on the conversation's row. Nothing is added to the tab's title: VS Code draws tab titles as plain text, and no bell character looks the same on Linux, macOS and Windows.
+When a conversation has a reply you haven't read, a small white bell with a black edge appears on the bottom right corner of the tab's icon. It matches the bell on the conversation's row in the **Conversations** sidebar. For Claude Code, Codex, OpenCode and Antigravity, the bell appears with or without a dot, on a supervisor's crown icon and on the outline shown when the agent's program has stopped.
 
 ### While a conversation opens
 
@@ -94,7 +94,7 @@ When you reopen a window, VS Code restores its chat tabs only if Agent Tower was
 
 Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open.
 
-About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read stays unread, with the bell on its row in the **Conversations** sidebar. Until you click a tab restored behind another, its icon can be the outline without the bell.
+About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read stays unread. Until you click one of those tabs, its icon shows the letter in an outline without the bell, and the conversation's row in the **Conversations** sidebar keeps its bell until you look at the conversation.
 
 If VS Code is forced to quit or your computer shuts down before the next save, VS Code brings back any chat tab you closed since the last save. Agent Tower closes it again when the window reopens. Closing a temporary conversation's tab before you send a message deletes the conversation. If VS Code brings back the empty tab, Agent Tower closes it too.
 

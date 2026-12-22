@@ -62,7 +62,7 @@ Agent Tower lists work the agent itself keeps running in the background on every
 ## Marks drawn as text
 
 - VS Code draws the hourglass (⏳) in chat tab titles and the bell (🔔) in the Conversations panel as plain text. They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
-- The Supervisor panel, the Agent map and the Conversations sidebar draw these marks without a font, and so does a chat tab's icon, which carries the bell of a reply you haven't read.
+- The Supervisor panel, the Agent map, the **Conversations** sidebar and a chat tab's icon draw these marks without a font.
 
 ## VS Code versions
 
