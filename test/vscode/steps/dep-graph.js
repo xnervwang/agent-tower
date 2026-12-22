@@ -187,6 +187,12 @@ module.exports = {
       'the session list\'s rows show the counts: Add CSV export 1 →3 ←2, the supervisor 2 →1, the review →1 ←2, the flaky test none', rowDeps || await depsOf());
     await look('dep-graph-list', { expect: 'The Conversations list with this window\'s conversations. After the titles: Release supervisor with a yellow 2 and →1, Add CSV export with a yellow 1, →3 and ←2, Review: currency rounding with →1 and ←2, each count a small badge on the row\'s line, not over the title or the other marks; Fix flaky date test with none.' },
       sidebarBox());
+    /* Hovered, a row's box says what each count it shows counts, in the words of the count's own tooltip. */
+    await slRowLoc(T.csv).hover();
+    const csvLines = ['1: 1 row of its plan wait on you, including any asked before you last wrote in it and not yet closed','\u21923: 3 rows of its plan wait on other conversations', '\u21902: 2 rows of other conversations\' plans wait on it'];
+    const csvHover = await until(async () => { const t = await slHover(); return csvLines.every((l) => t.split('\n').includes(l)) && t; }, 5000, 200);
+    check(!!csvHover, 'hovered, Add CSV export\'s row has a line in its hover box for each of its counts, 1, →3 and ←2', csvHover || await slHover());
+    await page.mouse.move(5, 5);
     await sideBarWidth(Math.max(300, Math.round((await page.evaluate(() => innerWidth)) - 560)));
     await sleep(600);
     f = await dgFrame();
