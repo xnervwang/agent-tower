@@ -50,7 +50,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 ### Editor area
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
-- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, around the conversations the window shows; drag its cards to arrange them.
+- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, centred on the conversations that window shows in its tabs or sidebar; drag its cards to arrange them.
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
@@ -98,11 +98,11 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
-- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's latest runs and all of them, and the tasks on a conversation's chat page
+- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's latest runs and its full run history, and the tasks on a conversation's chat page
 - [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and where run records are kept
-- [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
+- [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
 - [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
-- [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting the tasks a model asks for
+- [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting them
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

@@ -26,13 +26,15 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-The conversation's gold crown icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
+The conversation's gold crown icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on (see [Choose which conversations to manage](#choose-which-conversations-to-manage)), even with an empty list.
 
-In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. While some conversations on the list aren't active, `, <A> active` follows it and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don't count toward that.` If some conversations aren't open, `, <M> not open` follows. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
+In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
+
+- `, <A> active` appears while some conversations on the list aren't active and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don't count toward that.`
+- `, <M> not open` appears if some conversations aren't [open](#groups-of-rows). Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
+- `, K observed` counts conversations on the list that this supervisor doesn't lead (see [See who leads a conversation](#see-who-leads-a-conversation)).
 
 You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list.
-
-`, K observed` can also follow the count. It counts conversations on the list that this supervisor doesn't lead.
 
 ### Groups of rows
 
@@ -40,11 +42,13 @@ Only open conversations appear as rows. A conversation is open while a VS Code w
 
 Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
-Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`. The new conversation that the chat sidebar keeps ready while it has nothing else to show doesn't appear until you send it a message, just as the **Conversations** sidebar leaves it out.
+Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
+
+#### Conversations with no messages yet
+
+Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation**, and the **Supervisor** box lists it as `New conversation (<agent>)`. The new conversation that the chat sidebar keeps ready while it has nothing else to show doesn't appear until you send it a message, just as the **Conversations** sidebar leaves it out.
 
 A Claude Code conversation with no messages appears in the group for the window that shows it; until that window reports that it's showing the conversation, the row appears in the group for the window whose first workspace folder matches the conversation's folder.
-
-Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
 #### Tick a whole group
 
@@ -110,11 +114,13 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 ### Conversation limits
 
-A list can have at most 100 active conversations. Inactive conversations don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
+A list can have at most 100 active conversations; inactive ones don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
 
 A conversation is open if a VS Code window shows it or its agent keeps running in Agent Tower's background process. The same active conditions apply to Claude Code, Codex, Antigravity and OpenCode. When you run Codex or OpenCode outside Agent Tower, in its own VS Code extension or on the command line, Agent Tower sees only changes to the conversation's record. It counts the conversation as active for an hour after its last activity.
 
-Once the list has 100 active conversations, no conversation can join it. This applies when you tick a row, use **Select all** or move conversations to the list, when a conversation starts with **New conversations** on, and when a supervisor takes a conversation or opens a new one. If you tick a row, it stays unticked and you see `Not ticked: <reason>.` A conversation already on the list stays there when it becomes active again, so the active count can exceed 100 for a while.
+#### When a list reaches a limit
+
+Once the list has 100 active conversations, no conversation can join it. The limit covers ticking a row, using **Select all** and moving conversations to the list. It also applies to conversations started with **New conversations** on and to conversations a supervisor takes or starts. If you tick a row, it stays unticked and you see `Not ticked: <reason>.` A conversation already on the list stays there when it becomes active again, so the active count can exceed 100 for a while.
 
 At 100 active conversations, a line under the heading reads `This list has 100 active conversations, the most it can have; untick one, or wait until one is no longer active.` Hover over the line to see `Active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`
 
@@ -146,7 +152,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code or Antigravity supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
-The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest. It tells the receiving supervisor which ones it unticks.
+The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. The receiving supervisor leads the conversations moved to its list. Agent Tower sends it one notice listing those conversations. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest and tells the receiving supervisor which conversations it removed from the list.
 
 Agent Tower gives a reason for each conversation it doesn't move:
 
