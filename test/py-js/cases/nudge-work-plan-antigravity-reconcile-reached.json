@@ -7,7 +7,7 @@
  "files": {
   "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\", \"opened\": \"2025-12-31T22:00:00+00:00\"}]}",
   "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
-  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"text\": \"go on\"}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"name\": \"write_file\", \"input\": {\"path\": \"/w/x\", \"content\": \"y\"}}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:03Z\", \"name\": \"run_command\", \"input\": {\"command\": \"echo a > b\"}}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:04Z\", \"name\": \"run_command\", \"input\": {\"command\": \"cat {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json\"}}\n"
+  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"text\": \"go on\"}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"name\": \"write_file\", \"input\": {\"path\": \"/w/x\", \"content\": \"y\"}}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:03Z\", \"name\": \"run_command\", \"input\": {\"command\": \"echo a > b\"}}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:04Z\", \"name\": \"run_command\", \"input\": {\"command\": \"cat {ROOT/}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json\"}}\n"
  },
  "stdin": {
   "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",

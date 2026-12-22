@@ -173,7 +173,8 @@
      false,
      6
     ]
-   ]
+   ],
+   "python_below": "3.14"
   },
   {
    "function": "reconcile",

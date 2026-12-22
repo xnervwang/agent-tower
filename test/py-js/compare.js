@@ -26,7 +26,11 @@
  * The name of one of the plugin's scripts is the one place the two forms differ on purpose: each names the scripts in its
  * own form. A command that runs one, "<python> <hooks>/<name>.py" from Python and "<Agent Tower's launcher>
  * <hooks>/<name>.js" from Node, is put back as "<run <name>>", quoted or not; a launcher with a .py script, or Python
- * with a .js one, is left as it is. Any other "<name>.py" or "<name>.js", for a script the hooks folder has a .py of, is
+ * with a .js one, is left as it is. On Windows the launcher is a path written with backslashes, which shlex.quote()
+ * quotes, where Python here is a bare python3, which it does not: the Node form then asks PowerShell for "& " before
+ * the quoted program (plan_common.launcher_quoted()) and the Python form does not, so there the "& " in front of a
+ * quoted launcher and the sentence that asks for it ("In PowerShell, put & and a space in front of ...") are taken out
+ * of what either side wrote. Any other "<name>.py" or "<name>.js", for a script the hooks folder has a .py of, is
  * put back as "<name>.<script>"; from Node, "<name>.py" only while the folder has no <name>.js yet, as that script still
  * runs only in Python, so a Node script that names another script's Python form once that has a Node one is found.
  *
@@ -57,7 +61,9 @@
  *             written as JSON is compared by its kind. An exception is compared by its class name and message, a
  *             TypeError by its class alone: its wording for an argument of the wrong type changes from one Python to
  *             the next. A call with "skip_on": [<process.platform>, ...] is not made on those systems: a path written
- *             for POSIX is a different, unusual path on Windows, where each Python version reads it its own way.
+ *             for POSIX is a different, unusual path on Windows, where each Python version reads it its own way. A
+ *             call with "python_below": "<major>.<minor>" is made only when the Python that runs is older than that:
+ *             its reading changed in that version of Python, and the Node form keeps the older one.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -158,7 +164,9 @@ function rootFor(c, caseDir) {
     for (const [rel, text] of Object.entries(c.files)) {
       const f = path.join(root, fill(rel, root));
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      fs.writeFileSync(f, fill(typeof text === 'string' ? text : `${JSON.stringify(text, null, 1)}\n`, root));
+      /* A file given as a value is filled first and written as JSON after, so that a root with backslashes in it
+         (Windows) is escaped in the file as JSON escapes it. */
+      fs.writeFileSync(f, typeof text === 'string' ? fill(text, root) : `${JSON.stringify(fill(text, root), null, 1)}\n`);
     }
   }
   return root;
@@ -198,6 +206,10 @@ const RUNS = [
   /(['"]?)([^\s'"]*\brun-node(?:\.cmd)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.js\3(?![A-Za-z0-9_.-])/g,
 ];
 
+/* On Windows: the "& " in front of a quoted launcher, and the sentence asking PowerShell for it (see above). */
+const PS_CALL = /& (?=(['"])[^\s'"]*\b(?:python[0-9.]*(?:\.exe)?|run-node(?:\.cmd)?)\1 )/g;
+const PS_ASKED = / In PowerShell, put & and a space in front of (?:either command line|that command line|the command)\./g;
+
 /* The scripts of hooks folder `hooks`: `py`, the names with a .py there, and `js`, those of them with a .js too. */
 function scriptsOf(hooks) {
   let names = [];
@@ -215,6 +227,7 @@ function norm(text, root, masks, side, scripts) {
   let t = String(text);
   if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
+  if (process.platform === 'win32') t = t.replace(PS_CALL, '').replace(PS_ASKED, '');
   for (const re of RUNS) t = t.replace(re, (all, q1, prog, q2, dir, name) => `<run ${name}>`);
   t = t.replace(SCRIPT_NAME, (all, name, ext) => {
     const own = side === 'py' || ext === 'js' || !scripts.js.has(name);
@@ -225,7 +238,19 @@ function norm(text, root, masks, side, scripts) {
 }
 
 /* The calls of case `c` this system makes. */
-const callsHere = (c) => (c.calls || []).filter((call) => !(Array.isArray(call.skip_on) && call.skip_on.includes(process.platform)));
+/* The Python that runs the cases, and its version as [major, minor], read once. */
+const PYTHON = { program: process.env.PYTHON || 'python3', version: null };
+function pythonVersion() {
+  if (PYTHON.version === null) {
+    const r = childProcess.spawnSync(PYTHON.program, ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' });
+    PYTHON.version = String(r.stdout || '').trim().split('.').map(Number);
+  }
+  return PYTHON.version;
+}
+/* Whether version `v` ([major, minor]) is older than "<major>.<minor>" `than`. */
+const older = (v, than) => { const [a, b] = than.split('.').map(Number); return v[0] < a || (v[0] === a && v[1] < b); };
+const callsHere = (c) => (c.calls || []).filter((call) => !(Array.isArray(call.skip_on) && call.skip_on.includes(process.platform))
+  && !(typeof call.python_below === 'string' && !older(pythonVersion(), call.python_below)));
 
 function runSide(c, caseDir, side, { python }) {
   const root = rootFor(c, caseDir);
@@ -312,11 +337,11 @@ function sorted(v) {
 
 function main(argv) {
   let keep = false;
-  let python = process.env.PYTHON || 'python3';
+  let python = PYTHON.program;
   const files = [];
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--keep') keep = true;
-    else if (argv[i] === '--python') python = argv[(i += 1)];
+    else if (argv[i] === '--python') { python = argv[(i += 1)]; PYTHON.program = python; }
     else files.push(argv[i]);
   }
   if (!files.length) { process.stderr.write('usage: node test/py-js/compare.js [--keep] [--python <program>] <case.json>...\n'); return 2; }

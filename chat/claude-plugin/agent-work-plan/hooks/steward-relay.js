@@ -214,11 +214,9 @@
  */
 const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
-const path = require('path');
 const tty = require('tty');
 
-const { match, sleep, run_cli } = require('./pycompat');
+const { match, os_path, oserror, sleep, run_cli } = require('./pycompat');
 const { SESSION_NAME, listed } = require('./plan_path');
 const { epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output } = require('./plan_common');
 const A = require('./plan_agent');
@@ -434,40 +432,21 @@ function fmt(template, ...args) {
   });
 }
 
-/* Python's messages for the errors a file system call ends with, as its OSError gives them. */
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', EIO: 'Input/output error', EBADF: 'Bad file descriptor',
-  EAGAIN: 'Resource temporarily unavailable', EACCES: 'Permission denied', EBUSY: 'Device or resource busy', EEXIST: 'File exists',
-  EXDEV: 'Invalid cross-device link', ENOTDIR: 'Not a directory', EISDIR: 'Is a directory', EINVAL: 'Invalid argument',
-  EMFILE: 'Too many open files', ENOSPC: 'No space left on device', EROFS: 'Read-only file system', ENAMETOOLONG: 'File name too long',
-  ENOTEMPTY: 'Directory not empty', ELOOP: 'Too many levels of symbolic links', EDQUOT: 'Disk quota exceeded',
-};
 const OS_ERRORS = ['OSError', 'PermissionError', 'FileNotFoundError', 'FileExistsError', 'IsADirectoryError', 'NotADirectoryError',
   'BlockingIOError', 'InterruptedError', 'TimeoutError'];
 /* Whether `e` is what Python raises as an OSError: an error of a file system call, or one a module raised as that. */
 const is_os_error = (e) => !!e && ((typeof e.code === 'string' && typeof e.syscall === 'string') || OS_ERRORS.includes(e.name));
-/* str() of OSError `e`: "[Errno <n>] <why>: '<path>'", and " -> '<other path>'" for a rename; any other error by its
-   message. */
+/* str() of OSError `e` as Python gave it on this system (pycompat's oserror()): "[Errno <n>] <why>: '<path>'", or
+   Windows' "[WinError <n>] ...", and " -> '<other path>'" for a rename; any other error by its message. */
 function os_error_text(e) {
-  const n = e && typeof e.code === 'string' && typeof e.syscall === 'string' ? os.constants.errno[e.code] : undefined;
-  if (typeof n !== 'number') return String(e && e.message !== undefined ? e.message : e);
-  const uv = String(e.message || '').replace(/^[A-Z0-9_]+: /, '').replace(/, .*$/, '');
-  let text = `[Errno ${n}] ${STRERROR[e.code] || uv.charAt(0).toUpperCase() + uv.slice(1)}`;
-  if (typeof e.path === 'string') text += `: ${str_repr(e.path)}`;
-  if (typeof e.dest === 'string') text += ` -> ${str_repr(e.dest)}`;
-  return text;
+  const got = oserror(e);
+  return String(got && got.message !== undefined ? got.message : got);
 }
 
 /* os.path.isabs(). */
-const isabs = (p) => typeof p === 'string' && path.isAbsolute(p);
-/* os.path.join(directory, name) for a relative `name`: the folder kept as given. */
-function join_path(directory, name) {
-  if (!directory) return name;
-  const win = process.platform === 'win32';
-  const last = directory[directory.length - 1];
-  if (last === '/' || (win && (last === '\\' || /^[A-Za-z]:$/.test(directory)))) return directory + name;
-  return directory + path.sep + name;
-}
+const isabs = (p) => typeof p === 'string' && os_path.isabs(p);
+/* os.path.join(directory, name). */
+const join_path = os_path.join;
 /* time.time(). */
 const now = () => Date.now() / 1000;
 /* "key in table" for the supervisors' table, steward key -> entry. */

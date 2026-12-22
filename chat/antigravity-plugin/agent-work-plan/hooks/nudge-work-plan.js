@@ -56,7 +56,7 @@
  */
 const fs = require('fs');
 
-const { PyFloat, py_float, json_dumps, search, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, search, os_path, run_cli } = require('./pycompat');
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -87,8 +87,6 @@ const {
   read_payload, read_turn, settings, settle_how, side_file, spoke, stop_output, tool_calls, turn_began, write_quietly,
   UNREAD_MARK,
 } = planPath;
-
-const WINDOWS = process.platform === 'win32';
 
 /* Where a call made without the io of run_cli writes: this process's standard output. Standard input is left out, so
    that read_payload reads this process's own as strict UTF-8. */
@@ -456,35 +454,8 @@ function exists(path) {
   }
 }
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  if (p.length >= 2) {
-    const n = p.replace(/\//g, '\\');
-    if (n.slice(0, 2) === '\\\\' && n[2] !== '\\') {
-      const index = n.indexOf('\\', 2);
-      if (index === -1) return ['', p];
-      let index2 = n.indexOf('\\', index + 1);
-      if (index2 === index + 1) return ['', p];
-      if (index2 === -1) index2 = p.length;
-      return [p.slice(0, index2), p.slice(index2)];
-    }
-    if (n[1] === ':') return [p.slice(0, 2), p.slice(2)];
-  }
-  return ['', p];
-}
-
 /* os.path.dirname(p): posixpath's, or ntpath's on Windows. */
-function dirname(p) {
-  if (!WINDOWS) {
-    const head = p.slice(0, p.lastIndexOf('/') + 1);
-    return head && head !== '/'.repeat(head.length) ? head.replace(/\/+$/, '') : head;
-  }
-  const [drive, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !'\\/'.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return drive + (head.replace(/[\\/]+$/, '') || head);
-}
+const dirname = os_path.dirname;
 
 /* os.makedirs(name, exist_ok=True): raises when `name` is not a folder afterwards. */
 function makedirs(name) {
