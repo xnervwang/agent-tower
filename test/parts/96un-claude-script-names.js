@@ -25,7 +25,7 @@ module.exports = async ({ eq, root }) => {
   const service = fs.readFileSync(path.join(root, 'src', 'supervisors', 'service.js'), 'utf8');
   eq([/run \$\{SCRIPT\}|Run \$\{SCRIPT\}|with \$\{SCRIPT\}|that \$\{SCRIPT\} call/.test(relay), /'steward-relay\.py'/.test(service)], [false, false],
     'neither the relay\'s nor the service\'s words to a supervisor name one script for every agent');
-  const chat = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+  const chat = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   const card = /const CARD_FOR_MODEL = \[(\/[^\n]*?\/),/.exec(chat);
   const re = card ? new Function(`return ${card[1]};`)() : /$^/;
   eq([re.test(table.PEEK_SKILL.trim()), re.test(table.PEEK_SKILL.trim().replace('steward-peek.js', 'steward-peek.py'))], [true, true],
