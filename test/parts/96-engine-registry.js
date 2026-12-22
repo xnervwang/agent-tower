@@ -24,6 +24,8 @@ const path = require('path');
 const KEPT = Object.freeze({
   'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
   'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/media/graph-cards.js ENGINES': "a conversation's source id to the agent whose mark its card draws, in a page script the dependency graph's tab and the chat page's agent map load, neither of which loads the registry",
+  'chat/media/graph-cards.js LETTER': "each agent's letter on a card's mark, the letters logo.js draws on its tab icon; the icons are not in the registry yet",
   'chat/media/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable with its colour as the fallback: a copy of shared/page/plan-bar.js",
   'shared/page/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable with its colour as the fallback, in a page script every package's pages load and none of which loads the registry",
   'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',

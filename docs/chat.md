@@ -476,9 +476,27 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-Click the pill to open **Agent map** in a dialog near the top of the chat page, over the page. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work when nothing is running in the background. In that case, the map shows only the conversation's own row and, while scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
 
-In Claude Code and OpenCode conversations, the map shows these items in order:
+![A Claude Code conversation's Agent map in place of the conversation: its supervisor and a conversation waiting on it on the left, the conversation and its plan rows in the middle, what its rows wait on on the right, the message box still below](../images/shots/chat-agent-map-view.png)
+
+To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+
+The map draws small cards connected by lines in three columns:
+
+- Left: **Supervised by** shows the conversations that supervise this one. **Waiting on this** shows conversations with work plan rows waiting on this one. **Messages** shows relayed messages and messages between conversations.
+- Middle: The conversation's own card sits above its work plan rows that are doing work or waiting.
+- Right: **Started here** shows the conversation's subagents, background work, and scheduled prompts or timers. **Manages** shows conversations it supervises. **Waits on** shows who each waiting row is waiting for: another conversation, you, or `?` if the row does not name the conversation.
+
+The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. **Supervised by**, **Waiting on this**, **Messages**, **Manages**, and **Waits on** each show up to 6 conversations; **Started here** shows up to 10 pieces of running work; and up to 12 work plan rows appear under the conversation's card. A chip shows how many more there are. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
+
+Click another conversation's card to open that conversation. Click a subagent or a piece of background work to see its details beside the drawing. Click a work plan row to highlight its lines. At the top of the map, a line shows how many requests in this conversation are waiting for your answer. Click **Answer** to open the conversation at the first request.
+
+If the window cannot read the links to other conversations, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
+
+Click **List** at the top of the map to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+
+In Claude Code and OpenCode conversations, the list shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
@@ -489,7 +507,7 @@ Click the conversation's row to replace the list with its details: whether the m
 
 In Claude Code, if a working subagent has a request waiting, you see that status in its details. Otherwise, the details show `Now` with the call the subagent is running or `Last` with its most recent call. If neither appears, you see the step Claude Code last reported. When you view the subagent's tool calls, each call involving a file shows the file name without its folder.
 
-In Codex conversations, the map shows the conversation's own card, a section for subagents, and sections for work left running. The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. A bell marks a subagent with a reply you haven't read.
+In Codex conversations, the list shows the conversation's own card, a section for subagents, and sections for work left running. The Codex list shows subagents under **Sub-agents**. Click a subagent to open it in a chat tab. A bell marks a subagent with a reply you haven't read.
 
 On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
 

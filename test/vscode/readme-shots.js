@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Usage: xvfb-run -a -s "-screen 0 3200x2000x24" node test/vscode/readme-shots.js --pack <dir> --vsix <Agent Tower .vsix>
- *          [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--fonts <fonts.conf>] [--list] [--debug]
+ *          [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--fonts <fonts.conf>] [--locale <id>] [--list] [--debug]
  *          [<shot> | <prefix>* ...]
  *
  * Takes the handbook's screenshots in a separate VS Code with Agent Tower alone installed, from --vsix, so that a
@@ -13,7 +13,8 @@
  * begins, such as claude-*. --list prints the shots and takes none. --debug also saves the whole window as each shot is
  * taken, in <out>/debug/<shot>.png, and keeps the demo folder (ROOT) at the end. --fonts gives the window a fontconfig
  * file of its own (FONTCONFIG_FILE), for a machine without a colour emoji font, where the marks the pages put after a
- * title would be drawn as boxes. Needs @vscode/test-electron and playwright-core where node finds them (NODE_PATH), as
+ * title would be drawn as boxes. --locale starts the window in that display language (VS Code's --locale), which
+ * vscode.env.language then names. Needs @vscode/test-electron and playwright-core where node finds them (NODE_PATH), as
  * run.js does, python3 and a display (xvfb-run on Linux); the window is 1600 by 1000 CSS pixels at twice the pixel
  * density.
  *
@@ -115,7 +116,7 @@ const win = require('./lib/window');
 const { sleep, until } = win;
 const REPO = path.join(__dirname, '..', '..');
 const SHOTS_DIR = path.join(__dirname, 'shots');
-const MODULES = ['shared', 'opencode', 'claude', 'codex'];
+const MODULES = ['shared', 'opencode', 'claude', 'codex', 'depgraph'];
 const ROOT = path.join(os.tmpdir(), 'agent-tower-demo-shots');
 const SCALE = 2;
 const KINDS = ['claude', 'codex', 'opencode'];
@@ -151,7 +152,7 @@ function options(argv) {
   const flag = (name, dflt = '') => { const i = args.indexOf(name); if (i < 0) return dflt; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
   const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
   const o = { pack: flag('--pack'), vsix: flag('--vsix'), out: flag('--out', path.join(REPO, 'images', 'shots')),
-    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), list: has('--list'),
+    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), locale: flag('--locale', ''), list: has('--list'),
     debug: has('--debug'), fonts: flag('--fonts'), outGiven: argv.includes('--out') };
   for (const k of ['pack', 'vsix', 'out', 'cache', 'fonts']) if (o[k]) o[k] = path.resolve(o[k]);
   return { ...o, only: args };
@@ -776,7 +777,7 @@ async function main() {
       ...extra,
     });
     const ask = { sourceId: 'claude-code', sessionId: demo.claude[0], ...(seeded.question ? { row: seeded.question } : {}) };
-    w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), dev, args: [`--force-device-scale-factor=${SCALE}`] });
+    w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), dev, args: [`--force-device-scale-factor=${SCALE}`, ...(opt.locale ? [`--locale=${opt.locale}`] : [])] });
     const { page, call } = w;
     await w.hostUp();
     await sleep(5000);

@@ -1,0 +1,422 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The agent map as a view in the conversation's place (chat/media/agent-map-view.js), for test/vscode/chat/run.js on
+ * the fake backend, on a Claude Code page (the stand-in claude program), a Codex page (the stand-in app-server) and an
+ * OpenCode page. Each page is given a view of its own with a permission request waiting in it, an agent map (two
+ * subagents of one title, a background command, a scheduled prompt) and links to other conversations (a lead
+ * supervisor that relays, an observer, a conversation that waits on this one and one it waits on in turn, three rows
+ * waiting on the user, one on a conversation the plan does not name, one on another row).
+ *
+ * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
+ * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
+ * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
+ * conversation at the request, whose card takes an answer. A Codex page puts a waiting request in the message box's
+ * place, with the box's buttons and the pill: there the view keeps Back to conversation and the line leading to the
+ * request, and the map button and the pill are tried with the turn ended. The view is read for being laid out cleanly, not for
+ * pixels: every card's and chip's words inside its frame, no two frames overlapping, the cards of a column at one left
+ * edge and one width, no line running over a card or chip it does not join; and List opens the map's dialog over the
+ * view, a click on a subagent's card its details beside the picture. Read in a dark and a light theme, and with the
+ * page about as narrow as a side bar.
+ *
+ * On the OpenCode page also: the view kept for the conversation, shown again when its tab is closed and the
+ * conversation opened again, and after a reload of the window. The theme, the editor layout and the tabs are put back.
+ */
+const path = require('path');
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+const common = require('./t3-replies-common');
+const CTR = require('./cx-timeline-rows');
+const { widthTo } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
+/* About a side bar's width. */
+const NARROW = 420;
+
+/* Requests given so far: each view with one names a new one, which no earlier answer has settled. */
+let asked = 0;
+/* A view whose last turn waits for a permission to run a command, or with `ask` false, whose turn ran it and ended. */
+function viewWithRequest(engine, ask = true) {
+  const now = Date.now();
+  const bash = engine === 'claude' ? 'Bash' : 'bash';
+  const n = ++asked;
+  const ev = [
+    { type: 'userMessage', text: 'Run the tests and tell me what failed.', at: now - 60000 },
+    { type: 'turnStart', turnId: `am-${n}`, at: now - 60000 },
+    { type: 'toolCall', id: `am-call-${n}`, name: bash, input: { command: 'npm test', description: 'Run the tests' }, at: now - 59000 },
+    ...(ask ? [{ type: 'permission', requestId: `am-req-${n}`, toolId: `am-call-${n}`, at: now - 58000, request: { kind: 'command', tool: bash, command: 'npm test', summary: 'Run the tests' } }]
+      : [{ type: 'toolResult', id: `am-call-${n}`, content: 'All tests passed.', isError: false, at: now - 58000 }, { type: 'turnEnd', turnId: `am-${n}`, reason: 'endTurn', at: now - 57000 }]),
+  ];
+  return vm.toView(vm.reduceAll(ev, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), now));
+}
+/* The map and the links each page is given. */
+function mapOf(engine) {
+  const now = Date.now();
+  const sub = (i, title) => (engine === 'codex'
+    ? { key: `subagent:0:t-sub${i}`, kind: 'subagent', id: `t-sub${i}`, title, dot: 'working', source: 'codex', lastActiveMs: now, startMs: now - 120000 }
+    : { key: `subagent:0:sub${i}`, kind: 'subagent', id: `sub${i}`, pid: 0, command: '', title, startMs: now - 120000, stop: 'engine' });
+  return { type: 'agentMap', shown: true, me: { title: 'Agent map view', dot: 'waiting' }, subagents: [sub(1, 'Explore the parser'), sub(2, 'Explore the parser')],
+    background: [{ key: 'command:0:am-bg', kind: 'command', id: 'am-bg', pid: 0, command: 'npm run watch', title: '', startMs: now - 300000, stop: '' }],
+    detached: [], runs: [], scheduled: engine === 'claude' ? [{ key: 'scheduled:0:am-cron', kind: 'scheduled', id: 'am-cron', prompt: 'Look at the CI run again', cron: '*/20 * * * *', recurring: true, armed: true }] : [],
+    now };
+}
+const LINKS = {
+  key: 'test:agent-map-view', title: 'Agent map view',
+  supervisors: [
+    { key: 'claude-code:aaaa0001-0000-4000-8000-000000000001', sourceId: 'claude-code', sessionId: 'aaaa0001-0000-4000-8000-000000000001', title: 'Plugin supervisor', lead: true, where: { kind: 'window', label: 'tower [SSH: dev]' } },
+    { key: 'codex:t-observer', sourceId: 'codex', sessionId: 't-observer', title: 'Release watcher', lead: false, where: { kind: 'background' } },
+  ],
+  manages: [],
+  rows: [
+    { number: '1', title: 'Lay out the cards', state: 'doing' },
+    { number: '2', title: 'Pick the colour of a mutual wait', state: 'waiting', waitingOn: 'user', question: 'Red or orange?' },
+    { number: '3', title: 'Merge the page half', state: 'waiting', waitingOn: 'session',
+      awaits: { kind: 'session', key: 'opencode:ses_amint', sourceId: 'opencode', sessionId: 'ses_amint', title: 'Integration', where: { kind: 'background' }, mutual: true } },
+    { number: '4', title: 'Name the map button', state: 'waiting', waitingOn: 'user', question: 'Agent map or Map?' },
+    { number: '5', title: 'Wait for a reviewer', state: 'waiting', waitingOn: 'session' },
+    { number: '6', title: 'Keep the legend short', state: 'waiting', waitingOn: 'user', question: 'One line or two?' },
+    { number: '7', title: 'Shots after the layout', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'Lay out the cards', state: '' } },
+  ],
+  waitedBy: [{ key: 'opencode:ses_amint', sourceId: 'opencode', sessionId: 'ses_amint', title: 'Integration', where: { kind: 'background' }, rows: [{ number: '4', title: 'Take the map' }, { number: '5', title: 'Pack the trial' }] }],
+  relays: [{ key: 'claude-code:aaaa0001-0000-4000-8000-000000000001', sourceId: 'claude-code', sessionId: 'aaaa0001-0000-4000-8000-000000000001', title: 'Plugin supervisor', direction: 'in', count: 3 }],
+  talks: [],
+};
+
+/* Gives page `f` its view, map and links; the view's turn waits for a request unless `ask` is false. */
+async function feed(f, engine, ask = true) {
+  const v = viewWithRequest(engine, ask);
+  await f.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+  await f.evaluate((m) => window.postMessage(m, '*'), mapOf(engine));
+  await f.evaluate((l) => window.postMessage({ type: 'agentLinks', links: l, off: false, now: Date.now() }, '*'), LINKS);
+}
+
+/* Gives the page its view, map and links until the view draws them, with the request counted at its top (or its card
+   over the message box) or, with `ask` false, none: the extension sends a page its own map and links as they change,
+   which can come after ours, and a reading taken as soon as they are posted may still be the page before them.
+   Resolves to the view's reading, or null. */
+async function fed(f, engine, when, ask = true) {
+  const asking = (x) => (ask ? /1 request waits/.test(x.asks) || (!!x.request && x.request.docked) : !x.request);
+  for (let i = 0; i < 5; i++) {
+    await feed(f, engine, ask);
+    const r = await when((x) => x.on && x.view && !x.log && x.things.length >= 10 && asking(x), 4000);
+    if (r) return r;
+  }
+  return null;
+}
+
+/* In the page: whether the view shows, and how its picture is laid out. */
+function readView() {
+  const R = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+  const view = document.getElementById('mapView');
+  /* Shown to the user: laid out, and not covered by the view, which makes what it covers inert. */
+  const shown = (n) => !!n && !n.hidden && !n.inert && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
+  const svg = view ? view.querySelector('.mv-canvas > svg') : null;
+  const things = svg ? [...svg.querySelectorAll('[data-key]')].map((g) => {
+    const frame = g.querySelector('.gc-frame');
+    const words = [...g.querySelectorAll('text')].filter((t) => !t.closest('title')).map((t) => ({ text: t.textContent, box: R(t) }));
+    return { key: g.dataset.key, kind: g.classList.contains('gc-chip') ? 'chip' : 'card', frame: frame ? R(frame) : null, words };
+  }) : [];
+  /* Each line as points along it, in the page's pixels. */
+  const lines = svg ? [...svg.querySelectorAll('.am-lines path.gc-edge')].map((p) => {
+    const len = p.getTotalLength();
+    const m = p.getScreenCTM();
+    const pts = [];
+    const n = Math.max(8, Math.ceil(len / 4));
+    for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((len * i) / n); const s = new DOMPoint(q.x, q.y).matrixTransform(m); pts.push([s.x, s.y]); }
+    return { from: p.dataset.from || '', to: p.dataset.to || '', pts };
+  }) : [];
+  const asks = view ? view.querySelector('.mv-asks') : null;
+  const b = document.getElementById('mapBtn');
+  return {
+    on: document.body.classList.contains('map-view'), view: shown(view), log: shown(document.getElementById('log')), box: shown(document.getElementById('input')),
+    pressed: b ? b.getAttribute('aria-pressed') : null, things, lines, heads: svg ? [...svg.querySelectorAll('.am-head')].map((t) => t.textContent) : [],
+    asks: asks && !asks.hidden ? asks.textContent : '', list: shown(view && view.querySelector('.mv-list')),
+    back: shown(view && view.querySelector('.mv-back:not(.mv-list)')), legend: view ? view.querySelectorAll('.gc-legend-item').length : 0,
+    dialog: (() => { const bg = document.getElementById('background'); const d = bg && bg.querySelector('.map-dialog'); return bg && bg.open && d ? { box: R(d), pane: document.body.classList.contains('map-pane') } : null; })(),
+    vw: document.documentElement.clientWidth, theme: (document.body.className.match(/vscode-(dark|light)/) || [])[1] || '',
+    /* The request's card: in the log, or over the message box where a page docks it; whether it is in sight, and
+       whether it took an answer (its buttons then disabled). */
+    request: (() => { const c = document.querySelector('#log > .permission:not(.settled)') || [...document.querySelectorAll('.permission:not(.settled)')].find((x) => !x.closest('#log'));
+      if (!c) return null; const r = R(c); const btn = c.querySelector('button[data-decision]');
+      const top = btn ? document.elementFromPoint(R(btn).left + R(btn).width / 2, R(btn).top + R(btn).height / 2) : null;
+      return { docked: !c.closest('#log'), inView: r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 0, answered: !!btn && btn.disabled, reachable: !!top && (top === btn || btn.contains(top)) }; })(),
+  };
+}
+
+/* What is wrong with how the view is laid out, as sentences; none when it is clean. */
+function faults(s) {
+  const out = [];
+  const inside = (a, f, by = 0.5) => a.left >= f.left - by && a.right <= f.right + by && a.top >= f.top - by && a.bottom <= f.bottom + by;
+  const things = s.things.filter((t) => t.frame && t.frame.width > 0);
+  for (const t of things) for (const w of t.words) if (w.text && !inside(w.box, t.frame)) out.push(`the words "${w.text}" of ${t.key} run out of its frame`);
+  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) {
+    const a = things[i].frame, b = things[j].frame;
+    if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push(`${things[i].key} and ${things[j].key} overlap`);
+  }
+  const cols = new Map();
+  for (const t of things.filter((x) => x.kind === 'card')) {
+    const k = Math.round(t.frame.left / 4);
+    if (!cols.has(k)) cols.set(k, []);
+    cols.get(k).push(t.frame);
+  }
+  for (const list of cols.values()) if (list.some((f) => Math.abs(f.left - list[0].left) > 0.5 || Math.abs(f.width - list[0].width) > 0.5)) out.push('the cards of a column are not at one left edge and one width');
+  for (const line of s.lines) {
+    for (const t of things) {
+      if (t.key === line.from || t.key === line.to) continue;
+      const f = t.frame;
+      const hit = line.pts.find(([x, y]) => x > f.left + 1.5 && x < f.right - 1.5 && y > f.top + 1.5 && y < f.bottom - 1.5);
+      if (hit) { out.push(`a line ${line.from}>${line.to} runs over ${t.key}`); break; }
+    }
+  }
+  return out;
+}
+
+/* The pictures of the view, each named where it is taken so that the feature lists find them. */
+function pictureOf(shot, name, opts) {
+  switch (name) {
+    case 'agent-map-view-01-claude-dark': return shot('agent-map-view-01-claude-dark', opts);
+    case 'agent-map-view-02-claude-light': return shot('agent-map-view-02-claude-light', opts);
+    case 'agent-map-view-03-codex-dark': return shot('agent-map-view-03-codex-dark', opts);
+    case 'agent-map-view-04-codex-light': return shot('agent-map-view-04-codex-light', opts);
+    case 'agent-map-view-05-opencode-dark': return shot('agent-map-view-05-opencode-dark', opts);
+    case 'agent-map-view-06-opencode-light': return shot('agent-map-view-06-opencode-light', opts);
+    case 'agent-map-view-07-claude-narrow': return shot('agent-map-view-07-claude-narrow', opts);
+    case 'agent-map-view-08-codex-narrow': return shot('agent-map-view-08-codex-narrow', opts);
+    case 'agent-map-view-09-opencode-narrow': return shot('agent-map-view-09-opencode-narrow', opts);
+    default: throw new Error(`no such picture: ${name}`);
+  }
+}
+
+/* One page: `p` { f, engine, label, reopen?, reload? }. t: the step's names. */
+async function onePage(t, p, theme) {
+  const { page, call, check, shot, until, sleep } = t;
+  const { f, engine, label } = p;
+  const read = () => f.evaluate(readView);
+  const when = (ok, ms = 15000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
+  const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
+    : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
+  /* The page's turn ended, no request waiting: the message box and its buttons are shown again. */
+  const calm = async () => {
+    for (let i = 0; i < 5; i++) {
+      await feed(f, engine, false);
+      if (await when((r) => r.box && !r.request, 4000)) return true;
+    }
+    return check(false, `agent map view, ${label}: with the turn ended the message box shows again`, await read());
+  };
+  const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
+  /* Clicks `sel` as a person would, after checking that it is shown and nothing covers it, which a click from the page
+     itself would not need; one that is not reachable fails its own check and is clicked from the page all the same,
+     so that the rest of the step still runs. */
+  const press = async (fr, sel, what) => {
+    const at = await fr.evaluate((s) => {
+      const b = document.querySelector(s);
+      if (!b) return { found: false };
+      const r = b.getBoundingClientRect();
+      const top = r.width && r.height ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return { found: true, shown: r.width > 0 && r.height > 0, reachable: !!top && (top === b || b.contains(top) || top.contains(b)), over: top && top !== b ? `${top.tagName}#${top.id}.${String(top.className).slice(0, 40)}` : '' };
+    }, sel).catch(() => ({ found: false }));
+    check(at.found && at.shown && at.reachable, `agent map view, ${what} is shown and takes a click`, { sel, ...at });
+    if (at.found && at.shown && at.reachable) await fr.click(sel, { timeout: 5000 }).catch(() => fr.evaluate((s) => document.querySelector(s).click(), sel).catch(() => {}));
+    else await fr.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); }, sel).catch(() => {});
+  };
+  const clean = (r, at) => {
+    const bad = faults(r);
+    check(r.things.length >= 10 && r.lines.length >= 6 && !bad.length, `agent map view, ${label}, ${at}: every card's words inside it, nothing overlapping, the cards of each column in line, no line over a card`,
+      { things: r.things.length, lines: r.lines.length, faults: bad.slice(0, 8) });
+  };
+  try {
+    const first = await when((r) => !!r, 10000);
+    check(!!first && !first.on, `agent map view, ${label}: a page of a conversation the view was never turned on in shows the conversation, not the view`, first);
+    // The map button: the view in the conversation's place, the box kept, the request counted; again: the conversation.
+    await press(f, '#mapBtn', `${label}: the map button`);
+    const on = await fed(f, engine, when);
+    /* A Codex page puts a waiting request in the message box's place at the foot of the log, which the view covers: there
+       the line at the top that leads to it stands for it. */
+    const boxOrAsk = (r) => r.box || (!!r.request && r.request.docked) || (engine === 'codex' && /1 request waits/.test(r.asks));
+    const held = on && (boxOrAsk(on) ? on : await when((r) => r.on && boxOrAsk(r), 5000));
+    if (!check(!!held && held.pressed === 'true',
+      `agent map view, ${label}: the map button shows the view in the conversation's place, the message box (or the request standing in its place) still under it`, on || await read())) return;
+    const counted = await when((r) => /1 request waits/.test(r.asks) || (!!r.request && r.request.docked), 5000);
+    check(!!counted, `agent map view, ${label}: its top line counts the request waiting in the conversation, unless the card stands over the message box`, counted || await read());
+    check(on.heads.includes('Supervised by') && on.heads.includes('Under way') && on.heads.includes('Waits on') && on.legend >= 4,
+      `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
+    clean(on, 'dark');
+    /* A Codex page puts a waiting request in the message box's place, its own buttons and the pill under the box with
+       it, as the Codex panel does: the view's Back to conversation and Answer lead out of the view meanwhile. The map
+       button and the pill are tried on it with its turn ended. */
+    if (engine === 'codex') {
+      const gone = await read();
+      check(gone.on && !gone.box && gone.back && /1 request waits/.test(gone.asks),
+        `agent map view, ${label}: while a request stands in the message box's place, the view keeps its own way out and the line leading to the request`, gone);
+      await calm();
+    }
+    await press(f, '#mapBtn', `${label}: the map button`);
+    check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the map button again shows the conversation`, await read());
+
+    // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
+    await press(f, '#background > summary', `${label}: the pill`);
+    check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
+    await press(f, '#mapView .mv-back:not(.mv-list)', `${label}: Back to conversation`);
+    check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
+    await press(f, '#background > summary', `${label}: the pill`);
+    await when((r) => r.on);
+    await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+    await page.keyboard.press('Escape');
+    check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Esc out of the box shows the conversation`, await read());
+
+    // List: the map's dialog over the view; a subagent's card: its details beside the picture.
+    await press(f, '#mapBtn', `${label}: the map button`);
+    await when((r) => r.on && r.things.length >= 10);
+    if (await f.$('#mapView .mv-list:not([hidden])')) {
+      await press(f, '#mapView .mv-list', `${label}: List`);
+      const listed = await when((r) => !!r.dialog && !r.dialog.pane);
+      check(!!listed, `agent map view, ${label}: List opens the map's dialog over the view`, listed || await read());
+      await page.keyboard.press('Escape');
+      check(!!(await when((r) => !r.dialog && r.on)), `agent map view, ${label}: Esc closes the dialog and the view stays`, await read());
+    } else check(false, `agent map view, ${label}: the view has its List button while the map lists something`, await read());
+    if (engine !== 'codex') {
+      await f.evaluate(() => { const g = [...document.querySelectorAll('#mapView [data-key]')].find((x) => x.textContent.includes('Explore the parser'));
+        if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+      const pane = await when((r) => !!r.dialog && r.dialog.pane);
+      check(!!pane && pane.dialog.box.right >= pane.vw - 2 && pane.view, `agent map view, ${label}: a click on a subagent's card shows its details beside the picture, which stays`, pane || await read());
+      if (engine === 'claude') await shot('agent-map-view-10-claude-details', { features: ['agent-map-view'], part: EDITOR,
+        expect: 'A Claude Code chat tab showing the agent map view with a subagent\'s details in a pane at the right: the picture at the left keeps its compact cards and thin lines, smaller to fit, the card "Explore the parser" outlined in the focus colour; the pane holds the subagent\'s title, its state and a Stop agent button, with a close cross. The message box stays at the bottom. Not: a dark shade over the page, the pane over the message box, cards cut off at the left.' });
+      await page.keyboard.press('Escape');
+      await when((r) => !r.dialog);
+    }
+
+    // The request: a card over the message box stays in sight and takes clicks while the view shows; one in the log is
+    // counted at the view's top, whose Answer shows the conversation at the card. Either takes an answer.
+    if (engine === 'codex' && !(await fed(f, engine, when))) check(false, `agent map view, ${label}: the view shows with the request waiting again`, await read());
+    const now = await read();
+    if (now.request && now.request.docked) {
+      check(now.on && now.request.inView && now.request.reachable, `agent map view, ${label}: the request's card over the message box stays in sight and takes clicks while the view shows`, now.request);
+      await f.evaluate(() => { const c = [...document.querySelectorAll('.permission:not(.settled)')].find((x) => !x.closest('#log')); if (c) c.id = 'amDocked'; });
+      await press(f, '#amDocked button[data-decision]', `${label}: the card's first answer`);
+      check(!!(await when((r) => !!r.request && r.request.answered, 5000)), `agent map view, ${label}: the card takes the answer while the view shows`, await read());
+    } else {
+      const asked = await when((r) => /1 request waits/.test(r.asks));
+      if (check(!!asked, `agent map view, ${label}: the line at the top still counts the request`, await read())) {
+        await press(f, '#mapView .mv-answer', `${label}: Answer`);
+        const at = await when((r) => !r.on && !!r.request && r.request.inView);
+        check(!!at, `agent map view, ${label}: Answer shows the conversation with the request's card in sight`, at || await read());
+        await press(f, '#log > .permission:not(.settled) button[data-decision]', `${label}: the card's first answer`);
+        check(!!(await when((r) => !!r.request && r.request.answered, 5000)), `agent map view, ${label}: the card takes the answer`, await read());
+      }
+    }
+
+    // Each theme, at the page's width and about a side bar's width: laid out cleanly, and its pictures.
+    for (const [name, tag] of THEMES) {
+      await theme(name);
+      if (engine === 'codex') await calm();
+      await press(f, '#mapBtn', `${label}: the map button`);
+      const r = (await fed(f, engine, when)) ? await when((x) => x.on && x.theme === tag && x.things.length >= 10) : null;
+      if (!check(!!r, `agent map view, ${label}, ${tag}: the view shows`, await read())) { await off(); continue; }
+      clean(r, tag);
+      const n = { claude: [1, 2, 7], codex: [3, 4, 8], opencode: [5, 6, 9] }[engine];
+      await page.mouse.move(2, 2);
+      await pictureOf(shot, `agent-map-view-0${tag === 'dark' ? n[0] : n[1]}-${engine}-${tag}`, { features: ['agent-map-view'], part: EDITOR,
+        expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, ${engine === 'codex'
+          ? 'and at the bottom only the row under the message box (Work locally): a Codex page puts a waiting request in the box\'s place, at the foot of the conversation, which the view covers'
+          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map", Show ended, List and Back to conversation; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
+      if (tag === 'dark') {
+        const laid = await widthTo(t, f, NARROW);
+        const nr = await fed(f, engine, when);
+        if (check(!!laid.width && !!nr, `agent map view, ${label}: the page is laid out about a side bar wide with the view showing`, { laid, view: !!nr })) clean(nr, `${laid.width}px wide`);
+        await pictureOf(shot, `agent-map-view-0${n[2]}-${engine}-narrow`, { features: ['agent-map-view'], part: EDITOR,
+          expect: `A ${label} chat page as narrow as a side bar showing the agent map view: two columns, this conversation's card and its rows at the left, every other section in one column at the right, all of it fitting the width without cards cut off, scrolled down if it is taller. Judge as the wide picture: compact cards, thin lines in lanes of their own, no words running out of a card, no line over a card.` });
+        await layout(0);
+      }
+      await off();
+    }
+    await theme(THEMES[0][0]);
+    if (p.reopen) await p.reopen({ read, when });
+  } finally {
+    await layout(0).catch(() => {});
+    await off().catch(() => {});
+  }
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root, reload } */
+async function run(t) {
+  const { page, call, check, until, frameWith, sleep } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const tabsNow = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
+  const closeUri = (uri) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
+    if (t) await vscode.window.tabGroups.close(t); return !!t;`, uri).catch(() => false);
+  try {
+    await theme(THEMES[0][0]);
+    const c = await common.open(t, 'agent-map-view');
+    if (c) { try { await onePage(t, { f: c.f, engine: 'claude', label: 'Claude Code' }, theme); } finally { await c.close(); } }
+    const cx = await CTR.codexPage(t);
+    /* A Codex page settles first: until its own first view has come, a view sent to it can be drawn over. */
+    const settled = cx ? await CTR.pageSettled(t, cx.chat) : null;
+    if (check(!!cx && !!settled && settled.script, 'agent map view: a Codex page opens on the stand-in app-server and settles', settled)) {
+      try { await onePage(t, { f: cx.chat, engine: 'codex', label: 'Codex' }, theme); } finally { await closeUri(cx.uri); await CTR.dropStandIn(call); }
+    }
+    const before = await tabsNow();
+    await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");').catch(() => {});
+    await sleep(1000);
+    const oc = await frameWith(page, 'body[data-agent="OpenCode"] #input', 45000);
+    const uri = ((await tabsNow()) || []).find((u) => !before.includes(u)) || '';
+    if (check(!!oc, 'agent map view: an OpenCode page opens')) {
+      const id = await oc.evaluate(() => document.body.dataset.conversation || '');
+      const pageOf = async () => {
+        for (const fr of page.frames()) {
+          try { if (await fr.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return fr; } catch (_) { /* not ready */ }
+        }
+        return null;
+      };
+      /* The view kept for the conversation: its tab closed and the conversation opened again, then the window reloaded.
+         A conversation with no message yet is not kept, so one is sent first. */
+      const reopen = async () => {
+        let f = await pageOf();
+        if (!f) return;
+        /* The page still holds the view this step gave it, whose rows the conversation's own next ones would be drawn into
+           where their ids meet: the page is loaded again first, which draws the conversation as the extension has it. */
+        await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", arg); await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;', id).catch(() => false);
+        f = await until(async () => {
+          const fr = await pageOf();
+          return fr && !(await fr.evaluate(() => /Run the tests and tell me what failed/.test(document.getElementById('log').textContent)).catch(() => true)) ? fr : null;
+        }, 30000, 300);
+        if (!check(!!f, 'agent map view, OpenCode: loaded again, the page draws the conversation as it is, not the view the step gave it', { id })) return;
+        await f.fill('#input', 'Say: kept');
+        await f.press('#input', 'Enter');
+        await until(async () => ((await f.evaluate(() => document.querySelectorAll('#log .msg.reply').length).catch(() => 0)) >= 1 ? true : null), 30000, 300);
+        const broken = await f.evaluate(() => document.querySelectorAll('#log .turn-broken').length).catch(() => -1);
+        check(broken === 0, 'agent map view, OpenCode: the message sent then and its reply are drawn, with no part the page could not draw', broken);
+        await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {});
+        await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
+        await closeUri(uri);
+        await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
+        f = await until(pageOf, 30000);
+        const back = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 15000, 200) : null;
+        check(!!back, 'agent map view, OpenCode: the view is kept for the conversation: its tab closed and the conversation opened again, the view shows', { id });
+        if (typeof t.reload === 'function') {
+          await t.reload();
+          f = await until(pageOf, 90000);
+          const after = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 20000, 200) : null;
+          check(!!after, 'agent map view, OpenCode: after a reload of the window the view shows again', { id });
+        }
+        if (f) {
+          await f.click('#mapBtn').catch(() => {});
+          await until(async () => ((await f.evaluate(() => !document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
+        }
+      };
+      try { await onePage(t, { f: oc, engine: 'opencode', label: 'OpenCode', reopen }, theme); } finally {
+        const open = ((await tabsNow()) || []).filter((u) => !before.includes(u));
+        for (const u of open) await closeUri(u);
+      }
+    }
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+  }
+}
+
+module.exports = { run: ownTabsClosed(run), readView, faults, feed, LINKS };

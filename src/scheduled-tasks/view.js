@@ -20,9 +20,11 @@
  * as the arrow does (runOf, runHtml); a window that is not trusted shows it too, and a task this build leaves alone.
  *
  * A task that starts a new conversation each time names the folder and the agent in place of a conversation, and each of
- * its runs that started one has Open Conversation, which opens that one (its record's conversationKey). While the host
- * says those tasks are off (schedules.list newConversations, agentTower.chat.scheduledNewConversations) such a task is
- * shown only, and can be deleted.
+ * its runs that started one has Open Conversation, which opens that one (its record's conversationKey). One whose new
+ * conversations are temporary names them so; a run says how long its conversation has left while it counts down, and
+ * once it was deleted says so in place of Open Conversation, its result and summary kept (the run's `temporary`, which
+ * schedules.list and schedules.history add, src/agent-host/schedule-temps.js). While the host says those tasks are off (schedules.list
+ * newConversations, agentTower.chat.scheduledNewConversations) such a task is shown only, and can be deleted.
  *
  * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
  * it says so, and why when it knows: the user stopped the background conversations, or the host runs a build with no
@@ -93,14 +95,19 @@ function conversationOf(key) {
 }
 
 /* Run record `r` of `task` as a line of its runs shows it at `now`: { runId, when, text, tone, why, summary, catchUp,
-   unseen, conversation }, `conversation` the one a run of a task that starts new ones started, which Open Conversation
-   opens, else null. The runs under a task's arrow and those of its history's tab (history.js) are drawn so alike. */
+   unseen, conversation, temporary, gone }, `conversation` the one a run of a task that starts new ones started, which
+   Open Conversation opens, else null; `temporary` what became of it when it is temporary (words.js tempRunText of the
+   run's `temporary`), '' else, and `gone` whether it was deleted, which leaves no conversation to open. The runs under a
+   task's arrow and those of its history's tab (history.js) are drawn so alike. */
 function runOf(r, task, now) {
   const o = words.outcomeOf(r);
   const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
+  const fresh = !!task.target && task.target.kind === 'new';
+  const gone = fresh && !!r.temporary && r.temporary.state === 'deleted';
   return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
     summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
-    conversation: task.target && task.target.kind === 'new' ? conversationOf(r.conversationKey) : null };
+    conversation: fresh && !gone ? conversationOf(r.conversationKey) : null,
+    temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone };
 }
 
 /*
@@ -214,7 +221,7 @@ function model(list, ctx = {}) {
     const row = {
       id: task.id, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
       target: target.kind === 'new'
-        ? { title: `New conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
+        ? { title: `New ${target.temporary === true ? 'temporary ' : ''}conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
         : { title: conversationName(target, named.title),
           sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
       next: { text: due ? words.timeText(due, task.tz, now) : '', zone: String(task.tz || '') },
@@ -289,6 +296,7 @@ function entryBanner(m) {
 /* Run `x` (runOf()) of task `id` as a line of its runs. */
 const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
   + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
+  + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
   + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
   + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`;
 
@@ -398,6 +406,7 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
 .open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}
+.run .temp{opacity:.85}.run .temp.gone{font-style:italic}
 .tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
 .empty{opacity:.75}
 .decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:0 7px}`;

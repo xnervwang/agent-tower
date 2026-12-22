@@ -2283,9 +2283,13 @@ body[data-look="codex"] details.reasoning > summary > .elapsed,
 body[data-look="codex"] .cx-ranged .meta > .time + .elapsed {
   display: none;
 }
+/* With no model after it, a thinking row's time keeps its own room before the label, as the delay it gives its margin
+   to is hidden here (chat.css, details.reasoning .time:has(+ .elapsed)): the model's "·" makes that room otherwise. */
+body[data-look="codex"] details.reasoning > summary > .time:is(:has(+ .elapsed + .label), :has(+ .elapsed + .call-figures:empty)) {
+  margin-right: 6px;
+}
 /* In a narrow log a thinking row leaves out the model after its time, and the "·" before it, as the time line under a
-   reply does (chat.css), so no "·" is left at the end of a line.
-   The time's own margin is 0 here because the hidden delay follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
+   reply does (chat.css), so no "·" is left at the end of a line. */
 @container (max-width: 600px) {
   body[data-look="codex"] details.reasoning:not(.aside) > summary > .call-figures {
     display: none;

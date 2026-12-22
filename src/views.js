@@ -46,6 +46,8 @@ const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
 const { createResources } = require('./resources');
 const { createResourcesView } = require('./resources-view');
+const { createDepGraph } = require('./dep-graph-host');
+const { createDepGraphView } = require('./dep-graph-view');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -863,7 +865,11 @@ function create(host, opts = {}) {
       ? (p) => vscode.workspace.fs.delete(vscode.Uri.file(p), { recursive: true, useTrash: true }) : null });
   const purgeTrash = () => { if (!trusted()) return; try { resources.purgeTrash(); } catch (e) { say(`resources: emptying the trash: ${(e && e.message) || e}`); } };
   keep({ dispose: ((t, u) => () => { clearTimeout(t); clearInterval(u); })(setTimeout(purgeTrash, 60000), setInterval(purgeTrash, 6 * 3600e3)) });
+  /* Who waits on whom across conversations (src/dep-graph-host.js), made once the session list is there; the list asks it
+     for each row's small counts. */
+  let depGraph = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
+    depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
@@ -871,6 +877,12 @@ function create(host, opts = {}) {
     lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined) }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
+  depGraph = keep(createDepGraph({ vscode, registry, say, sessionList: sessionList.list, home: opts.home,
+    hostAlive: (sourceId, sessionId) => typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true }));
+  /* The list draws only the counts; the rest of the graph changing does not draw it again. */
+  keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
+  const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
+    open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
   /* The Resources view: what the conversation in front registered (src/resources-view.js). */
   const resourceTitle = (sourceId, sessionId) => {
     const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
@@ -1793,8 +1805,9 @@ function create(host, opts = {}) {
     hold({ dispose: () => { planWatches.delete(entry); unwatch(); } });
     changed({ added: id, entry });
     sessionList.attach(entry);
+    if (depGraph) depGraph.rescan();
   };
-  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); };
+  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); if (depGraph) depGraph.rescan(); };
 
   /* ── Commands, called through src/host.js ── */
   /* The two ids of a plan bar command's argument, or null when either is unusable. */
@@ -1884,6 +1897,8 @@ function create(host, opts = {}) {
       return commands.openConversation({ sourceId: (c.source && c.source.id) || c.sourceId || '', sessionId: c.sessionId, cwd: c.cwd, title: c.title });
     },
     showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
+    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). */
+    openDependencyGraph: () => depView.show(),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
        only one a window shows or the conversation host holds. */
@@ -2062,6 +2077,8 @@ function create(host, opts = {}) {
     announcesWaits() { const s = notifySettings(); return !closing && !!active && trusted() && s.enabled && s.waiting; },
     /* The session list, for the interface sources are given (src/host.js). */
     sessionList: sessionList.list,
+    /* Who waits on whom across conversations, for the core's depGraph (src/host.js). */
+    depGraph,
     /* What this window's chat pages show of the scheduled tasks that send to their conversations, and their buttons
        (src/scheduled-tasks/window.js page), for the core's scheduledTasks (src/host.js); null without that part. */
     scheduledPages: () => (scheduledHere ? scheduledHere.page : null),

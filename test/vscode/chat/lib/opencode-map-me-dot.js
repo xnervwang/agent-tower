@@ -15,6 +15,7 @@
  *     dot is the red used for a request waiting on you, like the tab's dot, and not the running mark.
  * The request is then allowed, so that the turn ends, and the tab is closed.
  */
+const MAP_DIALOG = require('./map-dialog');
 const oc = require('./opencode-turns');
 
 const GREEN = 'rgb(34, 197, 94)';
@@ -86,7 +87,7 @@ async function run(t) {
     const x = ((await ext('return api.test.conversations();').catch(() => [])) || []).find((y) => y && (y.sessionId === c.id || y.id === c.id));
     return x ? x.activity : '';
   };
-  const openMap = async () => { await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); }); return when((r) => r.open && !!r.dot); };
+  const openMap = async () => { await MAP_DIALOG.open(c.f); return when((r) => r.open && !!r.dot); };
   const shutMap = async () => { await c.f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); }); await when((r) => !r.open, 10000); };
   try {
     await c.play(LEAVE, STARTED, 'Leave a command running.');
@@ -114,7 +115,7 @@ async function run(t) {
     check(!!red && red.dot.cls.includes('dot-waiting') && red.dot.fill === red.red,
       `then the map's own row's dot is the red of a request waiting on you, ${red ? red.red : '?'}, like the tab's, and not the running mark`, red || await now());
     await shot('opencode-map-me-dot-01-waiting', { features: ['opencode-map-me-dot'], part: oc.EDITOR,
-      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a red dot, and under it the subagent \"Wait for a go\" that needs input. Behind the dimmed page, a permission request for sleep 1 from the subagent. No error is shown." });
+      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a red dot, and under it the subagent \"Wait for a go\" that needs input. Behind it, dimmed, the agent map view in the conversation's place: its top bar (Agent map, Show ended, List, Back to conversation) and under it the amber line \"1 request waits for your answer in the conversation.\" with Answer, for the subagent's permission request for sleep 1, which waits in the conversation the view covers. No error is shown." });
     await shutMap();
     await c.f.evaluate(() => { const b = [...document.querySelectorAll('#log .permission button[data-decision="allowOnce"]')].find((x) => x.offsetParent !== null); if (b) b.click(); });
     const ended = await c.ended(DONE);

@@ -1,0 +1,6 @@
+{
+ "agent": "opencode",
+ "script": "run-hooks",
+ "args": [],
+ "stdin": ""
+}

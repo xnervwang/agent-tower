@@ -1057,6 +1057,15 @@ function start(context, log, gate, channel, core) {
       showElsewhere(id, from);
       return true;
     },
+    /* Whether the conversation's pages show the agent map in its place (media/agent-map-view.js), kept as its Focus
+       view is and shown on its other pages as it changes. */
+    map: (id) => viewRecord.map(id),
+    setMap: (on, id, from) => {
+      if (viewRecord.map(id) === (on === true)) return true;
+      if (!viewRecord.setMap(id, on === true)) return false;
+      showElsewhere(id, from);
+      return true;
+    },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
     /* A Codex page's context meter follows Codex's own setting (src/host/codex-settings-panel.js codexContextMeter). */
@@ -1493,6 +1502,8 @@ function start(context, log, gate, channel, core) {
       signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : conv.engine === 'opencode' ? openCodeMap(entry.id) : undefined,
       schedules: scheduledPage.mapPart(core && core.scheduledTasks, taskKey),
+      /* What links the conversation to others, for the page's agent map view (src/ui/chat-panel.js postLinks). */
+      depGraph: core && core.depGraph && typeof core.depGraph.of === 'function' ? core.depGraph : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });

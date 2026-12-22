@@ -135,7 +135,7 @@ test(', and . go to your message before and after, unless a modifier is held or 
 });
 
 test('the page steps with the keys as the rail arrows do, after Esc and not under the agent map', () => {
-  assert.match(PAGE, /if \(bgEl\.open\) return;\n\s*if \(\(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\)[^\n]*\n(?:\s{6}.*\n)+\s{4}\}\n\s*const step = P\.stepKey\(e, document\.activeElement, partsOff\(\)\);\n\s*if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}/);
+  assert.match(PAGE, /if \(bgEl\.open && !paneOpen\(\)\) return;\n\s*if \(\(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\)[^\n]*\n(?:\s{6}.*\n)+\s{4}\}\n\s*const step = P\.stepKey\(e, document\.activeElement, partsOff\(\)\);\n\s*if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}/);
   assert.match(PAGE, /\$\('railPrev'\)\.addEventListener\('click', \(\) => stepTo\(-1\)\);/);
   assert.match(PAGE, /entry\.el\.classList\.add\('flash'\);\n\s*setTimeout\(\(\) => entry\.el\.classList\.remove\('flash'\), 1200\);/, 'the message it lands on is marked for a moment');
 });
@@ -228,7 +228,7 @@ test('the panel sends the colour with the view, checked, and the extension sends
       return [views, panel.posted.filter((m) => m.type === 'userColor').length];
     } finally { panel.dispose(); }
   };
-  assert.deepEqual(await posted(() => '#90EE90'), [[{ type: 'view', focus: false, pin: true, toggle: false }, { type: 'userColor', color: '#90EE90' }], 2]);
+  assert.deepEqual(await posted(() => '#90EE90'), [[{ type: 'view', focus: false, pin: true, toggle: false, map: false }, { type: 'userColor', color: '#90EE90' }], 2]);
   assert.deepEqual((await posted(() => 'red; background: url(x)'))[0][1], { type: 'userColor', color: '' }, 'not a colour: none');
   assert.deepEqual((await posted(() => { throw new Error('no settings'); }))[0][1], { type: 'userColor', color: '' });
   assert.deepEqual((await posted(null))[0][1], { type: 'userColor', color: '' }, 'without userColor: none');

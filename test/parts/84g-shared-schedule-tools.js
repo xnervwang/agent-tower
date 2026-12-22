@@ -111,10 +111,13 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
     /* ── OpenCode ── */
     {
-      const keys = ['AGENT_TOWER_CHAT_HOME', 'AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_OPENCODE_ID', 'AGENT_TOWER_HOST_HOME'];
+      /* The plugin starts schedule-tool.js with Agent Tower's Node launcher in the home folder, written here for this Node. */
+      const home = path.join(base, 'opencode-home');
+      const keys = ['AGENT_TOWER_CHAT_HOME', 'AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_OPENCODE_ID', 'AGENT_TOWER_HOST_HOME', 'HOME', 'USERPROFILE'];
       const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
       Object.assign(process.env, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_HOOKS_DIR: path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'hooks'),
-        AGENT_TOWER_OPENCODE_ID: 'opencode', AGENT_TOWER_HOST_HOME: hostHome });
+        AGENT_TOWER_OPENCODE_ID: 'opencode', AGENT_TOWER_HOST_HOME: hostHome, HOME: home, USERPROFILE: home });
+      require(path.join(root, 'src', 'node-launcher.js')).write({ home, execPath: process.execPath, electron: false });
       const file = path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'index.js');
       const start = async () => {
         delete require.cache[require.resolve(file)];
@@ -142,7 +145,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         const names = got.added.filter((x) => x.name.startsWith('schedule_')).map((x) => x.name);
         await got.stop();
         eq([names, /^Submitted: the task "OpenCode check"/.test(said)],
-          [['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'], true], 'with them on it registers the four, and a create runs schedule-tool.py and is submitted');
+          [['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'], true], 'with them on it registers the four, and a create runs schedule-tool.js and is submitted');
         const t = tasks().find((x) => x.name === 'OpenCode check');
         eq(t && [t.target.key, t.schedule], [`opencode:${SES}`, { type: 'at', at: '2027-01-04T09:00' }], 'for the session it was called in');
       } finally {

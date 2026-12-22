@@ -42,7 +42,8 @@ const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const AFTER_RELOAD_MS = 3 * 60000;
 const MARK = 'the second package of this version (lib/second-package.js)';
 
-/* Every plan_common.py under `dir`, the one script lib/second-package.js changes in each copy of the plugin. */
+/* Every plan_common.py and plan_common.js under `dir`, the scripts lib/second-package.js changes in each copy of the
+   plugin: a copy that runs the scripts on Node holds only the .js. */
 function scriptsIn(dir) {
   const out = [];
   const walk = (d, depth) => {
@@ -51,13 +52,13 @@ function scriptsIn(dir) {
     for (const e of names) {
       const p = path.join(d, e.name);
       if (e.isDirectory() && depth < 8) walk(p, depth + 1);
-      else if (e.isFile() && e.name === 'plan_common.py') out.push(p);
+      else if (e.isFile() && (e.name === 'plan_common.py' || e.name === 'plan_common.js')) out.push(p);
     }
   };
   walk(dir, 0);
   return out;
 }
-const marked = (f) => { try { return fs.readFileSync(f, 'utf8').trimEnd().endsWith(`# ${MARK}`); } catch (_) { return false; } };
+const marked = (f) => { try { return fs.readFileSync(f, 'utf8').trimEnd().endsWith(`${f.endsWith('.js') ? '//' : '#'} ${MARK}`); } catch (_) { return false; } };
 
 /* t: { check, shot, until, sleep, second, root, folder, home, agentHome, codexHome, vsix, out } */
 async function run(t) {

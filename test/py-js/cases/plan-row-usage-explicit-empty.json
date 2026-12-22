@@ -1,5 +1,7 @@
 {
  "script": "plan-row",
+ "about": "From Python 3.10.9 (and in every 3.11 from 3.11.1) argparse refuses the empty argument of -h= with a usage error (exit 2); earlier versions, and the Node form, fail with an IndexError (exit 1). So the case is made only with Pythons older than 3.10.",
+ "python_below": "3.10",
  "args": [
   "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
   "set",

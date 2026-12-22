@@ -416,10 +416,10 @@ test('plan members: planPath and planNotice from deps, and brief listed only whi
   assert.strictEqual(source.planNotice(), null);
   let fired = 0;
   source.onDidChangePlanNotice(() => { fired++; });
-  notice = { title: 'Work plans need Python 3', description: 'click to try again', detail: 'd', command: 'agentTower.chat.findPython', arguments: [] };
+  notice = { title: 'The work plan plugin is not in place', description: 'reload the window to try again', detail: 'd', command: 'workbench.action.reloadWindow', arguments: [] };
   made.noticeChanged();
   assert.strictEqual(fired, 1);
-  assert.strictEqual(source.planNotice().title, 'Work plans need Python 3');
+  assert.strictEqual(source.planNotice().title, 'The work plan plugin is not in place');
   const broken = make(fakeManager(), { brief: () => { throw new Error('x'); }, planNotice: () => { throw new Error('y'); } }).source;
   assert.deepStrictEqual(broken.features, ['shows', 'shownIn', 'openHere']);
   assert.strictEqual(broken.planNotice(), null);

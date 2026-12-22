@@ -1,5 +1,7 @@
 {
  "script": "resources",
+ "about": "From Python 3.13 json reports a comma before a closing bracket as an illegal trailing comma, at the comma; earlier Pythons, and the Node form, say what they expected after it, past the comma. So the case is made only with an earlier Python.",
+ "python_below": "3.13",
  "args": [
   "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
   "list"

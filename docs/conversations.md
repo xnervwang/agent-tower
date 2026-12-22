@@ -283,6 +283,22 @@ Both commands include conversations in folded sections and ignore any filter or 
 
 Bring the chat sidebar forward or click into it to put its conversation in front, even while a chat tab is the active editor tab. To put a chat tab's conversation back in front, bring the tab forward, click the tab or click inside its page.
 
+## See who waits on whom
+
+**Agent Tower: Show Conversation Dependencies** (the hierarchy button in the list's title bar) opens the dependency graph in an editor tab. Each window has one graph tab, and the command brings it to the front.
+
+![The Conversation dependencies tab: this window's conversations in the middle, the conversations they wait on and that wait on them around them, with yellow badges for rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
+
+- In the middle: the conversations this window shows. Around them: the conversations directly connected to them. The rest: one `N more` box; a click on it shows them too.
+- A line: rows of one conversation's plan in state `waiting` that wait on another conversation, with their count. Red: two conversations wait on each other. Thin and dashed: a supervisor and a conversation it manages.
+- A yellow badge: rows that wait on you (`waits on you n`). `?: n`: rows that wait on a conversation they do not name.
+- Card borders: solid, this window; grey, another window; dashed, Agent Tower's background process; dotted, not open.
+- A click on a card: its latest line, what it waits on and its sub-agents, with **Open conversation** and **Show agent map**. A double click opens it.
+- **Fit** fits the whole graph in the tab. **Show all** draws the conversations of the `N more` box as cards. **Supervisor links** shows or hides the supervisors' lines. Drag the background to move the whole graph, and scroll to zoom.
+- Drag a card to move it. It snaps to an 8-pixel grid and, near another card's edge or middle, lines up with it while a guide line shows. A card dropped on another card moves to the nearest free spot.
+- Cards you moved keep their places in this workspace, after you close the tab or reload the window too. When the graph refreshes, cards already in it stay where they are and new cards take free spots. **Reset layout** puts every card back in the automatic layout.
+- A row of the list shows the same counts: yellow, rows waiting on you; `→n`, rows waiting on other conversations; `←n`, rows of other conversations waiting on it.
+
 ## Reopen a closed conversation
 
 Look in `Recently closed` for conversations you closed in this window, either in a tab or in the sidebar. Press Ctrl+Shift+T (Cmd+Shift+T on macOS) to reopen your most recently closed conversation if the last editor tab you closed in this window was a conversation tab. Otherwise, the shortcut runs VS Code's **Reopen Closed Editor**. To use **Reopen Closed Editor** everywhere, turn off `agentTower.chat.reopenClosedSessionShortcut`. It's on by default.

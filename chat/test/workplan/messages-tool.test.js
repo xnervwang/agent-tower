@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The plugin's list_conversations and message_conversation tools. First against a fake OpenCode 2 context with a
- * stand-in message-tool.py written in JavaScript (as test/workplan/plugin.test.js does), then with the real
- * message-tool.py and the shared messaging.py on this machine's Python, the test answering each request as an Agent
- * Tower window would. The second part is skipped where no Python 3 is found.
+ * stand-in message-tool.js, started through Agent Tower's Node launcher in the test's home folder (as
+ * test/workplan/plugin.test.js does), then with the real message-tool.js and the shared messaging.js on this Node, the
+ * test answering each request as an Agent Tower window would.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { PYTHONS } = require('../../src/shared/python-runtime');
+const { launcherHome } = require('./launcher-home');
 
 const plugin = require('../../opencode-plugin/agent-work-plan/index.js');
 
@@ -41,7 +41,7 @@ process.stdin.on('end', () => {
 });
 `;
 
-function makeEnv({ messages = true, script = true } = {}) {
+function makeEnv({ messages = true, script = true, launcher = true } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msgtool-'));
   const hooks = path.join(root, 'hooks');
   const home = path.join(root, 'home');
@@ -49,8 +49,8 @@ function makeEnv({ messages = true, script = true } = {}) {
   fs.mkdirSync(hooks);
   fs.mkdirSync(path.join(home, 'plans'), { recursive: true });
   if (messages) fs.mkdirSync(path.join(agentTower, 'messages'), { recursive: true });
-  if (script) fs.writeFileSync(path.join(hooks, 'message-tool.py'), STAND_IN);
-  fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [process.execPath] }));
+  if (script) fs.writeFileSync(path.join(hooks, 'message-tool.js'), STAND_IN);
+  launcherHome(home, { write: launcher });
   const log = path.join(root, 'asked.jsonl');
   process.env.AGENT_TOWER_CHAT_HOOKS_DIR = hooks;
   process.env.AGENT_TOWER_CHAT_HOME = home;
@@ -116,7 +116,7 @@ test("without Agent Tower's messages folder, or without the script, the two tool
   }
 });
 
-test('each tool passes message-tool.py the session that runs it and the key and text unchanged, and returns the script\'s output', async () => {
+test('each tool passes message-tool.js the session that runs it and the key and text unchanged, and returns the script\'s output', async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -132,7 +132,7 @@ test('each tool passes message-tool.py the session that runs it and the key and 
   } finally { await stop(); }
 });
 
-test('stopping the turn ends the wait, and the tool says when Python is missing', async () => {
+test('stopping the turn ends the wait, and the tool says when there is no Node to run the script', async () => {
   makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -142,23 +142,20 @@ test('stopping the turn ends the wait, and the tool says when Python is missing'
     setTimeout(() => abort.abort(), 300);
     assert.match((await going).content, /^The turn was stopped while the tool waited/);
   } finally { await stop(); }
-  const env = makeEnv();
-  fs.writeFileSync(path.join(env.hooks, 'launcher.json'), JSON.stringify({ row: [path.join(env.root, 'no-such-python')] }));
+  const env = makeEnv({ launcher: false });
   const g = fakeCtx();
   const stop2 = await plugin.setup(g.ctx);
   try {
-    assert.equal((await g.tool('list_conversations').execute({}, { sessionID: SID })).content, 'Not listed: messages need Python 3, which was not found on this machine.');
+    const NOT = 'messages found no Node.js to run on this machine. Open VS Code with Agent Tower on this machine once, or put node on PATH.';
+    assert.equal((await g.tool('list_conversations').execute({}, { sessionID: SID })).content, `Not listed: ${NOT}`);
+    assert.equal((await g.tool('message_conversation').execute({ to: `codex:${CX}`, text: 'hi' }, { sessionID: SID })).content, `Not sent: ${NOT}`);
+    assert.deepEqual(env.asked(), [], 'the script never ran');
   } finally { await stop2(); }
 });
 
 /* ---------- the real script ---------- */
 
-const python = PYTHONS.find(([cmd, ...pre]) => {
-  const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && String(r.stdout).trim() === '3';
-}) || null;
-
-/* Runs message-tool.py on `asked` and answers its request with `answer(request)`; resolves to { said, request }. */
+/* Runs message-tool.js on `asked` and answers its request with `answer(request)`; resolves to { said, request }. */
 function realTool(asked, answer) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msgtool-real-'));
   const dir = path.join(home, 'messages');
@@ -177,8 +174,8 @@ function realTool(asked, answer) {
     }
   }, 50);
   return new Promise((resolve) => {
-    const child = cp.spawn(python[0], [...python.slice(1), path.join(HOOKS, 'message-tool.py')],
-      { env: { ...process.env, AGENT_WORK_PLAN_HOME: home, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' }, windowsHide: true });
+    const child = cp.spawn(process.execPath, [path.join(HOOKS, 'message-tool.js')],
+      { env: { ...process.env, AGENT_WORK_PLAN_HOME: home }, windowsHide: true });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.on('close', () => { clearInterval(timer); resolve({ said: out.trim(), request }); });
@@ -188,7 +185,7 @@ function realTool(asked, answer) {
 
 for (const [who, key, title] of TARGETS) {
   test(`message_conversation to ${who}: the request carries this conversation as the sender and the text as typed, and the tool reports it sent`,
-    { skip: !python && 'no Python 3' }, async () => {
+    async () => {
       const text = 'Please rebase onto main.\n\nThanks.';
       const { said, request } = await realTool({ kind: 'send', session: SID, to: key, text },
         () => ({ outcome: 'submitted', reason: '', to: key, title, count: 1, max: 30 }));
@@ -199,7 +196,7 @@ for (const [who, key, title] of TARGETS) {
 }
 
 test('what the model is told when the message waits in a box or is refused at the limit',
-  { skip: !python && 'no Python 3' }, async () => {
+  async () => {
     const [, key, title] = TARGETS[0];
     const drafted = await realTool({ kind: 'send', session: SID, to: key, text: 'x' }, () => ({ outcome: 'drafted', to: key, title, count: 2, max: 5 }));
     assert.match(drafted.said, /^Not sent yet: the message is in the input box of "Release work" \(claude-code:[^)]+\), and its user decides whether to send it\./);
@@ -214,6 +211,6 @@ test('what the model is told when the message waits in a box or is refused at th
     assert.equal(listed.said, ['Other conversations on this machine (1):',
       `- "Release work" (${key}), Claude Code, open in a VS Code window: send with message_conversation to ${key}`, '',
       'Two conversations may send each other at most 5 messages in any 10 minutes.'].join('\n'));
-    const bad = cp.spawnSync(python[0], [...python.slice(1), path.join(HOOKS, 'message-tool.py')], { input: 'not json', encoding: 'utf8' });
+    const bad = cp.spawnSync(process.execPath, [path.join(HOOKS, 'message-tool.js')], { input: 'not json', encoding: 'utf8' });
     assert.deepEqual([bad.status, bad.stdout.trim()], [2, 'The tool could not read its request, so nothing was done.']);
   });

@@ -17,6 +17,7 @@
  *   - once its tab is closed and opened again, the page drawn from the transcript says the same.
  * The channel setting and the tab are put back as they were.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-agent-declined');
@@ -84,7 +85,7 @@ async function run(t) {
     check(!!d2 && !d2.box, `${tag}: the declined call's row, opened or not, shows no box of its subagent`, d2);
     /* The agent map lists the declined one as stopped, the failed one as failed. */
     await pointerAway(page, c.f, until);
-    await c.f.click('#background > summary');
+    await MAP_DIALOG.open(c.f);
     const m = await when((x) => x.open && x.cards.some((k) => k.name === RUN.declined.description), 10000);
     const sub = (d) => (m ? m.cards.find((k) => k.name === d.description) || null : null);
     const notFailed = (d) => !!sub(d) && !/\bdot-failed\b/.test(sub(d).dot) && !/^Failed\b/.test(sub(d).meta);

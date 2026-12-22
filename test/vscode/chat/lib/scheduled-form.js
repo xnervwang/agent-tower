@@ -8,7 +8,8 @@
  * there, in a window of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks on.
  *
  * - The form opens in a tab of the editor area, the conversation offered under this window's folder, Run while VS Code
- *   is closed ticked. Create with no name says what is missing and makes nothing.
+ *   is closed ticked; with agentTower.chat.scheduledNewConversations not set, as it is on by default, the list ends
+ *   with the two choices under Each time. Create with no name says what is missing and makes nothing.
  * - Weekdays at 09:03 in Asia/Tokyo: under the fields the next three runs, each a weekday at 09:03 in that zone, and, when
  *   the reader's zone reads those times otherwise, the same three in it. Nothing of the form is cut off or overlaps.
  * - Create closes the tab, and the host keeps the task as the form gave it: its conversation, its cron line and zone,
@@ -53,6 +54,9 @@ async function run(t) {
     const group = first && first.groups.find((g) => g.label === `${path.basename(folder)} (this window)`);
     check(!!group && group.options.length >= 1 && first.whenClosed === true && first.catchUp === true && first.save === 'Create',
       `${NAME}: it offers the conversation under this window's folder, with Catch up and Run while VS Code is closed ticked`, first);
+    const each = first && first.groups.find((g) => g.label === 'Each time');
+    check(!!each && each.options.join() === 'Start a new conversation,Start a new temporary conversation',
+      `${NAME}: with agentTower.chat.scheduledNewConversations not set, the list ends with Start a new conversation and Start a new temporary conversation under Each time`, first && first.groups);
     await f.click('#save');
     const nameless = await until(async () => { const r = await k.readForm(f); return r && r.error ? r : null; }, 10000);
     check(!!nameless && nameless.error === 'Give the task a name.' && (await k.tabs()).includes('New Scheduled Task') && store.tasks().length === 0,

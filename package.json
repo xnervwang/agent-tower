@@ -185,6 +185,11 @@
         "icon": "$(search-fuzzy)"
       },
       {
+        "command": "agentTower.openDependencyGraph",
+        "title": "Agent Tower: Show Conversation Dependencies",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "agentTower.nextConversation",
         "title": "Agent Tower: Next Conversation"
       },
@@ -886,6 +891,11 @@
           "command": "agentTower.newSessionGroup",
           "when": "view == agentTower.sessions",
           "group": "navigation@3"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@4"
         },
         {
           "command": "agentTower.reopenClosedConversation",
@@ -2550,9 +2560,9 @@
         },
         "agentTower.chat.scheduledNewConversations": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "application",
-          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
+          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. The conversation can be an ordinary one or a temporary one, which stays out of the Conversations list and is deleted `#agentTower.temporaryConversations.deleteAfterMinutes#` minutes after its turn ends unless you open it. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
