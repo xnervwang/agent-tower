@@ -35,6 +35,8 @@ module.exports = {
       conv('dg-review', T.review, 'idle', 'stopped', false, { running: false }), conv('dg-flaky', T.flaky, 'idle', 'stopped', false, { running: false }),
       ...FOLDED.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 2 * HOUR }))]);
     otherWindow(['dg-review']);
+    /* Run without the first steps, this window still asks about the request limit; the question would cover the graph. */
+    if ((await toasts()).some((x) => x.text.includes(ASK_LIMIT))) await press(ASK_LIMIT, 'Leave it');
     await exec('workbench.action.closeAllEditors');
     /* The bottom panel an earlier step left open would take half the editor's height. */
     await exec('workbench.action.closePanel');
@@ -65,7 +67,8 @@ module.exports = {
     check(!!drawn, 'the window\'s two conversations are drawn with the review they wait on, and the rest folded into one box', drawn && Object.values(drawn.cards).map((c) => c.title));
     if (!drawn) return;
     check(dgClean(drawn), 'no two cards overlap, no words run out of their card, no line passes under a card, no count sits on a card, and the legend fits its bar', dgProblems(drawn));
-    check(!!drawn.fill && drawn.fill.inView && (drawn.fill.w >= 0.6 || drawn.fill.h >= 0.6), 'the graph is fitted to the view: every card in it, filling most of its width or height', drawn.fill);
+    const filled = (x) => !!x.fill && x.fill.inView && (x.fill.w >= 0.6 || x.fill.h >= 0.6 || x.k >= 1.59);
+    check(filled(drawn), 'the graph is fitted to the view: every card in it, filling most of its width or height, or zoomed as far as Fit goes', [drawn.fill, drawn.k]);
     check((drawn.edges['gc-mutual'] || 0) === 2 && (drawn.edges['gc-wait'] || 0) >= 1, 'the two conversations that wait on each other are joined by a pair of red lines, the supervisor by a line to what it waits on', drawn.edges);
     check((drawn.edges['gc-manage'] || 0) >= 1, 'with Supervisor links on, the supervisor\'s line to a conversation it leads is drawn', drawn.edges);
     await look('dep-graph-dark', { expect: 'The Conversation dependencies tab in a dark theme. Small cards with a thin border: Release supervisor with a small crown and a yellow badge waits on you 2, Add CSV export with a yellow badge waits on you 1 and a ?: 1 badge, Review: currency rounding with a grey border and its window\'s name, and a dashed box saying 4 more or more. Thin lines with small arrows between them: two parallel red lines between Add CSV export and the review, a grey line with a count from the supervisor to Add CSV export, a thin dashed line from the supervisor to what it leads. No line runs under a card, no two cards overlap, no words are cut off at a card\'s edge. A legend along the bottom names each kind of box and line drawn.' },
@@ -83,7 +86,7 @@ module.exports = {
     await f.locator('#fit').click();
     await sleep(300);
     const fitted = await dgState(f);
-    check(fitted.fill.inView && (fitted.fill.w >= 0.6 || fitted.fill.h >= 0.6), 'Fit brings every card back into the view, filling most of it', fitted.fill);
+    check(filled(fitted), 'Fit brings every card back into the view, filling most of it or zoomed as far as it goes', [fitted.fill, fitted.k]);
 
     /* Show all draws the folded conversations; Supervisor links off takes the supervisor's lines away. */
     await f.locator('#all').click();
@@ -106,7 +109,8 @@ module.exports = {
     const popped = await until(async () => { const s = await dgState(f); return s.pop && s; }, 5000, 200);
     check(!!popped && popped.pop.title === T.csv && sameList(popped.pop.buttons, ['Open conversation', 'Show agent map']),
       'a click on a card opens a popover with the conversation\'s title, Open conversation and Show agent map', popped && popped.pop);
-    check(!!popped && !popped.pop.covers.length && popped.pop.inView && !popped.pop.cut.length, 'the popover covers no other card, stays in the view and cuts none of its words', popped && popped.pop);
+    check(!!popped && (!popped.pop.covers.length || !popped.pop.room) && popped.pop.inView && !popped.pop.cut.length,
+      'the popover covers no other card where the view has room for that, stays in the view and cuts none of its words', popped && popped.pop);
     await look('dep-graph-popover', { expect: 'The graph with Add CSV export selected and a popover beside it: its title, where it is, its latest line, what it waits on with counts (you, Review: currency rounding, a conversation not named), its sub-agents, the rows under way, and two buttons, Open conversation and Show agent map, side by side and not cut. The popover covers no other card.' },
       page.locator('#workbench\\.parts\\.editor'));
 

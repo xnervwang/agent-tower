@@ -436,9 +436,11 @@
   function paint() {
     if (!model) return;
     if (doc.hidden) { pending = model; return; }
+    const sr = stage.getBoundingClientRect();
+    /* The layout's shape follows the view's: a view not laid out yet is drawn when it has a size. */
+    if (sr.width < 40 || sr.height < 40) { pending = model; return; }
     byKey.clear();
     for (const n of [...(model.center || []), ...(model.ring || []), ...(model.outer || [])]) byKey.set(n.key, n);
-    const sr = stage.getBoundingClientRect();
     const auto = layout(model, { aspect: sr.width > 0 ? sr.height / sr.width : 0.6 }).at;
     /* A refresh during a drag redraws the card being dragged with its new words where the pointer has it. */
     const held = dragging && dragging.moved ? new Map([...pinned, [dragging.key, dragging.at]]) : pinned;
@@ -654,7 +656,11 @@
     apply();
   }, { passive: false });
   /* A new size of the view fits the graph again; no card moves. */
-  root.addEventListener('resize', () => { fitted = false; apply(); });
+  root.addEventListener('resize', () => {
+    fitted = false;
+    if (pending && !doc.hidden) { model = pending; pending = null; paint(); return; }
+    apply();
+  });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && pending) { model = pending; pending = null; paint(); } });
 
   root.addEventListener('message', (ev) => {

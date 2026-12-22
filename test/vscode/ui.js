@@ -1007,7 +1007,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
    * box (the box of more conversations, folded, under the key 'others'); `edges` how many lines of each kind; `overlap`
    * pairs of cards that overlap; `textOut` words that run out of their card; `under` lines that pass under a card they do
    * not end at; `countsOn` counts on a line drawn over a card; `fill` the share of the view's width and height the cards
-   * take, and whether they all lie in it; `pop` the open popover's box, its buttons and the cards it covers; `legendCut`
+   * take, and whether they all lie in it; `k` how far the graph is zoomed (Fit stops at 1.6); `pop` the open popover's
+   * box, its buttons, the cards it covers and whether the view had room for it to cover none; `legendCut`
    * a legend wider than its bar.
    */
   const dgState = (f) => f.evaluate(() => {
@@ -1050,12 +1051,16 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       const b = box(popEl), sel = document.querySelector('#graph .gc-card.gc-selected');
       pop = { box: b, title: (popEl.querySelector('.pop-title') || {}).textContent || '', buttons: [...popEl.querySelectorAll('button')].map((x) => x.textContent),
         covers: cards.filter((c) => c.g !== sel && meets(b, c.box, 1)).map((c) => c.title), inView: inside(b, stage, 1),
+        /* Whether the view has a place of the popover's size that covers no card at all. */
+        room: (() => { for (let y = stage.y + 6; y + b.h <= stage.y + stage.h - 6; y += 12) for (let x = stage.x + 6; x + b.w <= stage.x + stage.w - 6; x += 12) {
+          const r = { x, y, w: b.w, h: b.h }; if (!cards.some((c) => meets(r, c.box, 0))) return true; } return false; })(),
         cut: [...popEl.querySelectorAll('.pop-text, .pop-title, button')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) };
     }
     const kinds = {};
     for (const p of lines) { const k = [...p.classList].find((c) => c !== 'gc-edge' && c.startsWith('gc-')); kinds[k] = (kinds[k] || 0) + 1; }
     const legend = document.getElementById('legend');
-    return { cards: Object.fromEntries(cards.map((c) => [c.key, { title: c.title, box: c.box }])), edges: kinds, overlap, textOut, under, countsOn, fill, pop,
+    const zoom = /scale\(([\d.]+)\)/.exec((document.getElementById('world') || { getAttribute: () => '' }).getAttribute('transform') || '');
+    return { cards: Object.fromEntries(cards.map((c) => [c.key, { title: c.title, box: c.box }])), edges: kinds, overlap, textOut, under, countsOn, fill, pop, k: zoom ? +zoom[1] : 0,
       legendCut: !!legend && legend.scrollWidth > legend.clientWidth + 1, all: document.getElementById('all').checked, manage: document.getElementById('manage').checked };
   });
   /* The problems in a dgState: what a picture of the graph must not show. */

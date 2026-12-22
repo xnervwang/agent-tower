@@ -118,6 +118,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const offAll = [near, far, onIt].every((r) => Math.abs(countAt.x - r.x) >= r.w / 2 + 10 || Math.abs(countAt.y - r.y) >= r.h / 2 + 7);
   eq([GC.hits({ p0: down.mid, c1: down.mid, c2: down.mid, p3: down.mid }, [onIt], 0) > 0, offAll], [true, true],
     'a count whose place on its line lies on a card is moved along the line to where it lies on none');
+  const left = { x: 0, y: 0, w: 216, h: 44 }, right = { x: 232, y: 0, w: 216, h: 44 };
+  const short = GC.path(left, right, 0, 0, 0.5);
+  const besideAt = GC.countSpot(short, 20, [left, right]);
+  eq([left, right].every((r) => Math.abs(besideAt.x - r.x) >= r.w / 2 + 10 || Math.abs(besideAt.y - r.y) >= r.h / 2 + 7), true,
+    'between two cards too close for a count on the line, it goes to a free place near the line\'s middle');
 
   /* Dragging cards: kept places, free spots, alignment, the grid. */
   const sep = (m) => { const l = [...m]; return l.every(([ka, p], i) => l.every(([kb, q], j) => i === j || !page.clashes(ka, p, new Map([[kb, q]])))); };
