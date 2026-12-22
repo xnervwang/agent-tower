@@ -115,10 +115,10 @@ module.exports = async ({ eq, root }) => {
   const STANDBY = /\.standby\b/;
   const waitsForStandby = (text) => CLAUDE_AGENT.test(text) && STANDBY.test(text);
   /* Files that go on without their part over the empty side bar's Claude Code conversation when the view holds none,
-     with a note that says so. */
-  const SKIPS = { 'next-conversation': 'the empty view held no new conversation of Claude Code here' };
+     with a note that says so: none now. */
+  const SKIPS = {};
   const standers = files.filter((f) => waitsForStandby(f.text));
-  eq(['narrow-sidebar', 'claude-cache-clock-room', 'sidebar'].filter((n) => !standers.some((f) => f.name === n)), [],
+  eq(['narrow-sidebar', 'claude-cache-clock-room', 'sidebar', 'next-conversation'].filter((n) => !standers.some((f) => f.name === n)), [],
     'the step files that make Claude Code the agent and wait for the empty side bar\'s new conversation are found');
   eq(standers.filter((f) => !OWN_WINDOW.includes(f.name) && !Object.keys(SKIPS).includes(f.name) && !NAMES.test(f.text)).map((f) => f.name), [],
     'each step file that makes Claude Code the agent and waits for the empty side bar\'s new conversation, other than the listed ones, names a program for Claude Code, as the New bar leaves out an agent whose program is not found');
