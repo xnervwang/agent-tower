@@ -14,7 +14,8 @@
  *
  * session/cancel ends the turn that runs as cancelled. Each line it reads is appended to FAKE_OPENCODE_LOG, when set.
  * With FAKE_OPENCODE_SESSIONS set, its sessions are kept in that file after each turn, so that a stand-in started
- * again loads them, as OpenCode loads the ones of its database.
+ * again loads them, as OpenCode loads the ones of its database. With FAKE_OPENCODE_DELETE set, it offers session/delete,
+ * which removes the session from its list, as OpenCode's own does.
  */
 const fs = require('fs');
 
@@ -66,7 +67,7 @@ function onMessage(msg) {
   switch (msg.method) {
     case 'initialize':
       send({ id: msg.id, result: { protocolVersion: 1, agentInfo: { name: 'fake-opencode', version: '2.4.1' }, authMethods: [],
-        agentCapabilities: { loadSession: true, promptCapabilities: {}, sessionCapabilities: { list: {}, close: {} } } } });
+        agentCapabilities: { loadSession: true, promptCapabilities: {}, sessionCapabilities: { list: {}, close: {}, ...(process.env.FAKE_OPENCODE_DELETE ? { delete: {} } : {}) } } } });
       return;
     case 'session/new': {
       const sessionId = `ses_fake${String(++n).padStart(6, '0')}`;
@@ -91,6 +92,12 @@ function onMessage(msg) {
     case 'session/prompt': prompt(msg.id, p); return;
     case 'session/cancel': { const s = sessions.get(p.sessionId); if (s) s.cancelled = true; return; }
     case 'session/close': case 'session/set_config_option': send({ id: msg.id, result: { configOptions: [] } }); return;
+    case 'session/delete':
+      if (!process.env.FAKE_OPENCODE_DELETE) { send({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } }); return; }
+      sessions.delete(p.sessionId);
+      keep();
+      send({ id: msg.id, result: {} });
+      return;
     default:
       if (msg.id !== undefined) send({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
   }

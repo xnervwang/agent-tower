@@ -2706,6 +2706,15 @@ function createHost(deps) {
          without a window asked now, as after one that failed (loadWithoutWindow()). */
       noWindowLoad: () => ({ ...noWindow }),
       loadWithoutWindow: () => loadWithoutWindow(),
+      /* Deletes temporary conversation `id` of `engine` here, as a window's source would once its countdown is over,
+         letting go of it first (letGoToDelete): a scheduled task's, whose countdown is this host's (temp-delete.js,
+         schedule-temps.js). o.cwd is its task's folder. A host no window has configured loads the engines for it first,
+         as a scheduled run does. */
+      deleteTemporary: async (engine, id, o) => {
+        if (!backend) { try { await loadWithoutWindow(); } catch (_) { /* the delete below says */ } }
+        return require('./temp-delete').deleteTemporary({ engine: String(engine || ''), id: String(id || ''), cwd: String((o && o.cwd) || ''),
+          backend, letGo: letGoToDelete, planOf: (e, x) => require('./module-api').planOf(e, x), log });
+      },
     });
   }
 

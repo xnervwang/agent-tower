@@ -7,12 +7,14 @@
  * The files of the scheduled tasks, under <base>/schedules/ (<base> as src/agent-host/dirs.js has it, ~/.agent-tower or
  * AGENT_TOWER_HOST_HOME):
  *
- *   enabled.json                       { format, writer, enabled, runInBackground?, autostart?, newConversations? }:
- *                                      written by the windows, read here; `autostart` the user's answer to writing the
- *                                      system's entry that runs tasks while VS Code is closed (true, false, absent before
- *                                      they were asked); `newConversations` whether tasks that start a new conversation
- *                                      run (agentTower.chat.scheduledNewConversations; absent, as an earlier build
- *                                      writes it, is off)
+ *   enabled.json                       { format, writer, enabled, runInBackground?, autostart?, newConversations?,
+ *                                      deleteAfterMinutes? }: written by the windows, read here; `autostart` the user's
+ *                                      answer to writing the system's entry that runs tasks while VS Code is closed
+ *                                      (true, false, absent before they were asked); `newConversations` whether tasks
+ *                                      that start a new conversation run (agentTower.chat.scheduledNewConversations;
+ *                                      absent, as an earlier build writes it, is off); `deleteAfterMinutes` how long a
+ *                                      temporary conversation such a task started is kept once its turn has ended
+ *                                      (agentTower.temporaryConversations.deleteAfterMinutes, 1 to 1440; absent, 10)
  *   tasks/<id>.json                    a task's definition
  *   tasks/<id>.state.json              its state
  *   tasks/<id>.runs/<slot>-<n>.json    one record per run, the latest RUNS_KEPT kept
@@ -21,6 +23,9 @@
  *                                      are to be archived, `keys` their host keys; kept apart from the task's files so
  *                                      that it outlives the task once the user deletes it, and its records once they are
  *                                      pruned
+ *   temps/<id>.json                    { format, writer, task, items }: the temporary conversations that task `id`'s
+ *                                      runs started, each with what became of it (src/agent-host/schedule-temps.js);
+ *                                      apart from the task's files for the same reason
  *
  * Only the conversation host writes here, but for enabled.json (and trust/, which src/agent-host keeps apart). Folders
  * are 0700 and files 0600; a folder or file that is a symbolic link is not followed, so that a link put in its place
@@ -36,6 +41,10 @@ const path = require('path');
 const { FORMAT, writerStamp } = require('./format');
 
 const RUNS_KEPT = 200;
+/* The minutes a scheduled task's temporary conversation is kept once its turn has ended, when the windows gave none, as
+   agentTower.temporaryConversations.deleteAfterMinutes defaults to, and the range that setting has. */
+const TEMP_MINUTES = 10;
+const minutesOf = (v) => (Number.isInteger(v) && v >= 1 && v <= 1440 ? v : TEMP_MINUTES);
 const ID_RE = /^[0-9a-f]{12}$/;
 const RUN_RE = /^(\d{1,16})-(\d{1,6})\.json$/;
 /* A file of this store is a few kilobytes; one far larger is not one of them. */
@@ -98,6 +107,8 @@ function createStore(opts = {}) {
   const runningOf = (id) => path.join(tasks, `${id}.running`);
   const archive = path.join(root, 'archive');
   const archiveOf = (id) => path.join(archive, `${id}.json`);
+  const temps = path.join(root, 'temps');
+  const tempsOf = (id) => path.join(temps, `${id}.json`);
   const stamped = (doc) => Object.assign({}, doc, { format: FORMAT, writer: writerStamp(opts.info, now()) });
   /* Whether every folder of `dirs` is there as a folder, not a link: reading through a linked folder would read
      elsewhere, which O_NOFOLLOW, for the last part of a path only, does not prevent. */
@@ -119,17 +130,17 @@ function createStore(opts = {}) {
     } catch (e) { return String((e && e.message) || e).slice(0, 300); }
   }
 
-  /* The windows' switch: { enabled, runInBackground, autostart, newConversations, tooNew }, all false when there is
-     none, autostart null while the user has not answered. */
+  /* The windows' switch: { enabled, runInBackground, autostart, newConversations, deleteAfterMinutes, tooNew }, all
+     false when there is none, autostart null while the user has not answered, deleteAfterMinutes 10 when not given. */
   function enabled() {
-    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, tooNew: false };
+    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, deleteAfterMinutes: TEMP_MINUTES, tooNew: false };
     const st = (() => { try { return fs.lstatSync(root); } catch (_) { return null; } })();
     if (!st || st.isSymbolicLink() || !st.isDirectory()) return off;
     const doc = readJson(path.join(root, 'enabled.json'));
     if (!doc) return off;
     if (require('./format').tooNew(doc)) return Object.assign({}, off, { tooNew: true });
     return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, autostart: typeof doc.autostart === 'boolean' ? doc.autostart : null,
-      newConversations: doc.newConversations === true, tooNew: false };
+      newConversations: doc.newConversations === true, deleteAfterMinutes: minutesOf(doc.deleteAfterMinutes), tooNew: false };
   }
 
   function ids() {
@@ -258,8 +269,34 @@ function createStore(opts = {}) {
     putArchive(id, had.concat(Array.isArray(keys) ? keys : []));
   };
 
+  /* The temporary conversations of the tasks: [{ id, items }] of each list that a host of this format wrote, `items`
+     plain objects as schedule-temps.js wrote them. */
+  function tempsAll() {
+    if (!realDirs(root, temps)) return [];
+    let names = [];
+    try { names = fs.readdirSync(temps); } catch (_) { return []; }
+    const out = [];
+    for (const n of names.sort()) {
+      const id = n.endsWith('.json') ? n.slice(0, -5) : '';
+      if (!ID_RE.test(id)) continue;
+      const doc = readJson(tempsOf(id));
+      if (!doc || require('./format').tooNew(doc) || !Array.isArray(doc.items)) continue;
+      out.push({ id, items: doc.items.filter((x) => x && typeof x === 'object' && typeof x.key === 'string' && x.key) });
+    }
+    return out;
+  }
+  /* Sets task `id`'s list to `items`; an empty list removes the file. */
+  function putTemps(id, items) {
+    if (!ID_RE.test(String(id || ''))) throw new Error('not a task id');
+    const list = (Array.isArray(items) ? items : []).filter((x) => x && typeof x === 'object' && typeof x.key === 'string' && x.key);
+    if (!list.length) { try { fs.unlinkSync(tempsOf(id)); } catch (_) { /* none */ } return; }
+    safeDir(root);
+    safeDir(temps);
+    writeJson(tempsOf(id), stamped({ task: id, items: list }));
+  }
+
   return { root, tasks, ready, enabled, ids, task, state, putTask, putState, runs, runsOfSlot, putRun, prune, remove, claim, claimOf, heartbeat, release, takeOver,
-    archiveDue, putArchive, addArchive, paths: { fileOf, stateOf, runsOf, runningOf, archiveOf } };
+    archiveDue, putArchive, addArchive, tempsAll, putTemps, paths: { fileOf, stateOf, runsOf, runningOf, archiveOf, tempsOf } };
 }
 
-module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, ID_RE };
+module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, ID_RE, TEMP_MINUTES };
