@@ -169,7 +169,9 @@ function treeOf(root) {
   const walk = (rel) => {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) { if (e.name !== '__pycache__') walk(r); } else if (e.isFile()) out[r] = fs.readFileSync(path.join(root, r), 'utf8');
+      /* Python's compiled files: __pycache__ beside a module, and pycache, where a script that sets sys.pycache_prefix
+         to a folder of its data keeps them (hook_runner.py, from Python 3.8). */
+      if (e.isDirectory()) { if (e.name !== '__pycache__' && e.name !== 'pycache') walk(r); } else if (e.isFile()) out[r] = fs.readFileSync(path.join(root, r), 'utf8');
     }
   };
   walk('');

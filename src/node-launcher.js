@@ -218,9 +218,10 @@ function writeIfChanged(file, text, mode) {
  */
 function write({ home = os.homedir(), platform = process.platform, env = process.env, execPath = process.execPath,
   electron = !!process.versions.electron, machine = machineName({ platform, env }) } = {}) {
-  const dir = binDir(home, platform);
+  /* Files on this machine, so its own path module, whichever platform's launcher is written. */
+  const dir = path.join(home, DIR);
   fs.mkdirSync(path.join(dir, NODES), { recursive: true });
-  const launcher = launcherPath({ home, platform });
+  const launcher = path.join(dir, platform === 'win32' ? CMD_NAME : SH_NAME);
   if (platform === 'win32') writeIfChanged(launcher, CMD);
   else writeIfChanged(launcher, SH, 0o755);
   writeIfChanged(path.join(dir, NODES, machine), recordOf(execPath, electron));
