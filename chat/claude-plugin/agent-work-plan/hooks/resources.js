@@ -66,7 +66,8 @@ const nodePath = require('path');
 const tty = require('tty');
 
 const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli, is_dict: isDict, truthy,
-  strip, str_split: split, cp_length: cpLength, cp_head: cpHead, hex } = require('./pycompat');
+  strip, str_split: split, cp_length: cpLength, cp_head: cpHead, hex, repr_str: reprStr,
+  float_repr: floatStr } = require('./pycompat');
 const A = require('./plan_agent');
 const planCommon = require('./plan_common');
 
@@ -168,33 +169,8 @@ function splitlines(s) {
   return out;
 }
 
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-/* repr() of a str. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* repr() of a value json.load can give. */
+/* repr() of a value json.load can give. Unlike pycompat's py_repr, a whole number from 1e21 up is written as String()
+   writes it (1e+21). */
 function pyRepr(v) {
   if (typeof v === 'string') return reprStr(v);
   if (v === null || v === undefined) return 'None';
@@ -208,7 +184,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* str() of a value json.load can give. */
+/* str() of a value json.load can give: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* `a == b` for two values json.load can give. */

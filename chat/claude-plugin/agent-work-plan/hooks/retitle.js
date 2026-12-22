@@ -33,7 +33,7 @@
  */
 const fs = require('fs');
 
-const { PyFloat, is_os_error, oserror, run_cli, is_space: isSpace, strip, hex } = require('./pycompat');
+const { PyFloat, is_os_error, oserror, run_cli, is_space: isSpace, strip, repr_str: reprStr } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -102,25 +102,6 @@ function splitlines(s) {
   const out = s.split(LINE_BREAK);
   if (out[out.length - 1] === '') out.pop();
   return out;
-}
-
-/* repr() of a str: in single quotes, or double ones when it holds a single quote and no double one; what
-   str.isprintable() refuses written as an escape. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
 }
 
 /* `template` % (args...): each %s in turn replaced by the next of `args`. */

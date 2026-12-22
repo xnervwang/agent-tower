@@ -41,7 +41,8 @@
 const crypto = require('crypto');
 const fs = require('fs');
 
-const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict, strip, hex } = require('./pycompat');
+const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict, strip,
+  repr_str } = require('./pycompat');
 const { check_title, listed, model_choice, model_name, note_renamed, read_model, read_title, recent_titling,
   refused_write, title_fault, title_rule, write_atomic, TITLING_SUFFIX } = require('./plan_common');
 const steward_table = require('./steward_table');
@@ -130,29 +131,6 @@ function iter_of(v) {
   if (typeof v === 'string') return [...v];
   if (is_dict(v)) return Object.keys(v);
   throw new TypeError(`'${type_name(v)}' object is not iterable`);
-}
-
-// The characters str.isprintable() refuses, other than the ones repr() escapes by name.
-const NOT_PRINTABLE = /^[\p{C}\p{Z}]$/u;
-
-/* repr() of string `s`: in single quotes, or double ones when it holds a single quote and no double one; a backslash,
-   the quote and characters that are not printable escaped. */
-function repr_str(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !NOT_PRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
 }
 
 /* repr() of a value json.load can give. */

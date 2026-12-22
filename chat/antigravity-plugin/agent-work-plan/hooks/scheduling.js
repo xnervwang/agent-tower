@@ -39,7 +39,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict, hex } = require('./pycompat');
+const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict, hex,
+  repr_str: strRepr } = require('./pycompat');
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -97,7 +98,8 @@ function typeName(v) {
   return Array.isArray(v) ? 'list' : 'dict';
 }
 
-/* Python's repr of float `n`: the shortest form that reads back as `n`, ".0" on a whole one, Python's exponent form. */
+/* Python's repr of float `n`: the shortest form that reads back as `n`, ".0" on a whole one, Python's exponent form.
+   Unlike pycompat's float_repr, a zero is written as 0e+00. */
 function floatRepr(n) {
   if (Number.isNaN(n)) return 'nan';
   if (n === Infinity) return 'inf';
@@ -114,27 +116,8 @@ function floatRepr(n) {
 /* str() of a number read from JSON: an int when it is whole, else a float (pycompat's json_dumps draws the same line). */
 const numberStr = (n) => (Number.isInteger(n) && Math.abs(n) < 1e16 ? String(n) : floatRepr(n));
 
-/* The characters str.isprintable() is false for past ASCII: categories C* and Z* but the space. */
-const UNPRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-/* repr() of str `s`: single quotes unless it holds one and no double quote; the escapes Python writes. */
-function strRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
-/* repr() of a value read from JSON. */
+/* repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e16 up is written in exponent
+   form, and a PyFloat, a bigint or any object but a list as a dict of its own keys. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -144,7 +127,7 @@ function pyRepr(v) {
   if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`;
   return `{${Object.keys(v).map((k) => `${strRepr(k)}: ${pyRepr(v[k])}`).join(', ')}}`;
 }
-/* str() of a value read from JSON, as "%s" writes it. */
+/* str() of a value read from JSON, as "%s" writes it: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* "%d" of a number: its integer part. */

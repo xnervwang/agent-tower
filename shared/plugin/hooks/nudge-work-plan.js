@@ -57,7 +57,7 @@
 const fs = require('fs');
 
 const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict, py_error: pyError, strip,
-  cp_head: cpHead, hex } = require('./pycompat');
+  cp_head: cpHead, repr_str: reprStr, py_repr: pyRepr, py_str: pyStr } = require('./pycompat');
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -202,53 +202,6 @@ function cpCompare(a, b) {
   }
   return x.length - y.length;
 }
-
-/* Characters str.isprintable() refuses: the Other and Separator categories, the ASCII space excepted. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-
-/* repr() of a str, with Python's choice of quote and its escapes. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* repr() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* repr() of a value json.load can give. */
-function pyRepr(v) {
-  if (typeof v === 'string') return reprStr(v);
-  if (v === null || v === undefined) return 'None';
-  if (v === true) return 'True';
-  if (v === false) return 'False';
-  if (v instanceof PyFloat) return floatStr(v.value);
-  if (typeof v === 'number') {
-    if (!Number.isInteger(v)) return floatStr(v);
-    return Math.abs(v) < 1e21 ? String(v) : BigInt(v).toString();
-  }
-  if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`;
-  if (isDict(v)) return `{${Object.keys(v).map((k) => `${reprStr(k)}: ${pyRepr(v[k])}`).join(', ')}}`;
-  return String(v);
-}
-
-/* str() of a value json.load can give. */
-const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* "%d" % n. */
 function pyD(n) {

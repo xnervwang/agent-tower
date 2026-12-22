@@ -42,7 +42,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { SystemExit, json_dumps, json_loads, py_float, os_path, run_cli, py_error: pyError, is_object: isDict, strip,
-  hex } = require('./pycompat');
+  repr_str: reprStr } = require('./pycompat');
 
 // Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
 // Claude Code reads both on every event; Codex and Antigravity read only decision and reason on Stop.
@@ -56,30 +56,9 @@ const GRACE = 0.5;
 const has = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 const get = (o, k) => (has(o, k) ? o[k] : undefined);
 
-// The characters repr() writes escaped: those str.isprintable() refuses, every one of these categories but the space.
-const UNPRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-
-/* repr() of a string, with Python's choice of quote and its escapes. */
-function reprStr(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + q;
-}
-
 /* repr() of a value read from JSON. A number that is a safe integer is taken for an int and any other for a float:
-   once read, JSON's 2 and 2.0 are one number. */
+   once read, JSON's 2 and 2.0 are one number. Unlike pycompat's py_repr, NaN and the infinities are written as JSON
+   writes them, and a PyFloat or any object but a list as a dict of its own keys. */
 function repr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -91,7 +70,7 @@ function repr(v) {
   return String(v);
 }
 
-/* str() of a value: a string as it is, anything else as repr() writes it. */
+/* str() of a value: a string as it is, anything else as repr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : repr(v));
 
 /* The class name of what a script threw, as a caller of it would name it. */

@@ -33,7 +33,7 @@ const os = require('os');
 const nodePath = require('path');
 const { PyFloat, py_float, json_dumps, match, search, shlex_quote, os_path, is_os_error, given_paths, oserror,
   isoformat, sleep, is_dict: isDict, truthy, type_name: typeName, py_error: pyError, strip, str_split: split,
-  cp_length: cpLength, cp_head: cpHead, hex } = require('./pycompat');
+  cp_length: cpLength, cp_head: cpHead, hex, repr_str: reprStr, float_repr: floatStr } = require('./pycompat');
 const claude_data = require('./claude_data');
 const A = require('./plan_agent');
 const source_ids = require('./source_ids');
@@ -77,33 +77,7 @@ function cpCompare(a, b) {
   return x.length - y.length;
 }
 
-/* repr() of a str. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* repr() of a value json.load can give. */
+/* repr() of a value json.load can give. Unlike pycompat's py_repr, an exception is written as its message. */
 function pyRepr(v) {
   if (typeof v === 'string') return reprStr(v);
   if (v === null || v === undefined) return 'None';
@@ -120,7 +94,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* str() of a value json.load can give. */
+/* str() of a value json.load can give; unlike pycompat's py_str, an exception is written as its message. */
 const pyStr = (v) => (typeof v === 'string' ? v : v instanceof Error ? v.message : pyRepr(v));
 
 /* int() of a number. */

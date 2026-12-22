@@ -34,8 +34,9 @@
  *   - What Python makes of a value is written once below and taken from here: isinstance(v, dict) (is_dict, or the
  *     looser is_object some modules use), bool(v) (truthy), the type name Python's messages give (type_name) and an
  *     exception of one of Python's classes (py_error); and a str's white space and digits as Python reads them (SPACE,
- *     is_space, strip, str_split, isdigit), its length and head in code points (cp_length, cp_head) and hex. A module
- *     that keeps one of its own says beside it how it differs.
+ *     is_space, strip, str_split, isdigit), its length and head in code points (cp_length, cp_head) and hex; and repr()
+ *     and str() of a str (repr_str), of a float (float_repr) and of any value json.load gives (py_repr, py_str). A
+ *     module that keeps one of its own says beside it how it differs.
  */
 const fs = require('fs');
 const os = require('os');
@@ -132,6 +133,14 @@ function floatRepr(n) {
   }
   const s = String(n);
   return /[.e]/.test(s) ? s : `${s}.0`;
+}
+
+/* repr(n) and str(n) of float `n`: floatRepr's form, with nan, inf and -inf where JSON writes NaN and Infinity. */
+function float_repr(n) {
+  if (Number.isNaN(n)) return 'nan';
+  if (n === Infinity) return 'inf';
+  if (n === -Infinity) return '-inf';
+  return floatRepr(n);
 }
 
 /* What Python wrote for number `n`: an int when it is whole and short of 1e16, else its float repr. */
@@ -273,6 +282,27 @@ function repr_str(s) {
   }
   return out + quote;
 }
+
+/* repr(v) of a value json.load can give: None, True and False, a str as repr_str writes it, an int in full, a float
+   (a PyFloat, or a number with a fraction) as float_repr writes it, and a list and a dict as Python writes them.
+   Anything else is written as String() writes it. */
+function py_repr(v) {
+  if (typeof v === 'string') return repr_str(v);
+  if (v === null || v === undefined) return 'None';
+  if (v === true) return 'True';
+  if (v === false) return 'False';
+  if (v instanceof PyFloat) return float_repr(v.value);
+  if (typeof v === 'number') {
+    if (!Number.isInteger(v)) return float_repr(v);
+    return Math.abs(v) < 1e21 ? String(v) : BigInt(v).toString();
+  }
+  if (Array.isArray(v)) return `[${v.map(py_repr).join(', ')}]`;
+  if (is_dict(v)) return `{${Object.keys(v).map((k) => `${repr_str(k)}: ${py_repr(v[k])}`).join(', ')}}`;
+  return String(v);
+}
+
+/* str(v) of such a value: a str as it is, anything else as py_repr() writes it. */
+const py_str = (v) => (typeof v === 'string' ? v : py_repr(v));
 
 /* ── os.path: posixpath, or ntpath on Windows ──
    Each function takes and gives strings as Python's does, putting paths together as given, without the clean-up of
@@ -590,5 +620,6 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
 module.exports = {
   SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, json_dumps, json_loads, match,
   fullmatch, search, shlex_quote, SPACE, is_space, strip, str_split, cp_length, cp_head, isdigit, hex, repr_str,
-  os_path, OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
+  float_repr, py_repr, py_str, os_path, OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN,
+  OS_CLASSES, isoformat, sleep, run_cli,
 };

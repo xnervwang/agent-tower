@@ -91,7 +91,8 @@ function typeName(v) {
   return 'dict';
 }
 
-/* Python's "%s" % v for a string, a bool or a number. */
+/* Python's "%s" % v for a string, a bool or a number. Unlike pycompat's py_str, only a bool is written as Python
+   writes it; any other value as String() writes it (null, 1e+21, NaN). */
 function pyStr(v) {
   if (typeof v === 'boolean') return v ? 'True' : 'False';
   return String(v);

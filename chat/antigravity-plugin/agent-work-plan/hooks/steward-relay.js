@@ -225,7 +225,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const tty = require('tty');
 
-const { match, os_path, oserror, sleep, run_cli, is_object: is_dict, strip, hex } = require('./pycompat');
+const { match, os_path, oserror, sleep, run_cli, is_object: is_dict, strip,
+  repr_str: str_repr } = require('./pycompat');
 const { SESSION_NAME, listed } = require('./plan_path');
 const { epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output } = require('./plan_common');
 const A = require('./plan_agent');
@@ -401,21 +402,6 @@ function join(sep, v) {
   return items.join(sep);
 }
 
-const PRINTABLE_NOT = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-function str_repr(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c === 0x20 || !PRINTABLE_NOT.test(ch)) out += ch;
-    else out += c < 0x100 ? `\\x${hex(c, 2)}` : c < 0x10000 ? `\\u${hex(c, 4)}` : `\\U${hex(c, 8)}`;
-  }
-  return out + q;
-}
 function number_str(n) {
   if (Number.isInteger(n)) return String(n);
   const a = Math.abs(n);
@@ -425,6 +411,8 @@ function number_str(n) {
   }
   return String(n);
 }
+/* repr(v), and str(v) below. Unlike pycompat's py_repr and py_str, a whole number from 1e21 up is written as String()
+   writes it, NaN as NaN, an infinity throws, and a PyFloat or any object but a list is a dict of its own keys. */
 const repr = (v) => (typeof v === 'string' ? str_repr(v) : str(v));
 function str(v) {
   if (v === null || v === undefined) return 'None';

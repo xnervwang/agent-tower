@@ -22,7 +22,8 @@ const os = require('os');
 const nodePath = require('path');
 
 const claude_data = require('./claude_data');
-const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError, hex } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError, hex, repr_str: strRepr,
+  float_repr: floatStr } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
@@ -87,45 +88,8 @@ function items(v) {
   throw new TypeError(`'${typeName(v)}' object is not iterable`);
 }
 
-/* repr() of float `n`: the shortest form that reads back as `n`, in exponent form below 1e-4 and from 1e16. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* Characters str.isprintable() refuses: Unicode's Other and Separator categories, the ASCII space excepted. */
-const UNPRINTABLE = /[\p{C}\p{Z}]/u;
-
-/* repr() of str `s`: in single quotes unless it holds one and no double quote, with the escapes Python writes. */
-function strRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
-
-/* repr(v). A whole number past 2**53 has already lost digits on its way into JavaScript. */
+/* repr(v). A whole number past 2**53 has already lost digits on its way into JavaScript. Unlike pycompat's py_repr,
+   any object but a list (a Set, an Error) is written as a dict of its own keys. */
 function repr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -138,7 +102,7 @@ function repr(v) {
   return String(v);
 }
 
-/* str(v). */
+/* str(v): a str as it is, anything else as repr() above writes it. */
 const str = (v) => (typeof v === 'string' ? v : repr(v));
 /* str(v or ""). */
 const strOr = (v) => (truthy(v) ? str(v) : '');

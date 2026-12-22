@@ -52,8 +52,8 @@
 const fs = require('fs');
 const nodePath = require('path');
 const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, given_paths, oserror, run_cli,
-  is_dict: isDict, truthy, py_error: pyError, is_space: isSpace, cp_length: cpLength, cp_head: cpHead, isdigit,
-  hex } = require('./pycompat');
+  is_dict: isDict, truthy, py_error: pyError, is_space: isSpace, cp_length: cpLength, cp_head: cpHead, isdigit, hex,
+  repr_str: reprStr, py_repr: pyRepr, py_str: pyStr } = require('./pycompat');
 const plan_path = require('./plan_path');
 
 const {
@@ -140,51 +140,6 @@ function collapse(s) {
 
 /* s[n:], in code points. */
 const cpTail = (s, n) => [...s].slice(Math.max(0, n)).join('');
-
-/* repr() of a str. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-function reprStr(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === q || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + q;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* repr() of a value json.loads can give. */
-function pyRepr(v) {
-  if (typeof v === 'string') return reprStr(v);
-  if (none(v)) return 'None';
-  if (v === true) return 'True';
-  if (v === false) return 'False';
-  if (isFloat(v)) return floatStr(v.value);
-  if (typeof v === 'number') {
-    if (!Number.isInteger(v)) return floatStr(v);
-    return Math.abs(v) < 1e21 ? String(v) : BigInt(v).toString();
-  }
-  if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`;
-  if (isDict(v)) return `{${Object.keys(v).map((k) => `${reprStr(k)}: ${pyRepr(v[k])}`).join(', ')}}`;
-  return String(v);
-}
-
-/* str() of a value json.loads can give. */
-const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 const DECIMAL = /\p{Nd}/u;
 

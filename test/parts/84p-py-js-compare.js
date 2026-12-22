@@ -46,6 +46,11 @@ module.exports = async ({ eq, root, note }) => {
     'cp_length and cp_head count code points, as len(s) and s[:n]');
   eq(['12', '\u00b2', '\u0661\u0662', '\u00bd', '', '1a', '\u2460'].map(P.isdigit), [true, true, true, false, false, false, true], 'isdigit as str.isdigit()');
   eq(P.hex(255, 4), '00ff', "hex as format(n, '04x')");
+  eq([1, 1e-7, 1e16, NaN, Infinity, -0, 0.1, 123.456].map(P.float_repr), ['1.0', '1e-07', '1e+16', 'nan', 'inf', '-0.0', '0.1', '123.456'],
+    'float_repr as repr() of a float');
+  eq(P.py_repr({ a: [1, P.py_float(2), null, true, "it's", 2 ** 70] }), "{'a': [1, 2.0, None, True, \"it's\", 1180591620717411303424]}",
+    'py_repr as repr() of what json.load gives');
+  eq(['x', null, P.py_float(2), [1]].map(P.py_str), ['x', 'None', '2.0', '[1]'], 'py_str as str()');
 
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });

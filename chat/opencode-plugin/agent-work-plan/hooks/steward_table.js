@@ -47,7 +47,8 @@
  * "constructor".
  */
 const fs = require('fs');
-const { match, os_path, sleep, is_object: isDict } = require('./pycompat');
+const { match, os_path, sleep, is_object: isDict, repr_str: reprString,
+  float_repr: floatRepr } = require('./pycompat');
 const claude_data = require('./claude_data');
 const { LOCK_SUFFIX, listed } = require('./plan_path');
 const { alive, here } = require('./proc_alive');
@@ -219,40 +220,9 @@ function minus(a, b) {
   throw new TypeError(`unsupported operand type(s) for -: 'float' and '${typeName(b)}'`);
 }
 
-/* Characters repr() writes as an escape (str.isprintable() is false for them), the space aside. */
-const UNPRINTED = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-/* repr() of str `s`. */
-function reprString(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (ch !== ' ' && UNPRINTED.test(ch)) {
-      const [mark, width] = c < 0x100 ? ['x', 2] : c < 0x10000 ? ['u', 4] : ['U', 8];
-      out += `\\${mark}${c.toString(16).padStart(width, '0')}`;
-    } else out += ch;
-  }
-  return out + quote;
-}
-/* repr() of float `n`. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = Object.is(n, -0) ? '-0' : String(n);
-  return /[.e]/.test(s) ? s : `${s}.0`;
-}
-/* repr() of a value read from JSON; `float` when it is a number Python read as a float. */
+/* repr() of a value read from JSON; `float` when it is a number Python read as a float. Unlike pycompat's py_repr, a
+   float is told by `float` rather than by being a PyFloat, and a whole number is written with all its digits at any
+   size. */
 function pyRepr(v, float = false) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -262,7 +232,7 @@ function pyRepr(v, float = false) {
   if (Array.isArray(v)) return `[${v.map((x, i) => pyRepr(x, floatAt(v, String(i)))).join(', ')}]`;
   return `{${Object.keys(v).map((k) => `${reprString(k)}: ${pyRepr(v[k], floatAt(v, k))}`).join(', ')}}`;
 }
-/* str(v) of a value read from JSON. */
+/* str(v) of a value read from JSON: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v, float = false) => (typeof v === 'string' ? v : pyRepr(v, float));
 
 /* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */

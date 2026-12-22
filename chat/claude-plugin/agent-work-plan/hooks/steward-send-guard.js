@@ -38,7 +38,7 @@ const P = require('./pycompat');
 const { data_dir, read_payload, py_compile } = require('./plan_common');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const steward_table = require('./steward_table');
-const { isdigit, hex } = require('./pycompat');
+const { isdigit, repr_str } = require('./pycompat');
 
 const CLAUDE = steward_table.CLAUDE;
 
@@ -93,26 +93,6 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-// Characters str.isprintable() leaves out, the space aside (Py_UNICODE_ISPRINTABLE).
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-/* repr() of a str. */
-function repr_str(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
 /* repr() of a float. */
 function float_repr(n) {
   if (Number.isNaN(n)) return 'nan';

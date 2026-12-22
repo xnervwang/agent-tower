@@ -78,7 +78,7 @@ const claude_data = require('./claude_data');
 
 /* os.path.join() and os.path.isabs(). */
 const { join, isabs } = require('./pycompat').os_path;
-const { isdigit, hex } = require('./pycompat');
+const { isdigit, hex, repr_str } = require('./pycompat');
 
 /**
  * True for the hook form (no --key) when it is given an absolute data directory with no supervisors' table: then no
@@ -277,26 +277,6 @@ function py_set(values) {
   return new Set(values);
 }
 
-// Characters str.isprintable() leaves out, the space aside (Py_UNICODE_ISPRINTABLE).
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-/* repr() of a str. */
-function repr_str(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
 /* repr() of a float. */
 function float_repr(n) {
   if (Number.isNaN(n)) return 'nan';

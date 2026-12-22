@@ -37,7 +37,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const { PyFloat, py_float, json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict: isDict, truthy,
-  type_name: typeName, py_error: pyError, cp_length: cpLength, cp_head: cpHead, hex, SPACE } = require('./pycompat');
+  type_name: typeName, py_error: pyError, cp_length: cpLength, cp_head: cpHead, hex, SPACE, repr_str: reprStr,
+  float_repr: floatStr } = require('./pycompat');
 const A = require('./plan_agent');
 const { LOCK_SUFFIX, SESSION_NAME, refused_write, write_atomic, match_end } = require('./plan_common');
 
@@ -121,36 +122,10 @@ function strip(s, chars = SPACE) {
   return s.slice(i, j);
 }
 
-/* repr() of a str. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
 /* str() of an int. */
 const intStr = (n) => (Math.abs(n) < 1e21 ? String(n) : BigInt(n).toString());
 
-/* repr() of a value json.load can give. */
+/* repr() of a value json.load can give. Unlike pycompat's py_repr, a function is written as <function name>. */
 function pyRepr(v) {
   if (typeof v === 'string') return reprStr(v);
   if (v === null || v === undefined) return 'None';
@@ -164,7 +139,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* str() of a value json.load can give. */
+/* str() of a value json.load can give: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* ascii() of a value: its repr() with every character past U+007F escaped. */

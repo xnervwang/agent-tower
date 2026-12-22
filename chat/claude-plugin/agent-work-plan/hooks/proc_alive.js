@@ -22,7 +22,7 @@
  */
 const fs = require('fs');
 const os = require('os');
-const { PyFloat, py_float, json_dumps, match, strip } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, match, strip, repr_str: reprString } = require('./pycompat');
 
 /* Set, it is this process's pid domain: the checks play two machines sharing one home folder on one machine with it. */
 const PID_DOMAIN_ENV = 'AGENT_WORK_PLAN_PID_DOMAIN';
@@ -32,27 +32,6 @@ const MACHINE_ID = /^[0-9a-fA-F]{32}$/;
    any decimal digit, and its `$` also matches before a final '\n'. */
 const LINUX_DOMAIN = /^(linux|linux-host):([^\n]*):pid:\[(\p{Nd}+)\]\n?$/u;
 let own = null;
-
-/* Python's repr() of string `s`: in single quotes unless it holds one and no double quote, with \\, the quote, \t, \n,
-   \r and every character Python does not print escaped. */
-const UNPRINTED = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-function reprString(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${c.toString(16).padStart(2, '0')}`;
-    else if (c < 0x7f || !UNPRINTED.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${c.toString(16).padStart(2, '0')}`;
-    else if (c <= 0xffff) out += `\\u${c.toString(16).padStart(4, '0')}`;
-    else out += `\\U${c.toString(16).padStart(8, '0')}`;
-  }
-  return out + q;
-}
 
 /* Python's str() of number `n`, read from JSON: an int when it is whole, else a float. */
 function numberString(n) {
@@ -64,7 +43,8 @@ function numberString(n) {
   return json_dumps(py_float(v));
 }
 
-/* Python's repr() of a value read from JSON. */
+/* Python's repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e16 up is written in
+   exponent form (1e+16), and any object but a list (a Set, an Error) as a dict of its own keys. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -76,7 +56,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* Python's str() of a value read from JSON: a string as it is, anything else as its repr(). */
+/* Python's str() of a value read from JSON: a string as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* This system's name, as Node gives it. */

@@ -51,7 +51,8 @@ const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key
 /* d.get(key, fallback). */
 const dget = (d, key, fallback = null) => (has(d, key) && d[key] !== undefined ? d[key] : fallback);
 
-/* str(v) of the values that can reach a session id or a note here: a str, None, a bool, an int or a float. */
+/* str(v) of the values that can reach a session id or a note here: a str, None, a bool, an int or a float. Unlike
+   pycompat's py_str, a list or a dict is written as String() writes it. */
 function pyStr(v) {
   if (typeof v === 'string') return v;
   if (v === null || v === undefined) return 'None';

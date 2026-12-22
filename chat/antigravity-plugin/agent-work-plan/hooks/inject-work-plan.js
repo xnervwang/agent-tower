@@ -61,7 +61,7 @@ const fs = require('fs');
 const nodePath = require('path');
 const zlib = require('zlib');
 const { PyFloat, py_float, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, strip, str_split: split,
-  cp_length: cpLength, cp_head: cpHead } = require('./pycompat');
+  cp_length: cpLength, cp_head: cpHead, repr_str: reprStr, float_repr: floatRepr } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -160,45 +160,8 @@ function hashKey(v) {
 /* `v in seq` for a tuple of strings: only a str equals a str. */
 const among = (v, seq) => typeof v === 'string' && seq.includes(v);
 
-const NOT_PRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-
-/* repr(s) of a str. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const cp = ch.codePointAt(0);
-    const hex = (w) => cp.toString(16).padStart(w, '0');
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (cp < 0x20 || cp === 0x7f) out += `\\x${hex(2)}`;
-    else if (cp < 0x7f || !NOT_PRINTABLE.test(ch)) out += ch;
-    else if (cp <= 0xff) out += `\\x${hex(2)}`;
-    else if (cp <= 0xffff) out += `\\u${hex(4)}`;
-    else out += `\\U${hex(8)}`;
-  }
-  return out + quote;
-}
-
-/* repr() of float `n`: the shortest form that reads back as `n`, in exponent form below 1e-4 and from 1e16. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* repr(v) and str(v) of a value loads() gave, or one a caller gave. */
+/* repr(v) and str(v) of a value loads() gave, or one a caller gave. Unlike pycompat's py_repr and py_str, any object
+   but a list (a Set, an Error) is written as a dict of its own keys. */
 function pyRepr(v) {
   return typeof v === 'string' ? reprStr(v) : pyStr(v);
 }

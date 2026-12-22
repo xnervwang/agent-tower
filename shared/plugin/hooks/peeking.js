@@ -40,7 +40,8 @@ const { is_message } = require('./messaging');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const agent_states = require('./agent_states');
 const steward_table = require('./steward_table');
-const { is_object: isDict, strip, cp_head: cpHead } = require('./pycompat');
+const { is_object: isDict, strip, cp_head: cpHead, repr_str: reprString,
+  float_repr: floatRepr } = require('./pycompat');
 
 const TAIL_BYTES = 4 * 1024 * 1024;
 const MAX_REPLY_CHARS = 6000;
@@ -225,45 +226,13 @@ function unpack(v, n) {
   return items;
 }
 
-/* repr() of str `s`. */
-const UNPRINTED = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-function reprString(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (ch !== ' ' && UNPRINTED.test(ch)) {
-      const [mark, width] = c < 0x100 ? ['x', 2] : c < 0x10000 ? ['u', 4] : ['U', 8];
-      out += `\\${mark}${c.toString(16).padStart(width, '0')}`;
-    } else out += ch;
-  }
-  return out + quote;
-}
-/* repr() of float `n`. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  if (Object.is(n, -0)) return '-0.0';
-  const s = String(n);
-  return /[.e]/.test(s) ? s : `${s}.0`;
-}
 /* str() of number `n`, a float when `isFloat` or not whole. */
 function numberStr(n, isFloat) {
   if (isFloat || !Number.isFinite(n) || !Number.isInteger(n)) return floatRepr(n);
   return Math.abs(n) < 1e21 ? String(n === 0 ? 0 : n) : BigInt(n).toString();
 }
-/* str() of a JSON value `v`; `isFloat` when it is a number Python read as a float. */
+/* str() of a JSON value `v`; `isFloat` when it is a number Python read as a float, where pycompat's py_str takes a
+   PyFloat. */
 function pyStr(v, isFloat = false) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -272,7 +241,8 @@ function pyStr(v, isFloat = false) {
   if (typeof v === 'string') return v;
   return pyRepr(v, isFloat);
 }
-/* repr() of a JSON value `v`, its items' floats told apart by FLOATS. */
+/* repr() of a JSON value `v`, its items' floats told apart by FLOATS. Unlike pycompat's py_repr, a float is told by
+   `isFloat` rather than by being a PyFloat. */
 function pyRepr(v, isFloat = false) {
   if (typeof v === 'string') return reprString(v);
   if (Array.isArray(v)) return `[${v.map((x, i) => pyRepr(x, floatAt(v, i))).join(', ')}]`;
