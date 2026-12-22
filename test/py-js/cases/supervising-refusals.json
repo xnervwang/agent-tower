@@ -1,0 +1,485 @@
+{
+ "module": "supervising",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:case-machine:pid:[1]"
+ },
+ "mask": [
+  "(?<=\"id\": ?\")[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+ ],
+ "calls": [
+  {
+   "function": "request_relay",
+   "args": [
+    "not a key",
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    null,
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "",
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    5,
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {
+    "action": "close"
+   }
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {
+    "action": null
+   }
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "Go on."
+   ],
+   "kwargs": {
+    "action": [
+     "send"
+    ]
+   }
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "Go on.",
+    "it's"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "Port the parser",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    null,
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "  ",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "gemini:abc",
+    "Go on."
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "  \n"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    " 　"
+   ],
+   "kwargs": {
+    "action": "rename"
+   }
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    null
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    7
+   ],
+   "kwargs": {
+    "via": "command",
+    "asked": 1
+   }
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    ""
+   ],
+   "kwargs": {
+    "said_at": 5,
+    "via": "bogus"
+   }
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "  AAAAAAAA-0000-0000-0000-000000000001",
+    "cccccccc-0000-0000-0000-000000000004",
+    ""
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_relay",
+   "args": [
+    "AAAAAAAA-0000-0000-0000-000000000001",
+    "CCCCCCCC-0000-0000-0000-000000000004",
+    ""
+   ],
+   "kwargs": {
+    "via": "command"
+   }
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "nope",
+    "take"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    "close"
+   ],
+   "kwargs": {
+    "key": "x"
+   }
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    null
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    "drop"
+   ],
+   "kwargs": {
+    "key": "  "
+   }
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    "take"
+   ],
+   "kwargs": {
+    "key": null
+   }
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    "take",
+    5
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    "all"
+   ],
+   "kwargs": {
+    "value": "maybe"
+   }
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "aaaaaaaa-0000-0000-0000-000000000001",
+    "new"
+   ],
+   "kwargs": {
+    "value": "yes",
+    "via": "command"
+   }
+  },
+  {
+   "function": "request_manage",
+   "args": [
+    "codex:019a-Thread1",
+    "new",
+    "",
+    null
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_take_lead",
+   "args": [
+    {},
+    "cccccccc-0000-0000-0000-000000000004"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_take_lead",
+   "args": [
+    "codex:019a-Thread1",
+    "Fix the build"
+   ],
+   "kwargs": {
+    "ask": true
+   }
+  },
+  {
+   "function": "request_take_lead",
+   "args": [
+    "codex:019a-Thread1",
+    "gemini:x"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_take_lead",
+   "args": [
+    "codex:019a-Thread1",
+    5
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_hand_over",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    ""
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_hand_over",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    null
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_hand_over",
+   "args": [
+    "x",
+    "codex:Managed2",
+    "note"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_hand_over",
+   "args": [
+    "codex:019a-Thread1",
+    "bad key!",
+    "note"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_hand_over",
+   "args": [
+    "codex:019a-Thread1",
+    "gemini:x",
+    "note"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2"
+   ],
+   "kwargs": {
+    "model": 5
+   }
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2"
+   ],
+   "kwargs": {
+    "effort": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   }
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "gpt\n"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    "",
+    ""
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "aaaaaaaa-0000-0000-0000-000000000001",
+    "cccccccc-0000-0000-0000-000000000004",
+    "gpt-5"
+   ],
+   "kwargs": {
+    "via": "command"
+   }
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "aaaaaaaa-0000-0000-0000-000000000001",
+    "cccccccc-0000-0000-0000-000000000004",
+    "gpt-5",
+    "high",
+    "command"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "x",
+    "cccccccc-0000-0000-0000-000000000004",
+    "gpt-5"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "nope",
+    "gpt-5"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "gemini:abc",
+    "gpt-5"
+   ],
+   "kwargs": {}
+  },
+  {
+   "function": "request_model",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:Managed2",
+    null,
+    "high"
+   ],
+   "kwargs": {}
+  }
+ ]
+}
