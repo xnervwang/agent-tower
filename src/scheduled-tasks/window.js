@@ -29,7 +29,8 @@
  *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
- * seen once the view has shown them.
+ * seen once the view has shown them. A task's Show All Runs opens the tab of its whole history (history.js), in a
+ * window that is not trusted too, which hears the same schedules.changed and closes when the link does.
  *
  * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
@@ -70,6 +71,7 @@ const enabledFile = require('./enabled');
 const { createClient } = require('./client');
 const { machineId } = require('./from-core');
 const pagePart = require('./page');
+const historyPart = require('./history');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
 
@@ -197,6 +199,14 @@ function create(deps) {
     onSaved: () => refresh(),
     reopen: async (id) => { await refresh(); return itemOf(id); } });
 
+  /* Opens the conversation of host key `k` (`<engine>:<session id>`), as one a run started. */
+  const openKey = async (k) => {
+    const key = String(k || ''), i = key.indexOf(':');
+    const sourceId = i > 0 ? sourceOf(key.slice(0, i)) : '';
+    if (sourceId) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId, sessionId: key.slice(i + 1), title: '' })).catch(() => {});
+  };
+  const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey });
+
   const paint = () => {
     const m = model();
     view.badge(m.unseen, `${m.unseen} scheduled task result${m.unseen === 1 ? '' : 's'} not seen yet`);
@@ -221,11 +231,12 @@ function create(deps) {
       link = deps.link ? deps.link() : require('../agent-host/remote').connectWindow({ log: say, shouldReconnect: () => !closed && on() });
       client = createClient({ link: () => link, log: say });
       subs.push(client.onConnect(() => { writeEnabled(); refresh(); }));
-      subs.push(client.onChanged(() => refresh()));
+      subs.push(client.onChanged((id) => { refresh(); history.changed(id); }));
     }
     return client;
   }
   function stop() {
+    history.dispose();
     for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
     if (link) { try { link.dispose(); } catch (_) { /* gone */ } }
     link = null; client = null; list = null; host = { state: 'loading', reason: '' };
@@ -342,10 +353,7 @@ function create(deps) {
     if (msg.type === 'openRun' && typeof msg.id === 'string' && typeof msg.runId === 'string') {
       const item = itemOf(msg.id);
       const run = item && Array.isArray(item.lastRuns) ? item.lastRuns.find((r) => r && r.runId === msg.runId) : null;
-      const k = run ? String(run.conversationKey || '') : '';
-      const i = k.indexOf(':');
-      const sourceId = i > 0 ? sourceOf(k.slice(0, i)) : '';
-      if (sourceId) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId, sessionId: k.slice(i + 1), title: '' })).catch(() => {});
+      if (run) await openKey(run.conversationKey);
       return;
     }
     if (msg.type === 'open' && typeof msg.id === 'string') {
@@ -364,6 +372,8 @@ function create(deps) {
     if (a === 'allowClosed' && trusted()) { await answer(true); await reviewEntry(); return; }
     if (a === 'onlyOpen' && trusted()) { await answer(false); await reviewEntry(); return; }
     if (a === 'entryRetry' && trusted()) { await reviewEntry(); return; }
+    /* The history changes nothing, so a window that is not trusted shows it too. */
+    if (a === 'history') { if (item) history.open(item); return; }
     if (!item || !trusted()) return;
     const name = String(item.task.name || 'Untitled task');
     let r = null;
