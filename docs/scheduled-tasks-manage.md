@@ -40,7 +40,7 @@ Choose **Pause** to stop a task until you choose **Resume**. To pause every acti
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 
-Choose **Delete** to open the `Delete the scheduled task "<name>"?` dialog. It says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations).
+Choose **Delete** to open the `Delete the scheduled task "<name>"?` dialog. It says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). For a task that starts a temporary conversation each time, the dialog says its temporary conversations are deleted instead: see [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task).
 
 ### Read a task's runs
 

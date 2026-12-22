@@ -9,7 +9,7 @@ Agent Tower's background process runs your tasks (see [Conversations in the back
 - [Manage scheduled tasks](scheduled-tasks-manage.md): the **Scheduled tasks** view, a task's runs, and the tasks on a conversation's chat page
 - [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and the message a conversation gets
 - [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
-- [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
+- [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
 - [Tasks a model asks for](scheduled-tasks-models.md): what a model can ask for, and approving or rejecting it
 
 ## Where scheduled tasks appear
@@ -76,7 +76,7 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
-| `agentTower.chat.scheduledNewConversations` | `false` | Lets a task start a new conversation each time it runs: [Tasks that start a new conversation](scheduled-tasks-new-conversations.md) |
+| `agentTower.chat.scheduledNewConversations` | `true` | Lets a task start a new conversation, ordinary or temporary, each time it runs: [Tasks that start a new conversation](scheduled-tasks-new-conversations.md) |
 | `agentTower.chat.runInBackground` | `true` | Runs conversations in the background process, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](scheduled-tasks-models.md) |
 
