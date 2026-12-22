@@ -124,6 +124,33 @@ function create({ page, call, until, sleep }) {
     return null;
   }, 30000);
   h.closeLoaded = async (id) => { await h.loaded(id); return h.close(id); };
+  /* The agent the New bar starts conversations in now, by the label of its button. */
+  h.newAgent = () => h.sl.evaluate(() => {
+    const b = document.querySelector('.sl-new-agent');
+    const m = /start in (.+?)\. Click/.exec((b && (b.getAttribute('aria-label') || b.title)) || '');
+    return m ? m[1] : '';
+  }).catch(() => '');
+  /* A new conversation of agent `label` (as the New bar's menu names it) from New in tab, the bar's hourglass left as it
+     is: the session id of the tab it opens in front, once its page has loaded, or '' when none came. A step can send it
+     its first message with api.test.send under that id, as lib/temp-mark.js does; a Codex page opened by New Codex
+     Conversation waits for its first message instead, which starts another conversation in its tab (lib/cx-firstsend.js). */
+  h.newIn = async (label) => {
+    if (!await h.show()) return '';
+    if ((await h.newAgent()) !== label) {
+      await h.sl.locator('.sl-new-agent').click();
+      const agents = await h.menu();
+      if (!agents || !agents.includes(label)) { await page.keyboard.press('Escape'); return ''; }
+      await h.item(label).click();
+      if (!await until(async () => ((await h.newAgent()) === label ? true : null), 5000)) return '';
+    }
+    const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom).map((t) => t.input.uri.path.split("/")[1]);').catch(() => []);
+    const before = await tabs();
+    const was = await h.frontId().catch(() => '');
+    await h.sl.locator('.sl-new-half[data-where="tab"]').click();
+    const id = await until(async () => { const f = await h.frontId().catch(() => ''); return f && f !== was && !before.includes(f) ? f : null; }, 30000);
+    if (id) await h.loaded(id).catch(() => null);
+    return id || '';
+  };
   /* The side bar's width, dragged by its edge. */
   h.width = async (want) => {
     const edge = await page.evaluate(() => {

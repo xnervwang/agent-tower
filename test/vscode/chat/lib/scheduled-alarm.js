@@ -60,20 +60,21 @@ async function run(t) {
     const h = sessionList.create({ page: w.page, call: w.call, until, sleep });
     const core = (body, arg) => w.call(`const a = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}).exports.agentTower; ${body}`, arg);
     const tabIds = () => w.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.path.split("/")[1]);').catch(() => []);
-    const frontId = () => w.call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";').catch(() => '');
     const labelOf = (id) => w.call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); return t ? t.label : null;', id).catch(() => null);
     const front = (id) => w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
       if (!t) return false; await vscode.commands.executeCommand("vscode.openWith", t.input.uri, t.input.viewType, { viewColumn: t.group.viewColumn, preserveFocus: false }); return true;`, id).catch(() => false);
     const snap = (id) => w.ext('const s = api.test.snapshot(arg); return s ? { activity: s.activity, lastReplyAt: s.lastReplyAt || 0 } : null;', id).catch(() => null);
+    const replied = async (id) => { const s = await snap(id); return !!s && s.activity === 'stopped' && s.lastReplyAt > 0; };
+    /* Sends `text` to conversation `id` and waits for its reply: the id of the conversation that answered, `id` itself
+       or, should the message start another conversation in a tab of its own, that one; '' when none answered. */
     const sendWait = async (id, text) => {
-      await w.ext('return api.test.send(arg[0], arg[1]);', [id, text]).catch(() => null);
-      return until(async () => { const s = await snap(id); return s && s.activity === 'stopped' && s.lastReplyAt > 0 ? s : null; }, 60000, 300);
-    };
-    /* The conversation a command opened in a new tab in front. */
-    const started = async (command) => {
       const before = await tabIds();
-      await w.call(`await vscode.commands.executeCommand(${JSON.stringify(command)}); return true;`).catch(() => {});
-      return until(async () => { const f = await frontId(); return f && !before.includes(f) ? f : null; }, 30000);
+      await w.ext('return api.test.send(arg[0], arg[1]);', [id, text]).catch(() => null);
+      return (await until(async () => {
+        if (await replied(id)) return id;
+        for (const f of await tabIds()) if (f !== id && !before.includes(f) && await replied(f)) return f;
+        return null;
+      }, 60000, 300)) || '';
     };
     const clocked = (l) => typeof l === 'string' && l.startsWith(`${ALARM} `) && l.indexOf(ALARM, 1) < 0;
     const bare = (l) => typeof l === 'string' && !l.includes(ALARM);
@@ -115,15 +116,12 @@ async function run(t) {
       if (!oc) return;
       convs.push({ engine: 'opencode', source: ocSource, id: oc.id, label: 'OpenCode' });
     }
-    for (const [engine, source, label, command, words] of [['claude', 'claude-code', 'Claude Code', 'agentTower.chat.newClaudeConversation', 'Reply with the single word ready'],
-      ['codex', 'codex', 'Codex', 'agentTower.chat.newCodexConversation', 'hello']]) {
-      const id = await started(command);
-      if (!check(!!id, `${NAME}: ${label}'s New Conversation opens a tab`, await tabIds())) return;
-      await h.loaded(id).catch(() => null);
-      const s = await sendWait(id, words);
-      const now = (await frontId()) || id;
-      if (!check(!!s, `${NAME}: the ${label} conversation has a turn of its own`, await snap(id))) return;
-      convs.push({ engine, source, id: now, label });
+    for (const [engine, source, label, words] of [['claude', 'claude-code', 'Claude Code', 'Reply with the single word ready'], ['codex', 'codex', 'Codex', 'hello']]) {
+      const id = await h.newIn(label);
+      if (!check(!!id, `${NAME}: the New bar starts a ${label} conversation in a tab`, { tabs: await tabIds(), agent: await h.newAgent() })) return;
+      const answered = await sendWait(id, words);
+      if (!check(!!answered, `${NAME}: the ${label} conversation has a turn of its own`, { id, snapshot: await snap(id), tabs: await tabIds() })) return;
+      convs.push({ engine, source, id: answered, label });
     }
     {
       const g = await a.open();
