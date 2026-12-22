@@ -378,9 +378,19 @@ async function run(t) {
       const reopen = async () => {
         let f = await pageOf();
         if (!f) return;
+        /* The page still holds the view this step gave it, whose rows the conversation's own next ones would be drawn into
+           where their ids meet: the page is loaded again first, which draws the conversation as the extension has it. */
+        await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", arg); await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;', id).catch(() => false);
+        f = await until(async () => {
+          const fr = await pageOf();
+          return fr && !(await fr.evaluate(() => /Run the tests and tell me what failed/.test(document.getElementById('log').textContent)).catch(() => true)) ? fr : null;
+        }, 30000, 300);
+        if (!check(!!f, 'agent map view, OpenCode: loaded again, the page draws the conversation as it is, not the view the step gave it', { id })) return;
         await f.fill('#input', 'Say: kept');
         await f.press('#input', 'Enter');
         await until(async () => ((await f.evaluate(() => document.querySelectorAll('#log .msg.reply').length).catch(() => 0)) >= 1 ? true : null), 30000, 300);
+        const broken = await f.evaluate(() => document.querySelectorAll('#log .turn-broken').length).catch(() => -1);
+        check(broken === 0, 'agent map view, OpenCode: the message sent then and its reply are drawn, with no part the page could not draw', broken);
         await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {});
         await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
         await closeUri(uri);

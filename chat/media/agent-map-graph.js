@@ -109,14 +109,36 @@
    * together; their stubs run level into it, and one line runs from it into what they wait on. Every line or bus that
    * turns has a lane of its own, LANE_STEP or more from the next (the layout widens a gap that needs it); a line between
    * boxes at the same height is straight. The lanes of a gap are put in the order that makes the fewest crossings, a
-   * crossing being a level part of one line running over the lane of another: every order for up to MAX_EXACT lines,
+   * crossing being a level part of one line running over the lane of another, and two lines running along one another
+   * (a level part of one into the gap's far side at the height of one of another out of its near side, the stretch
+   * between their lanes drawn twice) costing more than any number of crossings: every order for up to MAX_EXACT lines,
    * the best found by moving one line at a time beyond that; among orders as good as each other, the one that keeps each
    * line's lane nearest the side its upper end is on, a bus first, then the longest. Each line gets { d, mid, lane },
-   * its path, the point where a count goes and the x of its lane.
+   * its path, the point where a count goes and the x of its lane. A count goes where nothing else is drawn within
+   * COUNT_ROOMY of it, or failing that COUNT_CLEAR (no other line, count, box, or rect of `avoid`): the place its line's
+   * kind gives it if that is free, else the first free place along the line, from the middle of its level part into its
+   * target outwards, then of its lane, then of its level part out of its source; with no free place, the one farthest
+   * from the rest.
    */
   const LANE_MARGIN = 12;
   const LANE_STEP = 8;
   const MAX_EXACT = 14;
+  /* Two level parts closer than this run along one another. */
+  const NEAR = 3;
+  const SHARED = 1000;
+  /* A count's pill: 14 px high, 6 px a figure and 8 px of ends wide (media/agent-map-view.js), and the room it keeps. */
+  const COUNT_H = 14;
+  const countW = (label) => String(label).length * 6 + 8;
+  const COUNT_CLEAR = 3;
+  /* The room a count is given where its line has it: on a page drawn smaller, as the narrow one, COUNT_CLEAR alone
+     comes out under 3 px. */
+  const COUNT_ROOMY = 6;
+  /* The distance between the ends of two lines on one side of a box, and between one with a count and the next: its
+     pill's half height and the room it keeps, so that the count can sit on its level part. */
+  const END_STEP = 8;
+  const COUNT_END_STEP = COUNT_H / 2 + COUNT_ROOMY + 1;
+  /* How much wider a gap is laid out again where a count finds no free place. */
+  const COUNT_ROOM = 16;
   /* The level parts of line `e` ({ side: -1 | 1, y }, -1 the gap's left side) and the span of its lane. */
   function partsOf(e) {
     const parts = [...(e.ys || [e.y0]).map((y) => ({ side: e.sideA, y })), { side: e.sideB, y: e.y3 }];
@@ -131,10 +153,17 @@
     for (const p of b.geo.parts) if (p.side === -1 && inside(p.y, a.geo)) n++;
     return n;
   }
+  /* How many level parts of lines `a` and `b`, `a`'s lane left of `b`'s, run along one another: one of `a` into the gap's
+     right side and one of `b` out of its left side at about the same height share the stretch between the two lanes. */
+  function alongLeft(a, b) {
+    let n = 0;
+    for (const p of a.geo.parts) if (p.side === 1) for (const q of b.geo.parts) if (q.side === -1 && Math.abs(p.y - q.y) < NEAR) n++;
+    return n;
+  }
   /* The lanes of one gap in their order, fewest crossings first: an order is a list of the group's indexes. */
   function bestOrder(group, start) {
     const n = group.length;
-    const c = group.map((a) => group.map((b) => (a === b ? 0 : crossLeft(a, b))));
+    const c = group.map((a) => group.map((b) => (a === b ? 0 : crossLeft(a, b) + SHARED * alongLeft(a, b))));
     const costOf = (order) => { let t = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) t += c[order[i]][order[j]]; return t; };
     let best = start.slice(), bestCost = costOf(best);
     if (!bestCost) return best;
@@ -176,7 +205,43 @@
     }
     return best;
   }
-  function routeAll(lines, boxes, busy = new Set()) {
+  /* The distance between two rects { x1, x2, y1, y2 }, 0 where they meet. */
+  const apart = (a, b) => Math.hypot(Math.max(0, a.x1 - b.x2, b.x1 - a.x2), Math.max(0, a.y1 - b.y2, b.y1 - a.y2));
+  const seg = (xa, ya, xb, yb) => ({ x1: Math.min(xa, xb), x2: Math.max(xa, xb), y1: Math.min(ya, yb), y2: Math.max(ya, yb) });
+  /* Points along a level (`y`) or upright (`x`) part from `a` to `b`, its middle first and then outwards, 2 px apart,
+     where a pill `half` long that way lies within it, `inset` short of its ends. */
+  function along(a, b, at, level, half, inset) {
+    const lo = Math.min(a, b) + half + inset, hi = Math.max(a, b) - half - inset;
+    if (hi < lo) return [];
+    const mid = (lo + hi) / 2, out = [];
+    for (let d = 0; d <= (hi - lo) / 2 + 0.01; d += 2) for (const v of d ? [mid - d, mid + d] : [mid]) out.push(level ? { x: v, y: at } : { x: at, y: v });
+    return out;
+  }
+  /* Puts each line's count where nothing else is within COUNT_CLEAR of its pill (see above). */
+  function placeCounts(lines, boxes, avoid) {
+    const rects = [...Object.values(boxes).map((b) => seg(b.x - b.w / 2, b.y - b.h / 2, b.x + b.w / 2, b.y + b.h / 2)), ...avoid];
+    const pills = [];
+    const pill = (p, w) => seg(p.x - w / 2, p.y - COUNT_H / 2, p.x + w / 2, p.y + COUNT_H / 2);
+    for (const e of lines) {
+      if (!e.label || !e.spots) continue;
+      const w = countW(e.label);
+      const others = [...lines.filter((o) => o !== e).flatMap((o) => o.pieces || []), ...rects, ...pills];
+      const room = (p) => Math.min(Infinity, ...others.map((r) => apart(pill(p, w), r)));
+      /* The first place with COUNT_ROOMY around it, else the first with COUNT_CLEAR, else the one with the most. */
+      let roomy = null, clear = null, best = null, bestRoom = -1;
+      for (const p of [e.mid, ...e.spots(w)]) {
+        const r = room(p);
+        if (r >= COUNT_ROOMY) { roomy = p; break; }
+        if (r >= COUNT_CLEAR && !clear) clear = p;
+        if (r > bestRoom + 0.01) { best = p; bestRoom = r; }
+      }
+      const at = roomy || clear || best;
+      e.mid = { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 };
+      e.room = room(at);
+      pills.push(pill(e.mid, w));
+    }
+  }
+  function routeAll(lines, boxes, busy = new Set(), avoid = []) {
     const f = (v) => (Math.round(v * 10) / 10).toString();
     /* The columns, by the left edge their boxes share, each as wide as its widest box. */
     const colRight = new Map();
@@ -235,6 +300,8 @@
         else trunk = `M${f(L)},${f(yMin)} V${f(yMax)} M${f(L)},${f(y3)} H${f(x3)}`;
         e.d = `${stubs} ${trunk}`;
         e.joins = ys.map((y) => ({ x: L, y }));
+        e.pieces = [...ys.map((y) => seg(x0, y, L, y)), seg(L, yMin, L, yMax), seg(L, y3, x3, y3)];
+        e.spots = (w) => [...along(L + s2 * r, x3, y3, true, w / 2, 8), ...along(yMin, yMax, L, false, COUNT_H / 2, 0)];
         /* The count sits on the line into what they wait on, where there is room for it, else on the trunk a little
            before it turns there, clear of the stubs. */
         const back = Math.min(18, (yMax - yMin) / 2);
@@ -243,6 +310,8 @@
       } else if (e.lane === undefined) {
         e.d = `M${f(x0)},${f(y0)} L${f(x3)},${f(y3)}`;
         e.mid = { x: (x0 + x3) / 2, y: (y0 + y3) / 2 };
+        e.pieces = [seg(x0, y0, x3, y3)];
+        e.spots = (w) => along(x0, x3, (y0 + y3) / 2, true, w / 2, 8);
       } else {
         const L = e.lane, dy = Math.sign(y3 - y0);
         const r = Math.max(0, Math.min(6, Math.abs(y3 - y0) / 2, Math.abs(L - x0), Math.abs(x3 - L)));
@@ -251,10 +320,13 @@
         /* A count goes on the level part into the target where there is room for it, away from the other lanes; into a
            box many lines come into (`busy`, this conversation's), halfway down its lane. */
         e.mid = !busy.has(e.to) && Math.abs(x3 - L) - r >= 24 ? { x: (L + s2 * r + x3) / 2, y: y3 } : { x: L, y: (y0 + y3) / 2 };
+        e.pieces = [seg(x0, y0, L, y0), seg(L, y0, L, y3), seg(L, y3, x3, y3)];
+        e.spots = (w) => [...along(L + s2 * r, x3, y3, true, w / 2, 8), ...along(y0, y3, L, false, COUNT_H / 2, 0), ...along(x0, L - s1 * r, y0, true, w / 2, 2)];
       }
       if (e.lane !== undefined) e.lane = Math.round(e.lane * 10) / 10;
-      for (const k of ['x0', 'y0', 'x3', 'y3', 'ys', 'sideA', 'sideB', 'geo']) delete e[k];
     }
+    placeCounts(lines, boxes, avoid);
+    for (const e of lines) for (const k of ['x0', 'y0', 'x3', 'y3', 'ys', 'sideA', 'sideB', 'geo', 'pieces', 'spots']) delete e[k];
     return lines;
   }
 
@@ -543,9 +615,6 @@
     const order = { left: ['supervisedBy', 'waitingOnThis', 'messages'], mid: ['me', 'rows'],
       right: [...(narrow ? ['supervisedBy', 'waitingOnThis', 'messages'] : []), 'started', 'manages', 'waitsOn'] };
     const used = ['left', 'mid', 'right'].filter((c) => cols[c].some((s) => s.items.length));
-    const headings = [], cards = [], chips = [];
-    const boxes = {};
-    let height = 0;
     /* Each gap as wide as its lanes need: one for each line between its two columns. */
     const colOf = new Map();
     for (const c of used) for (const sec of cols[c]) for (const it of sec.items) colOf.set(it.id, used.indexOf(c));
@@ -555,65 +624,102 @@
       if (a === undefined || b === undefined || Math.abs(a - b) !== 1) continue;
       crossing[Math.min(a, b)]++;
     }
-    const gutters = crossing.map(gapFor);
-    const lefts = used.map((c, i) => PAD + i * CARD_W + gutters.slice(0, i).reduce((t, g) => t + g, 0));
-    used.forEach((c, i) => {
-      const left = lefts[i];
-      let y = PAD;
-      const sections = cols[c].filter((s) => s.items.length).sort((a, b) => order[c].indexOf(a.key) - order[c].indexOf(b.key));
-      sections.forEach((s, si) => {
-        if (si) y += SECTION_GAP;
-        headings.push({ x: left, y: y + 11, text: s.text, col: c });
-        y += HEAD_H;
-        s.items.forEach((it, ii) => {
-          if (it.type === 'card') {
-            if (ii) y += CARD_GAP;
-            const box = { x: left + CARD_W / 2, y: y + CARD_H / 2, w: CARD_W, h: CARD_H };
-            cards.push({ id: it.id, ...it.spec, ...box });
-            boxes[it.id] = box;
-            y += CARD_H;
-          } else {
-            if (ii) y += it.spec.kind === 'row' && s.items[ii - 1].type === 'chip' ? CHIP_GAP : CARD_GAP;
-            const w = Math.min(CARD_W, it.spec.w || CARD_W);
-            const box = { x: left + w / 2, y: y + CHIP_H / 2, w, h: CHIP_H };
-            chips.push({ id: it.id, ...it.spec, ...box });
-            boxes[it.id] = box;
-            y += CHIP_H;
-          }
+    /* The picture laid out with gaps `gutters` wide: places, the ends of the lines on the sides of their boxes, routes. */
+    const lay = (gutters) => {
+      const headings = [], cards = [], chips = [];
+      const boxes = {};
+      let height = 0;
+      const lefts = used.map((c, i) => PAD + i * CARD_W + gutters.slice(0, i).reduce((t, g) => t + g, 0));
+      used.forEach((c, i) => {
+        const left = lefts[i];
+        let y = PAD;
+        const sections = cols[c].filter((s) => s.items.length).sort((a, b) => order[c].indexOf(a.key) - order[c].indexOf(b.key));
+        sections.forEach((s, si) => {
+          if (si) y += SECTION_GAP;
+          headings.push({ x: left, y: y + 11, text: s.text, col: c });
+          y += HEAD_H;
+          s.items.forEach((it, ii) => {
+            if (it.type === 'card') {
+              if (ii) y += CARD_GAP;
+              const box = { x: left + CARD_W / 2, y: y + CARD_H / 2, w: CARD_W, h: CARD_H };
+              cards.push({ id: it.id, ...it.spec, ...box });
+              boxes[it.id] = box;
+              y += CARD_H;
+            } else {
+              if (ii) y += it.spec.kind === 'row' && s.items[ii - 1].type === 'chip' ? CHIP_GAP : CARD_GAP;
+              const w = Math.min(CARD_W, it.spec.w || CARD_W);
+              const box = { x: left + w / 2, y: y + CHIP_H / 2, w, h: CHIP_H };
+              chips.push({ id: it.id, ...it.spec, ...box });
+              boxes[it.id] = box;
+              y += CHIP_H;
+            }
+          });
         });
+        height = Math.max(height, y);
       });
-      height = Math.max(height, y);
-    });
-    const width = used.length ? PAD * 2 + used.length * CARD_W + gutters.reduce((t, g) => t + g, 0) : PAD * 2;
+      const width = used.length ? PAD * 2 + used.length * CARD_W + gutters.reduce((t, g) => t + g, 0) : PAD * 2;
 
-    /* Each line leaves its box from the side that faces the other box and comes into the other's facing side; the
-       lines on one side of a box are spread along it in the order of their other ends, so that they fan out rather
-       than meet in a point. */
-    const placedEdges = edges.filter((e) => boxes[e.from] && boxes[e.to]).map((e) => ({ ...e }));
-    const ends = new Map();
-    for (const e of placedEdges) {
-      const a = boxes[e.from], b = boxes[e.to];
-      const dir = Math.sign(b.x - a.x) || 1;
-      /* A bus leaves each of its rows from the middle of its end; only its end at what they wait on is spread. */
-      for (const [box, other, side, at] of e.bus ? [[e.to, a, -dir, 'b']] : [[e.from, b, dir, 'a'], [e.to, a, -dir, 'b']]) {
-        const k = `${box}|${side}`;
-        if (!ends.has(k)) ends.set(k, []);
-        ends.get(k).push({ e, other, at });
+      /* Each line leaves its box from the side that faces the other box and comes into the other's facing side; the
+         lines on one side of a box are spread along it in the order of their other ends, so that they fan out rather
+         than meet in a point. */
+      const placedEdges = edges.filter((e) => boxes[e.from] && boxes[e.to]).map((e) => ({ ...e }));
+      const ends = new Map();
+      for (const e of placedEdges) {
+        const a = boxes[e.from], b = boxes[e.to];
+        const dir = Math.sign(b.x - a.x) || 1;
+        /* A bus leaves each of its rows from the middle of its end; only its end at what they wait on is spread. */
+        for (const [box, other, side, at] of e.bus ? [[e.to, a, -dir, 'b']] : [[e.from, b, dir, 'a'], [e.to, a, -dir, 'b']]) {
+          const k = `${box}|${side}`;
+          if (!ends.has(k)) ends.set(k, []);
+          ends.get(k).push({ e, other, at });
+        }
       }
+      for (const [k, group] of ends) {
+        const box = boxes[k.split('|')[0]];
+        group.sort((p, q) => p.other.y - q.other.y);
+        const room = Math.max(0, box.h - (box.h > CHIP_H ? 16 : 8));
+        /* END_STEP between two ends, COUNT_END_STEP beside one whose line has a count. */
+        let steps = group.slice(1).map((p, i) => (p.e.label || group[i].e.label ? COUNT_END_STEP : END_STEP));
+        /* Where that does not fit, all of them as far apart as the room lets, END_STEP at most. */
+        if (steps.reduce((t, v) => t + v, 0) > room) steps = steps.map(() => Math.min(END_STEP, room / steps.length));
+        let at = -steps.reduce((t, v) => t + v, 0) / 2;
+        group.forEach((p, i) => { if (i) at += steps[i - 1]; p.e[p.at === 'a' ? 'offA' : 'offB'] = Math.round(at * 10) / 10; });
+      }
+      /* The small curves from a row to the row it waits on, at the chips' left: no count goes there. */
+      const curveRects = curves.filter((c) => boxes[c.from] && boxes[c.to]).map((c) => {
+        const a = boxes[c.from], b = boxes[c.to];
+        return seg(a.x - a.w / 2 - 11, Math.min(a.y, b.y), a.x - a.w / 2, Math.max(a.y, b.y));
+      });
+      routeAll(placedEdges, boxes, new Set([meId]), curveRects);
+      return { headings, cards, chips, boxes, height, width, edges: placedEdges };
+    };
+    /* A gap where a count finds no place with COUNT_ROOMY around it is laid out again wider, at most three times and
+       only while that gives the least roomy count more room: its lanes and level parts spread out. */
+    let gutters = crossing.map(gapFor);
+    let laid = lay(gutters);
+    /* The room of the least roomy count of a layout, past which a wider gap gives nothing. */
+    const least = (edges) => Math.min(COUNT_ROOMY, ...edges.filter((e) => e.label && e.room !== undefined).map((e) => e.room));
+    for (let k = 0; k < 3; k++) {
+      const wider = new Set();
+      for (const e of laid.edges) {
+        const a = colOf.get(e.from), b = colOf.get(e.to);
+        if (e.label && e.room < COUNT_ROOMY && a !== undefined && b !== undefined && Math.abs(a - b) === 1) wider.add(Math.min(a, b));
+      }
+      if (!wider.size) break;
+      const next = gutters.map((g, i) => (wider.has(i) ? g + COUNT_ROOM : g));
+      const tried = lay(next);
+      /* Wider only where that gives a count more room. */
+      if (least(tried.edges) <= least(laid.edges) + 0.01) break;
+      gutters = next;
+      laid = tried;
     }
-    for (const [k, group] of ends) {
-      const box = boxes[k.split('|')[0]];
-      group.sort((p, q) => p.other.y - q.other.y);
-      const room = Math.max(0, box.h - (box.h > CHIP_H ? 16 : 8));
-      const step = group.length > 1 ? Math.min(8, room / (group.length - 1)) : 0;
-      group.forEach((p, i) => { p.e[p.at === 'a' ? 'offA' : 'offB'] = Math.round((i - (group.length - 1) / 2) * step * 10) / 10; });
-    }
-    routeAll(placedEdges, boxes, new Set([meId]));
+    const { headings, cards, chips, boxes, height, width, edges: placedEdges } = laid;
+    for (const e of placedEdges) delete e.room;
     const legend = [...['manage', 'observe', 'start', 'relay', 'wait', 'mutual', 'you', 'row', 'timer'].filter((k) => kinds.has(k)),
       ...['window', 'background', 'none'].filter((k) => places.has(k))].map((kind) => ({ kind, text: W.legend[kind] }));
     return { width, height: height + PAD, headings, cards, chips, edges: placedEdges, curves: curves.filter((c) => boxes[c.from] && boxes[c.to]),
       legend, nodes, boxes, meId };
   }
 
-  return { build, routeAll, crossLeft, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_PER_SECTION, LANE_STEP };
+  return { build, routeAll, crossLeft, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_PER_SECTION, LANE_STEP, COUNT_H, COUNT_CLEAR, countW };
 }));
