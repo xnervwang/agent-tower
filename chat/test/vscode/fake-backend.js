@@ -381,23 +381,27 @@ function playedSteps(text) {
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return null; } };
 
 /*
- * Runs the plugin's own `script` with `args`, `asked` on its standard input, under the Python the extension found
- * (launcher.json beside the scripts) as the plugin does, and resolves to what it prints. The message and supervisor
- * scripts write a request and wait for its answer.
+ * Runs the plugin's own `script` with `args`, `asked` on its standard input, with the Node the extension recorded, as
+ * the plugin does (opencode-plugin/agent-work-plan/index.js startOf()): Agent Tower's Node launcher, and on Windows the
+ * program of this machine's record, started directly (src/node-launcher.js). It resolves to what the script prints.
+ * The message and supervisor scripts write a request and wait for its answer.
  */
 function pluginScript(script, asked, args = [], not = 'Not sent') {
   const hooks = path.join(chatHome(), 'opencode-plugin', 'agent-work-plan', 'hooks');
-  let words = ['python3'];
-  try {
-    const w = JSON.parse(fs.readFileSync(path.join(hooks, 'launcher.json'), 'utf8')).row;
-    if (Array.isArray(w) && w.length && w.every((x) => typeof x === 'string' && x)) words = w;
-  } catch (_) { /* python3 */ }
+  const launcher = require(path.join(__dirname, '..', '..', '..', 'src', 'node-launcher.js'));
+  let command = launcher.launcherPath();
+  const env = { ...process.env };
+  if (process.platform === 'win32') {
+    let lines = [];
+    try { lines = fs.readFileSync(path.join(launcher.binDir(), launcher.NODES, launcher.machineName()), 'utf8').replace(/\r/g, '').split('\n'); } catch (_) { /* none */ }
+    command = lines[0] || process.execPath;
+    if (lines[0] ? (lines[1] || '').trim() === 'electron' : !!process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1';
+  }
   return new Promise((resolve) => {
     let out = '';
     let child;
     try {
-      child = require('child_process').spawn(words[0], [...words.slice(1), path.join(hooks, script), ...args],
-        { env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' }, windowsHide: true });
+      child = require('child_process').spawn(command, [path.join(hooks, script), ...args], { env, windowsHide: true });
     } catch (e) { resolve(`${not}: ${e.message}`); return; }
     child.stdout.on('data', (d) => { out += d; });
     child.on('error', (e) => resolve(`${not}: ${e.message}`));
@@ -407,10 +411,10 @@ function pluginScript(script, asked, args = [], not = 'Not sent') {
   });
 }
 /* The plugin's message_conversation tool ({ kind, session, to, text }). */
-const messageTool = (asked) => pluginScript('message-tool.py', asked);
+const messageTool = (asked) => pluginScript('message-tool.js', asked);
 /* The plugin's supervise_* tools ({ kind, session, ...the tool's parameters }), with the plans folder as the plugin
    passes it. */
-const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(chatHome(), 'plans')], 'Not done');
+const superviseTool = (asked) => pluginScript('supervise-tool.js', asked, [path.join(chatHome(), 'plans')], 'Not done');
 /* The plugin's set_title tool ({ title, asked }) for `session`, played as the plugin's retitle() plays it
    (chat/opencode-plugin/agent-work-plan/index.js): the request in <plans>/retitle/, then the window's answer beside it,
    in the tool's words. */

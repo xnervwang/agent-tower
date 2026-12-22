@@ -8,28 +8,29 @@
  * agent-work-plan/ and names that folder in OPENCODE_CONFIG_CONTENT (src/workplan). OpenCode 2 reads `id` and calls
  * setup(ctx); OpenCode 1 calls server(), which only says the plan needs OpenCode 2.
  *
- * What the model is told each turn and at the end of one, and every change to a plan, comes from the shared Python
+ * What the model is told each turn and at the end of one, and every change to a plan, comes from the shared Node
  * scripts in AGENT_TOWER_CHAT_HOOKS_DIR, run as Claude Code runs its hooks: the plans folder as the first argument, the
- * event as JSON on standard input. Without Python or those scripts nothing is injected and the tools say why.
+ * event as JSON on standard input. They run on the Node Agent Tower's launcher names (runScript()). Without that Node or
+ * those scripts nothing is injected and the tools say why.
  *
- *   prompt       the text inject-work-plan.py gives for this turn, with the notes from tell-time-zone.py and
- *                tell-reply-images.py (which run by their own settings in config.json, whether or not the plan is on)
- *                and from tell-message-from.py (on a message another conversation sent through Agent Tower), kept in
- *                the user message's metadata; run-hooks.py runs them in one Python process
+ *   prompt       the text inject-work-plan.js gives for this turn, with the notes from tell-time-zone.js and
+ *                tell-reply-images.js (which run by their own settings in config.json, whether or not the plan is on)
+ *                and from tell-message-from.js (on a message another conversation sent through Agent Tower), kept in
+ *                the user message's metadata; run-hooks.js runs them in one Node process
  *   context      the text kept with each user message is added back to every request, so the request prefix never
  *                changes
  *   compaction   the same, plus the plan file, in the summary request
- *   tools        set_row, add_row, and set_summary and set_status while the brief is on, each one run of plan-row.py;
+ *   tools        set_row, add_row, and set_summary and set_status while the brief is on, each one run of plan-row.js;
  *                steward_handoff too while a session this instance has seen has a steward; set_title, plans on or off,
  *                which writes a retitle request for the extension (Agent Tower docs/protocol.md "Retitle requests") and
  *                waits for its answer
  *   resources    `resources` while config.json does not say `resources: false` (the extension writes it from the token mode
- *                and agentTower.chat.resources): each call one run of resources.py, which registers in Agent Tower's
+ *                and agentTower.chat.resources): each call one run of resources.js, which registers in Agent Tower's
  *                resources/ folder the files, folders and worktrees the conversation made, for Agent Tower to offer to
  *                remove with it; its description is the conversation's only note on when to register one
  *   schedules    schedule_create, schedule_list, schedule_update and schedule_delete while config.json says
  *                `scheduleTools: true` (the extension writes it from the token mode and its scheduled-tasks switch): each
- *                call one run of schedule-tool.py with the shared scheduling.py, which asks Agent Tower's conversation
+ *                call one run of schedule-tool.js with the shared scheduling.js, which asks Agent Tower's conversation
  *                host for a scheduled task that sends a prompt to this conversation, once the user approves it there;
  *                the host confirms from this conversation's events that it made the call
  *   wake-ups     set_wakeup and clear_wakeup while config.json says `wakeUps: true` (the extension writes it from the token
@@ -45,18 +46,18 @@
  *                with Agent Tower's deliver(), and reads the .result.json it writes back (src/host/steward.js in the
  *                extension)
  *   messages     list_conversations and message_conversation, while Agent Tower takes messages between conversations
- *                on this machine: each one run of message-tool.py, which writes Agent Tower's request in its shared
+ *                on this machine: each one run of message-tool.js, which writes Agent Tower's request in its shared
  *                folder (AGENT_WORK_PLAN_HOME, ~/.agent-work-plan by default) and says what came of it
  *   supervisor   while one of this instance's sessions supervises other conversations (the user picked it in Agent
- *                Tower's Supervisor panel), the seven supervise_* tools, each one run of supervise-tool.py with the
- *                shared supervising.py, peeking.py and steward.py; each turn of such a session also carries the list
- *                steward.py --key prints of what it looks after, and the supervisor skill
+ *                Tower's Supervisor panel), the seven supervise_* tools, each one run of supervise-tool.js with the
+ *                shared supervising.js, peeking.js and steward.js; each turn of such a session also carries the list
+ *                steward.js --key prints of what it looks after, and the supervisor skill
  *                (../skills/supervisor/SKILL.md) on its first turn as one, after a compaction and when the skill
  *                changed (stewards-told/<session id>.supervisor.json records the version it was given)
- *   events       session.compaction.ended runs resume-work-plan.py and the two notes again; session.usage.updated is recorded;
- *                session.execution.succeeded runs nudge-work-plan.py and keeps what it says as a synthetic message
+ *   events       session.compaction.ended runs resume-work-plan.js and the two notes again; session.usage.updated is recorded;
+ *                session.execution.succeeded runs nudge-work-plan.js and keeps what it says as a synthetic message
  *   skills       each user message writes the conversation's skill list, <plans>/<session id>.skills, from OpenCode's own
- *                (ctx.skill.list()), and the note from tell-skill-search.py goes with the others; the skill-search skill
+ *                (ctx.skill.list()), and the note from tell-skill-search.js goes with the others; the skill-search skill
  *                (../skills/skill-search/SKILL.md) is added to OpenCode's skills while config.json's skillSearch is on
  *                (Agent Tower docs/skill-search.md)
  *
@@ -65,6 +66,8 @@
  * "off"), AGENT_TOWER_CHAT_PLAN_LOG (a file to append a JSON line to for each thing done, for tests),
  * AGENT_TOWER_CHAT_HANDOFF_WAIT_MS (for tests: a wait for steward_handoff shorter than its usual 45000 ms),
  * AGENT_TOWER_CHAT_RETITLE_WAIT_MS (for tests: each of set_title's two waits, shorter than its usual 15000 and 10000 ms),
+ * AGENT_TOWER_CHAT_PLAN_PLATFORM (for tests: "win32" starts the scripts as on Windows, on any system, see startOf()),
+ * AGENT_TOWER_NODE (on Windows, the Node to start the scripts with, as Agent Tower's launcher reads it),
  * AGENT_WORK_PLAN_HOME and AGENT_TOWER_SUPERVISORS (where the supervisors' table is, see supervisorsDir()).
  */
 const childProcess = require('child_process');
@@ -76,24 +79,24 @@ const path = require('path');
 const ID = 'agent-work-plan';
 const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
 /* Longer than plan_common.LOCK_WAIT, so a run waiting for the plan's lock is not cut off first. */
-const PYTHON_TIMEOUT_MS = 15000;
+const SCRIPT_TIMEOUT_MS = 15000;
 const OUTPUT_LIMIT = 1024 * 1024;
 const META_KEY = 'agentWorkPlan';
-/* At most this many characters of the plan file go into a summary request; inject-work-plan.py uses the same limit
+/* At most this many characters of the plan file go into a summary request; inject-work-plan.js uses the same limit
    for its own text. */
 const PLAN_IN_SUMMARY_CHARS = 6000;
-/* How much of a tool call's input is copied into the turn record that nudge-work-plan.py reads. */
+/* How much of a tool call's input is copied into the turn record that nudge-work-plan.js reads. */
 const INPUT_CHARS = 4000;
 const MAX_SESSIONS = 64;
 const EVENTS = ['session.compaction.ended', 'session.usage.updated', 'session.execution.succeeded'];
-/* Runs several scripts on one event in one Python process; without it each runs in its own. */
-const RUNNER = 'run-hooks.py';
+/* Runs several scripts on one event in one Node process; without it each runs in its own. */
+const RUNNER = 'run-hooks.js';
 /* Notes that run on a user message and after a compaction, besides the plan. The first two have their own settings;
-   tell-message-from.py has none, since it says nothing unless the message came from another conversation.
-   tell-skill-search.py runs after every compaction even while skill search is off, to forget the note the summary
+   tell-message-from.js has none, since it says nothing unless the message came from another conversation.
+   tell-skill-search.js runs after every compaction even while skill search is off, to forget the note the summary
    dropped. */
-const SKILL_NOTE = 'tell-skill-search.py';
-const NOTES = ['tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py', SKILL_NOTE];
+const SKILL_NOTE = 'tell-skill-search.js';
+const NOTES = ['tell-time-zone.js', 'tell-reply-images.js', 'tell-message-from.js', SKILL_NOTE];
 
 const home = () => process.env.AGENT_TOWER_CHAT_HOME || path.join(os.homedir(), '.agent-tower-chat');
 const plansDir = () => path.join(home(), 'plans');
@@ -153,76 +156,93 @@ function notesOn(snap = settingsNow(), { sessionID = '', compacted = false } = {
 }
 
 /*
- * This machine's name for its Python record in the scripts' pythons/ folder. Several machines can share one home
- * folder (a home on NFS), and with it the scripts folder, while each has its own Python, so the extension of each
- * machine writes a record of its own (src/workplan writeLauncher()). The name is made of the machine's pid domain as
- * Agent Tower's chat/src/claude-workplan/pythons.js machineName() and the scripts' proc_alive.py machine_name() make
- * it, from src/engines/claude/machine.js pidDomain(): this file is copied alone, so it cannot load them. On Linux the
- * machine id and the pid namespace ("linux:<id>:pid:[<inode>]" becomes linux-<id>-<inode>), without a machine id the
- * host name in its place (linux-host-<host name>-<inode>), elsewhere the platform and the host name in lower case;
- * then every character but a letter, a digit, '.', '_' and '-' is made '_'. AGENT_WORK_PLAN_PID_DOMAIN, when set, is
- * the domain.
+ * How a shared script is started: by Agent Tower's Node launcher (Agent Tower's src/node-launcher.js) at the path it is
+ * written to in the home folder, <home>/.agent-tower/bin/run-node (sh) or run-node.cmd (cmd.exe, on Windows), which
+ * the extension that starts OpenCode writes each time it starts, with this machine's record of its Node beside it in
+ * nodes/<machine>. This process is OpenCode's own program, not a Node, and this file is copied alone and cannot load
+ * that module, so it names the launcher's path, the records and the words the launcher says when it finds no Node
+ * (LAUNCHER_NOT_FOUND) itself: they are that module's, and change only with it.
+ *
+ * On Linux and macOS the launcher runs the script with the arguments as they are. On Windows a .cmd starts only through
+ * cmd.exe, which reads its command line again and changes or cuts it at the characters of CMD_SPECIAL, while the plan
+ * tools pass the model's words as arguments. So there the Node is found first as the launcher finds it, from
+ * AGENT_TOWER_NODE and then this machine's record nodes/win32-<COMPUTERNAME> (two lines: the program, then "electron"
+ * for VS Code's program, run with ELECTRON_RUN_AS_NODE=1, or "node"), and started with no shell. Only with neither is
+ * the launcher run through cmd.exe, which then looks for a Node itself, and only when no word of the command holds one
+ * of those characters.
  */
-let probed = '';
-function machineName() {
-  let d = process.env.AGENT_WORK_PLAN_PID_DOMAIN || probed;
-  if (!d && process.platform === 'linux') {
-    let id = '';
-    for (const f of ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
-      try { id = String(fs.readFileSync(f, 'utf8')).trim(); } catch (_) { id = ''; }
-      if (/^[0-9a-f]{32}$/i.test(id)) break;
-      id = '';
-    }
-    let ns = '';
-    try { ns = String(fs.readlinkSync('/proc/self/ns/pid')); } catch (_) { ns = ''; }
-    d = id ? `linux:${id}:${ns}` : `linux-host:${os.hostname()}:${ns}`;
-    probed = d;
-  } else if (!d) probed = d = `${process.platform}:${String(os.hostname() || '').toLowerCase()}`;
-  const m = /^(linux|linux-host):(.*):pid:\[(\d+)\]$/.exec(d);
-  return (m ? `${m[1]}-${m[2]}-${m[3]}` : d).replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
-}
-
-/* How Python is started, as a list of words, or null when this machine has none: the first line of this machine's
- * record in pythons/ beside the scripts (the command for the Python this machine's extension found; an empty record says
- * it found none), else launcher.json there (written by earlier builds), else python3. */
-function launcher(dir) {
-  let record = null;
-  try { record = fs.readFileSync(path.join(dir, 'pythons', machineName()), 'utf8'); } catch (_) { record = null; }
-  if (record !== null) {
-    const first = record.replace(/\r/g, '').split('\n')[0];
-    return first ? [first] : null;
-  }
-  try {
-    const words = JSON.parse(fs.readFileSync(path.join(dir, 'launcher.json'), 'utf8')).row;
-    if (Array.isArray(words) && words.length && words.every((w) => typeof w === 'string' && w)) return words;
-  } catch (_) { /* absent */ }
-  return ['python3'];
-}
+const LAUNCHER_NOT_FOUND = 'Agent Tower found no Node.js to run its scripts: open VS Code with Agent Tower on this machine once, or put node on PATH.';
+/* Characters cmd.exe acts on in a command line, line ends, and parentheses, as src/engines/claude/shim.js has them in
+   Agent Tower; the launcher's own path may hold parentheses, which it is not run inside. */
+const CMD_SPECIAL = /["%!^&|<>()\r\n]/;
+const PATH_SPECIAL = /["%!^&|<>\r\n]/;
+const onWindows = () => (process.env.AGENT_TOWER_CHAT_PLAN_PLATFORM || process.platform) === 'win32';
+const launcherDir = () => path.join(os.homedir(), '.agent-tower', 'bin');
+const launcherPath = () => path.join(launcherDir(), onWindows() ? 'run-node.cmd' : 'run-node');
+/* This machine's record on Windows, named as node-launcher.js machineName() names it there: win32-<COMPUTERNAME> in
+   lower case, every character but a letter, a digit, '.', '_' and '-' made '_'. */
+const windowsMachine = () => `win32-${String(process.env.COMPUTERNAME || os.hostname() || '').toLowerCase()}`
+  .replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
+const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } };
 
 const MISSING_SCRIPTS = 'The work plan\'s scripts folder is missing here, so nothing was written.';
-const MISSING_PYTHON = 'The work plan needs Python 3, which was not found on this machine, so nothing was written.';
+const NODE_HELP = 'Open VS Code with Agent Tower on this machine once, or put node on PATH.';
+const MISSING_NODE = `The work plan found no Node.js to run its scripts on this machine, so nothing was written. ${NODE_HELP}`;
+/* Why a script could not be started on Windows with no Node on record and words cmd.exe would change. */
+const CMD_WHY = 'no Node.js of this machine is on Agent Tower\'s record yet, and cmd.exe, the one other way to start the scripts here, '
+  + 'would change characters of this request (such as " % ! ^ & | < > or parentheses). Open VS Code with Agent Tower on this machine once, then try again.';
+const CMD_REFUSED = `Nothing was written: ${CMD_WHY}`;
+
+/* On Windows, the Node to start a script with, without cmd.exe: { program, electron }, or null with none. */
+function windowsNode() {
+  const given = process.env.AGENT_TOWER_NODE || '';
+  if (given && fs.existsSync(given)) return { program: given, electron: false };
+  let lines;
+  try { lines = fs.readFileSync(path.join(launcherDir(), 'nodes', windowsMachine()), 'utf8').replace(/\r/g, '').split('\n'); } catch (_) { return null; }
+  const program = lines[0] || '';
+  return program && isFile(program) ? { program, electron: String(lines[1] || '').trim().toLowerCase() === 'electron' } : null;
+}
+
+/* What to start for script file `file` with `args`: { command, args, env }, or { missing } when it cannot be. */
+function startOf(file, args) {
+  const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools' };
+  const launcher = launcherPath();
+  if (!onWindows()) return isFile(launcher) ? { command: launcher, args: [file, ...args], env } : { missing: MISSING_NODE };
+  const node = windowsNode();
+  if (node) {
+    if (node.electron) env.ELECTRON_RUN_AS_NODE = '1'; else delete env.ELECTRON_RUN_AS_NODE;
+    return { command: node.program, args: [file, ...args], env };
+  }
+  if (!isFile(launcher)) return { missing: MISSING_NODE };
+  if (PATH_SPECIAL.test(launcher) || [file, ...args].some((a) => CMD_SPECIAL.test(String(a)))) return { missing: CMD_REFUSED };
+  /* With `call` the line does not start with a quote, which cmd.exe /s would take off with the line's last one. */
+  const cmd = process.env.ComSpec || path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+  return { command: cmd, args: ['/d', '/s', '/c', 'call', launcher, file, ...args], env };
+}
 
 /* One run of a shared script, stopped after `timeout` ms or when `signal` aborts. Resolves { stdout, stderr, code,
- * killed } or { missing } and never rejects. */
-function runScript(script, args, input, { timeout = PYTHON_TIMEOUT_MS, signal = null } = {}) {
+ * killed } or { missing } and never rejects. With no Node to run it (startOf(), the launcher not there or not a program,
+ * or the launcher saying LAUNCHER_NOT_FOUND as it exits 127) `missing` is MISSING_NODE. */
+function runScript(script, args, input, { timeout = SCRIPT_TIMEOUT_MS, signal = null } = {}) {
   const dir = hooksDir();
   const file = dir ? path.join(dir, script) : '';
   if (!file || !fs.existsSync(file)) return Promise.resolve({ missing: MISSING_SCRIPTS });
-  const words = launcher(dir);
-  if (!words) return Promise.resolve({ missing: MISSING_PYTHON });
-  const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
+  const how = startOf(file, args);
+  if (how.missing) return Promise.resolve({ missing: how.missing });
   return new Promise((resolve) => {
     let child;
     try {
-      child = childProcess.execFile(words[0], [...words.slice(1), file, ...args],
-        { env, timeout, maxBuffer: OUTPUT_LIMIT, windowsHide: true, encoding: 'utf8' },
+      child = childProcess.execFile(how.command, how.args,
+        { env: how.env, timeout, maxBuffer: OUTPUT_LIMIT, windowsHide: true, encoding: 'utf8' },
         (err, stdout, stderr) => {
-          if (err && err.code === 'ENOENT') return resolve({ missing: MISSING_PYTHON });
+          if (err && (err.code === 'ENOENT' || err.code === 'EACCES')) return resolve({ missing: MISSING_NODE });
           const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
-          resolve({ stdout: String(stdout || ''), stderr: String(stderr || ''), code, killed: !!(err && err.killed) });
+          const said = String(stderr || '');
+          if (code === 127 && said.trim().startsWith(LAUNCHER_NOT_FOUND)) return resolve({ missing: MISSING_NODE });
+          resolve({ stdout: String(stdout || ''), stderr: said, code, killed: !!(err && err.killed) });
         });
     } catch (e) {
-      return resolve({ missing: MISSING_PYTHON });
+      return resolve({ missing: MISSING_NODE });
     }
     if (signal && typeof signal.addEventListener === 'function') {
       const stop = () => { try { child.kill(); } catch (_) { /* gone */ } };
@@ -254,8 +274,8 @@ async function hookText(script, payload) {
   }
 }
 
-/* The additionalContext of each script in `scripts` for `payload`, as { name: text }. With `key`, steward.py among
-   them runs as `steward.py --key <key>`, which prints plain text rather than a hook answer. */
+/* The additionalContext of each script in `scripts` for `payload`, as { name: text }. With `key`, steward.js among
+   them runs as `steward.js --key <key>`, which prints plain text rather than a hook answer. */
 async function hookTexts(scripts, payload, key = '') {
   const dir = hooksDir();
   if (dir && fs.existsSync(path.join(dir, RUNNER))) {
@@ -273,7 +293,7 @@ async function hookTexts(scripts, payload, key = '') {
       return out;
     }
     log('hook', { script: RUNNER, missing: r.missing, code: r.code, killed: r.killed, stderr: r.stderr && r.stderr.slice(-400) });
-    /* Without Python, or once the runner has timed out, running each script on its own would only add to the wait. */
+    /* Without Node, or once the runner has timed out, running each script on its own would only add to the wait. */
     if (r.missing || r.killed) return Object.fromEntries(scripts.map((n) => [n, '']));
   }
   const out = {};
@@ -281,8 +301,8 @@ async function hookTexts(scripts, payload, key = '') {
   return out;
 }
 
-const STEWARD_SCRIPT = 'steward.py';
-/* steward.py --key for supervisor `key` when run-hooks.py cannot run it; '' when it fails too. */
+const STEWARD_SCRIPT = 'steward.js';
+/* steward.js --key for supervisor `key` when run-hooks.js cannot run it; '' when it fails too. */
 async function stewardText(key) {
   if (!key) return '';
   const r = await runScript(STEWARD_SCRIPT, ['--key', key, plansDir()], '');
@@ -293,12 +313,12 @@ async function stewardText(key) {
 /* OpenCode's harness prompt tells the model that a system-update block is from the harness, not from the user. */
 const wrap = (text) => `<system-update>\n${text}\n</system-update>`;
 
-/* The plan tools: the definitions of the Codex plugin's plan-mcp.py (chat/codex-plugin/agent-work-plan/hooks/), without
+/* The plan tools: the definitions of the Codex plugin's MCP server, plan-mcp (chat/codex-plugin/agent-work-plan/hooks/), without
    `plan`, since a call names its own session. */
 const STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked', 'done', 'dropped'];
 const WAITING_ON = ['user', 'build', 'someone', 'session', 'other'];
 /* The waiting_on value that takes who a row waits on off it. An enum with an empty value is refused by Gemini models,
-   which turn every request that declares such a tool into a 400, so the tools offer this word and hand plan-row.py the
+   which turn every request that declares such a tool into a 400, so the tools offer this word and hand plan-row.js the
    empty --waiting-on it stands for. */
 const WAITING_ON_NONE = 'none';
 const BRIEF_WIDTH = { summary: 400, doing: 80, progress: 100, next: 60 };
@@ -349,7 +369,7 @@ const TOOLS = [
 ];
 const TOOL_NAMES = TOOLS.map((t) => t.name);
 
-/* The resources tool: resources.py's four actions, the definition of the Codex plugin's plan-mcp.py without `plan`.
+/* The resources tool: resources.js's four actions, the definition of the Codex plugin's plan-mcp without `plan`.
    OpenCode has no skill for it, so its description says when to call it. */
 const RESOURCE_ACTIONS = ['add', 'drop', 'list', 'share'];
 const RESOURCE_KINDS = ['file', 'dir', 'worktree'];
@@ -370,7 +390,7 @@ const RESOURCES_TOOL = {
     move: { type: 'boolean', description: 'For share: hand the paths over, so that they leave this conversation\'s registration.' } } },
 };
 
-/* resources.py's arguments for one call of the resources tool, or a sentence saying why there are none. */
+/* resources.js's arguments for one call of the resources tool, or a sentence saying why there are none. */
 function resourcesArgv(a) {
   const action = str(a.action);
   if (!RESOURCE_ACTIONS.includes(action)) return `action is one of ${RESOURCE_ACTIONS.join(', ')}, not ${JSON.stringify(a.action)}.`;
@@ -384,22 +404,22 @@ function resourcesArgv(a) {
   return ['share', ...(a.move === true ? ['--move'] : []), '--', str(a.to), ...(given ? [given] : [])];
 }
 
-/* What a resources call returns to the model: resources.py's own words, or why it could not run. */
+/* What a resources call returns to the model: resources.js's own words, or why it could not run. */
 async function runResources(sessionID, input) {
   if (!SESSION.test(String(sessionID || ''))) return `This conversation's id (${sessionID}) is not an OpenCode session id, so nothing was registered.`;
   const argv = resourcesArgv(input && typeof input === 'object' ? input : {});
   if (typeof argv === 'string') return argv;
-  const r = await runScript('resources.py', [planPath(sessionID), ...argv], '');
+  const r = await runScript('resources.js', [planPath(sessionID), ...argv], '');
   if (r.missing) return r.missing;
-  if (r.killed) return `The resources command did not finish within ${PYTHON_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
+  if (r.killed) return `The resources command did not finish within ${SCRIPT_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
   const text = (r.code === 0 ? r.stdout : (r.stderr || r.stdout)).trim();
   log('tool', { tool: 'resources', code: r.code, text: text.slice(0, 300) });
   return text || (r.code === 0 ? 'Done.' : `The resources command failed (exit ${r.code}).`);
 }
-/* The scheduled-task tools: the definitions of the Codex plugin's plan-mcp.py without `thread`. OpenCode has no skill
+/* The scheduled-task tools: the definitions of the Codex plugin's plan-mcp without `thread`. OpenCode has no skill
    for them, so their descriptions say when to call them. */
-const SCHEDULE_SCRIPT = 'schedule-tool.py';
-/* scheduling.py waits up to 20 seconds for the host to take a request and 20 more for its answer. */
+const SCHEDULE_SCRIPT = 'schedule-tool.js';
+/* scheduling.js waits up to 20 seconds for the host to take a request and 20 more for its answer. */
 const SCHEDULE_TIMEOUT_MS = 45000;
 const SCHEDULE_TASK = {
   name: { type: 'string', description: 'A short name for the task, shown in Agent Tower\'s list.' },
@@ -447,7 +467,8 @@ async function scheduleTool(tool, sessionID, input, context) {
   const call = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const signal = context && context.abort && typeof context.abort.aborted === 'boolean' ? context.abort : null;
   const r = await runScript(SCHEDULE_SCRIPT, [plansDir()], JSON.stringify({ op: tool.op, session: sessionID, call }), { timeout: SCHEDULE_TIMEOUT_MS, signal });
-  if (r.missing === MISSING_PYTHON) return 'Not done: the scheduled-task tools need Python 3, which was not found on this machine.';
+  if (r.missing === MISSING_NODE) return `Not done: the scheduled-task tools found no Node.js to run on this machine. ${NODE_HELP}`;
+  if (r.missing === CMD_REFUSED) return `Not done: ${CMD_WHY}`;
   if (r.missing) return "Not done: the plugin's scripts folder is missing here.";
   const text = String(r.stdout || '').trim();
   log('schedule', { sessionID, tool: tool.name, code: r.code, killed: !!r.killed, text: text.slice(0, 300) });
@@ -463,7 +484,7 @@ const BRIEF_TOOLS = ['set_summary', 'set_status'];
 const MAX_TITLE = 200;
 /* In every line naming the lead; the plugin's log counts the messages that carry it. */
 const WATCHED_MARK = 'Your lead supervisor is ';
-/* The same naming as name_of() in steward_table.py (Agent Tower's shared/plugin/claude/, copied into hooks/). */
+/* The same naming as name_of() in steward_table.js (Agent Tower's shared/plugin/claude/, copied into hooks/). */
 /* A steward by its title in quotes and its session id, the title without the marks drawn with it (a bell, an
    hourglass, the envelope earlier builds drew instead of the bell, or the crown or service bell an earlier build put
    after a supervisor's), as the hooks of a Claude Code conversation name it. */
@@ -471,7 +492,7 @@ const TITLE_MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F514}|\u{1F4E9}|\u2709|\u23F3)[\
 const bareTitle = (t) => String(t || '').replace(TITLE_MARKS, ' ').replace(/\s+/g, ' ').trim();
 const nameOf = (s) => { const t = bareTitle(s.title); return t && t !== s.sessionId ? `"${t}" (${s.sessionId})` : s.sessionId; };
 
-/* FIRST_LINE, DECISIONS, NO_LEAD, and watched() and still_led() of steward.py (Agent Tower's shared/plugin/claude/,
+/* FIRST_LINE, DECISIONS, NO_LEAD, and watched() and still_led() of steward.js (Agent Tower's shared/plugin/claude/,
    copied into hooks/), with the steward_handoff tool in place of the relay command. */
 const FIRST_LINE = '`Sent by the supervisor "<title>" (<session id>) for the user:`';
 const DECISIONS = "Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user "
@@ -520,7 +541,7 @@ const ASK_USER = ' Ask the user in your reply instead.';
 const NO_STEWARD = 'Not done: no supervisor leads this conversation now.';
 
 /* set_title: the conversation's request to be renamed, sent to the window hosting it in the request and answer files of
-   Agent Tower's docs/protocol.md "Retitle requests" (plan_common.request_retitle on the Python side), with `asked` or
+   Agent Tower's docs/protocol.md "Retitle requests" (plan_common.request_retitle on the scripts' side), with `asked` or
    `suggest` when the call gave them. The extension (src/host/retitle.js) answers `done`, `suggested` (recorded,
    nothing renamed), `refused` or `failed`. */
 /* The tool's description is the shared retitle skill, ../skills/retitle/SKILL.md beside the plugin. OpenCode sends a
@@ -584,7 +605,7 @@ async function retitle(sessionID, input, context) {
       return `Not renamed: ${JSON.stringify(String(r.title || ''))} is kept as a suggestion. Put it to the user in your reply with the `
         + 'reason. If they agree, call set_title again with asked true.';
     }
-    /* As retitle.py says it: a suggestion that was not recorded is "Not noted". */
+    /* As retitle.js says it: a suggestion that was not recorded is "Not noted". */
     const not = flags.suggest && !flags.asked ? 'Not noted' : 'Not renamed';
     return `${not}: ${String(r.reason || r.outcome || 'no reason was given')}.`;
   };
@@ -613,7 +634,7 @@ async function retitle(sessionID, input, context) {
 }
 
 /* set_wakeup and clear_wakeup: the conversation's wake-up, as Codex's plugin keeps one (chat/codex-plugin/agent-work-plan/
-   hooks/plan-mcp.py there): <plans>/<session id>.wakeup, { session, everyMinutes, prompt, setAt, expiresAt }, times in
+   hooks/plan-mcp there): <plans>/<session id>.wakeup, { session, everyMinutes, prompt, setAt, expiresAt }, times in
    epoch seconds. The extension sends the prompt when it is due (src/host/wakeups.js). */
 const WAKEUP_DAYS = 7;
 const MAX_EVERY_MINUTES = 24 * 60;
@@ -682,7 +703,7 @@ function clearWakeup(sessionID) {
 }
 
 /* list_conversations and message_conversation: Agent Tower's messages between conversations (its docs/protocol.md,
-   "Messages between conversations"). message-tool.py has the shared messaging.py write the request, naming this
+   "Messages between conversations"). message-tool.js has the shared messaging.js write the request, naming this
    session as the sender, and prints what came of it. The tools are in the set while Agent Tower has made its messages
    folder on this machine, which it does once a window of it takes such requests. message_conversation's description
    is the shared messages skill, ../skills/messages/SKILL.md beside the plugin, as set_title's is the retitle skill. */
@@ -704,7 +725,7 @@ const MESSAGE_TOOL = {
     to: { type: 'string', description: 'The key of the conversation, <source id>:<session id>, as list_conversations gives it.' },
     text: { type: 'string', description: 'The message, at most 19000 characters.' } } },
 };
-const MESSAGE_SCRIPT = 'message-tool.py';
+const MESSAGE_SCRIPT = 'message-tool.js';
 /* messaging.request_message() waits at most 65 seconds in all: up to 15 seconds for a window to take the request (45
    while a window or the conversation host runs), and up to 50 for its answer. */
 const MESSAGE_TIMEOUT_MS = 75000;
@@ -713,7 +734,7 @@ const messagesOn = () => {
   try { return fs.statSync(path.join(agentTowerHome(), 'messages')).isDirectory() && !!hooksDir() && fs.existsSync(path.join(hooksDir(), MESSAGE_SCRIPT)); } catch (_) { return false; }
 };
 
-/* What list_conversations (`kind` 'list') or message_conversation ('send') returns: message-tool.py's words, or why it
+/* What list_conversations (`kind` 'list') or message_conversation ('send') returns: message-tool.js's words, or why it
    could not run. Stopping the turn stops the wait; a request a window has already taken still goes. */
 async function messageTool(kind, sessionID, input, context) {
   const not = kind === 'send' ? 'Not sent' : 'Not listed';
@@ -725,7 +746,8 @@ async function messageTool(kind, sessionID, input, context) {
   }
   const signal = context && context.abort && typeof context.abort.aborted === 'boolean' ? context.abort : null;
   const r = await runScript(MESSAGE_SCRIPT, [], JSON.stringify(asked), { timeout: MESSAGE_TIMEOUT_MS, signal });
-  if (r.missing === MISSING_PYTHON) return `${not}: messages need Python 3, which was not found on this machine.`;
+  if (r.missing === MISSING_NODE) return `${not}: messages found no Node.js to run on this machine. ${NODE_HELP}`;
+  if (r.missing === CMD_REFUSED) return `${not}: ${CMD_WHY}`;
   if (r.missing) return `${not}: the plugin's scripts folder is missing here.`;
   const text = String(r.stdout || '').trim();
   log('message', { sessionID, kind, code: r.code, killed: !!r.killed, text: text.slice(0, 300) });
@@ -744,8 +766,8 @@ async function messageTool(kind, sessionID, input, context) {
  * A supervisor (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Agent Tower keeps the supervisors' table,
  * stewards.json in its supervisors folder (supervisorsDir()), and an OpenCode conversation it lists there under its key
  * "opencode:<session id>" (or "opencode-plus:<session id>", written before the move to "opencode") looks after the
- * conversations on its list. The shared Python does the work: the four
- * request functions of supervising.py, peeking.peek() and steward.py's list, all from supervise-tool.py, given the
+ * conversations on its list. The shared scripts do the work: the four
+ * request functions of supervising.js, peeking.peek() and steward.js's list, all from supervise-tool.js, given the
  * caller's key. A request goes to the VS Code window where Agent Tower shows this conversation (Agent Tower's
  * src/supervisors/relay.js), which asks this conversation's chat page whether it made that call
  * (chat/src/host/supervise.js).
@@ -757,7 +779,7 @@ async function messageTool(kind, sessionID, input, context) {
  */
 /* This extension's source id at Agent Tower (Agent Tower's docs/protocol.md, "Source ids"): what the extension that
    started this process picked, in AGENT_TOWER_OPENCODE_ID, else what source-ids.json in the shared folder names, else
-   the earlier id. Read on each call, as the shared Python reads it on each run. */
+   the earlier id. Read on each call, as the shared scripts read it on each run. */
 const OPENCODE_IDS = ['opencode', 'opencode-plus'];
 function sourceId() {
   const given = process.env.AGENT_TOWER_OPENCODE_ID;
@@ -770,7 +792,7 @@ function sourceId() {
 }
 const supervisorKey = (sessionID) => `${sourceId()}:${sessionID}`;
 
-/* The folder of the supervisors' table: supervisors/ in Agent Tower's shared folder, as hooks/claude_data.py
+/* The folder of the supervisors' table: supervisors/ in Agent Tower's shared folder, as hooks/claude_data.js
    supervisors() has it. AGENT_TOWER_SUPERVISORS names the folder outright, for tests. */
 function supervisorsDir() {
   const given = process.env.AGENT_TOWER_SUPERVISORS || '';
@@ -784,7 +806,7 @@ function stewardTable() {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'stewards.json'), 'utf8')); } catch (_) { return null; }
 }
 
-/* The sessions among `ids` that the table names as supervisors (steward_table.is_steward). steward.py reads the
+/* The sessions among `ids` that the table names as supervisors (steward_table.is_steward). steward.js reads the
    table again and decides the rest. */
 function supervisorsAmong(ids, table = stewardTable()) {
   const stewards = table && typeof table.stewards === 'object' && table.stewards ? table.stewards : {};
@@ -803,8 +825,8 @@ function supervisorsAmong(ids, table = stewardTable()) {
 }
 const supervises = (sessionID) => supervisorsAmong([sessionID]).has(sessionID);
 
-const SUPERVISE_SCRIPT = 'supervise-tool.py';
-/* supervising.py waits up to 15 seconds for a window to take a request and then 50 more for a relay's answer, 35 for
+const SUPERVISE_SCRIPT = 'supervise-tool.js';
+/* supervising.js waits up to 15 seconds for a window to take a request and then 50 more for a relay's answer, 35 for
    a model change's and 25 for the others'. */
 const SUPERVISE_TIMEOUT_MS = { relay: 75000, manage: 50000, 'take-lead': 50000, 'hand-over': 50000, model: 60000 };
 const NOT_SUPERVISOR = 'Not done: this conversation is not a supervisor now. To make it one, the user picks it as the '
@@ -871,7 +893,7 @@ const SUPERVISE_TOOLS = [
   },
 ];
 
-/* Only the parameters given in the call go to supervise-tool.py; it fills in the defaults of the others. */
+/* Only the parameters given in the call go to supervise-tool.js; it fills in the defaults of the others. */
 async function superviseTool(tool, sessionID, input, context) {
   if (!SESSION.test(String(sessionID || ''))) return `Not done: this conversation's id (${sessionID}) is not an OpenCode session id.`;
   if (!supervises(sessionID)) return NOT_SUPERVISOR;
@@ -879,9 +901,10 @@ async function superviseTool(tool, sessionID, input, context) {
   const given = input && typeof input === 'object' ? input : {};
   for (const name of tool.fields) if (given[name] !== undefined && given[name] !== null) asked[name] = given[name];
   const signal = context && context.abort && typeof context.abort.aborted === 'boolean' ? context.abort : null;
-  const timeout = SUPERVISE_TIMEOUT_MS[tool.kind] || PYTHON_TIMEOUT_MS;
+  const timeout = SUPERVISE_TIMEOUT_MS[tool.kind] || SCRIPT_TIMEOUT_MS;
   const r = await runScript(SUPERVISE_SCRIPT, [plansDir()], JSON.stringify(asked), { timeout, signal });
-  if (r.missing === MISSING_PYTHON) return 'Not done: the supervisor tools need Python 3, which was not found on this machine.';
+  if (r.missing === MISSING_NODE) return `Not done: the supervisor tools found no Node.js to run on this machine. ${NODE_HELP}`;
+  if (r.missing === CMD_REFUSED) return `Not done: ${CMD_WHY}`;
   if (r.missing) return "Not done: the plugin's scripts folder is missing here.";
   const text = String(r.stdout || '').trim();
   log('supervise', { sessionID, tool: tool.name, code: r.code, killed: !!r.killed, text: text.slice(0, 300) });
@@ -899,7 +922,7 @@ async function superviseTool(tool, sessionID, input, context) {
 }
 
 /* The supervisor skill, ../skills/supervisor/SKILL.md beside the plugin, without its frontmatter and source line, and
-   its version as steward.py names it. Read again only when the file's size or modification time has changed. */
+   its version as steward.js names it. Read again only when the file's size or modification time has changed. */
 let skillKept = null;
 function supervisorSkill() {
   const file = path.join(__dirname, '..', 'skills', 'supervisor', 'SKILL.md');
@@ -919,7 +942,7 @@ const skillToldPath = (sessionID) => path.join(plansDir(), 'stewards-told', `${s
 /*
  * Skill search. The conversation's skill list (plan_common.read_skills) is built from ctx.skill.list(), keeping the
  * skills OpenCode lists to the model whose SKILL.md is on disk; one at a skill:// address has no file and is left out.
- * OpenCode lists each of them with its whole description, so the list always fits, and with auto tell-skill-search.py
+ * OpenCode lists each of them with its whole description, so the list always fits, and with auto tell-skill-search.js
  * never gives its note. The list is the instance's: OpenCode drops the skills a session's permissions refuse only from
  * what it sends that session, which a plugin cannot see.
  */
@@ -971,7 +994,7 @@ function writeSkills(sessionID, skills) {
   }
 }
 
-/* Whether skill search can be on for `sessionID`, as tell-skill-search.py decides: config.json's skillSearch is on,
+/* Whether skill search can be on for `sessionID`, as tell-skill-search.js decides: config.json's skillSearch is on,
    or it is auto (an unknown value counts as auto) and the skill list does not fit. */
 function skillSearchOn(given, sessionID) {
   const value = SKILL_SEARCH_VALUES.includes(given.skillSearch) ? given.skillSearch : 'auto';
@@ -1044,7 +1067,7 @@ const hasSteward = (sessionID) => !!leadOf(sessionID).lead;
 const toldPath = (sessionID) => path.join(plansDir(), 'stewards-told', `${sessionID}.json`);
 
 /*
- * What the conversation is told this turn about its lead supervisor, as steward.py managed_note() tells a Claude Code
+ * What the conversation is told this turn about its lead supervisor, as steward.js managed_note() tells a Claude Code
  * conversation: the whole note on the first turn, when the lead changed and after a compaction, otherwise one line; a
  * line once when the lead changed; NO_LEAD when supervisors observe it and none leads it. '' when none looks after it.
  * The lead named is kept in stewards-told/<session id>.json.
@@ -1141,15 +1164,15 @@ function opts(a, names) {
   return names.filter((n) => a[n] != null).map((n) => `--${n.replace(/_/g, '-')}=${str(a[n])}`);
 }
 
-/* What a plan tool call returns to the model: plan-row.py's own words, or why it could not run. */
+/* What a plan tool call returns to the model: plan-row.js's own words, or why it could not run. */
 async function runTool(tool, sessionID, input) {
   if (!SESSION.test(String(sessionID || ''))) return `This conversation's id (${sessionID}) is not an OpenCode session id, so it has no work plan.`;
   const given = input && typeof input === 'object' ? input : {};
-  /* waiting_on none is plan-row.py's empty --waiting-on, which takes who the row waits on off it (WAITING_ON_NONE). */
+  /* waiting_on none is plan-row.js's empty --waiting-on, which takes who the row waits on off it (WAITING_ON_NONE). */
   const args = [planPath(sessionID), ...tool.argv(given.waiting_on === WAITING_ON_NONE ? { ...given, waiting_on: '' } : given)];
-  const r = await runScript('plan-row.py', args, '');
+  const r = await runScript('plan-row.js', args, '');
   if (r.missing) return r.missing;
-  if (r.killed) return `The work plan command did not finish within ${PYTHON_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
+  if (r.killed) return `The work plan command did not finish within ${SCRIPT_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
   const text = (r.code === 0 ? r.stdout : (r.stderr || r.stdout)).trim();
   log('tool', { tool: tool.name, code: r.code, text: text.slice(0, 300) });
   return text || (r.code === 0 ? 'Done.' : `The work plan command failed (exit ${r.code}).`);
@@ -1202,7 +1225,7 @@ function clip(value) {
 }
 
 /*
- * The turn record nudge-work-plan.py reads in place of a transcript (its shape is described in plan_agent.py):
+ * The turn record nudge-work-plan.js reads in place of a transcript (its shape is described in plan_agent.js):
  * the user's own messages in the session's context, the tool calls and reply texts of the turn, oldest first, and the
  * last usage. The turn began with message `turn.first`, or at `turn.at` when the context no longer has it; a message
  * the user types during the turn does not move its start. Without either, every call and reply is written. Returns
@@ -1410,8 +1433,8 @@ async function setup(ctx) {
     const on = snap.on;
     if (snap.installed) await recordSkills(sessionID);
     const supervisor = snap.installed && supervisorsAmong([sessionID], snap.table).has(sessionID);
-    const scripts = [...(on ? ['inject-work-plan.py'] : []), ...notesOn(snap, { sessionID }), ...(supervisor ? [STEWARD_SCRIPT] : [])];
-    /* Nothing on: no Python at all. */
+    const scripts = [...(on ? ['inject-work-plan.js'] : []), ...notesOn(snap, { sessionID }), ...(supervisor ? [STEWARD_SCRIPT] : [])];
+    /* Nothing on: no script at all. */
     if (!scripts.length) {
       if (notesAfter) ev.metadata = { ...(ev.metadata || {}), [META_KEY]: wrap(notesAfter) };
       log('prompt', { sessionID, turnId: s.turnId, chars: notesAfter.length, resumed: !!pending, plan: on });
@@ -1474,10 +1497,10 @@ async function setup(ctx) {
   async function onCompacted(sessionID) {
     if (unloaded()) return;
     const s = state.get(sessionID);
-    const scripts = ['resume-work-plan.py', ...notesOn(undefined, { compacted: true })];
+    const scripts = ['resume-work-plan.js', ...notesOn(undefined, { compacted: true })];
     const texts = await withRecord(usageLines(s), (file) => hookTexts(scripts, { hook_event_name: 'SessionStart', source: 'compact',
       session_id: sessionID, transcript_path: file, in_panel: true }));
-    s.resume = texts['resume-work-plan.py'] || '';
+    s.resume = texts['resume-work-plan.js'] || '';
     s.resumeNotes = NOTES.map((n) => texts[n] || '').filter(Boolean).join('\n\n');
     log('compacted', { sessionID, chars: s.resume.length + s.resumeNotes.length });
   }
@@ -1503,7 +1526,7 @@ async function setup(ctx) {
     let messages = [];
     try { messages = await ctx.session.context({ sessionID }); } catch (e) { log('context-error', { error: String(e && e.message || e) }); }
     const { lines, reply } = turnRecord(messages, sessionID, s, turn);
-    const text = await withRecord(lines, (file) => hookText('nudge-work-plan.py', {
+    const text = await withRecord(lines, (file) => hookText('nudge-work-plan.js', {
       hook_event_name: 'Stop', session_id: sessionID, turn_id: s.turnId, transcript_path: file,
       last_assistant_message: reply, stop_hook_active: false, ...usageFields(s) }));
     log('turn-end', { sessionID, turnId: s.turnId, records: lines.length, chars: text.length });
