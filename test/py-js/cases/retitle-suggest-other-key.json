@@ -1,0 +1,23 @@
+{
+  "script": "retitle",
+  "env": {
+    "CLAUDE_CODE_SESSION_ID": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "CODEX_THREAD_ID": "",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared"
+  },
+  "args": [
+    "--suggest",
+    "{ROOT}/data"
+  ],
+  "stdin": "Port the parser\nwhy",
+  "files": {
+    "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json": "{\"format\": 1, \"last\": {\"at\": 1.5, \"kind\": \"rename\", \"key\": \"cccccccc-0000-4000-8000-cccccccccccc\"}, \"suggested\": [{\"key\": \"cccccccc-0000-4000-8000-cccccccccccc\", \"from\": null, \"to\": \"Port the parser\", \"why\": 2, \"at\": 3.0}, \"junk\", {\"key\": 5, \"to\": \"x\"}, {\"key\": \"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\", \"to\": \"Other title\", \"at\": -1}]}\n"
+  },
+  "mask": [
+    "\"at\": \\d+"
+  ]
+}
