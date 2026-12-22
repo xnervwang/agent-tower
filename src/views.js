@@ -888,7 +888,8 @@ function create(host, opts = {}) {
   keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
   const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
     open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
-  /* The Resources view: what the conversation in front registered (src/resources-view.js). */
+  /* The Resources view: what the conversation selected in the Conversations view registered, or while none is, the one
+     in front (src/resources-view.js). */
   const resourceTitle = (sourceId, sessionId) => {
     const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
     const t = String((r && r.title) || sessionId).replace(/\s+/g, ' ').trim();
@@ -897,6 +898,19 @@ function create(host, opts = {}) {
   const resourcesView = keep(createResourcesView({ vscode, resources, trusted, say, titleOf: resourceTitle,
     workspace: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath) }));
   resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
+  /* The conversation of the row selected in the Conversations view: a conversation's row, or a question or doing row
+     under it. None for no selection, the Stopped group or the problem row, and none for a conversation the list no
+     longer has, as after it was deleted, so the Resources view goes back to the one in front. */
+  const chosenRow = () => {
+    const el = (conversationsView.selection || [])[0];
+    const c = el && el.c;
+    const sourceId = c ? (c.source && c.source.id) || c.sourceId || '' : '';
+    const known = !!c && conversationsTree.data.running.concat(conversationsTree.data.stopped)
+      .some((x) => x.sessionId === c.sessionId && ((x.source && x.source.id) || x.sourceId || '') === sourceId);
+    return known ? { sourceId, sessionId: c.sessionId } : { sourceId: '', sessionId: '' };
+  };
+  const followChosen = () => { const t = chosenRow(); resourcesView.provider.setChosen(t.sourceId, t.sessionId); };
+  keep(conversationsView.onDidChangeSelection(followChosen));
   let attentionLists = [];
   /* The background work the conversations of this window's chat pages started that ended without finishing, from their
      events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
@@ -1131,6 +1145,7 @@ function create(host, opts = {}) {
     try {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
+        followChosen();
         paintConversations();
         /* With the view off, the notifications and the session list read plans, so this is a pass too: plans read in
            neither it nor the one before are let go. */
@@ -1175,6 +1190,7 @@ function create(host, opts = {}) {
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());
+      followChosen();
       answerView.setLanguage(conversationsLang());
       /* The question on screen is only as good as the last pass: the row it is on may have been reworded, finished, or
          its conversation stopped. */
