@@ -7,7 +7,9 @@
  * Step scheduled-alarm of test/vscode/chat/run.js: the alarm clock of a conversation a scheduled task will send to
  * (src/scheduled-tasks/alarms.js), in a window of its own (lib/scheduled-kit.js) with stand-ins of Claude Code
  * (helper/claude-stand-in.js), Codex (test/fake-codex-app-server.js) and Antigravity (test/fake-agy.js) beside OpenCode
- * on the run's fake backend. Each wait is for what the window shows, never a fixed time, and nothing is reopened.
+ * on the run's fake backend. Each wait is for what the window shows, never a fixed time, and nothing is reopened. The
+ * window's folder is trusted in Claude Code first, as the Claude Code steps do, and a modal dialog of VS Code's that comes
+ * up meanwhile (the Codex work plan's "Trust the work plan hooks in Codex?") is noted and put away before the next click.
  *
  * - Temporary as well: an OpenCode conversation with a task made in New Scheduled Task's form has its tab titled with
  *   the clock before the title; made temporary right after its turn (Agent Tower's addTemporary, which takes only a
@@ -80,6 +82,30 @@ async function run(t) {
     const bare = (l) => typeof l === 'string' && !l.includes(ALARM);
     const rowOf = (rs, id) => (rs || []).find((r) => r.id === id && r.section !== 'closed') || null;
     const ocSource = (await w.ext('return api.test.source.id;').catch(() => '')) || 'opencode';
+    const folder = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;').catch(() => '');
+    const trusted = await w.call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)});
+      return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder).catch((e) => String(e));
+    check(trusted === true, `${NAME}: the window's folder is trusted in Claude Code, so that no page asks first`, trusted);
+    /* A modal dialog that came up, noted and put away: Claude Code's folder trust answered Trust folder, any other
+       cancelled. */
+    const calm = async () => {
+      for (let i = 0; i < 3; i++) {
+        const d = await k.dialog();
+        if (!d) return;
+        console.log(`  note  ${NAME}: a dialog was up: ${JSON.stringify(d).slice(0, 400)}`);
+        await k.pressDialog(d.buttons.includes('Trust folder') ? 'Trust folder' : d.buttons.includes('Cancel') ? 'Cancel' : d.buttons[d.buttons.length - 1]);
+        await sleep(500);
+      }
+    };
+    /* h.newIn(), once more after putting away a dialog that took its click. */
+    const newIn = async (label) => {
+      await calm();
+      try { return await h.newIn(label); } catch (e) {
+        console.log(`  note  ${NAME}: the New bar could not be used (${String(e.message || e).split('\n')[0]}); once more after any dialog is put away`);
+        await calm();
+        return h.newIn(label);
+      }
+    };
     const made = (c, task) => !!task && task.target.kind === 'conversation' && task.target.engine === c.engine && task.target.sessionId === c.id;
     const fields = (c, name) => ({ name, target: c.id, prompt: 'Look at the build.', preset: 'daily', time: '06:00', tz: 'UTC', ...(c.engine === 'antigravity' ? {} : { whenClosed: false }) });
 
@@ -117,7 +143,7 @@ async function run(t) {
       convs.push({ engine: 'opencode', source: ocSource, id: oc.id, label: 'OpenCode' });
     }
     for (const [engine, source, label, words] of [['claude', 'claude-code', 'Claude Code', 'Reply with the single word ready'], ['codex', 'codex', 'Codex', 'hello']]) {
-      const id = await h.newIn(label);
+      const id = await newIn(label);
       if (!check(!!id, `${NAME}: the New bar starts a ${label} conversation in a tab`, { tabs: await tabIds(), agent: await h.newAgent() })) return;
       const answered = await sendWait(id, words);
       if (!check(!!answered, `${NAME}: the ${label} conversation has a turn of its own`, { id, snapshot: await snap(id), tabs: await tabIds() })) return;
@@ -138,6 +164,7 @@ async function run(t) {
     // S3. A task for each of the four: the clock on its row and its tab.
     const tasks = {};
     for (const c of convs) {
+      await calm();
       const task = await k.makeTask(fields(c, `Alarm ${c.engine}`));
       if (!check(made(c, task), `${NAME}: the form makes a task that sends to the ${c.label} conversation`, task)) return;
       tasks[c.engine] = task;
@@ -160,6 +187,7 @@ async function run(t) {
     const rows = convs.map((c) => rowOf(all.rs, c.id));
     check(rows.every((r) => bare(r.title) && r.alarmTip === TIP), `${NAME}: the clock is not in any row's title, and its hover says "${TIP}"`, rows.map((r) => [r.title, r.alarmTip]));
     const titles = rows.map((r) => r.title.trim());
+    await calm();
     await k.toastsAway();
     await h.away();
     await shot('scheduled-alarm-01-list', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: SIDEBAR,
@@ -171,6 +199,7 @@ async function run(t) {
         + `then the title; the tab "${all.plainLabel}" has no clock, and one tab starts with the hourglass alone. The OpenCode page is in front.` });
 
     // S4. The filter's Scheduled.
+    await calm();
     await h.show();
     await h.choose('scheduled');
     const only = await h.wait((rs) => {
@@ -186,10 +215,12 @@ async function run(t) {
     await h.done();
 
     // S5. Pause and Resume, each agent's in turn.
+    await calm();
     const v = await k.view();
     const look = async (c) => { const rs = await h.rows().catch(() => null); return { r: rowOf(rs, c.id), l: await labelOf(c.id) }; };
     for (const c of convs) {
       const id = tasks[c.engine].id;
+      await calm();
       await k.act(v, id, 'pause');
       const off = await until(async () => { const x = await look(c); return x.r && !x.r.alarm && !x.r.shown && bare(x.l) ? x : null; }, 20000, 300);
       check(!!off, `${NAME}: ${c.label}: Pause takes the clock off its row and its tab at once, and the filtered list leaves the row out`, await look(c));
@@ -201,6 +232,7 @@ async function run(t) {
     // S6. Delete, each agent's in turn.
     for (const c of convs) {
       const id = tasks[c.engine].id;
+      await calm();
       await k.act(v, id, 'remove');
       const asked = await until(() => k.dialog(), 10000);
       if (asked) await k.pressDialog('Delete');
