@@ -42,7 +42,7 @@ The schedule and next run time use the task's time zone. An example next run tim
 | **Cancelled** | You rejected it |
 | **Runs on** and a machine's name | It was made on another machine that shares your home folder |
 
-Agent Tower's background process deletes a one-time task and its run history a set number of days after it runs or is missed, just as [**Delete**](#run-pause-edit-and-delete) does. Deletion leaves the conversation unchanged whether the task sent its prompt there or started the conversation itself. Set the number of days with `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays`. The default is `3`; set it to `0` to keep one-time tasks until you delete them.
+Agent Tower's background process deletes a one-time task and its run history a set number of days after the task runs or is missed. It does this even when no VS Code window is open. [**Delete**](#run-pause-edit-and-delete) archives any new, non-temporary conversation the task started. Automatic deletion leaves it unchanged. Neither affects an existing conversation the task sent its prompt to. Both delete any temporary conversation the task started. For timing, see [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task). Set the number of days with `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays`. The default is `3`; set it to `0` to keep one-time tasks until you delete them.
 
 Until deletion, the row shows the time left, for example `Removed automatically in 3 days`. With less than a day left, it counts hours, then minutes. The countdown's hover text gives the deletion time and the setting.
 
