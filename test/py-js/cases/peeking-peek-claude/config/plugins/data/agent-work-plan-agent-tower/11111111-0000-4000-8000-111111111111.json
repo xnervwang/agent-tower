@@ -1,0 +1,21 @@
+{
+ "nodes": [
+  {
+   "title": "Fix the test",
+   "state": "doing"
+  },
+  {
+   "title": "Merge?",
+   "state": "waiting",
+   "waitingOn": "user",
+   "question": "Merge it now?"
+  }
+ ],
+ "brief": {
+  "summary": "Fixing the build.",
+  "status": {
+   "doing": "Testing",
+   "next": "Merge"
+  }
+ }
+}

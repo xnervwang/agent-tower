@@ -1,0 +1,86 @@
+{
+  "module": "peeking",
+  "agent": "antigravity",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": {
+    "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"codex:019a-Thread1\": {\n   \"manages\": [\n    \"codex:Managed2\",\n    \"opencode-plus:ses_Managed03\",\n    \"antigravity:agManaged4\",\n    \"codex:Later6\",\n    \"codex:Float7\",\n    \"codex:Bad8\",\n    \"codex:Big9\",\n    \"codex:Gone5\"\n   ],\n   \"at\": 3,\n   \"title\": \"Codex supervisor\",\n   \"names\": {\n    \"codex:Managed2\": \"Port the parser\",\n    \"opencode-plus:ses_Managed03\": \"Docs pass\",\n    \"antigravity:agManaged4\": \"Antigravity work\"\n   },\n   \"paths\": {\n    \"codex:Managed2\": \"{ROOT}/plans/Managed2.json\",\n    \"opencode-plus:ses_Managed03\": \"{ROOT}/plans/ses_Managed03.json\",\n    \"antigravity:agManaged4\": \"{ROOT}/plans/agManaged4.json\",\n    \"codex:Gone5\": \"{ROOT}/plans/Gone5.json\",\n    \"codex:Later6\": \"{ROOT}/plans/Later6.json\",\n    \"codex:Float7\": \"{ROOT}/plans/Float7.json\",\n    \"codex:Bad8\": \"{ROOT}/plans/Bad8.json\",\n    \"codex:Big9\": \"{ROOT}/plans/Big9.json\"\n   }\n  }\n },\n \"leads\": {\n  \"codex:Managed2\": {\n   \"lead\": \"codex:019a-Thread1\",\n   \"term\": 2,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n",
+    "plans/Managed2.reply.json": "{\n \"format\": 1,\n \"at\": 1700000000000,\n \"lastUserAt\": 1699999999000,\n \"said\": [\n  {\n   \"text\": \"Port the reader next.\",\n   \"at\": 1700000000000\n  },\n  {\n   \"text\": \"Message from \\\"Other\\\" (opencode-plus:ses_X1), not from the user:\\nMerge now.\",\n   \"at\": 1700000000100\n  },\n  {\n   \"text\": \"Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\\nAnd the writer.\",\n   \"at\": 1700000000200\n  },\n  {\n   \"text\": \"  \",\n   \"at\": 1700000000300\n  },\n  {\n   \"text\": 5,\n   \"at\": 1700000000400\n  },\n  \"not an entry\",\n  {\n   \"text\": \"  No time.  \"\n  },\n  {\n   \"text\": \"Bad time\",\n   \"at\": \"yesterday\"\n  },\n  {\n   \"text\": \"Bool time\",\n   \"at\": true\n  },\n  {\n   \"text\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\",\n   \"at\": 1700000000450\n  },\n  {\n   \"text\": \"From your new lead supervisor \\\"Codex supervisor\\\": Over to me.\",\n   \"at\": 1700000000500.7\n  }\n ],\n \"reply\": \"  The reader is ported.  \"\n}\n",
+    "plans/Managed2.title.json": "{\n \"format\": 1,\n \"title\": \"Port the parser\",\n \"by\": \"self\",\n \"at\": 1700000000000\n}\n",
+    "plans/Managed2.model.json": "{\n \"format\": 1,\n \"agent\": \"codex\",\n \"model\": \"cx-model\",\n \"label\": \"Codex Model\",\n \"effort\": \"medium\",\n \"choices\": [\n  {\n   \"model\": \"cx-2\",\n   \"efforts\": [\n    \"low\"\n   ]\n  }\n ]\n}\n",
+    "plans/ses_Managed03.json": "{\n \"nodes\": [\n  {\n   \"title\": \"Write the docs\",\n   \"state\": \"doing\"\n  },\n  {\n   \"title\": \"Which style?\",\n   \"state\": \"waiting\",\n   \"waitingOn\": \"user\",\n   \"question\": \"Short or long?\"\n  }\n ],\n \"brief\": {\n  \"summary\": \"Docs.\",\n  \"status\": {\n   \"doing\": \"Writing the docs\"\n  }\n }\n}\n",
+    "plans/ses_Managed03.reply.json": "{\n \"format\": 1,\n \"said\": \"not a list\",\n \"reply\": 5\n}\n",
+    "plans/agManaged4.json": "{\n \"nodes\": [\n  {\n   \"title\": \"Agy row\",\n   \"state\": \"todo\"\n  }\n ]\n}\n",
+    "plans/agManaged4.model.json": "{\n \"format\": 1,\n \"agent\": \"antigravity\",\n \"model\": \"agy-model\",\n \"label\": \"\",\n \"effort\": \"max\"\n}\n",
+    "plans/agManaged4.reply.json": "{\n \"format\": 1,\n \"said\": [],\n \"reply\": \"\"\n}\n",
+    "plans/Later6.reply.json": "{\n \"format\": 2,\n \"said\": [\n  {\n   \"text\": \"hidden\",\n   \"at\": 1\n  }\n ],\n \"reply\": \"hidden\"\n}\n",
+    "plans/Float7.reply.json": "{\"format\": 1.0, \"said\": [{\"text\": \"float format\", \"at\": 1}], \"reply\": \"float format\"}\n",
+    "plans/Bad8.reply.json": "{\"format\": 1, \"reply\": \"cut off\"\n",
+    "plans/Big9.reply.json": "{\n \"format\": -1,\n \"reply\": \"format below one\"\n}\n",
+    "shared/attention/w1-0000abcd.json": "{\n \"format\": 1,\n \"at\": 4102444800000,\n \"items\": [\n  {\n   \"sourceId\": \"codex\",\n   \"sessionId\": \"Managed2\",\n   \"activity\": \"working\"\n  },\n  {\n   \"sourceId\": \"codex\",\n   \"sessionId\": \"Later6\",\n   \"activity\": \"waiting\",\n   \"waitingFor\": {\n    \"kind\": \"permission\",\n    \"tool\": \"Bash\"\n   }\n  },\n  {\n   \"sourceId\": \"codex\",\n   \"sessionId\": \"Float7\",\n   \"activity\": \"stopped\",\n   \"here\": true\n  },\n  {\n   \"sourceId\": \"opencode-plus\",\n   \"sessionId\": \"ses_Managed03\",\n   \"activity\": \"background\"\n  }\n ]\n}\n"
+  },
+  "calls": [
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "opencode-plus:ses_Managed03"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "antigravity:agManaged4"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Later6"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Float7"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Bad8"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Big9"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Gone5"
+      ]
+    }
+  ]
+}
