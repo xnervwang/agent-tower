@@ -1,0 +1,22 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "skip_on": [
+  "darwin",
+  "win32"
+ ],
+ "needs": [
+  "/usr/share/zoneinfo/right/America/New_York"
+ ],
+ "calls": [
+  {
+   "function": "describe",
+   "args": [
+    "right/America/New_York",
+    1792341660
+   ]
+  }
+ ]
+}
