@@ -112,7 +112,7 @@ function startSessionList(host, opts = {}) {
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
     storageDir: context.storageUri && context.storageUri.scheme === 'file' ? context.storageUri.fsPath : '',
     asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
-    stewards: host.stewards, depCounts: host.depCounts, language: () => vscode.env.language, newDefault: host.newDefault, lookForAgents: host.lookForAgents, resources: host.resources,
+    stewards: host.stewards, depCounts: host.depCounts, alarmed: host.alarmed, language: () => vscode.env.language, newDefault: host.newDefault, lookForAgents: host.lookForAgents, resources: host.resources,
   }, opts.list || {});
   /* A conversation in the agent and place the New bar would use, started here rather than by the page (newSession
      below). Temporary while the bar's hourglass is on, as from the page. */

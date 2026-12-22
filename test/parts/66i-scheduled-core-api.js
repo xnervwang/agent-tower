@@ -7,8 +7,9 @@
  * scheduledTasks, through which Agent Tower's own chat pages reach the scheduled tasks of their window (src/host.js,
  * src/views.js scheduledPages(), src/scheduled-tasks/window.js page): of(key) is what a conversation's page shows,
  * nothing while agentTower.chat.scheduledTasks is off; onDidChange() fires when that may differ, the setting turned on
- * or off among it; act() and schedule() do nothing for a button that does not exist and never throw. Without the views
- * a page shows nothing. It is for the chat pages, not a feature of the protocol.
+ * or off among it; act() and schedule() do nothing for a button that does not exist and never throw; targets() names
+ * the conversations whose tabs have the alarm clock, none while the setting is off. Without the views a page shows
+ * nothing. It is for the chat pages, not a feature of the protocol.
  */
 const { boot } = require('../boot');
 
@@ -17,7 +18,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const b = boot(root, tmp, {});
     const st = b.api.scheduledTasks;
-    eq([typeof st, Object.isFrozen(st), Object.keys(st || {}).sort()], ['object', true, ['act', 'of', 'onDidChange', 'schedule']], 'the core hands the chat pages four calls');
+    eq([typeof st, Object.isFrozen(st), Object.keys(st || {}).sort()], ['object', true, ['act', 'of', 'onDidChange', 'schedule', 'targets']], 'the core hands the chat pages five calls');
+    eq([st.targets(), Object.isFrozen(st.targets())], [[], true], 'with the setting off no conversation has the alarm clock');
     eq(st.of('claude:conv-here'), OFF, 'with the setting off a page shows nothing');
     let told = 0;
     const sub = st.onDidChange(() => { told++; });
@@ -39,7 +41,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const b = boot(root, tmp, { views: false });
-    eq(b.api.scheduledTasks.of('claude:conv-here'), OFF, 'without the views a page shows nothing');
+    eq([b.api.scheduledTasks.of('claude:conv-here'), b.api.scheduledTasks.targets()], [OFF, []], 'without the views a page shows nothing and no tab has the alarm clock');
     eq(await b.api.scheduledTasks.act('a1a1a1a1a1a1', 'run'), false);
     b.api.scheduledTasks.schedule('claude:conv-here');
     const sub = b.api.scheduledTasks.onDidChange(() => {});

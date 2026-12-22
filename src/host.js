@@ -811,13 +811,22 @@ function start(context, log, opts = {}) {
        as a task's target names it): whether its agent map shows the section, the tasks the map lists, and those that
        wait for the user's approval. act(id, action, revision) does one of a task's buttons ('run', 'pause', 'resume',
        'edit', 'remove') or answers its card ('approve', 'reject') for the revision the card showed, and resolves to
-       whether it was done; schedule(key) opens the form for a new task with that conversation chosen; onDidChange(fn)
-       fires when of() may answer differently and returns { dispose }. Without the views of() shows nothing. None throws
-       or rejects. */
+       whether it was done; schedule(key) opens the form for a new task with that conversation chosen; targets() is a
+       frozen array of the keys of the conversations a task will send to, which have the alarm clock before their tab
+       titles (src/scheduled-tasks/alarms.js decides, for the session list's rows as well), [] while the setting is off;
+       onDidChange(fn) fires when of() or targets() may answer differently and returns { dispose }. Without the views
+       of() shows nothing and targets() names none. None throws or rejects. */
     scheduledTasks: Object.freeze({
       of: (key) => {
         const pages = schedulePages();
         try { return pages ? pages.of(key) : NO_SCHEDULES(); } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); return NO_SCHEDULES(); }
+      },
+      targets: () => {
+        const pages = schedulePages();
+        try {
+          const keys = pages && typeof pages.targets === 'function' ? pages.targets() : [];
+          return Object.freeze(Array.isArray(keys) ? keys.filter((k) => typeof k === 'string') : []);
+        } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); return Object.freeze([]); }
       },
       act: (id, action, revision) => {
         const pages = schedulePages();

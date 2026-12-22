@@ -92,10 +92,12 @@ function newAgentsOf(model) {
 
 /*
  * The filter menu, as Claude Code's Sessions view has it: Active, then Status, then Tabs, any of them chosen at once,
- * and this list's Pinned after them. A conversation has one status: Needs input while it waits on the user (a red dot
+ * and this list's Pinned and Scheduled after them. A conversation has one status: Needs input while it waits on the user (a red dot
  * or ring), else Working while a turn or background work runs (a green dot or ring), else Completed. Active is Needs
- * input, Working or a reply not read yet. Open is open in this window. The flags are the ones the host gives a row:
- * `needs` and `runs` as passes(row, 'needs') and runs() in src/session-rules.js have them, `unread` and `here`.
+ * input, Working or a reply not read yet. Open is open in this window. Scheduled is a conversation a scheduled task
+ * will send its prompt to, the one whose row draws the alarm clock: the same `alarm` flag decides both
+ * (src/scheduled-tasks/alarms.js). The flags are the ones the host gives a row:
+ * `needs` and `runs` as passes(row, 'needs') and runs() in src/session-rules.js have them, `unread`, `here` and `alarm`.
  */
 const STATUSES = [['needs', 'Needs input'], ['working', 'Working'], ['completed', 'Completed']];
 const TABS = [['open', 'Open'], ['closed', 'Closed']];
@@ -107,30 +109,32 @@ const CHIP_CHOICE = { open: { tabs: ['open'] }, running: { statuses: ['working']
 function filterOf(saved) {
   const f = typeof saved === 'string' ? CHIP_CHOICE[saved] || {} : saved && typeof saved === 'object' ? saved : {};
   const pick = (v, all) => (Array.isArray(v) ? all.map(([k]) => k).filter((k) => v.includes(k)) : []);
-  return { active: f.active === true, statuses: pick(f.statuses, STATUSES), tabs: pick(f.tabs, TABS), pinned: f.pinned === true };
+  return { active: f.active === true, statuses: pick(f.statuses, STATUSES), tabs: pick(f.tabs, TABS), pinned: f.pinned === true, scheduled: f.scheduled === true };
 }
 /* How many choices are on. */
-function chosenOf(f) { return (f.active ? 1 : 0) + f.statuses.length + f.tabs.length + (f.pinned ? 1 : 0); }
+function chosenOf(f) { return (f.active ? 1 : 0) + f.statuses.length + f.tabs.length + (f.pinned ? 1 : 0) + (f.scheduled ? 1 : 0); }
 /* What the list says when the filter leaves out every row that the agents shown and the search leave, in Claude Code's
    words: "No active" while Active is the only choice and there is no search. */
 function unmatchedWords(f, searching) { return chosenOf(f) === 1 && f.active && !searching ? 'No active conversations' : 'No conversations match the filter'; }
 /* Whether the filter keeps a row. With nothing chosen it keeps every row, and otherwise no archived one. Active keeps
    what it counts and the conversation in front (`front`), whatever else is chosen. The other choices keep a row with
-   one of the statuses chosen, if any are, one of the tabs chosen, if any are, and a pin, if Pinned is. */
+   one of the statuses chosen, if any are, one of the tabs chosen, if any are, a pin, if Pinned is, and the alarm
+   clock, if Scheduled is. */
 function keeps(r, f, front) {
   if (!chosenOf(f)) return true;
   if (r.archived) return false;
   if (f.active && (front || isActive(r))) return true;
-  if (!f.statuses.length && !f.tabs.length && !f.pinned) return false;
+  if (!f.statuses.length && !f.tabs.length && !f.pinned && !f.scheduled) return false;
   if (f.statuses.length && !f.statuses.includes(statusOf(r))) return false;
   if (f.tabs.length && !f.tabs.includes(r.here ? 'open' : 'closed')) return false;
+  if (f.scheduled && !r.alarm) return false;
   return !f.pinned || !!r.pinned;
 }
 /* The menu's counts, over `rows` (those of every section but Recently closed, which only repeats rows of the others),
    each conversation once, leaving out archived ones and those of an agent hidden (`shown(row)` false). A search does
    not change them, as in Claude Code's view. */
 function filterCounts(rows, shown) {
-  const out = { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0 };
+  const out = { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0, scheduled: 0 };
   const seen = new Set();
   for (const r of rows) {
     if (!r || seen.has(r.key)) continue;
@@ -140,6 +144,7 @@ function filterCounts(rows, shown) {
     out[r.here ? 'open' : 'closed']++;
     if (isActive(r)) out.active++;
     if (r.pinned) out.pinned++;
+    if (r.alarm) out.scheduled++;
   }
   return out;
 }
@@ -206,6 +211,8 @@ function dimShare(fg, bg, least) {
     filter: ['M2.5 3h11L9.5 8v4.5l-3 1V8z'],
     /* A bell, the mark of a reply not read. */
     mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
+    /* An alarm clock, the mark of a conversation a scheduled task will send to. */
+    alarm: ['M8 4a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9z', 'M8 6.5v2l1.5 1', 'M2.5 5l2.5-2.5', 'M13.5 5L11 2.5', 'M5 12l-1.5 1.5', 'M11 12l1.5 1.5'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
     tab: ['M2.5 12.5v-8h4l1 1.5h6v6.5z'],
@@ -1129,13 +1136,14 @@ function dimShare(fg, bg, least) {
       ...STATUSES.map(([k, label], i) => item(k, label, f.statuses.includes(k), { separatorBefore: i === 0, heading: i === 0 ? 'Status' : '',
         dot: k === 'needs' ? 'red' : k === 'working' ? 'green' : '' })),
       ...TABS.map(([k, label], i) => item(k, label, f.tabs.includes(k), { separatorBefore: i === 0, heading: i === 0 ? 'Tabs' : '' })),
-      item('pinned', 'Pinned', f.pinned, { separatorBefore: true })];
+      item('pinned', 'Pinned', f.pinned, { separatorBefore: true }), item('scheduled', 'Scheduled', f.scheduled, {})];
   }
   function toggleChoice(k) {
     const f = ui.filter;
     const flip = (list) => (list.includes(k) ? list.filter((x) => x !== k) : list.concat(k));
     if (k === 'active') f.active = !f.active;
     else if (k === 'pinned') f.pinned = !f.pinned;
+    else if (k === 'scheduled') f.scheduled = !f.scheduled;
     else if (STATUSES.some(([s]) => s === k)) f.statuses = flip(f.statuses);
     else f.tabs = flip(f.tabs);
     ui.filter = filterOf(f);

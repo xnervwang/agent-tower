@@ -914,7 +914,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   const slClose = async () => { for (let i = 0; i < 4 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape'); };
   const slItem = (label, sub = false) => sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   /* The filter button's menu. slChoose() opens it unless it is open, then ticks or unticks each choice named: 'active',
-     'needs', 'working', 'completed', 'open', 'closed' or 'pinned'. slChoices() reads each choice's count and tick while it
+     'needs', 'working', 'completed', 'open', 'closed', 'pinned' or 'scheduled'. slChoices() reads each choice's count and tick while it
      is open. slUnfilter() unticks them all and closes it. slFilterCounts() gives the counts the menu shows with every
      agent shown, from the page's own filterCounts() over the rows drawn, without opening it. */
   const slChoose = async (...ks) => {

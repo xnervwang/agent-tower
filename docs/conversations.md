@@ -146,6 +146,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Stripe at the start | Where it is open. Solid blue: in a tab or the sidebar of this window. Blue outline: somewhere else: another VS Code window, a terminal or another program. No stripe: no tab or window shows it. A conversation its agent still runs in the background has no stripe either, but it counts as open and stays out of `Recently closed`; clicking it opens it in this window again |
 | Agent icon | The agent the conversation runs in. For Claude Code, Codex, Antigravity and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon). The icon is filled while the conversation's own program runs, including when a tab or window shows the conversation and when the agent runs it in the background. Once nothing runs the conversation, the icon is an outline even if the tab is still open. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold crown in place of the letter. An agent from another extension shows its own logo |
 | Dot on the icon | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you, or only background work is running. Another extension's logo shows a green ring for background work alone. No dot: none of these |
+| Alarm clock, before the title | A [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to it. Point at it to see `A scheduled task sends its prompt to this conversation` |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Badges | Up to two labels from its agent, followed by the worktree name. If the conversation belongs to another project, the project name comes last |
 | `· 3 processes`, in red | More than one process has it open |
@@ -254,10 +255,11 @@ Point at the funnel to see `Filter by status`, or `Filter by status, <n> selecte
 | `Open` (under `Tabs`) | Conversations open in this window |
 | `Closed` (under `Tabs`) | Conversations not open in this window |
 | `Pinned` | Conversations with a purple pin |
+| `Scheduled` | Conversations with an [alarm clock](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) before the title: a scheduled task will send its prompt to them |
 
-Tick as many choices as you need. The menu stays open until you click outside it or press Escape. Ticking a choice hides archived conversations. The funnel button stays filled and looks pressed as long as a choice is ticked. Each choice has a checkbox and a count. A nonzero count has a red dot before it for **Needs input** and a green dot for **Working**.
+Tick as many choices as you need. With **Scheduled** ticked, the list changes as soon as a scheduled task is made, paused, resumed or deleted. The menu stays open until you click outside it or press Escape. Ticking a choice hides archived conversations. The funnel button stays filled and looks pressed as long as a choice is ticked. Each choice has a checkbox and a count. A nonzero count has a red dot before it for **Needs input** and a green dot for **Working**.
 
-Under `Status`, a conversation can match any of the choices you tick. The same applies under `Tabs`. You can filter by `Status` or `Tabs` alone. If you use both, a conversation must match a selected status and a selected tab choice to appear. Tick **Pinned** to require a pin as well. **Active** adds its conversations whatever else you've ticked.
+Under `Status`, a conversation can match any of the choices you tick. The same applies under `Tabs`. You can filter by `Status` or `Tabs` alone. If you use both, a conversation must match a selected status and a selected tab choice to appear. Tick **Pinned** to require a pin as well, and **Scheduled** to require the alarm clock. **Active** adds its conversations whatever else you've ticked.
 
 The counts include all conversations that aren't archived for the agents you show. A conversation that appears in two sections counts once. Searching doesn't change the counts.
 

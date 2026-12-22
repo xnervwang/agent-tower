@@ -93,6 +93,39 @@ Each new run appears at the top of the first page as soon as it starts, with the
 
 The tab keeps your page and scroll position while you look at another tab.
 
+## Conversations with an alarm clock
+
+An alarm clock (⏰) appears before a conversation's title in the **Conversations** sidebar, at the start of its chat tab title and at the end of its row in the **Conversations** view of the bottom panel while at least one scheduled task will send its prompt there. You see one clock even if several tasks send to the same conversation. This applies to Claude Code, Codex, Antigravity and OpenCode conversations.
+
+Point at the clock in the sidebar to see `A scheduled task sends its prompt to this conversation`. To list only conversations with a clock, tick **Scheduled** in the sidebar's filter menu. See [Narrow the list](conversations.md#narrow-the-list).
+
+### When the clock appears
+
+A task gives its conversation a clock when it sends its prompt to that existing conversation, is active, has not passed its end date and still has a run to come. You must have made the task yourself or approved its current version.
+
+A task gives no clock in these cases:
+
+- You or the scheduler paused it.
+- A model made or changed it and it is waiting for your approval, or you rejected it.
+- It is a one-time task that has run, was missed or expired.
+- You chose **Run now** on a one-time task, so it has no runs left.
+- The task was made on another machine that shares your home folder.
+- The task starts a new conversation each time, so it has no conversation of its own.
+
+If either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off, no tasks run and no conversations show a clock.
+
+The clock updates as soon as you create, pause, resume, approve, reject or delete a task, or choose **Run now** on a one-time task. This also applies when you make the change in another window, when a model makes it or when Agent Tower's background process automatically deletes a one-time task. You don't need to reopen the tab or the window.
+
+### The clock and the title
+
+On a temporary conversation's chat tab, the clock follows the hourglass, as in `⏳ ⏰ Fix the parser`. If you have an unread reply, its bell (🔔) stays after the title.
+
+The clock is separate from the title, so the rename box shows just the title. When you type a title or the agent gives the conversation one, Agent Tower removes ⏰, ⏳ and 🔔 wherever they appear before saving it.
+
+In the **Conversations** view of the bottom panel, the clock comes before the bell of an unread reply. Point at it there to see the same words.
+
+The sidebar draws the clock as an icon. The chat tab and the **Conversations** view use the ⏰ character, which needs an emoji font on Linux. See [Marks drawn as text](known-limits.md#marks-drawn-as-text).
+
 ## On the chat page
 
 ### In the Agent map
@@ -117,3 +150,4 @@ Choose **Approve** or **Reject** for the version shown on the card. See [Approve
 - [How scheduled tasks run](scheduled-tasks-runs.md)
 - [Tasks a model asks for](scheduled-tasks-models.md)
 - [Agent map](chat.md#agent-map)
+- [Narrow the list](conversations.md#narrow-the-list)

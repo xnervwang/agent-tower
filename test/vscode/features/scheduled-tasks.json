@@ -13,7 +13,8 @@
     "chat/scheduled-antigravity",
     "chat/scheduled-temp",
     "chat/scheduled-history",
-    "chat/scheduled-rename"
+    "chat/scheduled-rename",
+    "chat/scheduled-alarm"
   ],
   "looks": [
     "scheduled-view-00-no-host",
@@ -39,7 +40,12 @@
     "scheduled-history-01-first",
     "scheduled-history-02-last",
     "scheduled-history-03-narrow",
-    "scheduled-rename-00-renamed"
+    "scheduled-rename-00-renamed",
+    "scheduled-alarm-00-temporary",
+    "scheduled-alarm-01-list",
+    "scheduled-alarm-02-tabs",
+    "scheduled-alarm-03-filter",
+    "scheduled-alarm-04-panel"
   ],
   "settings": [],
   "commands": [

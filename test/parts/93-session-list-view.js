@@ -142,8 +142,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         eq(listed.map((r) => page.statusOf(r)), ['needs', 'working', 'completed', 'completed', 'needs', 'working'],
           'a conversation waiting on the user is Needs input even while it runs, one running is Working, and every other one Completed');
         eq([asIs(page.filterCounts(listed, () => true)), asIs(page.filterCounts(listed, (r) => r.s !== 'opencode-plus')), asIs(page.filterCounts([], () => true))],
-          [{ active: 3, needs: 1, working: 1, completed: 2, open: 1, closed: 3, pinned: 1 }, { active: 2, needs: 1, working: 1, completed: 1, open: 1, closed: 2, pinned: 1 },
-            { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0 }],
+          [{ active: 3, needs: 1, working: 1, completed: 2, open: 1, closed: 3, pinned: 1, scheduled: 0 }, { active: 2, needs: 1, working: 1, completed: 1, open: 1, closed: 2, pinned: 1, scheduled: 0 },
+            { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0, scheduled: 0 }],
           'the menu counts each conversation once, leaves archived ones out, and counts only the agents shown; Active is Needs input, Working and unread together');
         const kept = (f, front = '') => listed.slice(0, 5).filter((r) => page.keeps(r, page.filterOf(f), r.key === front)).map((r) => r.key).join('');
         eq([kept(null), kept({ active: true }), kept({ active: true }, 'c'), kept({ statuses: ['completed'] }), kept({ statuses: ['needs', 'working'] }),
@@ -151,12 +151,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
           kept({ statuses: ['working'], pinned: true }), kept({ tabs: ['open', 'closed'] })],
         ['wruca', 'wru', 'wruc', 'uc', 'wr', 'wuc', 'uc', 'wru', 'c', '', 'wruc'],
         'with nothing chosen every row stays; Active keeps the active ones and the one in front whatever else is chosen; the statuses, the tabs and Pinned each keep a row with one of their choices, and must all agree; an archived row stays only with nothing chosen');
+        const clocks = [{ key: 'p', s: 'codex', alarm: true }, { key: 'q', s: 'codex' }, { key: 'z', s: 'codex', alarm: true, archived: true },
+          { key: 's', s: 'codex', alarm: true, pinned: true, runs: true }, { key: 't', s: 'claude', pinned: true }];
+        const keptOf = (f) => clocks.filter((r) => page.keeps(r, page.filterOf(f), false)).map((r) => r.key).join('');
+        eq([keptOf({ scheduled: true }), keptOf({ scheduled: true, pinned: true }), keptOf({ scheduled: true, statuses: ['completed'] }), page.filterCounts(clocks, () => true).scheduled,
+          page.chosenOf(page.filterOf({ scheduled: true, pinned: true }))], ['ps', 's', 'p', 2, 2],
+        'Scheduled keeps the rows that draw the alarm clock, archived ones apart, must agree with the other choices as Pinned does, and counts them');
         eq(['all', 'open', 'running', 'needs', 'pinned', 'bogus', undefined, { active: 'yes', statuses: ['working', 'bogus', 'needs', 'working'], tabs: 'open', pinned: 1 }]
           .map((f) => asIs(page.filterOf(f))),
-        [{ active: false, statuses: [], tabs: [], pinned: false }, { active: false, statuses: [], tabs: ['open'], pinned: false },
-          { active: false, statuses: ['working'], tabs: [], pinned: false }, { active: false, statuses: ['needs'], tabs: [], pinned: false },
-          { active: false, statuses: [], tabs: [], pinned: true }, { active: false, statuses: [], tabs: [], pinned: false },
-          { active: false, statuses: [], tabs: [], pinned: false }, { active: false, statuses: ['needs', 'working'], tabs: [], pinned: false }],
+        [{ active: false, statuses: [], tabs: [], pinned: false, scheduled: false }, { active: false, statuses: [], tabs: ['open'], pinned: false, scheduled: false },
+          { active: false, statuses: ['working'], tabs: [], pinned: false, scheduled: false }, { active: false, statuses: ['needs'], tabs: [], pinned: false, scheduled: false },
+          { active: false, statuses: [], tabs: [], pinned: true, scheduled: false }, { active: false, statuses: [], tabs: [], pinned: false, scheduled: false },
+          { active: false, statuses: [], tabs: [], pinned: false, scheduled: false }, { active: false, statuses: ['needs', 'working'], tabs: [], pinned: false, scheduled: false }],
         'a saved filter is read back checked, in the menu\'s order; one saved as a single name is the same choice in the menu');
         eq([page.chosenOf(page.filterOf(null)), page.chosenOf(page.filterOf({ active: true, statuses: ['needs', 'completed'], tabs: ['open'], pinned: true }))], [0, 5],
           'the button counts the choices that are on');

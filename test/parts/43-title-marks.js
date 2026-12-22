@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The marks drawn with a conversation's title (src/title-marks.js): stripped wherever they stand, then shown with one
- * hourglass first for a temporary conversation and one bell at the end for an unread reply. A supervisor's title gets
+ * hourglass first for a temporary conversation, one alarm clock after it for a conversation a scheduled task will send
+ * to, and one bell at the end for an unread reply. A supervisor's title gets
  * no mark: its letter icon shows it (chat/src/host/logo.js). The crown and the service bell earlier builds put after a
  * supervisor's title, and the envelopes earlier builds put after a title with an unread reply, are still taken off.
  */
@@ -42,4 +43,18 @@ module.exports = async ({ eq, root }) => {
   'withTemporary puts one hourglass before the title, keeping the bell after it, and withMarks alone leaves none');
   eq(Object.keys(tm).includes('CROWN') && tm.CROWN, C, 'the crown of earlier builds is still named, for what reads their titles');
   eq(tm.HOURGLASS, H, 'the hourglass it draws is U+23F3');
+
+  /* The alarm clock of a conversation a scheduled task sends to: drawn, never kept, after the hourglass when both hold. */
+  const A = '\u23F0';
+  eq(tm.ALARM, A, 'the alarm clock it draws is U+23F0');
+  eq([A + ' Title', 'Title ' + A, A + '\uFE0F Ti ' + A + '\uFE0E tle', H + ' ' + A + ' Title ' + E, 'Wake ' + A + ' me'].map(tm.withoutMarks),
+    ['Title', 'Title', 'Ti tle', 'Title', 'Wake me'],
+    'an alarm clock is taken off anywhere in the title, with or without the variation selector, as the hourglass is');
+  eq([tm.withAlarm('Title'), tm.withAlarm(A + ' Title ' + A), tm.withAlarm(''), tm.withAlarm(tm.withMarks(A + ' Title', { unseen: true })), tm.withMarks(A + ' Title', {})],
+    [A + ' Title', A + ' Title', A, `${A} Title ${E}`, 'Title'],
+    'withAlarm puts one alarm clock before the title, keeping the bell after it, and withMarks alone leaves none');
+  eq([tm.withTemporary(tm.withAlarm('Title')), tm.withAlarm(tm.withTemporary('Title')), tm.withAlarm(tm.withTemporary(tm.withMarks('Title', { unseen: true }))),
+    tm.withTemporary(tm.withAlarm(tm.withMarks('Title', { unseen: true }))), tm.withAlarm(H), tm.withTemporary(A), tm.withAlarm(H + '\uFE0F Title')],
+  [`${H} ${A} Title`, `${H} ${A} Title`, `${H} ${A} Title ${E}`, `${H} ${A} Title ${E}`, `${H} ${A}`, `${H} ${A}`, `${H} ${A} Title`],
+  'with both, the hourglass comes first and the alarm clock after it, whichever is put on first, and the bell stays last');
 };

@@ -14,6 +14,8 @@ const TEXT = {
     state: { prompt: 'at a permission prompt', needs: 'needs you', working: 'working', unread: 'replied, not read', idle: 'idle' },
     activity: { working: 'Running a turn', background: 'Turn over, only background work running', waiting: 'Waiting for you', stopped: 'Stopped' },
     unseen: 'Has a reply you have not read',
+    /* The alarm clock of a conversation a scheduled task will send to (src/scheduled-tasks/alarms.js). */
+    alarm: 'A scheduled task sends its prompt to this conversation',
     questions: (n) => (n === 1 ? '1 question' : `${n} questions`),
     open: (n) => `${n} open`,
     noPlan: 'no work plan',

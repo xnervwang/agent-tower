@@ -15,7 +15,8 @@
  *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette, panes and the panel's tabs) are left out; and
  *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
  * - the steps look for the view in the bottom panel's tab package.json puts it in alone, by the tab's title, and take its
- *   pictures there, none of the side bar, each with VS Code's notification toasts hidden first (toastsAway());
+ *   pictures there, none of the side bar, each with VS Code's notification toasts hidden first (toastsAway()); only a
+ *   step that reads the Conversations list in the side bar (lib/session-list.js) takes pictures of the side bar, of that list;
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
  *   and agentTower.chat.scheduledTasks on unless the step says otherwise, or leaves it out of the settings when the step
  *   gives it as undefined, as scheduled-view does to read the default before it first turns the setting off;
@@ -175,9 +176,13 @@ module.exports = async ({ eq, tmp, root }) => {
       'and the kit shows the containers it reads by a view\'s focus command, never by the container\'s own, which hides a panel container in front');
     /* The steps that use the kit; the chat page's scheduled-map reads the Agent map in its own window and takes its own pictures. */
     const steps = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n) && n !== 'scheduled-kit.js' && /require\(['"]\.\/scheduled-kit['"]\)/.test(fs.readFileSync(path.join(LIB, n), 'utf8')));
-    const parts = steps.flatMap((n) => [...fs.readFileSync(path.join(LIB, n), 'utf8').matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2]]));
-    eq([parts.length >= 10, parts.filter(([, p]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],
-      'and every picture a step takes is of the bottom panel, the editor area or the notifications, none of the side bar');
+    const parts = steps.flatMap((n) => {
+      const src = fs.readFileSync(path.join(LIB, n), 'utf8');
+      const list = /require\(['"]\.\/session-list['"]\)/.test(src);
+      return [...src.matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2], list]);
+    });
+    eq([parts.length >= 10, parts.filter(([, p, list]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p) && !(list && p === 'SIDEBAR')).map(([n, p]) => [n, p])], [true, []],
+      'and every picture a step takes is of the bottom panel, the editor area or the notifications, or of the side bar by a step that reads the Conversations list there');
     /* VS Code's notification toasts show over the bottom right of the window, over the bottom panel: every picture of
        the panel hides them first, as toastsAway() does, which keeps them in the list. */
     const unshaded = steps.flatMap((n) => {

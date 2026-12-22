@@ -22,6 +22,12 @@
  *                              of task `id` with 'approve' or 'reject' for that revision, once the page has been shown a
  *                              card for that task, and the page gets ANSWERED { id, ok }. Returns the function that stops
  *                              listening.
+ *   alarms(tasks, { engineOf })
+ *                              the conversations a scheduled task will send to, as the core names them (tasks.targets(),
+ *                              which src/scheduled-tasks/alarms.js decides), for the alarm clock before their tab titles:
+ *                              is(id) for conversation `id`, of the engine engineOf(id) gives, or of any engine while it
+ *                              gives none; onDidChange(fn) fires once they changed, which follows each change the core
+ *                              tells; dispose(). Without the core's targets() no conversation has it.
  */
 const MESSAGE = 'scheduling';
 const NEW_TASK = 'scheduleTask';
@@ -93,4 +99,41 @@ function page(tasks, { key, post, webview } = {}) {
   return () => { for (const s of subs.splice(0)) if (s && typeof s.dispose === 'function') { try { s.dispose(); } catch (_) { /* gone */ } } };
 }
 
-module.exports = { keyOf, mapPart, page, MESSAGE, NEW_TASK, ANSWER, ANSWERED, ANSWERS };
+function alarms(tasks, { engineOf = () => '' } = {}) {
+  const can = !!tasks && typeof tasks === 'object' && typeof tasks.targets === 'function';
+  const read = () => {
+    try { const v = can ? tasks.targets() : []; return Array.isArray(v) ? v.filter((k) => typeof k === 'string' && k.indexOf(':') > 0) : []; } catch (_) { return []; }
+  };
+  let keys = new Set(read());
+  let sig = [...keys].sort().join('\n');
+  const heard = new Set();
+  const sub = can ? listen(tasks, () => {
+    const now = read();
+    const s = [...now].sort().join('\n');
+    if (s === sig) return;
+    sig = s;
+    keys = new Set(now);
+    for (const fn of [...heard]) { try { fn(); } catch (_) { /* the others still run */ } }
+  }) : null;
+  return {
+    is(id) {
+      if (typeof id !== 'string' || !id || !keys.size) return false;
+      let engine = '';
+      try { engine = String(engineOf(id) || ''); } catch (_) { engine = ''; }
+      if (engine) return keys.has(keyOf(engine, id));
+      for (const k of keys) if (k.slice(k.indexOf(':') + 1) === id) return true;
+      return false;
+    },
+    onDidChange(fn) {
+      if (typeof fn !== 'function') return { dispose() {} };
+      heard.add(fn);
+      return { dispose: () => { heard.delete(fn); } };
+    },
+    dispose() {
+      heard.clear();
+      if (sub && typeof sub.dispose === 'function') { try { sub.dispose(); } catch (_) { /* gone */ } }
+    },
+  };
+}
+
+module.exports = { keyOf, mapPart, page, alarms, MESSAGE, NEW_TASK, ANSWER, ANSWERED, ANSWERS };
