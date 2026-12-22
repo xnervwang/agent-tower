@@ -28,6 +28,7 @@
  *   history(id, page, anchor)     page `page` (from 1) of the task's whole history, newest first, the page numbers
  *                                 standing on `anchor` runs (0 for all there are): { task, running, rows, total,
  *                                 anchor, newer, page, pages, size }
+ *   retitle(id, title)            { title }: the task keeps `title` as its conversation's title, with no new revision
  *   entry()                       the host's entry that starts it while VS Code is closed, made again now
  *                                 ({ state, reason, wanted, needed, consent })
  *   newChoices(engine)            what the form offers for a task that starts a new conversation of `engine`:
@@ -75,6 +76,7 @@ function createClient({ link, log = () => {} }) {
       ? ask('markSeen', { id, runIds: runIds.filter((r) => typeof r === 'string').slice(0, 200) }) : Promise.resolve({})),
     history: (id, page = 1, anchor = 0) => (idOk(id) ? ask('history', { id, page: Number.isSafeInteger(page) && page > 0 ? page : 1, anchor: Number.isSafeInteger(anchor) && anchor > 0 ? anchor : 0 })
       : Promise.resolve({ failed: 'no task was named' })),
+    retitle: (id, title) => (idOk(id) && typeof title === 'string' && title.trim() ? ask('retitle', { id, title: title.slice(0, 400) }) : Promise.resolve({ failed: 'no task or title was named' })),
     running: () => Promise.resolve().then(() => link().running()).catch(() => false),
     onChanged(fn) {
       let l = null;

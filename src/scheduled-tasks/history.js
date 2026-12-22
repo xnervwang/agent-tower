@@ -17,17 +17,19 @@
  * and Next goes on from them; the count then says how many are newer. On the first page a new run of the task (the
  * host's schedules.changed for it, changed()) reads that page again where the user scrolled to; on another page it
  * reads nothing. A page the user goes to is shown from its top. The runs a page shows that nobody has seen are marked
- * seen, as the view's arrow marks those it shows.
+ * seen, as the view's arrow marks those it shows. Under the task's name, the conversation it sends to, named as the view
+ * names it (deps.nameOf), drawn again when it is renamed (renamed()).
  *
  * The page's words are English, as the view's.
  *
- *   pageModel(answer, { now, name }) -> what the page shows for `answer`, the host's answer to schedules.history (or
- *     null while it is read): { state, name, text, page, pages, total, newer, rows: [runOf()], taskId }; `state` 'ok',
+ *   pageModel(answer, { now, name, sendsTo }) -> what the page shows for `answer`, the host's answer to schedules.history
+ *     (or null while it is read): { state, name, sendsTo, text, page, pages, total, newer, rows: [runOf()], taskId },
+ *     `sendsTo` the name of the task's conversation ('' for a task that starts a new one); `state` 'ok',
  *     'loading', 'gone' (no host answers), 'refused' (the task is not there) or 'failed', with `text` saying so
  *   pageHtml(m) -> its HTML
- *   createHistory({ vscode, client, now(), say, openKey(key) }) -> { open(item), changed(id), isOpen(id), dispose }:
- *     `client` client.js's (history, markSeen), `item` an entry of schedules.list, `openKey` opens the conversation of a
- *     host key
+ *   createHistory({ vscode, client, now(), say, openKey(key), nameOf(task) }) -> { open(item), changed(id), renamed(),
+ *     isOpen(id), dispose }: `client` client.js's (history, markSeen), `item` an entry of schedules.list, `openKey`
+ *     opens the conversation of a host key, `nameOf` names a task's conversation ('' for none)
  */
 const crypto = require('crypto');
 const viewPart = require('./view');
@@ -38,11 +40,11 @@ const count = (n) => Number(n || 0).toLocaleString('en-US');
 const plural = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
 const titleOf = (name) => `Runs of "${String(name || 'Untitled task')}"`;
 
-function pageModel(answer, { now = Date.now(), name = '' } = {}) {
+function pageModel(answer, { now = Date.now(), name = '', sendsTo = '' } = {}) {
   const a = answer && typeof answer === 'object' ? answer : null;
   const task = a && a.task && typeof a.task === 'object' ? a.task : null;
   const named = String((task && task.name) || name || '').trim() || 'Untitled task';
-  const base = { name: named, page: 1, pages: 1, total: 0, newer: 0, rows: [], taskId: task ? String(task.id || '') : '' };
+  const base = { name: named, sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [], taskId: task ? String(task.id || '') : '' };
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });
@@ -68,7 +70,8 @@ function pageHtml(m) {
     + `<span class="count">${plural(m.total, 'run', 'runs')}${m.newer ? ` · ${count(m.newer)} newer` : ''}</span>`;
   const pager = (cls) => `<div class="pager${cls}">${btn('first', 'First', first)}${btn('prev', 'Previous', first)}${where}${btn('next', 'Next', last)}${btn('last', 'Last', last)}</div>`;
   const runs = m.rows.length ? `<ol class="runs">${m.rows.map((x) => viewPart.runHtml(x, m.taskId)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>';
-  return `<div class="hist">${head}<p class="sub">Every run of this task, newest first.</p>${pager('')}${runs}${m.rows.length > 10 ? pager(' bottom') : ''}</div>`;
+  const sends = m.sendsTo ? `Sends to ${esc(m.sendsTo)}. ` : '';
+  return `<div class="hist">${head}<p class="sub">${sends}Every run of this task, newest first.</p>${pager('')}${runs}${m.rows.length > 10 ? pager(' bottom') : ''}</div>`;
 }
 
 /* The view's look, the runs as under a task's arrow, in a column as wide as the form's. */
@@ -102,7 +105,7 @@ function shell(content, nonce, cspSource) {
 <style>${STYLE}</style></head><body><div id="body">${content}</div><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
-function createHistory({ vscode, client, now = () => Date.now(), say = () => {}, openKey = async () => {} }) {
+function createHistory({ vscode, client, now = () => Date.now(), say = () => {}, openKey = async () => {}, nameOf = () => '' }) {
   const open = new Map();
 
   /* Reads tab `e`'s page again: from its top when `top`. A read asked for while one is under way follows it. */
@@ -127,7 +130,10 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
     return e.reading;
   }
   function paint(e, top) {
-    const html = pageHtml(pageModel(e.answer, { now: now(), name: e.name }));
+    const task = (e.answer && e.answer.task) || e.task;
+    let sendsTo = '';
+    try { sendsTo = String(nameOf(task) || ''); } catch (_) { sendsTo = ''; }
+    const html = pageHtml(pageModel(e.answer, { now: now(), name: e.name, sendsTo }));
     try { e.panel.title = titleOf(e.name); } catch (_) { /* closed */ }
     try { e.panel.webview.postMessage({ type: 'body', html, top: !!top }); } catch (_) { /* closed */ }
   }
@@ -155,7 +161,7 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
     const name = String(task.name || '').trim() || 'Untitled task';
     const panel = vscode.window.createWebviewPanel(HISTORY, titleOf(name), { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
-    const e = { id, name, panel, page: 1, pages: 1, anchor: 0, answer: null, reading: null, again: false, againTop: false, closed: false, marked: new Set() };
+    const e = { id, name, task, panel, page: 1, pages: 1, anchor: 0, answer: null, reading: null, again: false, againTop: false, closed: false, marked: new Set() };
     open.set(id, e);
     panel.webview.html = shell(pageHtml(pageModel(null, { now: now(), name })), crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
     panel.webview.onDidReceiveMessage((msg) => {
@@ -180,6 +186,8 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
     changed(id) {
       for (const e of open.values()) if ((!id || e.id === id) && e.page === 1) read(e);
     },
+    /* A conversation was renamed: each tab is drawn again with the name, where the user scrolled to. */
+    renamed() { for (const e of open.values()) if (e.answer) paint(e, false); },
     isOpen: (id) => open.has(id || ''),
     dispose() { for (const e of [...open.values()]) { try { e.panel.dispose(); } catch (_) { /* closed */ } } open.clear(); },
   };

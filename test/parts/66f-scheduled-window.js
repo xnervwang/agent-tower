@@ -130,7 +130,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.answer('While you were away', 'Show Scheduled Tasks');
   const w = W.create(deps);
   await settle();
-  eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [{ enabled: true, runInBackground: true, newConversations: false }, 1, ['list']], 'turned on, the setting is written for the host and the list is read, on one link');
+  eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [{ enabled: true, runInBackground: true, newConversations: false }, 1, ['list', 'retitle']],
+    'turned on, the setting is written for the host and the list is read, on one link; the title the list gives a task\'s conversation, which the task does not keep, is kept');
   const said = control.state.said.filter((x) => /While you were away/.test(x.message));
   eq(said.map((x) => [x.message, x.buttons]), [['While you were away, scheduled tasks ran 1 time and 1 did not succeed.', ['Show Scheduled Tasks']]],
     'the summary of the run that failed comes once the list is read');

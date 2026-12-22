@@ -68,6 +68,15 @@ function dueOf(item, now) {
   return given || nextRuns(task, { from: now, count: 1 })[0] || 0;
 }
 
+/* The name of the conversation `target` sends to: `live`, the title the lists give it by its session id now, else the
+   title the task keeps (the one it had when the task was made, or last renamed to), else its id. Every place that
+   names a task's conversation (the view's row, the chat pages' approval card, the approval dialog, the history tab)
+   names it so. */
+function conversationName(target, live = '') {
+  const t = target && typeof target === 'object' ? target : {};
+  return String(live || '').trim() || String(t.title || '').trim() || (t.sessionId ? `Conversation ${String(t.sessionId).slice(0, 8)}` : 'No conversation');
+}
+
 /* A host key's conversation, as the view opens it: { sourceId, sessionId }, null for a key of no agent known here. */
 function conversationOf(key) {
   const k = String(key || ''), i = k.indexOf(':');
@@ -182,7 +191,7 @@ function model(list, ctx = {}) {
       id: task.id, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
       target: target.kind === 'new'
         ? { title: `New conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
-        : { title: String(named.title || target.title || '').trim() || (target.sessionId ? `Conversation ${String(target.sessionId).slice(0, 8)}` : 'No conversation'),
+        : { title: conversationName(target, named.title),
           sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
       next: { text: due ? words.timeText(due, task.tz, now) : '', zone: String(task.tz || '') },
       last: lastOut ? { ...lastOut, ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
@@ -408,4 +417,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { entryLine, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, esc, VIEW, RUNS_SHOWN, STYLE };
+module.exports = { entryLine, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, STYLE };
