@@ -241,8 +241,15 @@ async function run(t) {
     const noClock = (b) => typeof b === 'string' && !b.includes(ALARM);
     const inPanel = await panelSays((b) => convs.every((c) => clockBadge(b[c.engine])) && noClock(b.plain));
     const panelOk = !!inPanel && convs.every((c) => clockBadge(inPanel[c.engine])) && noClock(inPanel.plain);
+    /* What the core lists of each conversation, and the badges once the view is asked to list again, for a failure. */
+    const panelWhy = async () => {
+      const listed = await core('return (a.allConversations() || []).map((c) => [c.sourceId, c.sessionId, String(c.title || "").slice(0, 30)]);').catch((e) => String(e));
+      await w.call('return vscode.commands.executeCommand("agentTower.refreshWorkPlan");').catch(() => {});
+      await sleep(3000);
+      return { listed, rows: convs.map((c) => [c.engine, c.id, (rowOf(all && all.rs, c.id) || {}).title || null]), afterRefresh: await badges() };
+    };
     check(panelOk, `${NAME}: in the Conversations view of the bottom panel each of the four rows has the alarm clock as its badge, before any bell, and the other conversation's row has none`,
-      panelOk ? inPanel : { badges: inPanel, rows: await panel.rows(), targets: await core('return a.scheduledTasks ? a.scheduledTasks.targets() : null;').catch((e) => String(e)) });
+      panelOk ? inPanel : { badges: inPanel, rows: await panel.rows(), targets: await core('return a.scheduledTasks ? a.scheduledTasks.targets() : null;').catch((e) => String(e)), why: await panelWhy() });
     await calm();
     await k.toastsAway();
     await k.away();
