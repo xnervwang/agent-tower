@@ -174,8 +174,11 @@ function rule(css, sel) {
   return m ? m[1] : null;
 }
 
-test('pressed, the map button looks as Focus view\'s does pressed, and the pill takes its page\'s own colour', () => {
-  assert.match(rule(VIEW_CSS, '#mapBtn[aria-pressed="true"]') || '', /background:\s*var\(--pill\);/, 'the map button lit in the grey of Focus view\'s pressed');
+test('pressed, the map button is written as Focus view\'s is, and it and the pill take their page\'s own colour', () => {
+  assert.match(rule(VIEW_CSS, 'body[data-agent]:not(.vscode-high-contrast) #mapBtn[aria-pressed="true"]') || '', /background:\s*color-mix\(in srgb, var\(--at-page-mark\) 25%, transparent\);/,
+    'the map button lit in a wash of its page\'s colour, as the pill is');
+  assert.match(rule(VIEW_CSS, '#mapBtn[aria-pressed="true"]') || '', /background:\s*var\(--vscode-inputOption-activeBackground/,
+    'and in a high contrast theme in the theme\'s colour of an option that is on');
   assert.match(rule(VIEW_CSS, 'body[data-look="panel"] #mapBtn:not([aria-pressed="true"]) > .codicon') || '', /opacity:\s*0\.6;/,
     'on a Claude Code or OpenCode page its mark is dimmer until pressed, as Focus view\'s is');
   assert.match(rule(VIEW_CSS, 'body[data-look="codex"] #mapBtn:not([aria-pressed="true"])') || '', /opacity:\s*0\.6;/, 'on a Codex page the button is');

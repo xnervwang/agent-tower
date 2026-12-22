@@ -280,12 +280,16 @@ body.map-view.map-pane #mapView {
 body.cx-chrome #tools[data-cx-line] #mapBtn {
   order: 2;
 }
-/* The two ways into the view, pressed while it shows (chat.js setMapView). The map button looks as Focus view's button
-   beside it does pressed (chat-blocks.css #focusBtn, claude-composer-footer.css, codex-composer.css): lit in the grey of
-   a hovered button, and on a Claude Code or OpenCode page its mark, on a Codex page the button, at 0.6 opacity until
-   pressed. */
+/* The two ways into the view, pressed while it shows (chat.js setMapView). The map button is written as Focus view's
+   button beside it is (chat-blocks.css #focusBtn, claude-composer-footer.css, codex-composer.css): lit while pressed,
+   and on a Claude Code or OpenCode page its mark, on a Codex page the button, at 0.6 opacity until pressed. It is lit
+   as the pill below is, in a wash of its page's own colour, and in a high contrast theme in the theme's colour of an
+   option that is on. */
 #mapBtn[aria-pressed="true"] {
-  background: var(--pill);
+  background: var(--vscode-inputOption-activeBackground, var(--pill));
+}
+body[data-agent]:not(.vscode-high-contrast) #mapBtn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
 }
 body[data-look="panel"] #mapBtn:not([aria-pressed="true"]) > .codicon {
   opacity: 0.6;
