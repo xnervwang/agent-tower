@@ -18,7 +18,7 @@ module.exports = {
       return got.length ? got : null;
     }, 5000, 200) || [];
     check(!rows.some((r) => /codex/i.test(r)), 'the Command Palette, given "Python", lists no command of the Codex work plan', { rows });
-    await look('cx-python-download', { expect: 'The Command Palette at the top of the window with ">Python" typed in its box, and under it a list of commands whose names mention Python. None of them names Codex.' },
+    await look('cx-python-download', { expect: 'The Command Palette at the top of the window with ">Python" typed in its box. Under it either "No matching commands" (Agent Tower registers no Python command, and no other extension here does) or a list of commands whose names mention Python, none of which names Codex.' },
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
   })(); },
