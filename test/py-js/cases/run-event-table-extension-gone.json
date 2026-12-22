@@ -8,6 +8,6 @@
   "CLAUDE_CONFIG_DIR": "{ROOT}/config"
  },
  "files": {
-  "data/config.json": "{\"unloaded\": true, \"extensionMarkers\": [\"{ROOT}/editor\"]}\n"
+  "data/config.json": "{\"unloaded\": true, \"extensionMarkers\": [\"{ROOT/}/editor\"]}\n"
  }
 }

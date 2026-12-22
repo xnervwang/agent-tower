@@ -1,5 +1,6 @@
 {
   "module": "steward_table",
+  "about": "A plan_file_ok call given a POSIX path, which Python 3.13 and later on Windows no longer takes as absolute, is not made on Windows; the call after it gives the same path under the root.",
   "env": {
     "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
     "AGENT_TOWER_OPENCODE_ID": ""
@@ -1747,6 +1748,16 @@
       "args": [
         "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
         "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "{ROOT}/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
       ]
     },
     {
@@ -1761,6 +1772,16 @@
       "args": [
         "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
         "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "{ROOT}/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/"
       ]
     },
     {
@@ -1768,6 +1789,16 @@
       "args": [
         "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
         "/p/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+        "{ROOT}/p/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
       ]
     },
     {
@@ -1775,6 +1806,16 @@
       "args": [
         "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
         "/p/AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "{ROOT}/p/AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA.json"
       ]
     },
     {
@@ -1782,6 +1823,16 @@
       "args": [
         "codex:dddddddd-4444-4444-8444-dddddddddddd",
         "/p/dddddddd-4444-4444-8444-dddddddddddd.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "codex:dddddddd-4444-4444-8444-dddddddddddd",
+        "{ROOT}/p/dddddddd-4444-4444-8444-dddddddddddd.json"
       ]
     },
     {
@@ -1789,6 +1840,16 @@
       "args": [
         "codex:dddddddd-4444-4444-8444-dddddddddddd",
         "/p/codex:dddddddd-4444-4444-8444-dddddddddddd.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "codex:dddddddd-4444-4444-8444-dddddddddddd",
+        "{ROOT}/p/codex:dddddddd-4444-4444-8444-dddddddddddd.json"
       ]
     },
     {
@@ -1796,6 +1857,16 @@
       "args": [
         "opencode:ses_AbCdEf1234",
         "/x//y/../ses_AbCdEf1234.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "opencode:ses_AbCdEf1234",
+        "{ROOT}/x//y/../ses_AbCdEf1234.json"
       ]
     },
     {
@@ -1817,6 +1888,16 @@
       "args": [
         "x",
         "/p/x.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "x",
+        "{ROOT}/p/x.json"
       ]
     },
     {
@@ -1824,6 +1905,16 @@
       "args": [
         7,
         "/p/7.json"
+      ],
+      "skip_on": [
+        "win32"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        7,
+        "{ROOT}/p/7.json"
       ]
     },
     {

@@ -63,9 +63,9 @@ const PREFIX = "This conversation's work plan";
 const PERSISTED = '<persisted-output>';
 const STALE_MS = 2 * 60 * 60 * 1000;
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/* The work plan plugin's plan folder in a plugins/data folder, by the name in shared/plugin/hooks/claude_data.py. */
-const CLAUDE_RULE = fs.readFileSync(path.join(__dirname, '..', 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
-const claudeName = (constant) => CLAUDE_RULE.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
+/* The work plan plugin's plan folder in a plugins/data folder, by the name in shared/plugin/hooks/claude_data.js. */
+const CLAUDE_RULE = fs.readFileSync(path.join(__dirname, '..', 'shared', 'plugin', 'hooks', 'claude_data.js'), 'utf8');
+const claudeName = (constant) => CLAUDE_RULE.match(new RegExp(`^const ${constant} = '([^']+)';$`, 'm'))[1];
 const claudePlans = (data) => path.join(data, claudeName('NAME'));
 /* A plan file in that folder, or under one of the names older transcripts still give it. */
 const PLAN_FILE = /agent-work-plan-(?:agent-tower|[a-z-]+-extras|claude-code-plus)[\\/]+[0-9a-f][0-9a-f-]{7,}\.json\b/;

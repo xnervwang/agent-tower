@@ -13,7 +13,7 @@
  "files": {
   "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"an ordinary reply\"}]}}\n",
   "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
-  "data/config.json": "{\"extensionMarkers\": [\"{ROOT}/editor\"]}",
+  "data/config.json": "{\"extensionMarkers\": [\"{ROOT/}/editor\"]}",
   "editor/keep": ""
  },
  "stdin": {
