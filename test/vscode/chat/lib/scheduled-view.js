@@ -11,13 +11,13 @@
  * - Not set: the bottom panel has a Scheduled tasks tab, after the Conversations tab, which keeps its views: Conversations
  *   and Answer, and Resources too while some conversation on the machine has registered something (src/resources-view.js;
  *   nothing has in this window's home, so it is not there); the Agent Tower - Conversations container in the side bar
- *   has the session list alone; the command palette lists New Scheduled Task, Show Scheduled Tasks and Pause All
- *   Scheduled Tasks; and the window writes schedules/enabled.json with enabled and runInBackground true, with
+ *   has the session list alone; the command palette lists none of New Scheduled Task, Show Scheduled Tasks and Pause
+ *   All Scheduled Tasks, which the view's own buttons run; and the window writes schedules/enabled.json with enabled and runInBackground true, with
  *   newConversations true as agentTower.chat.scheduledNewConversations is on by default, and deleteAfterMinutes 10,
  *   agentTower.temporaryConversations.deleteAfterMinutes's default.
  * - Off: the tab goes, the palette lists none of the three, enabled.json says enabled false, and Show Scheduled Tasks
  *   run through the API says the tasks are off.
- * - On: the tab and the three commands come back, and enabled.json says enabled true.
+ * - On: the tab comes back, the palette still lists none of the three, and enabled.json says enabled true.
  * - No host: the window starts with a file where the folder of the host's copies goes (scheduled-kit.js blockHost), so
  *   that each start of a host fails and none runs; the user did not stop the background conversations. This stands for
  *   a host that went away without that stop (one that crashed, or was ended from outside), which a window with a
@@ -78,7 +78,7 @@ async function run(t) {
     const side = await k.sidePanes();
     check(!side.some(scheduled), `${NAME}: and the Agent Tower - Conversations container in the side bar has no Scheduled tasks view`, side);
     const setRows = await k.palette('Scheduled Task');
-    check(!!setRows && k.listed(setRows).length === 3, `${NAME}: and the command palette lists New Scheduled Task, Show Scheduled Tasks and Pause All Scheduled Tasks`, setRows);
+    check(!!setRows && k.listed(setRows).length === 0, `${NAME}: and the command palette lists none of New Scheduled Task, Show Scheduled Tasks and Pause All Scheduled Tasks, which the view's buttons run`, setRows);
     const first = await until(() => { const e = store.enabled(); return e && e.enabled === true ? e : null; }, 10000);
     check(!!first && first.runInBackground === true && Number.isInteger(first.format) && !!first.writer,
       `${NAME}: and the window writes schedules/enabled.json with enabled and runInBackground true, its format and its writer`, store.enabled());
@@ -106,7 +106,7 @@ async function run(t) {
     const shown = await until(async () => ((await k.hasTab()) ? true : null), 15000);
     check(!!shown, `${NAME}: turned on, the bottom panel has the Scheduled tasks tab again`, await k.panelTabs());
     const onRows = await k.palette('Scheduled Task');
-    check(!!onRows && k.listed(onRows).length === 3, `${NAME}: and the command palette lists the three commands again`, onRows);
+    check(!!onRows && k.listed(onRows).length === 0, `${NAME}: and the command palette still lists none of the three commands`, onRows);
     const written = await until(() => { const e = store.enabled(); return e && e.enabled === true ? e : null; }, 10000);
     check(!!written && written.runInBackground === true, `${NAME}: and schedules/enabled.json says enabled true`, store.enabled());
 
