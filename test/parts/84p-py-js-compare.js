@@ -116,6 +116,29 @@ module.exports = async ({ eq, root, note, tmp }) => {
       eq([same.status, changed.status, /^FAIL .*\n  call 1 \(describe\) differs:/m.test(changed.stdout), gone.status,
         gone.stdout.includes(`no expected value for ${process.platform}`)],
       [0, 1, true, 1, true], 'a case is compared with its expected value alone, and one changed or missing is found');
+
+      /* A call marked "unordered" returns its list in the order the file system lists a folder in. Its expected value
+         is kept once with call 1's two records in one order and once in the other: with the mark both agree, and
+         without it exactly one does, whichever order this file system lists them in. */
+      const listed = path.join(caseDir, 'peeking-records.json');
+      const orders = [tmp('unordered-a'), tmp('unordered-b')];
+      const cases = tmp('unordered-cases');
+      fs.cpSync(path.join(caseDir, 'peeking-records'), path.join(cases, 'peeking-records'), { recursive: true });
+      const marked = JSON.parse(fs.readFileSync(listed, 'utf8'));
+      const kept = JSON.parse(fs.readFileSync(E.expectedPath(E.EXPECTED, listed), 'utf8'));
+      const pair = kept.calls[0].value;
+      orders.forEach((t, i) => {
+        const value = { ...kept, calls: [{ ...kept.calls[0], value: i ? [...pair].reverse() : pair }, ...kept.calls.slice(1)] };
+        fs.writeFileSync(E.expectedPath(t, listed), `${JSON.stringify(value, null, 1)}\n`);
+      });
+      const agreeing = (c) => {
+        const file = path.join(cases, 'peeking-records.json');
+        fs.writeFileSync(file, `${JSON.stringify(c, null, 2)}\n`);
+        return orders.filter((t) => sync(['--expected', '--expected-dir', t, file]).status === 0).length;
+      };
+      const unmarked = { ...marked, calls: marked.calls.map(({ unordered, ...call }) => call) };
+      eq([pair.length, marked.calls[0].unordered, agreeing(marked), agreeing(unmarked)], [2, true, 2, 1],
+        'a call marked unordered is compared whatever order its list comes in, and one not marked in the order it comes in');
     }
     /* On a system that keeps no expected values (macOS), a case compared with them is skipped and none is written. */
     const darwin = path.join(tmp('darwin'), 'darwin.js');

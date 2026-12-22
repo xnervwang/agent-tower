@@ -72,7 +72,7 @@
      "unseen": false,
      "waitingFor": {
       "kind": "permission",
-      "tool": "Second"
+      "tool": "First"
      }
     },
     "codex:unseen0001": {
@@ -161,7 +161,7 @@
      "unseen": false,
      "waitingFor": {
       "kind": "permission",
-      "tool": "Second"
+      "tool": "First"
      }
     },
     "codex:unseen0001": {
@@ -250,7 +250,7 @@
      "unseen": false,
      "waitingFor": {
       "kind": "permission",
-      "tool": "Second"
+      "tool": "First"
      }
     },
     "codex:unseen0001": {
@@ -339,7 +339,7 @@
      "unseen": false,
      "waitingFor": {
       "kind": "permission",
-      "tool": "Second"
+      "tool": "First"
      }
     },
     "codex:unseen0001": {
@@ -433,7 +433,7 @@
      "unseen": false,
      "waitingFor": {
       "kind": "permission",
-      "tool": "Second"
+      "tool": "First"
      }
     },
     "codex:unseen0001": {
@@ -528,7 +528,7 @@
      "unseen": false,
      "waitingFor": {
       "kind": "permission",
-      "tool": "Second"
+      "tool": "First"
      }
     },
     "codex:unseen0001": {
