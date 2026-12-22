@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": true, \"resources\": []}"
+ },
+ "status": 1,
+ "stderr": "{ROOT}/chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json is not a registration of resources; nothing was changed.\n",
+ "stdout": ""
+}

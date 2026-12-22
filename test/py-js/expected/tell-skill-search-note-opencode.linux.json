@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the shell tool: it lists the skills here that match best; pick the one that fits and load it with the skill tool. The skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the shell tool: it lists the skills here that match best; pick the one that fits and load it with the skill tool. In PowerShell, put & and a space in front of the command. The skill-search skill says how to pick keywords."
+  }
+ ]
+}

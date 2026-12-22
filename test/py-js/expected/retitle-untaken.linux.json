@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: no VS Code window took the request within 15 seconds. The title changes only through a VS Code window that shows Claude Code conversations.\n"
+}

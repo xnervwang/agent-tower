@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/retitle": "not a folder\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the request could not be written ([Errno 17] File exists: '{ROOT}/data/retitle').\n"
+}

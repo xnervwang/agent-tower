@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/plans"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/ses_df3c20000ffeFakeSession016"
+  }
+ ]
+}

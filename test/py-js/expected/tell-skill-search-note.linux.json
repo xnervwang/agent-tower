@@ -1,0 +1,52 @@
+{
+ "calls": [
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. In PowerShell, put & and a space in front of the command. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `a b <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. In PowerShell, put & and a space in front of the command. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. In PowerShell, put & and a space in front of the command. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. In PowerShell, put & and a space in front of the command. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `5 <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `1.5 <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `None <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `True <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `日本 <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

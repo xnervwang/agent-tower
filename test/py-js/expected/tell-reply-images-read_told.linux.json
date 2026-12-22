@@ -1,0 +1,107 @@
+{
+ "calls": [
+  {
+   "value": {
+    "folder": "/f",
+    "told": true
+   }
+  },
+  {
+   "value": {
+    "folder": "/f",
+    "told": true
+   }
+  },
+  {
+   "value": {
+    "told": false
+   }
+  },
+  {
+   "value": {
+    "": 0,
+    "folder": "é😀",
+    "told": {
+     "a": [
+      1,
+      2.5,
+      null,
+      "x"
+     ]
+    }
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "folder": "\" \\ / \b \f \n \r \t",
+    "told": 1
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": {
+    "folder": "/f",
+    "told": true
+   }
+  }
+ ]
+}

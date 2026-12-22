@@ -1,0 +1,136 @@
+{
+ "calls": [
+  {
+   "value": {
+    "outcome": "done",
+    "reason": "",
+    "title": "5"
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "",
+    "title": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "r",
+    "title": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'nope' is not a Claude Code conversation id",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "5 is not a Claude Code conversation id",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "None is not a Claude Code conversation id",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'it\\'s \"odd\"\\n' is not a Claude Code conversation id",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the title is empty",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the title is empty",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "no VS Code window took the request within 0 seconds",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the title has \"2026-11-30\", a date, which goes stale; name the work instead",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the title is 40 wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "no VS Code window took the request within 0 seconds",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "no VS Code window took the request within 0 seconds",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 20] Not a directory: '{ROOT}/afile/retitle')",
+    "title": ""
+   }
+  },
+  {
+   "message": "'utf-8' codec can't encode character '\\ud800' in position 139: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "no VS Code window took the request within 0 seconds",
+    "title": ""
+   }
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -1,0 +1,522 @@
+{
+ "calls": [
+  {
+   "value": [
+    [
+     "3",
+     {
+      "note": "n",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "state": "waiting",
+      "title": "Ask about the name",
+      "waitingOn": "user"
+     }
+    ],
+    [
+     "2",
+     {
+      "children": [
+       {
+        "state": "todo",
+        "title": "Sign the build"
+       },
+       {
+        "state": "done",
+        "title": "Upload"
+       },
+       {
+        "note": "half way",
+        "state": "doing",
+        "title": "Write notes"
+       }
+      ],
+      "note": "Building the  installer\nnow",
+      "since": "2020-01-01T00:00:00+00:00",
+      "state": "doing",
+      "title": "Ship the release"
+     }
+    ],
+    [
+     "1",
+     {
+      "state": "done",
+      "title": "Port the parser"
+     }
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "4.2.2",
+     "b"
+    ],
+    [
+     "4.2.1",
+     {
+      "title": "a"
+     }
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": {
+    "1": {
+     "state": "done",
+     "title": "Port the parser"
+    },
+    "2": {
+     "children": [
+      {
+       "state": "todo",
+       "title": "Sign the build"
+      },
+      {
+       "state": "done",
+       "title": "Upload"
+      },
+      {
+       "note": "half way",
+       "state": "doing",
+       "title": "Write notes"
+      }
+     ],
+     "note": "Building the  installer\nnow",
+     "since": "2020-01-01T00:00:00+00:00",
+     "state": "doing",
+     "title": "Ship the release"
+    },
+    "3": {
+     "note": "n",
+     "question": "Which name do you want?",
+     "since": "2020-01-01T00:00:00+00:00",
+     "state": "waiting",
+     "title": "Ask about the name",
+     "waitingOn": "user"
+    },
+    "4": {
+     "note": "hidden",
+     "since": "2020-01-01T00:00:00Z",
+     "state": "waiting",
+     "title": "Wait for CI",
+     "waitingOn": "build"
+    },
+    "5": {
+     "question": "Grid or list?",
+     "state": "discussing",
+     "title": "Decide the layout",
+     "waitingOn": "user"
+    },
+    "6": {
+     "state": "parked",
+     "title": "Later"
+    },
+    "7": {
+     "state": "waiting",
+     "title": "Unsaid wait"
+    },
+    "8": {
+     "children": [
+      {
+       "state": "todo",
+       "title": "Open child"
+      }
+     ],
+     "state": "dropped",
+     "title": "Closed parent"
+    },
+    "9": {
+     "state": "todo",
+     "title": "   "
+    },
+    "11": {
+     "note": "not shown",
+     "state": "todo",
+     "title": "Plain todo"
+    },
+    "2.1": {
+     "state": "todo",
+     "title": "Sign the build"
+    },
+    "2.2": {
+     "state": "done",
+     "title": "Upload"
+    },
+    "2.3": {
+     "note": "half way",
+     "state": "doing",
+     "title": "Write notes"
+    },
+    "8.1": {
+     "state": "todo",
+     "title": "Open child"
+    }
+   }
+  },
+  {
+   "value": {
+    "3.1": {
+     "children": [
+      {
+       "title": "b"
+      }
+     ],
+     "title": "a"
+    },
+    "3.1.1": {
+     "title": "b"
+    }
+   }
+  },
+  {
+   "value": {
+    "1": {
+     "title": "a"
+    },
+    "9": {
+     "title": "kept"
+    }
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": 3
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "discussing": 1,
+    "doing": 2,
+    "done": 2,
+    "dropped": 1,
+    "parked": 1,
+    "todo": 4,
+    "waiting": 3
+   }
+  },
+  {
+   "value": {
+    "1": 1,
+    "None": 1,
+    "True": 2,
+    "todo": 2
+   }
+  },
+  {
+   "value": {
+    "done": 1,
+    "todo": 3
+   }
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "2.1",
+    "2.1.1"
+   ]
+  },
+  {
+   "value": [
+    [
+     "5",
+     "1",
+     "done"
+    ],
+    [
+     "6.1",
+     "9.9",
+     ""
+    ],
+    [
+     "9",
+     "10",
+     ""
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "3.1",
+     "1",
+     ""
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "4.1",
+     "1",
+     "dropped"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     [
+      "o 11. Plain todo",
+      "o 11. Plain todo",
+      true
+     ],
+     [
+      "x 8. Closed parent",
+      "x 8. Closed parent",
+      false
+     ],
+     [
+      "  o 8.1. Open child",
+      "  o 8.1. Open child",
+      true
+     ],
+     [
+      "~ 7. Unsaid wait",
+      "~ 7. Unsaid wait",
+      true
+     ],
+     [
+      "= 6. Later",
+      "= 6. Later",
+      true
+     ],
+     [
+      "? 5. Decide the layout   [discussing on user · asks: Grid or list?]",
+      "? 5. Decide the layout   [discussing on user · asks: Grid or list?]",
+      true
+     ],
+     [
+      "~ 4. Wait for CI",
+      "~ 4. Wait for CI",
+      true
+     ],
+     [
+      "~ 3. Ask about the name   [waiting on user for 2192d · asks: Which name do you want? · n]",
+      "~ 3. Ask about the name   [waiting on user · asks: Which name do you want? · n]",
+      true
+     ],
+     [
+      "> 2. Ship the release   [doing for 2192d · Building the installer now]",
+      "> 2. Ship the release   [doing · Building the installer now]",
+      true
+     ],
+     [
+      "  > 2.3. Write notes   [doing · half way]",
+      "  > 2.3. Write notes   [doing · half way]",
+      true
+     ],
+     [
+      "  o 2.1. Sign the build",
+      "  o 2.1. Sign the build",
+      true
+     ]
+    ],
+    0
+   ]
+  },
+  {
+   "value": [
+    [
+     [
+      "o 11. Plain todo",
+      "o 11. Plain todo",
+      true
+     ],
+     [
+      "x 8. Closed parent",
+      "x 8. Closed parent",
+      false
+     ],
+     [
+      "~ 7. Unsaid wait",
+      "~ 7. Unsaid wait",
+      true
+     ],
+     [
+      "= 6. Later",
+      "= 6. Later",
+      true
+     ],
+     [
+      "? 5. Decide the layout   [discussing on user · asks: Grid or list?]",
+      "? 5. Decide the layout   [discussing on user · asks: Grid or list?]",
+      true
+     ],
+     [
+      "~ 4. Wait for CI",
+      "~ 4. Wait for CI",
+      true
+     ],
+     [
+      "~ 3. Ask about the name   [waiting on user for 2192d · asks: Which name do you want? · n]",
+      "~ 3. Ask about the name   [waiting on user · asks: Which name do you want? · n]",
+      true
+     ],
+     [
+      "> 2. Ship the release   [doing for 2192d · Building the installer now]",
+      "> 2. Ship the release   [doing · Building the installer now]",
+      true
+     ]
+    ],
+    3
+   ]
+  },
+  {
+   "value": [
+    [
+     [
+      "o 11. Plain todo",
+      "o 11. Plain todo",
+      true
+     ],
+     [
+      "x 8. Closed parent",
+      "x 8. Closed parent",
+      false
+     ],
+     [
+      "~ 7. Unsaid wait",
+      "~ 7. Unsaid wait",
+      true
+     ],
+     [
+      "= 6. Later",
+      "= 6. Later",
+      true
+     ],
+     [
+      "? 5. Decide the layout   [discussing on user · asks: Grid or list?]",
+      "? 5. Decide the layout   [discussing on user · asks: Grid or list?]",
+      true
+     ],
+     [
+      "~ 4. Wait for CI",
+      "~ 4. Wait for CI",
+      true
+     ],
+     [
+      "~ 3. Ask about the name   [waiting on user for 2192d · asks: Which name do you want? · n]",
+      "~ 3. Ask about the name   [waiting on user · asks: Which name do you want? · n]",
+      true
+     ],
+     [
+      "> 2. Ship the release   [doing for 2192d · Building the installer now]",
+      "> 2. Ship the release   [doing · Building the installer now]",
+      true
+     ]
+    ],
+    3
+   ]
+  },
+  {
+   "value": [
+    [
+     [
+      "~ 9. Empty row target   [waiting on other · awaits row 10]",
+      "~ 9. Empty row target   [waiting on other · awaits row 10]",
+      true
+     ],
+     [
+      "~ 8. Bad awaits",
+      "~ 8. Bad awaits",
+      true
+     ],
+     [
+      "o 7. Not waiting but names a row",
+      "o 7. Not waiting but names a row",
+      true
+     ],
+     [
+      "o 6. Open one",
+      "o 6. Open one",
+      true
+     ],
+     [
+      "  ~ 6.1. Under it   [waiting on other · awaits row 9.9]",
+      "  ~ 6.1. Under it   [waiting on other · awaits row 9.9]",
+      true
+     ],
+     [
+      "~ 5. Waits for the done row   [waiting on other · awaits row 1]",
+      "~ 5. Waits for the done row   [waiting on other · awaits row 1]",
+      true
+     ],
+     [
+      "~ 4. Waits for an open row   [waiting on other · awaits row 5 \"Given\"]",
+      "~ 4. Waits for an open row   [waiting on other · awaits row 5 \"Given\"]",
+      true
+     ],
+     [
+      "~ 3. Waits for one with no title   [waiting on session · awaits codex:thread_0123]",
+      "~ 3. Waits for one with no title   [waiting on session · awaits codex:thread_0123]",
+      true
+     ],
+     [
+      "~ 2. Waits for a conversation   [waiting on session · awaits \"Review the parser change, which takes a long while to read …\" (4d000000-0000-4000-8000-000000000004)]",
+      "~ 2. Waits for a conversation   [waiting on session · awaits \"Review the parser change, which takes a long while to read …\" (4d000000-0000-4000-8000-000000000004)]",
+      true
+     ]
+    ],
+    0
+   ]
+  },
+  {
+   "value": [
+    [],
+    0
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

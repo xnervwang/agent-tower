@@ -1,0 +1,58 @@
+{
+ "calls": [
+  {
+   "value": "The user is in America/Los_Angeles (PDT, UTC-07:00), where it is now Sun 2026-10-18 09:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in America/Los_Angeles (PST, UTC-08:00), where it is now Fri 2026-12-18 08:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in Asia/Kolkata (IST, UTC+05:30), where it is now Sun 2026-10-18 22:11. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in Asia/Dubai (UTC+04:00), where it is now Sun 2026-10-18 20:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in Asia/Kathmandu (UTC+05:45), where it is now Fri 2026-12-18 22:26. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in Pacific/Chatham (UTC+13:45), where it is now Mon 2026-10-19 06:26. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in America/St_Johns (NST, UTC-03:30), where it is now Fri 2026-12-18 13:11. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in Australia/Lord_Howe (UTC+11:00), where it is now Mon 2026-10-19 03:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in Etc/GMT-14 (UTC+14:00), where it is now Mon 2026-10-19 06:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "The user is in right/America/New_York (EDT, UTC-04:00), where it is now Sun 2026-10-18 12:40. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in America/Los_Angeles (PST, UTC-08:00), where it is now Tue 2999-12-31 16:00. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in America/Los_Angeles (PDT, UTC-07:00), where it is now Sun 2026-10-18 09:41. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

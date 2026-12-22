@@ -1,0 +1,116 @@
+{
+ "calls": [
+  {
+   "value": ""
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": {
+    "folder": "{ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1",
+    "told": true
+   }
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": {
+    "folder": "{ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1",
+    "told": true
+   }
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Images in replies are no longer shown; give the file's path instead."
+  },
+  {
+   "value": {
+    "told": false
+   }
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000b2 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": {
+    "told": false
+   }
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-other/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": {
+    "folder": "{ROOT}/claude-home/scratch/-other/5e000000-0000-0000-0000-0000000000a1",
+    "told": true
+   }
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

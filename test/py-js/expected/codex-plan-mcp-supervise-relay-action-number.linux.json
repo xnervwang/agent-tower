@@ -1,0 +1,9 @@
+{
+ "files": {
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d2.json": "{\"format\": 1, \"nodes\": [{\"state\": \"doing\", \"title\": \"parse the grammar\", \"since\": \"2020-01-01T00:00:00+00:00\"}, {\"state\": \"waiting\", \"title\": \"pick a library\", \"waitingOn\": \"user\", \"question\": \"Which parser library?\", \"since\": \"2020-01-01T00:00:00+00:00\"}]}\n",
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d1\": {\n   \"manages\": [\n    \"44444444-0000-4000-8000-444444444444\",\n    \"codex:019a0000-0000-7000-8000-00000000c0d2\"\n   ],\n   \"at\": 1,\n   \"title\": \"Codex supervisor\",\n   \"names\": {\n    \"44444444-0000-4000-8000-444444444444\": \"Fix the build\",\n    \"codex:019a0000-0000-7000-8000-00000000c0d2\": \"Port the parser\"\n   },\n   \"paths\": {\n    \"codex:019a0000-0000-7000-8000-00000000c0d2\": \"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d2.json\"\n   }\n  }\n },\n \"leads\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d2\": {\n   \"lead\": \"codex:019a0000-0000-7000-8000-00000000c0d1\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"action is send or rename, as text.\"}], \"isError\": true}}\n"
+}

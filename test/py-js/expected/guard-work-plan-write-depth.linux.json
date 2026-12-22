@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"These rows break the work plan's limits:\\n  - Depth 0  (901 characters)\\n  - Depth 1  (901 characters)\\n  - Depth 2  (901 characters)\\n  - Depth 3  (901 characters)\\n  - Depth 4  (901 characters)\\n  - Depth 5  (901 characters)\\n  - Depth 6  (901 characters)\\n  - Depth 7  (901 characters)\\n  - ... and 9 more\\n\\nA description is limited to 12 lines and 900 characters, and the view cuts it there. It is what the next person needs in order to pick the task up - the user's own words, what is already settled, the trap to avoid - not how the task got here. The reasoning belongs in the commit message, a rule that came out of it in that rule, a measurement where the measurement lives. Then write again.\"}}\n"
+}

@@ -1,0 +1,321 @@
+{
+ "calls": [
+  {
+   "value": {
+    "brief": true,
+    "enabled": false,
+    "nudgeMinChanges": 5,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "^RELAY",
+    "remindMinCalls": 2,
+    "replyImages": true,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "on",
+    "tellTimeZone": true,
+    "unloaded": true
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": false,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": false,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "off",
+    "tellTimeZone": false,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": false,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": false,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": false,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 4,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "message": "cannot convert float infinity to integer",
+   "raised": "OverflowError"
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 3,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 1,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 10,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": false,
+    "nudgeMinChanges": 5,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "^RELAY",
+    "remindMinCalls": 2,
+    "replyImages": true,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "on",
+    "tellTimeZone": true,
+    "unloaded": true
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": "{REPO}/chat/claude-plugin/agent-work-plan/hooks"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

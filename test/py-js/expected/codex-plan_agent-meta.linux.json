@@ -1,0 +1,228 @@
+{
+ "calls": [
+  {
+   "value": {
+    "cwd": "/bad��b�",
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "/b",
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "/bom",
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "/crlf",
+    "originator": "codex_vscode"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "/first",
+    "originator": "codex_exec"
+   }
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "cwd": "/w/exec",
+    "originator": "codex_exec"
+   }
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "cwd": "/one",
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "/work/repo",
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "cwd": "/sp",
+    "originator": "codex_vscode"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "/a bé😀",
+    "originator": "agent_tower"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {
+    "cwd": "C:\\w\\é \"x\"",
+    "originator": "codex_vscode"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-work-repo/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-w/5E00ABCD-1234"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-w/5e00abcd"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-w/12345678"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-work-repo/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/C--w----x-/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/C--Users-a-b---/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/5/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/--a--/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/---x/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "{ROOT}/ch/scratch/-a-b--/5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  }
+ ]
+}

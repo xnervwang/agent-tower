@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "/.agent-tower-chat"
+  },
+  {
+   "value": "/x"
+  }
+ ]
+}

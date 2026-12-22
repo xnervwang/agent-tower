@@ -1,0 +1,8 @@
+{
+ "files": {
+  "config/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}/config holds every conversation's scratch folder.\n",
+ "stdout": ""
+}

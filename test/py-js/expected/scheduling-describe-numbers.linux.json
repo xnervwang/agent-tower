@@ -1,0 +1,16 @@
+{
+ "calls": [
+  {
+   "value": "Submitted: the change to \"n\" (id 10000000000000000) is revision 123456789012345680000. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"n\" (id -10000000000000000) is revision 1e+21. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"n\" (id 2.5e-07) is revision 0.5. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Scheduled tasks made by this conversation or sending to it:\n- 10000000000000000 (id 100000000000000000000, revision 10000000000000000); active; */5 * * * * in UTC; next 1.5e+21; ends 0.0001; last run 12345678901234567000 at 1e-05; made by [10000000000000000, 0.5]\n  prompt: 40000000000000000"
+  }
+ ]
+}

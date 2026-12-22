@@ -1,0 +1,352 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "discussing",
+    "todo",
+    "doing",
+    "waiting",
+    "parked",
+    "done",
+    "dropped"
+   ]
+  },
+  {
+   "value": [
+    "discussing",
+    "todo",
+    "doing",
+    "waiting",
+    "parked"
+   ]
+  },
+  {
+   "value": [
+    "done",
+    "dropped"
+   ]
+  },
+  {
+   "value": [
+    "user",
+    "build",
+    "someone",
+    "session",
+    "other"
+   ]
+  },
+  {
+   "value": [
+    "waiting",
+    "discussing"
+   ]
+  },
+  {
+   "value": {
+    "row": "other",
+    "session": "session"
+   }
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": {
+    "pattern": "^[0-9a-f][0-9a-f-]{7,}$"
+   }
+  },
+  {
+   "value": {
+    "pattern": "^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$"
+   }
+  },
+  {
+   "value": {
+    "pattern": "^[1-9][0-9]{0,5}(?:\\.[1-9][0-9]{0,5}){0,7}$"
+   }
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": {
+    "pattern": "[?？]"
+   }
+  },
+  {
+   "value": "config.json"
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": [
+    "auto",
+    "on",
+    "off"
+   ]
+  },
+  {
+   "value": 12
+  },
+  {
+   "value": 900
+  },
+  {
+   "value": {
+    "doing": 80,
+    "next": 60,
+    "progress": 100,
+    "summary": 400
+   }
+  },
+  {
+   "value": [
+    "doing",
+    "progress",
+    "next"
+   ]
+  },
+  {
+   "value": 65536
+  },
+  {
+   "value": 1048576
+  },
+  {
+   "value": "[0-9A-Fa-f][0-9A-Fa-f-]{7,}"
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$"
+   }
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f][0-9A-Fa-f-]{7,}\\.json$"
+   }
+  },
+  {
+   "value": ".turn"
+  },
+  {
+   "value": ".nudged"
+  },
+  {
+   "value": ".settled"
+  },
+  {
+   "value": ".offered"
+  },
+  {
+   "value": ".watermark"
+  },
+  {
+   "value": ".tz"
+  },
+  {
+   "value": ".images-told"
+  },
+  {
+   "value": ".compacted"
+  },
+  {
+   "value": ".briefed"
+  },
+  {
+   "value": ".injected"
+  },
+  {
+   "value": ".skills"
+  },
+  {
+   "value": ".skills-seen"
+  },
+  {
+   "value": ".skill-search-told"
+  },
+  {
+   "value": ".model.json"
+  },
+  {
+   "value": ".lock"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": "closed"
+  },
+  {
+   "value": 86400
+  },
+  {
+   "value": 80
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": [
+    13,
+    1,
+    30
+   ]
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": 11
+  },
+  {
+   "value": 0.025
+  },
+  {
+   "value": {
+    "pattern": "^(\\d{4}-\\d{2}-\\d{2})[T ](\\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$"
+   }
+  },
+  {
+   "value": [
+    "Supervisor notice from ",
+    "Steward notice from ",
+    "Handoff from "
+   ]
+  },
+  {
+   "value": "(?:Another Claude session sent a message(?: while you were working)?|A peer session sent a message while you were working):"
+  },
+  {
+   "value": "<cross-session-message\\b[^>]*>"
+  },
+  {
+   "value": "[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+  },
+  {
+   "value": ".title.json"
+  },
+  {
+   "value": ".titling.json"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": [
+    "user",
+    "self",
+    "supervisor",
+    "extension"
+   ]
+  },
+  {
+   "value": 32
+  },
+  {
+   "value": 86400
+  },
+  {
+   "value": 1800
+  },
+  {
+   "value": 50
+  },
+  {
+   "value": "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+  },
+  {
+   "value": "\\d{1,2}(?:st|nd|rd|th)?"
+  },
+  {
+   "value": [
+    "done",
+    "finished",
+    "unfinished",
+    "completed",
+    "in progress",
+    "in-progress",
+    "已完成",
+    "未完成",
+    "完成了",
+    "进行中",
+    "处理中",
+    "已解决",
+    "已搞定",
+    "搞定了",
+    "已结束",
+    "已合入"
+   ]
+  },
+  {
+   "value": "(?:in\\ progress|in\\-progress|unfinished|completed|finished|done|已完成|未完成|完成了|进行中|处理中|已解决|已搞定|搞定了|已结束|已合入)"
+  },
+  {
+   "value": "(?:-\\s|[–—:：|｜·])"
+  },
+  {
+   "value": "(?:\\s-|[–—:：|｜·])"
+  },
+  {
+   "value": "retitle"
+  },
+  {
+   "value": {
+    "pattern": "^[0-9a-z]{12,40}$"
+   }
+  },
+  {
+   "value": 15
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": 0.2
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    1,
+    "a"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  }
+ ]
+}

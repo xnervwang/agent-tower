@@ -1,0 +1,22 @@
+{
+ "calls": [
+  {
+   "value": [
+    "opencode",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode__ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  }
+ ]
+}

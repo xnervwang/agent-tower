@@ -1,0 +1,51 @@
+{
+ "calls": [
+  {
+   "value": "was written before row 2 at the top of the plan was closed; it was written before rows were added to or taken out of the top of the plan"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "was written before row 2 at the top of the plan was closed; it was written before rows were added to or taken out of the top of the plan"
+  },
+  {
+   "value": "has not been written, and the plan has rows"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "was written before row 2 at the top of the plan was closed; it was written before rows were added to or taken out of the top of the plan"
+  },
+  {
+   "value": "was written before the context was compacted"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'summaryStamp'",
+   "raised": "KeyError"
+  }
+ ]
+}

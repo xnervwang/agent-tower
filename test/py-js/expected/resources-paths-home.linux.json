@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/home/.agent-tower-chat"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/resources"
+  },
+  {
+   "value": "{ROOT}/home"
+  }
+ ]
+}

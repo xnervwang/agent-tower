@@ -1,0 +1,93 @@
+{
+ "calls": [
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {
+    "/double/SKILL.md": {
+     "name": "double",
+     "path": "//double/SKILL.md"
+    },
+    "/triple/SKILL.md": {
+     "name": "triple",
+     "path": "///triple//SKILL.md"
+    },
+    "{ROOT}/gone/SKILL.md": {
+     "name": "b",
+     "path": "{ROOT}/missing/../gone/x/../SKILL.md"
+    },
+    "{ROOT}/real/SKILL.md": {
+     "name": "a",
+     "path": "{ROOT}/real/SKILL.md"
+    },
+    "{ROOT}/rel/SKILL.md": {
+     "name": "rel",
+     "path": "rel/SKILL.md"
+    },
+    "{TMP}/up/SKILL.md": {
+     "name": "up",
+     "path": "../up/SKILL.md"
+    }
+   }
+  },
+  {
+   "value": {
+    "{ROOT}/gone/SKILL.md": {
+     "name": "b",
+     "path": "{ROOT}/missing/../gone/x/../SKILL.md"
+    },
+    "{ROOT}/real/SKILL.md": {
+     "name": "a",
+     "path": "{ROOT}/real/SKILL.md"
+    },
+    "{ROOT}/rel/SKILL.md": {
+     "name": "rel",
+     "path": "rel/SKILL.md"
+    },
+    "{TMP}/up/SKILL.md": {
+     "name": "up",
+     "path": "../up/SKILL.md"
+    }
+   }
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'int' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "/k": {
+     "path": "/k"
+    }
+   }
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}
