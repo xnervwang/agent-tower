@@ -1,0 +1,14 @@
+{
+  "id": "switchover",
+  "what": "On its first start where the extensions it replaces left their data, Agent Tower copies that data into its own places in a process of its own, after a backup, and one warning says what came over, where the backup is, that they are still installed and that Remote - SSH's list of default extensions changes too, with Uninstall Them and Keep Them for Now, in place of the warning about them. Uninstall Them uninstalls them and puts Agent Tower in their place in remote.SSH.defaultExtensions; after the reload a last gather brings what they wrote meanwhile, and nothing more is asked",
+  "steps": [
+    "switchover"
+  ],
+  "looks": [
+    "switchover-notice",
+    "switchover-uninstalled"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

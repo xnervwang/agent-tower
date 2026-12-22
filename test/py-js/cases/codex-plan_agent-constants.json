@@ -1,0 +1,154 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "CODEX_HOME": "{ROOT}/ch"
+ },
+ "calls": [
+  {
+   "get": "AGENT"
+  },
+  {
+   "get": "SETTING_PREFIX"
+  },
+  {
+   "get": "SOURCE_ID"
+  },
+  {
+   "get": "PLUGIN_DIR_NAME"
+  },
+  {
+   "get": "DATA_ENV"
+  },
+  {
+   "get": "FALLBACK"
+  },
+  {
+   "get": "EXTRA_DEFAULTS"
+  },
+  {
+   "get": "SESSION_ID"
+  },
+  {
+   "get": "EXAMPLE_SESSION_ID"
+  },
+  {
+   "get": "TURN_FIELD"
+  },
+  {
+   "get": "SELF_ENV"
+  },
+  {
+   "get": "NO_GROUPING"
+  },
+  {
+   "get": "WAKEUP_SUFFIX"
+  },
+  {
+   "get": "WOKE_SUFFIX"
+  },
+  {
+   "get": "MCP_SERVER"
+  },
+  {
+   "get": "MCP_TOOLS"
+  },
+  {
+   "get": "WAITING_ON_WORD"
+  },
+  {
+   "get": "QUESTION_WORD"
+  },
+  {
+   "get": "AWAITS_WORD"
+  },
+  {
+   "get": "AWAITS_TITLE_WORD"
+  },
+  {
+   "get": "SESSION_HINT"
+  },
+  {
+   "get": "READ_HINT"
+  },
+  {
+   "get": "POWERSHELL_SINGLE"
+  },
+  {
+   "get": "CHANGING_TOOLS"
+  },
+  {
+   "get": "SHELL_TOOLS"
+  },
+  {
+   "get": "TOLD_BY"
+  },
+  {
+   "get": "CODEX_MARK"
+  },
+  {
+   "get": "CODEX_ZONE"
+  },
+  {
+   "get": "MAYBE_CALL"
+  },
+  {
+   "get": "MAYBE_USER"
+  },
+  {
+   "get": "NOTE_WORD"
+  },
+  {
+   "get": "AFTER_OFFER"
+  },
+  {
+   "get": "MAINTAIN_SKILL"
+  },
+  {
+   "get": "STOP_REENTERS"
+  },
+  {
+   "get": "BRIEF_AFTER_MOVES"
+  },
+  {
+   "get": "REMIND_EVENT"
+  },
+  {
+   "get": "PANEL_ORIGINATORS"
+  },
+  {
+   "get": "META_FIELD"
+  },
+  {
+   "get": "META_HEAD"
+  },
+  {
+   "get": "PANEL_FIXED"
+  },
+  {
+   "get": "SKILL_SEARCH_RUN"
+  },
+  {
+   "get": "SKILL_SEARCH_LOAD"
+  },
+  {
+   "get": "SKILL_SEARCH_SKILL"
+  },
+  {
+   "function": "codex_home"
+  },
+  {
+   "function": "codex_home",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "codex_home",
+   "args": [
+    {}
+   ]
+  }
+ ]
+}

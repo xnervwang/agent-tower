@@ -65,7 +65,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       try { made[agent] = sync.render(template, fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8')); } catch (e) { made[agent] = ''; }
     }
     const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model'];
-    const CLAUDE_ONLY = ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
+    const CLAUDE_ONLY = ['steward-relay.js', 'steward-peek.js', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
       '--close', '--archive', '--transfer', '--draft', '--suggest-title'];
     const front = (s) => /^---\nname: supervisor\ndescription: ([^\n]+)\nversion: (\S+)\ntags: \[[^\]\n]*\]\n---\n/.exec(s) || [];
     const sections = (s) => s.split('\n').filter((l) => /^## /.test(l));
@@ -73,7 +73,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     const missing = (s, words) => words.filter((w) => !s.replace(/\s+/g, ' ').includes(w));
     const relayed = ['--rename', '--said-at', '--suggest-title', '--close', '--confirmed', '--open', '--temp', '--resume', '--windows',
       '--take', '--drop', '--all', '--new', '--archive', '--take-lead', '--hand-over', '--transfer', '--draft'];
-    eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate']),
+    eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.js', 'steward-peek.js', 'SendMessage', 'CronCreate']), ['.py', 'python3'].filter((w) => made.claude.includes(w)),
       relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(made.claude)),
       missing(made.claude, ['Claude Code, Codex, OpenCode or Antigravity conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
         '`antigravity:` followed by its conversation id', '(antigravity:', 'Antigravity)',
@@ -82,19 +82,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         'If the target is a Codex, OpenCode or Antigravity supervisor', 'A Codex conversation you lead cannot hand you a message this way',
         'turns a conversation\'s title or session id in your reply into a link']),
       made.claude.includes('source=opencode-plus&session')],
-    [true, [], [], [], [], false],
-    'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
+    [true, [], [], [], [], [], false],
+    'Claude Code\'s supervisor skill works through steward-relay.js and steward-peek.js, names no Python script, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex and Antigravity conversations as it treats OpenCode ones: the codex: and antigravity: keys, '
       + 'the list lines, --close, --resume and --archive by key, no SendMessage, no move to one, and the chat page\'s own link to a title or session '
       + 'id; of those it leads, Antigravity and OpenCode ones hand off and Codex ones do not');
-    /* Claude Code's skill has the supervisor move conversations itself with steward-relay.py --transfer, as the script
+    /* Claude Code's skill has the supervisor move conversations itself with steward-relay.js --transfer, as the script
        and Agent Tower do, and nowhere tells it not to or says that only the user can. */
     const flat = made.claude.replace(/\s+/g, ' ');
-    const FORBIDS = ['Do not run `steward-relay.py --transfer`', 'does not move conversations from one supervisor to another',
+    const FORBIDS = ['Do not run `steward-relay.js --transfer`', 'does not move conversations from one supervisor to another',
       'you cannot move one yourself', 'Untick those conversations in my Supervisor panel'];
     eq([FORBIDS.filter((w) => flat.includes(w)),
-      missing(made.claude, ['handle the move yourself', 'steward-relay.py --transfer <session id> <session id or key>',
-        'steward-relay.py --transfer <session id> --said-at "<time>"', 'steward-relay.py --transfer <target session id> --auto <session id or key>',
+      missing(made.claude, ['handle the move yourself', 'steward-relay.js --transfer <session id> <session id or key>',
+        'steward-relay.js --transfer <session id> --said-at "<time>"', 'steward-relay.js --transfer <target session id> --auto <session id or key>',
         'Moved: ...', 'Not moved: ...: <reason>', 'If the target was not a supervisor, it becomes one and leaves every list it was on'])],
     [[], []], 'Claude Code\'s supervisor skill tells it to move conversations itself with --transfer, with --said-at and with --auto, '
       + 'and nowhere tells it not to run --transfer or that only the user can move them');
@@ -132,11 +132,14 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
        opens is an Antigravity one, which cannot be temporary, and does not tell it to add --temp after the folder as
        Claude Code's skill does. It names none of the supervise tools and none of Claude Code's own tools, and does not
        say that only a Claude Code supervisor can open, close or archive conversations. Every command names a script by
-       its full path. */
+       its full path and starts its .js with Agent Tower's Node launcher; on Windows, where run_command's PowerShell would
+       pass the launcher's words through cmd.exe, the command starts the Node the row command names, set to run as Node. */
     {
       const s = made.antigravity || '';
       const [, description, version] = front(s);
-      const commands = s.split('\n').map((l) => l.trim()).filter((l) => /^python3 \S*steward/.test(l));
+      const lines = s.split('\n').map((l) => l.trim());
+      const commands = lines.filter((l) => /^\S*run-node \S*steward/.test(l));
+      const piped = lines.filter((l) => l.startsWith("'@ |"));
       const flatS = s.replace(/\s+/g, ' ');
       const tempSentences = flatS.split(/(?<=\.) /).filter((x) => x.includes('--temp'));
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
@@ -144,18 +147,35 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
           'only a Claude Code supervisor'].filter((w) => s.includes(w)),
         relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
         [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
-        missing(s, ['steward-relay.py', 'steward-peek.py', 'steward.py --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list', 'run_command',
-          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
+        missing(s, ['steward-relay.js', 'steward-peek.js', '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --list', 'run_command',
+          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
           'The Codex conversations you lead cannot hand you a message this way',
-          'python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key>']),
-        commands.length >= 10 && commands.every((l) => l.startsWith('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/')),
+          '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --suggest-title <session id or key>']),
+        commands.length >= 10 && commands.every((l) => l.startsWith('~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/')),
+        ['.py', 'python3 '].filter((w) => s.includes(w)),
+        [piped.length, piped.every((l) => /^'@ \| & '<the Node program>' "\$HOME\\\.gemini\\config\\plugins\\agent-work-plan\\hooks\\steward-relay\.js" /.test(l)),
+          lines.filter((l) => l === "$env:ELECTRON_RUN_AS_NODE = '1'").length],
         UNNAMED.filter((w) => s.includes(w))],
-      [true, true, true, [], [], [], [true, false], [], true, []],
-      'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.py, steward-peek.py and '
-        + 'steward-relay.py by their full path in the plugin\'s folder, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
+      [true, true, true, [], [], [], [true, false], [], true, [], [1, true, 1], []],
+      'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.js, steward-peek.js and '
+        + 'steward-relay.js, its whole list from steward-relay.js --list, by their full path in the plugin\'s folder, started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row '
+        + 'command names, run as Node, and names no Python, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
         + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, says the script refuses --temp, and takes '
         + 'a handoff from a Claude Code, an OpenCode or an Antigravity conversation it leads');
+    }
+    /* Antigravity's messages skill sends in the same two forms: message.js by the launcher, or in PowerShell by the Node
+       the row command names, run as Node. */
+    {
+      const s = sync.render(fs.readFileSync(path.join(shared, 'skills', 'messages', 'SKILL.md'), 'utf8'),
+        fs.readFileSync(path.join(shared, 'antigravity', 'messages-skill.txt'), 'utf8'));
+      const lines = s.split('\n').map((l) => l.trim());
+      eq([lines.includes("~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js send --to <key> <<'EOF'"),
+        lines.filter((l) => l.startsWith("'@ |")), lines.filter((l) => l === "$env:ELECTRON_RUN_AS_NODE = '1'").length,
+        ['.py', 'python3 '].filter((w) => s.includes(w))],
+      [true, ["'@ | & '<the Node program>' \"$HOME\\.gemini\\config\\plugins\\agent-work-plan\\hooks\\message.js\" send --to <key>"], 1, []],
+      'the antigravity messages skill sends with message.js started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row command '
+        + 'names, run as Node, and names no Python');
     }
     /* Codex's and OpenCode's know Antigravity conversations as Claude Code's does: the key, the list line and the refused
        rename. In every skill a sentence names what it refers to: the conversation a prompt waits in, which may have no
@@ -169,7 +189,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       const LEAD = 'another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past 10 minutes';
       const TAB = 'and the conversation has a tab (you added `--tab` or `--show`), close the tab with';
       const want = {
-        claude: [['`steward-relay.py` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
+        claude: [['`steward-relay.js` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
           'When `--open` succeeds, it prints the new conversation\'s ID as `Session id: <session id>`', TAB, 'If it has no tab, or it still does not load',
           'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation', LEAD],
         ['The script refuses a rename', 'The rename does not count toward the 30-minute interval', 'On success, use the ID printed',
@@ -177,7 +197,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         codex: [[...ANTIGRAVITY, '`supervise_relay` refuses a rename', 'and `supervise_relay` gives the reason', 'the prompt is waiting in that conversation', LEAD],
           ['three agents', 'The tool refuses a rename', 'does not accept your message, and the tool gives the reason', 'waiting in that window',
             'if there is none, it has no lead']],
-        antigravity: [['`steward-relay.py` refuses a rename', TAB, 'If it has no tab, or it still does not load',
+        antigravity: [['`steward-relay.js` refuses a rename', TAB, 'If it has no tab, or it still does not load',
           'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation',
           '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'in the folder the new supervisor should work in',
           'Close your rows for the moved conversations as dropped', LEAD],
@@ -234,6 +254,18 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
       if (r.status === 0 && /all checks pass/.test(r.stdout)) ok(`${hook} passes its self-test with ${agent}'s input shapes`);
       else bad(`${hook} --selftest with ${agent}: ${(r.stdout + r.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).slice(0, 3).join(' | ') || r.status}`);
     }
+  }
+  /* build/plan-injection-stats.js ports changes.py: it counts Claude Code's PowerShell calls and PowerShell's cmdlets as
+     changes.py does, and a plan-row.py command run from PowerShell as a row written. */
+  {
+    const stats = require(path.join(root, 'build', 'plan-injection-stats.js'));
+    const plan = "& 'C:\\Python\\python.exe' 'C:\\u\\plan-row.py' 'C:\\Users\\u\\.claude\\plugins\\data\\agent-work-plan-agent-tower\\c1a0d000-2222-4333-8444-5555666677aa.json' set 3 done";
+    eq([stats.changes('PowerShell', { command: 'Remove-Item -Recurse build' }), stats.changes('PowerShell', { command: 'Get-Content a.txt' }),
+      stats.changes('exec_command', JSON.stringify({ cmd: "Set-Content notes.txt 'x'" })), stats.changes('Bash', { command: "Select-String -Pattern 'Remove-Item' x.ps1" }),
+      stats.planCall('PowerShell', { command: plan })],
+    [true, false, true, false, 'row'], 'the injection statistics read PowerShell calls and cmdlets as changes.py does');
+    eq([stats.changes('shell_command', JSON.stringify({ command: 'git commit -m x', workdir: '/w' })), stats.changes('shell_command', JSON.stringify({ command: 'git status --short' }))],
+      [true, false], 'and Codex\'s shell_command calls, as changes.py reads them for Codex');
   }
   for (const agent of AGENTS) {
     const lines = imageTests[agent] || [];

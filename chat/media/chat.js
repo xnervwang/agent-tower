@@ -19,7 +19,8 @@
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, ctrlJ, attachFile, attachSelection, typingDelay, typingDelayLogAbove }, keyTimes { id }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents, codexExec?, wakeups?, goal?, schedules? }, stopWork { key, ok }, mapAction { key, action, ok }, scheduling { on, asks },
+ *               subagents, codexExec?, wakeups?, goal?, schedules? }, agentLinks { links, off }, mapView { on }, stopWork { key, ok },
+ *               mapAction { key, action, ok }, scheduling { on, asks },
  *               taskAnswered { id, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
@@ -33,7 +34,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -993,7 +994,7 @@
   const CARD_HEAD = /^\s*(?:(?:Supervisor|Steward) notice from [^,.:\n]+|Agent Tower notice|Codex Plus notice)\s*[,.:]?\s*(?:(?:it is )?not a message from the user[.:]?\s*)?/i;
   const CARD_END = '[End of this Agent Tower notice.';
   const CARD_LIST = /^Conversations you (?:manage|lead) changed:$/;
-  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.py) only if you need its latest reply\./,
+  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.(?:py|js)) only if you need its latest reply\./,
     /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
   /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
      "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */
@@ -1473,6 +1474,11 @@
   }
   /* What a Codex page says over the name of a conversation that a click opens, a supervisor's too. */
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
+  /* What the page says once Install under a turn's error that its agent's program is not installed found the program
+     and sent that turn's message again (chat-panel.js installAndResend), in VS Code's display language as the
+     supervisor's badge reads it (badgeLanguage). */
+  const INSTALL_RESENT = Object.freeze({ en: 'Installed. Sent your last message again.', zh: '已安装，重新发送了刚才的消息。' });
+  const installResentWords = (ui) => INSTALL_RESENT[badgeLanguage('auto', ui)] || INSTALL_RESENT.en;
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
      its name says, else what the sender is to this conversation. `supervisor` says the sender supervises it. */
   function speakerTag(lang, s, supervisor) {
@@ -2370,6 +2376,17 @@
      too, whose row the Claude Code panel draws like a Bash row. */
   const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
   const isShell = (name) => SHELLS.test(String(name || ''));
+  /*
+   * How the shell that runs call `name` of a conversation of `agent`, the page's agent, reads its command on `os`, the
+   * extension host's process.platform: 'powershell' or 'posix', as the conversation host's shellDialect() gives it
+   * (chat/src/host/shell-calls.js). The page cannot load that file, so this is a copy of that rule: a change to one is to
+   * be made in the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same answers.
+   */
+  function callDialect(agent, name, os) {
+    if (agent === 'Claude Code') return name === 'PowerShell' ? 'powershell' : 'posix';
+    if (agent === 'Codex') return os === 'win32' && (name === 'exec_command' || name === 'shell_command') ? 'powershell' : 'posix';
+    return agent === 'Antigravity' && os === 'win32' ? 'powershell' : 'posix';
+  }
 
   /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
      (Claude Code first, Codex last) or "Exit code: 2" (OpenCode, last); null for any other call or output. */
@@ -3471,6 +3488,7 @@
     FOLDS_KEPT,
     HEAD_SHOWN,
     HIGHLIGHT_MAX,
+    INSTALL_RESENT,
     LINE_HOLD_MS,
     LOG_BLOCK,
     LONG_BLOCK_CHARS,
@@ -3499,6 +3517,7 @@
     blankRuns,
     blockCuts,
     boundedCache,
+    callDialect,
     cardsBesideWords,
     changesSpot,
     childEnded,
@@ -3559,6 +3578,7 @@
     inTextField,
     inputField,
     inputText,
+    installResentWords,
     isShell,
     keepTakenLinks,
     keptSteps,
@@ -3872,13 +3892,20 @@
      conversation it reads back ('faint'); Claude Code's engine gives the page none. */
   const NARRATION_HINT = 'summary';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
-     them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
-     over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
-     the queue holds a message, under the queue instead, as the panel draws its spinner row under its queued messages,
-     so that what the line grows (a retry's note under it) pushes nothing down. The line says nothing to a screen
-     reader as it ticks, as it said nothing in the bottom bar. */
+     them at the end of its transcript, on a page in the panel's look. The working line goes there too, right after the
+     rows, where the Claude Code panel's new look has its spinner row: over the queue while it is empty, and under it
+     while it holds a message, as the panel draws its spinner row under its queued messages, so that what the line grows
+     (a retry's note under it) pushes nothing down. A Codex page keeps the queue where Codex's own page lists it, in the
+     bottom bar over the message box's panel (the plan bar, Work locally and the goal bar under it), so that it stays in
+     sight as the log scrolls (codex-chrome.css #dock > #queued); the working line alone ends its log. The line says
+     nothing to a screen reader as it ticks, as it said nothing in the bottom bar. */
   function keepQueuedLast() {
-    const [a, b] = LOOK === 'panel' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
+    if (LOOK === 'codex') {
+      if (queuedEl.parentNode !== dock) dock.insertBefore(queuedEl, noteEl);
+      if (log.lastElementChild !== statusEl) log.append(statusEl);
+      return;
+    }
+    const [a, b] = queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
     if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);
   }
   statusEl.setAttribute('aria-live', 'off');
@@ -4657,6 +4684,11 @@
   /* A shell call's command as the Claude Code panel's new look writes it, on every page: its odd characters boxed, the
      programs of a command of several parts marked, its hyphenated words kept on one row (claude-shell-words.js). */
   const SW = window.ClaudeShellWords || null;
+  /* Whether a shell call's command is read as a POSIX shell reads it, which SW marks the programs of and CFD reads the
+     here-documents of: on a Codex page by the shell its line names (codex-timeline.js commandDialect()), else as
+     callDialect gives it for this page's agent on the extension host's system (caps.hostOs). */
+  const posixCall = (item) => ((LOOK === 'codex' && window.CodexTimeline && window.CodexTimeline.commandDialect(item.input))
+    || P.callDialect(AGENT, item.name, caps.hostOs)) !== 'powershell';
   /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
      (claude-monitor-started.js). */
   const MST = MR && window.ClaudeMonitorStarted ? window.ClaudeMonitorStarted : null;
@@ -8501,6 +8533,32 @@
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
+  /* Install <name> under an error that says the agent's program is not installed (the view model's notice `install`
+     { engine, name }), among the ways on under a failed turn, else after the notice's words: it asks the window to
+     install it ('installAgent' { engine }), whose dialog says how (chat/src/host/agent-install.js). */
+  function paintInstall(entry, item) {
+    const want = item && item.install && typeof item.install.engine === 'string' && item.install.engine ? item.install : null;
+    if (!want) {
+      if (entry.installBtn) { entry.installBtn.remove(); entry.installBtn = null; }
+      return;
+    }
+    if (!entry.installBtn) {
+      const b = el('button', 'error-way error-install', '');
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const w = b.dataset.engine;
+        if (w) api.postMessage({ type: 'installAgent', engine: w, notice: b.dataset.notice || '' });
+      });
+      entry.installBtn = b;
+    }
+    entry.installBtn.dataset.engine = want.engine;
+    entry.installBtn.dataset.notice = String(item.id || '');
+    put(entry.installBtn, `Install ${String(want.name || want.engine)}`);
+    const home = (entry.fail && entry.el.querySelector('.error-ways')) || entry.el;
+    if (entry.installBtn.parentNode !== home) home.append(entry.installBtn);
+  }
+
   /* Sets `node` to `text` with each web address in it a link (P.webRuns), which opens as the log's links do, when the
      text differs from what it holds. */
   function linksIn(node, text) {
@@ -10898,12 +10956,12 @@
             SCT.paintList(entry, entry.countEnd, { openFile: (path) => api.postMessage({ type: 'openFile', path, line: 0, col: 0 }),
               openResult: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' }); } });
           } else if (typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
-          /* A Claude Code or Codex page writes a shell call's command as the panel does (SW), a PowerShell's without
-             its programs, and a Monitor's box has its fields under its command (MR). */
-          if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
+          /* A Claude Code or Codex page writes a shell call's command as the panel does (SW), one PowerShell runs
+             without its programs (posixCall), and a Monitor's box has its fields under its command (MR). */
+          if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), !!monitorCmd || posixCall(item));
           /* After the command is written: a long one folds (CFD), by its rows or by its lines, its Open in editor opening
-             the command; a PowerShell's here-documents are not read. */
-          if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: item.name !== 'PowerShell', open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });
+             the command; the here-documents of one PowerShell runs are not read. */
+          if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: posixCall(item), open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });
           else if (CFD) CFD.clear(entry);
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
           /* An MCP call's input under its Request shows one field per line, as the panel lists it, with Open in editor
@@ -11372,6 +11430,7 @@
         entry.el.className = `notice level-${item.level || 'info'}`;
         if (item.turnError === true && item.system !== true) fillTurnError(entry, item);
         else fillNotice(entry, item);
+        paintInstall(entry, item);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
@@ -13625,13 +13684,14 @@
   }
 
   let queuedNow = [];
-  /* Codex's own queue (head.agentQueue), at the end of the log as the Claude Code panel draws the messages its program
-     holds for a turn (heldRows): your message's box with its time, its words and Queued at its top right, which gives
-     way on hover to its buttons, Delete (removes the message and leaves the message box as it was), Edit message (as on
-     Codex's own page, the message comes out of the queue into the message box, to be sent again only by you), Steer
-     (Codex's own: sent into the turn in progress) and a … with Turn off queueing (Turn on queueing while messages join
-     the turn in progress, so that only the other key queued this one); after a stop, the line saying the queue waits,
-     with Resume, over them. */
+  /* Codex's own queue (head.agentQueue). Each message has the queue's buttons: Delete (removes the message and leaves
+     the message box as it was), Edit message (as on Codex's own page, the message comes out of the queue into the
+     message box, to be sent again only by you), Steer (Codex's own: sent into the turn in progress) and a … with Turn
+     off queueing (Turn on queueing while messages join the turn in progress, so that only the other key queued this
+     one); after a stop, the line saying the queue waits, with Resume, comes over them. On a Codex page each message is
+     a line of the list over the message box (cxQueuedRow), as on Codex's own page; on a page in the Claude Code panel's
+     look it is at the end of the log as the panel draws the messages its program holds for a turn (heldRows): your
+     message's box with its time, its words and Queued at its top right, which gives way on hover to the buttons. */
   let agentQueueNow = null;
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
@@ -13645,6 +13705,24 @@
       rows.push(line);
     }
     for (const it of q.items) {
+      const acts = el('div', 'queued-actions');
+      acts.setAttribute('role', 'group');
+      acts.setAttribute('aria-label', 'Queued message');
+      const act = (action, name, title, run) => {
+        const b = el('button', 'queued-act');
+        b.type = 'button';
+        b.dataset.action = action;
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.append(icon(name));
+        b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
+        return b;
+      };
+      acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
+        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
+        act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
+        act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
+      if (LOOK === 'codex') { rows.push(cxQueuedRow(it, acts)); continue; }
       /* A notice, a message from another conversation and a hand-off are drawn as they will be once they come
          (queuedBox), with the queue's buttons. */
       const relayed = it.notice || it.sender ? queuedBox(it) : null;
@@ -13664,28 +13742,69 @@
         clip.append(meta, bubble);
         box.append(clip);
       }
-      const acts = el('div', 'queued-actions');
-      acts.setAttribute('role', 'group');
-      acts.setAttribute('aria-label', 'Queued message');
-      const act = (action, name, title, run) => {
-        const b = el('button', 'queued-act');
-        b.type = 'button';
-        b.dataset.action = action;
-        b.title = title;
-        b.setAttribute('aria-label', title);
-        b.append(icon(name));
-        b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
-        return b;
-      };
-      acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
-        act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
-        act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       const state = relayed ? row.querySelector('.queued-state') : null;
       if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
       rows.push(row);
     }
     queuedEl.replaceChildren(...rows);
+  }
+  /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
+  const CX_QUEUED_PICTURES = 3;
+  /* Message `it` of Codex's queue as a line of the list a Codex page has over its message box, as Codex's own page
+     lists its queue, with the queue's buttons `acts` at its right, showing throughout: at its left the queue's mark,
+     the mark of Agent Tower for a notice, or the round mark of the conversation a message comes from, in its colours;
+     then the pictures it carries, small; the notice's name or the sender's before the words; and the words on one
+     line, cut where the line ends (codex-chrome.css), all of them on hover. */
+  function cxQueuedRow(it, acts) {
+    const row = el('div', 'queued-msg cx-queued');
+    row.dataset.queue = it.id;
+    row.dataset.canChange = '';
+    const lead = el('span', 'cx-queued-lead');
+    lead.setAttribute('aria-hidden', 'true');
+    let from = null;
+    let words = it.text || CXP.codexQueueWords(it.attachments);
+    if (it.notice) {
+      row.classList.add('queued-notice');
+      const tpl = $('towerMark');
+      lead.append(tpl && tpl.content ? tpl.content.cloneNode(true) : icon('bell'));
+      from = el('span', 'cx-queued-from', P.noticeTitle(relayLang()));
+      words = P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text);
+    } else if (it.sender) {
+      row.classList.add('peer');
+      markSender(row, it.sender);
+      const title = senderTitle(it.sender);
+      const w = P.senderWords(supLang(), title, supervises(it.sender));
+      lead.append(el('span', 'peer-mark', P.speakerInitial(title)));
+      from = el('span', 'cx-queued-from', w.name);
+      from.title = w.full;
+    } else lead.append(queueGlyph());
+    row.append(lead);
+    const cxThumbs = it.notice ? null : hook('codexQueuedThumbs');
+    const thumbs = cxThumbs ? cxThumbs(it.attachments) : null;
+    if (thumbs) {
+      const all = [...thumbs.children];
+      for (const img of all.slice(CX_QUEUED_PICTURES)) img.remove();
+      if (all.length > CX_QUEUED_PICTURES) thumbs.append(el('span', 'queued-more', `+${all.length - CX_QUEUED_PICTURES}`));
+      row.append(thumbs);
+    }
+    if (from) row.append(from);
+    const said = String(words || '');
+    const text = el('span', 'cx-queued-text', said.replace(/\s+/g, ' ').trim());
+    text.title = said;
+    row.append(text, acts);
+    return row;
+  }
+  /* The mark at the left of a message in a Codex page's queue: a line down that turns into an arrow under two lines of
+     words, the shape of the mark Codex's own page gives a message that waits for its turn. */
+  function queueGlyph() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'cx-queued-mark');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const stroke = document.createElementNS(SVG_NS, 'path');
+    stroke.setAttribute('d', 'M3 2.5v6.25a3 3 0 0 0 3 3h7.25M11 9.5l2.25 2.25L11 14M6.5 4.5h6M6.5 7.5h3.5');
+    svg.append(stroke);
+    return svg;
   }
   /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress, or Turn on queueing
      while they do. Edit message is a button of the message's own. */
@@ -15201,7 +15320,9 @@
   /* /workflows and /tasks open the agent map, also while nothing runs in the background, as Claude Code's panel opens
      it then: with this conversation's card alone (C.soloMap) and no pill under the box, until it closes. */
   let soloOpen = false;
+  /* As Claude Code's /tasks does, the dialog: over the agent map view too, while it shows. */
   function openMap() {
+    if (MV) paneMode = false;
     if (bgEl.hidden) { soloOpen = true; drawMap(); }
     if (!bgEl.hidden) bgEl.open = true;
   }
@@ -15413,7 +15534,8 @@
   });
   bgList.addEventListener('click', (e) => {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
-    if (e.target.closest('.map-back')) { showDetail(''); return; }
+    /* Beside the map view, the details close rather than give way to the list of the map's items. */
+    if (e.target.closest('.map-back')) { if (paneOpen()) bgEl.open = false; else showDetail(''); return; }
     const act = e.target.closest('.map-act[data-act]');
     if (act) {
       const key = act.dataset.key || '';
@@ -15480,6 +15602,7 @@
     /* A row the filter hides, or a call whose progress Main folds away, shows again under All. */
     if ((subView === 'main' && entry.share) || !C.subagentShown(entry.item, subView)) setSubView('all');
     bgEl.open = false;
+    setMapView(false);
     scrollLogTo(entry.el, true);
     if (entry.childC && entry.childC.details) entry.childC.details.open = true;
     entry.el.classList.add('flash');
@@ -15498,6 +15621,158 @@
     if (!m || typeof m !== 'object') return;
     if (m.type === 'taskOutput' && outputs) outputs.answer(m);
     else if (m.type === 'stopWork' && m.ok !== true && m.key) stopFailed.add(String(m.key));
+  });
+
+  /* ---------- the agent map as a view in the conversation's place ---------- */
+
+  /*
+   * One click on the map button beside Focus view, or on the pill under the box, shows the agent map in the place of
+   * the conversation (media/agent-map-view.js), and another shows the conversation again; /tasks and /workflows show it
+   * too. The message box stays, so the conversation can still be written to, and the page's keys work as they do over
+   * the conversation. A map item's details open beside the picture in the dialog the pill used to open, which then
+   * covers nothing (agent-map-view.css). A request waiting in the conversation is counted at the view's top, whose
+   * Answer shows the conversation at the first one. The view is kept on or off for each conversation the page shows
+   * ('setMapView'), as Focus view is. What links this conversation to others comes from the host ('agentLinks',
+   * core.depGraph.of() through chat-panel.js postLinks); without it the view draws what the conversation started and
+   * says the links are not available.
+   */
+  let mapOn = false;
+  /* Whether the map's dialog stands beside the view as a pane, opened by a click on one of its items, rather than over
+     it, opened by the view's List. */
+  let paneMode = false;
+  const paneOpen = () => mapOn && paneMode && bgEl.open;
+  let agentLinks = null;
+  let linksOff = true;
+  let asksTimer = null;
+  const MV = window.ChatMapView && window.ChatMapGraph ? window.ChatMapView.create({
+    middle: $('middle'),
+    pick: (info, id) => pickOnMap(info, id),
+    answer: () => answerFromMap(),
+    back: () => setMapView(false),
+    list: () => { paneMode = false; bgEl.open = true; showDetail(''); },
+  }) : null;
+  const mapBtn = el('button', 'tool-btn toggle');
+  mapBtn.id = 'mapBtn';
+  mapBtn.type = 'button';
+  mapBtn.hidden = !MV;
+  mapBtn.title = 'Show the agent map';
+  mapBtn.setAttribute('aria-label', mapBtn.title);
+  mapBtn.setAttribute('aria-pressed', 'false');
+  mapBtn.append(icon('type-hierarchy'));
+  focusBtn.after(mapBtn);
+  mapBtn.addEventListener('click', () => setMapView(!mapOn));
+  /* The requests waiting in the conversation that are not over the message box: those docked there stay in sight. */
+  function asksInLog() {
+    let n = 0;
+    for (const e of nodes.values()) {
+      if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question' || e.item.kind === 'dialog' || e.approvalCard)
+        && !e.item.decision && !e.sent && e.el && !e.el.hidden && e.el.parentElement !== dock) n++;
+    }
+    return n;
+  }
+  /* The room the message box takes at the bottom of the page, which the view and the details beside it stop above: the
+     bar's height rounded down, so that the view reaches under the bar's top edge rather than leaving a fraction of a
+     pixel of the log it covers showing between them. */
+  function placeMapView() {
+    if (!MV) return;
+    const room = bottom ? Math.floor(bottom.getBoundingClientRect().height) : 0;
+    MV.el.style.bottom = `${room}px`;
+    const mid = $('middle').getBoundingClientRect();
+    document.body.style.setProperty('--mv-top', `${Math.max(0, Math.round(mid.top))}px`);
+    document.body.style.setProperty('--mv-bottom', `${room}px`);
+  }
+  /* In the next frame, as placing the view changes sizes the observer watches. */
+  let placing = 0;
+  const mapRoom = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (!mapOn || placing) return;
+    placing = requestAnimationFrame(() => { placing = 0; if (mapOn) placeMapView(); });
+  }) : null;
+  function feedMapView() {
+    if (!MV) return;
+    const shown = shownMap(agentMap);
+    const me = agentMap && agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {};
+    const dot = agentMap ? meDot(me, agentMap) : headWaits ? 'waiting' : head && head.status && head.status !== 'idle' ? 'working' : '';
+    const engine = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode', Antigravity: 'antigravity' }[AGENT] || '';
+    MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(), listable: !bgEl.hidden,
+      me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot, engine } });
+  }
+  function setMapView(on, { tell = true } = {}) {
+    if (!MV) { if (on) openMap(); return; }
+    on = !!on;
+    if (on === mapOn) { if (on) feedMapView(); return; }
+    mapOn = on;
+    document.body.classList.toggle('map-view', on);
+    /* What the view covers takes no keys and no pointer while it does (agent-map-view.css). */
+    for (const id of ['log', 'welcome', 'rail', 'outline']) { const n = $(id); if (n) n.inert = on; }
+    mapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    mapBtn.title = on ? 'Show the conversation' : 'Show the agent map';
+    mapBtn.setAttribute('aria-label', mapBtn.title);
+    if (!on && bgEl.open) bgEl.open = false;
+    clearInterval(asksTimer);
+    asksTimer = null;
+    if (on) {
+      placeMapView();
+      if (mapRoom && bottom) mapRoom.observe(bottom);
+      feedMapView();
+      MV.asks(asksInLog());
+      asksTimer = setInterval(() => MV.asks(asksInLog()), 1000);
+      api.postMessage({ type: 'background' });
+    } else if (mapRoom) mapRoom.disconnect();
+    MV.show(on);
+    if (tell) api.postMessage({ type: 'setMapView', on });
+  }
+  window.addEventListener('resize', () => { if (mapOn) placeMapView(); });
+  /* Back to the conversation at the first request that waits there. */
+  function answerFromMap() {
+    setMapView(false);
+    const e = waitingAsk();
+    if (!e || !e.el) return;
+    scrollLogTo(e.el, true);
+    e.el.classList.add('flash');
+    setTimeout(() => e.el.classList.remove('flash'), 1200);
+    if (typeof e.el.focus === 'function') e.el.focus({ preventScroll: true });
+  }
+  /* What a click on a node of the picture does: another conversation opens in its tab; a subagent of a Codex
+     conversation opens in its tab too; any other item of the map shows its details beside the picture, or the list of
+     the map's items when it has none of its own; a plan row is lit. */
+  function pickOnMap(info, id) {
+    if (info.kind === 'conv' || ((info.kind === 'sub' || info.kind === 'work') && info.sourceId && info.sessionId)) {
+      if (info.sourceId && info.sessionId) api.postMessage({ type: 'openConversation', sourceId: info.sourceId, sessionId: info.sessionId });
+      return;
+    }
+    if (info.kind === 'row') { MV.light(id); return; }
+    if (bgEl.hidden || !agentMap) return;
+    /* On a Codex page a card of work that has its call in the conversation shows that call, as the card does there. */
+    if (LOOK === 'codex' && info.kind === 'work') {
+      const item = entriesOf(agentMap).find((x) => x.key === info.detail);
+      const row = item ? rowOf(item) : '';
+      const entry = row ? nodes.get(row) : null;
+      if (entry && entry.el) {
+        setMapView(false);
+        scrollLogTo(entry.el, true);
+        entry.el.classList.add('flash');
+        setTimeout(() => entry.el.classList.remove('flash'), 1200);
+        return;
+      }
+    }
+    const key = info.kind === 'me' ? (LOOK === 'panel' ? ME_KEY : '') : String(info.detail || '');
+    const has = key && (key === ME_KEY || listOf(agentMap.subagents).some((x) => x.key === key) || listOf(agentMap.background).some((x) => x.key === key && x.kind === 'command'));
+    MV.select(id);
+    paneMode = true;
+    bgEl.open = true;
+    document.body.classList.toggle('map-pane', paneOpen());
+    showDetail(has && LOOK === 'panel' ? key : '');
+  }
+  /* While the view shows, the pane beside it is marked, so that the picture keeps clear of it. */
+  bgEl.addEventListener('toggle', () => {
+    document.body.classList.toggle('map-pane', paneOpen());
+    if (MV && !bgEl.open) { MV.select(''); paneMode = false; }
+  });
+  /* The pill shows the view, or the conversation again, rather than opening the dialog over the page. */
+  bgSum.addEventListener('click', (e) => {
+    if (!MV) return;
+    e.preventDefault();
+    setMapView(!mapOn);
   });
 
   /* ---------- the box over the context ring ---------- */
@@ -16003,7 +16278,7 @@
     }, 100);
   }
   function refocusBox() {
-    if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
+    if (asksWaiting || menu || (bgEl.open && !paneOpen()) || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
     input.focus();
   }
 
@@ -16081,7 +16356,7 @@
      while a dialog, a menu or a list is open: the list under the message box, a box or menu of the page's own, the
      agent map, the outline, or any dialog, menu or list shown (P.layerShown). */
   function cxCovered(card) {
-    return !!menu || !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
+    return !!menu || !infoBox.hidden || (bgEl.open && !paneOpen()) || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
   }
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
@@ -16089,10 +16364,19 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
+      /* Over the map view with nothing open on it, Esc out of the message box shows the conversation again. */
+      if (mapOn && !bgEl.open && !menu && infoBox.hidden && subMenu.hidden && ctxBox.hidden && !P.inTextField(document.activeElement)) {
+        e.preventDefault();
+        setMapView(false);
+        return;
+      }
       const waiting = openPermission();
       const asked = waiting ? null : dockedAsk();
       const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false,
         request: !!waiting, ask: !!asked });
+      /* Over the map view, Esc in the empty message box shows the conversation again when it has nothing else to do, as a
+         Codex page keeps the keyboard in the box. */
+      if (mapOn && act === null && document.activeElement === input && !input.value) { e.preventDefault(); setMapView(false); return; }
       /* With the focus on a Claude Code or OpenCode page's waiting card, Esc is the card's own, as on the Claude Code
          panel (CESC.cardEscape): it declines the request as Esc in the card's box does (escapeFromDeny()), not
          stopping the turn, and does nothing on a folded card or while the key is held down. */
@@ -16104,7 +16388,7 @@
          cancels the question, the turn stopping with it (CS, where Esc in the empty box brings it). */
       if (typeof CS !== 'undefined' && CS && asked && !asked.askFolded && !e.repeat && (act === 'abort' || act === 'cancelAsk') && asked.el.contains(document.activeElement)) { e.preventDefault(); answerAsk(asked, false); return; }
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
-      if (act === 'closeBox' && bgEl.open && mapDetail) { e.preventDefault(); showDetail(''); }
+      if (act === 'closeBox' && bgEl.open && mapDetail && !paneOpen()) { e.preventDefault(); showDetail(''); }
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
@@ -16115,8 +16399,9 @@
       else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
     }
-    /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
-    if (bgEl.open) return;
+    /* The agent map covers the page, so the keys of what is under it do nothing while it is open; beside the map view
+       it covers nothing. */
+    if (bgEl.open && !paneOpen()) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       const at = openPermission();
       if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
@@ -20366,6 +20651,7 @@
     const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
     if (sids !== mapSids) { mapSids = sids; paintSenders(); }
     applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+    feedMapView();
   }
 
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
@@ -20440,6 +20726,10 @@
         /* The rail is measured in the next frame, once the view is laid out (reset-dock.js). */
         if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
+        /* Each reply was the last row for a moment as the rows were made, and one made while a turn runs was held back
+           then as if it were being written: the rows after it came in the same reset, so it shows now, as after an
+           update. The view's last row stays held while its turn runs. */
+        heldReply.release();
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
@@ -20571,6 +20861,13 @@
       renderSide();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '', m.level);
+    } else if (m.type === 'installResent') {
+      /* The message sent again after its agent was installed: its words leave the message box where the agent gave them
+         back unsent, and the list of those kept for Up. */
+      const sent = String(m.text == null ? '' : m.text);
+      if (sent.trim() && input.value.trim() === sent.trim()) { input.value = ''; saveDraft(); paintSend(); }
+      for (let i = unsentTexts.length - 1; i >= 0; i--) if (unsentTexts[i].trim() === sent.trim()) unsentTexts.splice(i, 1);
+      showNote(P.installResentWords(supBadge.ui));
     } else if (m.type === 'unsent') {
       /* Messages of yours that were not sent, as Claude Code's panel gives one back: into an empty message box, or else
          kept for Up in the empty box; either way the page says so. */
@@ -20691,6 +20988,12 @@
       if (last) { last.el.tabIndex = -1; last.el.focus(); }
     } else if (m.type === 'agentMap') {
       takeMap(m);
+    } else if (m.type === 'agentLinks') {
+      agentLinks = m.links && typeof m.links === 'object' ? m.links : null;
+      linksOff = m.off === true;
+      feedMapView();
+    } else if (m.type === 'mapView') {
+      setMapView(m.on === true, { tell: false });
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));
@@ -20840,6 +21143,8 @@
     } else if (m.type === 'view') {
       view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
+      /* The agent map view as the conversation keeps it. */
+      if (typeof m.map === 'boolean' && m.map !== mapOn) setMapView(m.map, { tell: false });
       /* The conversation's subagent filter as the extension keeps it. */
       if (typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
       else renderSide();

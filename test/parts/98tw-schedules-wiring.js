@@ -14,7 +14,7 @@
  *     the user allowed it, failed with its reason in schedules.list; a host no window reached runs nothing once no
  *     editor keeps a copy of Agent Tower, and holdsHost() is false;
  *   - the window (src/scheduled-tasks/window.js): the first task that runs with VS Code closed asks once; refused, the
- *     task stays and the view says tasks run only while VS Code is open, with a button that writes the entry later;
+ *     task stays and the view's toggle button Run While Closed is not pressed, a click on it writing the entry later;
  *     the window makes the entry with its extensions folder and asks the host to make it again; one that could not be
  *     written is said, with why;
  *   - the summary's lines about what the launcher could not do (summary.js launcherNews).
@@ -154,6 +154,46 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     } finally { part2.dispose(); }
   }
 
+  /* ---------- the Node the launcher starts the host with, across a pause ---------- */
+  {
+    /* The user allowed the entry in a window, which noted the Node it picked (window.js reconcile, the Node a launcher
+       may not find on its own PATH), then paused the only task that runs with VS Code closed and resumed it in that
+       same window: the host takes the entry away and makes it again, and the window does not make it again. */
+    const base = tmp('wiring-host-node');
+    const d = dirs(base);
+    writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true, autostart: true });
+    const f = fakeApi({ windows: 1 });
+    f.recs.set(`claude:${SID}`, { key: `claude:${SID}`, permission: { mode: 'default', rank: [1] } });
+    const table = autostart.fake({ d });
+    const part = schedules.create({ base, dirs: d, info: {}, log: () => {}, autostart: counting(table) })(f.api);
+    const noted = () => { try { return fs.readFileSync(launcher.nodeFileOf(d), 'utf8'); } catch (_) { return null; } };
+    const cycle = async (id) => {
+      await f.call('schedules.pause', { id });
+      await until(async () => (await table.state()).state === 'absent' && !fs.existsSync(launcher.pathOf(d)));
+      const paused = noted();
+      await f.call('schedules.resume', { id });
+      await until(async () => (await table.state()).state === 'installed');
+      return paused;
+    };
+    try {
+      const cwd = tmp('wiring-host-node-cwd');
+      writeTrust({ base, folder: cwd, trusted: true, writer: {} });
+      const made = await f.call('schedules.create', { task: taskOf(cwd) });
+      await until(async () => (await table.state()).state === 'installed');
+      const program = path.join(tmp('wiring-host-node-app'), 'Code Helper (Plugin)');
+      fs.writeFileSync(program, '#!/bin/sh\n', { mode: 0o755 });
+      const windowNode = { command: program, env: { ELECTRON_RUN_AS_NODE: '1' } };
+      await autostart.reconcile({ wanted: true, backend: table, d, node: windowNode });
+      const paused = await cycle(made.id);
+      eq([paused, noted()], [launcher.nodeText(windowNode), launcher.nodeText(windowNode)],
+        'the Node the window noted stays while the entry is away for the pause, and is there for the launcher once the host made the entry again');
+      fs.unlinkSync(launcher.nodeFileOf(d));
+      await cycle(made.id);
+      eq(noted(), launcher.nodeText({ command: process.execPath, env: {} }),
+        'with no Node noted (as a build that took it away with the entry left it), the host that makes the entry again notes the Node it runs on itself, so that the launcher does not end in no-node');
+    } finally { part.dispose(); }
+  }
+
   /* ---------- a host the launcher started, after Agent Tower was uninstalled ---------- */
   {
     const base = tmp('wiring-gone');
@@ -233,8 +273,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([asks.length, asks[0] && asks[0].buttons], [1, [W.ALLOW, W.ONLY_OPEN]], 'the first task that runs with VS Code closed asks once whether Agent Tower may write the entry');
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [false, false, 'absent'], 'refused: the answer is kept, for the host too, and no entry is written');
       const m = x.w.model();
-      eq([m.groups.length, m.entry && m.entry.text, m.entry && m.entry.act], [1, 'Tasks run only while VS Code is open, as you chose.', 'allowClosed'],
-        'the task stays, and the view says it runs only while VS Code is open, with a button to allow it');
+      eq([m.groups.length, m.entry, m.closed.pressed, m.closed.act], [1, null, false, 'allowClosed'],
+        'the task stays; the view draws no line about it, and its button Run While Closed is not pressed, a click allowing it');
       x.sch.note();
       await settle();
       eq(x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length, 1, 'it is not asked again');
@@ -244,13 +284,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [true, true, 'installed'], 'allowed later from the view, the entry is written');
       eq(x.sch.asked.filter((n) => n === 'schedules.entry').length > before, true, 'and the host is asked to make its own reading of it again');
       eq(fs.readFileSync(launcher.dirsFileOf(dirs(x.base)), 'utf8').split('\n').filter(Boolean), ['/x/exts'], 'the launcher\'s list of extensions folders has the window\'s');
-      eq([x.w.model().entry.text, x.w.model().entry.act, x.w.model().entry.label], ['Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.', 'onlyOpen', 'Only While Open'],
-        'the view says tasks run with VS Code closed, with a button to go back to running them only while it is open');
+      eq([x.w.model().entry, x.w.model().closed.pressed, x.w.model().closed.act, x.w.model().closed.title],
+        [null, true, 'onlyOpen', 'Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that. On now.'],
+        'the button is pressed, its hover text saying when the system starts the host, and a click goes back to running tasks only while VS Code is open');
       await x.w.act({ type: 'act', act: 'onlyOpen' });
       await settle();
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [false, false, 'absent'], 'taken back from the view, the answer is kept as no, for the host too, and the entry is removed');
-      eq([x.w.model().entry.text, x.w.model().entry.act, x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length], ['Tasks run only while VS Code is open, as you chose.', 'allowClosed', 1],
-        'the view says so again, with the button to allow it, and nothing is asked');
+      eq([x.w.model().entry, x.w.model().closed.pressed, x.w.model().closed.act, x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length], [null, false, 'allowClosed', 1],
+        'the button is no longer pressed, a click allowing it again, and nothing is asked');
     } finally { x.w.dispose(); x.undo(); }
   }
   {

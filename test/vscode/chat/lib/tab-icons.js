@@ -24,8 +24,8 @@
  * Last in the first window, an Antigravity conversation on the stand-in agy (lib/agy.js) opens in a fourth tab, whose
  * icon is Antigravity's white A on its magenta square in each state a tab shows there, in both themes: stopped once its
  * message is answered, working while agy holds a turn, waiting while its plan has a question for the user, and, once
- * the supervisors' table makes it the OpenCode conversation's lead, the supervisor's icon, a gold A edged in black on
- * the magenta square in a gold frame. Its tab's background state, in which agy would have to leave work running after
+ * the supervisors' table makes it the OpenCode conversation's lead, the supervisor's icon, a gold crown on
+ * the magenta square. Its tab's background state, in which agy would have to leave work running after
  * a turn, is not shown.
  */
 const cp = require('child_process');
@@ -170,13 +170,13 @@ async function antigravityTab({ w, check, until, sleep, tabs, iconOf, lookOf, th
         check(!wrong.length, `none, ${which} theme: ${why}, the Antigravity tab icon is drawn as ${drawnAs('antigravity', state)}`, wrong);
       } else {
         const body = tabDrawings(path.join(ROOT, 'chat'), 'antigravity')[state][which];
-        check(body.includes(COLOURS.antigravity) && /#FFC83D/i.test(body), `none, ${which} theme: ${why}, the drawing is the supervisor's gold A on Antigravity's magenta`, body.slice(0, 300));
+        check(body.includes(COLOURS.antigravity) && /#FFD84A/i.test(body), `none, ${which} theme: ${why}, the drawing is the supervisor's gold crown on Antigravity's magenta`, body.slice(0, 300));
       }
       await clear();
       await page.mouse.move(5, 5);
       await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
         expect: /^steward/.test(state)
-          ? `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is a magenta rounded square holding a bold gold capital A edged in black, inside a thin gold frame, with no dot: the supervisor's icon. Not: a white A, a grey circle with a letter, or a crown after the title.`
+          ? `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is a magenta rounded square holding a bright gold crown with three points in place of the letter, no A and no frame round the square, with no dot: the supervisor's icon. Not: a white A, a grey circle with a letter, or a crown after the title.`
           : `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is ${FIGURE('antigravity')}, ${words(state)}. The other three tabs keep their own letters, C, X and O. Not: a grey circle with a letter, Antigravity's own logo, or a hollow ring.` });
     };
     for (const which of ['dark', 'light']) await agyIs('stopped', which, pics.stopped[which], 'with its message answered');

@@ -258,8 +258,8 @@ print(json.dumps(out))`;
           [keySession, `Sent by the supervisor "${TITLES[CC]}" (${CC}) for the user:\nAnd the writer.`]], true],
         `${c.name}: the message passed on goes through deliver() to the Codex conversation alone, its first line naming the supervisor by its bare id`);
       const forged = (await ask(c.sup, [['relay', [c.sup, c.key, 'Not asked for.'], { via: 'command' }]])).got[0] || {};
-      eq([forged.outcome, /^\S.* does not confirm that this conversation itself ran steward-relay\.py with these parameters /.test(forged.reason || ''),
-        /; no command it ran was recognized as that steward-relay\.py call: one whose script path is a variable, or that runs the script behind a wrapper it does not know, is not recognized, so run the script by its full path$/.test(forged.reason || '')],
+      eq([forged.outcome, /^\S.* does not confirm that this conversation itself ran steward-relay\.js with these parameters /.test(forged.reason || ''),
+        /; no command it ran was recognized as that steward-relay\.js call: one whose script path is a variable, or that runs the script behind a wrapper it does not know, is not recognized, so run the script by its full path$/.test(forged.reason || '')],
         ['refused', true, true], `${c.name}: a relay it ran no command for is refused; the reason names the script it asks with and says a command whose script path is a variable or that runs it behind an unknown wrapper is not recognized`);
     }
 

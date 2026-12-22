@@ -50,6 +50,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
   let lacks = '';
   try { sp.make(bare, path.join(path.dirname(one), 'y.vsix')); } catch (e) { lacks = e.message; }
   eq([missing, lacks.endsWith(`has no ${sp.HOST_FILE}`)], ['ENOENT', true], 'a package that is not there, or lacks one of the entries, is refused');
+  /* A plan_common.js beside plan_common.py, which a copy that runs the scripts on Node holds alone, is changed too. */
+  const withNode = path.join(path.dirname(one), 'node.vsix');
+  sp.write(withNode, [...entries, { name: sp.NODE_FILE('opencode'), data: text("'use strict';\n"), time: 0x6000, date: 0x5b94, attr: (0o100644 << 16) >>> 0 }]);
+  const rn = sp.make(withNode, path.join(path.dirname(one), 'node2.vsix'), { mark: 'a second build' });
+  const nodeBack = new Map(sp.read(path.join(path.dirname(one), 'node2.vsix')).map((e) => [e.name, e.data.toString('utf8')]));
+  eq([rn.changed.includes(sp.NODE_FILE('opencode')), rn.changed.includes(sp.NODE_FILE('claude')), nodeBack.get(sp.NODE_FILE('opencode'))],
+    [true, false, "'use strict';\n\n// a second build\n"], 'and so is a plan_common.js where the package has one, with a // comment line');
 
   const py = ['python3', 'python'].find((p) => cp.spawnSync(p, ['--version'], { encoding: 'utf8' }).status === 0);
   if (!py) { note('no Python here, so Python\'s zipfile does not read the package'); return; }

@@ -9,11 +9,12 @@
  *
  * - Their cards in the agent map's Scheduled tasks section (mapItems), drawn as the map's other cards are (chat.css
  *   .map-card): the task's dot, orange while it will run, red once the scheduler paused it, grey otherwise; its name; a
- *   line with its state and its next run, in its own zone and, where yours reads otherwise, in yours; a line with how
- *   its last run ended, why and how long ago; and its buttons under the card, Run now, Pause or Resume, Edit and Delete,
- *   which the map's click handler sends as 'mapAction' { key, action }. A button the task cannot use now is greyed out
- *   and says why on its hover. A card's hover text names the zones and is its own (data-own-hover), which the map's
- *   clock leaves as it is. Under them, while the setting is on, Schedule a task for this conversation (newButton).
+ *   line with how often it runs, in VS Code's language as the host words it (src/scheduled-tasks/words.js
+ *   frequencyOf); a line with its state and its next run, in its own zone and, where yours reads otherwise, in yours; a
+ *   line with how its last run ended, why and how long ago; and its buttons under the card, Run now, Pause or Resume,
+ *   Edit and Delete, which the map's click handler sends as 'mapAction' { key, action }. A button the task cannot use now
+ *   is greyed out and says why on its hover. A card's hover text names its whole schedule and the zones and is its own
+ *   (data-own-hover), which the map's clock leaves as it is. Under them, while the setting is on, Schedule a task for this conversation (newButton).
  * - A card over the message box for each task a model made or changed that waits for your approval (create), drawn as
  *   an open permission request is (chat.css .permission): its question in the request's larger bold words, who made the
  *   task, its whole prompt, and what it will do: its schedule with the next three times in its zone and yours, the
@@ -65,9 +66,17 @@
     const next = t.next && typeof t.next === 'object' ? t.next : {};
     const st = t.status && typeof t.status === 'object' ? t.status : {};
     const last = t.last && typeof t.last === 'object' ? t.last : null;
+    const freq = t.freq && typeof t.freq === 'object' ? t.freq : {};
     const c = el('div', 'map-card bg-row bg-schedule');
     const line = el('span', 'map-line');
     line.append(el('span', `map-dot dot-${DOTS.includes(t.dot) ? t.dot : 'idle'}`), el('span', 'map-name', name));
+    /* How often it runs, in the host's words (VS Code's language), on a line of its own, drawn as a part as the other
+       lines are: a line keeps the room left of its parts for their dots out of sight (chat-composer.css .map-meta). */
+    let often = null;
+    if (words(freq.text, 200)) {
+      often = el('span', 'map-meta map-sched-freq');
+      metaParts(often, [words(freq.text, 200)]);
+    }
     const when = el('span', 'map-meta');
     const parts = [];
     if (words(st.text, 300)) parts.push(el('span', `map-sched-status tone-${toneOf(st.tone)}`, words(st.text, 300)));
@@ -77,9 +86,9 @@
     const ran = el('span', 'map-meta map-sched-last');
     metaParts(ran, last ? [el('span', `map-sched-out tone-${toneOf(last.tone)}`, `last ${words(last.text, 100)}`), toneOf(last.tone) !== 'ok' ? words(last.why, 300) : '',
       words(last.ago, 40)] : ['not run yet']);
-    c.append(line, when, ran);
+    c.append(...[line, often, when, ran].filter(Boolean));
     c.dataset.ownHover = '';
-    c.title = [name, words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
+    c.title = [name, words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
       words(next.local, 100) ? `In your time zone: ${words(next.local, 100)} (${words(next.localZone, 100)})` : '',
       last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', words(t.readOnly, 300)].filter(Boolean).join('\n');
     const acts = el('div', 'map-acts');

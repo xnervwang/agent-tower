@@ -1,6 +1,6 @@
 {
   "id": "antigravity-supervisor",
-  "what": "An Antigravity conversation as a supervisor: listed with steward true, its gold A on Antigravity's magenta in the Supervisor panel, and the plan bar of the conversation it leads naming it in magenta",
+  "what": "An Antigravity conversation as a supervisor: listed with steward true, its gold crown on Antigravity's magenta in the Supervisor panel, and the plan bar of the conversation it leads naming it in magenta",
   "steps": [
     "antigravity-supervisor"
   ],

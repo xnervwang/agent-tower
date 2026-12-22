@@ -12,7 +12,7 @@ Each conversation tracks its tasks and their status in a plan. Agent Tower colle
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower) for VS Code 1.96 or later on Linux, macOS or Windows. With Remote-SSH, install it on the remote machine where the agents run.
 
-Wherever you run the agents, work plans and supervisors need Python 3.7 or later. Install `claude` for Claude Code, `codex` for Codex or `agy` for Antigravity; if Agent Tower cannot find OpenCode, it offers to download OpenCode 2.4.1 (see [what you need](docs/getting-started.md#what-you-need)). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
+If Agent Tower cannot find an agent's program, it offers to install it; see [Install the agents](docs/install-agents.md). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
@@ -33,7 +33,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row says how often its task runs, and a task's **Show All Runs** opens its whole run history. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
 ### Status bar
 
@@ -43,13 +43,14 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 ### View title bars and rows
 
-- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
 - [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, **Agent Tower: Write About This Row in Its Conversation**
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
 
 ### Editor area
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
+- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, centred on the conversations that window shows in its tabs or sidebar; drag its cards to arrange them.
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
@@ -75,11 +76,14 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 ## Handbook
 
 - [Getting started](docs/getting-started.md): from installing to your first conversation
+- [Install the agents](docs/install-agents.md): installing Claude Code, Codex, OpenCode and Antigravity, from Agent Tower or by hand, and signing each in
 - [Coming from another extension](docs/migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
 - [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all four agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
-- [Antigravity](docs/antigravity.md): installing `agy`, signing it in with a Google account or an API key, its channels and its work plan plugin
+- [Antigravity](docs/antigravity.md): starting Antigravity conversations, models and modes, messages sent during a turn, when `agy` runs, and its settings, commands and limits
+- [Set up Antigravity](docs/antigravity-setup.md): installing `agy`, signing it in with a Google account or an API key, and its channels
+- [Work plans and supervisors in Antigravity](docs/antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, and Antigravity supervisors
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them
@@ -94,6 +98,11 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
+- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's latest runs and its full run history, and the tasks on a conversation's chat page
+- [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and where run records are kept
+- [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
+- [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
+- [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting them
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

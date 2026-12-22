@@ -6,14 +6,15 @@
 /*
  * The engine registry (src/engines/registry.js): the checks its descriptions pass as it loads, what package.json
  * declares of each engine, that no table written out by engine comes back elsewhere in the code, and that the shared
- * Python's tables of the agents say what the registry says.
+ * scripts' tables of the agents, in their Python form and in their Node form, say what the registry says.
  *
  * The scan reads every JavaScript file of the repository outside the tests and the docs, with its comments left out,
  * and finds four shapes: an object of display names by engine id ({ opencode: 'OpenCode', claude: 'Claude Code' }),
  * an object between engine ids and source ids ({ claude: 'claude-code' }), an object keyed by three engine ids or more,
  * a list of three engines or more (by engine id or source id, OpenCode's two ids spread in counting as one), and a
  * list of objects that carry two engines' labels. Each table kept on purpose is in KEPT with the reason it is not made
- * from the registry.
+ * from the registry. A script's Node form (a .js with a .py of the same name beside it) runs where the registry is not
+ * loaded, as its Python form does, so the scan leaves it, and its tables are compared with the registry below.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -23,6 +24,8 @@ const path = require('path');
 const KEPT = Object.freeze({
   'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
   'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/media/graph-cards.js ENGINES': "a conversation's source id to the agent whose mark its card draws, in a page script the dependency graph's tab and the chat page's agent map load, neither of which loads the registry",
+  'chat/media/graph-cards.js LETTER': "each agent's letter on a card's mark, the letters logo.js draws on its tab icon; the icons are not in the registry yet",
   'chat/media/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable with its colour as the fallback: a copy of shared/page/plan-bar.js",
   'shared/page/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable with its colour as the fallback, in a page script every package's pages load and none of which loads the registry",
   'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',
@@ -187,6 +190,14 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), lens.filter((id) => !declared.includes(id))], [[...declared].sort(), []],
       `agentTower.chat.engine offers the engines the registry says package.json declares (${declared.join(', ')}); `
         + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither setting`);
+    /* VS Code's Settings editor draws an object of booleans with no other properties as a column of check boxes. */
+    const offer = props['agentTower.sessions.newConversationAgents'] || {};
+    eq([offer.type, Object.keys(offer.properties || {}), Object.values(offer.properties || {}).map((x) => x.type), offer.additionalProperties, offer.default],
+      ['object', [...declared], declared.map(() => 'boolean'), false, Object.fromEntries(declared.map((id) => [id, true]))],
+      `agentTower.sessions.newConversationAgents has a box for each engine package.json declares (${declared.join(', ')}), in listing order, each on by default`);
+    const listed = typeof registry.listedForNew === 'function' ? registry.listedForNew : () => null;
+    eq([listed({}, 'codex'), listed({ codex: false }, 'codex'), listed({ codex: false }, 'claude'), listed({ codex: 0 }, 'codex'), listed(null, 'codex'), listed({ codex: false }, '')], [true, false, true, true, true, true],
+    'an agent is left out where a new conversation\'s agent is chosen only when the setting sets it to false; a source of no engine never is');
   }
 
   /* ── No table written out by engine outside the registry ── */
@@ -194,7 +205,8 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     let listed = '';
     try { listed = cp.execFileSync('git', ['-C', root, 'ls-files', '*.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { listed = ''; }
     const files = listed.split('\n').filter(Boolean)
-      .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f)));
+      .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f))
+        && !fs.existsSync(path.join(root, f.replace(/\.js$/, '.py'))));
     if (!files.length) { note('git lists no JavaScript files here (not a git checkout): the scan for tables written out by engine was not run'); } else {
       const known = {
         label: Object.fromEntries(ENGINES.map((d) => [d.id, d.label])),
@@ -223,6 +235,51 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     }
   }
 
+  /* What each table of the agents in the shared scripts should hold, from the registry, by `what` it is in `form`
+     ("py" or "js"): [the table's value as read, the registry's, what it says]. */
+  const sortedOf = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const tables = (t, form) => {
+    const bare = ENGINES.find((d) => d.bareKey);
+    return {
+      [`source_ids.${form} OPENCODE_IDS`]: [t.OPENCODE_IDS, [...registry.sourceIdsOf('opencode')], 'its source ids'],
+      [`steward_table.${form} CLAUDE`]: [t.CLAUDE, bare ? bare.sourceIds[0] : '', 'the source id of the engine keyed by session id alone (bareKey)'],
+      [`steward_table.${form} OTHER_SOURCES`]: [[...t.OTHER_SOURCES].sort(), ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds).sort(), 'the source ids of the other engines'],
+      [`steward_table.${form} LABELS`]: [sortedOf(t.LABELS), sortedOf(Object.fromEntries(ENGINES.flatMap((d) => d.sourceIds.map((s) => [s, d.label])))), 'every source id with its engine\'s label'],
+      [`agent_states.${form} HOST_SOURCE`]: [sortedOf(t.HOST_SOURCE), sortedOf(Object.fromEntries(ENGINES.filter((d) => d.inHost).map((d) => [d.id, d.sourceIds[0]]))),
+        'each engine that runs in the host (inHost) with its first source id'],
+      [`hook_runner.${form} HOSTS`]: [t.HOSTS, registry.ids((d) => d.planHooks).slice().sort(), 'the engines whose plan plugin runs the shared hooks (planHooks)'],
+    };
+  };
+  const compare = (want) => {
+    for (const [what, [got, expected, says]] of Object.entries(want)) {
+      if (JSON.stringify(got) === JSON.stringify(expected)) ok(`${what} says what the registry says: ${says}`);
+      else bad(`${what} is ${JSON.stringify(got)} where src/engines/registry.js gives ${JSON.stringify(expected)} (${says})`);
+    }
+  };
+
+  /* ── The shared scripts' tables of the agents, in their Node form ── */
+  {
+    const hooks = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks');
+    const names = ['source_ids', 'steward_table', 'agent_states', 'hook_runner'];
+    const missing = names.filter((n) => !fs.existsSync(path.join(hooks, `${n}.js`)));
+    if (missing.length) note(`no Node form of ${missing.join(', ')} in the Claude Code plugin's hooks: their tables in Node were not compared with the registry`);
+    else {
+      const body = [
+        `const at = (n) => require(require('path').join(${JSON.stringify(hooks)}, n + '.js'));`,
+        "const s = at('source_ids'), t = at('steward_table'), a = at('agent_states'), h = at('hook_runner');",
+        'process.stdout.write(JSON.stringify({ OPENCODE_IDS: [...s.OPENCODE_IDS], CLAUDE: t.CLAUDE, OTHER_SOURCES: [...t.OTHER_SOURCES],',
+        '  LABELS: t.LABELS, HOST_SOURCE: a.HOST_SOURCE, HOSTS: Object.keys(h.HOSTS).sort() }));',
+      ].join('\n');
+      const env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const r = cp.spawnSync(process.execPath, ['-e', body], { encoding: 'utf8', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } });
+      let js = null;
+      try { js = JSON.parse(r.stdout); } catch (_) { js = null; }
+      if (!js) bad(`the shared scripts' tables in Node could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`);
+      else compare(tables(js, 'js'));
+    }
+  }
+
   /* ── The shared Python's tables of the agents ── */
   {
     const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -244,20 +301,6 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     let py = null;
     try { py = JSON.parse(r.stdout); } catch (_) { py = null; }
     if (!py) { bad(`the shared Python's tables could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`); return; }
-    const sortedOf = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-    const bare = ENGINES.find((d) => d.bareKey);
-    const want = {
-      'source_ids.py OPENCODE_IDS': [py.OPENCODE_IDS, [...registry.sourceIdsOf('opencode')], 'its source ids'],
-      'steward_table.py CLAUDE': [py.CLAUDE, bare ? bare.sourceIds[0] : '', 'the source id of the engine keyed by session id alone (bareKey)'],
-      'steward_table.py OTHER_SOURCES': [[...py.OTHER_SOURCES].sort(), ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds).sort(), 'the source ids of the other engines'],
-      'steward_table.py LABELS': [sortedOf(py.LABELS), sortedOf(Object.fromEntries(ENGINES.flatMap((d) => d.sourceIds.map((s) => [s, d.label])))), 'every source id with its engine\'s label'],
-      'agent_states.py HOST_SOURCE': [sortedOf(py.HOST_SOURCE), sortedOf(Object.fromEntries(ENGINES.filter((d) => d.inHost).map((d) => [d.id, d.sourceIds[0]]))),
-        'each engine that runs in the host (inHost) with its first source id'],
-      'hook_runner.py HOSTS': [py.HOSTS, registry.ids((d) => d.planHooks).slice().sort(), 'the engines whose plan plugin runs the shared hooks (planHooks)'],
-    };
-    for (const [what, [got, expected, says]] of Object.entries(want)) {
-      if (JSON.stringify(got) === JSON.stringify(expected)) ok(`${what} says what the registry says: ${says}`);
-      else bad(`${what} is ${JSON.stringify(got)} where src/engines/registry.js gives ${JSON.stringify(expected)} (${says})`);
-    }
+    compare(tables(py, 'py'));
   }
 };

@@ -1,0 +1,15 @@
+{
+  "id": "session-list-empty",
+  "what": "An empty list, and an agent's note above it with its button",
+  "steps": [
+    "sessions-empty"
+  ],
+  "looks": [
+    "sessions-empty"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

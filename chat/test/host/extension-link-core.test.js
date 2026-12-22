@@ -15,6 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
+const { within, WAIT_MS } = require('../hang-guard');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -23,7 +24,7 @@ process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ex
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-test.after(() => extension.deactivate());
+test.after(() => within(Promise.resolve(extension.deactivate()), WAIT_MS, 'deactivate()'));
 
 const core = {
   version: '1.20.0',
@@ -46,17 +47,19 @@ const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
 test('with the core, a link to a conversation with no page here goes to agentTower.openConversation', async () => {
   const api = extension.activate(context, { core });
-  await api.test.registered;
+  await within(api.test.registered, WAIT_MS, 'the registration with the stand-in Agent Tower (api.test.registered)');
   const opened = [], asked = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri.toString()); return true; };
   control.state.handlers['agentTower.openConversation'] = (target) => { asked.push(target); };
-  await control.state.handlers['agentTower.chat.newConversation']();
-  await control.state.handlers['agentTower.chat.newConversation']();
+  const newConversation = () => within(control.state.handlers['agentTower.chat.newConversation'](), WAIT_MS, 'New Conversation (agentTower.chat.newConversation)');
+  await newConversation();
+  await newConversation();
   const idOf = (u) => u.slice('agenttowerchat-session:/'.length).split('/')[0];
   const [a, b] = opened.map(idOf);
   const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${a}` })), panel);
+  await within(provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${a}` })), panel), WAIT_MS,
+    "the first conversation's chat tab, opening (resolveCustomEditor)");
   panel.fromPage({ type: 'ready' });
   await settle(80);
 

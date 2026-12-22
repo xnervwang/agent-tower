@@ -1,0 +1,18 @@
+{
+  "agent": "opencode",
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/plans"
+  ],
+  "stdin": {
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "session_id": "ses_0123456789abcdefFake",
+    "transcript_path": "{ROOT}/turn.jsonl",
+    "in_panel": true
+  },
+  "files": {
+    "plans/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"^Relayed\"}",
+    "turn.jsonl": "{\"type\":\"assistant_text\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"text\":\"Done.\"}\n"
+  }
+}

@@ -9,7 +9,7 @@ conversation over:
 1. Run, with the conversation's session id or key:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --take-lead <session id or key> --ask
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --take-lead <session id or key> --ask
    ```
 
    Agent Tower notes that you asked and gives you a question for the user, which the script prints.
@@ -35,12 +35,31 @@ conversation over:
 Only one supervisor leads a conversation at a time, and the only way to lead one you observe is this question and the
 user's yes. Do not ask another supervisor, or the conversation, to act for you.
 
+Use the relay to pass the user's words to a conversation you lead. For any other conversation, the relay refuses with
+`that conversation is not one this supervisor manages`, `... is not on your list, and ... leads it`,
+`... is led by ...; you observe it`, or `... has no lead supervisor now`. A refusal does not mean the conversation is
+unreachable. Keep the work with the intended conversation. If you observe it, the take-over question above is your only
+route; do not use the messages skill.
+
+If the relay refuses an off-list conversation the user named, load the messages skill and list conversations. Start with
+the messages skill when contacting another supervisor, for example when sending work plan rows for conversations you
+moved to that supervisor. A supervisor is never on another supervisor's list, so the relay cannot reach it. The list in
+the messages skill includes every conversation shown in a VS Code window or running in Agent Tower's background process.
+Find the intended conversation and send through Agent Tower or your own messaging tool, as the list directs. The
+recipient sees a message from another conversation. You can ask, but the message carries no approval (see "What counts
+as the user's own words"). If the recipient is not a supervisor and needs the user's own words, first get it onto your
+list with you as its lead. Follow "Changing your list". If another supervisor leads the conversation, follow the
+take-over steps above.
+
+In the messages skill, use `message.js list` to find the recipient, then `message.js send` when the list gives Agent
+Tower as the way to send.
+
 When the user agrees that another supervisor takes over a conversation you lead, a notice asks you to hand it over.
 Hand it over at once, with a short note for the conversation: what you had asked it to do that is still open, and that
 the other supervisor takes over from now on. Do not pass on anything else.
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --hand-over <session id or key> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --hand-over <session id or key> <<'EOF'
 <the note>
 EOF
 ```

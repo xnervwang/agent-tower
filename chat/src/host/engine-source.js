@@ -25,8 +25,9 @@
  *                  those files go too (src/workplan removeThreadPlan); for Claude Code what its engine deletes besides
  *                  the transcript. One the engine refuses because another process holds it is refused rather than
  *                  failed
- *   notice         'sessionsNotice', for Codex: the row above the session list while its program is not found, saying
- *                  how to install it, with buttons for Codex's extension and the channels setting; gone once it is found
+ *   notice         'sessionsNotice', for Codex and Antigravity: the row above the session list while its program is not
+ *                  found, saying how to install it, with Install, which offers to (agentTower.installAgent), and a
+ *                  button for the channels setting; gone once it is found
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
@@ -103,6 +104,8 @@
  *                           it shows the conversation
  *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
  *   shownIn(id)             optional: 'sidebar' for the conversation the sidebar shows, else 'tab'
+ *   programRuns(id)         optional: whether the program of a conversation open in this window runs now, or null
+ *                           when that is not known (chat/index.js programRunsHere): its row's `alive`
  *   noted(rows)             optional: called with the engine's rows of this agent each time they are read for the
  *                           list, as session-source.js calls its noted() with OpenCode's records
  *   restored(id), load(id)  optional: whether a chat tab of this window holds the conversation without having shown it
@@ -122,8 +125,9 @@
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() or sidebarAhead() may have changed
  *   sidebarStandby()        optional: the conversation the sidebar made for its empty view, while the view shows it and
  *                           it has had no message, or ''. It is made ahead of a new conversation the user has not
- *                           started, so neither list has it (open()); once its first message is sent it is the user's
- *                           and is listed
+ *                           started, so neither list has it (open()), and the source names it to Agent Tower
+ *                           (madeAhead()) for the Supervisor panel to leave out as well; once its first message is sent
+ *                           it is the user's and is listed
  *   bringForward(panel)     optional: brings a page of the conversation forward, for reveal(); else panel.reveal()
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
@@ -230,6 +234,15 @@ const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab')
 /* How Agent Tower has a supervisor's conversation open (a session action's or openHere's `args`): { background }, a tab
    behind the one in front; { unshown }, no tab; undefined as the user opens it. */
 const shownAs = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : undefined);
+/* A supervisor's create's `first` { text, supervisor: { sourceId, sessionId } } (docs/protocol.md), passed on as it came
+   where it is well formed, for a start the window keeps while the agent is not installed (chat/src/host/kept-starts.js). */
+const firstOf = (args) => {
+  const f = args && args.first && typeof args.first === 'object' ? args.first : null;
+  if (!f || typeof f.text !== 'string' || !f.text.trim()) return {};
+  const s = f.supervisor && typeof f.supervisor === 'object' && typeof f.supervisor.sourceId === 'string' && typeof f.supervisor.sessionId === 'string'
+    ? { sourceId: f.supervisor.sourceId, sessionId: f.supervisor.sessionId } : null;
+  return { first: { text: f.text, supervisor: s } };
+};
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -386,7 +399,7 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
    that the conversation is a supervisor, whose row the list draws with the supervisor's icon. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false, alive = null } = {}) {
   /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
     || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
@@ -417,6 +430,8 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
      conversation the host keeps (hostRuns `kept`) counts as live, as in OpenCode's source (session-source.js
      hostRuns). */
   if (row.live === true || (keptIsLive && host && host.kept === true)) out.live = true;
+  /* For one open here, whether its program runs now (`alive`, docs/protocol.md Session), which its row's icon shows. */
+  if (here && typeof alive === 'boolean') out.alive = alive;
   /* The engine's lines for the hover, such as what still runs after the turn, as the list takes them. */
   const hover = (Array.isArray(row.hover) ? row.hover : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 6).map((l) => l.slice(0, 200));
   if (hover.length) out.hover = hover;
@@ -582,7 +597,10 @@ function createEngineSource(agent, deps) {
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
   /* A Codex conversation open here that has no name yet has no title. */
   const unnamed = (s) => agent.engine === 'codex' && s && s.named === false;
-  const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
+  /* `alive: false` for one whose program has stopped though its page is open (programRuns), whose row the
+     Conversations view draws with the framed icon. */
+  const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true;
+    if (programRuns(s.sessionId) === false) c.alive = false; return c; };
   const trusted = () => { try { return !vscode || !vscode.workspace || vscode.workspace.isTrusted !== false; } catch (_) { return false; } };
   const activeTab = () => {
     try { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; } catch (_) { return undefined; }
@@ -648,6 +666,7 @@ function createEngineSource(agent, deps) {
   const keepsPlan = (id) => planOn() && exists(planFile(id));
   /* Whether the conversation is a supervisor (deps.steward, from src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
+  const programRuns = (id) => { try { const v = deps.programRuns ? deps.programRuns(id) : null; return typeof v === 'boolean' ? v : null; } catch (_) { return null; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
   /* Whether its agent can supervise now (deps.supervises): true when it does not say. */
@@ -925,7 +944,7 @@ function createEngineSource(agent, deps) {
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
-        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex' }); });
+        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex', alive: here ? programRuns(r.id) : null }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message, and
        a conversation from another project whose page is in this window, which the list gets with that project's name
        (`project`) so that a tab open here is found in it. */
@@ -1073,7 +1092,7 @@ function createEngineSource(agent, deps) {
       try {
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {});
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args));
         const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
@@ -1089,7 +1108,8 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []), ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []),
+        ...(typeof deps.sidebarStandby === 'function' ? ['madeAhead'] : []), ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' && planOn() ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
@@ -1134,6 +1154,12 @@ function createEngineSource(agent, deps) {
       return sidebarOne() === sessionId && mine(sessionId);
     },
     onDidChangeScreen: screenChanged.event,
+    /* The sidebar's conversation for its empty view before its first message (deps.sidebarStandby), which neither list
+       has (open()): the Supervisor panel, which also learns of it from the conversation host, leaves it out too. */
+    madeAhead(sessionId) {
+      if (typeof sessionId !== 'string' || !sessionId) return false;
+      return standby() === sessionId && mine(sessionId);
+    },
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Tower keeps those whose
        plans have open rows (running: false). */
     async listConversations() {
@@ -1325,12 +1351,20 @@ function createEngineSource(agent, deps) {
       });
     };
   }
-  /* The row above the session list while Codex's program is not found: neither on PATH nor in Codex's VS Code
-     extension (the engine's program()), and no channel of agentTower.chat.codex.channels names one. It is looked for
-     again each time the list is read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found.
-     Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no Codex
-     conversation has been started or opened: many who use these pages never use Codex. */
-  if (deps.backend && typeof deps.backend.engines === 'function' && agent.engine === 'codex') {
+  /* The row above the session list while Codex's or Antigravity's program is not found where the engine looks for it
+     (its program()), and no channel of its channels setting names one. It is looked for again each time the list is
+     read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found. A look the engine could not
+     answer, as while no conversation host answers (src/engines/index.js askProgram()), changes nothing and tells the
+     window nothing. Its Install offers to install the program (chat/src/host/agent-install.js).
+     Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no conversation of
+     that agent has been started or opened: many who use these pages never use Codex or Antigravity. */
+  const MISSING_NOTICES = {
+    codex: { text: 'Codex was not found. Install it with the button here, or install OpenAI\'s Codex extension, or set the program to start in agentTower.chat.codex.channels.',
+      install: 'Install Codex', setting: 'agentTower.chat.codex.channels' },
+    antigravity: { text: 'The Antigravity CLI (agy) was not found. Install it with the button here, or set the program to start in agentTower.chat.antigravity.channels.',
+      install: 'Install Antigravity CLI', setting: 'agentTower.chat.antigravity.channels' },
+  };
+  if (deps.backend && typeof deps.backend.engines === 'function' && Object.prototype.hasOwnProperty.call(MISSING_NOTICES, agent.engine)) {
     const noticeChanged = emitter();
     subs.push(noticeChanged);
     /* Whether the program was looked for and not found; null before the first look. */
@@ -1344,6 +1378,7 @@ function createEngineSource(agent, deps) {
     let looking = null;
     checkProgram = () => {
       if (looking) return looking;
+      let unsaid = false;
       looking = (async () => {
         let e = null;
         try { e = (deps.backend.engines() || []).find((x) => x && x.id === agent.engine) || null; } catch (_) { e = null; }
@@ -1353,13 +1388,14 @@ function createEngineSource(agent, deps) {
         try { channels = typeof e.channels === 'function' ? e.channels() || [] : []; } catch (_) { channels = []; }
         if ((Array.isArray(channels) ? channels : []).some((c) => c && typeof c.program === 'string' && c.program.trim())) { missing = false; return; }
         let found = '';
-        try { found = typeof e.program === 'function' ? String((await e.program()) || '') : ''; } catch (_) { found = ''; }
+        const ask = typeof e.askProgram === 'function' ? () => e.askProgram() : typeof e.program === 'function' ? () => e.program() : () => '';
+        try { found = String((await ask()) || ''); } catch (_) { unsaid = true; return; }
         missing = !found;
       })().catch(() => { missing = null; }).finally(() => {
         looking = null;
         update();
         /* The window shows its button for new Codex conversations once the program is known to be there. */
-        if (missing !== null && typeof deps.programFound === 'function') { try { deps.programFound(agent.engine, missing === false); } catch (_) { /* no button */ } }
+        if (!unsaid && missing !== null && typeof deps.programFound === 'function') { try { deps.programFound(agent.engine, missing === false); } catch (_) { /* no button */ } }
       });
       return looking;
     };
@@ -1367,10 +1403,11 @@ function createEngineSource(agent, deps) {
       try { const d = deps.onDidChangeMissingNoted(() => { update(); checkProgram(); }); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* looked for with each list */ }
     }
     source.onDidChangeSessionsNotice = noticeChanged.event;
+    const said = MISSING_NOTICES[agent.engine];
     source.sessionsNotice = () => (shown ? {
-      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
-      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: [agent.extension] },
-        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
+      text: said.text,
+      actions: [{ label: said.install, command: 'agentTower.installAgent', arguments: [agent.engine] },
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: [said.setting] }],
     } : null);
   }
   if (typeof deps.setModel === 'function') {

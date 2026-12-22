@@ -123,6 +123,9 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     ${cut('el')}${cut('icon')}${cut('put')}${cut('metaRow')}${cut('keepSentPictures', false)}${cut('attachmentEl', false)}${cut('queuedCardEl', false)}
     ${cut('codexQueuedThumbs', false)}${cut('createAside')}${cut('fillAside')}${cut('asideWords')}${cut('paintTowerNotice')}
     ${cut('towerCard', false)}${cut('noticeBody', false)}${cut('noticeRowEl', false)}${cut('queuedNotice', false)}
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const hook = () => null;
+    ${constLine('CX_QUEUED_PICTURES')}${cut('queueGlyph')}${cut('cxQueuedRow')}
     ${cut('heldRows')}${cut('queuedBox')}${cut('paintQueued')}${cut('paintAgentQueue')}
     function aside(item) { const entry = { item }; createAside(entry); fillAside(entry, item); return entry; }
     return { paintQueued, paintAgentQueue, aside, queuedEl, log, supKeys, titleBy };`;
@@ -178,7 +181,7 @@ test('a notice the agent holds for a turn is the same card, its words as sent ke
   noModelWords(textOf(row), 'the held notice');
 });
 
-test("a notice in Codex's own queue is Agent Tower's card, with the queue's buttons", () => {
+test("a notice in Codex's own queue is a line of the list over the message box, Agent Tower's, with the queue's buttons", () => {
   let s = running('codex');
   s = vm.reduce(s, { type: 'queue', items: [{ id: 'cq1', text: SUP }, { id: 'cq2', text: FROM }, { id: 'cq3', text: HANDOFF }] }, T + 1);
   const items = vm.head(s).agentQueue.items;
@@ -189,12 +192,14 @@ test("a notice in Codex's own queue is Agent Tower's card, with the queue's butt
   p.paintAgentQueue(vm.head(s).agentQueue);
   const rows = rowsOf(p);
   assert.equal(rows.length, 3);
-  assert.ok(rows[0].querySelector('details.tower-notice'));
+  assert.ok(rows.every((r) => r.classList.contains('cx-queued')), 'each a line, as Codex\'s own page lists its queue');
+  assert.ok(rows[0].classList.contains('queued-notice'));
+  assert.equal(rows[0].querySelector('.cx-queued-from').textContent, P.noticeTitle('en'), 'named as Agent Tower\'s notice');
   assert.equal(rows[0].dataset.queue, 'cq1');
   assert.ok(rows[0].querySelector('.queued-actions'), 'Delete, Edit, Steer and … as on any queued message');
   for (const r of rows.slice(1)) {
-    assert.ok(r.classList.contains('peer'), "another conversation's message, as it is drawn delivered");
-    assert.equal(r.querySelector('a.peer-name').textContent, 'Release notes');
+    assert.ok(r.classList.contains('peer'), "another conversation's message, in its colour");
+    assert.equal(r.querySelector('.cx-queued-from').textContent, 'Release notes');
     assert.equal(r.querySelector('.peer-mark').textContent, 'R');
   }
   for (const r of rows) noModelWords(textOf(r), 'a row of Codex\'s queue');

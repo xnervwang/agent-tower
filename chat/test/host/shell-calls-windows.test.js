@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { messageSends, relayRequests, scriptRuns, shellCommand, shellDialect } = require('../../src/host/shell-calls');
+const { messageSends, relayRequests, scriptRuns, shellCommand, shellDialect, programDialect } = require('../../src/host/shell-calls');
 const { createMessageChecks } = require('../../src/host/messages');
 const { createSuperviseChecks } = require('../../src/host/supervise');
 
@@ -42,6 +42,18 @@ test('which shell reads a command: PowerShell for agy on Windows and for Claude 
   assert.equal(shellCommand('claude', 'PowerShell', { command: 'py x' }), 'py x');
   assert.equal(shellCommand('claude', 'Bash', { command: 'py x' }), 'py x');
   assert.equal(shellCommand('claude', 'Read', { command: 'py x' }), null);
+});
+
+test('Codex on Windows runs exec_command\'s and shell_command\'s command string in PowerShell, and a shell a call names is told apart by its name', () => {
+  assert.equal(shellDialect('codex', 'exec_command', 'win32'), PS, 'the user\'s default shell, which Codex makes PowerShell on Windows');
+  assert.equal(shellDialect('codex', 'exec_command', 'linux'), 'posix');
+  assert.equal(shellDialect('codex', 'exec_command', 'darwin'), 'posix');
+  assert.equal(shellDialect('codex', 'shell_command', 'win32'), PS, 'shell_command runs its command string in the user\'s default shell too');
+  assert.equal(shellDialect('codex', 'shell_command', 'linux'), 'posix');
+  assert.equal(shellDialect('codex', 'shell_command', 'darwin'), 'posix');
+  for (const w of ['pwsh', 'powershell', 'powershell.exe', 'PowerShell.exe', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', '/usr/local/bin/pwsh']) assert.equal(programDialect(w), PS, w);
+  for (const w of ['bash', 'zsh', 'sh', '/bin/bash', 'C:\\Program Files\\Git\\bin\\bash.exe']) assert.equal(programDialect(w), 'posix', w);
+  for (const w of ['cmd', 'cmd.exe', 'fish', 'python3', 'pwsh-preview', '']) assert.equal(programDialect(w), '', w);
 });
 
 test('PowerShell: Windows paths, Python by any name, and the text piped from a string', () => {
@@ -97,7 +109,7 @@ test('PowerShell: steward-relay.py with its text piped in', () => {
     [{ kind: 'open', text: 'Start with the tests.', fields: { folder: 'C:\\work\\proj', temp: false } }]);
   assert.deepEqual(relayRequests(`py ${RELAY} --take ${OC}`, PS), [{ kind: 'manage', text: '', fields: { op: 'take', key: OC, value: '' } }]);
   assert.deepEqual(relayRequests(`py ${RELAY} --new off C:\\Users\\dev\\data`, PS), [{ kind: 'manage', text: '', fields: { op: 'new', key: '', value: 'off' } }]);
-  assert.deepEqual(scriptRuns(`'x' | py ${RELAY} ${CX}`, 'steward-relay.py', PS), [{ args: [CX], stdin: 'x\n' }]);
+  assert.deepEqual(scriptRuns(`'x' | py ${RELAY} ${CX}`, 'steward-relay', PS), [{ args: [CX], stdin: 'x\n' }]);
 });
 
 test('a POSIX shell reads the same forms as before', () => {
@@ -178,7 +190,8 @@ test('the PowerShell form the Antigravity skills teach is one these checks read'
   /* Each ```powershell block, without the indent of the list item it sits in, its placeholders filled in. */
   const blocks = (text) => [...text.matchAll(/^( *)```powershell\n([\s\S]*?)^\1```$/gm)]
     .map((m) => m[2].split('\n').map((l) => l.slice(m[1].length)).join('\n')
-      .replace('<the message>', 'Run the tests.').replace('<key>', CX).replace('<session id or key>', CX));
+      .replace('<the message>', 'Run the tests.').replace('<key>', CX).replace('<session id or key>', CX)
+      .replace('<the Node program>', 'C:\\Program Files\\Microsoft VS Code\\Code.exe'));
   const message = blocks(skill('messages'));
   const supervisor = blocks(skill('supervisor'));
   assert.equal(message.length, 1);

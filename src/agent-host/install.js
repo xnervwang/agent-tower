@@ -33,6 +33,10 @@ const COPIED = Object.freeze([
   'src/build-id.js',
   'src/files.js',
   'src/folders.js',
+  /* The reads of other processes' command lines and environments, in a child process with a time limit, which the
+     engines' scans of /proc go through. */
+  'src/proc-scan.js',
+  'src/proc-scan-child.js',
   'src/notice-time.js',
   'src/token-mode.js',
   /* Whether a conversation took a message handed to it (host.js hand). */
@@ -59,6 +63,9 @@ const COPIED = Object.freeze([
   'chat/src/host/history-from.js',
   /* Whose turn a record's events show (host.js makeRecord), and the chat page's reading of a message it uses. */
   'chat/src/host/turn-owner.js',
+  /* Whether an agent's program is on this machine, as the windows decide it (module-api.js programHere, before a
+     supervisor's new conversation). */
+  'chat/src/host/new-engine.js',
   /* Whether a record's turn answered with quiet replies only (host.js noteState). */
   'chat/src/host/quiet-turn.js',
   'chat/src/ui/view-model.js',
@@ -66,13 +73,16 @@ const COPIED = Object.freeze([
   'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
-  /* The supervisor's gold-framed letter icon the Supervisor panel draws (src/supervisors/view.js). */
+  /* The supervisor's gold crown icon the Supervisor panel draws (src/supervisors/view.js). */
   'chat/src/host/logo.js',
   'src/source-ids.js',
   'src/sources.js',
   'src/title-marks.js',
   /* The title colors a Codex conversation's earlier ones take (src/engines/codex/earlier-colors.js). */
   'src/session-store.js',
+  /* What a conversation registered as its own, which the host removes with a scheduled task's temporary conversation
+     (temp-delete.js). */
+  'src/resources.js',
   /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
   'src/temp-words.js',
   /* Whether the work plan runs in Codex, and in Antigravity, for those sources' 'supervise' (checks.js). */
@@ -118,6 +128,8 @@ const COPIED = Object.freeze([
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
+  /* What codex-commands.js requires to word a request that found no background process. */
+  'chat/src/host/background.js',
   /* The addresses its page loads its files from, which codex-settings-panel.js requires. */
   'src/page-mark.js',
   'chat/media/codex-settings.js',
@@ -133,8 +145,9 @@ const COPIED = Object.freeze([
      chat/src/ui/view-model.js, listed above. */
   'chat/src/host/reply-file.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
-     context) the host loads beside the Claude engine. */
+     context) the host loads beside the Claude engine; its index.js names the Node launcher the plugin's hooks start. */
   'chat/src/claude-workplan',
+  'src/node-launcher.js',
 ]);
 const MANIFEST = 'MANIFEST.json';
 /* The name of a copy's folder, with the build it is of: <version>-<hash>, or <version>.<8 hex>-<hash> for one made

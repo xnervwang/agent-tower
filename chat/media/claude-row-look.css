@@ -32,6 +32,21 @@ body[data-look="panel"] #rail {
     calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2),
     calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
 }
+/* Standing off the page's edge, beside the scrollbar's column, the buttons are closed on that side too, as on a Codex
+   page: the widget border on all four sides and the corners on both sides rounded, rather than chat.css's strip that
+   is flat where it meets the edge, which here would end in the open and read as cut off. The light theme's colour
+   leaves a page with both backgrounds on the other side of the theme's kind to claude-chat.css, whose hairline then
+   colours all four sides. */
+body[data-look="panel"] .rail-btn {
+  border-right: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.14));
+  border-radius: 3px;
+}
+body[data-look="panel"].vscode-light:not([data-ground="both"]) .rail-btn {
+  border-color: var(--vscode-widget-border, rgba(0, 0, 0, 0.14));
+}
+body[data-look="panel"] #navBtn {
+  border-radius: 4px;
+}
 /* In a window too low for the rail to fit above an open request (rail-over.js then puts rail-by on the rail), the
    rail is hidden while the request waits, on every agent's page, so that the request and the bottom bar keep the
    message box's width and all their words: the rail is this page's own way to move through the conversation, which

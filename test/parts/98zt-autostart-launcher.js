@@ -311,6 +311,59 @@ echo "the host says hello"
       return [fs.existsSync(w.launcher), words(w)];
     })();
     eq(env, [true, ['started']], 'as does one in VSCODE_EXTENSIONS');
+
+    /* Uninstalled with `code --uninstall-extension` while VS Code was closed: the folder stays and nothing is marked in
+       .obsolete; only the lists of what each profile has installed leave it out (src/agent-host/profile-lists.js). The
+       copy is in ~/.vscode-server/extensions, whose editor keeps its user data in ~/.vscode-server/data. */
+    const exts = (w) => path.join(w.home, '.vscode-server', 'extensions');
+    const entryOf = (folder, id = ID, version = '2.0.0') => ({ identifier: { id, uuid: '00000000-0000-4000-8000-000000000001' }, version,
+      location: { $mid: 1, path: `${exts({ home: '/home/someone' })}/${folder}`, scheme: 'file' }, relativeLocation: folder, metadata: { installedTimestamp: 1 } });
+    const other = entryOf('someone.other-1.0.0', 'someone.other', '1.0.0');
+    const lists = (w, own, profiles = {}) => {
+      fs.mkdirSync(path.join(w.home, '.vscode-server', 'data', 'User'), { recursive: true });
+      if (own !== undefined) fs.writeFileSync(path.join(exts(w), 'extensions.json'), typeof own === 'string' ? own : JSON.stringify(own));
+      for (const [p, l] of Object.entries(profiles)) {
+        const f = path.join(w.home, '.vscode-server', 'data', 'User', 'profiles', p, 'extensions.json');
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, typeof l === 'string' ? l : JSON.stringify(l, null, '\t'));
+      }
+    };
+    const cli = await removal('launcher-cli-uninstalled', (w) => lists(w, [other]));
+    eq([cli.table, cli.there, cli.list, cli.words, cli.started], [user, false, false, ['removed'], false],
+      'a copy whose folder is there but that no profile lists (code --uninstall-extension run with VS Code closed) is no copy: the launcher removes its lines and itself');
+    const emptied = await removal('launcher-cli-empty', (w) => lists(w, '[]'));
+    eq([emptied.there, emptied.words], [false, ['removed']], 'nor is one when the list is left empty, as the command line leaves it');
+    const own = await removal('launcher-cli-listed', (w) => lists(w, [other, entryOf(`${ID}-2.0.0`)]));
+    eq([own.there, own.words, own.started], [true, ['started'], true], 'a copy the default profile lists keeps the launcher');
+    const profile = await removal('launcher-cli-profile', (w) => lists(w, [other], { '-5f4a1b2c': [other, entryOf(`${ID}-2.0.0`)], '7d1e9a': [] }));
+    eq([profile.there, profile.words], [true, ['started']], 'as does one another profile lists while the default profile\'s list leaves it out: the profiles share one extensions folder');
+    const byKey = await removal('launcher-cli-key', (w) => lists(w, [{ identifier: { id: ID }, version: '2.0.0', location: { $mid: 1, path: '/elsewhere/folder', scheme: 'file' } }]));
+    eq([byKey.there, byKey.words], [true, ['started']], 'and one a list names by its extension and version, as VS Code keys what is installed');
+    const elsewhere = await removal('launcher-cli-other-version', (w) => lists(w, [entryOf(`${ID}-1.9.0`, ID, '1.9.0')]));
+    eq([elsewhere.there, elsewhere.words], [false, ['removed']], 'a list naming another version of it does not keep this copy');
+    for (const [name, text, what] of [['cut', '[{"identifier":{"id":"someone.other"},"version":"1.0', 'cut short, as one being written'],
+      ['object', '{"identifier":{"id":"someone.other"}}', 'that is not an array'], ['entries', '[{"name":"someone.other"}]', 'of entries VS Code does not write']]) {
+      const u = await removal(`launcher-cli-${name}`, (w) => lists(w, text));
+      eq([u.there, u.words, (logged(u.w)[0] || [])[2]], [true, ['unsure', 'started'], `${exts(u.w)}/extensions.json cannot be read as VS Code writes it: ${ID}-2.0.0 counts as installed`],
+        `a list ${what} counts the copy as installed, and the launcher logs that it could not tell`);
+    }
+    const unread = await removal('launcher-cli-no-list', (w) => lists(w, undefined));
+    eq([unread.there, unread.words], [true, ['unsure', 'started']], 'as does a default profile\'s list that is not there');
+    const badProfile = await removal('launcher-cli-bad-profile', (w) => lists(w, [other], { a1: [other], b2: '[{"identifier":' }));
+    eq([badProfile.there, badProfile.words, (logged(badProfile.w)[0] || [])[2]],
+      [true, ['unsure', 'started'], `${path.join(badProfile.w.home, '.vscode-server', 'data', 'User', 'profiles', 'b2', 'extensions.json')} cannot be read as VS Code writes it: ${ID}-2.0.0 counts as installed`],
+      'and another profile\'s list that cannot be read');
+    const noData = await removal('launcher-cli-no-user-data', (w) => fs.writeFileSync(path.join(exts(w), 'extensions.json'), '[]'));
+    eq([noData.there, noData.words], [true, ['started']], 'with no user data folder where the editor keeps it, the lists are not read: the folder counts, and nothing is logged');
+    const custom = await removal('launcher-cli-custom-dir', (w) => {
+      const dir = path.join(w.top, 'custom-extensions');
+      fs.mkdirSync(path.join(dir, `${ID}-2.0.0`), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'extensions.json'), '[]');
+      fs.mkdirSync(path.join(w.home, '.vscode-server', 'data', 'User'), { recursive: true });
+      fs.writeFileSync(L.dirsFileOf(w.d), `${dir}\n`);
+    }, { extension: false });
+    eq([custom.there, custom.words], [true, ['started']], 'an extensions folder of no editor under the home (one a window ran from, --extensions-dir) is judged by its folder and .obsolete alone');
+
     const bare = await removal('launcher-nothing-left', () => {}, { copy: false, runtime: false });
     launch(bare.w);
     if (!noLocalNode) note('the launcher with neither a copy nor a Node is checked where /usr/local/bin has no node');

@@ -159,7 +159,7 @@ test('on a home folder machines of two processors share, a downloaded copy in a 
 test('findOpenCode\'s notFound names the download command where there is an archive for the machine', () => {
   const opts = { env: { PATH: '' }, home: '/h', downloaded: '/d/opencode', isExecutable: () => false, readVersion: () => null };
   assert.throws(() => findOpenCode({ ...opts, platform: 'linux', arch: 'x64' }),
-    (e) => e.code === 'notFound' && e.message.endsWith(DOWNLOAD_HINT) && /opencode\.ai\/install/.test(e.message));
+    (e) => e.code === 'notFound' && e.message.endsWith(DOWNLOAD_HINT) && /opencode\.ai\/v2\/install/.test(e.message));
   assert.match(DOWNLOAD_HINT, /^Or run "Agent Tower: Download OpenCode 2\.4\.1" from the Command Palette\.$/);
   assert.throws(() => findOpenCode({ ...opts, platform: 'win32', arch: 'ia32' }), (e) => e.code === 'notFound' && !e.message.includes(DOWNLOAD_HINT));
   /* By default this extension's download is looked for under AGENT_TOWER_CHAT_HOME, and OpenCode Agent Plus's in the home

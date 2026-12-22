@@ -153,6 +153,12 @@ const BEHIND_CHECK_MS = 3000;
    message goes back to its page as not sent. */
 const REACH_MS = 30000;
 const RECEIVED_MS = 15000;
+/* How long what tells whether an engine's program is there (askProgram()) waits for a host it has reached to say where
+   the program is, counted from when the connection is up: as long as such a host has to say it has a message
+   (RECEIVED_MS). Each engine finds its program in the host from its files, as a host takes a message from its own
+   state, so a host that has not said it by then is one whose work is held up, and the look counts as one whose engine
+   could not say (chat/src/host/new-engine.js programHere()). What starts the program (program()) waits for the answer. */
+const PROGRAM_MS = RECEIVED_MS;
 /* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
    nor the engine runs: where else each Codex conversation is open now, from the machine's lock list
    (src/engines/codex/elsewhere.js stoppedPlaces). Each makes, with the engine's context in this window, a part with
@@ -183,7 +189,7 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * configure again when it changes. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js),
  * makeClient(deps), version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
- * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, env (in place of process.env).
+ * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, programMs (PROGRAM_MS), env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -218,6 +224,7 @@ function connectHost(options = {}) {
   });
   const reachMs = options.reachMs > 0 ? options.reachMs : REACH_MS;
   const receivedMs = options.receivedMs > 0 ? options.receivedMs : RECEIVED_MS;
+  const programMs = options.programMs > 0 ? options.programMs : PROGRAM_MS;
   let stoppedByUser = false;
   /* The parts that mark the rows given again while the user has the host stopped (STOPPED_PLACES, whileStopped()), by
      engine: made at the first such listing, null for one that could not be made, and dropped once a host runs again. */
@@ -1027,12 +1034,17 @@ function connectHost(options = {}) {
     try { stoppedMark.keep(d, lists); } catch (e) { log(`keeping the session lists with the stop: ${(e && e.message) || e}`); }
   }
   const keptList = (k) => { const a = stoppedMark.answers(d); return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined; };
-  const request = (method, params) => {
+  /* `limit`, when given ({ ms, what }): the answer is waited for `ms` from when the connection is up, on each connection
+     the request goes on (onward()), and else the request is rejected with code 'timeout', naming `what`. */
+  const request = (method, params, limit = null) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     const kind = method === 'call' ? `call:${(params && params.name) || ''}` : method;
     if (ACTIONS.has(kind)) { userActs(); return onward(() => client.request(method, params)); }
     const k = `${method}\0${JSON.stringify(params === undefined ? null : params)}`;
-    return onward(() => client.request(method, params)).then((r) => {
+    const ask = limit && limit.ms > 0
+      ? () => client.ensure().then(() => within(client.request(method, params), limit.ms, limit.what))
+      : () => client.request(method, params);
+    return onward(ask).then((r) => {
       lastAnswers.delete(k);
       lastAnswers.set(k, r);
       if (lastAnswers.size > ANSWERS_KEPT) lastAnswers.delete(lastAnswers.keys().next().value);
@@ -1249,7 +1261,13 @@ function connectHost(options = {}) {
       id: eid,
       label: LABELS[eid] || eid,
       get loginArgs() { const e = (meta.engines || []).find((x) => x.id === eid); return e && Array.isArray(e.loginArgs) ? e.loginArgs.slice() : []; },
-      program: () => request('program', { engine: eid }).catch(() => ''),
+      /* Rejected when no host answered, as when none could start or the connection dropped: nothing is known of the
+         program then. The router gives that as '' to what starts the program (src/engines/index.js engines()). */
+      program: () => request('program', { engine: eid }).then((p) => String(p || '')),
+      /* The same for what tells whether the program is there, which the router passes the rejection on to; rejected
+         with code 'timeout' too when a host that was reached has not answered within programMs (PROGRAM_MS). */
+      askProgram: () => request('program', { engine: eid }, { ms: programMs, what: `the background process saying where ${LABELS[eid] || eid}'s program is` })
+        .then((p) => String(p || '')),
       async owns(id) {
         if (owner.has(id)) return owner.get(id) === eid;
         const e = await request('ownerOf', { id }).catch(() => '');

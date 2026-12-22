@@ -31,9 +31,11 @@
  *                   deliverAnswer as any answer does, even where tools run without asking; only a message from another
  *                   conversation is held there.
  *                   listConversations() and listAllConversations() give a supervisor `steward: true` (`deps.steward`,
- *                   src/host/supervisor-marks.js), whose rows Agent Tower draws with the supervisor's gold-framed
- *                   letter icon (rowIcons, src/host/logo.js STEWARD_STATES); for a conversation another
- *                   window reported, this window's reading of the table decides
+ *                   src/host/supervisor-marks.js), whose rows Agent Tower draws with the supervisor's gold crown
+ *                   icon (rowIcons, src/host/logo.js STEWARD_STATES); for a conversation another
+ *                   window reported, this window's reading of the table decides; and `alive: false` for one whose
+ *                   program has stopped though its page is open (`deps.programRuns`, chat/index.js programRunsHere),
+ *                   whose row the Conversations view draws with the framed icon
  *   models          listed with 'setModel' when `deps.setModel` is given: at the user's request, a supervisor changes
  *                   the model or effort a conversation uses from its next message (src/host/set-model.js)
  *   plans           the plugin's files (src/workplan); 'brief' is listed while the token mode lets the plugin keep one
@@ -200,7 +202,7 @@ function emitter() {
  *                      VS Code restored and has not shown since (deps.restored)
  *   planPath(id)       optional: src/workplan planPath
  *   brief()            optional: whether the conversations keep a brief in their plans now
- *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
+ *   planNotice()       optional: null or the row Agent Tower shows above the plan (the plugin not in place, say)
  *   logo()             { light, dark } Uris, or null
  *   rowIcons()         optional: { stopped, working, waiting, background } of { light, dark } Uris, the session list's
  *                      row icons, with `missing` while OpenCode is not found (src/host/logo.js missingIconSets), or null
@@ -344,8 +346,10 @@ function createAgentTowerSource(deps) {
   const ownsId = (id) => { try { return typeof deps.isOwn !== 'function' || deps.isOwn(id) !== false; } catch (_) { return true; } };
   /* Closing its page ends nothing of a conversation that goes on without it (deps.goesOn). */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
+  /* Its program has stopped though its page is open (deps.programRuns false). */
+  const stopped = (id) => { try { return typeof deps.programRuns === 'function' && deps.programRuns(id) === false; } catch (_) { return false; } };
   const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId))
-    .map((x) => { const c = toConversation(x, stewardOf(x.sessionId)); if (outlives(x.sessionId)) c.outlivesPage = true; return c; });
+    .map((x) => { const c = toConversation(x, stewardOf(x.sessionId)); if (outlives(x.sessionId)) c.outlivesPage = true; if (stopped(x.sessionId)) c.alive = false; return c; });
   const withSteward = (c) => {
     const out = { ...c };
     delete out.steward;

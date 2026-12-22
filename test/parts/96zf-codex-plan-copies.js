@@ -21,6 +21,7 @@ function makeTree(dir) {
   w('agent-work-plan/.codex-plugin/plugin.json', JSON.stringify({ name: 'agent-work-plan', version: '1.0.0', hooks: './hooks/hooks.json' }));
   w('agent-work-plan/hooks/hooks.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'python3 "${PLUGIN_ROOT}/hooks/run-event.py"', timeout: 30 }] }] } }));
   w('agent-work-plan/hooks/run-event.py', 'import sys\n');
+  w('agent-work-plan/hooks/run-event.js', '\n');
   return dir;
 }
 
@@ -33,7 +34,10 @@ function put(file, text, sec) {
 }
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
 /* Every file under `d` with its content and modification time, so that a run that changes nothing is told apart; the
-   machines' Python files, which every install marks as rewritten, are left out. */
+   machines' Python files, which every install marks as rewritten, are left out, and so are the files of the wait for
+   the old Python files to go (src/engines/codex/plugin-python.js lookAtOldPython), which follow this machine's codex
+   processes: on a machine with none the second install marks that wait done. test/parts/96zf3-codex-old-python.js
+   checks the wait with stand-in process lists. */
 const listing = (d) => {
   const out = [];
   const walk = (x, rel) => {
@@ -46,7 +50,9 @@ const listing = (d) => {
     }
   };
   walk(d, '');
-  return out.filter((f) => !f.startsWith('pythons/')).sort();
+  const old = require(path.join(__dirname, '..', '..', 'src', 'engines', 'codex', 'plugin-python.js'));
+  const waits = (f) => f.startsWith(`${old.LEFT_FILE}=`) || f.startsWith(old.CLEAR_PREFIX) || f.startsWith(`${old.PYCACHE}/`);
+  return out.filter((f) => !f.startsWith('pythons/') && !waits(f)).sort();
 };
 
 module.exports = async ({ eq, bad, tmp, root }) => {

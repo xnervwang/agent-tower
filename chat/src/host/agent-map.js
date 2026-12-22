@@ -221,6 +221,7 @@ function schedulesOf(list) {
     seen.add(id);
     const st = x.status && typeof x.status === 'object' ? x.status : {};
     const nx = x.next && typeof x.next === 'object' ? x.next : {};
+    const fq = x.freq && typeof x.freq === 'object' ? x.freq : null;
     const ls = x.last && typeof x.last === 'object' ? x.last : null;
     const actions = (Array.isArray(x.actions) ? x.actions : []).filter((a, i, all) => SCHEDULE_ACTIONS.includes(a) && all.indexOf(a) === i);
     const off = {};
@@ -228,6 +229,7 @@ function schedulesOf(list) {
     out.push({ key: `schedule:${id}`, kind: 'schedule', id, name: str(x.name, MAX_NAME) || 'Untitled task', revision: num(x.revision),
       dot: SCHEDULE_DOTS.includes(x.dot) ? x.dot : 'idle', status: { text: str(st.text, MAX_WORDS), tone: tone(st.tone) },
       next: { text: str(nx.text, MAX_NAME), zone: str(nx.zone, MAX_NAME), local: str(nx.local, MAX_NAME), localZone: str(nx.localZone, MAX_NAME) },
+      ...(fq && typeof fq.text === 'string' && fq.text ? { freq: { text: str(fq.text, MAX_NAME), title: str(fq.title, MAX_WORDS) } } : {}),
       last: ls ? { text: str(ls.text, MAX_NAME), tone: tone(ls.tone), why: str(ls.why, MAX_WORDS), ago: str(ls.ago, 40) } : null,
       actions, off, readOnly: str(x.readOnly, MAX_WORDS) });
   }

@@ -23,9 +23,9 @@ test('the name is the one claude_data.py defines', { skip: !python && 'no Python
 });
 
 test('namesIn() takes only a quoted name on a line of its own, and returns null when it is missing', () => {
-  assert.deepEqual(claudeData.namesIn('# NAME = "x"\r\nNAME = "a"\r\nSUPERVISORS = "supervisors"\r\n'), { name: 'a' });
-  assert.equal(claudeData.namesIn('SUPERVISORS = "supervisors"\n'), null);
-  assert.equal(claudeData.namesIn('NAME = "a/b"\n'), null, 'a name is one folder');
+  assert.deepEqual(claudeData.namesIn("// const NAME = 'x';\r\nconst NAME = 'a';\r\nconst SUPERVISORS = 'supervisors';\r\n"), { name: 'a' });
+  assert.equal(claudeData.namesIn("const SUPERVISORS = 'supervisors';\n"), null);
+  assert.equal(claudeData.namesIn("const NAME = 'a/b';\n"), null, 'a name is one folder');
   assert.equal(claudeData.namesIn(''), null);
 });
 

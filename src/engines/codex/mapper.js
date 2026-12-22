@@ -76,9 +76,12 @@ function saidOf(message) {
 }
 
 /* A turn stopped at the account's usage limit ends with Codex's page's own sentence, not Codex's message
-   (usage-limit.js); the conversation words it for the account it knows of (opts.usageLimitText). */
+   (usage-limit.js); the conversation words it for the account it knows of (opts.usageLimitText). One that could not
+   start the program because none is installed is of kind 'notInstalled', with notInstalled true and the engine. */
 function errorOf(err) {
   if (!err) return { kind: 'unavailable', message: 'Codex reported an error' };
+  /* No codex where the engine looks for it (program-check.js notInstalled): the page offers to install it. */
+  if (err.notInstalled === true) return { kind: 'notInstalled', message: clip(String(err.message || err), 4000), notInstalled: true, engine: typeof err.engine === 'string' && err.engine ? err.engine : 'codex' };
   /* Codex's panel tells a refusal for biology by its message (approvals.js isBio), whatever codexErrorInfo says. */
   const bio = isBio(err.message);
   const code = errorCode(err.codexErrorInfo);

@@ -1,0 +1,7 @@
+{
+  "pid": 1,
+  "sessionId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "name": "plain",
+  "messagingSocketPath": "/run/cc/plain.sock",
+  "status": "idle"
+}

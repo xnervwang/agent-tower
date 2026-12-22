@@ -1,0 +1,24 @@
+{
+ "agent": "antigravity",
+ "script": "plan-mcp",
+ "args": [],
+ "env": {
+  "HOME": "{ROOT}/home",
+  "USERPROFILE": "{ROOT}/home",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "AGENT_TOWER_ANTIGRAVITY_PANEL": "",
+  "PYTHONIOENCODING": "utf-8"
+ },
+ "mask": [
+  "\\b1[0-9]{9}\\.[0-9]+\\b",
+  "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)",
+  "[0-9a-f]{32}"
+ ],
+ "stderr": "exact",
+ "stdin": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\", \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json\", \"row\": \"1\", \"state\": \"finished\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"tools/call\", \"params\": {\"name\": \"add_row\", \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json\", \"state\": null, \"title\": \"x\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"method\": \"tools/call\", \"params\": {\"name\": \"add_row\", \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json\", \"state\": [\"doing\"], \"title\": \"x\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"remove_row\", \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 6, \"method\": \"tools/call\", \"params\": {\"name\": null, \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/c0ffee00-0000-4000-8000-0000000000a1.json\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 7, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\", \"arguments\": [\"x\"]}}\n{\"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\"}}\n{\"jsonrpc\": \"2.0\", \"id\": 9, \"method\": \"tools/call\", \"params\": [\"x\"]}\n{\"jsonrpc\": \"2.0\", \"id\": 10, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\", \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/../c0ffee00-0000-4000-8000-0000000000a1.json\", \"row\": \"1\", \"state\": \"done\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 11, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\", \"arguments\": {\"plan\": \"{ROOT}/elsewhere/c0ffee00-0000-4000-8000-0000000000a1.json\", \"row\": \"1\", \"state\": \"done\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 12, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\", \"arguments\": {\"plan\": \"{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower/notaplan.json\", \"row\": \"1\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 13, \"method\": \"tools/call\", \"params\": {\"name\": \"set_row\", \"arguments\": {\"plan\": \"\", \"row\": \"1\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 14, \"method\": \"tools/call\", \"params\": {\"name\": \"set_summary\", \"arguments\": {\"plan\": \"{ROOT}/elsewhere/c0ffee00-0000-4000-8000-0000000000a1.json\", \"text\": \"x\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 15, \"method\": \"tools/call\", \"params\": {\"name\": \"set_status\", \"arguments\": {\"plan\": null, \"doing\": \"a\", \"progress\": \"b\", \"next\": \"c\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 16, \"method\": \"tools/call\", \"params\": {\"name\": \"add_row\", \"arguments\": {\"plan\": \"~/elsewhere/c0ffee00-0000-4000-8000-0000000000a1.json\", \"state\": \"todo\", \"title\": \"t\"}}}\n",
+ "files": {
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/config.json": {}
+ }
+}

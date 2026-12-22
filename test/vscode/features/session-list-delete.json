@@ -1,0 +1,16 @@
+{
+  "id": "session-list-delete",
+  "what": "Deleting by hand, archived or not, after a confirmation in the Claude Code panel's words naming the conversation; one open somewhere else gets that panel's Can't delete ... yet and is not deleted",
+  "steps": [
+    "sessions-delete"
+  ],
+  "looks": [
+    "sessions-delete-confirm",
+    "sessions-delete-held"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

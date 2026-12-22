@@ -28,7 +28,8 @@ const conv = require('./conv.js');
 
 const stateFile = process.env.FAKE_CONV_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
-const write = (s) => { if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(s)); };
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+const write = (s) => { if (stateFile) { const tmp = `${stateFile}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, stateFile); } };
 const FIELDS = ['serviceTier', 'collaborationMode', 'approvalPolicy', 'approvalsReviewer', 'sandboxPolicy', 'permissions'];
 /* The sandbox of each built-in permission profile, as thread/resume reports it. */
 const PROFILE_SANDBOX = {

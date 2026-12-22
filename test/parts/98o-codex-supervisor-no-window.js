@@ -6,7 +6,8 @@
 /*
  * A Codex supervisor with every VS Code window closed: the conversation host, asked once to carry the supervisors'
  * requests out (src/agent-host/modules.js), takes the requests the Codex plugin's own MCP server writes
- * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.py, started as Codex starts it) and carries them out, confirmed by
+ * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.js, started as Codex starts it, by Agent Tower's Node launcher)
+ * and carries them out, confirmed by
  * the supervisor's own work_plan_supervise_* call in its events (src/agent-host/checks.js), as the supervisor skill of
  * that plugin says. A list change and a message are carried out; a message the supervisor made no call for is refused,
  * and so is a close request in its name, which only steward-relay.py makes, run by a Claude Code or an Antigravity supervisor.
@@ -19,8 +20,6 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, note, tmp, root, wait }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the Codex plugin\'s MCP server could not be run'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -29,6 +28,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const remote = H('remote.js');
   const modules = H('modules.js');
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
   const { createBackend } = require(path.join(root, 'src', 'engines', 'index.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
@@ -56,8 +56,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   /* The plugin's MCP server, as Codex runs it for one call: it writes the request and waits for its answer. */
   const callTool = (name, args) => new Promise((resolve) => {
-    const child = cp.spawn(python, [path.join(plugin, 'hooks', 'plan-mcp.py')], { cwd: plugin,
-      env: { ...process.env, CODEX_HOME: codexHome, AGENT_WORK_PLAN_HOME: shared }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = cp.spawn(process.execPath, [path.join(plugin, 'hooks', 'plan-mcp.js')], { cwd: plugin,
+      env: { ...process.env, CODEX_HOME: codexHome, AGENT_WORK_PLAN_HOME: shared, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (b) => { out += b; });
     child.stderr.on('data', () => {});
@@ -116,7 +116,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     eq([unasked.isError, /Codex does not confirm that this conversation itself ran supervise_relay/.test(unasked.text), userTexts(kC).some((t) => t.endsWith('Never called for.'))],
       [true, true, false], 'a request the supervisor made no call for is refused, and nothing reaches the conversation');
 
-    /* Closing a tab is a request only steward-relay.py makes, so no call of a Codex conversation confirms one. */
+    /* Closing a tab is a request only the relay script makes, so no call of a Codex conversation confirms one. */
     const id = crypto.randomUUID();
     const relayDir = path.join(shared, 'supervisors', 'relay');
     fs.writeFileSync(path.join(relayDir, `${id}.v4.json`), JSON.stringify({ id, action: 'close', to: kC, text: '', at: Date.now(), seq: 1, steward: kS,
@@ -125,7 +125,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await until(() => fs.existsSync(closeFile));
     let closed = null;
     try { closed = JSON.parse(fs.readFileSync(closeFile, 'utf8')); } catch (_) { closed = null; }
-    eq([closed && closed.outcome, /Codex does not confirm that this conversation itself ran steward-relay\.py --close/.test((closed && closed.reason) || ''), !!api.record(kC)],
+    eq([closed && closed.outcome, new RegExp(`Codex does not confirm that this conversation itself ran ${keys.relayScript().replace(/\./g, '\\.')} --close`).test((closed && closed.reason) || ''), !!api.record(kC)],
       ['refused', true, true], 'a close request in the Codex supervisor\'s name is refused: only a Claude Code or an Antigravity supervisor closes a tab');
 
     /* What the plugin's supervisor skill tells the model, which the above bears out. */

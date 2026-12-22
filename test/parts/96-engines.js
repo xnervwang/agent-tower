@@ -166,7 +166,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const props = pkg.contributes.configuration.properties;
     const agy = props['agentTower.chat.antigravity.channels'];
     const codex = props['agentTower.chat.codex.channels'];
-    const shape = (x) => ({ ...x.items, properties: Object.fromEntries(Object.entries(x.items.properties).map(([k, v]) => [k, { ...v, description: '' }])) });
+    const shape = (x) => ({ ...x.items, properties: Object.fromEntries(Object.entries(x.items.properties).map(([k, v]) => [k, { ...v, description: '', ...(v.markdownDescription ? { markdownDescription: '' } : {}) }])) });
     eq(agy && [agy.type, shape(agy), agy.scope, agy.default], ['array', shape(codex), 'machine', [{ name: 'Antigravity' }]],
       'agentTower.chat.antigravity.channels has the shape of the Codex channels, a machine setting with one channel named Antigravity');
     eq(pkg.capabilities.untrustedWorkspaces.restrictedConfigurations.includes('agentTower.chat.antigravity.channels'), true,

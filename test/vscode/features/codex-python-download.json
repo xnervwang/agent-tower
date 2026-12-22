@@ -1,0 +1,13 @@
+{
+  "id": "codex-python-download",
+  "what": "The Codex work plan offers no download of Python: its hooks and MCP server start Node through Agent Tower's launcher, so no command to download Python for it is registered and the Command Palette lists none",
+  "steps": [
+    "cx-python-download"
+  ],
+  "looks": [
+    "cx-python-download"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

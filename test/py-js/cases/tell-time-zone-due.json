@@ -1,0 +1,512 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "due",
+   "args": [
+    null,
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    [],
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    "x",
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {},
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 20000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 20001
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18"
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": "5"
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": null
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": true
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100001
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": false
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 200000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -28800,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": "-25200",
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": true,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": 1,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": false,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": 0,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-17",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-19",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": 20261018,
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000,
+     "compactedFrom": 5,
+     "by": "codex"
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "theirDate": "2026-10-18"
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    []
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    null
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": "x"
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18"
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": [
+      1
+     ]
+    },
+    {
+     "offset": [
+      1
+     ],
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    {
+     "offset": -25200,
+     "theirDate": null,
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   ]
+  },
+  {
+   "function": "due",
+   "kwargs": {
+    "told": {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    },
+    "now_seen": {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 120000
+    }
+   }
+  },
+  {
+   "function": "due",
+   "args": [
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 100000
+    }
+   ]
+  }
+ ]
+}

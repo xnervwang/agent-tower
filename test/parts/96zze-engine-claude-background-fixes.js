@@ -94,6 +94,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w2.call('tu1', 'Bash', { command: `claude -p --session-id ${W1} "x"` });
     w2.result('tu1', { text: '' });
     eq(lin, [], 'on Linux, where /proc finds the workers, no ids are passed');
+
+    named.length = 0;
+    const ps = B.createWork({ now, jobs });
+    ps.system(sys('init', { cwd: 'C:\\w' }));
+    ps.call('tp1', 'PowerShell', { command: `claude -p --session-id ${W1} "check the build"` });
+    ps.result('tp1', { text: 'done' });
+    eq(named, [W1], 'a worker a PowerShell call started is passed on by the id it named, as a Bash call\'s is');
   }
 
   /* ── The workers' records off Linux ── */

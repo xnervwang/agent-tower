@@ -8,7 +8,7 @@ Agent Tower's instructions tell the agent to register paths created solely for t
 
 | Agent | How it registers a path |
 | --- | --- |
-| Claude Code | The [work plan](work-plan.md) plugin gives the agent a `resources` skill. The agent runs the plugin's `resources.py` script with the path to the conversation's work plan file. |
+| Claude Code | The [work plan](work-plan.md) plugin gives the agent a `resources` skill. The agent runs the plugin's `resources.js` script with the path to the conversation's work plan file. |
 | Codex | The work plan plugin gives the agent a `resources` skill too, and the plugin's MCP server adds a `resources` tool that runs the same script. The tool can write outside your workspace without the approval a shell command would need. |
 | OpenCode | The plugin adds a `resources` tool that runs the same script. OpenCode gets no skill for it. The tool's description tells the agent when to use it. There is no such tool on OpenCode 1, where the plugin adds nothing. |
 
@@ -34,7 +34,11 @@ The script refuses the following paths. It writes nothing, and the agent gets a 
 
 Agent Tower keeps one registration file per conversation at `~/.agent-tower-chat/resources/<source id>/<session id>.json`. If you set `AGENT_TOWER_CHAT_HOME`, the `resources` folder is under that directory. The source ID is `claude-code`, `codex` or `opencode`.
 
-When a path is registered, the entry records the path, its kind (`file`, `dir` or `worktree`), the time, the name of the machine that made the item, and the path's device and inode number. Agent Tower compares the two numbers later to check whether the path still points to the same file or folder. Entries can include a note. For a worktree, the script also records the repository's main work tree; for a shared entry, it records which conversation the entry came from.
+When a path is registered, the entry records the path, its kind (`file`, `dir` or `worktree`), the time, the name of the machine that made the item, and the path's device and inode number. Agent Tower compares the two numbers later to check whether the path still points to the same file or folder.
+
+Agent Tower stores both numbers as text to preserve every digit of the large inode numbers NTFS can assign. On Windows, Agent Tower compares only the low 32 bits of the device number, the part that both Python and Node report there. An earlier version of Agent Tower treats an entry with its numbers stored as text as having no numbers, and leaves it unticked (see [What is ticked](#what-is-ticked)).
+
+Entries can include a note. For a worktree, the script also records the repository's main work tree; for a shared entry, it records which conversation the entry came from.
 
 Agent Tower can read a registration written by a newer version, but does not change it.
 

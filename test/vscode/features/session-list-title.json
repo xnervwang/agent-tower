@@ -1,0 +1,17 @@
+{
+  "id": "session-list-title",
+  "what": "The session list's side bar and the hover of its activity bar entry show the title Agent Tower - Conversations only once",
+  "steps": [
+    "sessions-title"
+  ],
+  "looks": [
+    "sessions-title-hover",
+    "sessions-title-dark",
+    "sessions-title-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

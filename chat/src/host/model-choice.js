@@ -9,6 +9,8 @@
  * own, which may not be one the user wants. The choice reaches the chat page as a { type: 'ui.model', model } event,
  * which src/ui/view-model.js reduces. Everything else passes through.
  */
+/* What a message whose models could not be listed for want of the background process says (background.js). */
+const { unreachedNotice } = require('./background');
 
 /*
  * deps:
@@ -96,7 +98,7 @@ function withModelChoice(inner, deps) {
     async send(text, extra, how) {
       let ok;
       try { ok = await ensureModel(); } catch (e) {
-        deps.tell(`Couldn't send the message: listing the models failed (${(e && e.message) || e}).`);
+        deps.tell(unreachedNotice(e) || `Couldn't send the message: listing the models failed (${(e && e.message) || e}).`);
         return null;
       }
       if (!ok) { deps.tell("Couldn't send the message: choose a model first."); return null; }
@@ -256,6 +258,7 @@ function withModelChoice(inner, deps) {
     'resumeQueue',
     'resumeTurn',
     'retrySafetyBuffered',
+    'runsNow',
     'sandboxInfo',
     'savedModel',
     'selectChromeBrowser',

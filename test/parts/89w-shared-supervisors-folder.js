@@ -68,10 +68,13 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 import claude_data as D
 print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(), D.claude_plans(sys.argv[1]), D.kept_by_agent_tower()]))`;
     const given = '/given/plugin/data';
-    const free = machine('rule-free'), named = machine('rule-named', { named: '/x/named' });
+    /* A folder with a drive on Windows: from Python 3.13 on, os.path.isabs() there takes a path that starts with one
+       slash and no drive for a relative one. */
+    const NAMED = path.resolve('/x/named');
+    const free = machine('rule-free'), named = machine('rule-named', { named: NAMED });
     eq(py(free, 'claude', body, [given]), [free.sup, free.sup, free.ap, given, free.sup],
       'the table is in Agent Tower\'s supervisors folder, whatever folder is given, and Claude Code\'s plans are in the folder given, else in Agent Tower\'s plugin folder');
-    eq(py(named, 'claude', body, [given]), ['/x/named', '/x/named', named.ap, given, '/x/named'],
+    eq(py(named, 'claude', body, [given]), [NAMED, NAMED, named.ap, given, NAMED],
       'AGENT_TOWER_SUPERVISORS, set in a test, names the folder of the table outright, and leaves Claude Code\'s plans where they are');
   }
 
@@ -82,7 +85,7 @@ print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(),
     fs.mkdirSync(m.ap, { recursive: true });
     fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Fix the parser', state: 'doing' }] }));
     fs.writeFileSync(path.join(m.sup, 'stewards.json'), JSON.stringify({ version: 5,
-      stewards: { [CX]: { manages: [M], at: 1, title: 'Codex supervisor', names: { [M]: 'Fix the build' }, paths: { [M]: plan } } },
+      stewards: { [CX]: { manages: [M], at: 1, title: 'Codex supervisor', names: { [M]: 'Fix the build' }, paths: { [M]: plan }, since: { [M]: Date.now() } } },
       leads: { [M]: { lead: CX, term: 2, at: 1, why: 'first' } } }));
     const got = py(m, 'codex', `
 import os, supervising as S

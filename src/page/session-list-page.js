@@ -8,7 +8,7 @@
  * are kept per key and reused, and a field is
  * written only when its value differs, so a one-row change rewrites one row.
  *
- * A row has the stripe at its start (open here, open somewhere else, closed here lately), the agent's logo with the
+ * A row has the stripe at its start (open here, open somewhere else; none for the others), the agent's logo with the
  * status dot at its top right, the title, its marks, and at its end a window or terminal icon when it is open somewhere
  * else, the envelope of an unread reply, and the time; the row's buttons take the place of those three while it is
  * hovered. The time has a fixed width at the row's end, so the envelopes right before it line up. While a row open
@@ -71,12 +71,23 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
-/* What the New bar's agent button and its menu draw for a source with row icons `set` (rowIcons): { icon, missing }, the
-   grey icon of an agent whose program is not installed while the source gives it (`missing`, docs/protocol.md), else
-   the framed icon of a conversation not started (`closed`), with no dot; null when it gives neither. */
-function newBarIcon(set) {
+/* What the New bar's agent button and the other places that name an agent draw for a source with row icons `set`
+   (rowIcons): { icon, missing }, the grey icon of an agent whose program is not installed while the source gives it
+   (`missing`, docs/protocol.md), else the framed icon of a conversation not started (`closed`), or with `solid` the
+   filled one of a started conversation (`stopped`), which the two menus that pick an agent for a new conversation draw;
+   each with no dot; null when it gives neither. */
+function newBarIcon(set, solid = false) {
   if (set && set.missing) return { icon: set.missing, missing: true };
-  return set && set.closed ? { icon: set.closed, missing: false } : null;
+  const icon = set && (solid ? set.stopped : set.closed);
+  return icon ? { icon, missing: false } : null;
+}
+
+/* The agents the New bar's menu and New Conversation in This Group offer: the model's sources that can start
+   conversations, of those its newSources names (agentTower.sessions.newConversationAgents), all of them when it names
+   none, as a model built before that list did. */
+function newAgentsOf(model) {
+  const ids = model && Array.isArray(model.newSources) ? model.newSources : null;
+  return ((model && model.sources) || []).filter((s) => (s.create || []).length && (!ids || ids.includes(s.id)));
 }
 
 /*
@@ -218,18 +229,18 @@ function dimShare(fg, bg, least) {
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
-  /* A row's icon for its dot and whether its conversation is started (session-row.js), when its source gives one for
-     each state (rowIcons): the icon its conversation's tab has in that state if it is started, and the framed one of a
-     conversation not started otherwise, each with the state's dot; a supervisor's (`steward`) row the supervisor's of
+  /* A row's icon for its dot and whether its conversation's program runs (`alive`, session-row.js), when its source
+     gives one for each state (rowIcons): the icon its conversation's tab has in that state while it runs, and the framed
+     one otherwise, each with the state's dot; a supervisor's (`steward`) row the supervisor's of
      that state, when the source gives those, and then the answer is 'steward'. False when there is none, and the row
-     draws the logo and its own dot. The New bar's agent button and its menu draw newLogo()'s. */
+     draws the logo and its own dot. Where an agent and no conversation is named, newLogo() draws its icon. */
   const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
   const NOT_STARTED = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
   const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
-  const rowLogo = (img, sourceId, dot, open = false, steward = false) => {
+  const rowLogo = (img, sourceId, dot, alive = false, steward = false) => {
     const set = model && model.rowIcons && model.rowIcons[sourceId];
     const known = Object.prototype.hasOwnProperty.call(ROW_STATE, dot || '') ? ROW_STATE[dot || ''] : '';
-    const state = known && !open ? NOT_STARTED[known] : known;
+    const state = known && !alive ? NOT_STARTED[known] : known;
     const own = steward && set && state ? set[stewardIconOf(state)] : null;
     const icon = own || (set && state && set[state]);
     const src = icon ? (light() ? icon.light : icon.dark) || '' : '';
@@ -241,10 +252,12 @@ function dimShare(fg, bg, least) {
   const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
   /* Whether the source's agent is not installed: its source gives the New bar the grey icon (newBarIcon). */
   const notInstalled = (sourceId) => { const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]); return !!(n && n.missing); };
-  /* The New bar's agent button's and its menu's icon of a source (newBarIcon), or its logo when its source gives no
-     row icons. */
-  const newLogo = (img, sourceId) => {
-    const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]);
+  /* The icon of a source where an agent and no conversation is named, as the New bar's agent button draws it
+     (newBarIcon): there, in the filter's menu of the agents shown, on a notice's line and at the head of its Account &
+     usage block; with `solid`, the filled one, in the New bar's agent menu and the agents of New Conversation in This
+     Group; its logo when its source gives no row icons. */
+  const newLogo = (img, sourceId, solid = false) => {
+    const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId], solid);
     const src = n ? (light() ? n.icon.light : n.icon.dark) || '' : '';
     if (!src) { setLogo(img, sourceId); return; }
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);
@@ -548,6 +561,8 @@ function dimShare(fg, bg, least) {
     selection = new Set([...selection].filter((k) => rowsOf(k).length));
     paintSelection();
     if (pendingGroupRename) startRenameGroup(pendingGroupRename);
+    /* Last, once the list is drawn: opening the menu again closes the open one first, which can draw the list. */
+    if (cm && cm.agents && cm.agentsKey !== agentsKey()) cm.agents();
   }
 
   function drawTop() {
@@ -579,7 +594,7 @@ function dimShare(fg, bg, least) {
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
       const img = el('img', 'sl-logo-img');
-      setLogo(img, n.id);
+      newLogo(img, n.id);
       line.append(img, el('span', 'sl-note-text', n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
@@ -589,7 +604,7 @@ function dimShare(fg, bg, least) {
       const line = el('div', 'sl-note sl-notice sl-countdown');
       line.append(el('span', 'sl-note-text', c.text));
       for (const [act, label] of [['keep', 'Keep'], ['deleteNow', 'Delete Now'], ['open', 'Open']]) {
-        const b = button('sl-note-btn', '', label);
+        const b = button(act === 'keep' ? 'sl-note-btn sl-primary' : 'sl-note-btn', '', label);
         b.dataset.tempKey = c.key;
         b.dataset.tempAct = act;
         line.append(b);
@@ -613,7 +628,9 @@ function dimShare(fg, bg, least) {
     /* Folded, the section still shows the bars near or at their limit, as Claude Code's session list opens its usage
        meter by itself for one (session-list-page.css). */
     account.classList.toggle('sl-near', list.some((a) => (a.info.bars || []).some(nearLimit)));
-    const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length]);
+    /* A head's icon is the New bar's (newLogo), which turns grey while the agent is not installed. */
+    const icons = Object.entries(model.rowIcons || {}).map(([id, set]) => [id, !!set, !!(set && set.missing)]);
+    const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length, icons]);
     if (account._sig === sig) return;
     account._sig = sig;
     const kv = (r) => { const d = el('div', 'sl-kv'); d.append(el('span', 'sl-kv-k', r.label), el('span', 'sl-kv-v', r.value)); if (r.tooltip) d.title = r.tooltip; return d; };
@@ -622,7 +639,7 @@ function dimShare(fg, bg, least) {
       const block = el('div', 'sl-acct');
       const head = el('div', 'sl-acct-head');
       const img = el('img', 'sl-logo-img');
-      setLogo(img, a.id);
+      newLogo(img, a.id);
       head.append(img, el('span', 'sl-acct-name', a.label));
       for (const l of a.info.links || []) {
         const b = button('sl-link', '', l.label);
@@ -782,7 +799,10 @@ function dimShare(fg, bg, least) {
     const holdsAll = (g) => keys.every((k) => { const se = sectionEls.get(`group:${g.id}`); return !!se && se._p.rows.has(k); });
     return (model.groups || []).filter((g) => !holdsAll(g)).map((g) => ({ label: g.name, pick: g.id }));
   }
-  const agentItems = () => (model.sources || []).filter((s) => (s.create || []).length).map((s) => ({ label: s.label, pick: s.id, logo: s.id }));
+  const agentItems = () => newAgentsOf(model).map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true }));
+  /* The agents the menus for a new conversation offer now, as one string: a menu of them that is open is drawn again
+     when it changes (apply), as once the window has looked for their programs again. */
+  const agentsKey = () => newAgentsOf(model).map((s) => s.id).join('\n');
   function itemsFor(ctx, keys) {
     const out = [];
     let last = '';
@@ -831,7 +851,7 @@ function dimShare(fg, bg, least) {
     const label = el('span', 'sl-ctx-label');
     if (ticks) { const c = el('span', it.checked ? 'sl-check sl-checked' : 'sl-check'); c.appendChild(icon('check')); label.append(c); }
     if (typeof it.swatch === 'string') { const s = el('span', it.swatch ? 'sl-swatch' : 'sl-swatch sl-swatch-none'); if (it.swatch) s.style.background = it.swatch; label.append(s); }
-    if (it.logo) { const img = el('img', 'sl-logo-img'); if (it.newIcon) newLogo(img, it.logo); else setLogo(img, it.logo); label.append(img); }
+    if (it.logo) { const img = el('img', 'sl-logo-img'); newLogo(img, it.logo, !!it.solid); label.append(img); }
     label.append(it.label);
     b.append(label);
     if (it.filter) b.dataset.filter = it.filter;
@@ -876,8 +896,9 @@ function dimShare(fg, bg, least) {
   const rectOf = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.left + b.width, top: b.top, bottom: b.top + b.height }; };
   /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. One given
      `right` ends there instead of starting at `x`. `opener`, the button that opened the menu, reads as expanded while
-     it is open. */
-  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '' } = {}) {
+     it is open. One given `agents`, a menu that offers the agents for a new conversation, is opened again with it once
+     the agents it offers change while it is open (agentsKey). */
+  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '', agents = null } = {}) {
     closeCtx();
     hideHover();
     const { box, buttons } = menuBox(items, false, kind);
@@ -893,7 +914,7 @@ function dimShare(fg, bg, least) {
     });
     root.appendChild(box);
     cm = { box, buttons, items, run, rebuild, right, opener, kind, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
-      moved: false, opening: -1, openTimer: 0 };
+      moved: false, opening: -1, openTimer: 0, agents, agentsKey: agents ? agentsKey() : '' };
     if (opener) opener.setAttribute('aria-expanded', 'true');
     box.style.left = `${mainLeft(right === null ? x : right - box.offsetWidth, box.offsetWidth, items.some((it) => it.submenu))}px`;
     box.style.top = `${fitTop(y, box.offsetHeight)}px`;
@@ -1065,12 +1086,15 @@ function dimShare(fg, bg, least) {
   }
   /* The keys of the rows of section `se` that the list shows now and that can be archived. */
   const shownArchivable = (se) => [...se._p.rows.values()].filter((r) => r._shown !== false && r._row && r._row.archivable).map((r) => r._row.key);
-  function openGroupMenu(head, e) {
+  /* A group's menu. One with New Conversation in This Group has the window look for the agents' programs again as it
+     opens, and is opened again (`again`) once the agents it offers change. */
+  function openGroupMenu(head, e, again = false) {
     if (!model || !head._ctx || head.querySelector('.sl-editing')) return false;
     const se = [...sectionEls.values()].find((x) => x._p.head === head);
     const archive = se ? shownArchivable(se) : [];
     const items = itemsFor({ ...head._ctx, archivable: archive.length > 0, searching: !!term() }, []);
     if (!items.length) return false;
+    const offers = items.some((it) => it.name === 'newInGroup');
     const at = rectOf(head);
     const pointer = !!e && typeof e.clientX === 'number' && !!(e.clientX || e.clientY);
     const groupId = head._groupId;
@@ -1078,15 +1102,19 @@ function dimShare(fg, bg, least) {
       if (it.name === 'renameGroup') startRenameGroup(groupId);
       else if (it.name === 'archiveGroup' || it.name === 'archiveMatching') send({ kind: 'act', name: 'archive', keys: archive });
       else send({ kind: 'groupAct', name: it.name, groupId, pick });
-    });
+    }, { agents: offers ? () => openGroupMenu(head, e, true) : null });
+    if (offers && !again) send({ kind: 'agentsWanted' });
     return true;
   }
-  /* The New bar's agent menu. */
-  function openAgentMenu() {
-    const srcs = (model.sources || []).filter((s) => (s.create || []).length);
-    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, newIcon: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
+  /* The New bar's agent menu. As it opens the window looks for the agents' programs again, and it is opened again
+     (`again`) once the agents it offers change: an agent installed since the last look comes into it, and one removed
+     goes. */
+  function openAgentMenu(again = false) {
+    const srcs = newAgentsOf(model);
+    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
-    openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
+    openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }), { agents: () => openAgentMenu(true) });
+    if (!again) send({ kind: 'agentsWanted' });
   }
   /* The filter button's menu: each choice ticks on and off and the menu stays open, as in Claude Code's view. Needs
      input and Working have the dot of their rows before a count that is not 0. */

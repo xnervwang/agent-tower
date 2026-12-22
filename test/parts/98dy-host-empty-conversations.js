@@ -8,7 +8,9 @@
  * one in a window: while a window shows it, the host lists it as a new conversation (module-api.js sessions() and
  * state.json `empty`); once no window shows it, the host closes it (host.js leftUnspoken), and neither its state file
  * nor alive.js names it; opened again, its first message lists it as any other. A conversation with messages is listed
- * with no window. A supervisor's message, carried out or refused, starts no conversation.
+ * with no window. A supervisor's message, carried out or refused, starts no conversation. One that a window's entry
+ * beside the supervisors' table names as made ahead for its chat sidebar's empty view is out of the host's
+ * supervisors' table until its first message.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -112,6 +114,36 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(300);
   eq([sent && sent.outcome, refused && refused.outcome, nowhere && nowhere.outcome !== 'submitted', [...host.records.keys()].sort()], ['submitted', 'refused', true, before],
     "no supervisor message starts a new conversation in the host: not one carried out, one refused, or one to a conversation no one has open");
+
+  /* ── One a window's chat sidebar made ahead for its empty view, which that window's entry beside the table names
+     (`ahead`): out of the host's supervisors' table, so that All does not take it in, until its first message ── */
+  {
+    const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    const w3 = window();
+    const spare = await w3.createSession(base, {});
+    await spare.history();
+    const kSpare = `${sid}:${spare.id}`;
+    const link2 = remote.connectWindow({ dirs: d, version: 't', reconnectMs: 100 });
+    await link2.module('modules.run', { on: true });
+    await until(() => mods.supervisors.service());
+    const hostSvc = mods.supervisors.service();
+    const has = () => hostSvc.sessions().some((c) => c.key === kSpare);
+    eq(await until(() => { hostSvc.refresh(); return has(); }), true, "a new conversation a window shows is in the host's supervisors' table");
+    windowEntries.publisher(hostSvc.dir, () => ({ name: 'Sidebar window', folders: [base], sessions: [], ahead: [kSpare] }), { pid: process.ppid, domain: ownDomain() })();
+    eq(await until(() => { hostSvc.refresh(); return !has(); }), true, "once that window's entry names it as made ahead for its sidebar's empty view, the host's table leaves it out");
+    await link2.module('supervisors.panel', { op: 'setSwitch', args: [kS, 'all', true] });
+    const managed = () => (hostSvc.state().table[kS] || { manages: [] }).manages;
+    await wait(600);
+    eq(managed().includes(kSpare), false, 'and All does not take it in');
+    await spare.send('first');
+    eq(await until(() => { hostSvc.refresh(); return has(); }), true, 'its first message lists it again, though the entry still names it');
+    eq(await until(() => managed().includes(kSpare)), true, 'and All takes it in');
+    await link2.module('supervisors.panel', { op: 'setSwitch', args: [kS, 'all', false] });
+    spare.dispose();
+    link2.dispose();
+    await w3.dispose();
+  }
 
   await w.dispose();
   await w2.dispose();

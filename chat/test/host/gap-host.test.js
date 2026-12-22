@@ -266,7 +266,7 @@ test('a detached command is listed once, by the top of its tree: the processes i
   assert.deepEqual(all.get('ses_other').detached.map((d) => d.pid), [778, 812]);
 });
 
-test('one reading of /proc sorts every conversation\'s processes, and is shared by the conversations that ask within a moment', (t) => {
+test('one reading of /proc sorts every conversation\'s processes, and is shared by the conversations that ask within a moment', async (t) => {
   const session = 'ses_dedf90000ffeFakeSession008';
   const proc = fakeProc(t, session);
   const all = detached.scanSessions({ rootPid: 500, proc, self: 99999 });
@@ -276,20 +276,20 @@ test('one reading of /proc sorts every conversation\'s processes, and is shared 
   let reads = 0;
   const clock = { at: 1000 };
   const scanner = detached.createScanner({ scan: (o) => { reads++; return detached.scanSessions({ ...o, proc, self: 99999 }); }, now: () => clock.at });
-  assert.deepEqual(scanner.of(session, { rootPid: 500 }).detached.map((d) => d.pid), [777]);
-  assert.deepEqual(scanner.of('ses_other', { rootPid: 500 }).detached.map((d) => d.pid), [778]);
-  assert.deepEqual(scanner.of('ses_none', { rootPid: 500 }), { detached: [], runs: [] });
+  assert.deepEqual((await scanner.of(session, { rootPid: 500 })).detached.map((d) => d.pid), [777]);
+  assert.deepEqual((await scanner.of('ses_other', { rootPid: 500 })).detached.map((d) => d.pid), [778]);
+  assert.deepEqual(await scanner.of('ses_none', { rootPid: 500 }), { detached: [], runs: [] });
   assert.equal(reads, 1, 'three conversations, one reading');
   clock.at += detached.KEEP_MS - 1;
-  scanner.of(session, { rootPid: 500 });
+  await scanner.of(session, { rootPid: 500 });
   assert.equal(reads, 1);
   clock.at += 1;
-  scanner.of(session, { rootPid: 500 });
+  await scanner.of(session, { rootPid: 500 });
   assert.equal(reads, 2, 'read again once it is older than KEEP_MS');
-  scanner.of(session, { rootPid: 600 });
+  await scanner.of(session, { rootPid: 600 });
   assert.equal(reads, 3, 'and for another OpenCode process');
   scanner.drop();
-  scanner.of(session, { rootPid: 600 });
+  await scanner.of(session, { rootPid: 600 });
   assert.equal(reads, 4, 'and after drop()');
 });
 

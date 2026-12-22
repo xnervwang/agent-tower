@@ -69,11 +69,11 @@ function lstartSeconds(text) {
   return month < 0 ? '' : String(Date.UTC(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000);
 }
 
-/* The process's command line, or '' when it cannot be read here at once (on Windows, see winprocs.js). `exec` runs ps
-   (for the checks). */
-function argsOf(pid, { platform = process.platform, proc = '/proc', exec = ps } = {}) {
+/* The process's command line, or '' when it cannot be read here at once (on Windows, see winprocs.js), or is another
+   user's on Linux (`uid`, `ownerOf` and `skip` are src/proc-scan.js readable()'s). `exec` runs ps (for the checks). */
+function argsOf(pid, { platform = process.platform, proc = '/proc', exec = ps, uid, ownerOf, skip } = {}) {
   try {
-    if (platform === 'linux') return fs.readFileSync(path.join(proc, String(pid), 'cmdline'), 'utf8').split('\0').join(' ');
+    if (platform === 'linux') return !require('../../proc-scan').readable(proc, pid, { uid, ownerOf, skip }) ? '' : fs.readFileSync(path.join(proc, String(pid), 'cmdline'), 'utf8').split('\0').join(' ');
     if (platform === 'darwin') return String(exec(['-o', 'args=', '-p', String(pid)]));
   } catch (_) { /* gone, or not readable */ }
   return '';

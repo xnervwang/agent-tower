@@ -359,7 +359,8 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
 }
 
 /*
- * In a page frame: the words of `which` ('log', Agent Tower's #log, else the page's body) as innerText gives them, with
+ * In a page frame: the words of `which` ('log', Agent Tower's #log; 'queued', its queue, which a Codex page lists over
+ * the message box; else the page's body) as innerText gives them, with
  * every row of Agent Tower's log laid out. That page skips laying out the rows of its log out of sight
  * (chat/media/chat.css, content-visibility: auto on #log's children), and the browser leaves a skipped row's words out
  * of innerText, so the words read as the page stands would be those of the rows near its view alone, while the user
@@ -369,7 +370,7 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
  * words are read as the page stands.
  */
 const PAGE_TEXT = (which) => {
-  const el = which === 'log' ? document.getElementById('log') : document.body;
+  const el = which === 'log' || which === 'queued' ? document.getElementById(which) : document.body;
   if (!el) return '';
   const rows = new CSSStyleSheet();
   rows.replaceSync('#log > * { content-visibility: visible !important; }');
@@ -769,7 +770,8 @@ async function boxOf(frame, side) {
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
  *                          `lacksSelector`, and each text of `whole` is the full value of a shown box and fits its
  *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
- *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
+ *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait; a side's
+ *                          { in, text } waits until the part `in` names (PAGE_TEXT) no longer shows it
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns the lines of what is missing.
  */
@@ -862,7 +864,9 @@ async function live(t, frame, side, steps, dir, got) {
       if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
     }
     const gone = s.gone && (typeof s.gone === 'string' ? s.gone : s.gone[side]);
-    if (gone && !(await until(async () => !(await textOf(frame)).includes(gone), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
+    const goneText = gone && typeof gone === 'object' ? gone.text : gone;
+    const goneIn = gone && typeof gone === 'object' ? gone.in : 'body';
+    if (gone && !(await until(async () => !(await textOf(frame, goneIn)).includes(goneText), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
     if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
     if (s.expect && (!s.expect.side || s.expect.side === side)) {
       const shown = String(await textOf(frame).catch(() => ''));
@@ -894,10 +898,10 @@ async function live(t, frame, side, steps, dir, got) {
 }
 
 /*
- * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at` is
- * taken (by default 'start', the first; else a live step's { picture }, not a mark's): `has` texts the log shows,
- * `hasNot` texts it does not show (`text`, the log's words as PAGE_TEXT reads them, so a folded or hidden row's words do
- * not count), `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show.
+ * A case's checks of Agent Tower's page, each { what, at, in, has, hasNot, count, title }, made where the picture `at` is
+ * taken (by default 'start', the first; else a live step's { picture }, not a mark's): `has` texts the log shows (or the
+ * part `in` names, as PAGE_TEXT reads it: 'queued' for the queue), `hasNot` texts it does not show (`text`, the log's
+ * words as PAGE_TEXT reads them, so a folded or hidden row's words do not count), `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show.
  * Each is a check of the run, named after the case.
  */
 const CHECK_PAGE = ({ has, hasNot, count, title, text }) => {
@@ -912,7 +916,7 @@ const CHECK_PAGE = ({ has, hasNot, count, title, text }) => {
 async function checksAt(t, frame, at) {
   for (const k of (t.current && t.current.checks) || []) {
     if ((k.at || 'start') !== at) continue;
-    const r = await textOf(frame, 'log').then((text) => frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title, text })).catch((e) => ({ error: e.message }));
+    const r = await textOf(frame, k.in || 'log').then((text) => frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title, text })).catch((e) => ({ error: e.message }));
     const ok = !r.error && !r.missing.length && !r.present.length && !r.wrong.length && !r.inTitle.length;
     t.check(ok, `cx-compare ${t.current.key}: ${k.what}`, r);
   }

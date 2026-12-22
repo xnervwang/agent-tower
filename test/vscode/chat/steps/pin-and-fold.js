@@ -11,5 +11,5 @@ module.exports = {
   order: 4470,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, check, shot, until, sleep, frameWith, p, root }) => require('../lib/pin-and-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root }),
+  run: ({ page, call, check, shot, until, sleep, frameWith, p, root, OUT }) => require('../lib/pin-and-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT }),
 };

@@ -48,11 +48,21 @@ module.exports = async ({ eq, root }) => {
   eq([tri.last.text, tri.last.tone, tri.last.why, tri.last.ago, tri.unseen, tri.attention], ['Failed', 'bad', 'the agent could not sign in (token expired)', '59m ago', 1, true],
     'the last run in words, its reason too, how long ago; a failure nobody has seen counts and draws the eye');
   const away = row('Elsewhere project');
-  eq([away.status.text, away.status.tone, away.attention, away.last.text, away.last.why], ['Paused: it failed three times in a row (credentials)', 'bad', true, 'Skipped', 'the conversation was busy'],
+  eq([away.status.text, away.status.tone, away.attention, away.last.text, away.last.why], ['Paused: it failed three times in a row (the agent could not sign in)', 'bad', true, 'Skipped', 'the conversation was busy'],
     'a pause the scheduler made says why and draws the eye; a skipped run says why');
+  const W = require(path.join(root, 'src', 'scheduled-tasks', 'words.js'));
+  const pausedFor = (why) => W.statusOf({}, { status: 'paused', pausedReason: why }).text;
+  eq(pausedFor('failures: not-received'), 'Paused: it failed three times in a row (the conversation did not take the message)',
+    'three failures in a row say their reason in words, as a run that failed for it says it');
+  eq(pausedFor('failures: waiting-approval'), 'Paused: it was skipped three times in a row because the conversation was waiting for you to approve or answer something',
+    'three runs in a row skipped for an approval say they were skipped, not that they failed');
+  eq(pausedFor('failures: timeout'), 'Paused: it timed out three times in a row', 'three timeouts in a row say they timed out');
+  eq([pausedFor('failures: failed'), pausedFor('failures'), pausedFor('failures: some-new-word')],
+    ['Paused: it failed three times in a row', 'Paused: it failed three times in a row', 'Paused: it failed three times in a row (some-new-word)'],
+    'failures with no reason say no more; a class this build has no words for is named as the scheduler wrote it');
   eq([m.unseen, m.attention, m.active], [2, 2, 3], 'the view counts the unseen runs, the tasks to look at and the active ones');
-  eq(tri.can, { run: true, pause: true, resume: false, edit: true, remove: true, approve: false, reject: false }, 'an active task can be run, paused, edited and deleted');
-  eq(row('Paused one').can, { run: true, pause: false, resume: true, edit: true, remove: true, approve: false, reject: false }, 'one the user paused can be run and resumed');
+  eq(tri.can, { run: true, pause: true, resume: false, edit: true, remove: true, approve: false, reject: false, history: true }, 'an active task can be run, paused, edited and deleted');
+  eq(row('Paused one').can, { run: true, pause: false, resume: true, edit: true, remove: true, approve: false, reject: false, history: true }, 'one the user paused can be run and resumed');
   eq(away.can.run, false, 'one the scheduler paused is not run from here before it is resumed');
 
   /* ── What this build cannot change ── */
@@ -62,13 +72,13 @@ module.exports = async ({ eq, root }) => {
       item(task('bbbbbbbbbbb4', 'Waits', {}), { status: 'pending' })] }, ctx());
     const rs = ro.groups.flatMap((g) => g.rows);
     const by = (n) => rs.find((r) => r.name === n);
-    eq([by('Newer').readOnly, by('Newer').can], ['A newer Agent Tower made this task; update Agent Tower to change it', { run: false, pause: false, resume: false, edit: false, remove: false, approve: false, reject: false }],
+    eq([by('Newer').readOnly, by('Newer').can], ['A newer Agent Tower made this task; update Agent Tower to change it', { run: false, pause: false, resume: false, edit: false, remove: false, approve: false, reject: false, history: true }],
       'a task of a newer format is shown only');
     eq([by('Other machine').readOnly, by('Other machine').status.text, by('Other machine').can.remove], ['It runs on devbox, which keeps its schedule', 'Runs on devbox', false],
       'one of another machine is shown only, with that machine named');
     eq([/starts a new conversation/.test(by('New conversation').readOnly), by('New conversation').can.run, by('New conversation').can.remove], [true, false, true],
       'one that starts a new conversation is shown and can be deleted, not run');
-    eq([by('Waits').status.text, by('Waits').can], ['Waiting for your approval', { run: false, pause: false, resume: false, edit: true, remove: true, approve: true, reject: true }], 'one waiting for approval is not run, and is approved or rejected');
+    eq([by('Waits').status.text, by('Waits').can], ['Waiting for your approval', { run: false, pause: false, resume: false, edit: true, remove: true, approve: true, reject: true, history: true }], 'one waiting for approval is not run, and is approved or rejected');
     eq(ro.active, 0, 'and none of them counts as active');
   }
 

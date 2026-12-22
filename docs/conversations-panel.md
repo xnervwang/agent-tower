@@ -22,7 +22,12 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold-framed letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
+Each conversation has its agent's [letter icon](chat.md#a-chat-tabs-icon) with the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. The icon's square is filled while the conversation is running and outlined once it has stopped. A [supervisor](supervisor.md) has a gold crown in place of the letter.
+
+- Red dot: A dialog or plan question is waiting for you.
+- Green dot: A turn is running, or only background work is. The dot stays green when a plan question comes in during a turn.
+
+An agent from another extension shows its own logo with the same dots, and a green ring when only background work is running.
 
 After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
@@ -52,7 +57,7 @@ An orange warning icon and `Could not list the running conversations` appear in 
 
 Before you choose a question, **Answer** says `Click a question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
 
-You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question.
+You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question. Either way, the conversation's row in **Conversations** is selected too, if the list shows it.
 
 ![The Answer view with a question from a conversation's work plan and an answer typed in the box](../images/shots/answer.png)
 
@@ -72,7 +77,9 @@ You can switch questions and come back to what you typed. While the window stays
 
 The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
 
-Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.`
+Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` under the `Row N` line and on the status line (see [What the status line says](#what-the-status-line-says)).
+
+If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer.
 
 ### What the status line says
 

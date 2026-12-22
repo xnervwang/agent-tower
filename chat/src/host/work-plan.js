@@ -20,9 +20,11 @@
  *                 activation and on every change of those settings and of agentTower.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.
  *   pythons/<machine> the Python this machine found (src/shared/python-runtime.js), one record per machine sharing
- *                 the home folder (src/workplan writeLauncher). With none, the plugin adds nothing, and a row above
- *                 the plan says so; on Windows python.org's build is offered once per machine and Python version
- *                 (src/shared/python-offer.js).
+ *                 the home folder (src/workplan writeLauncher), looked for once at the start without a word to the
+ *                 user. The plugin runs its scripts on Node and reads no record, so nothing asks for Python and no row
+ *                 above the plan says when none was found; the records are for an OpenCode started before an upgrade,
+ *                 which still runs the plugin of an earlier build on the Python its machine's record names, until none
+ *                 is left (src/workplan notePythonGone).
  *   OpenCode 1    keeps no plan. The user hears it once per workspace and OpenCode version (a reload starts a new
  *                 extension host, so memory alone would say it again), and a row above the plan keeps showing it.
  *
@@ -36,8 +38,6 @@ const tokenMode = require('../../../src/token-mode');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
-const pythonOffer = require('../shared/python-offer');
-const noticeTime = require('../../../src/notice-time');
 
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,
@@ -47,8 +47,6 @@ const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationB
 const SCHEDULED = `${brand.prefix}.scheduledTasks`;
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
 const REPLY_IMAGES = `${brand.prefix}.replyImages`;
-const DOWNLOAD = `${brand.prefix}.downloadPython`;
-const RETRY = `${brand.prefix}.findPython`;
 const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
 /* How often this machine's Python record is marked as rewritten while the window stays open: well within the month after
    which another machine removes a record nobody rewrote (chat/src/claude-workplan/pythons.js RECORD_TTL_MS). */
@@ -64,14 +62,12 @@ const { stampText: buildText } = require('../claude-workplan');
  *   tell(text)                       shows a message
  *   memo                             optional Memento (workspaceState) remembering which OpenCode version was told about
  *   log(line)                        optional
- *   find, download, build            python-runtime's, replaceable in tests
+ *   find                             python-runtime's findPython, replaceable in tests
  */
-function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = () => {}, log = () => {}, find = runtime.findPython, download = runtime.download,
-  build = runtime.build }) {
+function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = () => {}, log = () => {}, find = runtime.findPython }) {
   const noticed = new vscode.EventEmitter();
   const subs = [noticed];
   let installProblem = null;
-  let pythonProblem = null;
   let python = null;
   let told = false;
   let oldOpenCode = null;
@@ -122,12 +118,17 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
       log(`${installProblem.step} failed: ${e.message}`);
     }
     noticed.fire();
+    /* Whether this machine still runs an OpenCode that loaded the plugin of a build that ran the scripts on Python, which
+       the copy keeps their Python files for until none is left (src/workplan install()). */
+    Promise.resolve().then(() => workplan.notePythonGone())
+      .catch((e) => log(`looking for OpenCode processes of an earlier build failed: ${(e && e.message) || e}`));
   }
 
   /* This machine's Python record (src/workplan writeLauncher), once Python was looked for: written when the answer
      changes, and marked as rewritten on every OpenCode start and every KEEP_RECORD_MS besides, once it is an hour old
      (chat/src/claude-workplan/pythons.js MARK_EVERY_MS), so that another machine sharing the home folder never removes
-     it as a record nobody uses. */
+     it as a record nobody uses. The plugin no longer reads it: it is kept for an OpenCode started before an upgrade,
+     whose plugin of an earlier build starts its scripts with the Python this record names. */
   let looked = false;
   const keepRecord = () => {
     if (!looked || !trusted()) return;
@@ -137,6 +138,9 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   if (keeper.unref) keeper.unref();
   subs.push({ dispose: () => clearInterval(keeper) });
 
+  /* Looked for once, at the start, for the record above alone: nothing is shown or asked whether one is found or not.
+     The look fires onDidChangeNotice, on which a Codex work plan that found no Python while this look found one runs
+     its pass again (chat/index.js). */
   async function findPython() {
     const tried = runtime.pythons(storage);
     let found = null;
@@ -144,39 +148,18 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     python = found;
     looked = true;
     keepRecord();
-    if (found) {
-      log(`work plan Python: ${found.executable} (${found.version})`);
-      pythonProblem = null;
-    } else {
-      pythonProblem = pythonOffer.notice(tried, { download: DOWNLOAD, install: RETRY, without: WITHOUT });
-      log(`work plan Python: none found (tried ${tried.map((l) => l.join(' ')).join(', ')})`);
-    }
+    if (found) log(`work plan Python: ${found.executable} (${found.version})`);
+    else log(`work plan Python: none found (tried ${tried.map((l) => l.join(' ')).join(', ')})`);
     noticed.fire();
     return found;
   }
-
-  /* One download at a time in this window. */
-  const getPython = pythonOffer.single(() => vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: `Downloading Python ${runtime.VERSION} from python.org` },
-    async () => {
-      const r = await download(undefined, { userAgent: brand.packageName });
-      log(`python download: ${r.said}`);
-      if (!r.ok) { Promise.resolve(noticeTime.error(vscode, `Downloading Python failed. ${r.said}`)).catch(() => {}); return false; }
-      await findPython();
-      tell(`Python is installed; the work plan starts with the next message.`);
-      return true;
-    }));
 
   async function start() {
     if (started || !trusted()) return;
     started = true;
     install();
     writeSettings();
-    const found = await findPython();
-    if (!found) {
-      await pythonOffer.offer({ ask: (message, ...buttons) => noticeTime.info(vscode, message, ...buttons), get: getPython })
-        .catch((e) => log(`asking whether to download Python failed: ${e.message}`));
-    }
+    await findPython();
   }
 
   subs.push(
@@ -184,18 +167,6 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
       if (tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e) || [...Object.values(KEYS), REPLY_IMAGES, SCHEDULED].some((k) => e.affectsConfiguration(k))) writeSettings();
     }),
     tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { log }),
-    vscode.commands.registerCommand(DOWNLOAD, async () => {
-      /* python.org's embeddable build is for Windows only: elsewhere the command says how to get one instead. */
-      if (!build()) {
-        Promise.resolve(noticeTime.info(vscode, `python.org publishes an embeddable Python for Windows only. `
-          + `On this machine, install Python 3 and run "${brand.displayName}: Look for Python Again for Work Plans".`)).catch(() => {});
-        return false;
-      }
-      const pick = await noticeTime.info(vscode, `Download Python ${runtime.VERSION} from python.org?`,
-        { modal: true, detail: `11 MB, saved in ${runtime.home()}.` }, 'Download');
-      return pick === 'Download' ? getPython() : false;
-    }),
-    vscode.commands.registerCommand(RETRY, () => findPython()),
   );
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
 
@@ -203,7 +174,6 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     start,
     writeSettings,
     values,
-    findPython,
     /* Adds the plugin's environment, its inline configuration and each conversation's folder for images (written
        without asking) to the options OpenCode starts with. Only while the plugin is in place: it is not copied in
        Restricted Mode, nor when copying failed. */
@@ -241,14 +211,14 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
         return { title: 'The work plan plugin is not in place', description: 'reload the window to try again',
           detail: `${installProblem.step} failed: ${installProblem.said} ${WITHOUT}`, command: 'workbench.action.reloadWindow', arguments: [] };
       }
-      return pythonProblem;
+      /* None for a machine with no Python: the plugin runs its scripts on Node. */
+      return null;
     },
     onDidChangeNotice: noticed.event,
-    /* The row that offers Python while none was found, or null: the Claude Code and Codex plugins need it too. */
-    pythonNotice() { return pythonProblem; },
+    /* The Python the look at the start found, null for none or before it ends. */
     get python() { return python; },
     dispose() { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } },
   };
 }
 
-module.exports = { createWorkPlan, KEYS, DOWNLOAD, RETRY, TOLD_KEY };
+module.exports = { createWorkPlan, KEYS, TOLD_KEY };

@@ -1,0 +1,54 @@
+{
+ "module": "nudge-work-plan",
+ "calls": [
+  {
+   "function": "turn_shape",
+   "args": []
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    [],
+    "",
+    1
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "brief_due",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    [
+     4102444800.0,
+     1,
+     0,
+     0,
+     false
+    ]
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json"
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    []
+   ],
+   "kwargs": {
+    "prefix": "",
+    "nodes": []
+   }
+  }
+ ]
+}

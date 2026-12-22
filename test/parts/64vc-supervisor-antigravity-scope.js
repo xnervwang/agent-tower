@@ -23,7 +23,13 @@
  * agent's conversations can be temporary (plan_agent.TEMPORARY) as src/engines/registry.js does (deletes). Last, a
  * Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that
  * supervisor; so does an Antigravity conversation it leads, with the command its own plugin's steward.py gives it, run
- * as that command line, which starts Python as plan_common.launcher() found it (launcher.json beside the hooks).
+ * as that command line, which starts Python as plan_common.launcher() found it (launcher.json beside the hooks). The
+ * line is the one the note tells it to write: the words in a here-document, run by /bin/sh, or on Windows, where agy's
+ * run_command uses Windows PowerShell, in a here-string piped into the command after $OutputEncoding is set to UTF-8,
+ * run by powershell.exe. The words hold Chinese, which Windows PowerShell 5.1 would otherwise pipe as question marks.
+ * There the Python's full path is quoted, and the command has & in front, without which PowerShell cannot run it.
+ * The handoff runs once more from a copy of the plugin under a home folder named with a straight and a curly
+ * apostrophe, which the command quotes for the shell it runs in: '"'"' for /bin/sh, each written twice for PowerShell.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -153,13 +159,18 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   });
 
   /* Runs `script` of plugin `agent` as the conversation `as` (its key) would from its shell tool: the command line the
-     source sees is the one the script runs with, and a here-document holds `input`. Each request the script writes is
-     carried out by one pass of the service once the call has reached the source. */
+     source sees is the one the script runs with, and `input` comes in a here-document, or on Windows, where agy's
+     run_command uses PowerShell (shell-calls.js shellDialect()), in a single-quoted here-string piped into the script,
+     as the Antigravity plugin's skills have it there. Each request the script writes is carried out by one pass of the
+     service once the call has reached the source. */
   let calls = 0;
   const run = async (agent, as, script, args, input = null) => {
     const file = path.join(hooks[agent], script);
-    const line = ['python3', file, ...args].map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`)).join(' ')
-      + (input === null ? '' : ` <<'EOF'\n${input}\nEOF`);
+    const words = ['python3', file, ...args];
+    const line = agent === 'agy' && process.platform === 'win32'
+      ? (input === null ? '' : `@'\n${input}\n'@ | `) + words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "''")}'`)).join(' ')
+      : words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`)).join(' ')
+        + (input === null ? '' : ` <<'EOF'\n${input}\nEOF`);
     const inputFile = path.join(tmp('agy-scope-input'), 'input.txt');
     fs.writeFileSync(inputFile, input === null ? '' : `${input}\n`);
     const fd = fs.openSync(inputFile, 'r');
@@ -311,50 +322,78 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     }
 
     /* ── A handoff from an Antigravity conversation it leads ── */
-    if (process.platform === 'win32') note('no POSIX shell here, so an Antigravity conversation\'s handoff command was not run');
-    else {
+    {
+      const windows = process.platform === 'win32';
+      /* Python by its full path, which on Windows holds backslashes and so is quoted in the command: PowerShell runs a
+         quoted program after a pipe only with & in front. */
       const exe = lf(cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout).trim();
-      const launcherFile = path.join(hooks.agy, 'launcher.json');
-      fs.writeFileSync(launcherFile, JSON.stringify({ row: [exe] }));
+      /* A word as steward.py quotes it: bare when shlex.quote() leaves it so, else in single quotes, with a single quote
+         inside written for a POSIX shell ('"'"'), or on Windows as PowerShell reads it, each one written twice. */
+      const quote = (w) => (/^[\w@%+=:,./-]+$/.test(w) ? w
+        : windows ? `'${w.replace(/(['\u2018\u2019\u201a\u201b])/g, '$1$1')}'` : `'${w.replace(/'/g, `'"'"'`)}'`);
       const agmListeners = new Set();
       const stopAgm = agy.checks.track(AGMID, { on: (fn) => { agmListeners.add(fn); return () => agmListeners.delete(fn); } });
+      /* steward.py of the Antigravity plugin in `dir` gives the note, and the handoff runs as it says. */
+      const handoff = async (dir, where) => {
+        const launcherFile = path.join(dir, 'launcher.json');
+        fs.writeFileSync(launcherFile, JSON.stringify({ row: [exe] }));
+        try {
+          const note1 = lf(cp.spawnSync(python, ['-B', path.join(dir, 'steward.py'), '--key', AGM, '--list'], { env, encoding: 'utf8' }).stdout);
+          const m = /do not start background work for it here: run (.+? --handoff) with (.+?) holding the user's words/.exec(note1);
+          const [command, how] = m ? [m[1], m[2]] : ['', ''];
+          const program = quote(exe);
+          eq([how, command],
+            [windows ? 'a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; the closing \'@ in column 1)'
+              : 'a here-document', `${windows && program !== exe ? '& ' : ''}${program} ${quote(path.join(dir, 'steward-relay.py'))} --handoff`],
+            `an Antigravity conversation an Antigravity supervisor leads${where} is given the handoff command of its own plugin, with the Python found `
+              + 'there, the words to go in a here-document, or on Windows in a here-string piped into it after $OutputEncoding is set to UTF-8, each '
+              + 'quoted word in single quotes as PowerShell reads them and the quoted program with & in front');
+          /* The line as the note says to write it, the encoding set only when the note asks for it. */
+          const handed = 'The user asked here for the release dates (发版日期); that is the release conversation\'s work.';
+          const encoding = how.includes('$OutputEncoding = [Text.UTF8Encoding]::new($false)') ? '$OutputEncoding = [Text.UTF8Encoding]::new($false)\n' : '';
+          const line = windows ? `${encoding}@'\n${handed}\n'@ | ${command}` : `${command} <<'EOF'\n${handed}\nEOF`;
+          const before = delivered.length;
+          const kid = windows
+            ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')],
+              { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+            : cp.spawn('/bin/sh', ['-c', line], { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'] });
+          let out = '';
+          kid.stdout.on('data', (d) => { out += d; });
+          let busy = false;
+          const seen = new Set();
+          const timer = setInterval(async () => {
+            if (busy) return;
+            busy = true;
+            try {
+              let names = [];
+              try { names = fs.readdirSync(relayDir); } catch (_) { names = []; }
+              const fresh = names.filter((n) => /^[0-9a-f-]{36}\.v4\.json$/.test(n) && !seen.has(n));
+              if (fresh.length) {
+                for (const n of fresh) seen.add(n);
+                const ev = { type: 'toolCall', name: 'run_command', id: `call-${++calls}`, input: { CommandLine: line } };
+                for (const fn of agmListeners) fn(ev);
+                await svc.pass();
+              }
+            } finally { busy = false; }
+          }, 50);
+          const code = await new Promise((r) => kid.on('close', r));
+          clearInterval(timer);
+          while (busy) await new Promise((r) => setTimeout(r, 20));
+          const got = delivered.slice(before).filter(([k, text]) => k === AG && text.startsWith('Handoff from') && text.includes(`(${AGM})`)).pop();
+          eq([code, lf(out).trim().split('\n')[0].startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got && got[1].includes(handed)],
+            [0, true, true], `run as its run_command call${where}, that command writes a handoff the window confirms, and the handoff reaches the lead `
+              + 'with the words as written');
+        } finally {
+          fs.rmSync(launcherFile, { force: true });
+        }
+      };
       try {
-        const note1 = lf(cp.spawnSync(python, ['-B', path.join(hooks.agy, 'steward.py'), '--key', AGM, '--list'], { env, encoding: 'utf8' }).stdout);
-        const m = /do not start background work for it here: run (.+? --handoff) with a here-document/.exec(note1);
-        const command = m ? m[1] : '';
-        const words = command.split(' ');
-        eq([words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
-          [true, true], 'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there');
-        const line = `${command} <<'EOF'\nThe user asked here for the release dates; that is the release conversation's work.\nEOF`;
-        const kid = cp.spawn('/bin/sh', ['-c', line], { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'] });
-        let out = '';
-        kid.stdout.on('data', (d) => { out += d; });
-        let busy = false;
-        const seen = new Set();
-        const timer = setInterval(async () => {
-          if (busy) return;
-          busy = true;
-          try {
-            let names = [];
-            try { names = fs.readdirSync(relayDir); } catch (_) { names = []; }
-            const fresh = names.filter((n) => /^[0-9a-f-]{36}\.v4\.json$/.test(n) && !seen.has(n));
-            if (fresh.length) {
-              for (const n of fresh) seen.add(n);
-              const ev = { type: 'toolCall', name: 'run_command', id: `call-${++calls}`, input: { CommandLine: line } };
-              for (const fn of agmListeners) fn(ev);
-              await svc.pass();
-            }
-          } finally { busy = false; }
-        }, 50);
-        const code = await new Promise((r) => kid.on('close', r));
-        clearInterval(timer);
-        while (busy) await new Promise((r) => setTimeout(r, 20));
-        const got = delivered.filter(([k, text]) => k === AG && text.startsWith('Handoff from') && text.includes(`(${AGM})`)).pop();
-        eq([code, lf(out).trim().split('\n')[0].startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got],
-          [0, true, true], 'run as its run_command call, that command writes a handoff the window confirms, and the handoff reaches the lead');
+        await handoff(hooks.agy, '');
+        /* The plugin under a home folder whose name holds a straight and a curly apostrophe. */
+        await handoff(copy(path.join(root, 'chat', 'antigravity-plugin', 'agent-work-plan', 'hooks'),
+          path.join(tmp('agy-scope-home'), 'O\'Brien\u2019s', '.gemini', 'config', 'plugins', 'agent-work-plan', 'hooks')), ' from a home folder named O\'Brien\u2019s');
       } finally {
         stopAgm();
-        fs.rmSync(launcherFile, { force: true });
       }
     }
   } finally {

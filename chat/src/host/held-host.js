@@ -21,6 +21,7 @@
  * No editor API but deps.vscode.
  */
 const notices = require('../../../src/notice-time');
+const { unreachedNotice } = require('./background');
 
 const LABEL = 'End the Earlier Background Process';
 const END = 'End Process';
@@ -81,7 +82,7 @@ function actionFor(deps, id, r) {
       let out = null;
       try { out = await deps.endHeld({ instanceId: held.instanceId, pid: held.pid }); } catch (e) {
         log(`ending process ${held.pid}: ${(e && e.message) || e}`);
-        notices.warning(vscode, `Agent Tower could not end process ${held.pid}: ${(e && e.message) || e}`);
+        notices.warning(vscode, unreachedNotice(e) || `Agent Tower could not end process ${held.pid}: ${(e && e.message) || e}`);
         return;
       }
       const said = out && !out.ended ? notEnded(out, held.pid) : '';

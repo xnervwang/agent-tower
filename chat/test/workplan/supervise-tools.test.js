@@ -5,20 +5,19 @@
 'use strict';
 /*
  * An OpenCode conversation as a supervisor, through the plugin against a fake OpenCode 2 context, with the real
- * supervise-tool.py, the shared supervising.py, peeking.py and steward.py, and this machine's Python. The supervisors'
+ * supervise-tool.js, the shared supervising.js, peeking.js and steward.js, started with this Node through Agent Tower's
+ * Node launcher in the test's home folder (launcher-home.js). The supervisors'
  * table is written in the form the Supervisor panel uses, and the test stands in for the window: it takes each
  * request from the relay folder, has the extension's checks (src/host/supervise.js) confirm it from the call the
  * request carries, and answers. The tests cover which tools are in the set, what each passes and returns, and what each
  * turn of a supervisor carries: its list, and the supervisor skill when it has not had it since its last compaction.
- * Skipped where no Python 3 is found.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { PYTHONS } = require('../../src/shared/python-runtime');
+const { nodeLauncher } = require('./launcher-home');
 const { createSuperviseChecks } = require('../../src/host/supervise');
 const { supervisorsFolder } = require('../supervisors-folder');
 
@@ -36,12 +35,6 @@ const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
 const CC_LEAD = 'aaaaaaaa-1111-4222-8333-444444444444';
 const CX_LEAD = 'codex:0199ffff-1111-7222-8333-444455556666';
 const SEVEN = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model'];
-const python = PYTHONS.find(([cmd, ...pre]) => {
-  const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7); print(sys.executable)'], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0;
-}) || null;
-const NO_PYTHON = !python && 'no Python 3.7 or later here';
-const exe = python ? cp.spawnSync(python[0], [...python.slice(1), '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim() : '';
 
 /* The plugin as the extension installs it, beside its skills, and Agent Tower's supervisors folder with the table that
    makes SUP a supervisor: it leads an OpenCode and a Codex conversation and observes a Claude Code one. */
@@ -49,8 +42,7 @@ function makeEnv(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-suptool-'));
   const hooks = path.join(root, 'opencode-plugin', 'agent-work-plan', 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
-  for (const n of fs.readdirSync(HOOKS)) if (n.endsWith('.py')) fs.copyFileSync(path.join(HOOKS, n), path.join(hooks, n));
-  fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [exe] }));
+  for (const n of fs.readdirSync(HOOKS)) if (n.endsWith('.js')) fs.copyFileSync(path.join(HOOKS, n), path.join(hooks, n));
   fs.mkdirSync(path.join(root, 'opencode-plugin', 'skills', 'supervisor'), { recursive: true });
   fs.copyFileSync(SKILL, path.join(root, 'opencode-plugin', 'skills', 'supervisor', 'SKILL.md'));
   const home = path.join(root, 'home');
@@ -63,16 +55,19 @@ function makeEnv(t) {
   const log = path.join(root, 'plugin.jsonl');
   const saved = {};
   const env = { AGENT_TOWER_CHAT_HOOKS_DIR: hooks, AGENT_TOWER_CHAT_HOME: home, CLAUDE_CONFIG_DIR: claude,
-    AGENT_WORK_PLAN_HOME: path.join(root, 'agent-tower'), AGENT_TOWER_CHAT_PLAN_LOG: log };
+    AGENT_WORK_PLAN_HOME: path.join(root, 'agent-tower'), AGENT_TOWER_CHAT_PLAN_LOG: log, HOME: home, USERPROFILE: home };
   for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
   t.after(() => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+  nodeLauncher.write({ home, execPath: process.execPath, electron: false });
   const cxPlan = path.join(codexPlans, `${CX.slice(6)}.json`);
   const table = (stewards) => fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5, stewards,
     leads: { [OC]: { lead: `opencode-plus:${SUP}`, term: 1, at: 1, why: 'first' }, [CX]: { lead: `opencode-plus:${SUP}`, term: 1, at: 1, why: 'first' },
       [CC]: { lead: CC_LEAD, term: 1, at: 1, why: 'first' } }, tickets: {} }));
+  /* The three joined the list just now, so each is active and gets its line in the list (steward.py active_of). */
+  const joined = Date.now();
   const supervising = {
     [`opencode-plus:${SUP}`]: { manages: [OC, CX, CC], at: 2, title: 'OpenCode lead', names: { [OC]: 'Docs pass', [CX]: 'Port the parser', [CC]: 'Release work' },
-      paths: { [OC]: path.join(plans, `${LOOKED}.json`), [CX]: cxPlan } },
+      paths: { [OC]: path.join(plans, `${LOOKED}.json`), [CX]: cxPlan }, since: { [OC]: joined, [CX]: joined, [CC]: joined } },
     [CC_LEAD]: { manages: [CC], at: 1, title: 'Release lead', names: { [CC]: 'Release work' } },
   };
   table(supervising);
@@ -161,7 +156,7 @@ function conversation() {
     call(name, input) { for (const fn of [...listeners]) fn({ type: 'toolCall', id: `c${++n}`, name, input }); } };
 }
 
-test('the seven tools are registered only while a session seen here supervises, whether plans are on or off, and a session that does not supervise is refused', { skip: NO_PYTHON }, async (t) => {
+test('the seven tools are registered only while a session seen here supervises, whether plans are on or off, and a session that does not supervise is refused', async (t) => {
   const env = makeEnv(t);
   env.table({});
   const f = fakeCtx();
@@ -189,7 +184,7 @@ test('the seven tools are registered only while a session seen here supervises, 
   assert.deepEqual(f.live().map((x) => x.name), ['set_title', 'resources'], 'no longer a supervisor');
 });
 
-test('supervise_list and supervise_peek run the shared Python, and supervise_list does not change what the next turn\'s list is compared with', { skip: NO_PYTHON }, async (t) => {
+test('supervise_list and supervise_peek run the shared scripts, and supervise_list does not change what the next turn\'s list is compared with', async (t) => {
   const env = makeEnv(t);
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -213,7 +208,20 @@ test('supervise_list and supervise_peek run the shared Python, and supervise_lis
   assert.match((await f.tool('supervise_peek').execute({ key: 'not a key' }, ctx)).content, /^Not done: not a key is neither a Claude Code session id nor a key/);
 });
 
-test('each request tool writes the shared functions\' request with the caller\'s key, via tool and the call as given, and the extension confirms it', { skip: NO_PYTHON }, async (t) => {
+test('with no Node to run supervise-tool.js the tools say so and write no request', async (t) => {
+  const env = makeEnv(t);
+  fs.rmSync(path.join(env.home, '.agent-tower'), { recursive: true, force: true });
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  t.after(stop);
+  await turn(f, SUP);
+  const NOT = 'Not done: the supervisor tools found no Node.js to run on this machine. Open VS Code with Agent Tower on this machine once, or put node on PATH.';
+  assert.deepEqual([(await f.tool('supervise_list').execute({}, { sessionID: SUP })).content,
+    (await f.tool('supervise_relay').execute({ to: OC, text: 'Go on.' }, { sessionID: SUP })).content], [NOT, NOT]);
+  assert.equal(fs.existsSync(env.relay), false, 'no request');
+});
+
+test('each request tool writes the shared functions\' request with the caller\'s key, via tool and the call as given, and the extension confirms it', async (t) => {
   const env = makeEnv(t);
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -269,7 +277,7 @@ test('each request tool writes the shared functions\' request with the caller\'s
   assert.equal(w.seen.length, before + 1);
 });
 
-test("each turn of a supervisor carries its list, and the supervisor skill on its first turn, after a compaction and after the skill changes", { skip: NO_PYTHON }, async (t) => {
+test("each turn of a supervisor carries its list, and the supervisor skill on its first turn, after a compaction and after the skill changes", async (t) => {
   const env = makeEnv(t);
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -296,16 +304,16 @@ test("each turn of a supervisor carries its list, and the supervisor skill on it
   assert.ok(!/supervisor/i.test(other), 'a session that does not supervise gets neither');
   env.config({ enabled: false });
   assert.match(await turn(f, SUP), /You are the supervisor of 3 conversations/, 'plans off, the list still comes');
-  const ran = env.logged().filter((l) => l.kind === 'hook' && l.script === 'steward.py');
-  assert.ok(ran.length >= 5 && ran.every((l) => l.via === 'run-hooks.py'), 'in the one Python run of the turn');
+  const ran = env.logged().filter((l) => l.kind === 'hook' && l.script === 'steward.js');
+  assert.ok(ran.length >= 5 && ran.every((l) => l.via === 'run-hooks.js'), 'in the one Node run of the turn');
 });
 
-test('without run-hooks.py the list comes from steward.py run on its own', { skip: NO_PYTHON }, async (t) => {
+test('without run-hooks.js the list comes from steward.js run on its own', async (t) => {
   const env = makeEnv(t);
-  fs.unlinkSync(path.join(env.hooks, 'run-hooks.py'));
+  fs.unlinkSync(path.join(env.hooks, 'run-hooks.js'));
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   t.after(stop);
   assert.match(await turn(f, SUP), /You are the supervisor of 3 conversations/);
-  assert.ok(env.logged().some((l) => l.kind === 'hook' && l.script === 'steward.py' && l.code === 0 && !l.via));
+  assert.ok(env.logged().some((l) => l.kind === 'hook' && l.script === 'steward.js' && l.code === 0 && !l.via));
 });

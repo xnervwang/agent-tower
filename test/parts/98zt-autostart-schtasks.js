@@ -35,8 +35,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(S.xmlFor({ id: ID, user: SID, command: action.command, args: action.args, cwd: `${WIN}\\.agent-tower` }), `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
+    <SecurityDescriptor>D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;S-1-5-21-1-2-3-1001)</SecurityDescriptor>
     <Author>Agent Tower</Author>
-    <Description>Starts the background process of Agent Tower when you sign in and every 5 minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. agent-tower autostart 0123456789abcdef spec=97ff17d6d741633e</Description>
+    <Description>Starts the background process of Agent Tower when you sign in and every 5 minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. agent-tower autostart 0123456789abcdef spec=696f552ed606d5d5</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -86,12 +87,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     </Exec>
   </Actions>
 </Task>
-`, 'the definition: at this user\'s sign-in and every 5 minutes, as the user with no stored password and no administrator, on battery too, with no time limit, '
-    + 'started late rather than not at all, one at a time, at normal priority');
+`, 'the definition: full access for SYSTEM, the Administrators and the user, at this user\'s sign-in and every 5 minutes, as the user with no stored password and no administrator, '
+    + 'on battery too, with no time limit, started late rather than not at all, one at a time, at normal priority');
   const other = S.xmlFor({ id: ID, user: 'DESKTOP\\someone', command: action.command, args: action.args, cwd: `${WIN}\\.agent-tower` });
   const moved = S.xmlFor({ id: ID, user: SID, command: action.command, args: action.args.replace('task', 'task '), cwd: `${WIN}\\.agent-tower` });
-  eq([S.specIn(other, ID), S.specIn(moved, ID) === '97ff17d6d741633e', S.specIn(other, 'fedcba9876543210')], ['97ff17d6d741633e', false, ''],
+  eq([S.specIn(other, ID), S.specIn(moved, ID) === '696f552ed606d5d5', S.specIn(other, 'fedcba9876543210')], ['696f552ed606d5d5', false, ''],
     'the spec word says what the task does whoever it runs as, changes with anything else, and is of its own id only');
+  eq([other.includes('<SecurityDescriptor>'), S.sddlOf(SID), S.sddlOf('DESKTOP\\someone'), S.sddlOf('S-1-5-21-1-2-3-1001)(A;;FA;;;WD')],
+    [false, 'D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;S-1-5-21-1-2-3-1001)', '', ''],
+    'a task made by VS Code run as administrator is the user\'s to remove all the same: its security descriptor gives the user full access by SID; with no SID, none, and nothing else is let into it');
   eq(S.xmlFor({ id: ID, user: 'A&B<C>', command: 'C:\\a & b\\x.exe', args: '"C:\\a & b"', cwd: 'C:\\a&b' }).includes('<UserId>A&amp;B&lt;C&gt;</UserId>') ? 'escaped' : 'not', 'escaped',
     'what the definition names is escaped for XML');
   for (const [p, what] of [['C:\\a"b\\start-host.ps1', 'a double quote'], ['C:\\a\\', 'a trailing backslash'], ['', 'nothing']]) {
@@ -126,7 +130,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const count = (re) => (t.match(re) || []).length;
     eq([count(/\{/g) === count(/\}/g), count(/\(/g) === count(/\)/g)], [true, true], 'its braces and parentheses pair up');
     const defined = [...t.matchAll(/^function (\w+)/gm)].map((m) => m[1]);
-    const used = ['ReadText', 'ReadJson', 'Say', 'Tell', 'PipeUp', 'Alive', 'HostRuns', 'KeptIn', 'Kept', 'Full', 'Refusal', 'Forget', 'FromRuntime'];
+    const used = ['ReadText', 'ReadJson', 'Say', 'Tell', 'PipeUp', 'Alive', 'HostRuns', 'UserData', 'Lists', 'Listed', 'KeptIn', 'Kept', 'Full', 'Refusal', 'Forget', 'FromRuntime'];
     eq(used.filter((f) => !defined.includes(f)), [], 'every step it calls is a function it defines');
     for (const [what, re] of [
       ['the check that says ok and starts nothing', /if \(\$Via -eq 'check'\) \{ Write-Output 'ok'; exit 0 \}/],
@@ -139,6 +143,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['the host started by its copy\'s launch.js', /Join-Path \(Split-Path -Parent \$copy\) 'launch\.js'[\s\S]*& \$node \$launch --start \$copy \$base/],
       ['the host\'s pid read through a pipe, which a GUI Node (VS Code\'s Code.exe) needs to be waited for and read', /\$said = @\(& \$node \$launch --start \$copy \$base 2>&1 \| ForEach-Object \{ \[string\]\$_ \}\)/],
       ['the copy taken only when it is whole', /-and \(WholeCopy \$main\)\) \{ \$copy = \$main \}/],
+      ['a copy kept only while VS Code counts it as installed, by the lists of what its profiles have installed (code --uninstall-extension leaves the folder)',
+        /if \(\$obs\.ContainsKey\(\$n\)\) \{ continue \}\n\s*if \(Listed \$dir \$n\) \{ return \$true \}/],
+      ['the editor\'s user data folder from start-host.json', /function UserData[\s\S]*@\(\$conf\.userData\)[\s\S]*\(Full \(\[string\]\$p\.extensions\)\) -eq \$f/],
+      ['the folder alone counting where no user data folder is known or there', /\$u = UserData \$dir\n\s*if \(-not \$u -or -not \[IO\.Directory\]::Exists\(\$u\)\) \{ return \$true \}/],
+      ['the default profile\'s list, then each other profile\'s', /Join-Path \$dir 'extensions\.json'[\s\S]*Join-Path \$u 'User\\profiles'[\s\S]*GetDirectories\(\$profiles\)[\s\S]*Join-Path \$p 'extensions\.json'/],
+      ['a list it cannot read counting the copy as installed, logged as unsure', /if \(\$r -eq 'unknown'\) \{ Tell 'unsure' [^\n]*counts as installed'\); return \$true \}/],
+      ['a list read as profile-lists.js names() reads one: the JSON array of entries, each naming its extension, and the copy by its folder or its extension and version',
+        /function Lists[\s\S]*if \(\$t -eq '\[\]'\) \{ return 'no' \}[\s\S]*ConvertFrom-Json[\s\S]*\$e\.identifier\.id -is \[string\][\s\S]*\$e\.relativeLocation -ieq \$folder[\s\S]*\$loc\.path[\s\S]*\$e\.identifier\.id -ieq \[string\]\$conf\.extension -and \$version -and \[string\]\$e\.version -ceq \$version/],
       ['a whole copy judged as install.js wholeCopy() judges one: its folder\'s build in its MANIFEST.json, every file it lists inside it and there',
         /function WholeCopy[\s\S]*-cmatch '-\(\[0-9a-f\]\{12\}\)\$'[\s\S]*\[string\]\$m\.hash -cne \$hash[\s\S]*\$f\.StartsWith\('\/'\) -or \$f\.Contains\('\.\.'\)[\s\S]*\[IO\.File\]::Exists\(\(Join-Path \$dir/],
       ['a main.js left of a copy that is not whole, told apart from one that is not there', /if \(-not \$copy -and \[IO\.File\]::Exists\(\$main\)\) \{ Tell 'no-copy' .*is not a whole copy[^\n]*\n.*if \(-not \$copy\) \{ Tell 'no-copy'/],
@@ -152,11 +164,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const d = dirsOf.dirs(`${WIN}\\.agent-tower`, 'win32', 'DESKTOP-1');
-    eq(LW.configOf(d, { id: 'xnervwang.agent-tower', home: WIN }), {
+    eq(LW.configOf(d, { id: 'xnervwang.agent-tower', home: WIN, env: { APPDATA: 'D:\\Roaming' } }), {
       format: 1, extension: 'xnervwang.agent-tower', task: `AgentTower-autostart-${dirsOf.hashOf(d.base)}`, run: d.run,
       pipe: `agent-tower-${dirsOf.hashOf(`${require('os').userInfo().username}\0${d.base}`)}-host`,
       roots: ['.vscode', '.vscode-server', '.vscode-insiders', '.vscode-server-insiders', '.cursor'].map((e) => `${WIN}\\${e}\\extensions`),
-    }, 'start-host.json: the extension, the task\'s name from the folder\'s id, this machine\'s run folder, the host\'s pipe, the editors\' extensions folders under the profile');
+      userData: [[`${WIN}\\.vscode\\extensions`, 'D:\\Roaming\\Code'], [`${WIN}\\.vscode-server\\extensions`, `${WIN}\\.vscode-server\\data`],
+        [`${WIN}\\.vscode-insiders\\extensions`, 'D:\\Roaming\\Code - Insiders'], [`${WIN}\\.vscode-server-insiders\\extensions`, `${WIN}\\.vscode-server-insiders\\data`],
+        [`${WIN}\\.cursor\\extensions`, 'D:\\Roaming\\Cursor']].map(([extensions, userData]) => ({ extensions, userData })),
+    }, 'start-host.json: the extension, the task\'s name from the folder\'s id, this machine\'s run folder, the host\'s pipe, the editors\' extensions folders under the profile, '
+      + 'and each editor\'s user data folder, where its profiles\' lists of what they have installed are, from the %APPDATA% of whoever writes it');
   }
 
   /* schtasks, whoami and Windows PowerShell kept in memory. */

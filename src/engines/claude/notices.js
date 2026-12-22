@@ -51,6 +51,7 @@
 const fs = require('fs');
 const path = require('path');
 const { withEnd } = require('../../../chat/src/notices');
+const { shellCommand } = require('../../../chat/src/host/shell-calls');
 
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const BATCH_QUIET_MS = 15000;
@@ -60,8 +61,9 @@ const TOLD_KEEP_MS = 7 * 24 * 3600e3;
 const NOTICE_TEXT = 300;
 const NOTICE_COMMAND = 200;
 const ENDED = new Set(['done', 'failed', 'stopped', 'died']);
-/* The sessions a Bash command stops or removes, read as the supervisors' notices read them (src/supervisors/turn-ends.js):
-   `claude stop <id>`, `"$CC" rm <id>`, or a loop over the ids, `for j in <id> …; do "$CC" rm $j; done`. */
+/* The sessions a command of the Bash or the PowerShell tool stops or removes, read as the supervisors' notices read them
+   (src/supervisors/turn-ends.js): `claude stop <id>`, `"$CC" rm <id>`, or a bash loop over the ids,
+   `for j in <id> …; do "$CC" rm $j; done`. */
 const OWN_STOP = /\b(?:stop|rm)\s+["']?([0-9a-f]{8})\b/g;
 const OWN_LOOP = /\bfor\s+(\w+)\s+in\s+([^;\n]*)[\s\S]*?\b(?:stop|rm)\s+["']?\$\{?\1\b/g;
 const JOB_ID = /\b[0-9a-f]{8}\b/g;
@@ -315,8 +317,8 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
 
   const listener = (ev) => {
     if (!ev || typeof ev !== 'object') return;
-    if (ev.type === 'toolCall' && ev.name === 'Bash' && ev.input && typeof ev.input.command === 'string') {
-      const command = ev.input.command;
+    const command = ev.type === 'toolCall' ? shellCommand('claude', ev.name, ev.input) : null;
+    if (command !== null) {
       for (const m of command.matchAll(OWN_STOP)) selfStopped.add(m[1]);
       for (const m of command.matchAll(OWN_LOOP)) for (const id of m[2].matchAll(JOB_ID)) selfStopped.add(id[0]);
     } else if (ev.type === 'background' && ev.kind === 'session') sessionEvent(ev);

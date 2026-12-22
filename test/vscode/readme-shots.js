@@ -5,16 +5,19 @@
 'use strict';
 /*
  * Usage: xvfb-run -a -s "-screen 0 3200x2000x24" node test/vscode/readme-shots.js --pack <dir> --vsix <Agent Tower .vsix>
- *          [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--fonts <fonts.conf>] [--list] [--debug]
+ *          [--out <dir>] [--cache <dir>] [--vscode-version <version>] [--fonts <fonts.conf>] [--locale <id>] [--list] [--debug]
  *          [<shot> | <prefix>* ...]
  *
- * Takes the handbook's screenshots in a separate VS Code with Agent Tower alone installed, from --vsix, so that a change
- * shows before it is published. With shot names it takes only those; a name that ends in * takes every shot it begins,
- * such as claude-*. --list prints the shots and takes none. --debug also saves the whole window as each shot is taken,
- * in <out>/debug/<shot>.png. --fonts gives the window a fontconfig file of its own (FONTCONFIG_FILE), for a machine
- * without a colour emoji font, where the marks the pages put after a title would be drawn as boxes. Needs @vscode/test-electron and playwright-core where node
- * finds them (NODE_PATH), as run.js does, python3 and a display (xvfb-run on Linux); the window is 1600 by 1000 CSS
- * pixels at twice the pixel density.
+ * Takes the handbook's screenshots in a separate VS Code with Agent Tower alone installed, from --vsix, so that a
+ * change shows before it is published. With shot names it takes only those; a name that ends in * takes every shot it
+ * begins, such as claude-*. Without names it takes every shot but those of a module that takes its pictures alone
+ * (`alone` below), whose names it prints. --list prints the shots and takes none. --debug also saves the whole window
+ * as each shot is taken, in <out>/debug/<shot>.png, and keeps the demo folder (ROOT) at the end. --fonts gives the
+ * window a fontconfig file of its own (FONTCONFIG_FILE), for a machine without a colour emoji font, where the marks the
+ * pages put after a title would be drawn as boxes. --locale starts the window in that display language (VS Code's --locale), which
+ * vscode.env.language then names. Needs @vscode/test-electron and playwright-core where node finds them (NODE_PATH), as
+ * run.js does, python3 and a display (xvfb-run on Linux); the window is 1600 by 1000 CSS pixels at twice the pixel
+ * density.
  *
  * The pack is a folder holding a demo project and demo conversations: its pack.json names the Claude Code and Codex
  * ones and, under "opencode", the folder holding OpenCode's database of its own. Each run copies them into a new HOME
@@ -28,12 +31,23 @@
  * channel has a made-up API key and a model address that answers nothing. Whatever Agent Tower looks up on PATH
  * rather than in a channel, such as the claude it installs its work plan plugin with, finds the stand-ins too
  * (demoPath()): no claude, codex, opencode or agy of the machine's runs in the demo HOME, where it would write its own
- * setup. The demo HOME has the fonts of the account running the script (bringFonts()), and once the window is closed
- * the script stops each process still running with that HOME (stopLeftovers()), such as Agent Tower's background
- * process and the stand-in app-server it started.
+ * setup. The demo HOME has the fonts of the account running the script (bringFonts()).
+ *
+ * A run cleans up after itself. Once the window is closed, it stops each process still running with the demo HOME, or
+ * started by the run with another (demoProcess(), stopDemo()), such as Agent Tower's background process, which the
+ * window starts in a session of its own and which outlives it, and the stand-in app-server that process started; it
+ * then removes ROOT. It does the same when SIGINT, SIGHUP or SIGTERM ends it (trapSignals()), and exits with 128 and
+ * the signal's number. When a process will not stop or ROOT will not go, it names each process left by pid and command
+ * line, leaves ROOT as it is and exits with 1. A run that a signal it cannot catch ended (SIGKILL) leaves them running:
+ * the next run stops them as it starts, before it removes ROOT, and says so (clearRoot()). Two runs on one ROOT would
+ * remove each other's folders and stop each other's processes, so a run holds a lock beside ROOT (takeLock()) and does
+ * not start while another holds it; another TMPDIR gives a run a ROOT of its own. With --debug ROOT is kept, for its
+ * logs (vscode-window.log, the background process's host.log), until the next run. Nothing is stopped by its program's
+ * name: the user's own VS Code and Agent Tower may run beside a run.
  *
  * The pictures come from the modules in test/vscode/shots/, in this order: shared.js (what the three kinds of
- * conversation share), opencode.js, claude.js and codex.js (each kind's own, named <kind>-<what>). A module exports
+ * conversation share), opencode.js, claude.js and codex.js (each kind's own, named <kind>-<what>), and depgraph.js (the
+ * dependency graph tab and the chat pages' agent map view). A module exports
  *
  *   shots     [{ name, file, arrange(t), area(t), restore(t) }, ...], taken in that order. `name` is the picture's file
  *             name without .png. `file`, when a shot has one, is where the picture goes instead, relative to the work
@@ -46,7 +60,12 @@
  *             clears them and moves the pointer away.
  *   prepare   optional, prepare(demo) before the window opens: may write files under demo.home or demo.folder, and
  *             returns nothing or { settings, dev }: VS Code settings the window starts with besides the script's own,
- *             and folders of extensions to load beside Agent Tower (as --extensionDevelopmentPath does).
+ *             and folders of extensions to load beside Agent Tower (as --extensionDevelopmentPath does). What it
+ *             writes, every picture of the run shows.
+ *   alone     optional, true for a module whose prepare() writes what no other module's pictures may show, as
+ *             depgraph.js's supervisor of the demo conversations, which leaves the Supervisor panel's boxes greyed
+ *             out in the README's first picture: its prepare() runs only in a run that takes its shots, and those are
+ *             taken in a run of their own (runPlan()).
  *
  * Each function gets the same context t:
  *   t.demo          { root, home, folder, claude, codex, opencode, pack, fix }: the folders, the demo conversations' ids
@@ -73,10 +92,14 @@
  *                   log the least it takes for none to: back up, as far as the room between the last of them and the fade
  *                   over the message box allows; or else up to `past` px (PAST_END unless given) past its end, as if the
  *                   log ended that much lower; or else back up by as much as `into` px more than that room, which takes
- *                   the foot of the log into the fade over the message box; says in the output when none will do. With
- *                   on false it puts the log back as the page has it, at its end. Resolves with the pixels it moved the
- *                   log by, down (> 0) or up (< 0).
+ *                   the foot of the log into the fade over the message box; says in the output when none will do. It never
+ *                   backs the log up by the page's end line (endLine(), chat/media/chat.js atBottom) or more, which would
+ *                   leave the log away from its end and the page's Jump to bottom button on show. With on false it puts
+ *                   the log back as the page has it, at its end. Resolves with the pixels it moved the log by, down (> 0)
+ *                   or up (< 0).
  *   t.statusBar(shown)   hides the status bar (false), which makes the editor area as much taller, or shows it again
+ *                   (true)
+ *   t.tabBar(shown)   hides the editors' tab bar (false), which makes a chat page as much taller, or shows it again
  *                   (true)
  *   t.edgeClear(frame, y, dir = 'up')   resolves with window y `y`, an edge of a box to take, moved off every line of
  *                   text the page in `frame` shows across it: 'up' or 'down', to the first place no line crosses, 4 px clear
@@ -100,15 +123,24 @@ const win = require('./lib/window');
 const { sleep, until } = win;
 const REPO = path.join(__dirname, '..', '..');
 const SHOTS_DIR = path.join(__dirname, 'shots');
-const MODULES = ['shared', 'opencode', 'claude', 'codex'];
+const MODULES = ['shared', 'opencode', 'claude', 'codex', 'depgraph'];
 const ROOT = path.join(os.tmpdir(), 'agent-tower-demo-shots');
 const SCALE = 2;
 const KINDS = ['claude', 'codex', 'opencode'];
 /* A made-up key, so that Claude Code's conversations count as signed in with an API key. */
 const KEY = 'sk-ant-made-up-for-the-readme-shots-0000';
 const STAND_IN = path.join(__dirname, 'chat', 'helper', 'claude-stand-in.js');
-/* The stand-in's profile that names the models Claude Code lists, not its own (chat/helper/stand-in-profiles/). */
+/* The stand-in's profile that lists the rows Claude Code lists (chat/helper/stand-in-profiles/), and the stand-in model
+   its Default resolves to, which the copied Claude Code records name (standInModels()). */
 const STAND_IN_PROFILE = 'readme-shots';
+const STAND_IN_MODEL = require(path.join(__dirname, 'chat', 'helper', 'stand-in-profiles', `${STAND_IN_PROFILE}.js`)).MODEL;
+/* A Claude model as a record names it: claude-opus-5-5, global.anthropic.claude-sonnet-5-5[1m],
+   claude-3-5-haiku-20241022. */
+const CLAUDE_MODEL = /\b(?:[a-z]{2,6}\.anthropic\.)?claude-(?:(?:opus|sonnet|haiku|fable)-\d+(?:-\d{1,2})?|\d+(?:-\d{1,2})?-(?:opus|sonnet|haiku))(?:-\d{8})?(?:\[1m\])?/gi;
+/* `text`, a Claude Code record, with each Claude model it names replaced by `model`: the copied demo conversation then
+   ran on the model the stand-in resolves Default to, so that neither the model button nor a reply's line of figures
+   names the model the demo was recorded on. */
+const standInModels = (text, model) => String(text).replace(CLAUDE_MODEL, model);
 const FAKE_CODEX = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const CODEX_EXTRA = [path.join(SHOTS_DIR, 'demo-codex.js'), path.join(REPO, 'test', 'fake-codex', 'account.js')];
 /* The programs Agent Tower looks for on PATH, for an engine whose channel names no program of its own or for its work
@@ -118,6 +150,15 @@ const AGENT_PROGRAMS = ['claude', 'codex', 'opencode', 'agy'];
 const PAGE_FONT = 'Roboto';
 /* How long a process left with the demo HOME has to end once it is asked to, before it is killed. */
 const STOP_WAIT_MS = 5000;
+/* How many times stopDemo() looks again for the demo's processes, for one started as another ended; and how long after
+   none runs it looks once more before it is done. */
+const STOP_ROUNDS = 3;
+const STOP_SETTLE_MS = 1500;
+/* The variable the demo window's environment names ROOT in, which every process the run starts, and every process
+   those start, inherits whatever HOME it is given (demoProcess()). */
+const RUN_MARK = 'README_SHOTS_ROOT';
+/* The lock a run holds on ROOT, beside it (takeLock()): the pid of the run's process and when that began. */
+const LOCK = `${ROOT}.lock`;
 /* How long before the run each kind's conversations last spoke. */
 const AGO = { claude: 20 * 60e3, opencode: 50 * 60e3, codex: 2 * 3600e3 };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -127,7 +168,7 @@ function options(argv) {
   const flag = (name, dflt = '') => { const i = args.indexOf(name); if (i < 0) return dflt; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
   const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
   const o = { pack: flag('--pack'), vsix: flag('--vsix'), out: flag('--out', path.join(REPO, 'images', 'shots')),
-    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), list: has('--list'),
+    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), locale: flag('--locale', ''), list: has('--list'),
     debug: has('--debug'), fonts: flag('--fonts'), outGiven: argv.includes('--out') };
   for (const k of ['pack', 'vsix', 'out', 'cache', 'fonts']) if (o[k]) o[k] = path.resolve(o[k]);
   return { ...o, only: args };
@@ -147,6 +188,28 @@ function loadShots() {
   return { modules, shots };
 }
 const wanted = (only, name) => !only.length || only.some((w) => (w.endsWith('*') ? name.startsWith(w.slice(0, -1)) : w === name));
+/*
+ * What a run given the names `only` does, from loadShots()'s `modules` and `shots`: `todo`, the shots it takes;
+ * `prepared`, the modules whose prepare() it calls: every one but an `alone` module none of whose shots it takes, since
+ * an alone module's pictures use what the others prepare; `left`, the shots of `alone` modules a run without names
+ * leaves out; and `refused`, '' or why it does not start: names that take an `alone` module's shots with another
+ * module's.
+ */
+function runPlan(modules, shots, only) {
+  const alone = new Set(modules.filter(({ mod }) => mod && mod.alone === true).map(({ name }) => name));
+  let todo = shots.filter((s) => wanted(only, s.name));
+  let left = [];
+  if (!only.length && todo.some((s) => !alone.has(s.module))) {
+    left = todo.filter((s) => alone.has(s.module));
+    todo = todo.filter((s) => !alone.has(s.module));
+  }
+  const kinds = [...new Set(todo.map((s) => s.module))];
+  const lone = kinds.filter((k) => alone.has(k));
+  const refused = lone.length && kinds.length > 1
+    ? `the shots of ${lone.map((k) => `shots/${k}.js`).join(', ')} are taken in a run of their own, as what its prepare() writes would show in the others' pictures: ${todo.filter((s) => alone.has(s.module)).map((s) => s.name).join(' ')}`
+    : '';
+  return { todo, left, refused, prepared: modules.filter(({ name }) => !alone.has(name) || kinds.includes(name)) };
+}
 
 /* How far past its end t.unpin may scroll a chat page's log: little enough that the room it leaves under the last
    row is not seen as room. */
@@ -192,6 +255,35 @@ function pinCut() {
   for (let i = 0, c = cut; c.length && i < 20; i++, c = cutAt(-up)) up += Math.ceil(Math.max(...c.map((r) => r.bottom - up - under)));
   const near = rows.filter((r) => r.bottom > under - 24 && r.top < clear + 40).map((r) => `${r.what} ${Math.round(r.top - under)}..${Math.round(r.bottom - under)}`);
   return { cut: cut.map((r) => r.what), down, up, room, near };
+}
+
+/* The script of the chat page every agent's conversation shows, whose atBottom says how far from the end of its log the
+   log may be and still be at its end: chat.js and the files cut from it, in the order the page loads them
+   (chat/src/ui/page-files.js chatParts). */
+const pageScript = () => require(path.join(REPO, 'chat', 'src', 'ui', 'page-files.js')).chatParts('script')
+  .map((e) => fs.readFileSync(path.join(REPO, 'chat', 'media', e[1]), 'utf8')).join('');
+const AT_BOTTOM = /const atBottom = \(\) => log\.scrollHeight - log\.scrollTop - log\.clientHeight < (\d+);/;
+/* The page's end line, read from its script `source`: a log scrolled back from its end by that many px or more is one
+   the user left, which the page marks with its Jump to bottom button and stops following the end of. */
+function endLine(source) {
+  const m = AT_BOTTOM.exec(String(source));
+  if (!m) throw new Error(`chat/media/chat.js has no atBottom of the form ${AT_BOTTOM.source}: t.unpin cannot tell how far back the log may go`);
+  return Number(m[1]);
+}
+
+/*
+ * How t.unpin moves a chat page's log for pinCut()'s answer `c`: { how, by }, with `how` 'back' to scroll the log `by` px
+ * back from its end, 'past' to end it `by` px further down than the page has it, or '' when no move will do. It moves
+ * back by at most the room under the last row, or by as much as `into` px more when ending it `past` px further down
+ * will not do either, and always by less than `line`, the page's end line (endLine()), so that the page still has the
+ * log at its end and shows no Jump to bottom button.
+ */
+function unpinMove(c, { past, into, line }) {
+  const back = c.down < line;
+  if (back && c.down <= c.room) return { how: 'back', by: c.down };
+  if (c.up <= past) return { how: 'past', by: c.up };
+  if (back && c.down <= c.room + into) return { how: 'back', by: c.down };
+  return { how: '', by: 0 };
 }
 
 /*
@@ -245,7 +337,8 @@ function demoPath(bin, home, from = process.env.PATH || process.env.Path || '') 
  * The fonts of the account running the script, linked into `home` where fontconfig looks for a user's fonts:
  * ~/.fonts and ~/.local/share/fonts. Claude Code's and OpenCode's pages ask for PAGE_FONT before sans-serif, which a
  * machine often has only there; without it they fall back to a wider sans-serif and their lines break elsewhere.
- * Says so when the demo window's fontconfig (with `env`, which --fonts may give a file of its own) finds no PAGE_FONT.
+ * Says so when the demo window's fontconfig (with `env`, which --fonts may give a file of its own) finds no PAGE_FONT,
+ * or finds it without its regular or its bold face (PAGE_FACES, fontWarning()).
  */
 function bringFonts(home, env) {
   if (process.platform === 'win32' || process.platform === 'darwin') return;
@@ -256,34 +349,221 @@ function bringFonts(home, env) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.symlinkSync(from, to);
   }
-  const r = cp.spawnSync('fc-match', ['-f', '%{family}', PAGE_FONT], { env, encoding: 'utf8' });
+  const match = (pattern, format) => cp.spawnSync('fc-match', ['-f', format, pattern], { env, encoding: 'utf8' });
+  const r = match(PAGE_FONT, '%{family}');
   if (r.error) { log(`no fc-match to ask whether the demo window has ${PAGE_FONT}`); return; }
-  const got = String(r.stdout || '').trim();
-  if (!got.split(',').some((f) => f.trim() === PAGE_FONT)) {
-    log(`the demo window has no ${PAGE_FONT} font: Claude Code's and OpenCode's pages, which ask for it, are drawn in ${got || 'another font'}, so their lines break elsewhere than with it`);
+  const faces = PAGE_FACES.map((f) => String(match(`${PAGE_FONT}:weight=${f.weight}`, '%{family}\t%{style}\t%{weight}').stdout || ''));
+  const said = fontWarning(PAGE_FONT, String(r.stdout || ''), faces);
+  if (said) log(said);
+}
+
+/* The faces of PAGE_FONT the pages draw their text in, each with the weight fontconfig gives it: regular and bold, which
+   text of CSS weight 400 and 700 asks for (FC_WEIGHT_REGULAR and FC_WEIGHT_BOLD). fc-match is asked for each by that
+   number, which every fontconfig reads, where a name (weight=regular, :bold) is not read by each. */
+const PAGE_FACES = Object.freeze([{ face: 'Regular', weight: 80 }, { face: 'Bold', weight: 200 }]);
+
+/*
+ * What the demo window's fontconfig says of `font`, as a line for the output, or '' when the pages have what they ask
+ * for: `family` is what fc-match printed as the family it matches for `font`, and `faces` holds, for each of PAGE_FACES,
+ * what it printed for `font` at that face's weight as "family<TAB>style<TAB>weight" (family and style lists, weight a
+ * number or a variable font's range "[from to]"). A face is there when its family is `font` and its weight the face's.
+ * A machine may have the family without them: a Roboto-Regular.ttf that is a broken link leaves Roboto Light to stand
+ * for it, and then the pages' text is thin and their bold no bolder.
+ */
+function fontWarning(font, family, faces) {
+  const got = String(family || '').trim();
+  if (!got.split(',').some((f) => f.trim() === font)) {
+    return `the demo window has no ${font} font: Claude Code's and OpenCode's pages, which ask for it, are drawn in ${got || 'another font'}, so their lines break elsewhere than with it`;
+  }
+  const lacking = [];
+  PAGE_FACES.forEach((want, i) => {
+    const [fam = '', style = '', weight = ''] = String(faces[i] || '').trim().split('\t');
+    const families = fam.split(',').map((s) => s.trim()).filter(Boolean);
+    const w = /^\[?\s*([\d.]+)(?:\s+([\d.]+))?\s*\]?$/.exec(weight.trim());
+    const lo = w ? Number(w[1]) : NaN, hi = w ? Number(w[2] || w[1]) : NaN;
+    if (families.includes(font) && lo <= want.weight && want.weight <= hi) return;
+    const name = families[families.length - 1] || 'no font', first = style.split(',')[0].trim();
+    lacking.push({ ...want, got: `${name}${first && !name.endsWith(first) ? ` ${first}` : ''}${weight.trim() ? ` (weight ${weight.trim()})` : ''}`, lighter: hi < want.weight });
+  });
+  if (!lacking.length) return '';
+  const says = lacking.map((f) => (f.face === 'Regular' ? `their text in ${f.got}${f.lighter ? ', thin' : ''}` : `their bold in ${f.got}${f.lighter ? ', so bold text does not come out bold' : ''}`));
+  return `the demo window has no ${lacking.map((f) => `${font} ${f.face}`).join(' and no ')}: Claude Code's and OpenCode's pages are drawn with ${says.join(', and ')}; give --fonts a fontconfig file whose fonts hold the whole ${font} family`;
+}
+
+/*
+ * Whether the process whose environment is `environ`, as /proc/<pid>/environ holds it (NAME=value, each ended by a NUL),
+ * is one of the demo's: its HOME is `home`, or it carries RUN_MARK naming `root`. The demo window has both, and so has
+ * what it starts: Agent Tower's background process, which it starts in a session of its own with its own environment
+ * and whose parent is process 1 once the window is gone, that process's runners and their programs. The mark keeps one
+ * started with another HOME; no other HOME counts, whatever else in the environment names the demo folder, so that the
+ * user's own Agent Tower and editor, which may run beside a run, are never taken for the demo's. The first HOME is the
+ * one, as getenv() reads it. A process gone, or a zombie, has nothing to read and is not one.
+ */
+function demoProcess(environ, { home, root }) {
+  const vars = String(environ || '').split('\0');
+  const value = (name) => { const v = vars.find((e) => e.startsWith(`${name}=`)); return v === undefined ? '' : v.slice(name.length + 1); };
+  const h = value('HOME'), m = value(RUN_MARK);
+  return (!!h && path.resolve(h) === path.resolve(home)) || (!!m && path.resolve(m) === path.resolve(root));
+}
+
+/* The demo's processes (demoProcess()) running now, from /proc (Linux; none elsewhere), this one left out:
+   [{ pid, command }], `command` its command line. */
+function demoProcesses(who) {
+  let names = [];
+  try { names = fs.readdirSync('/proc'); } catch (_) { return []; }
+  const out = [];
+  for (const n of names) {
+    if (!/^\d+$/.test(n) || Number(n) === process.pid) continue;
+    let environ = '';
+    try { environ = fs.readFileSync(`/proc/${n}/environ`, 'latin1'); } catch (_) { continue; }
+    if (!demoProcess(environ, who)) continue;
+    let command = '';
+    try { command = fs.readFileSync(`/proc/${n}/cmdline`, 'latin1').split('\0').filter(Boolean).join(' '); } catch (_) { /* gone */ }
+    out.push({ pid: Number(n), command });
+  }
+  return out;
+}
+
+/*
+ * Stops the demo's processes: in each round, those running are asked to end (SIGTERM), and those of them still there
+ * after `wait` ms are killed. One that turns up meanwhile, as a process another started while it ended, under a pid of
+ * its own, is asked in the next round, up to STOP_ROUNDS rounds; once none runs, the rounds end when none has turned up
+ * either `settle` ms later. Only pids that `list` names are sent a signal. Resolves with { stopped, killed, left }: how
+ * many were asked to end, how many of them had to be killed, and those still running ({ pid, command }). `list`, `kill`
+ * and the times are test seams.
+ */
+async function stopDemo(who, { list = () => demoProcesses(who), kill = (pid, sig) => process.kill(pid, sig), wait = STOP_WAIT_MS, settle = STOP_SETTLE_MS, every = 200 } = {}) {
+  const asked = new Set(), killed = new Set();
+  const send = (pid, sig) => { try { kill(pid, sig); } catch (_) { /* gone */ } };
+  for (let round = 0; round < STOP_ROUNDS; round++) {
+    const now = list();
+    if (!now.length) {
+      await sleep(settle);
+      if (!list().length) break;
+      continue;
+    }
+    const pids = new Set(now.map((p) => p.pid));
+    const there = () => list().filter((p) => pids.has(p.pid));
+    for (const pid of pids) { asked.add(pid); send(pid, 'SIGTERM'); }
+    await until(async () => !there().length, wait, every);
+    for (const p of there()) { killed.add(p.pid); send(p.pid, 'SIGKILL'); }
+    await until(async () => !there().length, wait, every);
+  }
+  return { stopped: asked.size, killed: killed.size, left: list() };
+}
+
+/* `what`, then a line for each process of `left` ([{ pid, command }]) with its pid and command line. */
+function leftReport(what, left) {
+  return [what, ...left.map((p) => `  pid ${p.pid}: ${p.command || '(its command line cannot be read)'}`)].join('\n');
+}
+
+/* The start of the process whose /proc/<pid>/stat is `text`, in clock ticks since the machine started (field 22), or
+   '': the fields are counted from the end of the program's name, which may hold brackets and spaces of its own. */
+function statStart(text) {
+  const t = String(text || '');
+  const i = t.lastIndexOf(')');
+  return i < 0 ? '' : (t.slice(i + 2).split(' ')[19] || '');
+}
+const startOf = (pid) => { try { return statStart(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch (_) { return ''; } };
+/* Whether process `pid` runs and, where /proc gives it (Linux), began at `start`: a pid given again later is another. */
+function liveProcess(pid, start) {
+  try { process.kill(pid, 0); } catch (e) { if (!e || e.code !== 'EPERM') return false; }
+  const now = startOf(pid);
+  return !start || !now || now === start;
+}
+
+/* The run that holds the lock whose text is `text` ({ pid, start }, as takeLock() writes it), while `alive(pid, start)`
+   says it runs; else null, as for a lock half written or left by a run that ended. */
+function lockHolder(text, alive = liveProcess) {
+  let h = null;
+  try { h = JSON.parse(String(text || '')); } catch (_) { return null; }
+  if (!h || !Number.isInteger(h.pid) || h.pid <= 0) return null;
+  const start = typeof h.start === 'string' ? h.start : '';
+  return alive(h.pid, start) ? { pid: h.pid, start } : null;
+}
+
+/* Takes LOCK for this run, in place of one a run that ended left. Throws, naming the run that holds it, while another
+   run takes pictures in ROOT: each would remove the other's folders and stop the other's processes. */
+function takeLock() {
+  const me = { pid: process.pid, start: startOf(process.pid) };
+  for (let i = 0; i < 3; i++) {
+    try { fs.writeFileSync(LOCK, JSON.stringify(me), { flag: 'wx' }); return me; } catch (e) { if (!e || e.code !== 'EEXIST') throw e; }
+    let text = '';
+    try { text = fs.readFileSync(LOCK, 'utf8'); } catch (_) { /* gone meanwhile */ }
+    const h = lockHolder(text);
+    if (h) {
+      let command = '';
+      try { command = fs.readFileSync(`/proc/${h.pid}/cmdline`, 'latin1').split('\0').filter(Boolean).join(' '); } catch (_) { /* not on Linux */ }
+      throw new Error(`another run takes pictures in ${ROOT}: process ${h.pid}${command ? ` (${command})` : ''}, which holds ${LOCK}. Wait for it to end, or give this run a folder of its own with another TMPDIR`);
+    }
+    try { fs.unlinkSync(LOCK); } catch (_) { /* gone meanwhile */ }
+  }
+  throw new Error(`${LOCK} could not be taken`);
+}
+/* Removes LOCK while it is still this run's (`me`, takeLock()). */
+function dropLock(me) {
+  try { const h = JSON.parse(fs.readFileSync(LOCK, 'utf8')); if (h.pid === me.pid && h.start === me.start) fs.unlinkSync(LOCK); } catch (_) { /* gone */ }
+}
+
+const demoOf = () => ({ home: path.join(ROOT, 'home'), root: ROOT });
+
+/* Before a run: what an earlier run left running with the demo HOME, as a run ended by a signal it could not catch
+   (SIGKILL) leaves Agent Tower's background process, is stopped as at the end of a run, and ROOT is removed. Throws,
+   naming each process by pid and command line, when one will not stop or ROOT cannot be removed. */
+async function clearRoot() {
+  const found = demoProcesses(demoOf());
+  if (found.length) {
+    const s = await stopDemo(demoOf());
+    if (s.left.length) throw new Error(leftReport(`${s.left.length} processes an earlier run left running with the demo HOME will not stop, so ${ROOT} cannot be removed:`, s.left));
+    log(`stopped ${s.stopped} processes an earlier run left running with the demo HOME (${found.map((p) => p.pid).join(', ')})${s.killed ? `, ${s.killed} of them killed` : ''}`);
+  }
+  try { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch (e) {
+    const left = demoProcesses(demoOf());
+    throw new Error(left.length ? leftReport(`${ROOT} cannot be removed (${e.message}) while these run with the demo HOME:`, left) : `${ROOT} cannot be removed: ${e.message}`);
   }
 }
 
-/* The processes of this account whose HOME is `home`, by pid, from /proc (Linux), leaving this one out. */
-function processesOf(home) {
-  let names = [];
-  try { names = fs.readdirSync('/proc'); } catch (_) { return []; }
-  const want = `HOME=${home}`;
-  return names.filter((n) => /^\d+$/.test(n) && Number(n) !== process.pid).filter((n) => {
-    try { return fs.readFileSync(`/proc/${n}/environ`, 'latin1').split('\0').includes(want); } catch (_) { return false; }
-  }).map(Number);
+/* At the end of a run, once the window is closed: stops each of the demo's processes still running, such as Agent
+   Tower's background process and the stand-in app-server it started, then removes ROOT, unless `keep`. Returns false,
+   having said in the output what is left, each process by pid and command line, when one will not stop or ROOT cannot
+   be removed. */
+async function leave({ keep = false } = {}) {
+  const s = await stopDemo(demoOf());
+  log(`stopped ${s.stopped} processes left running with the demo HOME${s.killed ? `, ${s.killed} of them killed` : ''}`);
+  if (s.left.length) {
+    log(leftReport(`${s.left.length} processes still run with the demo HOME after ${STOP_ROUNDS} rounds of SIGTERM and SIGKILL; ${ROOT} is left as it is:`, s.left));
+    return false;
+  }
+  if (keep) { log(`${ROOT} is kept for --debug; the next run removes it`); return true; }
+  try { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch (e) {
+    const left = demoProcesses(demoOf());
+    log(left.length ? leftReport(`${ROOT} cannot be removed (${e.message}) while these run with the demo HOME:`, left) : `${ROOT} cannot be removed: ${e.message}`);
+    return false;
+  }
+  return true;
 }
 
-/* Stops what the window left running with the demo HOME once it is closed: Agent Tower's background process, whose
-   parent is then init, the programs it started, and anything else. Each is asked to end, then killed after STOP_WAIT_MS. */
-async function stopLeftovers(home) {
-  const pids = processesOf(home);
-  if (!pids.length) return;
-  for (const pid of pids) { try { process.kill(pid, 'SIGTERM'); } catch (_) { /* gone */ } }
-  await until(async () => !processesOf(home).length, STOP_WAIT_MS, 200).catch(() => null);
-  const still = processesOf(home);
-  for (const pid of still) { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
-  log(`stopped ${pids.length} processes left running with the demo HOME${still.length ? `, ${still.length} of them killed` : ''}`);
+/* The signals that end a run from outside, as a terminal's Ctrl-C (SIGINT), a closed terminal (SIGHUP) or a supervisor
+   stopping it (SIGTERM) send them, with their numbers. */
+const SIGNALS = Object.freeze({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 });
+
+/* Has each of SIGNALS close the window and stop what the run started (`finish`) before the run exits, with 128 and the
+   signal's number as its exit code, as a process the signal ended has: Node would end at once, leaving Agent Tower's
+   background process, which runs in a session of its own, with the demo HOME. A second signal ends the run at once.
+   Returns the function that takes the handlers off. */
+function trapSignals(finish) {
+  let caught = '';
+  const handlers = Object.entries(SIGNALS).map(([sig, n]) => {
+    const on = () => {
+      if (caught) { log(`${sig} again: the run ends now, and the next run stops what it left running`); process.exit(128 + n); }
+      caught = sig;
+      log(`${sig}: closing the demo window and stopping what the run started`);
+      finish().then(() => process.exit(128 + n), () => process.exit(128 + n));
+    };
+    process.on(sig, on);
+    return [sig, on];
+  });
+  return () => { for (const [sig, on] of handlers) process.off(sig, on); };
 }
 
 /* The time zone of the demo window: a whole-hour zone in which the run starts between noon and one, so that the demo
@@ -322,10 +602,10 @@ const newest = (text) => Math.max(0, ...[...text.matchAll(ISO)].map((m) => Date.
 const LS_LINE = /^([-dlcbps][-rwxsStT]{9}[.+@]?\s+\d+\s+)\S+(\s+)\S+(?=\s+\d)/gm;
 
 /* The folder of Claude Code's work plans in `home`: the work plan plugin's data folder, named NAME in
-   shared/plugin/hooks/claude_data.py. */
+   shared/plugin/hooks/claude_data.js. */
 function claudePlans(home) {
-  const rule = fs.readFileSync(path.join(REPO, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
-  return path.join(home, '.claude', 'plugins', 'data', rule.match(/^NAME = "([^"]+)"$/m)[1]);
+  const rule = fs.readFileSync(path.join(REPO, 'shared', 'plugin', 'hooks', 'claude_data.js'), 'utf8');
+  return path.join(home, '.claude', 'plugins', 'data', rule.match(/^const NAME = '([^']+)';$/m)[1]);
 }
 
 /*
@@ -358,7 +638,7 @@ function seed(pack, manifest, home, folder) {
     customApiKeyResponses: { approved: [KEY.slice(-20)], rejected: [] }, projects: { [folder]: { hasTrustDialogAccepted: true } } }, null, 2));
   for (const [id, as] of ids.claude) {
     const src = path.join(pack, 'claude', id);
-    const text = fix(fs.readFileSync(path.join(src, 'transcript.jsonl'), 'utf8'));
+    const text = standInModels(fix(fs.readFileSync(path.join(src, 'transcript.jsonl'), 'utf8')), STAND_IN_MODEL);
     const delta = now - AGO.claude - newest(text);
     write(path.join(home, '.claude', 'projects', folderName(folder), `${as}.jsonl`), shiftTimes(text, delta), now - AGO.claude);
     if (fs.existsSync(path.join(src, 'plan.json'))) write(path.join(claudePlans(home), `${as}.json`), shiftTimes(fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')), delta));
@@ -390,12 +670,16 @@ function seed(pack, manifest, home, folder) {
     const last = Number(cp.spawnSync('python3', ['-I', '-c', 'import sqlite3,sys; d=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro&immutable=1", uri=True); print(d.execute("select max(time_updated) from session_v2").fetchone()[0])', db],
       { encoding: 'utf8' }).stdout.trim()) || now;
     const delta = now - AGO.opencode - last;
-    require(path.join(SHOTS_DIR, 'demo-opencode.js')).seed({ db, chatHome, folder, fix, shift: (t) => (Number(t) ? Number(t) + delta : 0),
-      models: fs.existsSync(modelsFile) ? JSON.parse(fs.readFileSync(modelsFile, 'utf8')) : null, version: oc.opencodeVersion || '', program: path.join(home, '.opencode', 'bin', 'opencode') });
-    opencode = { model: oc.model || '', delta, kept };
+    /* The pack's models and the conversations' model, as the stand-ins the pictures name in their place. */
+    const OC = require(path.join(SHOTS_DIR, 'demo-opencode.js'));
+    const stand = OC.standIns(fs.existsSync(modelsFile) ? JSON.parse(fs.readFileSync(modelsFile, 'utf8')) : null, oc.model || '');
+    OC.seed({ db, chatHome, folder, fix, shift: (t) => (Number(t) ? Number(t) + delta : 0), models: stand.models, rewrite: stand.rewrite,
+      version: oc.opencodeVersion || '', program: path.join(home, '.opencode', 'bin', 'opencode') });
+    opencode = { model: stand.model, delta, kept, rewrite: stand.rewrite };
   }
   const demo = { claude: ids.claude.map((x) => x[1]), codex: ids.codex.map((x) => x[1]), opencode: ids.opencode.map((x) => x[1]), fix,
-    opencodeShift: opencode ? (text) => shiftTimes(text, opencode.delta) : (text) => text };
+    opencodeShift: opencode ? (text) => shiftTimes(text, opencode.delta) : (text) => text,
+    opencodeModels: opencode ? opencode.rewrite : (text) => text };
   return { demo, opencode, question: newestQuestion(path.join(pack, 'claude', (manifest.claude || [])[0] || '', 'plan.json')) };
 }
 
@@ -464,59 +748,80 @@ async function main() {
   }
   const unknown = opt.only.filter((w) => !shots.some((s) => wanted([w], s.name)));
   if (unknown.length) throw new Error(`no such shot: ${unknown.join(', ')} (--list names them)`);
-  const todo = shots.filter((s) => wanted(opt.only, s.name));
+  const { todo, left, refused, prepared } = runPlan(modules, shots, opt.only);
+  if (refused) throw new Error(refused);
+  if (left.length) log(`left out, to be taken in a run of their own: ${left.map((s) => s.name).join(' ')}`);
+  const endAt = endLine(pageScript());
   const manifest = JSON.parse(fs.readFileSync(path.join(opt.pack, 'pack.json'), 'utf8'));
   const te = require('@vscode/test-electron');
   const playwright = require('playwright-core');
-  fs.rmSync(ROOT, { recursive: true, force: true });
-  const p = { exts: path.join(ROOT, 'exts'), user: path.join(ROOT, 'user'), folder: path.join(ROOT, 'ws', manifest.project),
-    control: path.join(ROOT, 'ctl'), home: path.join(ROOT, 'home') };
-  for (const d of [p.exts, p.user, p.folder, p.control, p.home, path.join(ROOT, 'run'), opt.out]) fs.mkdirSync(d, { recursive: true });
-  const chatHome = path.join(p.home, '.agent-tower-chat');
-  const found = demoPath(path.join(ROOT, 'bin'), p.home);
-  if (found.left.length) log(`the demo window's PATH leaves out ${found.left.join(', ')}, which hold ${AGENT_PROGRAMS.join(', ')} or some of them`);
-  const env = cleanEnv(ROOT, { PATH: found.path, AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1',
-    TZ: noonZone(), ...(opt.fonts ? { FONTCONFIG_FILE: opt.fonts } : {}) });
-  /* On Windows the environment names it Path, which the PATH given replaces. */
-  for (const k of Object.keys(env)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete env[k];
-  log(`the demo window's time zone: ${env.TZ}`);
-  for (const k of ['XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME']) if (env[k]) fs.mkdirSync(env[k], { recursive: true });
-  bringFonts(p.home, env);
-
-  const exe = await te.downloadAndUnzipVSCode({ version: opt.version, cachePath: path.join(opt.cache, 'vscode') });
-  const tool = te.resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true })[0];
-  const profile = [`--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`];
-  const code = (argv) => {
-    const r = cp.spawnSync(tool, [...argv, ...profile], { env, encoding: 'utf8', maxBuffer: 64 << 20 });
-    return { status: r.status, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
-  };
-  const r = code(['--install-extension', opt.vsix, '--force']);
-  if (r.status !== 0) throw new Error(`installing ${opt.vsix}: ${r.out}`);
-  log('installed', code(['--list-extensions', '--show-versions']).out.replace(/\n/g, ', '));
-
-  const seeded = seed(opt.pack, manifest, p.home, p.folder);
-  const demo = { root: ROOT, home: p.home, folder: p.folder, pack: opt.pack, opencodeKept: seeded.opencode ? seeded.opencode.kept : '', ...seeded.demo };
-  const model = await deadModel();
-  let extra = {};
-  const dev = [];
-  for (const { mod } of modules) {
-    const got = typeof mod.prepare === 'function' ? await mod.prepare(demo) : null;
-    if (got && got.settings) extra = { ...extra, ...got.settings };
-    if (got && Array.isArray(got.dev)) dev.push(...got.dev);
-  }
-  writeSettings(p.user, {
-    'agentTower.chat.claude.channels': [{ name: 'Claude Code', program: process.execPath, args: [STAND_IN],
-      env: { ANTHROPIC_BASE_URL: model.url, ANTHROPIC_API_KEY: KEY, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', CLAUDE_STAND_IN_PROFILE: STAND_IN_PROFILE } }],
-    'agentTower.chat.codex.channels': [{ name: 'Codex', program: process.execPath, args: [FAKE_CODEX],
-      env: { CODEX_HOME: path.join(p.home, '.codex'), FAKE_CODEX_EXTRA: CODEX_EXTRA.join(path.delimiter) } }],
-    ...(seeded.opencode && seeded.opencode.model ? { 'agentTower.chat.model': seeded.opencode.model } : {}),
-    ...extra,
-  });
-  const ask = { sourceId: 'claude-code', sessionId: demo.claude[0], ...(seeded.question ? { row: seeded.question } : {}) };
+  const lock = takeLock();
+  try { await clearRoot(); } catch (e) { dropLock(lock); throw e; }
   let w = null;
+  let model = null;
   let failed = 0;
+  /* Closes the window and the model endpoint, then stops what the run started and removes ROOT (leave()) and the lock:
+     once, whether the run ends, fails or is stopped by a signal. Resolves with whether all of it was done. */
+  let finishing = null;
+  const finish = () => finishing || (finishing = (async () => {
+    if (w) {
+      /* A window that went with the run, as a terminal's Ctrl-C ends both, cannot be asked to quit. */
+      const gone = !w.proc || w.proc.exitCode !== null || w.proc.signalCode !== null;
+      try { if (gone) await w.browser.close(); else await w.close(); } catch (e) { log(`closing the demo window: ${e.message}`); }
+    }
+    if (model) await model.close().catch(() => {});
+    let ok = false;
+    try { ok = await leave({ keep: opt.debug }); } catch (e) { log(`stopping what the run started: ${(e && e.stack) || e}`); }
+    dropLock(lock);
+    return ok;
+  })());
+  const untrap = trapSignals(finish);
   try {
-    w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), dev, args: [`--force-device-scale-factor=${SCALE}`] });
+    const p = { exts: path.join(ROOT, 'exts'), user: path.join(ROOT, 'user'), folder: path.join(ROOT, 'ws', manifest.project),
+      control: path.join(ROOT, 'ctl'), home: path.join(ROOT, 'home') };
+    for (const d of [p.exts, p.user, p.folder, p.control, p.home, path.join(ROOT, 'run'), opt.out]) fs.mkdirSync(d, { recursive: true });
+    const chatHome = path.join(p.home, '.agent-tower-chat');
+    const found = demoPath(path.join(ROOT, 'bin'), p.home);
+    if (found.left.length) log(`the demo window's PATH leaves out ${found.left.join(', ')}, which hold ${AGENT_PROGRAMS.join(', ')} or some of them`);
+    const env = cleanEnv(ROOT, { PATH: found.path, [RUN_MARK]: ROOT, AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1',
+      TZ: noonZone(), ...(opt.fonts ? { FONTCONFIG_FILE: opt.fonts } : {}) });
+    /* On Windows the environment names it Path, which the PATH given replaces. */
+    for (const k of Object.keys(env)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete env[k];
+    log(`the demo window's time zone: ${env.TZ}`);
+    for (const k of ['XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME']) if (env[k]) fs.mkdirSync(env[k], { recursive: true });
+    bringFonts(p.home, env);
+
+    const exe = await te.downloadAndUnzipVSCode({ version: opt.version, cachePath: path.join(opt.cache, 'vscode') });
+    const tool = te.resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true })[0];
+    const profile = [`--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`];
+    const code = (argv) => {
+      const r = cp.spawnSync(tool, [...argv, ...profile], { env, encoding: 'utf8', maxBuffer: 64 << 20 });
+      return { status: r.status, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+    };
+    const r = code(['--install-extension', opt.vsix, '--force']);
+    if (r.status !== 0) throw new Error(`installing ${opt.vsix}: ${r.out}`);
+    log('installed', code(['--list-extensions', '--show-versions']).out.replace(/\n/g, ', '));
+
+    const seeded = seed(opt.pack, manifest, p.home, p.folder);
+    const demo = { root: ROOT, home: p.home, folder: p.folder, pack: opt.pack, opencodeKept: seeded.opencode ? seeded.opencode.kept : '', ...seeded.demo };
+    model = await deadModel();
+    let extra = {};
+    const dev = [];
+    for (const { mod } of prepared) {
+      const got = typeof mod.prepare === 'function' ? await mod.prepare(demo) : null;
+      if (got && got.settings) extra = { ...extra, ...got.settings };
+      if (got && Array.isArray(got.dev)) dev.push(...got.dev);
+    }
+    writeSettings(p.user, {
+      'agentTower.chat.claude.channels': [{ name: 'Claude Code', program: process.execPath, args: [STAND_IN],
+        env: { ANTHROPIC_BASE_URL: model.url, ANTHROPIC_API_KEY: KEY, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', CLAUDE_STAND_IN_PROFILE: STAND_IN_PROFILE } }],
+      'agentTower.chat.codex.channels': [{ name: 'Codex', program: process.execPath, args: [FAKE_CODEX],
+        env: { CODEX_HOME: path.join(p.home, '.codex'), FAKE_CODEX_EXTRA: CODEX_EXTRA.join(path.delimiter) } }],
+      ...(seeded.opencode && seeded.opencode.model ? { 'agentTower.chat.model': seeded.opencode.model } : {}),
+      ...extra,
+    });
+    const ask = { sourceId: 'claude-code', sessionId: demo.claude[0], ...(seeded.question ? { row: seeded.question } : {}) };
+    w = await win.open({ exe, profile: p, env, playwright, log: path.join(ROOT, 'vscode-window.log'), dev, args: [`--force-device-scale-factor=${SCALE}`, ...(opt.locale ? [`--locale=${opt.locale}`] : [])] });
     const { page, call } = w;
     await w.hostUp();
     await sleep(5000);
@@ -565,6 +870,10 @@ async function main() {
       await call('await vscode.workspace.getConfiguration().update("workbench.statusBar.visible", arg ? undefined : false, vscode.ConfigurationTarget.Global); return true;', shown);
       await sleep(1000);
     };
+    t.tabBar = async (shown) => {
+      await call('await vscode.workspace.getConfiguration().update("workbench.editor.showTabs", arg ? undefined : "none", vscode.ConfigurationTarget.Global); return true;', shown);
+      await sleep(1000);
+    };
     t.unpin = async (f, on = true, { past = PAST_END, into = 0 } = {}) => {
       if (!f) return 0;
       /* The log at its end, `more` px further down than the page has it: as much room under its last row that shows.
@@ -583,23 +892,35 @@ async function main() {
       const c = await f.evaluate(pinCut);
       if (c.why) { log(`unpin: ${c.why}`); return 0; }
       if (!c.cut.length) return 0;
+      const m = unpinMove(c, { past, into, line: endAt });
       let moved = 0;
-      if (c.down <= c.room) {
-        await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
-        moved = c.down;
-      } else if (c.up <= past) {
-        await toEnd(c.up);
-        moved = -c.up;
-      } else if (c.down <= c.room + into) {
-        await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
-        moved = c.down;
+      if (m.how === 'back') {
+        /* Less than the end line back, the page still has the log at its end and takes it back there as its rows or
+           its size change, as a page just opened still does for a while: the log is put back where it is to be until
+           it stays. */
+        const back = (px) => f.evaluate((px) => {
+          const l = document.getElementById('log');
+          l.scrollTop = l.scrollHeight - l.clientHeight - px;
+        }, px);
+        const atEnd = () => f.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 1; });
+        for (let i = 0; i < 5; i++) {
+          await back(m.by);
+          await sleep(700);
+          if (!(await atEnd())) break;
+          if (i === 4) log(`unpin: the page took the log back to its end each time it was moved ${m.by} px back`);
+        }
+        moved = m.by;
+      } else if (m.how === 'past') {
+        await toEnd(m.by);
+        moved = -m.by;
       } else {
-        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room and ${into} more into the fade, or ${c.up} px past its end, at most ${past}; by the band: ${JSON.stringify(c.near)}`);
+        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room and ${into} more into the fade and less than the page's end line of ${endAt}, or ${c.up} px past its end, at most ${past}; by the band: ${JSON.stringify(c.near)}`);
         return 0;
       }
-      await sleep(700);
+      if (m.how !== 'back') await sleep(700);
       const after = await f.evaluate(pinCut);
-      log(`unpin: moved the log ${moved > 0 ? `${moved} px down` : `${-moved} px past its end`} for ${JSON.stringify(c.cut)}${after.cut && after.cut.length ? `; still cut: ${JSON.stringify(after.cut)}` : ''}`);
+      const jump = await f.evaluate(() => { const b = document.getElementById('toBottom'); return !!b && !b.hidden; }).catch(() => false);
+      log(`unpin: moved the log ${moved > 0 ? `${moved} px down` : `${-moved} px past its end`} for ${JSON.stringify(c.cut)}${after.cut && after.cut.length ? `; still cut: ${JSON.stringify(after.cut)}` : ''}${jump ? '; the page shows its Jump to bottom button' : ''}`);
       return moved;
     };
     t.panelTo = async (to) => {
@@ -714,11 +1035,14 @@ async function main() {
       }
     }
   } finally {
-    if (w) await w.close();
-    await model.close();
-    await stopLeftovers(p.home);
+    if (!(await finish())) process.exitCode = 1;
+    untrap();
   }
   if (failed) { log(`${failed} of ${todo.length} pictures not taken`); process.exitCode = 1; }
 }
 
-main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+
+/* For the unit checks (test/parts/46r-readme-shots.js). */
+module.exports = { endLine, unpinMove, fontWarning, PAGE_FONT, PAGE_FACES, demoProcess, stopDemo, leftReport, statStart, lockHolder, RUN_MARK, runPlan, loadShots,
+  standInModels, STAND_IN_MODEL };

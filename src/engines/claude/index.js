@@ -155,7 +155,7 @@ const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT, LIVE_RUNNING } = require('./conversation');
 const { modelRowOf, runsAuto } = require('./program-dialogs');
-const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND,
+const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, notInstalledError,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper, missingStartPath } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
@@ -565,10 +565,11 @@ function createEngine(ctx = {}) {
     }
     return found;
   };
-  /* The program a conversation starts when its channel names none; it says where to set one when there is none. */
+  /* The program a conversation starts when its channel names none; when there is none, an error that says Claude Code
+     is not installed (launch.js notInstalledError), in words that say where to set one. */
   const ownProgram = async () => {
     const p = await program();
-    if (!p) { found = null; throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' }); }
+    if (!p) { found = null; throw notInstalledError(); }
     return p;
   };
   /* A model as it is kept for a conversation: the program's own one as none, so that the next start leaves it to the
@@ -719,7 +720,11 @@ function createEngine(ctx = {}) {
     /* modelSelection is the entry the page's model list marks as chosen (conversation.js), and savedModel is the one
        the settings name. unavailableModels are the models the account cannot use. pickHeldBy names the program run
        that holds the conversation's choice, and authStatus is the state of the program's sign-in command. */
-    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus'])];
+    /* runsNow says whether the conversation's own program runs now (src/engines/contract.js), which its tab's icon and its
+       row's show: the claude process, which leaves when the conversation has been idle a while and starts again with
+       the next message. */
+    c.runsNow = () => c.running();
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus', 'runsNow'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -897,23 +902,39 @@ function createEngine(ctx = {}) {
    * supervisors' stop of an idle process whose window is gone (src/supervisors/process-stop.js autoStop, which a window
    * and the conversation host both run).
    */
-  /* The Bash shells under process `pid` (process-stop.js shellsUnder), from a reading of the processes taken at most
-     SHELLS_FRESH_MS ago, so that a listing of many processes reads them once; none where they cannot be read. */
-  let shellTable = null;
+  /* The Bash shells under process `pid` (process-stop.js shellsUnder), from a reading of them taken at most
+     SHELLS_FRESH_MS ago; none where processes cannot be read. The reading is made in a child process with a time limit
+     (process-stop.js shellsAway, src/proc-scan.js says why): while it is under way this answers what the last one found,
+     or null, not known, when there is none; the listing waits for the readings under way (shellsWaiting()) and lists
+     again. One that did not finish in time is not known either, until the next is asked for. */
+  const shellReadings = new Map();
   const shellsOf = (pid) => {
     if (process.platform !== 'linux') return [];
-    const ps = require('./process-stop');
-    if (!shellTable || clock() - shellTable.at > SHELLS_FRESH_MS) shellTable = { at: clock(), table: ps.processTable('/proc') };
-    return ps.shellsUnder(Number(pid), shellTable.table, '/proc');
+    const key = Number(pid);
+    const was = shellReadings.get(key);
+    if (was && (was.reading || clock() - was.at <= SHELLS_FRESH_MS)) return was.shells;
+    const e = { at: clock(), shells: was ? was.shells : null, reading: true, done: null };
+    shellReadings.set(key, e);
+    e.done = require('./process-stop').shellsAway(key).then((found) => { e.shells = found; }, () => { e.shells = null; }).then(() => {
+      e.reading = false;
+      e.at = clock();
+      if (shellReadings.size > 200) for (const [k, v] of [...shellReadings]) if (!v.reading && clock() - v.at > SHELLS_FRESH_MS) shellReadings.delete(k);
+    });
+    return e.shells;
   };
+  /* The readings of shellsOf() under way, each a Promise that settles when it is in. */
+  const shellsWaiting = () => [...shellReadings.values()].filter((v) => v.reading).map((v) => v.done);
   const idleProcess = (id, p, env, shellsOf) => {
     if (!p || p.machine || p.status !== 'idle' || !(clock() - (Number(p.statusUpdatedAt) || 0) > PROC_IDLE_MS)) return false;
     let written = 0;
     try { const file = sessions.transcriptOf(id, { cwd: p.cwd || undefined, env }); written = file ? fs.statSync(file).mtimeMs : 0; } catch (_) { written = 0; }
     if (!(clock() - written > PROC_IDLE_MS)) return false;
     /* A Bash shell under the process while it says it is idle is a command it runs in the background, which would stop
-       with it: the process is not idle until that has ended (where the processes can be read, Linux). */
-    try { if (typeof shellsOf === 'function' && shellsOf(p.pid).length) return false; } catch (_) { /* taken as none */ }
+       with it: the process is not idle until that has ended (where the processes can be read, Linux), nor while it is
+       not known yet whether one runs (null). */
+    try {
+      if (typeof shellsOf === 'function') { const shells = shellsOf(p.pid); if (shells === null || (Array.isArray(shells) && shells.length)) return false; }
+    } catch (_) { /* taken as none */ }
     return true;
   };
   /* Whether conversation `c`, whose program here started at `startedAt` (0 when not known), is idle: it runs no turn
@@ -1477,10 +1498,20 @@ function createEngine(ctx = {}) {
       const snap = snapshotNow();
       const leftBy = typeof snap.leftAll === 'function' ? snap.leftAll() : new Map();
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
-      const procs = new Map();
-      const turns = new Map();
-      const ownCopies = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
+      let procs = new Map();
+      let turns = new Map();
+      let ownCopies = new Map();
+      let places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
+      /* Whether an idle process has a Bash shell under it was being read (shellsOf): the rows are made again once that
+         is in, so that they say whether it is idle. */
+      const waiting = shellsWaiting();
+      if (waiting.length) {
+        await Promise.all(waiting);
+        procs = new Map();
+        turns = new Map();
+        ownCopies = new Map();
+        places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
+      }
       /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
       for (const h of homes()) readLeft(h);
       const bg = sessionsByStarter(snap);

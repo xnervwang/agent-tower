@@ -100,11 +100,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         const words = page.agentTowerSessionRow.stripeWords;
         eq([words({ stripe: 'closed', runs: true }), words({ stripe: 'closed', runs: false }), words({ stripe: 'closed' }),
           words({ stripe: 'here', runs: true }), words({ stripe: 'elsewhere', runs: true }), words({ stripe: '', runs: true }), words({})],
-        ['Closed here lately, still running', 'Closed here lately', 'Closed here lately', 'Open in this window', 'Open somewhere else', '', ''],
-        'the grey stripe of a conversation closed here lately says when its turn or background work is still running, and only then');
+        ['', '', '', 'Open in this window', 'Open somewhere else', '', ''],
+        'only a stripe drawn has a hover: open in this window or somewhere else; a conversation closed here lately has no stripe, whether or not it still runs');
         const rowSrc = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8');
         eq([/r\._p\.stripe\.title = stripeWords\(row\);/.test(rowSrc), /stripe\.title = STRIPE_WORDS\[/.test(rowSrc)], [true, false],
           'a row\'s stripe takes its hover from stripeWords(), so the side list and the chat pages\' history list both say it');
+      }
+      {
+        /* The agents the New bar's menu and New Conversation in This Group offer: those that can start conversations, of
+           the ones the model offers (agentTower.sessions.newConversationAgents), all of them in a model without the list. */
+        const of = (m) => (typeof page.newAgentsOf === 'function' ? Array.from(page.newAgentsOf(m), (x) => x.id) : null);
+        const srcs = [{ id: 'claude-code', create: ['tab'] }, { id: 'codex', create: ['tab'] }, { id: 'x', create: [] }, { id: 'opencode', create: ['sidebar'] }];
+        eq([of({ sources: srcs }), of({ sources: srcs, newSources: ['opencode', 'claude-code'] }), of({ sources: srcs, newSources: ['x'] }), of({})],
+          [['claude-code', 'codex', 'opencode'], ['claude-code', 'opencode'], [], []],
+          'the menus offer the agents that can start conversations, of those the model offers, in the model\'s order');
+        const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+        eq([/function openAgentMenu\((?:again = false)?\) \{\s*const srcs = newAgentsOf\(model\);/.test(src), /const agentItems = \(\) => newAgentsOf\(model\)\.map\(/.test(src)], [true, true],
+          'the New bar\'s agent menu and the agent submenu of New Conversation in This Group both take their agents from it');
+        eq([/function openAgentMenu\(again = false\) \{[\s\S]*?\{ agents: \(\) => openAgentMenu\(true\) \}\);\s*[\s\S]*?if \(!again\) send\(\{ kind: 'agentsWanted' \}\);/.test(src),
+          /function openGroupMenu\(head, e, again = false\) \{[\s\S]*?const offers = items\.some\(\(it\) => it\.name === 'newInGroup'\);[\s\S]*?agents: offers \? \(\) => openGroupMenu\(head, e, true\) : null[\s\S]*?if \(offers && !again\) send\(\{ kind: 'agentsWanted' \}\);/.test(src),
+          /if \(pendingGroupRename\) startRenameGroup\(pendingGroupRename\);[\s\S]{0,200}?if \(cm && cm\.agents && cm\.agentsKey !== agentsKey\(\)\) cm\.agents\(\);\s*\}/.test(src)], [true, true, true],
+          'opening either menu has the window look for the agents\' programs again, and a menu of them that is open is drawn again once the agents it offers change');
       }
       {
         /* The row's drawings are the page's own: the same paths under the same names. */
@@ -246,6 +262,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'each message of the page goes to the list; keys must be strings, the hourglass is on only for on: true, and a click\'s number is passed only when it is an integer');
     eq([view.sent, v.selection], [[{ type: 'startRenameGroup', groupId: 'g1' }, { type: 'startRenameGroup', groupId: 'g2' }], ['k1']],
       'a new group is put up for naming at once, and the selection is kept');
+    {
+      /* A menu that offers the agents for a new conversation opening on the page: the list has the window look for their
+         programs again. */
+      asked.length = 0;
+      list.wantAgents = rec('wantAgents');
+      await say({ kind: 'agentsWanted' });
+      delete list.wantAgents;
+      eq(asked, [['wantAgents']], 'a menu of the agents opening on the page has the list look for their programs again');
+    }
     /* A create the page numbered is answered once it is done, failed too, so that the page's New bar starts others
        again (session-list-page.js startNew); not before. */
     {
@@ -352,6 +377,47 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await s.commands.reopenClosedConversation();
     eq(control.state.commands.filter((c) => c[0] !== 'setContext'), [['workbench.action.reopenClosedEditor']],
       'with no closed conversation to reopen, Ctrl+Shift+T reopens the editor VS Code would have');
+    s.dispose();
+  }
+
+  /* ── The window's look for the agents' programs, which the list asks for as a menu of the agents opens ── */
+  {
+    const { vscode } = fake.create();
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws-agents-wanted')) }];
+    const entries = [];
+    const registry = { entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null };
+    const context = { workspaceState: fake.memento(), globalState: fake.memento(), extensionUri: vscode.Uri.file('/ext') };
+    const shared = tmp('shared-agents-wanted');
+    let looked = 0;
+    const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(shared, n),
+      planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere', lookForAgents: () => { looked++; return Promise.resolve(); } }, { tickMs: 3600e3 });
+    if (typeof s.list.wantAgents === 'function') await s.list.wantAgents();
+    eq(looked, 1, 'the window gives the list its look for the agents\' programs');
+    s.dispose();
+  }
+
+  /* ── agentTower.sessions.newConversationAgents, read by the window and followed as soon as it changes ── */
+  {
+    const { vscode, control } = fake.create();
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws-new-agents')) }];
+    const entries = [];
+    const registry = { entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null };
+    const context = { workspaceState: fake.memento(), globalState: fake.memento(), extensionUri: vscode.Uri.file('/ext') };
+    const shared = tmp('shared-new-agents');
+    const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(shared, n),
+      planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere' }, { tickMs: 3600e3 });
+    const mk = (id) => ({ protocol: 1, id, label: id, features: ['sessions'], onDidChangeSessions: new fake.EventEmitter().event, listSessions: async () => ({ sessions: [], cursor: null }),
+      sessionActions: { open: ['tab'], create: ['tab'], rename: false, delete: false, own: [] }, runSessionAction: async () => ({ results: [] }), sessionForTab: () => null });
+    for (const id of ['claude-code', 'codex']) entries.push({ id, source: mk(id) });
+    await s.list.refresh();
+    const before = [s.list.model().newSource, s.list.model().newSources];
+    let drawn = 0;
+    s.list.onDidChange(() => { drawn++; });
+    control.state.config['agentTower.sessions.newConversationAgents'] = { claude: false };
+    control.changeConfig(['agentTower.sessions.newConversationAgents']);
+    await wait(800);
+    eq([before, [s.list.model().newSource, s.list.model().newSources], drawn > 0], [['claude-code', ['claude-code', 'codex']], ['codex', ['codex']], true],
+      'the window reads the setting, and a change to it draws the New bar and its menus again at once, with the agent turned off left out');
     s.dispose();
   }
 };

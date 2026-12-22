@@ -81,8 +81,10 @@ function entry(c, plan, located) {
   const activity = activityOf(c, questions);
   return {
     sessionId: c.sessionId, cwd: c.cwd, running: c.running, state, turn, questions,
+    /* False when its source says its program has stopped though its page is open: its icon is the framed one. */
+    ...(c.alive === false ? { alive: false } : {}),
     activity, unseen: c.unseen === true,
-    /* A supervisor's row has the supervisor's gold-framed letter icon, as its tab and the session list's row do. */
+    /* A supervisor's row has the supervisor's gold icon, as its tab and the session list's row do. */
     steward: c.steward === true,
     /* As withPlan() gives it. */
     waitingFor: activity !== 'waiting' ? null : own === 'waiting' ? c.waitingFor || null : { kind: 'planQuestion' },

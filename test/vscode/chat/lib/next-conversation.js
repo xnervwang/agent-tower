@@ -11,7 +11,10 @@
  * on that tab. With the sidebar emptied while New Conversation starts Claude Code, the empty view's new conversation has
  * no row in either list until its first message (chat/src/host/engine-source.js sidebarStandby), so Next from a tab goes
  * on to the row after it, and with the view's page focused the step starts from the active tab's conversation.
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
+ * New bar moves to an agent whose program is found, and the emptied side bar shows that agent's page, with no new
+ * conversation of Claude Code's.
  */
 const SCHEME = 'agenttowerchat-session:';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
@@ -19,6 +22,7 @@ const LIST = '#workbench\\.parts\\.sidebar';
 const { NEW_IN_SIDEBAR } = require('./window');
 const { settle } = require('./trust-ahead');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 /* t: { page, call, ext, check, shot, until, sleep, chatUris, folder } */
 async function run(t) {
@@ -124,9 +128,7 @@ async function run(t) {
   await setEngine('claude');
   await exec('agentTower.chat.closeSidebarConversation').catch(() => {});
   const N = await until(async () => ((await state()) || {}).standby || null, 20000);
-  if (!N) {
-    console.log('  note  the empty view held no new conversation of Claude Code here; the steps that pass over it are left out');
-  } else {
+  if (check(!!N, 'with Claude Code for new conversations, the emptied side bar holds a new conversation of Claude Code\'s', await state())) {
     /* The empty view's page asks about the folder once it is up, in VS Code's modal box, which takes every click in the
        window while it is up: Cancel, so that nothing starts. */
     const standbyPage = await pageIn(part, 'body[data-agent="Claude Code"] #input', 30000);
@@ -162,4 +164,4 @@ async function run(t) {
   check(!(await chatUris()).some((u) => u.startsWith(`${SCHEME}/${T}`)), 'its tabs close again at the end', await chatUris());
 }
 
-module.exports = { run: sideLeftAsFound(run) };
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => run(t))) };

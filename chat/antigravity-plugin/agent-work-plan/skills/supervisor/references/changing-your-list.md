@@ -4,10 +4,10 @@
 When the user asks you in this conversation to change your list, run one of these:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --take <session id, key or exact title>
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --drop <session id, key or exact title>
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --all on
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --new on
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --take <session id, key or exact title>
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --drop <session id, key or exact title>
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --all on
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --new on
 ```
 
 `--take` ticks a conversation for you in the Supervisor panel. `--drop` unticks one. Use `--all on` or `--all off` for
@@ -17,6 +17,12 @@ conversation of another agent (see "Conversations of other agents"). Give a titl
 
 Taking a conversation works only once you are a supervisor, that is, once the user has ticked at least one conversation
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
+
+Your list can have 100 active conversations at most; the ones that are not active do not count toward that. While it
+has 100, Agent Tower refuses to take a conversation for you, and to open or resume one, since a conversation you open
+or resume is ticked for you. Tell the user the reason it gives: they can untick a conversation in the Supervisor
+panel, or wait until one is no longer active. A list holds 1000 conversations at most; past that, Agent Tower unticks
+the inactive one idle longest to make room.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
 another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past

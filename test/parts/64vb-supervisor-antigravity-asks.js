@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * An Antigravity supervisor asks with steward-relay.py, run from agy's shell tool, as a Claude Code one does, and has
+ * An Antigravity supervisor asks with steward-relay.js, run from agy's shell tool, as a Claude Code one does, and has
  * no supervise_* tools: what the supervisors' window side tells it says so (src/supervisors/keys.js usesTools). The
  * note asking a lead to hand a conversation over (relay.js handOverAsked), an observer's refusal (relay.js) and the
  * notice to a new lead (service.js), for an Antigravity supervisor beside a Codex and a Claude Code one, with a stand-in
@@ -28,8 +28,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([AG, CX, CL, `opencode:ses_Sup64vbSession`, ''].map((k) => usesTools(k)), [false, true, false, true, false],
     'of the supervisors, a Codex and an OpenCode one ask with the supervise_* tools, an Antigravity and a Claude Code one do not');
 
-  const handOver = (lead) => /Run steward-relay\.py --hand-over /.test(relay.handOverAsked(M, '"Fix the build"', '"Night"', lead));
-  eq([AG, CX, CL].map(handOver), [true, false, true], 'an Antigravity lead is asked to hand a conversation over with steward-relay.py --hand-over');
+  const handOver = (lead) => ((/Run (steward-relay\.(?:py|js)) --hand-over /.exec(relay.handOverAsked(M, '"Fix the build"', '"Night"', lead)) || [])[1] || false);
+  eq([AG, CX, CL].map(handOver), ['steward-relay.js', false, 'steward-relay.js'],
+    'an Antigravity lead is asked to hand a conversation over with steward-relay.js --hand-over, as a Claude Code one is, and a Codex one with its tool');
 
   let clock = 1e12;
   const worlds = [];
@@ -68,9 +69,9 @@ module.exports = async ({ eq, tmp, root }) => {
       const fromAgy = send(AG2, 'command'), fromCodex = send(CX, 'tool');
       await w.svc.pass();
       eq([answer(w, fromAgy) && answer(w, fromAgy).reason, answer(w, fromCodex) && answer(w, fromCodex).reason],
-        [`"Fix the build" is led by "Antigravity lead"; you observe it. To act on it, run steward-relay.py --take-lead ${M} --ask and ask the user.`,
+        [`"Fix the build" is led by "Antigravity lead"; you observe it. To act on it, run steward-relay.js --take-lead ${M} --ask and ask the user.`,
           `"Fix the build" is led by "Antigravity lead"; you observe it. To act on it, call supervise_take_lead with key ${M} and ask true.`],
-        'an Antigravity observer is told to take the conversation over with steward-relay.py, a Codex one with its tool');
+        'an Antigravity observer is told to take the conversation over with steward-relay.js, a Codex one with its tool');
     }
 
     /* A new lead's notice. */
@@ -84,8 +85,8 @@ module.exports = async ({ eq, tmp, root }) => {
       clock += 1000;
       table.takeLead(w.dir, M, CX, { by: 'panel', now: clock });
       const told = (k) => (w.delivered.find(([to, t]) => to === k && /you now lead "Fix the build"/.test(t)) || [])[1] || '';
-      eq([/send it a message with steward-relay\.py;/.test(told(AG)), /send it a message with supervise_relay;/.test(told(CX))], [true, true],
-        'a new Antigravity lead is told to message the conversation with steward-relay.py, a Codex one with supervise_relay');
+      eq([/send it a message with steward-relay\.js;/.test(told(AG)), /send it a message with supervise_relay;/.test(told(CX))], [true, true],
+        'a new Antigravity lead is told to message the conversation with steward-relay.js, a Codex one with supervise_relay');
     }
   } finally {
     for (const w of worlds) w.svc.dispose();

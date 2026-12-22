@@ -251,8 +251,8 @@ undo.
 | The user decides against it | Move it to `dropped` and set `closed`, with the reason in `detail` |
 | Doing A turns out to need B finished first | Add B as a child of A, with its own `opened` |
 | A hook says the context has passed a water mark | For every `doing` row, `set <row> --detail TEXT`: the exact next step, anything not to do, and the user's own words written nowhere else |
-| A turn did work and the brief's status is older than the turn | `plan-row.py <plan> status --doing TEXT --progress TEXT --next TEXT`: what you are doing, the latest progress, who it waits on or the next step (widths 80, 100, 60; `none` for an empty part) |
-| The plan has rows and no summary, its top rows changed since the summary, or the context was compacted since | `plan-row.py <plan> summary TEXT`: what the conversation is for, its stage, decisions not to forget (width 400). Widths count a CJK character as 2; the conversation's own language; no names coined in it |
+| A turn did work and the brief's status is older than the turn | `plan-row.js <plan> status --doing TEXT --progress TEXT --next TEXT`: what you are doing, the latest progress, who it waits on or the next step (widths 80, 100, 60; `none` for an empty part) |
+| The plan has rows and no summary, its top rows changed since the summary, or the context was compacted since | `plan-row.js <plan> summary TEXT`: what the conversation is for, its stage, decisions not to forget (width 400). Widths count a CJK character as 2; the conversation's own language; no names coined in it |
 | A compaction has just happened | Read the plan file with a tool before anything else; the `detail` of each `doing` row holds the next step |
 | The user says to leave something for later | Move it to `parked`, with the reason in `note` |
 
@@ -293,20 +293,20 @@ which is exactly the turn with the longest summary to write.
 
 ## The row command
 
-For a change of state, prefer the `plan-row.py` command shipped with the plugin. It is one short call. Changing state by
+For a change of state, prefer the `plan-row.js` command shipped with the plugin. It is one short call. Changing state by
 hand means reading the clock first and rewriting the whole file. The block put in front of you each turn gives the full
 command line with both paths filled in. Its two forms are:
 
 ```bash
-python3 <path>/plan-row.py <plan file> set <row> [<state>] [--note TEXT] [--detail TEXT] [--waiting-on WHO] [--question TEXT]
+node <path>/plan-row.js <plan file> set <row> [<state>] [--note TEXT] [--detail TEXT] [--waiting-on WHO] [--question TEXT]
     [--awaits KEY|ROW [--awaits-title TEXT]]
-python3 <path>/plan-row.py <plan file> add <state> <title> [--under <row>] [--note TEXT] [--waiting-on WHO] [--question TEXT]
+node <path>/plan-row.js <plan file> add <state> <title> [--under <row>] [--note TEXT] [--waiting-on WHO] [--question TEXT]
     [--awaits KEY|ROW [--awaits-title TEXT]]
 ```
 
-Use the command line from the block as given: it starts Python by the name that works on this machine, which is not
-always `python3`. For the first row, before a plan exists, there is no block. The command is then `hooks/plan-row.py`
-in this plugin, two folders above the base directory this skill was loaded from, run with `python3`. Use it rather than
+Use the command line from the block as given: it starts Node the way that works on this machine, which is not a
+`node` on your PATH. For the first row, before a plan exists, there is no block. The command is then `hooks/plan-row.js`
+in this plugin, two folders above the base directory this skill was loaded from, run with `node`. Use it rather than
 writing the file yourself: it puts the plan where the hooks read it, even when that is not the path built above.
 
 `<row>` is the number in front of a row, such as `3` or `2.1`; closed rows count, and `--note ""` removes the note.
@@ -318,7 +318,7 @@ does not.
 
 `--waiting-on ""` removes who a row waits on, and its question with it; `--question ""` removes the question.
 
-In `plan-row.py`, both `set` and `add` accept `--awaits KEY|ROW`. Use a conversation's key or the number of a row in
+In `plan-row.js`, both `set` and `add` accept `--awaits KEY|ROW`. Use a conversation's key or the number of a row in
 this plan. The command requires `--waiting-on` to be `session` for a key and `other` for a row number, and sets it to
 the required value if you omit it. `--awaits ""` removes `awaits`. For a key, the command looks for that conversation's
 title first in the Agent Tower VS Code windows open on this machine, then, for a conversation of this agent or of Claude

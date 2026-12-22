@@ -102,6 +102,9 @@ const { pathToFileURL } = require('url');
 const brand = require('../brand');
 const turnPages = require('../host/turn-pages');
 const { EngineError } = require('../../../src/engines/contract');
+/* What a turn's error keeps of the EngineError its program's start failed with: notInstalled and the engine, where the
+   dialect's search found no program. */
+const notInstalledOf = (e) => (e && e.notInstalled === true && typeof e.engine === 'string' && e.engine ? { notInstalled: true, engine: e.engine } : {});
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes the program on
@@ -857,7 +860,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       if (item.stopTimer) clearTimeout(item.stopTimer);
       cancelAsks();
       if (item.aborted && error && error.code !== 'stuck') error = { message: 'aborted', code: 0 };
-      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted' };
+      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted', ...notInstalledOf(error) };
       else if (error && isAuthError(error)) { noteAuth(error); error = { message: AUTH_MESSAGE }; }
       /* No process took the message: none started or it went away under it, or the turn stopped first. */
       const unsent = !item.sent && (!!error || item.aborted) && !!item.shownId;
@@ -1024,7 +1027,10 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       /* The conversation as the agent replayed it when it was opened (empty for one started here), of a long one its
          latest turns, and with `opts.before` the turns before them (host/turn-pages.js). */
       history(o) { return Promise.resolve(turnPages.historyPage(h.events.slice(), o)); },
-      remoteFields: ['programVersion'],
+      remoteFields: ['programVersion', 'runsNow'],
+      /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the program that
+         runs, as the listing gives `live`. */
+      runsNow() { const p = proc; return !h.disposed && !!p && !p.conn.closed && h.loadedGen === p.gen; },
       askPermission(params, rpcId, again = '') {
         return new Promise((resolve) => {
           if (h.running && h.running.sent) taken(h.running);

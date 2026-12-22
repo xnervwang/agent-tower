@@ -4,30 +4,31 @@
 
 'use strict';
 /*
- * The feature lists of the two window tests against their steps and this extension's package.json:
- * test/vscode/ui-features.json for test/vscode/ui.js, with every setting, command and view but the chat pages', and
- * test/vscode/chat/features/ (a file for each feature) for test/vscode/chat/run.js, with the chat pages' settings,
- * commands and views (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step
- * says why the window cannot show it, and the steps of a feature change each setting, run each command and read each
- * view it lists. A view that shows only behind a setting off by default (`config.<key>` in its `when`, the key's default
- * false) may stay out of the lists until a step turns that setting on and reads it; that setting is then in a feature of
- * one of the two lists. A feature of ui-features.json whose window is the chat window test's (a view of Agent Tower's
- * own that only that test's conversation host and fake backend can drive, as the Scheduled tasks view) names its steps
+ * The feature lists of the two window tests against their steps and this extension's package.json, each a folder with
+ * a file for each feature: test/vscode/features/ for test/vscode/ui.js, with every setting, command and view but the
+ * chat pages', and test/vscode/chat/features/ for test/vscode/chat/run.js, with the chat pages' settings, commands and
+ * views (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step says why the
+ * window cannot show it, and the steps of a feature change each setting, run each command and read each view it lists.
+ * A view that shows only behind a setting off by default (`config.<key>` in its `when`, the key's default false) may
+ * stay out of the lists until a step turns that setting on and reads it; that setting is then in a feature of one of
+ * the two lists. A feature of test/vscode/features/ whose window is the chat window test's (a view of Agent Tower's own
+ * that only that test's conversation host and fake backend can drive, as the Scheduled tasks view) names its steps
  * there as chat/<name>; their bodies and pictures are then those of chat/run.js, and its features/ name them too, as
- * every step of chat/run.js serves a feature there.
+ * every step of chat/run.js serves a feature there. Each feature's file is named after its id.
  *
- * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
- * step('<name>', ...) call to the next one. In chat/run.js a step is its file in steps/, or, for one kept in run.js
- * (inline), the text from its step('<name>') to the next step( or stepFiles. call; either together with the files of
- * its lib/ that this text uses (require('./lib/<file>') or require('../lib/<file>'), or a name bound to one at the top
- * of run.js) and the files those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named
- * after it. In those bodies:
+ * The steps are read from the source, since loading either script needs Playwright. A step of ui.js is its file in
+ * test/vscode/steps/, together with the declarations of ui.js it uses and those they use in turn, the helpers it calls
+ * there. In chat/run.js a step is its file in steps/, or, for one kept in run.js (inline), the text from its
+ * step('<name>') to the next step( or stepFiles. call; either together with the files of its lib/ that this text uses
+ * (require('./lib/<file>') or require('../lib/<file>'), or a name bound to one at the top of run.js) and the files
+ * those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named after it. In those
+ * bodies:
  *   setting('<key>', ...)       changes a setting's value through the configuration API; in chat/run.js also
  *                               '<key>': <value>, a value written into a settings file
  *   exec('<command>', ...)      runs a command through the API; in chat/run.js also executeCommand("<command>"
  *   viaUi('<command>', ...)     a click or a key in the window, named after the command it runs
  *   '<view id>'                 a step that reads that view
- *   look('<name>', ...)         a picture; in chat/run.js shot('<name>' or picture('<name>'
+ *   look('<name>', ...)         a picture, in ui.js or a step's file; in chat/run.js shot('<name>' or picture('<name>'
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,21 +36,42 @@ const path = require('path');
 const CHAT = 'agentTower.chat.';
 /* The picture a chat run takes when it breaks off, of no feature. */
 const BROKE_OFF = '99-failure';
-/* How a feature of ui-features.json names a step of the chat window test. */
+/* How a feature of test/vscode/features/ names a step of the chat window test. */
 const CHAT_STEP = 'chat/';
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/* Each step's name and body, in source order. */
-function stepsOf(source) {
-  const at = [...source.matchAll(/\bstep\(\s*'([a-z0-9-]+)'/g)];
-  return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) }));
-}
 
 /* The steps run.js starts itself, each with its body: from its step('<name>') to the next step( or stepFiles. call. */
 function inlineStepsOf(source) {
   const at = [...source.matchAll(/\bstep\(\s*'([a-z0-9-]+)'|\bstepFiles\./g)];
   return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) })).filter((s) => s.name);
+}
+
+/* The core window test's steps by name, each with its body, and the pictures it takes: a step is its file in steps/,
+   together with each declaration of ui.js whose name it uses, followed through those declarations' own names, as a
+   step in ui.js reached the helpers it called; a picture is a look('<name>' of ui.js or of a step's file. */
+function coreSteps(dir) {
+  const ui = fs.readFileSync(path.join(dir, 'ui.js'), 'utf8');
+  const steps = require(path.join(dir, 'lib', 'steps.js'));
+  const code = require(path.join(dir, 'lib', 'step-code.js'));
+  const files = Object.values(steps.load(path.join(dir, 'steps'))).map((s) => [s.name, fs.readFileSync(path.join(dir, 'steps', `${s.name}.js`), 'utf8')]);
+  const helpers = helpersOf(ui, code);
+  const byName = new Map();
+  for (const [name, text] of files) {
+    const seen = new Set();
+    const go = (t) => { for (const n of code.freeNames(t)) if (helpers.has(n) && !seen.has(n)) { seen.add(n); go(helpers.get(n)); } };
+    go(text);
+    byName.set(name, [text, ...[...seen].map((n) => helpers.get(n))].join('\n'));
+  }
+  const looks = new Set([ui, ...files.map(([, t]) => t)].flatMap((t) => [...t.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])));
+  return { byName, looks };
+}
+
+/* The declarations of openWindows() of ui.js and of the ifs in it, by each name they declare: the text of each. */
+function helpersOf(ui, code) {
+  const top = ui.indexOf('async function openWindows(');
+  if (top < 0) return new Map();
+  return new Map(code.declarations(ui).filter((d) => d.at > top && d.kind !== 'param').map((d) => [d.name, ui.slice(d.at, d.end)]));
 }
 
 /* The chat window test's steps by name, each with its body and the files of lib/ it uses, and the pictures it takes. */
@@ -77,8 +99,8 @@ function chatSteps(dir) {
   return { byName, looks };
 }
 
-/* The checks of one feature list; `what` names the list in each message. `borrowed`, for ui-features.json, is the chat
-   window test's steps ({ prefix, test, byName, looks }), which a feature of this list names as <prefix><name>. */
+/* The checks of one feature list; `what` names the list in each message. `borrowed`, for test/vscode/features/, is the
+   chat window test's steps ({ prefix, test, byName, looks }), which a feature of this list names as <prefix><name>. */
 function verify(eq, { what, test, features, byName, looks, settings, commands, views, hidden = new Set(), settingRe, commandRe, borrowed = null }) {
   const bodyOf = (s) => (byName.has(s) ? byName.get(s)
     : borrowed && s.startsWith(borrowed.prefix) && borrowed.byName.has(s.slice(borrowed.prefix.length)) ? borrowed.byName.get(s.slice(borrowed.prefix.length)) : undefined);
@@ -132,13 +154,12 @@ module.exports = async ({ eq, root }) => {
   const hidden = new Set(behind.keys());
 
   const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
-  const file = path.join(root, 'test', 'vscode', 'ui.js');
-  const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const byName = new Map();
-  for (const s of stepsOf(source)) byName.set(s.name, (byName.get(s.name) || '') + s.body);
-  verify(eq, { what: 'ui-features.json', test: 'ui.js',
-    features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')),
-    byName, looks: new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])),
+  const core = coreSteps(path.join(root, 'test', 'vscode'));
+  const coreFeatures = require(path.join(root, 'test', 'vscode', 'lib', 'features.js')).load();
+  eq(coreFeatures.filter((f) => f.file !== `${f.id}.json`).map((f) => f.file), [], 'features: each feature\'s file is named after its id');
+  verify(eq, { what: 'features', test: 'ui.js',
+    features: coreFeatures,
+    byName: core.byName, looks: core.looks,
     settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours), hidden,
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`),
     borrowed: { prefix: CHAT_STEP, test: 'chat/run.js', byName: chat.byName, looks: chat.looks } });
@@ -151,8 +172,8 @@ module.exports = async ({ eq, root }) => {
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
     commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
 
-  /* A feature of ui-features.json names a step of chat/run.js only by the name of one, and a picture of chat/run.js
-     only when it has a step there: a made-up list with one of each is refused for exactly those two. */
+  /* A feature of test/vscode/features/ names a step of chat/run.js only by the name of one, and a picture of
+     chat/run.js only when it has a step there: a made-up list with one of each is refused for exactly those two. */
   const probed = [];
   const probe = (got, want, said) => { probed.push([said, JSON.stringify(got) === JSON.stringify(want)]); };
   const lentLook = [...chat.looks][0] || '';
@@ -162,10 +183,10 @@ module.exports = async ({ eq, root }) => {
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`),
     borrowed: { prefix: CHAT_STEP, test: 'chat/run.js', byName: chat.byName, looks: chat.looks } });
   eq(probed.filter(([, passed]) => !passed).map(([said]) => said.replace(/,.*$/, '')), ['probe: every step a feature names is a step of ui.js',
-    'probe: every picture a feature names is taken by ui.js'], 'a feature of ui-features.json names a chat step only by the name of one, and a picture of chat/run.js only with a step there');
+    'probe: every picture a feature names is taken by ui.js'], 'a feature of test/vscode/features/ names a chat step only by the name of one, and a picture of chat/run.js only with a step there');
 
   /* A view left out because it shows only behind a setting off by default still has that setting in a feature. */
-  const allFeatures = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')).concat(chatFeatures);
+  const allFeatures = coreFeatures.concat(chatFeatures);
   const listedViews = new Set(allFeatures.flatMap((f) => f.views)), listedSettings = new Set(allFeatures.flatMap((f) => f.settings));
   eq([...behind].filter(([v, keys]) => !listedViews.has(v) && !keys.some((k) => listedSettings.has(k))).map(([v]) => v), [],
     'a view left out of the lists, shown only behind a setting off by default, has that setting in a feature');
@@ -176,6 +197,5 @@ module.exports = async ({ eq, root }) => {
     'the Codex Settings tab\'s feature names its sections and controls as its page draws them');
 };
 
-module.exports.stepsOf = stepsOf;
 module.exports.chatSteps = chatSteps;
 module.exports.inlineStepsOf = inlineStepsOf;

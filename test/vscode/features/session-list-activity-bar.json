@@ -1,0 +1,17 @@
+{
+  "id": "session-list-activity-bar",
+  "what": "The session list's icon in the activity bar, above the Work plan's page of Agent Tower, the two icons the same size and line weight, in dark and light themes",
+  "steps": [
+    "sessions-rows",
+    "sessions-themes"
+  ],
+  "looks": [
+    "sessions-activity-bar-dark",
+    "sessions-activity-bar-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

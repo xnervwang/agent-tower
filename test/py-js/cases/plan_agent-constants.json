@@ -1,0 +1,403 @@
+{
+ "module": "plan_agent",
+ "env": {
+  "CLAUDE_CONFIG_DIR": ""
+ },
+ "calls": [
+  {
+   "get": "AGENT"
+  },
+  {
+   "get": "SETTING_PREFIX"
+  },
+  {
+   "get": "SOURCE_ID"
+  },
+  {
+   "get": "DATA_ENV"
+  },
+  {
+   "get": "FALLBACK"
+  },
+  {
+   "get": "EXTRA_DEFAULTS"
+  },
+  {
+   "get": "SESSION_ID"
+  },
+  {
+   "get": "EXAMPLE_SESSION_ID"
+  },
+  {
+   "get": "TURN_FIELD"
+  },
+  {
+   "get": "SELF_ENV"
+  },
+  {
+   "get": "NO_GROUPING"
+  },
+  {
+   "get": "USAGE_KEYS"
+  },
+  {
+   "get": "WAITING_ON_WORD"
+  },
+  {
+   "get": "QUESTION_WORD"
+  },
+  {
+   "get": "AWAITS_WORD"
+  },
+  {
+   "get": "AWAITS_TITLE_WORD"
+  },
+  {
+   "get": "SESSION_HINT"
+  },
+  {
+   "get": "READ_HINT"
+  },
+  {
+   "get": "CHANGING_TOOLS"
+  },
+  {
+   "get": "SHELL_TOOLS"
+  },
+  {
+   "get": "TOLD_BY"
+  },
+  {
+   "get": "MAYBE_CALL"
+  },
+  {
+   "get": "MAYBE_USER"
+  },
+  {
+   "get": "NOTE_WORD"
+  },
+  {
+   "get": "AFTER_OFFER"
+  },
+  {
+   "get": "MAINTAIN_SKILL"
+  },
+  {
+   "get": "STOP_REENTERS"
+  },
+  {
+   "get": "BRIEF_AFTER_MOVES"
+  },
+  {
+   "get": "REMIND_EVENT"
+  },
+  {
+   "get": "PANEL_ENTRYPOINT"
+  },
+  {
+   "get": "PANEL_SESSION_VAR"
+  },
+  {
+   "get": "PANEL_FIXED"
+  },
+  {
+   "get": "SKILL_SEARCH_RUN"
+  },
+  {
+   "get": "SKILL_SEARCH_LOAD"
+  },
+  {
+   "get": "SKILL_SEARCH_SKILL"
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\": \"assistant\"}"
+   ]
+  },
+  {
+   "function": "agent_told",
+   "args": [
+    "tail",
+    "Europe/Paris"
+   ]
+  },
+  {
+   "function": "fixture_agent_told",
+   "args": [
+    "Europe/Paris"
+   ]
+  },
+  {
+   "function": "fixture_compacted"
+  },
+  {
+   "function": "fixture_session_meta",
+   "args": [
+    "claude-vscode"
+   ]
+  },
+  {
+   "function": "fixture_session_meta",
+   "args": [
+    "claude-vscode"
+   ],
+   "kwargs": {
+    "cwd": "/elsewhere"
+   }
+  },
+  {
+   "function": "fixture_scratch_suffix",
+   "args": [
+    "5e000000-0000-0000-0000-000000000001"
+   ]
+  },
+  {
+   "function": "fixture_scratch_suffix",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "fixture_scratch_suffix",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "fixture_reply",
+   "args": [
+    "Done.\nNext: \"tests\" \u00e9 \ud83d\ude00 \u0007 \\ /"
+   ]
+  },
+  {
+   "function": "fixture_reply",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "fixture_reply",
+   "args": [
+    [
+     1,
+     2.5,
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "fixture_tool_call"
+  },
+  {
+   "function": "fixture_usage",
+   "args": [
+    120000
+   ]
+  },
+  {
+   "function": "fixture_usage",
+   "args": [
+    0.25
+   ]
+  },
+  {
+   "function": "fixture_usage",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "python3 /h/plan-row.py /p/5e.json",
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "'C:\\Program Files\\py.exe' row /p/5e.json",
+    "yes"
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    false
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    ""
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    0
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    []
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    {}
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    "cmd",
+    null
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p/5e.json",
+    null,
+    2.5
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "/p/5e.json",
+    "python3 /h/plan-row.py /p/5e.json"
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "/p/5e.json",
+    [
+     "a",
+     1,
+     null,
+     true,
+     2.5
+    ]
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    "/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    {
+     "it's": "\"q\"",
+     "n": -3
+    }
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p/5e.json",
+    false
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p/5e.json",
+    0
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p/5e.json",
+    ""
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p/5e.json",
+    null
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p/5e.json",
+    []
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    {
+     "hook_event_name": "SubagentStop",
+     "session_id": "x"
+    },
+    "Write the brief."
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    {},
+    "Write the brief."
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    {
+     "hook_event_name": null
+    },
+    "t"
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    [],
+    "t"
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    "Stop",
+    "t"
+   ]
+  }
+ ]
+}

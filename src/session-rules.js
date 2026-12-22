@@ -41,8 +41,10 @@ const needsYou = (row) => !!row && (!!row.asks || row.activity === 'waiting');
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');
 
-/* 'live': no window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation
-   host after its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
+/* Where a row is, which places it among the rows of its section (layerOf) and says whether a stripe is drawn at its
+   start: 'here' and 'elsewhere' have one (the page's barOf in src/page/session-row.js), the others none. 'live': no
+   window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation host after
+   its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
 function stripeOf(row) {
   if (!row) return '';
   if (row.here) return 'here';
@@ -63,8 +65,17 @@ function unread(row) {
 
 /* `elsewhere` holds places such as another VS Code window, a terminal or a command-line run. The page draws a stripe
    for a row open in any of them, as for one open here (stripeOf). A row whose agent still runs it with no tab open
-   (`live`) counts as open too. */
+   (`live`) counts as open too, for the Open filter, unless the list counts it closed. */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || (!!row.live && !(row.closedAt > 0)));
+
+/* Whether the conversation's program runs, which the row's icon says, filled while it does and a frame otherwise,
+   whether or not a tab shows it (the stripe says that): its source says so for one open here (`alive`), its agent runs
+   it with no tab open (`live`), even once the list counts it closed because the agent keeps it idle, a turn or its
+   background work runs or waits, or another VS Code window, a terminal or another program has it. One open here whose
+   source does not say counts as running; one whose source says its program stopped, with its tab still open, does
+   not. */
+const programRuns = (row) => !!row && (row.alive === true || !!row.live || busy(row) || !!(row.elsewhere && row.elsewhere.length)
+  || (!!row.here && row.alive !== false));
 
 /* Where a row goes in a group or Ungrouped: 0 when open here; 1 when open only somewhere else, or run by its agent
    with no tab (`live`) and not counted closed; 2 for the rest. The page reads the same from a row's stripe
@@ -206,12 +217,12 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
 
 /* deletionOf() marks a countdown of 7d left or less `soon`, for the theme's warning colour. */
 const SOON_MS = 7 * DAY_MS;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-/* As "Jan 5", in this machine's zone. */
-function dayOf(ms, now) {
-  const d = new Date(ms);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
+/* As "2026-01-05", in this machine's zone: the date as the same hover writes Started and Last active
+   (src/session-list.js stampOf), without the time. */
+function dayOf(ms) {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /*
@@ -225,7 +236,7 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (at === null) return null;
   const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;
   const ms = at - now, why = deleteBlocker(row);
-  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at, now)}: ${rule}` };
+  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at)}: ${rule}` };
   /* Rounded, so that a conversation archived a moment ago shows the full `days`, such as 90d. */
   const d = ms >= DAY_MS ? Math.round(ms / DAY_MS) : 0;
   const h = !d && ms >= 3600e3 ? Math.min(23, Math.round(ms / 3600e3)) : 0;
@@ -233,8 +244,8 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   const left = d ? `${d}d` : h ? `${h}h` : `${m}m`;
   const until = ms <= 0 ? 'now' : `in ${d ? plural(d, 'day') : h ? plural(h, 'hour') : m ? plural(m, 'minute') : 'less than a minute'}`;
   /* One open or running is not deleted, so it shows no countdown, as one pinned does not. */
-  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at, now)} (${until}): ${rule}` };
-  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at, now)} (${until}): ${rule}` };
+  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at)} (${until}): ${rule}` };
+  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at)} (${until}): ${rule}` };
 }
 
 /* Search: the title or branch holds the text, ignoring case; a query of four or more characters with no space also
@@ -251,5 +262,5 @@ function matchesIds(query) {
   return q.length >= 4 && !/\s/.test(q);
 }
 
-module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
+module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, programRuns, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
   writtenSinceArchived, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

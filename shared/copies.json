@@ -10,18 +10,18 @@
     "codex": {
       "to": "chat/codex-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["message.py"],
+      "except": ["message.py", "message.js"],
       "own": ["codex/*"],
-      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
+      "extra": ["claude/agent_states.py", "claude/agent_states.js", "claude/proc_alive.py", "claude/proc_alive.js", "claude/steward.py", "claude/steward.js", "claude/steward_table.py", "claude/steward_table.js"],
       "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
       "vendor": ["skillfind"]
     },
     "opencode": {
       "to": "chat/opencode-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["hook_runner.py", "message.py", "retitle.py"],
+      "except": ["hook_runner.py", "hook_runner.js", "message.py", "message.js", "retitle.py", "retitle.js"],
       "own": ["opencode/*"],
-      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
+      "extra": ["claude/agent_states.py", "claude/agent_states.js", "claude/proc_alive.py", "claude/proc_alive.js", "claude/steward.py", "claude/steward.js", "claude/steward_table.py", "claude/steward_table.js"],
       "skills": ["messages", "retitle", "skill-search", "supervisor"],
       "skillsTo": "chat/opencode-plugin/skills",
       "vendor": ["skillfind"]
@@ -29,10 +29,10 @@
     "antigravity": {
       "to": "chat/antigravity-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["retitle.py", "skill-search.py", "tell-skill-search.py"],
+      "except": ["retitle.py", "retitle.js", "skill-search.py", "skill-search.js", "tell-skill-search.py", "tell-skill-search.js"],
       "own": ["antigravity/*"],
-      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py", "claude/steward-relay.py",
-        "claude/steward-peek.py"],
+      "extra": ["claude/agent_states.py", "claude/agent_states.js", "claude/proc_alive.py", "claude/proc_alive.js", "claude/steward.py", "claude/steward.js", "claude/steward_table.py", "claude/steward_table.js", "claude/steward-relay.py", "claude/steward-relay.js",
+        "claude/steward-peek.py", "claude/steward-peek.js"],
       "skills": ["maintain", "messages", "supervisor"],
       "skillsMax": 24000,
       "skillsMove": { "maintain": ["The file"] }
@@ -46,8 +46,11 @@
     ["shared/host/python-offer.js", "chat/src/shared/python-offer.js"],
     ["shared/host/python-runtime.js", "chat/src/shared/python-runtime.js"],
     ["shared/host/text-width.js", "chat/src/shared/text-width.js"],
+    ["shared/host/text-width.js", "chat/claude-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/codex-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/opencode-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/antigravity-plugin/agent-work-plan/hooks/text-width.js"],
     ["shared/host/window-entries.js", "chat/src/shared/window-entries.js"],
-    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"],
-    ["chat/src/claude-workplan/run-python.sh", "chat/antigravity-plugin/agent-work-plan/hooks/run-python.sh"]
+    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"]
   ]
 }

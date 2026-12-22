@@ -14,7 +14,7 @@ On an OpenCode chat page, use the model button under the message box to open the
 
 ## Install OpenCode
 
-On Linux or macOS, run `curl -fsSL https://opencode.ai/v2/install | bash` to install OpenCode 2. On Windows, use `npm install -g @opencode/cli`. To download it from GitHub instead, choose **Download OpenCode 2.4.1** in the Command Palette. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). To download it from GitHub, choose **Download OpenCode 2.4.1** in the Command Palette. If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
@@ -201,7 +201,6 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 
 - With OpenCode 2, **Stop agent** in a subagent's details in the [Agent map](chat.md#agent-map) stops that subagent, also while it waits for you to answer a request, which then ends unanswered. Stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only when you stop its turn.
 - OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md), [skill search](skill-search.md) or the [`resources` tool](resources.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages, and the chat page has no **Permissions**, **MCP servers** or `/skills` list. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
-- Work plans also require Python 3.7 or later on the machine where OpenCode runs.
 - **Review changes** appears only with OpenCode 2.0.10 or later.
 - Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
 - **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.

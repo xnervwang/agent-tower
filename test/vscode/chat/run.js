@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>]
+ * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>] [--time-limit <minutes>|off]
  *   [--backend fake|opencode] [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>]
  *   [--aws-region <region>] [--deps <folder with node_modules>] [--fonts <fonts.conf>]
  *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]] [--corpus <folder>]
@@ -163,7 +163,16 @@
  * frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the end. --no-shots (or
  * AGENT_TOWER_CHAT_UI_SHOTS=off) leaves out the steps' pictures in <out>/shots, for a run whose pictures are not looked
  * at; the failures' are kept. Exits non-zero
- * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. Needs playwright-core
+ * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. The steps and the closing of
+ * the window have time limits (lib/run-deadline.js): a window that has not closed CLOSE_MS after it was asked to (a
+ * dialog can hold it open) is ended with the processes the run started, and the run goes on as it would, with a line
+ * saying so; a run that has not finished its steps within --time-limit minutes (or AGENT_TOWER_CHAT_UI_TIME_LIMIT; by
+ * default 90 and 5 for each step it takes; off for none) says which step was under way, ends its window and those
+ * processes, and exits with 1; and a process still kept alive CLOSE_MS after the run ended stops what it started and
+ * exits with the status the run gave. Once the window has closed, what the run started and is still running, found by
+ * the temporary root in its command line or its environment, is ended with a line saying so: a VS Code that a step's
+ * command line started outside the window's processes holds files in that root, which could not be removed while it
+ * ran, and would outlive the run. Needs playwright-core
  * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
  * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
  * VSCODE_VERSION is downloaded with @vscode/test-electron (found the same way) into --cache, by default a folder under
@@ -218,6 +227,8 @@ const SHARD_TIMES = flag('--shard-times', process.env.AGENT_TOWER_CHAT_UI_SHARD_
 const PLAN = has('--plan');
 const WITHIN = flag('--within');
 const RERUNS = flag('--reruns', '10');
+/* The whole run's time limit in minutes, or off (lib/run-deadline.js timeLimitMs). */
+const TIME_LIMIT = flag('--time-limit', process.env.AGENT_TOWER_CHAT_UI_TIME_LIMIT || '');
 /* --no-shots, or AGENT_TOWER_CHAT_UI_SHOTS=off: a run whose pictures nobody looks at, such as a full run that keeps
    only its failures. shot() then does not wait its `settle`, which is for a picture's steady look, and takes no
    picture and writes no look.json; it still clears VS Code's notice and puts a scrolled frame back. A step that needs
@@ -296,9 +307,14 @@ const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
 const shards = require('./lib/shards');
 const reruns = require('./lib/reruns');
+const deadline = require('./lib/run-deadline');
+/* What the time limits stop (lib/run-deadline.js): the run's temporary folder, its window once open, and the step under
+   way, set by main() as it gets them. */
+const LIVE = { root: '', window: null, step: () => 'start' };
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
 const { pickMenuItem } = require('./lib/menu-pick');
+const MAP_DIALOG = require('./lib/map-dialog');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 const palette = require('../../../chat/test/ui/palette');
@@ -426,6 +442,11 @@ const RESULT = { failed: new Map(), vsix: '', exe: '', vscode: '' };
 const CLOCK = shards.clock();
 /* The run with an option of its own, or '' for the run of the steps in lib/steps.js NEEDS. */
 const runName = () => (RESTRICTED ? 'restricted' : STEWARD_RUN ? 'steward' : TITLE_ORDER ? 'title-order' : '');
+/* The run's time limit is over (lib/run-deadline.js timeIsUp): the step under way is counted failed and the step
+   times so far are kept before the window and the processes are ended and the run exits with 1, its failed steps not
+   run alone. */
+const timeIsUp = (ms) => deadline.timeIsUp({ ms, step: LIVE.step(), window: LIVE.window, root: LIVE.root, say: (line) => console.log(line),
+  keep: (at) => { RESULT.failed.set(at, (RESULT.failed.get(at) || 0) + 1); CLOCK.stop(); saveTimes(); } });
 const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
 /* Writes the step times so far to <out>/step-times.json, once some step has one, with the time before the first step:
    fetching VS Code, making a corpus, installing the package, opening the window. */
@@ -524,6 +545,8 @@ async function main() {
     return;
   }
   if (picked) console.log(`  note  ${pickedBy} picks ${[...picked].join(', ')}`);
+  const limitMs = deadline.timeLimitMs(TIME_LIMIT, picked ? picked.size : Object.keys(stepFilter.NEEDS).length);
+  if (limitMs) deadline.armTimeLimit({ ms: limitMs, onExpire: () => { timeIsUp(limitMs); } });
   const playwright = need('playwright-core');
   const exe = EXE || await need('@vscode/test-electron').downloadAndUnzipVSCode({ version: VSCODE_VERSION,
     cachePath: path.resolve(CACHE || path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-vscode')) });
@@ -531,6 +554,7 @@ async function main() {
 
   /* Resolved, since macOS's temporary folder is a link and Windows's can come in its short 8.3 form. */
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-ui-')));
+  LIVE.root = root;
   const shots = path.join(OUT, 'shots');
   fs.mkdirSync(shots, { recursive: true });
   const p = { exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
@@ -684,6 +708,7 @@ async function main() {
   let failed = 0, passed = 0, skipped = 0;
   /* The window once it opens, and the name of the step under way (set by `step` below). */
   let win = null, stepNow = RUN || 'start';
+  LIVE.step = () => stepNow;
   /* A failed check saves the window as it was at that moment: <out>/failures/<n>-<step>.png, and beside it a .json with
      the check and each frame's address and visible text. */
   const KEPT_FAILURES = 20;
@@ -746,6 +771,7 @@ async function main() {
   const compared = comparing ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
   const w = await open({ exe, profile: p, env: mainWindow.env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
+  LIVE.window = w;
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
      folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
@@ -773,8 +799,10 @@ async function main() {
      environment. Its conversation host keeps its files in the home's .agent-tower (`base`), whatever
      AGENT_TOWER_HOST_HOME this run was given, so that two such windows never share a host. start() opens the window and
      resolves with its handles, as open() gives them, and ext() for the chat pages' test handle; it opens one again after
-     close(), on the same profile. logs() copies its VS Code logs into <out>. Fake backend only. */
-  const ownWindow = (name, { settings = {}, env: extra = {} } = {}) => {
+     close(), on the same profile. `vsix` installs another package the first time instead of the one under test (a
+     released one, lib/host-mix.js oldPackage()), and install(pkg) installs `pkg` over it while the window is closed, as an
+     update does. logs() copies its VS Code logs into <out>. Fake backend only. */
+  const ownWindow = (name, { settings = {}, env: extra = {}, vsix: first = '' } = {}) => {
     if (!/^[a-z0-9-]+$/.test(String(name || ''))) throw new Error(`ownWindow: name ${JSON.stringify(name)} must be lower-case letters, digits and dashes only`);
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     const home = path.join(root, `home-${name}`);
@@ -787,8 +815,9 @@ async function main() {
     const start = async () => {
       if (!installed) {
         for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
-        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
-        if (r.status !== 0) throw new Error(`installing ${vsix} for the window ${name} failed: ${r.out}`);
+        const pkg = first || vsix;
+        const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
         writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
         installed = true;
       }
@@ -798,7 +827,12 @@ async function main() {
       return { ...two, ext: ext2 };
     };
     const logs = () => { try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, `vscode-logs-${name}`), { recursive: true }); } catch (e) { console.log(`  note  the ${name} window's logs were not copied: ${e.message}`); } };
-    return { start, logs, home, base: path.join(home, '.agent-tower'), env: qEnv, user: q.user, folder: q.folder };
+    const install = (pkg = vsix) => {
+      const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+      if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
+      installed = true;
+    };
+    return { start, install, logs, home, base: path.join(home, '.agent-tower'), env: qEnv, user: q.user, folder: q.folder };
   };
   const { setting, exec, viaUi } = helpers(call);
   /* The `model` setting in Claude Code's user settings, in the window's Claude Code folder, as the run found it:
@@ -826,15 +860,18 @@ async function main() {
   /* A macOS runner gives VS Code a smaller window than the 1440 by 900 the steps are written for, 1024 by 677, where the
      chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
      to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
-     take the same level. A window of that size keeps its zoom. */
-  if (process.platform === 'darwin') {
+     take the same level. A window of that size keeps its zoom. AGENT_TOWER_CHAT_UI_ZOOM=<level> sets the level on any
+     system instead, 0 for none: a Linux or Windows run can look at a page zoomed out as a Mac runner's is, and a Mac
+     runner's at no zoom. */
+  const zoomGiven = /^-?\d+$/.test(process.env.AGENT_TOWER_CHAT_UI_ZOOM || '') ? Number(process.env.AGENT_TOWER_CHAT_UI_ZOOM) : null;
+  if (zoomGiven !== null || process.platform === 'darwin') {
     const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => null);
-    ZOOM.level = at ? fitZoom(at[0], at[1]) : 0;
+    ZOOM.level = zoomGiven !== null ? zoomGiven : at ? fitZoom(at[0], at[1]) : 0;
     if (ZOOM.level) {
-      console.log(`  note  the window is ${at[0]} by ${at[1]}; it is zoomed to level ${ZOOM.level}`);
+      console.log(`  note  the window is ${at && at[0]} by ${at && at[1]}; it is zoomed to level ${ZOOM.level}${zoomGiven !== null ? ' (AGENT_TOWER_CHAT_UI_ZOOM)' : ''}`);
       await setting('window.zoomLevel', ZOOM.level);
-      await until(async () => ((await page.evaluate(() => window.innerWidth).catch(() => 0)) > at[0] ? true : null), 15000);
-    }
+      await until(async () => { const w = await page.evaluate(() => window.innerWidth).catch(() => 0); return at && w && w !== at[0] ? true : null; }, 15000);
+    } else if (zoomGiven !== null) console.log('  note  AGENT_TOWER_CHAT_UI_ZOOM=0: the window is not zoomed');
   }
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
@@ -876,15 +913,24 @@ async function main() {
     await ext('return api.test.engineSources.dispose();');
     try { return await body(); } finally { await ext('return api.test.engineSources.start();').catch(() => {}); }
   };
-  /* Closes the window after the failures are saved, then copies VS Code's logs. */
+  /* Closes the window after the failures are saved, then copies VS Code's logs. A window that has not closed within
+     CLOSE_MS is ended, with the processes the run started (lib/run-deadline.js closeOrStop). */
   const closeWindow = async () => {
-    agentHostWatching = false;
-    await agentHostWatch;
-    if (agentHostCleared) console.log(`  note  cleared VS Code's notice "${AGENT_HOST_FAILED}" ${agentHostCleared} time(s)`);
-    await Promise.all(keeping);
-    await w.close();
+    const closing = (async () => {
+      agentHostWatching = false;
+      await agentHostWatch;
+      if (agentHostCleared) console.log(`  note  cleared VS Code's notice "${AGENT_HOST_FAILED}" ${agentHostCleared} time(s)`);
+      await Promise.all(keeping);
+      await w.close();
+    })();
+    await deadline.closeOrStop({ closing, window: w, root, say: (line) => console.log(line) });
     try { fs.cpSync(path.join(p.user, 'logs'), path.join(OUT, 'vscode-logs'), { recursive: true }); } catch (e) { console.log(`  note  VS Code's logs were not copied: ${e.message}`); }
   };
+  /* Once the window has closed and the run's own helpers are stopped: ends what the run started that still runs, such as
+     a second VS Code that a step's command line started on the run's profile outside the window's processes
+     (lib/run-deadline.js stopLeft). */
+  const stopLeft = () => deadline.stopLeft({ root, say: (line) => console.log(line) })
+    .catch((e) => console.log(`  note  the processes left by this run were not looked for: ${(e && e.message) || e}`));
   const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
     .catch(() => ({ size: 'of unknown size' }));
   console.log(`  note  VS Code ${drawn.version || 'of unknown version'} on ${process.platform}-${process.arch}, its window ${drawn.size}`);
@@ -1134,6 +1180,7 @@ async function main() {
       await closeWindow();
       finishNetGuard();
       if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
+      await stopLeft();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -1151,6 +1198,7 @@ async function main() {
     } finally {
       await closeWindow();
       finishNetGuard();
+      await stopLeft();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -1169,6 +1217,7 @@ async function main() {
       await closeWindow();
       finishNetGuard();
       console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
+      await stopLeft();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -1206,7 +1255,7 @@ async function main() {
 
     if (step('basics')) {
       // 1. The work plan plugin is in place, and Agent Tower's session list has none of this extension's conversations yet.
-      const inPlace = await until(() => ['index.js', 'hooks/plan_common.py', 'hooks/plan_agent.py', 'hooks/inject-work-plan.py'].every((f) => fs.existsSync(path.join(pluginHome, f)))
+      const inPlace = await until(() => ['index.js', 'hooks/plan_common.js', 'hooks/plan_agent.js', 'hooks/inject-work-plan.js'].every((f) => fs.existsSync(path.join(pluginHome, f)))
         && fs.existsSync(path.join(plansDir, 'config.json')), 20000);
       check(inPlace, "the extension's folder has the work plan plugin, its scripts and config.json");
       await sessionList.empty({ page, call, ext, check, shot, until, sleep });
@@ -3306,14 +3355,22 @@ async function main() {
             // details, which have a Stop button.
             await turn('Use the shell tool to start the command "sleep 25; echo bg-done" in the background, without waiting for it to finish. Then reply with only the word started and end your response at once.', '19');
             const bgLine = await until(() => chat.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? b.querySelector('summary').textContent : null; }), 20000);
-            if (bgLine) await chat.click('#background summary');
-            const bgRows = bgLine && await chat.evaluate(() => [...document.querySelectorAll('#background .map-work .map-item')].map((r) => {
-              const card = r.querySelector('.map-card');
-              return { key: r.dataset.key, text: card.textContent.replace(/\u00a0/g, ' '), row: card.classList.contains('map-row'), stop: !!r.querySelector('.map-stop') };
-            }));
-            const bgMine = (bgRows || []).find((r) => /sleep 25/.test(r.text));
+            /* The pill shows the agent map in the conversation's place, and the view's List opens the map's dialog over it
+               (lib/map-dialog.js); closing the dialog shows the conversation again. A row is drawn in the dialog while it
+               is closed too, so the rows are read only once they are shown. */
+            const bgOpen = bgLine ? await MAP_DIALOG.open(chat) : false;
+            const bgRows = bgOpen && await until(() => chat.evaluate(() => {
+              const rows = [...document.querySelectorAll('#background .map-work .map-item')].map((r) => {
+                const card = r.querySelector('.map-card');
+                return { key: r.dataset.key, text: card.textContent.replace(/\u00a0/g, ' '), row: card.classList.contains('map-row'), stop: !!r.querySelector('.map-stop'),
+                  shown: card.getClientRects().length > 0 };
+              });
+              return rows.some((r) => r.shown) ? { rows, view: document.body.classList.contains('map-view') } : null;
+            }), 5000);
+            const bgMine = ((bgRows && bgRows.rows) || []).find((r) => /sleep 25/.test(r.text) && r.shown);
+            check(!!bgRows && bgRows.view, "the background pill shows the agent map in the conversation's place, and the map's List opens its dialog with the command's row in sight", { bgLine, bgOpen, bgRows });
             check(/^1 command$/.test(bgLine || '') && !!bgMine && /background command/.test(bgMine.text) && bgMine.row && !bgMine.stop,
-              'a command moved to the background shows on the background pill under the input box, and in its agent map as a row with what it runs and its kind, without a Stop of its own', { bgLine, bgRows });
+              'a command moved to the background shows on the background pill under the input box, and in its agent map as a row with what it runs and its kind, without a Stop of its own', { bgLine, bgOpen, bgRows });
             if (bgMine) await chat.click(`#background .map-item[data-key="${bgMine.key}"] .map-card`);
             const bgDetail = bgMine && await until(() => chat.evaluate(() => {
               const d = document.querySelector('#background .map-task-detail');
@@ -3327,10 +3384,11 @@ async function main() {
             check(!!bgDetail && bgDetail.stop === (process.platform === 'linux' ? 'on' : 'off'),
               'its details have a Stop button, usable where /proc tells this conversation\'s processes apart (Linux) and greyed out elsewhere', bgDetail);
             await shot('19-background', { features: ['background pill', 'agent map'],
-              expect: 'A dialog over the darkened page with, at its top, a back arrow, a green dot, the title "sleep 25; echo bg-done" and a × at the right. Under it a line starting with a bold "Running", then "· background command · <n>s"; under that a framed box in a code font with "$ sleep 25; echo bg-done"; then a small framed "Stop" button. Under the message box, behind the dark cover, the pill reads "1 command".',
+              expect: 'A dialog over the darkened page with, at its top, a back arrow, a green dot, the title "sleep 25; echo bg-done" and a × at the right. Under it a line starting with a bold "Running", then "· background command · <n>s"; under that a framed box in a code font with "$ sleep 25; echo bg-done"; then a small framed "Stop" button. Behind the dark cover the agent map stands in the conversation\'s place, its "Agent map" heading at the top, and under the message box the pill reads "1 command".',
               part: '#workbench\\.parts\\.editor' });
-            /* The dialog covers the permission buttons clicked below. */
-            if (bgLine) await chat.click('#background .map-close');
+            /* The dialog covers the permission buttons clicked below; closing it shows the conversation again. A command
+               that has ended by now took the dialog away with it. */
+            if (bgLine) await chat.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });
             const bgGone = await until(async () => {
               for (const b of await chat.$$('button[data-decision="allowOnce"]')) if (await b.isVisible()) await b.click();
               return chat.evaluate(() => document.getElementById('background').hidden && document.body.dataset.status === 'idle');
@@ -3448,7 +3506,7 @@ async function main() {
             if (forked) {
               await slh.show();
               check(!!slh.sl && !!await slh.wait((r) => slh.find(r, forked, 'closed') && (slh.find(r, forked, 'ungrouped') || {}).stripe === 'closed', 15000),
-                "after its tab closes, the fork is in Agent Tower's Recently closed section and has the grey stripe in Ungrouped", slh.sl && await slh.rows());
+                "after its tab closes, the fork is in Agent Tower's Recently closed section and is placed as closed in Ungrouped", slh.sl && await slh.rows());
             }
           }
 
@@ -3557,24 +3615,26 @@ async function main() {
         expect: 'The panel at the bottom shows Agent Tower\'s Conversations view, which lists this conversation by its title (possibly cut short) with no icon in front of it (Agent Tower draws a source\'s logo only once more than one source is registered) and no activity dot, since the conversation has stopped.',
         part: '#workbench\\.parts\\.panel' });
 
-      // 4b. With a second source registered, Agent Tower draws this source's logo on its rows, in each theme.
+      // 4b. With a second source registered, Agent Tower draws an icon of this source on its rows, in each theme: the
+      //     letter icon its tabs have when the source gives row icons (chat/src/host/logo.js, <prefix>tab-<state>-<theme>-
+      //     <hash>.svg), otherwise its logo with the row's dot (src/sourceicons.js, under conversation-icons/).
       const second = await call(`const ap = vscode.extensions.getExtension('xnervwang.agent-tower').exports.agentTower;
         const r = ap.registerSource({ protocol: 1, id: 'look-second', label: 'Second source', listConversations: async () => [] });
         global.__lookSecond = r.registration; return r.accepted;`);
       const logoShown = () => until(() => page.evaluate(() => {
         const panel = document.getElementById('workbench.parts.panel');
-        return !!panel && [...panel.querySelectorAll('.monaco-list-row *')].some((e) => /conversation-icons/.test(e.style.backgroundImage || ''));
+        return !!panel && [...panel.querySelectorAll('.monaco-list-row *')].some((e) => /conversation-icons|tab-[A-Za-z]+-(?:light|dark)-/.test(e.style.backgroundImage || ''));
       }), 30000);
-      check(second === true && await logoShown(), "with a second source registered, Agent Tower's rows of this source show the Agent Tower logo", { second });
+      check(second === true && await logoShown(), "with a second source registered, Agent Tower's rows of this source show the source's icon", { second });
       await page.mouse.move(800, 300);
       await shot('05b-agent-tower-logo-dark', { features: ['Agent Tower logo'],
-        expect: 'Agent Tower\'s Conversations view in the dark theme: this conversation\'s row starts with the Agent Tower logo, the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour, in light grey, readable against the dark panel, about the size of a tree icon, with no activity dot since the conversation has stopped.',
+        expect: 'Agent Tower\'s Conversations view in the dark theme: this conversation\'s row starts with OpenCode\'s icon, the letter O in a small square in OpenCode\'s blue, the same icon as its chat tab (framed, not filled, since the conversation\'s program has stopped), followed by the title.',
         part: '#workbench\\.parts\\.panel' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme');
       await logoShown();
       await page.mouse.move(800, 300);
       await shot('05c-agent-tower-logo-light', { features: ['Agent Tower logo'],
-        expect: 'The same Conversations view in the light theme: the row\'s Agent Tower logo is now dark grey on the light panel (the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour), readable, with no dot.',
+        expect: 'The same Conversations view in the light theme: the row still starts with OpenCode\'s letter icon, the O in a small square in OpenCode\'s blue, drawn for the light theme.',
         unchanged: 'The rows and their titles, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.panel' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
@@ -4581,6 +4641,44 @@ async function main() {
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }
+    if (!real && step('retitle-shells')) {
+      /* lib/retitle-shells.js gets a window of its own, with its own home, chat home and Codex home, and with its
+         conversations in the conversation host, as by default: Claude Code on the stand-in claude program and Codex on
+         the stand-in app-server, which plays a rename from a shell's command line and lists the threads it renamed. */
+      const q = { exts: path.join(root, 'exts-retitle-shells'), user: path.join(root, 'user-retitle-shells'), folder: p.folder, control: path.join(root, 'ctl-retitle-shells') };
+      const homeR = path.join(root, 'home-retitle-shells');
+      const homes = cleanEnv(homeR, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-retitle-shells'), CODEX_HOME: path.join(root, 'codex-home-retitle-shells'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'retitle-shells-stand-in.jsonl');
+      const codexLog = path.join(root, 'retitle-shells-codex.jsonl');
+      const extras = [path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js'), path.join(ROOT, 'test', 'fake-codex', 'retitle-lines.js')].join(path.delimiter);
+      let last = null;
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the retitle-shells window failed: ${r.out}`);
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
+          'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-retitle-shells-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/retitle-shells').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-retitle-shells'), { recursive: true }); } catch (e) { console.log(`  note  the retitle-shells window's logs were not copied: ${e.message}`); }
+        try {
+          fs.cpSync(path.join(homeR, '.agent-tower', 'run'), path.join(OUT, 'host-run-retitle-shells'), { recursive: true,
+            filter: (src) => { try { return fs.statSync(src).isDirectory() || /\.(log|json)$/.test(src); } catch (_) { return false; } } });
+        } catch (e) { console.log(`  note  the retitle-shells window's conversation host logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
+    }
     await stepFiles.before('claude-mode-line-kept');
     /* An auto mode line closed on a Claude Code page stays closed for the user on this computer: on a new page, after a
        reload, after VS Code is quit and opened again with the pages' own storage emptied, and in another VS Code on the
@@ -4812,6 +4910,7 @@ async function main() {
     finishNetGuard();
     if (compared) compared.stop();
     if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
+    await stopLeft();
     /* Each run's folders, VS Code's profile among them, take tens of megabytes; a failed run's stay for its logs. */
     if (failed) console.log(`  note  the temporary root is kept for its logs: ${root}`);
     else { try { fs.rmSync(root, { recursive: true, force: true }); } catch (e) { console.log(`  note  the temporary root was not removed: ${e.message}`); } }
@@ -4820,4 +4919,5 @@ async function main() {
   process.exitCode = failed ? 1 : 0;
 }
 
-main().then(afterRun).catch((e) => { console.error((e && e.stack) || e); process.exitCode = 1; });
+main().then(afterRun).catch((e) => { console.error((e && e.stack) || e); process.exitCode = 1; })
+  .finally(() => deadline.exitWithin({ stop: () => deadline.stopRun({ window: LIVE.window, root: LIVE.root }), say: (line) => console.log(line) }));

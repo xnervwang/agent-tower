@@ -1,0 +1,10 @@
+{
+ "format": 1,
+ "said": [
+  {
+   "text": "What I was asked.",
+   "at": 1700000000000
+  }
+ ],
+ "reply": "My reply."
+}

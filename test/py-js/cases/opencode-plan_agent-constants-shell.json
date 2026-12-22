@@ -1,0 +1,119 @@
+{
+  "agent": "opencode",
+  "module": "plan_agent",
+  "env": {
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": "shell",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "calls": [
+    {
+      "get": "AGENT"
+    },
+    {
+      "get": "SETTING_PREFIX"
+    },
+    {
+      "get": "SOURCE_ID"
+    },
+    {
+      "get": "DATA_ENV"
+    },
+    {
+      "get": "FALLBACK"
+    },
+    {
+      "get": "EXTRA_DEFAULTS"
+    },
+    {
+      "get": "SESSION_ID"
+    },
+    {
+      "get": "EXAMPLE_SESSION_ID"
+    },
+    {
+      "get": "TURN_FIELD"
+    },
+    {
+      "get": "SELF_ENV"
+    },
+    {
+      "get": "NO_GROUPING"
+    },
+    {
+      "get": "TOOLS"
+    },
+    {
+      "get": "PLAN_TOOLS"
+    },
+    {
+      "get": "WAITING_ON_WORD"
+    },
+    {
+      "get": "QUESTION_WORD"
+    },
+    {
+      "get": "AWAITS_WORD"
+    },
+    {
+      "get": "AWAITS_TITLE_WORD"
+    },
+    {
+      "get": "NOTE_WORD"
+    },
+    {
+      "get": "SESSION_HINT"
+    },
+    {
+      "get": "READ_HINT"
+    },
+    {
+      "get": "CHANGING_TOOLS"
+    },
+    {
+      "get": "SHELL_TOOLS"
+    },
+    {
+      "get": "TOLD_BY"
+    },
+    {
+      "get": "MAYBE_CALL"
+    },
+    {
+      "get": "MAYBE_USER"
+    },
+    {
+      "get": "AFTER_OFFER"
+    },
+    {
+      "get": "MAINTAIN_SKILL"
+    },
+    {
+      "get": "STOP_REENTERS"
+    },
+    {
+      "get": "BRIEF_AFTER_MOVES"
+    },
+    {
+      "get": "REMIND_EVENT"
+    },
+    {
+      "get": "PANEL_FIXED"
+    },
+    {
+      "get": "SKILL_SEARCH_RUN"
+    },
+    {
+      "get": "SKILL_SEARCH_LOAD"
+    },
+    {
+      "get": "SKILL_SEARCH_SKILL"
+    },
+    {
+      "function": "chat_home",
+      "args": []
+    }
+  ]
+}

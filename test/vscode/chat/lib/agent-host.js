@@ -269,7 +269,7 @@ async function run(t) {
   /* The host keeps it idle, so the list counts it closed from when its tab closed, as the Claude Code panel's
      conversation is once its process leaves with the tab (src/session-list.js closedAt). */
   const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section === 'closed') && r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'closed'), 20000);
-  check(!!liveRows, 'and though the host keeps it, idle, it is in Recently closed and its row has the closed stripe',
+  check(!!liveRows, 'and though the host keeps it, idle, it is in Recently closed and its row is placed as closed',
     (liveRows || await list.rows().catch(() => [])).filter((x) => x.id === id).map((x) => [x.section, x.stripe]));
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too

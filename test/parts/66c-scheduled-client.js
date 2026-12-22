@@ -37,6 +37,7 @@ module.exports = async ({ ok, eq, tmp, root, note }) => {
     resume: () => ({ status: 'active' }),
     runNow: () => { throw new Error('it waits for approval'); },
     markSeen: () => ({}),
+    history: (a) => ({ rows: [], total: 0, page: a.page, anchor: a.anchor }),
   };
   const host = createHost({ d, version: 't', log: () => {}, idleHostMs: 60000,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
@@ -59,14 +60,16 @@ module.exports = async ({ ok, eq, tmp, root, note }) => {
     'pause(), resume() and remove() the scheduler\'s answers');
   eq(await c.markSeen(ID, ['a1b2c3d4e5f6-1', 7, 'a1b2c3d4e5f6-2']), {}, 'markSeen() marks runs seen');
   eq(await c.markSeen(ID, []), {}, 'and with no runs asks nothing');
+  eq([await c.history(ID, 3, 270), await c.history(ID, -1, 'x')], [{ rows: [], total: 0, page: 3, anchor: 270 }, { rows: [], total: 0, page: 1, anchor: 0 }],
+    'history() asks for a page, the first for a page that is not a whole number from 1, and an anchor of 0 for one that is not');
   eq(asked, [['list', { folder: '/w/budget' }], ['create', { task: { name: 'Morning triage' } }], ['update', { id: ID, revision: 3, patch: { name: 'Triage' } }],
     ['update', { id: ID, revision: 2, patch: { name: 'Triage' } }], ['pause', { id: ID }], ['resume', { id: ID }], ['delete', { id: ID }],
-    ['markSeen', { id: ID, runIds: ['a1b2c3d4e5f6-1', 'a1b2c3d4e5f6-2'] }]],
+    ['markSeen', { id: ID, runIds: ['a1b2c3d4e5f6-1', 'a1b2c3d4e5f6-2'] }], ['history', { id: ID, page: 3, anchor: 270 }], ['history', { id: ID, page: 1, anchor: 0 }]],
   'each goes as schedules.<op> with the arguments the scheduler takes, a run id that is not text left out');
   const failed = await c.runNow(ID);
   eq([typeof failed.failed, /waits for approval/.test(failed.failed), logged.length], ['string', true, 1], 'a request the scheduler fails resolves with the reason, logged');
   eq(await c.pauseAll(), { unsupported: true }, 'a request the host has no module for says the host has no scheduler');
-  eq([await c.pause('not-an-id'), asked.length], [{ failed: 'no task was named' }, 9], 'a call with no task id asks nothing');
+  eq([await c.pause('not-an-id'), await c.history('not-an-id'), asked.length], [{ failed: 'no task was named' }, { failed: 'no task was named' }, 11], 'a call with no task id asks nothing');
 
   await host.close({});
   ok('the host closed');

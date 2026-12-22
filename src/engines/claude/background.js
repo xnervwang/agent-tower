@@ -85,6 +85,7 @@ const fs = require('fs');
 const path = require('path');
 const { claudeRecordElsewhere } = require('./machine');
 const { createTracker } = require('./left-running');
+const { shellCommand } = require('../../../chat/src/host/shell-calls');
 
 /* How early the program may run a one-shot prompt, and how long after its time one that did not show is dropped. */
 const EARLY_MS = 90000;
@@ -1024,14 +1025,17 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     result(id, { meta = null, text = '', isError = false } = {}) {
       const out = [];
       const call = calls.get(String(id || ''));
+      /* A command of the Bash or the PowerShell tool (shell-calls.js shellCommand()), whose `claude` words read the same
+         in either shell. */
+      const shell = !!call && shellCommand('claude', call.name, call.input) !== null;
       /* A command may have left something running outside the program, finished or not. */
-      if (call && call.name === 'Bash' && left) left.kick();
-      if (call && call.name === 'Bash') nameWorkers(workerIdsIn(str(call.input.command), text));
+      if (shell && left) left.kick();
+      if (shell) nameWorkers(workerIdsIn(str(call.input.command), text));
       if (!call || isError) return out;
       const r = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
       const input = call.input;
       /* The file a command or a monitor in the background writes its output to. */
-      if ((call.name === 'Bash' || call.name === 'Monitor') && typeof r.backgroundOutputPath === 'string' && r.backgroundOutputPath.trim()) call.file = r.backgroundOutputPath.trim().slice(0, 1000);
+      if ((shell || call.name === 'Monitor') && typeof r.backgroundOutputPath === 'string' && r.backgroundOutputPath.trim()) call.file = r.backgroundOutputPath.trim().slice(0, 1000);
       const named = call.name === 'CronCreate' && typeof r.id !== 'string' ? SCHEDULED.exec(String(text || '')) : null;
       if (call.name === 'CronCreate' && (typeof r.id === 'string' || named)) {
         /* Without the program's account of the call, its text names the job and says whether it recurs. */
@@ -1046,12 +1050,12 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         if (del) timers.delete(del);
       } else if (call.name === 'CronList' && Array.isArray(r.jobs)) {
         fromList(r.jobs);
-      } else if (call.name === 'Bash' && /--bg\b/.test(str(input.command))) {
+      } else if (shell && /--bg\b/.test(str(input.command))) {
         /* Only a command that ran `claude --bg` starts a session of this conversation's: another command's output can
            show a launch line too (an old output printed again, another conversation's launch echoed). */
         launches(text, String(id), out);
         if (typeof r.backgroundOutputPath === 'string') call.output = r.backgroundOutputPath;
-      } else if (call.name === 'Bash' && isWorkerCommand(str(input.command)) && typeof r.backgroundOutputPath === 'string' && wantsNames()) {
+      } else if (shell && isWorkerCommand(str(input.command)) && typeof r.backgroundOutputPath === 'string' && wantsNames()) {
         /* A worker started in the background prints its stream-json lines, with its session id, into its own file. */
         call.output = r.backgroundOutputPath;
         call.worker = true;

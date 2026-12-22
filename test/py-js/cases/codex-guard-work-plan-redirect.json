@@ -1,0 +1,16 @@
+{
+ "agent": "codex",
+ "script": "guard-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "PreToolUse",
+  "session_id": "01a2fa4e-0000-7000-8000-000000000003",
+  "turn_id": "t1",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "echo '{}' > {ROOT}/home/.codex/plugins/data/agent-work-plan-agent-tower/01a2fa4e-0000-7000-8000-000000000003.json"
+  }
+ }
+}

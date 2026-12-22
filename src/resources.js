@@ -13,6 +13,20 @@
  * id>/<session id>.json, { format: 1, resources: [{ path, kind, added, machine, stat: { dev, ino }, note?, repo?, from? }] }.
  * A file of a newer format is read and never written. OpenCode's conversations may be under either of its two ids.
  *
+ * `dev` and `ino` are decimal text, read and compared as exact integers against an lstat with bigint: NTFS gives a file
+ * whose record was reused many times an id above 2^53, where neighbouring ids are one Number, so that the file renamed
+ * over a registered one could pass for it. An earlier version wrote them as JSON numbers and reads only those: it takes
+ * an entry with text for one without a stat, which it leaves unticked. A number is read as follows (idsAsText()):
+ * resources.py wrote it as the exact integer, but this extension's own rewrite wrote back what JSON.parse had made of
+ * it, a Number's digits. So a number a Number holds exactly, or one above 2^53 whose digits are its Number's own, is
+ * kept a Number and compared as one, as it was when it was written, and an unchanged path is not taken for a changed
+ * one; one above 2^53 whose digits a Number would change was written exactly, and is read as text. That rewrite wrote
+ * every integer of an entry so, so beside such text (as Python 3.12 writes a dev on Windows) a number with its Number's
+ * digits is exact as well (statIds()). A rewrite writes as text what is exact and leaves the other numbers as they are. The format stays 1: an earlier version reads the file
+ * and only loses the stat of the entries with text, where a newer format would stop it from changing the file at all.
+ * On Windows only the low 32 bits of `dev` are compared: Python from 3.12 gives the volume's 64-bit serial number, and
+ * Node, like Python before 3.12, the 32-bit one, which is its low half.
+ *
  * Which items a deletion removes unless the user unticks them (checked()): the conversation's scratch folder, a
  * worktree, and a file or folder whose resolved path is in the temporary folder, when all of these hold: it is still
  * the thing registered (its dev and ino are those recorded, and a worktree is still in `git worktree list` of its main
@@ -62,7 +76,7 @@ const safeName = (s) => /^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$/.test(String(s || ''
 const fold = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const within = (child, parent) => { const c = fold(child), p = fold(parent); return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep); };
 const realOr = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
-const lstatOr = (p) => { try { return fs.lstatSync(p); } catch (_) { return null; } };
+const lstatOr = (p, bigint = false) => { try { return bigint ? fs.lstatSync(p, { bigint: true }) : fs.lstatSync(p); } catch (_) { return null; } };
 const keyOf = (sourceId, sessionId) => `${sourceIds.isOpencode(sourceId) ? sourceIds.OPENCODE : sourceId}:${sourceId === CLAUDE ? String(sessionId).toLowerCase() : sessionId}`;
 
 /* "1.2 GB", as the confirmations write a size. */
@@ -74,13 +88,63 @@ function sizeText(bytes) {
   return `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10} ${units[u]}`;
 }
 
+/* A stat's dev or ino as text, the digits of an integer up to 128 bits. */
+const ID_TEXT = /^(0|[1-9][0-9]{0,38})$/;
+/* Whether the integer written as `digits` is one a Number holds only as other digits: above 2^53 and not a Number's own. */
+const loses = (digits) => { const n = Number(digits); return !Number.isSafeInteger(n) && String(n) !== digits; };
+
+/* `text`, a registration, with each dev or ino written as an integer a Number would change put in quotes, so that
+   JSON.parse keeps its digits. A string is passed over whole, so that digits inside one are never taken for a value. */
+function idsAsText(text) {
+  return text.replace(/"((?:[^"\\]|\\.)*)"(?:(\s*:\s*)([0-9]+)(?![0-9.eE]))?/g,
+    (all, name, colon, digits) => (digits && (name === 'dev' || name === 'ino') && loses(digits) ? `"${name}"${colon}"${digits}"` : all));
+}
+
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+/*
+ * `stat`'s dev and ino, each text or a Number as JSON.parse(idsAsText()) read it. A Number above 2^53 is exact, its
+ * digits written as they are, when the other is text above 2^53: only an integer written exactly is such text, and an
+ * entry this extension's rewrite wrote had a Number's digits for each of its integers.
+ */
+function statIds(stat) {
+  const exact = (v) => typeof v === 'string' && ID_TEXT.test(v) && BigInt(v) > MAX_SAFE;
+  const unsafe = (v) => Number.isInteger(v) && !Number.isSafeInteger(v);
+  let { dev, ino } = stat;
+  if (exact(dev) && unsafe(ino)) ino = String(ino);
+  else if (exact(ino) && unsafe(dev)) dev = String(dev);
+  return { dev, ino };
+}
+
+/* A stat field as read: its text, a Number, or null. */
+const idField = (v) => (typeof v === 'string' ? (ID_TEXT.test(v) ? v : null) : Number.isFinite(v) ? v : null);
+
+/* Whether a registered dev or ino `kept` is `now`, an lstat's bigint: text exactly, a Number as a Number. */
+const sameId = (kept, now) => (typeof kept === 'string' ? kept === String(now) : kept === Number(now));
+const LOW32 = 0xffffffffn;
+/* A registered dev's low 32 bits; null for a Number that is not an integer. */
+const low32 = (kept) => (typeof kept === 'string' || Number.isInteger(kept) ? BigInt(kept) & LOW32 : null);
+
+/* Whether `st`, an lstat with bigint, is the thing `stat` registered; `win`, on Windows, compares dev by its low 32 bits. */
+const sameThing = (stat, st, win = false) => !!stat && (win ? low32(stat.dev) === (st.dev & LOW32) : sameId(stat.dev, st.dev)) && sameId(stat.ino, st.ino);
+
+/* `raw`, an entry as written, with a dev or ino that is exact as a Number written as text. */
+function withIdsAsText(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.stat || typeof raw.stat !== 'object') return raw;
+  const text = (v) => (Number.isSafeInteger(v) && v >= 0 ? String(v) : v);
+  const ids = statIds(raw.stat);
+  const stat = Object.assign({}, raw.stat, { dev: text(ids.dev), ino: text(ids.ino) });
+  return Object.assign({}, raw, { stat });
+}
+
 /* A registered resource as read, or null for one this version cannot use. */
 function entryOf(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const p = raw.path;
   if (typeof p !== 'string' || !path.isAbsolute(p) || p.length > 4096) return null;
   if (!KINDS.includes(raw.kind)) return null;
-  const st = raw.stat && typeof raw.stat === 'object' && Number.isFinite(raw.stat.dev) && Number.isFinite(raw.stat.ino) ? { dev: raw.stat.dev, ino: raw.stat.ino } : null;
+  const read = raw.stat && typeof raw.stat === 'object' ? statIds(raw.stat) : null;
+  const ids = read ? { dev: idField(read.dev), ino: idField(read.ino) } : null;
+  const st = ids && ids.dev !== null && ids.ino !== null ? ids : null;
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { path: p, kind: raw.kind, added: str(raw.added, 40), note: str(raw.note, 300), repo: raw.kind === 'worktree' && typeof raw.repo === 'string' && path.isAbsolute(raw.repo) ? raw.repo : '',
     from: str(raw.from, 240), machine: str(raw.machine, 255), stat: st };
@@ -93,7 +157,7 @@ function readFile(file) {
     return e && e.code === 'ENOENT' ? { entries: [], format: FORMAT, readOnly: false, error: '', missing: true } : { entries: [], format: FORMAT, readOnly: true, error: (e && e.message) || String(e) };
   }
   let data;
-  try { data = JSON.parse(text); } catch (e) { return { entries: [], format: FORMAT, readOnly: true, error: `${file} is not valid JSON` }; }
+  try { data = JSON.parse(idsAsText(text)); } catch (e) { return { entries: [], format: FORMAT, readOnly: true, error: `${file} is not valid JSON` }; }
   if (!data || typeof data !== 'object' || !Array.isArray(data.resources) || !Number.isInteger(data.format)) {
     return { entries: [], format: FORMAT, readOnly: true, error: `${file} is not a registration of resources` };
   }
@@ -102,8 +166,9 @@ function readFile(file) {
 }
 
 function createResources({ home = chatHome, hostname = () => os.hostname(), tmpdirs = () => [os.tmpdir(), '/tmp'], uid = () => (typeof process.getuid === 'function' ? process.getuid() : os.userInfo().username),
-  execFile = cp.execFile, systemTrash = null, rename = fs.renameSync, now = Date.now, lockWaitMs = LOCK_WAIT_MS, say = () => {} } = {}) {
+  execFile = cp.execFile, systemTrash = null, rename = fs.renameSync, now = Date.now, lockWaitMs = LOCK_WAIT_MS, say = () => {}, platform = process.platform } = {}) {
   const root = () => path.join(home(), 'resources');
+  const win = platform === 'win32';
   const listeners = new Set();
   const changed = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* a listener's own trouble */ } } };
   const filesOf = (sourceId, sessionId) => (safeName(sessionId) ? folderIds(sourceId).filter(safeName).map((id) => path.join(root(), id, fileName(sourceId, sessionId))) : []);
@@ -182,12 +247,12 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
    */
   async function judge(entry, { except = new Set(), workspace = [], every = null } = {}) {
     const item = { path: entry.path, kind: entry.kind, entry, missing: false, locked: false, picked: false, why: '', holders: [] };
-    const st = lstatOr(entry.path);
+    const st = lstatOr(entry.path, true);
     if (!st) return Object.assign(item, { missing: true, locked: true, why: 'no longer there' });
     if (!entry.machine || entry.machine !== hostname()) return Object.assign(item, { locked: true, why: entry.machine ? `made on ${entry.machine}` : 'made on another machine' });
     item.holders = holdersOf(entry.path, except, every);
     if (item.holders.length) return Object.assign(item, { locked: true, why: 'another conversation also holds it' });
-    if (!entry.stat || entry.stat.dev !== st.dev || entry.stat.ino !== st.ino) return Object.assign(item, { why: 'changed since it was registered' });
+    if (!sameThing(entry.stat, st, win)) return Object.assign(item, { why: 'changed since it was registered' });
     if ((workspace || []).some((w) => w && within(realOr(w), realOr(entry.path)))) return Object.assign(item, { why: 'a workspace folder is in it' });
     if (entry.kind === 'worktree') {
       if (!st.isDirectory() || !entry.repo || !(await listedWorktree(entry.repo, entry.path))) return Object.assign(item, { why: 'git no longer lists it as a worktree' });
@@ -249,7 +314,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
       const r = readFile(file);
       if (r.missing) return 0;
       if (r.readOnly) throw new Error(r.error || `${file} was written by a newer Agent Tower`);
-      const kept = r.data.resources.filter((x) => !(x && typeof x === 'object' && drop(x)));
+      const kept = r.data.resources.filter((x) => !(x && typeof x === 'object' && drop(x))).map(withIdsAsText);
       const gone = r.data.resources.length - kept.length;
       if (!gone) return 0;
       if (!kept.length) fs.unlinkSync(file);
@@ -307,9 +372,9 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
   /* Removes item `it` ({ path, kind, entry }): { path, outcome: 'removed' | 'kept', how, reason }. */
   async function remove(it) {
     const p = it.path;
-    const st = lstatOr(p);
+    const st = lstatOr(p, true);
     if (!st) return { path: p, outcome: 'removed', how: 'gone', reason: '' };
-    if (it.entry && it.entry.stat && (it.entry.stat.dev !== st.dev || it.entry.stat.ino !== st.ino)) return { path: p, outcome: 'kept', how: '', reason: 'it changed since it was registered' };
+    if (it.entry && it.entry.stat && !sameThing(it.entry.stat, st, win)) return { path: p, outcome: 'kept', how: '', reason: 'it changed since it was registered' };
     if (it.kind === 'worktree') {
       const repo = it.entry && it.entry.repo;
       if (!repo) return { path: p, outcome: 'kept', how: '', reason: 'its repository is not known' };

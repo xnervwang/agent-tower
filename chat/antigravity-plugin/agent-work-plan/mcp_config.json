@@ -1,9 +1,9 @@
 {
   "mcpServers": {
     "work_plan": {
-      "command": "python3",
+      "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/hooks/plan-mcp.py"
+        "${PLUGIN_ROOT}/hooks/plan-mcp.js"
       ]
     }
   }

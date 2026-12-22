@@ -1,0 +1,242 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The agent map as a view in the conversation's place (media/agent-map-view.js): while it shows, the log, the welcome
+   page, the rail and the outline are hidden and the message box stays under it. A map item's details open beside the
+   picture rather than over the page: the dialog the pill used to open stands at the right of the view, with no shade
+   over the rest, and the page's keys keep working. The view covers the log, the welcome page, the rail and the
+   outline, which chat.js makes inert meanwhile, rather than taking them out of the layout: nothing the page lays out
+   from the log's size changes as the view comes and goes (its observers would lay the page out again, which the
+   browser reports as a loop of theirs), and the log comes back where it was scrolled to. It stands under the bottom
+   bar (z-index 20), whose map dialog, menus and boxes open over it, and its bottom is the message box's top; the rail
+   and the outline, which stand over the bottom bar (21), are hidden meanwhile, as they take no room of the log's. */
+body.map-view #rail,
+body.map-view #outline,
+body.map-view #toBottom {
+  visibility: hidden !important;
+}
+/* The bottom bar's top strip, where the bar fades the log out (chat-composer.css #bottom, --fade), takes the page's
+   ground while the view shows: the view ends at the bar, and the log it covers would show through the strip. */
+body.map-view #bottom {
+  background: var(--page-bg, var(--vscode-editor-background)) !important;
+}
+#mapView {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  background: var(--page-bg, var(--vscode-editor-background));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--vscode-foreground);
+  font-size: 12px;
+}
+#mapView[hidden] {
+  display: none;
+}
+/* The cards take the page's own ground, which is the sidebar's in the sidebar (media/graph-cards.css works them out
+   from the editor's). */
+#mapView {
+  --gc-ground: var(--page-bg, var(--vscode-editor-background, #1e1e1e));
+  --gc-card: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 88%, var(--gc-fg) 12%);
+}
+body.vscode-light #mapView {
+  --gc-card: color-mix(in srgb, var(--gc-ground) 97%, var(--gc-fg) 3%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+}
+body.vscode-high-contrast #mapView,
+body.vscode-high-contrast-light #mapView {
+  --gc-card: var(--gc-ground);
+}
+body.map-view #middle {
+  position: relative;
+}
+#mapView .mv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, #7f7f7f33);
+}
+#mapView .mv-title {
+  font-weight: 600;
+  font-size: 12px;
+}
+#mapView .mv-spacer {
+  flex: 1;
+}
+#mapView .mv-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+#mapView .mv-all input {
+  margin: 0;
+}
+#mapView .mv-back {
+  padding: 1px 8px;
+  border: 1px solid var(--gc-border, #7f7f7f55);
+  border-radius: 4px;
+  color: var(--vscode-foreground);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+#mapView .mv-back:hover {
+  background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
+}
+/* The line that says requests wait in the conversation: a thin amber edge, not a block of colour. */
+#mapView .mv-asks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  color: var(--vscode-foreground);
+  background: color-mix(in srgb, var(--gc-amber, #e2b340) 9%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--gc-amber, #e2b340) 40%, transparent);
+  box-shadow: inset 2px 0 0 var(--gc-amber, #e2b340);
+}
+#mapView .mv-asks[hidden],
+#mapView .mv-note[hidden] {
+  display: none;
+}
+#mapView .mv-answer {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  font: inherit;
+  cursor: pointer;
+}
+#mapView .mv-answer:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+#mapView .mv-note {
+  padding: 4px 12px;
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: 0;
+  text-align: center;
+}
+#mapView .mv-canvas > svg {
+  display: inline-block;
+  vertical-align: top;
+  overflow: visible;
+}
+#mapView .mv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 6px 12px 8px;
+  border-top: 1px solid var(--vscode-widget-border, #7f7f7f33);
+}
+#mapView .mv-legend[hidden] {
+  display: none;
+}
+/* The section headings over the columns of media/agent-map-graph.js. */
+#mapView .am-head {
+  fill: var(--gc-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* A row under way: its state's dot, green while doing, amber while it waits on the user, dim while it waits on
+   anything else. */
+#mapView .am-row-dot {
+  fill: var(--gc-quiet);
+}
+#mapView .gc-chip.am-doing .am-row-dot {
+  fill: var(--gc-green);
+}
+#mapView .gc-chip.am-asks .am-row-dot {
+  fill: var(--gc-amber);
+}
+#mapView .gc-chip-row .gc-frame {
+  fill: transparent;
+}
+#mapView .gc-chip-row:hover .gc-frame {
+  fill: var(--gc-card-hover);
+}
+/* A timer's line into this conversation, dotted; and what ended, quieter. */
+#mapView .gc-edge.am-timer,
+#mapView .gc-legend-sample .am-timer {
+  stroke-dasharray: 1.5 3;
+}
+#mapView .gc-card.am-ended {
+  opacity: 0.6;
+}
+#mapView .am-halo {
+  fill: none;
+  stroke: var(--gc-ground);
+  stroke-width: 5;
+  stroke-linecap: butt;
+}
+/* The dots where rows join a bus, in the colour of its line. */
+#mapView .am-join { fill: var(--gc-wait); }
+#mapView .am-join.gc-you { fill: var(--gc-amber); }
+#mapView .am-join.gc-mutual { fill: var(--gc-red); }
+#mapView .am-join.gc-row { fill: var(--gc-quiet); }
+/* The item whose details show beside the picture, or the row picked. */
+#mapView .gc-card.gc-selected .gc-frame,
+#mapView .gc-chip.gc-selected .gc-frame {
+  stroke: var(--gc-accent);
+  stroke-width: 1.6;
+}
+#mapView .gc-edge {
+  transition: opacity 0.12s;
+}
+
+/* The details of a map item, beside the picture. */
+body.map-view.map-pane #background > .bg-list {
+  inset: auto;
+  top: var(--mv-top, 0);
+  right: 0;
+  bottom: var(--mv-bottom, 0);
+  width: min(440px, 50vw);
+  align-items: stretch;
+  justify-content: stretch;
+  background-color: transparent;
+}
+body.map-view.map-pane #background > .bg-list > .map-dialog {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  box-shadow: none;
+  left: 0 !important;
+  top: 0 !important;
+}
+body.map-view.map-pane #mapView {
+  right: min(440px, 50vw);
+}
+
+/* The map button beside Focus view goes where the extension's other own buttons go as the message box's row runs out
+   of room (composer-fit.js OWN; chat-look.css, claude-map-look.css and codex-chrome.css place those): up with the
+   menu's, and on a Codex page's two lines after the model's. */
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body[data-agent] #tools[data-lowered~="menu"] #mapBtn {
+    order: 3;
+  }
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] #mapBtn {
+    order: 4;
+  }
+}
+body.cx-chrome #tools[data-cx-line] #mapBtn {
+  order: 2;
+}
+body[data-look="codex"] #mapBtn:not([aria-pressed="true"]) {
+  opacity: 0.6;
+}

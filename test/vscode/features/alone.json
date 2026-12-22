@@ -1,0 +1,13 @@
+{
+  "id": "alone",
+  "what": "Installed with nothing else that uses it: its chat pages use it, so its views show and no notice says it is alone",
+  "steps": [
+    "alone"
+  ],
+  "looks": [
+    "alone-window"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

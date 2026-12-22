@@ -186,6 +186,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const codex = source('codex', [conv('old', { title: 'Old talk', lastUserAt: now0 - DAY }), conv('mine', { title: 'Open one', lastUserAt: now0 - DAY })]);
     const plain = source('opencode-plus', [conv('o1')], { features: ['sessions'] });
     t.entries.push({ id: 'codex', source: codex }, { id: 'opencode-plus', source: plain });
+    const lines = [];
+    t.host.say = (line) => lines.push(line);
     const list = L.createSessionList(t.host, { now });
     await list.refresh();
     eq([list.addTemporary('codex', 'old', { by: 'supervisor' }).ok, list.isTemporary('codex', 'old')], [false, false],
@@ -199,6 +201,8 @@ module.exports = async ({ eq, tmp, root }) => {
       'an ordinary conversation open here offers Make Temporary in its menu');
     t.control.answer('Make "Open one" temporary?', 'Make Temporary');
     eq(await list.act('makeTemp', ['["codex","mine"]']), 'done', 'and the user makes it temporary after saying yes');
+    eq(lines.filter((l) => /made temporary/.test(l)), ['session list: "Open one" made temporary'],
+      'the output channel says it was made temporary, as it says when one is kept');
     await list.refresh();
     eq([list.isTemporary('codex', 'mine'), list.store().record('codex', 'mine').temp.by, allRows(list).includes('mine')], [true, 'convert', false],
       'it is temporary and leaves the list');

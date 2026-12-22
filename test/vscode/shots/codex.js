@@ -167,18 +167,23 @@ async function sayTwice(t, said) {
 }
 const BACK_TO_KEY = { method: 'account/updated', params: { authMode: 'apikey', planType: null } };
 
-/* The work plan plugin's hooks as hooks/list gives them, from the plugin's own hooks.json, trusted. */
+/* The work plan plugin's hooks as hooks/list gives them, from the plugin's own hooks.json as Agent Tower installs it,
+   trusted: each command starts its script's Node form through Agent Tower's launcher in the demo HOME, as staging
+   rewrites the python3 commands the plugin ships (src/engines/codex/plugin.js fitHooks()). */
 function hooksOf(demo) {
   const id = 'agent-work-plan@agent-tower';
   const file = path.join(REPO, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'hooks.json');
   const all = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const plugin = require(path.join(REPO, 'src', 'engines', 'codex', 'plugin.js'));
+  const program = plugin.programWord(plugin.launcherFor({ agentTowerHome: path.join(demo.home, '.agent-tower') }), process.platform);
+  const installed = (command) => command.replace(/^python3 ("\$\{PLUGIN_ROOT\}\/hooks\/[A-Za-z0-9_.-]+)\.py"/, `${program} $1.js"`);
   const snake = (s) => s.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
   const camel = (s) => s[0].toLowerCase() + s.slice(1);
   const out = [];
   for (const [event, groups] of Object.entries(all.hooks || all)) {
     (groups || []).forEach((g, gi) => ((g && g.hooks) || []).forEach((h, hi) => {
       const hash = `sha256:${String(out.length + 1).padStart(4, '0')}`;
-      out.push({ key: `${id}:hooks/hooks.json:${snake(event)}:${gi}:${hi}`, eventName: camel(event), handlerType: h.type || 'command', command: h.command || '', matcher: g.matcher || null,
+      out.push({ key: `${id}:hooks/hooks.json:${snake(event)}:${gi}:${hi}`, eventName: camel(event), handlerType: h.type || 'command', command: installed(h.command || ''), matcher: g.matcher || null,
         source: 'plugin', sourcePath: path.join(demo.home, '.codex', 'plugins', 'cache', 'agent-tower', 'agent-work-plan', '1.0.0', 'hooks', 'hooks.json'), pluginId: id,
         currentHash: hash, displayOrder: out.length, isManaged: false, timeoutSec: h.timeout || 600, statusMessage: h.statusMessage || null, enabled: true, trustStatus: 'trusted' });
     }));
@@ -238,6 +243,11 @@ async function toEnd(t, f) {
 /* How far t.unpin may move the log: a reply's line of times and model under it makes the end of the log that much
    taller than the demo's own. */
 const LOOSE = { past: 40, into: 30 };
+/* CHART_ROOM: at the end of the demo conversation's log the top of the chart its last reply shows, under the reply's
+   line of times and model, comes under the pinned copy of your message, and t.unpin would have to take the log back
+   from its end by more than the page's end line for it to show whole, which would show the page's Jump to bottom
+   button. The pictures of the page at its end hide the tab bar, which they leave out, so that the page is that much
+   taller and the log need not go back as far. */
 /* The log moved down until no line of its text shows half over the top edge of `sel` (a menu over the page): the line
    that would goes under it whole. */
 async function underTop(t, f, sel) {
@@ -278,6 +288,41 @@ async function offPicture(t, f, box, sel) {
   const y = o.y + to;
   t.log(`offPicture: moved the top edge ${Math.round(y - box.y)} px down off a picture`);
   return { ...box, y, height: box.y + box.height - y };
+}
+/* Box `box` with its top edge moved down off each line of the log's text that would show cut in it: one the edge
+   crosses, such as the line under a picture offPicture() moved the edge to, and one menu `sel` covers the foot of, such
+   as the line underTop() moved under the menu that the page took back to the log's end, which takes the edge to the
+   menu's top. t.edgeClear() counts neither, a line whose middle the menu covers being one it takes for hidden. */
+async function clearTop(t, f, box, sel) {
+  const o = box && f && await t.box(f, 'body');
+  if (!o) return box;
+  const y = await f.evaluate(([y, s]) => {
+    const m = document.querySelector(s);
+    const top = m ? m.getBoundingClientRect().top : Infinity;
+    const log = document.getElementById('log');
+    let edge = y;
+    for (let round = 0; log && round < 20; round++) {
+      let next = edge;
+      const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent.trim()) continue;
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        for (const b of r.getClientRects()) {
+          if (!b.height) continue;
+          if (b.top < edge - 0.5 && b.bottom > edge + 0.5) next = Math.max(next, b.bottom + 4);
+          if (b.top < top - 0.5 && b.bottom > top + 0.5 && top > Math.max(edge, b.top) + 0.5) next = Math.max(next, top);
+        }
+      }
+      if (next === edge) break;
+      edge = next;
+    }
+    return Math.min(edge, top);
+  }, [box.y - o.y, sel]);
+  const at = o.y + y;
+  if (at <= box.y + 0.5) return box;
+  t.log(`clearTop: moved the top edge ${Math.round(at - box.y)} px down off a line of the log`);
+  return { ...box, y: at, height: box.y + box.height - at };
 }
 const post = (f, m) => f.evaluate((x) => window.postMessage({ ...x, now: Date.now() }, '*'), m);
 const closeTabs = (t) => t.call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom || x.input instanceof vscode.TabInputWebview); if (tabs.length) await vscode.window.tabGroups.close(tabs); return tabs.length;').catch(() => 0);
@@ -435,16 +480,18 @@ const shell = (id, line, output) => [{ type: 'toolCall', id, name: 'shell', inpu
 
 const shots = [
   {
-    /* The demo conversation in its tab, at the end of its log: the chart its last reply looked at. */
+    /* The demo conversation in its tab, at the end of its log: the chart its last reply looked at. The tab bar, which the
+       picture leaves out, is hidden (CHART_ROOM). */
     name: 'codex-conversation',
     async arrange(t) {
       makeRepo(t.demo.folder, t.demo.home);
       await closeTabs(t);
+      await t.tabBar(false);
       const f = await page(t);
       await t.unpin(f, true, LOOSE);
     },
     area: (t) => pageBox(t),
-    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
+    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); await t.tabBar(true); },
   },
   {
     /* The card of the last turn that changed files: Undo and View changes, which a project in git has. */
@@ -471,9 +518,10 @@ const shots = [
     },
   },
   {
-    /* The header's Settings menu with a ChatGPT sign-in. */
+    /* The header's Settings menu with a ChatGPT sign-in, over the top of the page at its end (CHART_ROOM). */
     name: 'codex-header-menus',
     async arrange(t) {
+      await t.tabBar(false);
       const f = await page(t);
       await t.unpin(f, true, LOOSE);
       await sayTwice(t, { answers: chatgpt(), notes: [SIGNED_IN] });
@@ -489,7 +537,7 @@ const shots = [
       if (!told) t.log('codex-header-menus: the Settings menu does not name the account');
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return upTo(t, f, ['.cx-pop'], 40); },
-    restore: async (t) => { unsay(t, [BACK_TO_KEY]); await t.unpin(await t.chat(t.demo.codex[0]), false); await t.sleep(1500); },
+    restore: async (t) => { unsay(t, [BACK_TO_KEY]); await t.unpin(await t.chat(t.demo.codex[0]), false); await t.tabBar(true); await t.sleep(1500); },
   },
   {
     /* A reply's More actions, its turn's auto-review having let its commands run. */
@@ -540,15 +588,16 @@ const shots = [
   {
     name: 'codex-context-ring',
     async arrange(t) {
+      await t.tabBar(false);
       const f = await page(t);
       await t.unpin(f, true, LOOSE);
       await t.page.mouse.move(2, 2);
       await f.hover('#ring', { timeout: 8000 });
       await t.sleep(1200);
     },
-    /* 24 px over the box: the edge falls between two rows of the chart behind it. */
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 24); },
-    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
+    /* 36 px over the box: the edge falls between two rows of the chart behind it. */
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 36); },
+    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); await t.tabBar(true); },
   },
   {
     name: 'codex-model-list',
@@ -675,6 +724,7 @@ const shots = [
       const goal = goalOf(th);
       say(t, { answers: { 'thread/goal/get': { goal } }, notes: [{ method: 'thread/goal/updated', params: { threadId: th, turnId: null, goal } }] });
       await t.statusBar(false);
+      await t.tabBar(false);
       const f = await page(t);
       await toEnd(t, f);
       await t.until(() => f.evaluate(() => { const g = document.querySelector('.goal-bar'); return g && !g.hidden ? true : null; }), 15000);
@@ -688,6 +738,7 @@ const shots = [
       unsay(t, [{ method: 'thread/goal/cleared', params: { threadId: t.demo.codex[0] } }]);
       await closeTabs(t);
       await t.statusBar(true);
+      await t.tabBar(true);
     },
   },
   {
@@ -741,6 +792,7 @@ const shots = [
     async arrange(t) {
       makeRepo(t.demo.folder, t.demo.home);
       const f = await page(t);
+      await toEnd(t, f);
       await f.fill('#input', '');
       await f.click('#input');
       await f.type('#input', '/rev');
@@ -751,7 +803,7 @@ const shots = [
       else t.log(`codex-review: the / menu has no Code review: ${JSON.stringify(names)}`);
       await t.sleep(2000);
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#menu'], 40); },
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return clearTop(t, f, await from(t, f, ['#menu'], 40), '#menu'); },
     restore: async (t) => emptyBox(t, await t.chat(t.demo.codex[0]), 'codex-review'),
   },
   {
@@ -765,7 +817,7 @@ const shots = [
       await t.sleep(1500);
       await underTop(t, f, '#menu');
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return offPicture(t, f, await from(t, f, ['#menu'], 40), '#menu'); },
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return clearTop(t, f, await offPicture(t, f, await from(t, f, ['#menu'], 40), '#menu'), '#menu'); },
     restore: async (t) => { const f = await t.chat(t.demo.codex[0]); await emptyBox(t, f, 'codex-skills'); if (f) await toEnd(t, f); },
   },
   {
@@ -861,7 +913,23 @@ const shots = [
       });
       await t.sleep(2000);
     },
-    area: (t) => pageBox(t),
+    /* The page down to the last hook whose row shows whole: each command, the launcher's path and the script, takes two
+       lines, and the list goes on under the page's foot. */
+    async area(t) {
+      const p = await pageBox(t);
+      const f = await t.frame(() => !!document.querySelector('.nav-fold'), 15000);
+      const o = f && await t.box(f, 'body');
+      if (!o) return p;
+      const end = await f.evaluate((foot) => {
+        let at = 0;
+        for (const r of document.querySelectorAll('.row')) {
+          const b = r.getBoundingClientRect();
+          if (r.querySelector('.mono') && b.bottom <= foot) at = Math.max(at, b.bottom);
+        }
+        return at;
+      }, p.y + p.height - o.y);
+      return end ? { ...p, height: Math.min(p.height, o.y + end + 12 - p.y) } : p;
+    },
   },
   {
     name: 'codex-usage',
@@ -962,6 +1030,7 @@ const shots = [
 module.exports = {
   shots,
   item,
+  hooksOf,
   prepare(demo) {
     demoOf = demo;
     say({ demo });

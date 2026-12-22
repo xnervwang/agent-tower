@@ -4,7 +4,7 @@ You can start and reopen conversations with Claude Code, Codex, Antigravity and 
 
 Claude Code uses `claude`, which loads its settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel. Codex runs through `codex app-server`, which uses Codex's own `config.toml` and `AGENTS.md`. Google's Antigravity runs through `agy acp`, its CLI's built-in Agent Client Protocol (ACP) server for editors. You can choose any model `agy` offers for the Google account or Gemini API key you sign in with. OpenCode runs as `opencode acp` with models from the providers you connect to OpenCode.
 
-For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md) and [OpenCode](opencode.md).
+For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity-setup.md) and [OpenCode](opencode.md).
 
 ![An OpenCode conversation in an editor tab; just above the message box, Agent Tower's plan bar shows its work plan](../images/shots/chat-tab.png)
 
@@ -19,9 +19,11 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 **New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
 
-Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs; setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
+Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs. Setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection. The bar skips an agent you turn off in `agentTower.sessions.newConversationAgents`, and one whose program Agent Tower can't find; see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered).
 
-A grey agent icon on the **New** bar means Agent Tower couldn't find the agent's program on your machine. If you try to start a conversation with that agent, a dialog shows the install command. Run the command, then click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it.
+A grey agent icon on the **New** bar means Agent Tower couldn't find that agent's program on your machine. If you try to start a conversation with that agent, a dialog says `<Agent> is not installed.` and shows the install command. **Install <Agent>** (for OpenCode, **Download OpenCode**) runs the command in a VS Code terminal named `Install <Agent>`.
+
+If you install it yourself, click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it. **How to Install** opens the agent's section of [Install the agents](install-agents.md#let-agent-tower-install-it). If the program is installed but still not found, see [If Agent Tower still can't find it](install-agents.md#if-agent-tower-still-cant-find-it).
 
 Other ways to start a conversation use the same agent:
 
@@ -60,7 +62,11 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 A chat tab's icon is a large white letter on a rounded square that fills the icon. Claude Code has a **C** on orange, Codex an **X** on green, Antigravity an **A** on magenta and OpenCode an **O** on blue. The orange, green and blue match the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
-The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
+The square is filled while the conversation's own program runs, whether or not a tab shows it, and an outline once it has stopped. A chat tab can stay open after its program stops. When a Claude Code conversation has been idle for a while, its program exits and the tab's icon changes to an outline. Your next message starts the program again, and the square fills in.
+
+In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. This icon also appears on a tab VS Code has restored but hasn't shown yet, and on a Codex tab whose conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
+
+In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
 For all four agents, a dot on the top right corner of the square shows the conversation's status. A black ring surrounds the dot without shifting the square or the letter.
 
@@ -68,7 +74,7 @@ For all four agents, a dot on the top right corner of the square shows the conve
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
 - No dot: None of these.
 
-A [supervisor](supervisor.md)'s tab has a gold outline around the letter and a gold frame around the square, with the same dots. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
+A [supervisor](supervisor.md)'s tab shows a gold crown in place of the letter. The square's fill or outline and the status dots work as they do on other chat tabs. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
 
 ### While a conversation opens
 
@@ -156,7 +162,7 @@ Press Up or Down in an empty message box to recall messages you sent in this con
 
 In Claude Code and OpenCode, once you reach the oldest message in this conversation, pressing Up recalls messages from other conversations in the same program, newest first, as it does in the program's terminal UI. In a new conversation, Up starts with that history. Claude Code recalls messages you sent in the same folder. OpenCode recalls messages you sent in any folder and includes prompts you typed in its own terminal UI.
 
-Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
+Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, to the next mode in Antigravity, or to the next approval mode in Codex.
 
 #### New lines
 
@@ -476,9 +482,27 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-Click the pill to open **Agent map** in a dialog near the top of the chat page, over the page. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work when nothing is running in the background. In that case, the map shows only the conversation's own row and, while scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks.md#in-the-agent-map).
+To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
 
-In Claude Code and OpenCode conversations, the map shows these items in order:
+![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for.](../images/shots/chat-agent-map-view.png)
+
+To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+
+The map draws small cards connected by lines in three columns:
+
+- Left: **Supervised by** shows the conversations that supervise this one. **Waiting on this** shows conversations with work plan rows waiting on this one. **Messages** shows relayed messages and messages between conversations.
+- Middle: The conversation's own card sits above its work plan rows that are doing work or waiting.
+- Right: **Started here** shows the conversation's subagents, background work, and scheduled prompts or timers. **Manages** shows conversations it supervises. **Waits on** shows who each waiting row is waiting for: another conversation, you, or `?` if the row does not name the conversation.
+
+The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. **Supervised by**, **Waiting on this**, **Messages**, **Manages**, and **Waits on** each show up to 6 conversations; **Started here** shows up to 10 pieces of running work; and up to 12 work plan rows appear under the conversation's card. A chip shows how many more there are. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
+
+Click another conversation's card to open that conversation. Click a subagent or a piece of background work to see its details beside the drawing. Click a work plan row to highlight its lines. At the top of the map, a line shows how many requests in this conversation are waiting for your answer. Click **Answer** to open the conversation at the first request.
+
+If the window cannot read the links to other conversations, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
+
+Click **List** at the top of the map to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+
+In Claude Code and OpenCode conversations, the list shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
@@ -489,7 +513,7 @@ Click the conversation's row to replace the list with its details: whether the m
 
 In Claude Code, if a working subagent has a request waiting, you see that status in its details. Otherwise, the details show `Now` with the call the subagent is running or `Last` with its most recent call. If neither appears, you see the step Claude Code last reported. When you view the subagent's tool calls, each call involving a file shows the file name without its folder.
 
-In Codex conversations, the map shows the conversation's own card, a section for subagents, and sections for work left running. The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. A bell marks a subagent with a reply you haven't read.
+In Codex conversations, the list shows the conversation's own card, a **Sub-agents** section, and sections for work left running. Click a subagent to open it in a chat tab. A bell marks a subagent with a reply you haven't read.
 
 On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
 
@@ -620,7 +644,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code, Codex and Antigravity conversation and each OpenCode 2 conversation. Used only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
-| `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax). When the latest reply matches it, the work plan skips its reminders around compaction and its notes on the [time zone](token-costs.md#what-each-feature-adds) and reply images |
+| `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax). Agent Tower doesn't support a few constructs, including conditional groups and flags that apply to only part of the pattern. A pattern that uses an unsupported construct matches nothing. When the latest reply matches it, the work plan skips its reminders around compaction and its notes on the [time zone](token-costs.md#what-each-feature-adds) and reply images |
 | `agentTower.chat.conversationBrief` | `true` | Has the model keep a [brief](conversations-panel.md#see-where-a-conversation-stands) of each Claude Code, Codex, Antigravity and OpenCode conversation in its plan. Used only in the Custom token mode |
 
 ## Commands
@@ -651,8 +675,6 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Archive Conversation** | Archives the conversation of the active chat tab; the tab stays open. A Codex conversation that is running a turn or has a wake-up asks first, then stops the turn and removes the wake-up |
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then Antigravity's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
 | **Choose How Replies Stream** (also the item at the right end of the status bar) | Lists the three values for `agentTower.chat.replyStreaming` with their descriptions from the Settings editor. The one you use is marked **current**. Picking another value saves it in your user settings, and the status bar label changes to match |
-| **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
-| **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front. For Claude Code and Codex, it lists the servers and their state. For Antigravity, it shows the output of `agy mcp list` ([Antigravity](antigravity.md#commands)). With OpenCode 2.0.29 or later, it lists the servers in OpenCode's configuration, without their state; with OpenCode 1, it shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the background process and the agents' programs logged, their error output included |
 | **Show Typing Delay** | For the chat tab in front, shows how long your latest keys in the message box took to appear: the median, the 95th percentile and the slowest of the last 300, and how many keys that is. If no chat page is open, or `agentTower.chat.typingDelay` is off, it says so |

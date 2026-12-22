@@ -26,10 +26,6 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-stripe { flex: none; width: 4px; height: 16px; border-radius: 2px; box-sizing: border-box; margin-right: 2px; }
 .sl-stripe.s-here { background: var(--sl-here); }
 .sl-stripe.s-elsewhere { border: 1.5px solid var(--sl-here); }
-/* Its agent still runs it with no tab open: an outline as tall and as wide as the other stripes, like the stripe of a
-   conversation open somewhere else, in a blue halfway between the blue of an open row and the grey of a closed one. */
-.sl-stripe.s-live { border: 1.5px solid color-mix(in srgb, var(--sl-here) 50%, color-mix(in srgb, var(--vscode-foreground) 45%, transparent)); }
-.sl-stripe.s-closed { background: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
 /* Clicking a row that a terminal or another program has open only says where it is. */
 .sl-row[data-away="terminal"] { cursor: not-allowed; }
 .sl-logo { position: relative; flex: none; width: 16px; height: 16px; }
@@ -99,6 +95,10 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-steward-img { width: 16px; height: 16px; }
 .sl-badge { font-size: .8em; padding: 0 5px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
 .sl-badge.sl-dim { opacity: .6; }
+/* The plan's waits on a row: on the user (yellow, as the dependency graph tab draws them), on others, by others. */
+.sl-dep { font-size: .75em; line-height: 1.4; padding: 0 4px; border-radius: 7px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--vscode-descriptionForeground) 22%, transparent); color: var(--vscode-foreground); }
+.sl-dep.sl-dep-you { background: #ffd966; color: #1f1f1f; font-weight: 600; }
 .sl-procs {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85em;
   color: var(--vscode-errorForeground, #f14c4c);

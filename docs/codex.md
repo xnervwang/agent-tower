@@ -8,19 +8,16 @@ Open an existing Codex conversation from the [Conversations sidebar](conversatio
 
 ## The Codex program
 
-Agent Tower runs a `codex` program already on your machine. It does not install Codex. A channel is one way of starting Codex (see [Channels](#channels)). When your channel does not name a program, Agent Tower runs the first `codex` it finds in this order:
+Agent Tower runs a `codex` program on the machine where Agent Tower is installed (in a Remote-SSH window, the remote machine). If it finds none, it offers to install one (see [Install Codex](install-agents.md#codex)). A channel is one way of starting Codex (see [Channels](#channels)). When your channel does not name a program, Agent Tower runs the first `codex` it finds in this order:
 
 1. The `codex` in the Codex extension that VS Code reports for this window.
 2. The `codex` in the newest Codex extension installed in your home folder for VS Code, VS Code Server, VS Code Insiders or Cursor. Agent Tower checks the `extensions` folders under `.vscode`, `.vscode-server`, `.vscode-insiders`, `.vscode-server-insiders`, `.cursor` and `.cursor-server`.
 3. The first `codex` on `PATH`.
+4. Where Codex's installers put it: the folder in `CODEX_INSTALL_DIR`, else `~/.local/bin` (on Windows, else `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`), npm's global folder (the `prefix` you set for npm, `~/.npm-global/bin`, or `%APPDATA%\npm` on Windows), `/opt/homebrew/bin` and `/usr/local/bin`. After OpenAI's install script puts `codex` in one of these folders, Agent Tower finds it without a restart of VS Code.
 
 With the Codex extension installed, this search gives you the same `codex` that the Codex extension's own page runs, unless you set that extension's `chatgpt.cliExecutable`. To run a different program, set `program` in your channel. Agent Tower does not read the Codex extension's `chatgpt.cliExecutable` setting.
 
-If Agent Tower finds no program, the conversation says Codex is not installed and offers three ways to fix it:
-
-- Install the Codex extension.
-- Install `codex` with `npm install -g @openai/codex`.
-- Set `program` in a channel of `agentTower.chat.codex.channels` to the path of the `codex` program.
+The install offer appears in the conversation as **Install Codex**, alongside a message that says Codex is not installed. It runs OpenAI's install script in a VS Code terminal; see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it). You can also install the Codex extension, or set `program` in a channel of `agentTower.chat.codex.channels` to the path of the `codex` program.
 
 If the program your channel names does not exist, is a folder, is not executable or, given as a bare name, is not on `PATH`, the conversation names the program, explains what is wrong and tells you which setting to change.
 
@@ -486,8 +483,6 @@ In a trusted workspace, Agent Tower checks the folder each time a window opens, 
 
 Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/`. On its first start, Agent Tower copies into that folder the work plans that the extensions it replaces kept. See [Coming from another extension](migrate.md#what-agent-tower-copies).
 
-The work plan needs Python. On Windows, **Download Python for Work Plans** gets it from python.org.
-
 ### Windows of different Agent Tower builds
 
 All VS Code windows where you run Agent Tower on this machine share one copy of the work plan plugin in the same Codex home. When the shared copy differs from the one a window carries, the window normally installs its own copy. Agent Tower records which build installed the plugin next to that copy. Agent Tower treats the build VS Code installed later as newer. If VS Code has no install time for either or both builds, Agent Tower uses the higher version instead. An older build leaves a newer build's copy in place. If you run **Install the Work Plan Plugin into Codex** from the older build, it only asks Codex to load that copy. If Codex has no copy of the newer build's plugin in the older build's Codex home, the older build installs the shared copy there as it is. This happens, for example, when that Codex home is set in a channel of its own, or when the plugin has since been removed from Codex.
@@ -526,7 +521,6 @@ After you trust the hooks, your next message waits up to 10 seconds while Codex 
 
 - [The Windows sandbox](#the-windows-sandbox).
 - Agent Tower runs the `codex.exe` that npm's `codex.cmd` starts: [The Codex program](#the-codex-program).
-- **Download Python for Work Plans**: [The work plan in Codex](#the-work-plan-in-codex).
 - Agent Tower does not look for commands that left Codex: [Limits](#limits).
 
 ## Coming from the Codex extension

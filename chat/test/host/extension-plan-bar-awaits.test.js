@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
+const { within, WAIT_MS } = require('../hang-guard');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -23,7 +24,7 @@ process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'f
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
-test.after(() => extension.deactivate());
+test.after(() => within(Promise.resolve(extension.deactivate()), WAIT_MS, 'deactivate()'));
 
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000b';
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
@@ -57,7 +58,7 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (fn, ms = 10000) => {
+const until = async (fn, ms = WAIT_MS) => {
   const end = Date.now() + ms;
   for (;;) {
     const v = await fn();
@@ -68,16 +69,17 @@ const until = async (fn, ms = 10000) => {
 
 test('the page is sent what each waiting row waits for, and clicking it runs Agent Tower\'s command', async () => {
   const api = extension.activate(context, { core });
-  await api.test.registered;
+  await within(api.test.registered, WAIT_MS, 'the registration with the stand-in Agent Tower (api.test.registered)');
   assert.strictEqual(api.test.agentTower.accepted, true);
   const source = core.sources[0];
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
-  const made = await source.runSessionAction('create', [], { where: 'tab' });
+  const made = await within(source.runSessionAction('create', [], { where: 'tab' }), WAIT_MS, "the source's create action");
   const id = made.results[0].sessionId;
   const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
+  assert.ok(opened[0], `create opened a chat tab: ${JSON.stringify(made)}`);
+  await within(provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel), WAIT_MS, "the new conversation's chat tab, opening (resolveCustomEditor)");
   panel.fromPage({ type: 'ready', tz: 'UTC' });
   const bar = await until(() => panel.webview.posted.filter((m) => m.type === 'planBar' && m.summary).at(-1));
   assert.ok(bar, 'the page is sent the summary');

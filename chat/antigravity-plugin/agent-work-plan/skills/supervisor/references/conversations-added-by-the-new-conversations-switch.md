@@ -19,7 +19,7 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
 1. For each conversation the note says the switch added, read the user's messages. Run:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-peek.py --said <session id or key>
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-peek.js --said <session id or key>
    ```
 
    The command prints the user's last five messages, oldest first. Compare the title, the messages, and the
@@ -32,7 +32,7 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    asking the user. Give the reason in the here-document:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --transfer <target session id> --auto <session id or key> <<'EOF'
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <target session id> --auto <session id or key> <<'EOF'
    <why it belongs to that supervisor, in a sentence or two>
    EOF
    ```
@@ -55,7 +55,7 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    use `--transfer` without `--auto`. For a Codex, OpenCode or Antigravity target, ask the user to make the
    move in the Supervisor panels.
 
-4. After a move, use `message.py send` (the messages skill) to send the target your work plan rows about the conversation, as "Moving
+4. After a move, use `message.js send` (the messages skill) to send the target your work plan rows about the conversation, as "Moving
    conversations to another supervisor" says for an existing target. Close your own rows about it as dropped
    and name the target.
 

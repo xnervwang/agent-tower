@@ -26,13 +26,15 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-The conversation's gold-framed letter icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
+The conversation's gold crown icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on (see [Choose which conversations to manage](#choose-which-conversations-to-manage)), even with an empty list.
 
-The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
+In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
+
+- `, <A> active` appears while some conversations on the list aren't active and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don't count toward that.`
+- `, <M> not open` appears if some conversations aren't [open](#groups-of-rows). Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
+- `, K observed` counts conversations on the list that this supervisor doesn't lead (see [See who leads a conversation](#see-who-leads-a-conversation)).
 
 You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list.
-
-`, K observed` can also follow the count. It counts conversations on the list that this supervisor doesn't lead.
 
 ### Groups of rows
 
@@ -40,11 +42,13 @@ Only open conversations appear as rows. A conversation is open while a VS Code w
 
 Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
-Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`.
+Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
+
+#### Conversations with no messages yet
+
+Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation**, and the **Supervisor** box lists it as `New conversation (<agent>)`. The new conversation that the chat sidebar keeps ready while it has nothing else to show doesn't appear until you send it a message, just as the **Conversations** sidebar leaves it out.
 
 A Claude Code conversation with no messages appears in the group for the window that shows it; until that window reports that it's showing the conversation, the row appears in the group for the window whose first workspace folder matches the conversation's folder.
-
-Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
 #### Tick a whole group
 
@@ -56,7 +60,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
+Click a title to open the conversation. A title that doesn't fit on two lines ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its gold crown icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
@@ -104,23 +108,29 @@ You can untick a row while **New conversations** is on, and it stays unticked. T
 
 ### Select all and Clear
 
-Use **Select all** to tick every listed conversation that isn't a supervisor. If the list fills up, **Select all** ticks as many as fit and shows `<N> not ticked: <reason>.`
+Use **Select all** to tick the listed conversations that aren't supervisors. It ticks as many as fit under the limit of 100 [active conversations](#conversation-limits) and shows `<N> not ticked: <reason>.` for the rest.
 
 Use **Clear** to untick every conversation on the list. With both switches off, clearing the list or unticking its last row makes the conversation in the heading stop being a supervisor.
 
-### When the list is full
+### Conversation limits
 
-A list holds up to 100 conversations. When you tick a row on a full list, the panel makes room by unticking the least recently active conversation among those that aren't in use.
+A list can have at most 100 active conversations; inactive ones don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
 
-A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list. A Codex, Antigravity or OpenCode conversation counts as in use even when it isn't open, so only Claude Code conversations can give up their place on a full list.
+A conversation is open if a VS Code window shows it or its agent keeps running in Agent Tower's background process. The same active conditions apply to Claude Code, Codex, Antigravity and OpenCode. When you run Codex or OpenCode outside Agent Tower, in its own VS Code extension or on the command line, Agent Tower sees only changes to the conversation's record. It counts the conversation as active for an hour after its last activity.
 
-When all 100 conversations are in use, the row stays unticked and you'll see `Not ticked: <reason>.` A line under the heading reads `This list is full at 100 conversations, all of them in use; untick one first.`
+#### When a list reaches a limit
+
+Once the list has 100 active conversations, no conversation can join it. The limit covers ticking a row, using **Select all** and moving conversations to the list. It also applies to conversations started with **New conversations** on and to conversations a supervisor takes or starts. If you tick a row, it stays unticked and you see `Not ticked: <reason>.` A conversation already on the list stays there when it becomes active again, so the active count can exceed 100 for a while.
+
+At 100 active conversations, a line under the heading reads `This list has 100 active conversations, the most it can have; untick one, or wait until one is no longer active.` Hover over the line to see `Active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`
+
+A list holds up to 1000 conversations in all. When a conversation joins a list of 1000, the panel makes room by unticking the inactive conversation that has been idle longest.
 
 ## See who leads a conversation
 
 Each managed conversation has at most one lead, and only the lead acts on it. Any other supervisor that manages it is an observer.
 
-When a conversation has no lead, the supervisor that opened it becomes its lead; otherwise the supervisor that started managing it first does.
+When a supervisor starts or resumes a conversation that has no lead, that supervisor becomes its lead. A conversation left without a lead at any other time goes to whichever supervisor has been managing it the longest. [A handover you confirmed with **Take over**](#take-the-lead) takes priority over both if the old lead gave up the conversation before the handover finished. The supervisor you chose becomes the lead as long as it still manages the conversation.
 
 A conversation that's been left without a lead stays that way until a supervisor that manages it is open and isn't archived. When you tick that conversation in an open supervisor, that supervisor becomes its lead at once, even if a supervisor that isn't open started managing it earlier. A supervisor that already manages the conversation becomes its lead when it opens again if the conversation still has no lead. If several open supervisors manage it and aren't archived, the rule in the previous paragraph picks the lead from among them.
 
@@ -142,7 +152,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code or Antigravity supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
-The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
+The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. The receiving supervisor leads the conversations moved to its list. Agent Tower sends it one notice listing those conversations. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest and tells the receiving supervisor which conversations it removed from the list.
 
 Agent Tower gives a reason for each conversation it doesn't move:
 
@@ -151,7 +161,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It isn't on the list of the supervisor you asked.
 - Another supervisor leads it.
 - It's being handed over to another supervisor.
-- The receiving list is full, and nothing on it can be unticked to make room.
+- The receiving list has reached the limit of 100 [active conversations](#conversation-limits), or it holds 1000 conversations and none is inactive.
 
 Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one at a time. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
@@ -202,7 +212,7 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.js` by its path rather than through a variable. Before the Node or Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
 You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff, in which a conversation passes your words on to its lead because they belong elsewhere.
 
@@ -253,7 +263,9 @@ If a window already shows the conversation, the reply to a resume request names 
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
 
-When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute.
+When a conversation starts waiting for your permission, your answer or your approval of its plan, its lead gets a notice at once. The lead also gets an immediate notice when a message from another conversation is [held in the message box](messages.md#messages-held-for-you-to-review) for you to read and then send or discard. Agent Tower may leave an incoming message there when the receiving conversation runs tools without asking permission. If Claude Code holds one itself, it shows a card asking you to send or discard it.
+
+A new question for you in the plan also triggers an immediate notice. Each supervisor gets at most one notice per minute, whatever it's about. Changes that come during the minute after a notice wait until the minute is up. If a conversation starts waiting for you and a new question appears in the plan during that minute, both arrive in one notice with any other changes waiting to be grouped, as the next paragraph describes.
 
 Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once.
 
@@ -269,7 +281,11 @@ You see a single quiet turn on its own. A notice the supervisor answered in word
 
 If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so neither repeats a notice when it takes over from the other.
 
-When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex, Antigravity or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
+When a conversation starts waiting for you, only its lead gets a notice saying what it needs.
+
+For a Claude Code permission request, the notice names the tool and quotes its command, file or address. Questions from Claude Code also appear as quotes, but notices for a plan waiting for approval or a dialog that asks you to choose have no quote. Line breaks in a quote become spaces. If a quote is longer than 200 characters, the notice shows its first 199 characters followed by `…`.
+
+For Codex, Antigravity or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 
 Only the lead gets notices about questions for you in the conversation's plan. Agent Tower notifies the lead of each plan question it hasn't reported to that lead yet and sends another notice when a question it reported leaves the plan. A question sent to one supervisor isn't sent to another while the first supervisor leads the conversation. A notice sent to an observer for another reason also lists what Agent Tower has already reported to the lead: plan questions for you, and waits for your approval or answer.
 
@@ -305,7 +321,7 @@ Two conversations can send each other at most `agentTower.messages.maxPerTenMinu
 
 ## Limits
 
-You need Python 3.7 or later on the machine where the agent runs. Agent Tower's work plan plugin supplies the tools for every supervisor and needs Python to run. An OpenCode supervisor also needs OpenCode 2. Without OpenCode 2 or Python, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.
+An OpenCode supervisor needs OpenCode 2. Without it, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.
 
 When VS Code windows handle requests, each window acts only for the supervisors it shows. When no window shows a supervisor, it gets no notices and nothing handles its requests. In this mode, a supervisor can start a conversation only in the window that shows the supervisor, in that window's first folder.
 

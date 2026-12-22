@@ -1,0 +1,27 @@
+{
+  "id": "session-list-actions",
+  "what": "What the user does to a conversation in the list: pin (with Pinned in the filter menu to show only pinned ones, and a pinned row's bell after its pin, in the column of the other bells), rename in place (an archived one too), a title colour, an agent's own action, open (but not here when another window shows it), Resume Session first on a closed row's menu and Switch to Session on an open one's, archive and unarchive, and opening one marked unread",
+  "steps": [
+    "sessions-actions",
+    "sessions-unread-open",
+    "sessions-archived-in-use"
+  ],
+  "looks": [
+    "sessions-pinned-dark",
+    "sessions-unpin-dark",
+    "sessions-pinned-light",
+    "sessions-pin-column",
+    "sessions-pinned-unread",
+    "sessions-pinned-filter",
+    "sessions-archived",
+    "sessions-unarchive-dark",
+    "sessions-unarchive-light",
+    "sessions-switch-menu",
+    "sessions-several-menu"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

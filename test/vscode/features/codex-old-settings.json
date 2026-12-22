@@ -1,0 +1,13 @@
+{
+  "id": "codex-old-settings",
+  "what": "The settings of the Codex extension Agent Tower replaces carried over to the chat pages' settings as they start, under its older prefix codexExtras. as well as codexPlus., the newer one winning when both are set, and the old settings left as they were",
+  "steps": [
+    "cx-old-settings"
+  ],
+  "looks": [
+    "cx-old-settings"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

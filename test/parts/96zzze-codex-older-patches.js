@@ -121,10 +121,25 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [200, 'response_item', { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: "apply_patch <<\"PATCH\"\n*** Begin Patch\n*** Add File: e.txt\n+e\n*** End Patch\nPATCH" }), call_id: 'call_e' }],
       [300, 'response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['apply_patch', '--help'] }), call_id: 'call_h' }],
       [400, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_0', name: 'apply_patch', input: '*** Begin Patch\n*** End Patch' }],
-      [500, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_m', name: 'apply_patch', namespace: 'some_server', input: NOTES }]], 'th2');
+      [500, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_m', name: 'apply_patch', namespace: 'some_server', input: NOTES }],
+      [600, 'response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command', "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: p.txt\n+p\n*** End Patch\nEOF"] }), call_id: 'call_p' }],
+      [700, 'response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['pwsh', '-NoProfile', '-Command', "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: q.txt\n+q\n*** End Patch\nEOF"] }), call_id: 'call_q' }]], 'th2');
     eq((older.callsOf(shells).get('t2') || []).map((c) => [c.item.type, c.item.id, c.item.type === 'fileChange' ? c.item.changes.map((x) => x.path) : c.item.command]),
-      [['fileChange', 'call_l', ['/y/l.txt']], ['fileChange', 'call_e', ['/x/e.txt']], ['commandExecution', 'call_h', 'apply_patch --help']],
+      [['fileChange', 'call_l', ['/y/l.txt']], ['fileChange', 'call_e', ['/x/e.txt']], ['commandExecution', 'call_h', 'apply_patch --help'], ['fileChange', 'call_p', ['/x/p.txt']], ['fileChange', 'call_q', ['/x/q.txt']]],
       'a command that passes apply_patch a patch, inline or through a script, becomes a file change, and one that passes it anything else stays a command; an empty patch and another server\'s apply_patch give nothing');
+    /* Codex reads a patch out of PowerShell's script only when the list is PowerShell, -Command and the script, maybe with
+       -NoProfile before -Command, each option in any case (classify_shell() and can_skip_flag() in its apply-patch
+       crate). PowerShell started any other way runs the script itself, and a heredoc is not PowerShell's. */
+    const psPatch = (f) => `apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: ${f}.txt\n+${f}\n*** End Patch\nEOF`;
+    const lists = [['call_pc', ['PowerShell.EXE', '-noprofile', '-COMMAND', psPatch('pc')]], ['call_c', ['pwsh', '-c', psPatch('c')]],
+      ['call_nl', ['powershell.exe', '-NoLogo', '-Command', psPatch('nl')]], ['call_lp', ['pwsh', '-NoLogo', '-NoProfile', '-Command', psPatch('lp')]],
+      ['call_pp', ['pwsh', '-NoProfile', '-NoProfile', '-Command', psPatch('pp')]], ['call_pn', ['pwsh', '-NoProfile', '-c', psPatch('pn')]]];
+    const ps = write([...turnHead('t3', 'Go.', '/x'), ...lists.map(([id, command], i) => [100 * (i + 1), 'response_item',
+      { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command }), call_id: id }])], 'th3');
+    eq((older.callsOf(ps).get('t3') || []).map((c) => [c.item.type, c.item.id]),
+      [['fileChange', 'call_pc'], ['commandExecution', 'call_c'], ['commandExecution', 'call_nl'], ['commandExecution', 'call_lp'], ['commandExecution', 'call_pp'],
+        ['commandExecution', 'call_pn']],
+      'PowerShell hands apply_patch a patch only from -Command, whatever its case, maybe after -NoProfile; with -c, -NoLogo or another option before -Command it stays a command');
   });
 
   await section('a change thread/read gives', async () => {

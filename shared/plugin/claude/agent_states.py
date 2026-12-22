@@ -84,6 +84,24 @@ def shown(key, now=None, directory=None):
     return any(k == key and raw.get("here") is True for k, raw in _items(now, directory))
 
 
+def windows_of(now=None, directory=None):
+    """key -> {"here", "lastActiveAt"} for each of another agent's conversations a live window's attention file lists:
+    whether a window shows it, and the latest time of its last activity a window gives, 0 when none gives one. Unlike
+    read(), it keeps a conversation that has stopped with its reply read."""
+    out = {}
+    for key, raw in _items(now, directory):
+        at = raw.get("lastActiveAt")
+        at = at if isinstance(at, (int, float)) and not isinstance(at, bool) and at > 0 else 0
+        had = out.get(key)
+        if had is None:
+            out[key] = {"here": raw.get("here") is True, "lastActiveAt": at}
+            continue
+        had["here"] = had["here"] or raw.get("here") is True
+        if at > had["lastActiveAt"]:
+            had["lastActiveAt"] = at
+    return out
+
+
 def host_home():
     """The folder of Agent Tower's conversation host (its src/agent-host/dirs.js home())."""
     given = os.environ.get("AGENT_TOWER_HOST_HOME")

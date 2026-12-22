@@ -57,12 +57,13 @@ test('the key that does the other follow-up behaviour, only while a turn runs in
   assert.match(PAGE, /if \(how && how\.reverse === true\) msg\.reverse = true;/);
 });
 
-test('the page draws Codex\'s queue at the end of the log as your message\'s box with Queued and its buttons, the paused line with Resume, and steers the first on an empty box', () => {
+test('the page draws Codex\'s queue with its buttons, a line of the list over the message box on a Codex page and your message\'s box with Queued at the end of the log in the panel\'s look, the paused line with Resume, and steers the first on an empty box', () => {
   assert.deepEqual([T.QUEUE_WORDS.paused, T.QUEUE_WORDS.resume, T.QUEUE_WORDS.edit, T.QUEUE_WORDS.turnOff, T.QUEUE_WORDS.steer],
     ['Queue paused because you interrupted', 'Resume', 'Edit message', 'Turn off queueing', 'Submit without interrupting the model']);
   for (const action of ['steer', 'delete', 'resume']) assert.ok(PAGE.includes(`action: '${action}'`), action);
   assert.match(PAGE, /action: composerSet\.followUp === 'steer' \? 'turnOn' : 'turnOff'/);
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(paint, /if \(LOOK === 'codex'\) \{ rows\.push\(cxQueuedRow\(it, acts\)\); continue; \}/, 'a line of the list over the box on a Codex page (codex-queue-dock.test.js)');
   assert.match(paint, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);/, 'your message\'s box, as the Claude Code panel draws a queued one');
   assert.match(paint, /time\.textContent = it\.at \? stamp\(it\.at\) : '';/, 'with its time');
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/, 'and Queued at its top right');

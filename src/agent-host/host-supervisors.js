@@ -186,8 +186,35 @@ function createHostSupervisors(api, deps) {
     if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
       return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }
+    /* Its agent is not installed: a window that has the folder first keeps the request with its first message and offers
+       to install the agent; once installed there the conversation starts with that message and the supervisor is told
+       (src/supervisors/window.js keepStart). The program is looked for first, as the windows look for it
+       (api.programHere), since an engine such as Claude Code's starts a conversation without its program and only
+       its first turn would say; a create that fails because the engine's search found none (notInstalled) goes the
+       same way. `null` when no window keeps it. */
+    const keepIn = async () => {
+      const w = await api.windowAction('keepStart', { sourceId: api.sourceIdOf(engine), folder, text: String(text || ''), open: place,
+        supervisor: { sourceId: p.sourceId, sessionId: p.sessionId } }, {}).catch(() => null);
+      if (w && w.outcome === 'kept') {
+        return { outcome: 'uncertain', reason: `${keys.labelOf(asker) || 'its agent'} is not installed here: the new conversation starts with this message once the user installs it from the notice in VS Code, and you are told then` };
+      }
+      if (w && typeof w.sessionId === 'string' && w.sessionId) return { outcome: w.outcome, reason: w.reason || '', sessionId: w.sessionId, sessionKey: keys.keyOf(api.sourceIdOf(engine), w.sessionId) };
+      return null;
+    };
+    let here = null;
+    try { here = typeof api.programHere === 'function' ? await api.programHere(engine) : null; } catch (_) { here = null; }
+    if (here === false) {
+      const kept = await keepIn();
+      if (kept) return kept;
+    }
     let made;
-    try { made = await api.create(folder, { engine }); } catch (e) { return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`); }
+    try { made = await api.create(folder, { engine }); } catch (e) {
+      if (e && e.notInstalled === true) {
+        const kept = await keepIn();
+        if (kept) return kept;
+      }
+      return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`);
+    }
     const sourceId = api.sourceIdOf(made.engine || engine);
     if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, folder, made.key, { open: place, by });
     const d = await api.deliver(made.key, String(text || ''));
@@ -246,12 +273,20 @@ function createHostSupervisors(api, deps) {
     if (!shown.size || !Array.isArray(rows)) return rows;
     return rows.map((r) => (r && r.open !== true && shown.has(r.key) ? Object.assign({}, r, { open: true }) : r));
   };
+  /* Less a conversation a window's entry lists as made ahead of one the user has not started, such as its chat
+     sidebar's for its empty view (src/supervisors/window.js `ahead`), while it has had no message: the session list
+     leaves it out, and so does that window's own table, so that All does not take it in. */
+  const aheadOff = (rows) => {
+    const ahead = new Set(entries().flatMap((e) => (Array.isArray(e.ahead) ? e.ahead : [])));
+    if (!ahead.size || !Array.isArray(rows)) return rows;
+    return rows.filter((r) => !(r && r.empty === true && ahead.has(r.key)));
+  };
 
   function make() {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => wakes.mark(shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId))))),
+      sessions: () => wakes.mark(shownOn(aheadOff(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)))))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),
@@ -303,8 +338,8 @@ function createHostSupervisors(api, deps) {
   return {
     dir,
     service: () => svc,
-    /* For tests: what a supervisor's close and resume requests do here. */
-    requests: { close, resume },
+    /* For tests: what a supervisor's close, resume and open requests do here. */
+    requests: { close, resume, open },
     step,
     pass,
     running: () => running,

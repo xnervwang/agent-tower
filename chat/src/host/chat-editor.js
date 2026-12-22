@@ -201,11 +201,11 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            far as the window knows it ('' when it does not), and its title without marks ('' for a
  *                            new one); engineOf(), and the title the window last knew or the tab's resource carries,
  *                            otherwise
- *   renameRestored(uri, keep, readState, shown)
+ *   renameRestored(uri, keep, readState)
  *                            optional: whether the tab of `uri` is a restored tab that is moved under a resource
  *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
  *                            here then, unless keep() is called; readState() resolves with the saved state VS Code
- *                            restored the tab with, read by a stub page, or null; shown() whether its panel is shown
+ *                            restored the tab with, read by a stub page, or null
  *   blank(entry)             optional: whether the open conversation `entry` has nothing to show yet, as a new
  *                            conversation's: its page may give its tab to a conversation picked in its Recent sessions
  *                            (handOver)
@@ -347,8 +347,7 @@ class ChatEditorProvider {
     let renamed = false;
     try {
       renamed = !!(this.deps.renameRestored && this.deps.renameRestored(document.uri,
-        () => { splashNow(); keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab)),
-        () => panel.visible === true || panel.active === true));
+        () => { splashNow(); keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab))));
     } catch (_) { renamed = false; }
     if (renamed) return;
     splashNow();
@@ -568,7 +567,7 @@ class ChatEditorProvider {
     tabs.add(tab);
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
-    tab.failure = { code: r.code || '', engine, pid: r.pid || 0 };
+    tab.failure = { code: r.code || '', engine, pid: r.pid || 0, ...(r.notInstalled === true ? { notInstalled: true } : {}) };
     if (r.code === 'elsewhere' && !r.pid && r.background && this.background(id, tab, r)) return;
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
     if (this.resumeFailed(id, tab, r)) return;
@@ -728,7 +727,7 @@ class ChatEditorProvider {
       tab.view = view;
     }
     this.titleHeld(id, tab);
-    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id, engine }) });
+    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id, engine, running: false }) });
     return true;
   }
 
@@ -781,8 +780,9 @@ class ChatEditorProvider {
   }
 
   /*
-   * Opens again each tab of this window whose conversation did not open for a reason `test({ code, engine, pid }, id)`
-   * accepts, as once the program it lacked is in place. Returns how many tabs it tried.
+   * Opens again each tab of this window whose conversation did not open for a reason `test({ code, engine, pid,
+   * notInstalled? }, id)` accepts, as once the program it lacked is in place: `notInstalled` true where the engine said
+   * its program is not installed. Returns how many tabs it tried.
    */
   reopenFailed(test) {
     let n = 0;

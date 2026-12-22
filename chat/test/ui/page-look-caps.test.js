@@ -49,21 +49,22 @@ test('no condition of a page script lists every agent by name', () => {
   }
 });
 
-/* keepQueuedLast as chat.js has it, on a page whose body is `dataset`, with a message waiting in the queue: the order
-   the queue and the working line end the log in. */
+/* keepQueuedLast as chat.js has it, on a page whose body is `dataset`, with a message waiting in the queue, which starts
+   in the dock: what ends the log, and what the queue is in. */
 function queueOrder(dataset) {
   const fn = statement('  function keepQueuedLast() {', '\n  }\n');
   const order = [];
-  const log = { lastElementChild: null, append: (...k) => { order.splice(0, order.length, ...k.map((x) => x.id)); } };
-  const queuedEl = { id: 'queue', childElementCount: 1, previousElementSibling: null };
+  const dock = { id: 'dock', insertBefore: (e) => { e.parentNode = dock; } };
+  const log = { id: 'log', lastElementChild: null, append: (...k) => { order.splice(0, order.length, ...k.map((x) => x.id)); for (const x of k) x.parentNode = log; } };
+  const queuedEl = { id: 'queue', childElementCount: 1, previousElementSibling: null, parentNode: dock };
   const statusEl = { id: 'status', previousElementSibling: null };
-  vmod.runInNewContext(`${LOOK_LINE()}${fn} keepQueuedLast();`, { document: { body: { dataset } }, log, queuedEl, statusEl });
-  return order.join(' ');
+  vmod.runInNewContext(`${LOOK_LINE()}${fn} keepQueuedLast();`, { document: { body: { dataset } }, log, dock, noteEl: {}, queuedEl, statusEl });
+  return `${order.join(' ')}; queue in ${queuedEl.parentNode.id}`;
 }
 
-test('the queue goes under the working line by the look of the page, not by its agent', () => {
-  assert.equal(queueOrder({ agent: 'Codex', look: 'panel' }), 'queue status', 'the panel look: the line under the queue, whoever the agent');
-  assert.equal(queueOrder({ agent: 'Claude Code', look: 'codex' }), 'status queue', "Codex's look: the queue under the line");
+test('where the queue goes is by the look of the page, not by its agent', () => {
+  assert.equal(queueOrder({ agent: 'Codex', look: 'panel' }), 'queue status; queue in log', 'the panel look: the queue at the log\'s end, the line under it, whoever the agent');
+  assert.equal(queueOrder({ agent: 'Claude Code', look: 'codex' }), 'status; queue in dock', "Codex's look: the line alone ends the log, the queue in the bar");
 });
 
 test('the pickers of the row and the dot by a row\'s name follow the look on the body, not the agent', () => {

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The extension's side of the work plan on OpenCode: copies the OpenCode plugin (opencode-plugin/agent-work-plan) and
- * the shared Python scripts to a fixed folder, and says what to add to OpenCode's launch.
+ * the shared scripts, which run on Node, to a fixed folder, and says what to add to OpenCode's launch.
  * No vscode API here.
  *
  * Copies go under paths.root() rather than being used from the extension's folder: that folder is named by version
@@ -13,6 +13,14 @@
  * the scripts from where it was told. (OpenCode 2's `acp` runs a private server that ends with it; it does not use the
  * shared background service.) Every editor on the machine shares that folder, so install() notes which build put the
  * copy there and leaves a newer build's copy in place.
+ *
+ * The scripts ran on Python in earlier builds, and an OpenCode process started before this build's copy replaced such a
+ * build's keeps the plugin it loaded then, which runs <hooks>/<name>.py. So the copy keeps the Python files of the copy it
+ * replaced (pythonFiles()) until no such process can be left: install() writes PYTHON_LEFT in the plans folder, which a
+ * copy replaces nothing of, when its copy is the first to replace one that has them; notePythonGone() writes down for
+ * this machine, once every opencode program of the user here started after that time (opencode-starts.js), that none of
+ * them runs the Python files; and once every machine that may run OpenCode with this home folder wrote that down, the
+ * next install() leaves them out and removes both records.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -21,6 +29,7 @@ const url = require('url');
 const paths = require('../paths');
 const ownId = require('../host/source-id');
 const pythons = require('../claude-workplan/pythons');
+const { openCodeStarts } = require('./opencode-starts');
 /* The note of the build that put a copy in place (STAGED_BY), the digest of a copy and how two builds compare, as for
    the Claude Code plugin's copy. */
 const stamps = require('../claude-workplan');
@@ -76,7 +85,7 @@ function scriptsDir(root = paths.root()) {
   return path.join(pluginDir(root), 'hooks');
 }
 
-/* Third-party code as released, beside hooks/: skill-search.py imports skillfind from vendor/skillfind. */
+/* Third-party code as released, beside hooks/: skill-search.js requires skillfind from vendor/skillfind. */
 function vendorDir(root = paths.root()) {
   return path.join(pluginDir(root), 'vendor');
 }
@@ -107,25 +116,26 @@ function installPlugin({ root = paths.root(), source = sourceFile() } = {}) {
 }
 
 /*
- * Copies the shared scripts (every *.py file directly in `source`) into scriptsDir(root). Files only there are left:
- * the plugin runs scripts by name, and each machine's Python record in pythons/ there is written by whoever finds
- * Python on that machine (writeLauncher). Returns
- * { dir, changed: [names written] }.
+ * Copies the shared scripts (every *.js file directly in `source`) into scriptsDir(root). Files only there are left:
+ * the plugin runs scripts by name, and each machine's Python record in pythons/ there is written by whoever finds Python
+ * on that machine (writeLauncher). The *.py files the source still holds are not copied: the plugin runs the scripts on
+ * Node, and the Python files a copy keeps are only those carried over for the processes of earlier builds (install()).
+ * Returns { dir, changed: [names written] }.
  */
 function installScripts({ root = paths.root(), source }) {
   const dir = scriptsDir(root);
   const changed = [];
   for (const name of fs.readdirSync(source).sort()) {
     const from = path.join(source, name);
-    if (!name.endsWith('.py') || !fs.statSync(from).isFile()) continue;
+    if (!/\.js$/.test(name) || !fs.statSync(from).isFile()) continue;
     if (writeIfDifferent(path.join(dir, name), fs.readFileSync(from))) changed.push(name);
   }
   return { dir, changed };
 }
 
 /*
- * Copies every file under `source` (the plugin's vendor/ folder) into vendorDir(root), skipping Python's __pycache__
- * folders. Returns { dir, changed: [paths written, relative] }.
+ * Copies every file under `source` (the plugin's vendor/ folder) into vendorDir(root) but Python's: its *.py files and
+ * __pycache__ folders, as installScripts() leaves them. Returns { dir, changed: [paths written, relative] }.
  */
 function installVendor({ root = paths.root(), source }) {
   const dir = vendorDir(root);
@@ -134,6 +144,7 @@ function installVendor({ root = paths.root(), source }) {
     for (const e of fs.readdirSync(path.join(source, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const sub = path.join(rel, e.name);
       if (e.isDirectory()) { if (e.name !== '__pycache__') walk(sub); continue; }
+      if (e.name.endsWith('.py')) continue;
       if (e.isFile() && writeIfDifferent(path.join(dir, sub), fs.readFileSync(path.join(source, sub)))) changed.push(sub.split(path.sep).join('/'));
     }
   };
@@ -176,24 +187,38 @@ function sourceRoot() {
  *
  * The copy is assembled in a folder of its own beside groupDir(root) and renamed into place, so no reader sees part of
  * one build's files beside another's, and files only the replaced copy had go with it. The machines' Python records in
- * hooks/pythons/ (writeLauncher) are carried over. Returns { dir, changed }, with `newer`, the note of a newer build
- * whose copy was left, or `tie`, that of a build neither newer nor older. Throws when it cannot write.
+ * hooks/pythons/ (writeLauncher) are carried over, and so are the Python files of the copy in place (pythonFiles()) while
+ * an OpenCode process started before they were first replaced may still run them: when there is no PYTHON_LEFT yet and
+ * the copy in place has them, or while not every machine wrote down that none of its processes is that old
+ * (pythonCleared()). They are carried before the digest is taken, so that the copy in place, which has them, is not
+ * replaced again at each start. The first copy to replace one with them writes PYTHON_LEFT, at the time it is in
+ * place; the first copy without them once they are cleared removes PYTHON_LEFT and what each machine wrote down. `machine`
+ * and `now` are for the checks. Returns { dir, changed }, with `newer`, the note of a newer build whose copy was left,
+ * or `tie`, that of a build neither newer nor older. Throws when it cannot write.
  */
-function install({ root = paths.root(), from = sourceRoot(), build = null } = {}) {
+function install({ root = paths.root(), from = sourceRoot(), build = null, machine = pythons.machineName(), now = Date.now() } = {}) {
   const to = groupDir(root);
   const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const stageRoot = `${tag}.new`, old = `${tag}.old`;
   const next = groupDir(stageRoot);
   const dir = pluginDir(root);
+  const plans = plansOf(root);
   let aside = false;
   try {
     installPlugin({ root: stageRoot, source: path.join(from, PLUGIN_ID, 'index.js') });
     installScripts({ root: stageRoot, source: path.join(from, PLUGIN_ID, 'hooks') });
     installVendor({ root: stageRoot, source: path.join(from, PLUGIN_ID, 'vendor') });
     installSkills({ root: stageRoot, source: path.join(from, 'skills') });
+    const left = atIn(path.join(plans, PYTHON_LEFT));
+    const held = pythonFiles(to);
+    const first = !left && held.some((r) => r.endsWith('.py'));
+    const carry = first || (left > 0 && !pythonCleared(root, left, machine, now));
+    if (carry) carryFiles(to, next, held);
+    /* Once they are cleared, the copy in place is one without them, and nothing is left to wait for. */
+    const settle = () => { if (left && !carry) dropPythonRecords(plans); };
     const want = stamps.digest(next);
     const have = stamps.digest(to);
-    if (want && have === want) return { dir, changed: false };
+    if (want && have === want) { settle(); return { dir, changed: false }; }
     const me = { ...(build || stamps.buildOf()), plugin: want };
     let noted = null;
     try { noted = JSON.parse(fs.readFileSync(path.join(to, stamps.STAGED_BY), 'utf8')); } catch (_) { noted = null; }
@@ -208,11 +233,112 @@ function install({ root = paths.root(), from = sourceRoot(), build = null } = {}
       /* Another window renamed the same copy into place first. */
       if (stamps.digest(to) !== want) throw e;
     }
+    /* Taken once the copy is in place: an OpenCode started after it loads this copy's plugin. */
+    if (first) notePythonLeft(plans, Math.max(now, Date.now()));
+    settle();
     return { dir, changed: true };
   } finally {
     fs.rmSync(stageRoot, { recursive: true, force: true });
     if (aside && fs.existsSync(to)) fs.rmSync(old, { recursive: true, force: true });
   }
+}
+
+/*
+ * The records of the Python files a copy keeps (install()), in the plans folder beside the copy, which a copy replaces
+ * nothing of: PYTHON_LEFT holds { at }, the time the first copy that runs the scripts on Node was in place of one with
+ * them, and pythonClearFile(machine) the same { at } once no opencode program of that machine started before it. One
+ * file per machine, so that machines writing at once lose nothing. The plugin is loaded as OpenCode starts, so an
+ * OpenCode that started after `at` loaded a plugin that runs only the .js files, and so does every one started later.
+ */
+const PYTHON_LEFT = 'python-left.json';
+const pythonClearFile = (machine) => `python-clear.${machine}.json`;
+const PYTHON_CLEAR = /^python-clear\..+\.json$/;
+
+const plansOf = (root) => path.join(root, 'plans');
+const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } };
+/* The time the file `file` holds as { at }, 0 when it holds none. */
+const atIn = (file) => { try { return Number(JSON.parse(fs.readFileSync(file, 'utf8')).at) || 0; } catch (_) { return 0; } };
+
+/*
+ * The files of the copy in groupDir `group` that only the plugin of a build that ran the scripts on Python uses, relative
+ * to `group`: its hooks/*.py, the hooks/launcher.json earlier builds wrote, and the *.py of vendor/, from where
+ * skill-search.py imports skillfind.
+ */
+function pythonFiles(group) {
+  const out = [];
+  const hooks = path.join(PLUGIN_ID, 'hooks');
+  let names = [];
+  try { names = fs.readdirSync(path.join(group, hooks)); } catch (_) { names = []; }
+  for (const n of names.sort()) if ((n.endsWith('.py') || n === 'launcher.json') && isFile(path.join(group, hooks, n))) out.push(path.join(hooks, n));
+  const walk = (rel) => {
+    let list = [];
+    try { list = fs.readdirSync(path.join(group, rel), { withFileTypes: true }); } catch (_) { return; }
+    for (const e of list.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const r = path.join(rel, e.name);
+      if (e.isDirectory()) { if (e.name !== '__pycache__') walk(r); } else if (e.isFile() && e.name.endsWith('.py')) out.push(r);
+    }
+  };
+  walk(path.join(PLUGIN_ID, 'vendor'));
+  return out;
+}
+
+/* Copies each of `files` (relative paths) from groupDir `from` into groupDir `to` where `to` has none. */
+function carryFiles(from, to, files) {
+  for (const rel of files) {
+    const dst = path.join(to, rel);
+    if (fs.existsSync(dst)) continue;
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(path.join(from, rel), dst);
+  }
+}
+
+/* The machines that may run OpenCode with the copy of `root`: `machine`, and each with a Python record in the copy's
+   hooks/pythons/ that a machine rewrote within RECORD_TTL_MS (writeLauncher, which each machine's windows rewrite). */
+function machinesOf(root, machine, now) {
+  const out = new Set([machine]);
+  const hooks = scriptsDir(root);
+  for (const n of pythons.names(hooks)) {
+    try { if (now - fs.statSync(path.join(hooks, pythons.DIR, n)).mtimeMs <= pythons.RECORD_TTL_MS) out.add(n); } catch (_) { /* gone */ }
+  }
+  return [...out];
+}
+
+/* Whether every machine that may run OpenCode with the copy of `root` wrote down that none of its opencode programs
+   started before `at`. */
+const pythonCleared = (root, at, machine, now) => machinesOf(root, machine, now).every((m) => atIn(path.join(plansOf(root), pythonClearFile(m))) === at);
+
+/* Writes PYTHON_LEFT with `at` in `plans`, unless a window writing at once wrote it first. */
+function notePythonLeft(plans, at) {
+  try {
+    fs.mkdirSync(plans, { recursive: true });
+    fs.writeFileSync(path.join(plans, PYTHON_LEFT), `${JSON.stringify({ at })}\n`, { flag: 'wx' });
+  } catch (_) { /* there already, or written by the next copy that replaces one with Python files */ }
+}
+
+function dropPythonRecords(plans) {
+  let list = [];
+  try { list = fs.readdirSync(plans); } catch (_) { return; }
+  for (const n of list) if (n === PYTHON_LEFT || PYTHON_CLEAR.test(n)) { try { fs.unlinkSync(path.join(plans, n)); } catch (_) { /* gone */ } }
+}
+
+/*
+ * For this machine: once every opencode program of the user running here started after the time in PYTHON_LEFT
+ * (`starts()`, opencode-starts.js), writes that down (pythonClearFile(machine)), so that the next install() on the last
+ * machine to write it leaves the Python files out. Nothing is written while one started earlier, nor when the start
+ * times cannot be read. The windows call it at each start, after install(). Resolves to whether this machine's record is
+ * written. `starts` and `machine` are for the checks.
+ */
+async function notePythonGone({ root = paths.root(), starts = openCodeStarts, machine = pythons.machineName() } = {}) {
+  const plans = plansOf(root);
+  const at = atIn(path.join(plans, PYTHON_LEFT));
+  if (!at) return false;
+  const file = path.join(plans, pythonClearFile(machine));
+  if (atIn(file) === at) return true;
+  let list = null;
+  try { list = await starts(); } catch (_) { list = null; }
+  if (!Array.isArray(list) || list.some((ms) => !(ms > at))) return false;
+  try { fs.writeFileSync(file, `${JSON.stringify({ at })}\n`); } catch (_) { return false; }
+  return true;
 }
 
 function majorOf(version) {
@@ -349,10 +475,11 @@ function removeScratch(sessionId, root = paths.root()) {
  * and with it this folder, while each has its own Python, so each machine keeps a record of its own beside the scripts,
  * pythons/<machine>, as chat/src/claude-workplan/pythons.js writeRecord() keeps them for the Claude Code and Codex
  * plugins (`machine` is its machineName()). Its first line is the command that starts Python, which OpenCode runs
- * without a shell, and an empty record says this machine has none; the plugin (opencode-plugin/agent-work-plan/index.js
- * launcher()) and the scripts (plan_common.py launcher()) read the record of the machine they run on. Called again with
- * the same Python, it marks the record as rewritten, so that another machine does not remove it as one nobody uses.
- * Returns whether the record changed.
+ * without a shell, and an empty record says this machine has none. This build's plugin runs the scripts on Node and reads
+ * no record; the plugin of an earlier build, still loaded in an OpenCode started before this build's copy replaced its
+ * own, reads the record of the machine it runs on (its index.js launcher()), and install() counts the machines with a
+ * record among those that may still run one (machinesOf()). Called again with the same Python, it marks the record as
+ * rewritten, so that another machine does not remove it as one nobody uses. Returns whether the record changed.
  */
 function writeLauncher(python, dir = scriptsDir(), machine = pythons.machineName()) {
   return pythons.writeRecord(dir, machine, python || null);
@@ -379,6 +506,10 @@ module.exports = {
   planDir,
   planPath,
   writeLauncher,
+  notePythonGone,
+  pythonFiles,
+  PYTHON_LEFT,
+  pythonClearFile,
   removePlan,
   removeThreadPlan,
   scratchDir,

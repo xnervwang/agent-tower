@@ -258,12 +258,17 @@ row that is neither `waiting` nor `discussing`. They leave the file untouched in
 If the server is unavailable, use `run_command` with the full row command from the block at the start of the turn.
 Before you add the first row, the plugin does not inject a block. If you have worked for a while without a plan, look
 for the note the plugin added once, at the end of a turn, to offer one: it names the plan file and gives the full
-fallback command ending in `add <state> TITLE`, with the Python name that works on this machine. Without the note, use
-Python to run `hooks/plan-row.py` from the plugin folder `~/.gemini/config/plugins/agent-work-plan`, followed by the
-plan file's absolute path. Then pass `set <row> [<state>]` or `add <state> <title>`. With `set`, omit `<state>` to keep
-the row's current state. Pass options as flags, such as `--waiting-on` for `waiting_on` and `--awaits-title` for
-`awaits_title`. The command follows the same rules as the tools. Do not write the plan file with `write_file` or
-`edit_file`.
+fallback command starting with the program that runs Node on this machine and ending in `add <state> TITLE`. Without the
+note, on Linux and macOS, run `~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/plan-row.js`
+followed by the plan file's absolute path. On Windows, read
+`$HOME\.agent-tower\bin\nodes\win32-<computer name in lower case>`: the first line names the program to run, and the
+second is `electron` or `node`. If the second line is `electron`, set `$env:ELECTRON_RUN_AS_NODE = '1'` first. Run
+`& '<program>'` using the program from the first line, followed by
+`"$HOME\.gemini\config\plugins\agent-work-plan\hooks\plan-row.js"` and the plan file's absolute path. Do not run
+`run-node.cmd`: its arguments pass through `cmd.exe`, which changes `%`, `^`, `&` and `"` in them. Then pass
+`set <row> [<state>]` or `add <state> <title>`. With `set`, omit `<state>` to keep the row's current state. Pass options
+as flags, such as `--waiting-on` for `waiting_on` and `--awaits-title` for `awaits_title`. The command follows the same
+rules as the tools. Do not write the plan file with `write_file` or `edit_file`.
 
 To change a title or move a row, which the tools do not do, ask the user to edit the file.
 

@@ -11,8 +11,9 @@
  * of them. Only the top of each tree is listed: what a detached command starts is its own (`setsid sh -c 'sleep 200;
  * echo done'` is one command, not the shell and its sleep), and stopping it stops that too (src/host/agent-stop.js).
  * /proc is read only when asked (a turn starts or ends, the background list opens), and one reading sorts
- * every process by the conversation it names (scanSessions); a process whose environment cannot be read (another
- * user's) is skipped. Other systems have no such list.
+ * every process by the conversation it names (scanSessions). Only this user's processes are read, in a child process
+ * with a time limit (src/proc-scan.js says why): a reading that does not finish in time keeps the last one. Other
+ * systems have no such list.
  *
  * An `opencode run` the conversation started is listed on its own with the session it runs, wherever it sits in the
  * process tree. Neither it nor the processes above or below it count as detached commands: a wrapper such as `nohup sh
@@ -25,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const { roleOf, isOpenCode, RUN_CREATES_WITHIN_MS } = require('../opencode/elsewhere');
+const procScan = require('../../../src/proc-scan');
 
 const MAX_LISTED = 20;
 const CMDLINE_CHARS = 300;
@@ -71,9 +73,11 @@ function sessionOf(env) {
  * and none of whose ancestors is one of them;
  * `runs` lists its `opencode run` processes as { pid, command, startedAt, folder, session, fork }, where `session` is
  * the one named with -s, if any. Each is oldest first, at most MAX_LISTED. `only` keeps one session id. `proc` is the
- * /proc folder (tests pass another) and `ticks` the clock ticks per second (100 on Linux).
+ * /proc folder (tests pass another) and `ticks` the clock ticks per second (100 on Linux). Read here at once: what the
+ * child process of src/proc-scan.js runs (its job `sessions`); `uid`, `ownerOf` and `skip` are its readable()'s.
  */
-function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process.pid, only = '' } = {}) {
+function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process.pid, only = '', uid, ownerOf, skip } = {}) {
+  const may = (pid) => procScan.readable(proc, pid, { uid, ownerOf, skip });
   const out = new Map();
   let names;
   try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return out; }
@@ -103,7 +107,7 @@ function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process
   const openCodeAt = (pid) => {
     if (!programs.has(pid)) {
       let first = '';
-      try { first = fs.readFileSync(path.join(proc, String(pid), 'cmdline'), 'utf8').split('\0')[0]; } catch (_) { first = ''; }
+      if (may(pid)) { try { first = fs.readFileSync(path.join(proc, String(pid), 'cmdline'), 'utf8').split('\0')[0]; } catch (_) { first = ''; } }
       programs.set(pid, isOpenCode(first));
     }
     return programs.get(pid);
@@ -113,7 +117,7 @@ function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process
   const found = new Map();
   for (const name of names) {
     const pid = Number(name);
-    if (pid === self) continue;
+    if (pid === self || !may(pid)) continue;
     let env;
     try { env = fs.readFileSync(path.join(proc, name, 'environ'), 'utf8'); } catch (_) { continue; }
     const id = sessionOf(env);
@@ -154,6 +158,16 @@ function scanSessions({ rootPid = 0, proc = '/proc', ticks = 100, self = process
   return out;
 }
 
+/*
+ * Promise of scanSessions()'s answer for `opts`, read in a child process by `runner` (src/proc-scan.js, this process's
+ * by default), or null when the reading did not finish in time or could not be made. `self` is this process.
+ */
+async function scanSessionsAway(opts = {}, runner = procScan.runner()) {
+  const { rootPid = 0, proc = '/proc', ticks = 100, only = '' } = opts;
+  const r = await runner.run('sessions', { rootPid, proc, ticks, only, self: process.pid });
+  return r.ok && Array.isArray(r.value) ? new Map(r.value) : null;
+}
+
 /* scanSessions() for conversation `sessionId` alone: { detached, runs }. */
 function scanAll({ sessionId, ...opts } = {}) {
   const none = { detached: [], runs: [] };
@@ -184,16 +198,20 @@ function runSession(run, records, conversationId = '') {
 }
 
 /*
- * One scanSessions() reading for every open conversation: of(sessionId, opts) reads /proc again only when the last
- * reading is older than `keepMs` or had another `rootPid`, so the conversations that ask together (tabs restored at
- * once, the timer below) share it; after drop(), the next of() reads again. noted(id, count) keeps the conversations
- * with detached commands or runs, and while any of them is open (isOpen), one timer calls look() with their ids every
- * `every` ms.
+ * One scanSessions() reading for every open conversation: of(sessionId, opts), a Promise of { detached, runs }, reads
+ * /proc again only when the last reading began longer than `keepMs` ago or had another `rootPid`, so the conversations
+ * that ask together (tabs restored at once, the timer below) share it; after drop(), the next of() reads again. The
+ * reading is made in a child process (scanSessionsAway(), by `runner`) unless `scan` gives another way, which may
+ * answer at once or with a Promise; one that does not finish in time (null) keeps the last reading of the same
+ * `rootPid`, or none. noted(id, count) keeps the conversations with detached commands or runs, and while any of them
+ * is open (isOpen), one timer calls look() with their ids every `every` ms.
  */
-function createScanner({ scan = scanSessions, now = Date.now, keepMs = KEEP_MS, every = RECHECK_MS, isOpen = () => true, look = () => {}, timers = {} } = {}) {
+function createScanner({ scan = null, runner = null, now = Date.now, keepMs = KEEP_MS, every = RECHECK_MS, isOpen = () => true, look = () => {}, timers = {} } = {}) {
+  const read = scan || ((opts) => scanSessionsAway(opts, runner || procScan.runner()));
   const start = timers.setInterval || setInterval;
   const stop = timers.clearInterval || clearInterval;
   let last = null;
+  let good = null;
   const running = new Set();
   let timer = null;
   const sync = () => {
@@ -207,10 +225,17 @@ function createScanner({ scan = scanSessions, now = Date.now, keepMs = KEEP_MS, 
     } else if (!running.size && timer) { stop(timer); timer = null; }
   };
   return {
-    of(sessionId, opts = {}) {
+    async of(sessionId, opts = {}) {
       const rootPid = opts.rootPid || 0;
-      if (!last || now() - last.at >= keepMs || last.rootPid !== rootPid) last = { at: now(), rootPid, found: scan({ ...opts, rootPid }) };
-      return last.found.get(sessionId) || { detached: [], runs: [] };
+      if (!last || now() - last.at >= keepMs || last.rootPid !== rootPid) {
+        const reading = { at: now(), rootPid, found: null };
+        reading.found = Promise.resolve().then(() => read({ ...opts, rootPid })).catch(() => null).then((found) => {
+          if (found instanceof Map) { good = { rootPid, found }; return found; }
+          return good && good.rootPid === rootPid ? good.found : new Map();
+        });
+        last = reading;
+      }
+      return (await last.found).get(sessionId) || { detached: [], runs: [] };
     },
     drop() { last = null; },
     noted(id, count) {
@@ -227,4 +252,4 @@ function supported(platform = process.platform, proc = '/proc') {
   try { return fs.statSync(path.join(proc, 'self')).isDirectory(); } catch (_) { return false; }
 }
 
-module.exports = { scan, scanAll, scanSessions, createScanner, runSession, supported, statOf, bootTime, MAX_LISTED, RECHECK_MS, KEEP_MS };
+module.exports = { scan, scanAll, scanSessions, scanSessionsAway, createScanner, runSession, supported, statOf, bootTime, MAX_LISTED, RECHECK_MS, KEEP_MS };

@@ -12,14 +12,22 @@
  * written them, computed from the command line and its here-document the way the script reads its arguments and
  * standard input.
  *
+ * A script runs in one of two forms (scriptAt()): <script>.py by Python, or <script>.js as the first argument of a
+ * Node program: Agent Tower's launcher, run-node or run-node.cmd (src/node-launcher.js), node, or on Windows the
+ * program the launcher recorded for the machine, an .exe, which the plugin's row command and skills start directly
+ * there. Each is read only in its own form: <script>.js run by Python or <script>.py by a Node program is not read.
+ *
  * Only what a shell would pass the script unchanged is read: words with single or double quotes and backslashes, and a
  * here-document on the script's own line. A word with an unquoted $ or backquote is kept as written; it then matches
  * nothing, since the script got something else. Text the script read from a pipe instead of a here-document cannot be
  * computed, and is then found by the command containing it.
  *
- * A command PowerShell runs (shellDialect(): agy's run_command on Windows, Claude Code's PowerShell tool) is read the way
- * PowerShell reads it instead (psPipelines()): a backslash is a plain character, and the text the script reads is what a
- * here-string or a string piped straight into it holds.
+ * A command PowerShell runs (shellDialect(): agy's run_command on Windows, Claude Code's PowerShell tool, Codex's
+ * command string on Windows) is read the way PowerShell reads it instead (psPipelines()): a backslash is a plain
+ * character, and the text the script reads is what a here-string or a string piped straight into it holds.
+ * src/host/retitle.js and src/agent-host/schedule-calls.js read retitle and schedule-task commands the same way.
+ * A command Codex reports as the line of words it started a shell with is read as that shell reads the script among
+ * them (lineScript()).
  *
  * No editor API here: the conversation host loads this file too.
  */
@@ -268,6 +276,12 @@ function psPipelines(command) {
 /* Whether a word names the script `name`, with or without a folder. */
 const runs = (w, name) => w === name || w.endsWith('/' + name) || w.endsWith('\\' + name);
 const PYTHON = /(^|[\\/])(python[0-9.]*|py)(\.exe)?$/i;
+/* A program that runs a script's Node form: the launcher, node, or on Windows the program the launcher recorded for
+   the machine, which is an .exe such as VS Code's own (run with ELECTRON_RUN_AS_NODE=1). Python's programs are not. */
+const NODE = /(^|[\\/])(run-node(\.cmd)?|node(\.exe)?|[^\\/]+\.exe)$/i;
+const isNode = (w) => NODE.test(w) && !PYTHON.test(w);
+/* The shared script's name without .py or .js: callers name it either way. */
+const baseOf = (script) => String(script).replace(/\.(py|js)$/, '');
 /* nice's niceness, and timeout's duration: a number with an optional unit. */
 const NICENESS = /^[+-]?[0-9]+$/;
 const DURATION = /^([0-9]+\.?[0-9]*|\.[0-9]+)[smhd]?$/;
@@ -303,17 +317,22 @@ function wrapperWords(seg, i) {
   }
   return 0;
 }
-/* Where a simple command runs script `name`: its first word, or the first after the interpreter, its options and
-   what comes before a command (variable assignments, env, exec, command, nice and timeout with their options); -1 when
-   it does not run it. A word that is only a variable, such as "$RELAY", is not the script: what the shell runs then
-   cannot be read from the command. */
-function scriptAt(seg, name) {
+/* Where a simple command runs the shared script `script` (its name, with or without .py or .js), after what comes
+   before a command (variable assignments, env, exec, command, nice and timeout with their options): <script>.py as the
+   first word or the first after Python and its options, or <script>.js as the word right after a Node program (NODE);
+   -1 when it does not run it. <script>.js after Python, and <script>.py after a Node program, run nothing the scripts
+   know. A word that is only a variable, such as "$RELAY", is not the script: what the shell runs then cannot be read
+   from the command. */
+function scriptAt(seg, script) {
+  const base = baseOf(script);
+  const py = `${base}.py`, js = `${base}.js`;
   let python = false;
   for (let i = 0; i < seg.length; i++) {
     const w = seg[i];
-    if (runs(w, name)) return i;
+    if (runs(w, py)) return i;
     if (PYTHON.test(w)) { python = true; continue; }
     if (python) { if (/^-/.test(w)) continue; return -1; }
+    if (isNode(w)) return i + 1 < seg.length && runs(seg[i + 1], js) ? i + 1 : -1;
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) continue;
     const n = wrapperWords(seg, i);
     if (!n) return -1;
@@ -323,26 +342,28 @@ function scriptAt(seg, name) {
 }
 
 /*
- * Each run of script `name` in `command`, as { args, stdin }: the words after the script on its line, and the text of
- * the first here-document on that line, or null when it has none. A body without a quoted delimiter is the shell's to
- * expand; it is kept only when it holds nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a
- * string or here-string piped straight into the script holds, with the line break PowerShell ends it with, undefined
- * when PowerShell would expand it, and null when nothing like that is piped in.
+ * Each run of the shared script `script` in `command` (scriptAt(): <script>.py by Python, <script>.js by a Node
+ * program), as { args, stdin }: the words after the script on its line, and the text of the first here-document on
+ * that line, or null when it has none. A body without a quoted delimiter is the shell's to expand; it is kept only when
+ * it holds nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a string or here-string piped
+ * straight into the script holds, with the line break PowerShell ends it with, undefined when PowerShell would expand
+ * it, and null when nothing like that is piped in.
  */
-function scriptRuns(command, name, dialect = 'posix') {
-  if (typeof command !== 'string' || !command.includes(name)) return [];
-  if (dialect === 'powershell') return psRuns(command, name);
+function scriptRuns(command, script, dialect = 'posix') {
+  const base = baseOf(script);
+  if (typeof command !== 'string' || !command.includes(base)) return [];
+  if (dialect === 'powershell') return psRuns(command, base);
   const lines = command.replace(/\r\n/g, '\n').split('\n');
   const out = [];
   for (let n = 0; n < lines.length; n++) {
-    if (!lines[n].includes(name)) continue;
+    if (!lines[n].includes(base)) continue;
     const parsed = lineWords(lines[n]);
     if (!parsed) continue;
     const bodies = parsed.heredocs.length ? heredocBodies(lines, n, parsed.heredocs) : [];
     const first = bodies[0];
     const stdin = first ? (first.quoted || !/[$`\\]/.test(first.text) ? first.text : undefined) : null;
     for (const seg of parsed.segments) {
-      const at = scriptAt(seg, name);
+      const at = scriptAt(seg, base);
       if (at < 0) continue;
       out.push({ args: seg.slice(at + 1), stdin });
     }
@@ -350,11 +371,11 @@ function scriptRuns(command, name, dialect = 'posix') {
   return out;
 }
 
-function psRuns(command, name) {
+function psRuns(command, script) {
   const out = [];
   for (const pipeline of psPipelines(command)) {
     pipeline.forEach((el, n) => {
-      const at = scriptAt(el.words, name);
+      const at = scriptAt(el.words, script);
       if (at < 0) return;
       const from = n === 1 && el.start === 'pipe' && pipeline[0].start === 'statement' ? pipeline[0].literal : null;
       out.push({ args: el.words.slice(at + 1), stdin: typeof from === 'string' ? `${from}\n` : from });
@@ -367,14 +388,14 @@ function psRuns(command, name) {
 const isAbs = (w) => /^[/\\~]/.test(w) || /^[A-Za-z]:[\\/]/.test(w);
 
 /*
- * The messages `command` sends with message.py send, as [{ to, text }]: `text` is what the script read, or null when it
- * read standard input from something other than a here-document on its line.
+ * The messages `command` sends with message.py send or message.js send, as [{ to, text }]: `text` is what the script
+ * read, or null when it read standard input from something other than a here-document on its line.
  */
 function messageSends(command, dialect = 'posix') {
   const out = [];
   /* message.py drops the line breaks around the text; PowerShell's end in \r\n. */
   const ends = dialect === 'powershell' ? /^[\r\n]+|[\r\n]+$/g : /^\n+|\n+$/g;
-  for (const r of scriptRuns(command, 'message.py', dialect)) {
+  for (const r of scriptRuns(command, 'message', dialect)) {
     const a = r.args;
     if (a.length !== 3 || a[0] !== 'send' || a[1] !== '--to' || !a[2].trim()) continue;
     if (r.stdin === undefined) continue;
@@ -557,9 +578,9 @@ function relayRequest(args, stdin) {
   return null;
 }
 
-/* The supervisor requests `command` writes with steward-relay.py, as relayRequest() gives them. */
+/* The supervisor requests `command` writes with steward-relay.py or steward-relay.js, as relayRequest() gives them. */
 function relayRequests(command, dialect = 'posix') {
-  return scriptRuns(command, 'steward-relay.py', dialect).map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
+  return scriptRuns(command, 'steward-relay', dialect).map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
 }
 
 /* The engines whose conversations run these scripts from a shell tool, and so make their requests with `via` 'command'. */
@@ -581,12 +602,117 @@ function shellCommand(engine, name, input) {
 
 /*
  * How the shell that runs call `name` of a conversation of `engine` reads its command, on `platform` (process.platform's
- * values): 'powershell' for Claude Code's PowerShell tool and for agy's run_command on Windows, where agy runs commands in
- * PowerShell, and 'posix' for the others, Claude Code's Bash tool on Windows included, which runs bash there.
+ * values): 'powershell' for Claude Code's PowerShell tool, for agy's run_command on Windows, where agy runs commands in
+ * PowerShell, and for Codex's exec_command and shell_command on Windows, whose command string runs in the user's default
+ * shell, which Codex makes PowerShell there; 'posix' for the others, Claude Code's Bash tool on Windows included, which
+ * runs bash there. A Codex call that names its shell, in a command list or exec_command's `shell`, is read by the shell
+ * it names (programDialect()).
  */
 function shellDialect(engine, name, platform = process.platform) {
   if (engine === 'claude') return name === 'PowerShell' ? 'powershell' : 'posix';
+  if (engine === 'codex') return platform === 'win32' && (name === 'exec_command' || name === 'shell_command') ? 'powershell' : 'posix';
   return engine === 'antigravity' && platform === 'win32' ? 'powershell' : 'posix';
 }
 
-module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, COMMAND_ENGINES };
+/*
+ * How the shell a program word names reads a command, telling shells apart by name as Codex does (detect_shell_type()
+ * in its shell-command crate): 'powershell' for pwsh and powershell, 'posix' for bash, zsh and sh, each with or without
+ * a folder and .exe; '' for any other.
+ */
+function programDialect(word) {
+  const base = String(word || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+  if (base === 'pwsh' || base === 'powershell') return 'powershell';
+  return base === 'bash' || base === 'zsh' || base === 'sh' ? 'posix' : '';
+}
+
+/* Characters a POSIX shell reads as more than part of a word when they are not quoted. */
+const POSIX_SPECIAL = '|&;<>()$`*?[{}';
+
+/*
+ * The words a POSIX shell splits `text` into as one simple command, its quotes and backslashes taken out, or null when
+ * the shell would read more than words in it: an operator, an expansion, a pattern, a comment or a quote left open. A
+ * line break outside quotes ends a word as a blank does.
+ */
+function posixWords(text) {
+  const s = String(text);
+  const words = [];
+  let word = null;
+  const add = (t) => { word = (word === null ? '' : word) + t; };
+  for (let i = 0; i < s.length;) {
+    const c = s[i];
+    if (c === ' ' || c === '\t' || c === '\n') { if (word !== null) words.push(word); word = null; i++; continue; }
+    if (c === "'") {
+      const j = s.indexOf("'", i + 1);
+      if (j < 0) return null;
+      add(s.slice(i + 1, j));
+      i = j + 1;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1, t = '';
+      for (;;) {
+        if (j >= s.length || s[j] === '$' || s[j] === '`') return null;
+        if (s[j] === '"') break;
+        if (s[j] === '\\' && '"\\$`\n'.includes(s[j + 1] || 'x')) { if (s[j + 1] !== '\n') t += s[j + 1]; j += 2; continue; }
+        t += s[j++];
+      }
+      add(t);
+      i = j + 1;
+      continue;
+    }
+    if (c === '\\') {
+      if (i + 1 >= s.length) return null;
+      if (s[i + 1] !== '\n') add(s[i + 1]);
+      i += 2;
+      continue;
+    }
+    if (POSIX_SPECIAL.includes(c) || ((c === '#' || c === '~') && word === null)) return null;
+    add(c);
+    i++;
+  }
+  if (word !== null) words.push(word);
+  return words;
+}
+
+/* The options Codex takes before -Command in a list that starts PowerShell (extract_powershell_command() in its
+   shell-command crate). */
+const PS_OPTIONS = ['-nologo', '-noprofile'];
+
+/*
+ * The script command list `words` runs, and how its shell reads it: { text, dialect }, or null for a list that starts
+ * PowerShell in another way. A list that starts PowerShell runs the script after -Command or -c, which follows only the
+ * options above and ends the list; another list runs its words, or the script of one such as ['bash', '-lc', script],
+ * in a POSIX shell.
+ */
+function listScript(words) {
+  const w = words.map(String);
+  if (programDialect(w[0]) === 'powershell') {
+    let i = 1;
+    while (i < w.length && PS_OPTIONS.includes(w[i].toLowerCase())) i++;
+    return /^-(command|c)$/i.test(w[i] || '') && i + 2 === w.length ? { text: w[i + 1], dialect: 'powershell' } : null;
+  }
+  return { text: w.length >= 3 && /^-l?c$/.test(w[1]) ? w[2] : w.join(' '), dialect: 'posix' };
+}
+
+/*
+ * The script command line `line` runs, as listScript() gives it from the line's words (posixWords()), when the line
+ * starts PowerShell, or a POSIX shell with -c or -lc and the script as its only other word: the words Codex starts a
+ * command's shell with (derive_exec_args() in its core crate), which its app-server joins into the line it reports
+ * (shlex_join()). Any other line is run as it is by a POSIX shell. null for a line that starts PowerShell in another
+ * way.
+ *
+ * A Codex page shows a command by the same reading (chat/media/codex-timeline.js unwrapShell()), in a copy of this,
+ * posixWords() and programDialect() of its own, since the page cannot load this file: a change to one is to be made in
+ * the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same script.
+ */
+function lineScript(line) {
+  const s = String(line);
+  const w = posixWords(s);
+  const shell = w && w.length ? programDialect(w[0]) : '';
+  if (shell === 'powershell') return listScript(w);
+  if (shell === 'posix' && w.length === 3 && /^-l?c$/.test(w[1])) return { text: w[2], dialect: 'posix' };
+  return { text: s, dialect: 'posix' };
+}
+
+module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, programDialect,
+  posixWords, listScript, lineScript, COMMAND_ENGINES };

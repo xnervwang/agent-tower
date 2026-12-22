@@ -9,7 +9,8 @@
  * header says what a shot is and what the context `t` gives.
  *
  * prepare() leaves on the machine what OpenCode Agent Plus kept for the pack's OpenCode conversations, their work plans
- * among them, and a stand-in of that extension, an empty one with its id: Agent Tower copies the data over when it
+ * and the model list among them, its models the stand-ins of demo-opencode.js standIns() (demo.opencodeModels), and a
+ * stand-in of that extension, an empty one with its id: Agent Tower copies the data over when it
  * first starts and asks whether to uninstall the extension (migrate-notice), and the copied plans are those the
  * OpenCode pages show.
  */
@@ -18,6 +19,9 @@ const fs = require('fs');
 const path = require('path');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+/* The Agent Tower Chat view, in the secondary side bar or, where VS Code has none, in a bar of its own
+   (chat/src/host/chat-sidebar.js VIEWS). */
+const SIDEBAR_VIEWS = ['agentTower.chat.sidebarSecondary', 'agentTower.chat.sidebar'];
 /* What the second OpenCode conversation tells the first through Agent Tower. */
 const MESSAGE = 'The importer keeps its category keywords in expenses/rules.json; read them from there if the --category filter needs the list.';
 
@@ -263,6 +267,9 @@ const shots = [
       if (fb && pb && b && end) await t.panelTo(Math.min(b.height - 300, Math.ceil(fb.y - pb.y + end + 14)));
       await t.sleep(1500);
       await top();
+      /* The page, as short as the panel leaves it, with no line half under the pinned copy of your message. */
+      const page = await t.chat(t.demo.claude[0]);
+      if (page) await t.unpin(page, true, LOOSE);
       await t.quiet();
       await t.away();
       await t.sleep(500);
@@ -270,6 +277,7 @@ const shots = [
     area: async (t) => { await t.quiet(); return t.body(); },
     async restore(t) {
       clearInterval(t.batchBeat);
+      await t.unpin(await t.chat(t.demo.claude[0]), false);
       const f = await t.frame(`!!document.querySelector('${BOXES}')`, 5000);
       for (const [kind, title] of f ? BATCH : []) {
         const box = f.locator(`${BOXES}[data-key$="${batchId(kind, title)}"]:checked`);
@@ -425,6 +433,11 @@ const shots = [
     async restore(t) {
       await t.unpin(await t.chat(t.demo.opencode[0]), false);
       await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
+      /* With its conversation closed the view shows a new conversation's page, one made ahead for the user's next
+         message (chat/src/host/chat-sidebar.js stand()), which the view keeps while it is hidden and which the
+         Supervisor panel of a later picture lists as an open conversation of the demo project's. The view is taken out
+         of its bar, which closes that page with it; Open in Sidebar puts it back. */
+      for (const v of SIDEBAR_VIEWS) await t.exec(`${v}.removeView`).catch(() => {});
       await t.exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     },
   },
@@ -562,12 +575,17 @@ const shots = [
       const got = await t.until(() => g.evaluate((words) => document.getElementById('log').textContent.includes(words.slice(0, 40)), MESSAGE), 30000, 500);
       if (!got) t.log(`messages: ${from} sent nothing that came`);
       await idle(t, g);
+      /* The reply's line of figures above it, and the message's under it, leave the test run's output above the
+         message half under the pinned copy of your message at the log's end, with room for no move under the page's
+         end line; the page without the tab bar and the status bar is tall enough for it to show whole. */
+      await t.tabBar(false);
+      await t.statusBar(false);
       await t.sleep(1000);
       await t.unpin(g, true, LOOSE);
       await t.away();
     },
     area: (t) => t.editor(),
-    async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); },
+    async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); await t.statusBar(true); await t.tabBar(true); await t.sleep(800); },
   },
   {
     /* A conversation whose tab is closed while its turn goes on in the background, in the list. */
@@ -766,7 +784,7 @@ function prepare(demo) {
         if (e.isDirectory()) { copy(src, path.join(rel, name)); continue; }
         const dest = path.join(to, rel, name);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, demo.opencodeShift(demo.fix(fs.readFileSync(src, 'utf8'))));
+        fs.writeFileSync(dest, (demo.opencodeModels || ((text) => text))(demo.opencodeShift(demo.fix(fs.readFileSync(src, 'utf8')))));
       }
     };
     copy(demo.opencodeKept, '');

@@ -13,6 +13,7 @@
  * not say which process runs it." Nothing is stopped: a click on that Stop sends the host nothing. The channel and the
  * tab are put back.
  */
+const MAP_DIALOG = require('./map-dialog');
 const path = require('path');
 const agy = require('./agy');
 
@@ -61,7 +62,7 @@ async function run(t) {
     await f.evaluate(post, map);
     const pill = await until(async () => { const r = await f.evaluate(readMap).catch(() => null); return r && r.pill ? r : null; }, 5000, 100);
     if (!check(!!pill, 'antigravity map: with work left running the page shows the map\'s pill', await f.evaluate(readMap).catch(() => null))) return;
-    await f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); });
+    await MAP_DIALOG.open(f);
     const r = await until(async () => { const x = await f.evaluate(readMap).catch(() => null); return x && x.dialog && x.cards.length === 2 ? x : null; }, 5000, 100) || await f.evaluate(readMap).catch(() => null);
     check(!!r && r.label === 'Work left running' && r.badge === '2', 'antigravity map: the map lists both under Work left running, 2', r);
     check(!!r && r.note.includes(NOTE), 'antigravity map: the section\'s hover text is Antigravity\'s own, of commands that left Antigravity', r && r.note);

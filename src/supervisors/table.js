@@ -48,7 +48,9 @@
  * write the table at the same moment both keep their edits, and a lead changes only once. setManaged replaces a
  * supervisor's list with the one it is given, so a caller that adds one conversation uses tick(), which works the new
  * list out from the file it read under the lock. A list holds at most MAX_MANAGED conversations;
- * setManaged drops any conversations past the first MAX_MANAGED.
+ * setManaged drops any conversations past the first MAX_MANAGED. Of them, only the active ones (src/supervisors/service.js
+ * isActive, which tick and transfer are given as `active`) count toward MAX_ACTIVE: no conversation joins a list that
+ * has MAX_ACTIVE active ones, and one already on it that becomes active again stays.
  *
  * "all" is there only when the user ticked "All, including new ones": the panel in the supervisor's window then keeps
  * "manages" equal to every conversation open in a VS Code window that is no supervisor and not in "allSkip"
@@ -88,7 +90,8 @@ const { withLock, writeLocked, readWhole, LockLost } = require('./lock');
 
 const FILE = 'stewards.json';
 const VERSION = 5;
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
+const MAX_ACTIVE = 100;
 const MAX_NAME = 200;
 /* When the old lead has not finished a hand-over within this time, it is made without its note. */
 const HAND_OVER_MS = 10 * 60 * 1000;
@@ -413,15 +416,17 @@ function takeLead(dir, key, sup, { by = 'panel', now = Date.now() } = {}) {
  * into "allSkip" or "newSkip", so that the switch does not add them again. `to` becomes a supervisor if it is not one,
  * which takes it off every list it was on (settle). `names` and `paths` give titles and plan files for `to`'s list, and
  * `title` is `to`'s own title. Only conversations `from` manages and leads, or that have no lead, are moved; each
- * result is { key, outcome: 'moved' | 'refused', reason }, and `label(id)` names a supervisor in a reason. When `to`'s
- * list is full, each conversation moved takes the place of the first one listed in `room` that is not being moved,
- * as in tick(). Returns { results, supervisor, unticked }, `supervisor` saying whether `to`
- * was a supervisor before and `unticked` listing the conversations that made room.
+ * result is { key, outcome: 'moved' | 'refused', reason }, and `label(id)` names a supervisor in a reason. `active(t, key)`
+ * says whether conversation `key` on entry `t` is active, as for tick(): a conversation is refused while `to`'s list has
+ * MAX_ACTIVE active ones, each one moved counting as active. When `to`'s list holds MAX_MANAGED, each conversation
+ * moved takes the place of the first one listed in `room` that is not being moved, as in tick(). Returns { results,
+ * supervisor, unticked }, `supervisor` saying whether `to` was a supervisor before and `unticked` listing the
+ * conversations that made room.
  *
  * With `auto`, `from` moves them without the user's request: only conversations in its "byNew" move, and `to` must be
  * a supervisor already. Their leads then record `reason`, which `to`'s first message to each quotes.
  */
-function transfer(dir, from, to, list, { names = {}, paths = {}, title = '', now = Date.now(), label = (id) => id, room, auto = false, reason = '' } = {}) {
+function transfer(dir, from, to, list, { names = {}, paths = {}, title = '', now = Date.now(), label = (id) => id, room, active, auto = false, reason = '' } = {}) {
   const results = [], unticked = [];
   let supervisor = false;
   update(dir, (state) => {
@@ -434,6 +439,7 @@ function transfer(dir, from, to, list, { names = {}, paths = {}, title = '', now
     const t = table[to] || { manages: [], ticked: [], names: {}, paths: {}, at: now, all: false, allSkip: [], title: '',
       newSince: 0, newSkip: [], newBefore: [], allSince: 0, since: {}, byNew: [] };
     const moved = [], asked = [...new Set((Array.isArray(list) ? list : []).map(keys.managedId).filter(Boolean))];
+    let busy = activeIn(t, active);
     const makeRoom = () => {
       const gone = roomIn(t, room, asked.concat(from, to));
       if (!gone) return false;
@@ -453,13 +459,14 @@ function transfer(dir, from, to, list, { names = {}, paths = {}, title = '', now
       else if (auto && !supervisor) no(key, `${label(to)} is not a supervisor, and a move without the user's request does not make one`);
       else if (auto && !(f.byNew || []).includes(key)) no(key, AUTO_REFUSED);
       else if (e && e.pending && e.pending.to !== to) no(key, `it is being handed over to ${label(e.pending.to)}`);
+      else if (!t.manages.includes(key) && busy >= MAX_ACTIVE) no(key, `the list it is moved to has ${MAX_ACTIVE} active conversations already, the most it can have`);
       else if (!t.manages.includes(key) && t.manages.length >= MAX_MANAGED && !makeRoom()) {
-        no(key, `the list it is moved to has ${MAX_MANAGED} conversations already${Array.isArray(room) ? `, and ${ROOMLESS}` : ''}`);
+        no(key, `the list it is moved to holds ${MAX_MANAGED} conversations already${Array.isArray(room) ? `, and ${ROOMLESS}` : ''}`);
       }
       else {
         moved.push(key);
         results.push({ key, outcome: 'moved', reason: '' });
-        if (!t.manages.includes(key)) t.manages.push(key);
+        if (!t.manages.includes(key)) { t.manages.push(key); busy += 1; }
         if (!t.ticked.includes(key)) t.ticked.push(key);
         const n = typeof names[key] === 'string' && names[key] ? names[key] : f.names[key];
         if (n) t.names[key] = n.slice(0, MAX_NAME);
@@ -654,9 +661,17 @@ function setManaged(steward, list, names = {}, { dir, now = Date.now(), every, t
     { now, opened: key ? { [key]: id } : {} }).table;
 }
 
-/* Why supervisor `t`'s list cannot take one more conversation, or ''. */
+/* What makes a conversation on a list active (src/supervisors/service.js isActive), in the words of a refusal. */
+const ACTIVE_WORDS = 'a conversation is active while it is open, at work, waiting for the user, asking the user a question in its plan '
+  + 'or running background work it started, for an hour after it was put on the list, and for an hour after its last activity; '
+  + 'the others do not count';
+/* Why no conversation joins a list with MAX_ACTIVE active ones. */
+const ACTIVE_FULL = `this supervisor's list has ${MAX_ACTIVE} active conversations, the most it can have (${ACTIVE_WORDS})`;
+/* How many conversations on supervisor entry `t` are active by `active(t, key)`; 0 without it. */
+const activeIn = (t, active) => (t && typeof active === 'function' ? t.manages.filter((k) => active(t, k)).length : 0);
+/* Why supervisor `t`'s list holds no more conversations unless one leaves it, or ''. */
 const fullReason = (t) => (t && t.manages.length >= MAX_MANAGED
-  ? `this supervisor's list is full at ${MAX_MANAGED} conversations` : '');
+  ? `this supervisor's list holds ${MAX_MANAGED} conversations, the most it can hold` : '');
 
 /*
  * Ticks `key` for supervisor `steward`, as setManaged would with `key` added to its list, but decides from the table
@@ -665,17 +680,19 @@ const fullReason = (t) => (t && t.manages.length >= MAX_MANAGED
  * just opened `key`, so that `steward` leads it when nobody else does. `byNew` is set only by "New conversations"
  * (src/supervisors/view.js): `key` then goes into "byNew" too.
  *
- * `room` lists the conversations that may give up their place, the longest idle first; src/supervisors/view.js works it
- * out from what the windows show (roomOf). When the list holds MAX_MANAGED conversations, the first of them still on
- * it in the table read under the lock leaves it, with the same effects as an untick in the panel, and `key` takes its
- * place in the same write. It does not go into "newSkip", which holds the conversations the user unticked: one that
- * only made room is taken in again by "New conversations" when it is open in a window again, and the user's own
- * unticks are not pushed out of that list.
+ * `active(t, key)` says whether conversation `key` on supervisor entry `t` is active (src/supervisors/service.js
+ * isActive); with MAX_ACTIVE of the list active in the table read under the lock, `key` is not ticked. `room` lists the
+ * inactive conversations, the longest idle first (service.js roomOf). When the list holds MAX_MANAGED conversations,
+ * the first of them still on it in the table read under the lock leaves it, with the same effects as an untick in the
+ * panel, and `key` takes its place in the same write. It does not go into "newSkip", which holds the conversations the
+ * user unticked: one that only made room is taken in again by "New conversations" when it is open in a window again,
+ * and the user's own unticks are not pushed out of that list.
  *
  * Returns { outcome, reason, unticked }: 'ticked', with `unticked` the key that made room or ''; 'already' (on the list
- * before); 'full' (the list is full and none of `room` is still on it, so nothing was written); or 'refused'.
+ * before); 'full' (MAX_ACTIVE of the list are active, or it holds MAX_MANAGED and none of `room` is still on it, so
+ * nothing was written); or 'refused'.
  */
-function tick(dir, steward, key, { names = {}, paths = {}, title, now = Date.now(), opened = false, room, byNew = false } = {}) {
+function tick(dir, steward, key, { names = {}, paths = {}, title, now = Date.now(), opened = false, room, active, byNew = false } = {}) {
   const id = keys.managedId(steward), k = keys.managedId(key);
   let out = { outcome: 'refused', reason: 'that is not a conversation', unticked: '' };
   if (!id || !k) return out;
@@ -686,7 +703,11 @@ function tick(dir, steward, key, { names = {}, paths = {}, title, now = Date.now
     else if (k === id) out.reason = 'a supervisor does not manage itself';
     else if (table[k]) out.reason = 'it is a supervisor, so no supervisor can manage it';
     else if (t.manages.includes(k)) out.outcome = 'already';
-    else {
+    else if (activeIn(t, active) >= MAX_ACTIVE) {
+      out.outcome = 'full';
+      out.reason = ACTIVE_FULL;
+      return undefined;
+    } else {
       const gone = fullReason(t) ? roomIn(t, room, [k]) : '';
       if (fullReason(t) && !gone) {
         out.outcome = 'full';
@@ -707,9 +728,10 @@ function tick(dir, steward, key, { names = {}, paths = {}, title, now = Date.now
   return out;
 }
 
-/* The reason given when no conversation on a full list can make room (src/supervisors/view.js roomOf). */
-const ROOMLESS = 'none of them can make room: each is in use (open, at work, waiting for the user, asking the user a question in its plan '
-  + 'or running background work it started), was put on the list in the last hour, or is another agent\'s closed conversation';
+/* The reason given when no conversation on a list that holds MAX_MANAGED can make room (src/supervisors/service.js
+   roomOf). */
+const ROOMLESS = 'none of them can make room: only an inactive one leaves, and each is active (open, at work, waiting for the user, '
+  + 'asking the user a question in its plan or running background work it started, put on the list in the last hour, or active in the last hour)';
 /* The first conversation of `room` that is on supervisor `t`'s list and not among `keep`, or ''. */
 const roomIn = (t, room, keep = []) => (Array.isArray(room) ? room.map((x) => keys.managedId(x))
   .find((x) => x && !keep.includes(x) && t.manages.includes(x)) : '') || '';
@@ -865,7 +887,7 @@ const turnLines = (c) => (c.status ? `\n  Its plan says: ${['doing', 'progress',
 /* How a notice to a supervisor ends. A supervisor of another agent peeks with its supervise_peek tool, and its agent hides
    no [[quiet]]; a Claude Code supervisor peeks with its skill's script. */
 const PEEK_TOOLS = '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
-const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the'
+const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.js only if you need its latest reply. If none of it needs the'
   + ' user, reply with exactly [[quiet]] or a single dash.';
 
 function noticeText(list, names, details = {}, { tools = false } = {}) {
@@ -919,5 +941,5 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
 }
 
 module.exports = { FROM_HEAD, PEEK_TOOLS, PEEK_SKILL, read, state, former, forget, rekey, update, takeLead, transfer, claim, unmarkNew, AUTO_REFUSED, setManaged, tick,
-  fullReason, ROOMLESS, rename, migrate, newer, settle, entriesOf, isSteward, manages, stewardsOf, byUser, changes, noticeText, setLiveness,
-  onLeadChange, NOTICE_HEAD, isNotice, fromLine, senderOf, withFrom, withoutFrom, textHash, FILE, VERSION, MAX_MANAGED, HAND_OVER_MS, TICKET_MS };
+  fullReason, ROOMLESS, ACTIVE_FULL, ACTIVE_WORDS, activeIn, rename, migrate, newer, settle, entriesOf, isSteward, manages, stewardsOf, byUser, changes, noticeText, setLiveness,
+  onLeadChange, NOTICE_HEAD, isNotice, fromLine, senderOf, withFrom, withoutFrom, textHash, FILE, VERSION, MAX_MANAGED, MAX_ACTIVE, HAND_OVER_MS, TICKET_MS };

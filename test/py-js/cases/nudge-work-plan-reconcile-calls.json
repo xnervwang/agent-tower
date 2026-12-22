@@ -1,0 +1,194 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{}"
+ },
+ "calls": [
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     null,
+     3,
+     3,
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     1,
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     2,
+     1,
+     true
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     1767225600.0,
+     3,
+     2,
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/nofile.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     2,
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     2,
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     5,
+     1,
+     0
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     5,
+     1
+    ]
+   ]
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    },
+    [
+     4102444800.0,
+     3,
+     5,
+     1,
+     false,
+     6
+    ]
+   ],
+   "python_below": "3.14"
+  },
+  {
+   "function": "reconcile",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {},
+    [
+     4102444800.0,
+     3,
+     5,
+     1,
+     false
+    ]
+   ]
+  }
+ ]
+}

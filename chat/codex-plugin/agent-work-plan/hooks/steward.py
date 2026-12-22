@@ -20,16 +20,20 @@ conversation's plan is where the table recorded it, else in the folder of Claude
 (steward_table.claude_plans()). The words that name what a supervisor runs name steward-relay.py for a supervisor that
 runs it, a Claude Code or an Antigravity conversation (steward_table.SCRIPT_SOURCES), and the supervise_* tools for a
 Codex or an OpenCode one (steward_table.uses_tools). With --list it gives the whole list whatever the last turn saw and
-records nothing.
+records nothing: every conversation on it gets its line, the active ones first and then the others, each of those marked
+inactive, with no MAX_LISTED and no sentence that counts them. steward-relay.py --list prints the same text for a
+supervisor that runs it, as supervise_list does for one with the supervise_* tools.
 
 Agent Tower's Supervisor panel keeps who manages whom in stewards.json in its supervisors folder
 (src/supervisors/table.js).
 
-Each managed conversation gets one line: its state from Claude Code's session records, what its plan has in progress,
-whether it has background work running, and how many questions it has for the user. The line ends with the model and
-effort it uses next. Background work is what a window last wrote in WORKING_FILE, used only while that window still
-runs. Then what changed since the steward's previous turn,
-kept in <steward>.steward-seen in the plugin's data directory, the steward named by steward_table.file_name().
+Each active conversation on the list gets one line, in the list's order and at most MAX_LISTED of them: its state from
+Claude Code's session records, what its plan has in progress, whether it has background work running, and how many
+questions it has for the user. The line ends with the model and effort it uses next. Background work is what a window
+last wrote in WORKING_FILE, used only while that window still runs. The others, and the active ones past MAX_LISTED, are
+counted in one sentence (unlisted()), which says how to see the whole list. Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
+this hook can see (active_of()). Then what changed since the steward's previous turn, kept in <steward>.steward-seen in
+the plugin's data directory, the steward named by steward_table.file_name().
 
 Another agent's conversation (a key "<source id>:<session id>", steward_table.py) gets its state from Agent Tower's
 attention files (agent_states.py) and its plan from the path the table recorded for it. It has no background work
@@ -49,7 +53,10 @@ A managed conversation is told about its lead (watched()); the stewards that obs
 note comes on its first turn, after its lead or the lead's term changed, and after each compaction; any other turn gets
 the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a conversation whose plugin
 runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
-told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
+told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin; on
+Windows an Antigravity conversation is told to pipe the words into it in a here-string, with $OutputEncoding set to
+UTF-8, not a here-document, and gets the command as PowerShell reads it: quoted words in its single quotes, and & in
+front of a quoted program. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
 replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that title as the
 one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
 
@@ -80,13 +87,15 @@ if __name__ == "__main__" and nothing_to_say(sys.argv):
 
 import hashlib  # noqa: E402
 import json  # noqa: E402
+import re  # noqa: E402
 import shlex  # noqa: E402
+import time  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import (  # noqa: E402
-    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, settings,
-    side_file, utf8_output, write_quietly,
+    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, launcher_quoted, listed, model_name, read_model,
+    read_payload, settings, side_file, utf8_output, write_quietly,
 )
 from proc_alive import alive, claude_record_elsewhere, here  # noqa: E402
 import agent_states  # noqa: E402
@@ -95,6 +104,20 @@ import steward_table  # noqa: E402
 
 SEEN_SUFFIX = ".steward-seen"
 MAX_LISTED = 30
+# A conversation on a list is active for this long after it joined it and after its last activity (Agent Tower's
+# src/supervisors/service.js JUST_TICKED_MS and RECENT_MS).
+ACTIVE_MS = 3600 * 1000
+# The states() words of a Claude Code conversation at work or waiting for the user, and the activities of another
+# agent's in agent_states.read().
+BUSY_WORDS = ("working", "running a command", "waiting for the user", "running")
+BUSY_ACTIVITIES = ("working", "waiting", "background")
+INACTIVE = "not open, with nothing running, no question for the user and no activity in the last hour"
+# How the sentence that counts what the list leaves out says where to see the whole list: with the relay script, or with
+# the supervise_* tools (steward_table.uses_tools).
+SEE_ALL = "run %s --list to see the whole list"
+SEE_ALL_TOOLS = "supervise_list gives the whole list"
+# The part of a line that marks a conversation that is not active, in the whole list.
+IDLE_PART = "inactive"
 MAX_DOING = 2
 TITLE_CHARS = 80
 STATE_WORDS = {"busy": "working", "shell": "running a command", "waiting": "waiting for the user", "idle": "idle"}
@@ -146,10 +169,11 @@ def claude_dir():
     return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
 
 
-def states():
+def states(times=None):
     """session id -> state word, from the records of running claude processes. A record another machine sharing this
     home folder wrote (its pidDomain) names a pid that cannot be checked here, so it counts as running, in the state it
-    gives."""
+    gives. `times`, when given, gets for each session id the latest time a record says its state last changed
+    (statusUpdatedAt, else updatedAt): when a process that is idle now last worked."""
     out = {}
     folder = os.path.join(claude_dir(), "sessions")
     try:
@@ -170,7 +194,17 @@ def states():
         # A conversation held by two processes reads as the busier of them.
         if out.get(sid) in (None, "idle"):
             out[sid] = word
+        if times is not None:
+            at = rec.get("statusUpdatedAt")
+            if not _number(at):
+                at = rec.get("updatedAt")
+            if _number(at) and at > times.get(sid, 0):
+                times[sid] = at
     return out
+
+
+def _number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def background(directory):
@@ -214,7 +248,70 @@ def managed_by(table, sid):
     entry = table.get(sid)
     if not entry:
         return [], {}, {}
-    return entry["manages"][:MAX_LISTED], entry["names"], entry["paths"]
+    return entry["manages"], entry["names"], entry["paths"]
+
+
+def plan_of(m, directory, paths=None, claude=None):
+    """The plan file of conversation `m`: where the table recorded it, else, for a Claude Code conversation, in `claude`
+    (`directory` when not given); "" for another agent's conversation with none recorded."""
+    return (paths or {}).get(m) or ("" if steward_table.is_other(m) else os.path.join(claude or directory, m + ".json"))
+
+
+def active_of(table, sid, ids, now, directory, paths=None, claude=None, found=None, times=None):
+    """The conversations of `ids`, on steward `sid`'s list, that are active, in the order of `ids`, as Agent Tower's
+    src/supervisors/service.js isActive() has it, from what this hook can see: one is active while a window shows it or
+    its agent goes on in the conversation host, while it is at work, waiting for the user or running background work,
+    while its plan asks the user a question, for ACTIVE_MS after it joined the list, and for ACTIVE_MS after its last
+    activity. That is, for a Claude Code conversation, the last change of state of its running process (`times`, from
+    states()), and for another agent's, the latest a window's attention file gives; for a Claude Code conversation no
+    process runs, nothing here tells it. `now` maps a key to its words (states(), and agent_states.words() for another
+    agent's), `found` is agent_states.read()."""
+    found = found or {}
+    times = times or {}
+    since = (table.get(sid) or {}).get("since") or {}
+    clock = time.time() * 1000
+    windows = steward_table.open_windows(directory)
+    hosted = agent_states.hosted()
+    listed = agent_states.windows_of() if any(steward_table.is_other(m) for m in ids) else {}
+    running = background(directory)
+    out = []
+    for m in ids:
+        other = steward_table.is_other(m)
+        seen = listed.get(m) or {}
+        last = seen.get("lastActiveAt", 0) if other else times.get(m, 0)
+        if clock - (since.get(m) or 0) < ACTIVE_MS or m in hosted or clock - last < ACTIVE_MS:
+            out.append(m)
+        elif (seen.get("here") is True) if other else steward_table.shown(windows, m):
+            out.append(m)
+        elif ((found.get(m) or {}).get("activity") in BUSY_ACTIVITIES) if other else (now.get(m) in BUSY_WORDS or m in running):
+            out.append(m)
+        else:
+            plan = plan_of(m, directory, paths, claude)
+            if plan and plan_summary(plan)[1]:
+                out.append(m)
+    return out
+
+
+def unlisted(more, idle, see=""):
+    """The sentence that counts what the list leaves out: `more` active conversations past MAX_LISTED and `idle`
+    inactive ones, ending with `see`, how to see the whole list; "" when there are none."""
+    def n(k, word):
+        return "%d %s%s" % (k, word, "" if k == 1 else "s")
+    tail = "; %s." % see if see else "."
+    if more and idle:
+        return "%s and %s (%s) on your list are not listed%s" % (
+            n(more, "more active conversation"), n(idle, "inactive one"), INACTIVE, tail)
+    if more:
+        return "%s on your list %s not listed%s" % (n(more, "more active conversation"), "is" if more == 1 else "are", tail)
+    if idle:
+        return "%s on your list %s inactive (%s) and %s not listed%s" % (
+            n(idle, "other conversation"), "is" if idle == 1 else "are", INACTIVE, "is" if idle == 1 else "are", tail)
+    return ""
+
+
+def see_all(sid):
+    """How supervisor `sid` sees its whole list (unlisted())."""
+    return SEE_ALL_TOOLS if steward_table.uses_tools(sid) else SEE_ALL % os.path.basename(RELAY)
 
 
 def lead_open(directory, lead):
@@ -226,16 +323,35 @@ def lead_open(directory, lead):
     return steward_table.shown(steward_table.open_windows(directory), lead) or agent_states.in_host(lead)
 
 
-def handoff_command():
-    return " ".join([shlex.quote(w) for w in launcher()] + [shlex.quote(RELAY), "--handoff"])
+# The characters PowerShell takes as a single quote; inside single quotes each is written twice (the Antigravity
+# plugin's plan_agent.POWERSHELL_SINGLE).
+POWERSHELL_SINGLE = re.compile("(['\u2018\u2019\u201a\u201b])")
+
+
+def handoff_command(powershell=False):
+    """The handoff command line, each word that needs it quoted as shlex.quote() quotes it. For `powershell`, such a
+    word is in single quotes as PowerShell reads them, each single quote in it written twice, and & and a space go in
+    front of a quoted program (plan_common.launcher_quoted()), as the Antigravity plugin's windows_line() writes a
+    line for PowerShell."""
+    words = launcher() + [RELAY, "--handoff"]
+    if not powershell:
+        return " ".join(shlex.quote(w) for w in words)
+    quoted = [w if shlex.quote(w) == w else "'%s'" % POWERSHELL_SINGLE.sub(r"\1\1", w) for w in words]
+    return ("& " if launcher_quoted() else "") + " ".join(quoted)
 
 
 def watched(lead, table, open_now=True, sid=""):
     """The whole note for managed conversation `sid` about its lead."""
     scripted = not steward_table.uses_tools(sid)
-    where = ("run %s with a here-document holding the user's words, where it should go (a session id, or a folder for a "
+    # An Antigravity conversation's run_command uses Windows PowerShell on Windows, which has no here-documents
+    # (chat/src/host/shell-calls.js shellDialect()); its skills pipe a single-quoted here-string in there instead, with
+    # $OutputEncoding set to UTF-8 first, since Windows PowerShell 5.1 pipes text to programs as ASCII by default.
+    powershell = os.name == "nt" and (steward_table.parse(sid) or ("",))[0] == "antigravity"
+    piped = ("a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; "
+             "the closing '@ in column 1)" if powershell else "a here-document")
+    where = ("run %s with %s holding the user's words, where it should go (a session id, or a folder for a "
              "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
-             % handoff_command()) if scripted and not steward_table.uses_tools(lead) else \
+             % (handoff_command(powershell), piped)) if scripted and not steward_table.uses_tools(lead) else \
         "say in your reply where it seems to belong, so the user decides."
     return ("Your lead supervisor is %s. It watches this conversation for the user through Agent Tower: it reads your work "
             "plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each "
@@ -329,9 +445,9 @@ def model_words(rec):
     return model_name(rec["label"], rec["model"])[:TITLE_CHARS] + (" " + effort if effort else "")
 
 
-def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None, claude=None):
+def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None, claude=None, idle=()):
     """`models`, when given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's
-    plans, `directory` when not given."""
+    plans, `directory` when not given. The line of a conversation in `idle` says it is inactive."""
     lines = []
     running = background(directory)
     paths = paths or {}
@@ -339,7 +455,7 @@ def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), mode
     for m in ids:
         name = str(names.get(m) or m)[:TITLE_CHARS]
         other = steward_table.is_other(m)
-        plan = paths.get(m) or ("" if other else os.path.join(claude or directory, m + ".json"))
+        plan = plan_of(m, directory, paths, claude)
         doing, questions = plan_summary(plan) if plan else ([], 0)
         rec = read_model(plan) if plan else None
         parts = ([roles[m][1]] if m in roles else []) + [now.get(m, STOPPED)]
@@ -353,6 +469,8 @@ def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), mode
             parts.append("%d question%s for the user" % (questions, "" if questions == 1 else "s"))
         if m in joined:
             parts.append(JOINED)
+        if m in idle:
+            parts.append(IDLE_PART)
         where = "%s, %s" % (m, steward_table.label_of(m)) if other else m
         said = model_words(rec) if rec else ""
         if rec and models is not None:
@@ -533,7 +651,9 @@ def turn_text(sid, directory, own=None, record=True):
     compacted = compacted_mark(directory, sid, table, own, claude)
     if not ids:
         return managed_note(directory, sid, table, compacted, record)
-    now = states()
+    times = {}
+    now = states(times)
+    found = {}
     if any(steward_table.is_other(m) for m in ids):
         found = agent_states.read()
         for m in ids:
@@ -555,7 +675,23 @@ def turn_text(sid, directory, own=None, record=True):
     roles = roles_of(table, sid, ids)
     joined = set(steward_table.by_new(table, sid))
     models = {}
-    lines = lines_of(ids, names, now, directory, paths, roles, joined, models, claude)
+    active = active_of(table, sid, ids, now, directory, paths, claude, found, times)
+    # What the list says, the counting sentence with how to see the whole list: `lines` without that last part, which
+    # names the relay script in this script's own form, so that the digest kept is the same from either form.
+    told = None
+    if record:
+        shown = active[:MAX_LISTED]
+        lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude)
+        more, idle = len(active) - len(shown), len(ids) - len(active)
+        if more or idle:
+            told = lines + [unlisted(more, idle, see_all(sid))]
+            lines.append(unlisted(more, idle))
+    else:
+        # The whole list: the active ones, then the others, each marked.
+        on = set(active)
+        rest = [m for m in ids if m not in on]
+        shown = active + rest
+        lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude, set(rest))
     # A seen file from an older build has no models: a change of model or effort is reported once both turns have one.
     seen_models = {m: v for m, v in steward_table.keyed(last.get("models")).items()
                    if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v)}
@@ -563,7 +699,7 @@ def turn_text(sid, directory, own=None, record=True):
     if last.get("digest") == digest and last.get("compacted", "") == compacted:
         text = lead(ids, roles, tools) + " Nothing has changed since your previous turn."
     else:
-        text = block(ids, names, now, seen, lines, roles, was, table, elsewhere, models, seen_models, tools)
+        text = block(ids, names, now, seen, told or lines, roles, was, table, elsewhere, models, seen_models, tools)
     # Without a seen file this is the steward's first turn, which reads the skill anyway.
     version = skill_version()
     if version and known and last.get("skill") != version:
@@ -577,7 +713,7 @@ def turn_text(sid, directory, own=None, record=True):
     route, fresh = route_note(table, sid, ids, roles, names, directory, routed, claude)
     if route:
         text += "\n" + route
-    kept = {"states": {m: now.get(m, STOPPED) for m in ids}, "digest": digest, "compacted": compacted, "skill": version,
+    kept = {"states": {m: now.get(m, STOPPED) for m in shown}, "digest": digest, "compacted": compacted, "skill": version,
             "roles": {m: roles[m][0] for m in ids}}
     if models:
         kept["models"] = models

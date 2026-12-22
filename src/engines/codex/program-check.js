@@ -13,16 +13,27 @@
  *                                           '' when it can be started, and when that cannot be told here: a path
  *                                           relative to a folder (the runner starts it from its own), and a bare name
  *                                           with no PATH in `env`. Windows does not say whether a file is executable.
- *   notStarted(channel, command, why)      the EngineError ('notFound') that says so: for a channel that names its
- *                                           program, to set or remove it in that channel; otherwise how to install
- *                                           Codex, or to name its program in a channel.
+ *                                           A Windows absolute path off Windows does not exist here.
+ *   notStarted(channel, command, why, { platform })   the EngineError ('notFound') that says so: for a channel that
+ *                                           names its program, to set or remove it in that channel, and for one that
+ *                                           does not exist and looks like another machine's, that it may have come
+ *                                           with Settings Sync (../foreign-path.js); otherwise how to install Codex,
+ *                                           or to name its program in a channel.
+ *   notInstalled(platform)                  the EngineError ('notFound') of no codex found where it is looked for, with
+ *                                           notInstalled true and engine 'codex', which offers to install it
+ *                                           (chat/src/host/agent-install.js), and how to install it on `platform`.
+ *   installHint(platform)                   how to install Codex: OpenAI's install script, whose command is the one
+ *                                           src/engines/registry.js gives, or OpenAI's Codex extension.
  */
 const fs = require('fs');
 const path = require('path');
 const { EngineError } = require('../contract');
+const { foreignNote, windowsAbsolute } = require('../foreign-path');
 
 const SETTING = 'agentTower.chat.codex.channels';
-const INSTALL = `Install OpenAI's Codex extension, or codex with npm install -g @openai/codex, or set "program" in a channel of the ${SETTING} setting to the path of the codex program.`;
+const STEPS = require('../registry').byId('codex').install;
+const installHint = (platform = process.platform) => `Install Codex with Agent Tower: Install an Agent, which runs OpenAI's install script (${platform === 'win32' ? STEPS.win32 : STEPS.posix}), or install OpenAI's Codex extension, or set "program" in a channel of the ${SETTING} setting to the path of the codex program.`;
+const INSTALL = installHint();
 
 function unusable(command, { platform = process.platform, env = process.env } = {}) {
   const c = String(command || '');
@@ -47,6 +58,7 @@ function unusable(command, { platform = process.platform, env = process.env } = 
     }
     return 'is not on PATH';
   }
+  if (!win && windowsAbsolute(c)) return 'does not exist';
   if (!(win ? path.win32.isAbsolute(c) : path.isAbsolute(c))) return '';
   let st;
   try { st = fs.statSync(c); } catch (_) { return 'does not exist'; }
@@ -56,11 +68,20 @@ function unusable(command, { platform = process.platform, env = process.env } = 
   return '';
 }
 
-function notStarted(channel, command, why) {
-  const fix = channel && channel.program
+function notStarted(channel, command, why, { platform = process.platform } = {}) {
+  const own = channel && channel.program;
+  const fix = own
     ? `Set "program" in the ${channel.name} channel of the ${SETTING} setting to the path of the codex program, or remove it to use the one Agent Tower finds.`
-    : INSTALL;
-  return new EngineError('notFound', `Codex could not be started: ${command} ${why}. ${fix}`);
+    : installHint(platform);
+  const note = own && why === 'does not exist' ? foreignNote(command, { platform }) : '';
+  return new EngineError('notFound', `Codex could not be started: ${command} ${why}. ${fix}${note ? ` ${note}` : ''}`);
 }
 
-module.exports = { unusable, notStarted, INSTALL, SETTING };
+function notInstalled(platform = process.platform) {
+  const e = new EngineError('notFound', `Codex is not installed: no codex program on PATH, in Codex's VS Code extension or where its installers put it. ${installHint(platform)}`);
+  e.notInstalled = true;
+  e.engine = 'codex';
+  return e;
+}
+
+module.exports = { unusable, notStarted, notInstalled, installHint, INSTALL, SETTING };

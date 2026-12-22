@@ -27,6 +27,7 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
@@ -670,7 +671,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       const ended = await until(() => seen.slice(seen.indexOf(again) >= 0 ? 0 : 0).find((e) => e.type === 'turnEnd'));
       const said = seen.filter((e) => e.type === 'text').map((e) => e.delta).join('');
       eq([!!ended, said.includes('allowed')], [true, true], 'OpenCode gets the answer and the turn ends allowed');
-      const replies = fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.result && m.result.outcome);
+      const replies = readJsonLines(agentLog).filter((m) => m.result && m.result.outcome);
       eq(replies.length, 1, 'OpenCode was answered once');
       eq(agents().filter((x) => !before.includes(x)), program, 'the same program ran on, taken on by the second host');
 
@@ -765,7 +766,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
     const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
       .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-codex-app-server.js') && m[2].includes(mark)).map((m) => Number(m[1]));
-    const logged = () => fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const logged = () => readJsonLines(agentLog);
     const resets = [];
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000,
       engines: { codex: { channels, storageDir: chatHome } } });

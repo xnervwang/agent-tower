@@ -1,0 +1,123 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.spaced": " \t a b \u3000\n",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.bom": "\ufeffx\n",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.crlf": "a\r\nb\rc\r\n",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{}"
+ },
+ "calls": [
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    1767225600.5
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".nudged"
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    1767225600.5
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    1767225600.0
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".nudged"
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    1767225600.0
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    1e+16
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".nudged"
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    0.1
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".nudged"
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/nodir/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    3.25
+   ]
+  },
+  {
+   "function": "said_already",
+   "args": [
+    "{ROOT}/nodir/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    3.25
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".missing"
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".spaced"
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".bom"
+   ]
+  },
+  {
+   "function": "read_side",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    ".crlf"
+   ]
+  }
+ ]
+}

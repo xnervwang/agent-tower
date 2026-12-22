@@ -52,13 +52,16 @@ const HAD_KEY = 'agentTower.hadDependents';
 const TOLD_KEY = 'agentTower.toldAlone';
 /* How long after start the one-off notices wait, so they do not compete with the window opening. */
 const NOTICE_DELAY_MS = 4000;
+/* How long the session list and the scheduled tasks' form wait, at most, for the chat pages to look for the agents'
+   programs again (host.lookForAgents): a look reads a few paths and normally takes far less. */
+const LOOK_AGENTS_MS = 1500;
 /* Every command the manifest declares. They are registered at once, so none is ever missing, and handed to the views
    once those exist. */
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
   'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'newScheduledTask', 'showScheduledTasks',
-  'pauseAllScheduledTasks', 'nextConversation', 'previousConversation'];
+  'pauseAllScheduledTasks', 'openDependencyGraph', 'nextConversation', 'previousConversation'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
@@ -93,6 +96,19 @@ function start(context, log, opts = {}) {
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); try { fn(); } catch (e) { say(`${(e && e.stack) || e}`); } }, ms); timers.add(t); return t; };
   let closing = false;
   let views = null;
+  /* The chat pages' listeners of the dependency graph (core.depGraph), kept here because a page restored at start-up asks
+     before the views are built; hookDep() joins them to the graph once it is there. */
+  const depChanged = new Set();
+  const depWanted = new Set();
+  let depHooked = null;
+  const hookDep = () => {
+    const g = views && views.depGraph;
+    if (!g || depHooked === g) return;
+    depHooked = g;
+    g.onDidChange(() => { for (const fn of [...depChanged]) { try { fn(); } catch (_) { /* a failing listener is ignored */ } } });
+    g.onDidWantMap((a, b) => { for (const fn of [...depWanted]) { try { fn(a, b); } catch (_) { /* a failing listener is ignored */ } } });
+    for (const fn of [...depChanged]) { try { fn(); } catch (_) { /* ignored */ } }
+  };
   const host = {
     vscode, context, say, registry, core, later,
     trusted: () => vscode.workspace.isTrusted !== false,
@@ -260,6 +276,17 @@ function start(context, log, opts = {}) {
   };
   const NO_SCHEDULES = () => ({ on: false, tasks: [], asks: [] });
   host.newDefault = () => newDefault;
+  /* The chat pages' looks for the agents' programs (newAgent.onDidWantAgents), which the session list and the scheduled
+     tasks' form ask for as a list of the agents for a new conversation opens: each is waited for, LOOK_AGENTS_MS at most,
+     and one that fails counts as done. */
+  const agentLooks = new Set();
+  host.lookForAgents = () => {
+    const looks = [...agentLooks].map((fn) => Promise.resolve().then(fn).catch((e) => { say(`new conversations' agents: looking for their programs: ${(e && e.message) || e}`); }));
+    if (!looks.length) return Promise.resolve();
+    let timer = null;
+    const late = new Promise((r) => { timer = setTimeout(r, LOOK_AGENTS_MS); });
+    return Promise.race([Promise.all(looks), late]).then(() => { clearTimeout(timer); });
+  };
   const newAgentNow = () => {
     try { return !closing && views && views.sessionList && typeof views.sessionList.newAgent === 'function' ? String(views.sessionList.newAgent() || '') : ''; } catch (_) { return ''; }
   };
@@ -449,6 +476,7 @@ function start(context, log, opts = {}) {
     Promise.resolve(vscode.commands.executeCommand('setContext', ALONE_KEY, !on)).catch(() => {});
     if (on && !views && typeof opts.views === 'function' && !closing) {
       try { views = opts.views(host, Object.assign({ home: opts.home, limit }, opts.viewOptions)); } catch (e) { say(`the views could not be built: ${(e && e.stack) || e}`); views = null; }
+      hookDep();
       if (views) for (const entry of registry.list()) attachSafely(entry);
       if (views && typeof views.scheduledPages === 'function') {
         try { const pages = views.scheduledPages(); if (pages) pages.onDidChange(() => { if (!closing) scheduleChanges.fire(); }); } catch (_) { /* none told */ }
@@ -744,7 +772,9 @@ function start(context, log, opts = {}) {
        chat pages' settings pick, which the list uses while no agent is picked in the bar; takeTemporary(sourceId), for
        a conversation the user starts from one of the chat pages' own New Conversation entries, says whether it is to be
        temporary: true while the bar's hourglass is on and that agent starts temporary conversations, which turns the
-       hourglass off. None throws. */
+       hourglass off; onDidWantAgents(fn) gives fn(), the pages' look for the agents' programs, which may return a
+       promise of when it is done, to call as a list of the agents for a new conversation opens (the New bar's menu, the
+       agent submenu of New Conversation in This Group, a scheduled task's form), and returns { dispose }. None throws. */
     newAgent: Object.freeze({
       now: newAgentNow,
       onDidChange: (fn) => {
@@ -768,6 +798,11 @@ function start(context, log, opts = {}) {
         const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
         if (!id || closing || !views || !views.sessionList || typeof views.sessionList.takeTemporaryNext !== 'function') return false;
         try { return views.sessionList.takeTemporaryNext(id) === true; } catch (e) { say(`new conversations' hourglass: ${(e && e.message) || e}`); return false; }
+      },
+      onDidWantAgents: (fn) => {
+        if (typeof fn !== 'function') return Object.freeze({ dispose() {} });
+        agentLooks.add(fn);
+        return disposable(() => { agentLooks.delete(fn); });
       },
     }),
     /* For Agent Tower's own chat pages: the scheduled tasks that send their prompt to a conversation, while
@@ -799,6 +834,17 @@ function start(context, log, opts = {}) {
         const d = scheduleChanges.event(() => { try { fn(); } catch (_) { /* a failing listener is ignored */ } });
         return disposable(() => d.dispose());
       },
+    }),
+    /* For Agent Tower's own chat pages: who waits on whom around one conversation, for its agent map view
+       (src/dep-graph.js linksOf). of(sourceId, sessionId) takes a source id or an engine id and gives the links, or null;
+       onDidChange(fn) fires when they may differ; takeMapWanted(sourceId, sessionId) says once whether the dependency
+       graph asked for that conversation to open in its agent map view, in any window, in the last minute; onDidWantMap(fn)
+       calls fn(sourceId, sessionId) when it asks. None throws. */
+    depGraph: Object.freeze({
+      of: (sourceId, sessionId) => { hookDep(); try { return views && views.depGraph ? views.depGraph.of(sourceId, sessionId) : null; } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); return null; } },
+      onDidChange: (fn) => { if (typeof fn !== 'function') return Object.freeze({ dispose() {} }); depChanged.add(fn); hookDep(); return disposable(() => depChanged.delete(fn)); },
+      takeMapWanted: (sourceId, sessionId) => { hookDep(); try { return !!views && !!views.depGraph && views.depGraph.takeMapWanted(sourceId, sessionId) === true; } catch (_) { return false; } },
+      onDidWantMap: (fn) => { if (typeof fn !== 'function') return Object.freeze({ dispose() {} }); depWanted.add(fn); hookDep(); return disposable(() => depWanted.delete(fn)); },
     }),
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),

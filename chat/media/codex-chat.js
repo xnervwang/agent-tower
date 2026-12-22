@@ -17,6 +17,9 @@
   /* chat.js's isShell, which mdKind below takes: the tests require chat.js, the page loads it after this file, so it is
      read when a conversation is copied. */
   const isShell = (name) => (typeof module === 'object' && module.exports ? require('./chat.js') : self.ChatPage).isShell(name);
+  /* codex-timeline.js, which the page loads before this file as window.CodexTimeline; read when a conversation is
+     copied. */
+  const timeline = () => (typeof module === 'object' && module.exports ? require('./codex-timeline.js') : self.CodexTimeline);
   /* The pieces Codex's own page builds its Copy as Markdown from (codexMarkdown). */
   const mdLf = (s) => String(s == null ? '' : s).replace(/\r\n?/g, '\n');
   const mdAttr = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -48,19 +51,10 @@
   }
   const mdFile = (p, cwd) => { const n = mdPath(p, cwd); return /^(?:\.|~)(?:\/|$)|^\.\.\/|^\/|^[A-Za-z]:\//.test(n) ? n : `./${n}`; };
   const mdInput = (raw) => { try { const v = JSON.parse(String(raw || '')); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
-  /* A command without the shell it was handed to, `/bin/bash -lc 'ls'` being `ls`; Codex's own reading of it first. */
-  const MD_SHELL = /^\s*(?:(?:\/usr)?\/bin\/)?(?:env\s+)?(?:ba|z|da|k)?sh\s+-l?c\s+([\s\S]+)$/;
-  function mdCommand(input) {
-    const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? a.command.trim() : '')).filter(Boolean) : [];
-    if (acts.length) return acts.join(' && ');
-    const line = String(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '').trim();
-    const m = MD_SHELL.exec(line);
-    if (!m) return line;
-    const body = m[1].trim();
-    if (/^'[\s\S]*'$/.test(body)) return body.slice(1, -1).replace(/'\\''/g, "'");
-    if (/^"[\s\S]*"$/.test(body)) return body.slice(1, -1).replace(/\\(["\\$`])/g, '$1');
-    return body;
-  }
+  /* A command as the Codex page's log names it (codex-timeline.js shellCommand()): Codex's own reading of it first, else
+     the line without the shell it was handed to, `/bin/bash -lc 'ls'` being `ls` and the PowerShell program's
+     -Command and script on Windows the script. */
+  const mdCommand = (input) => timeline().shellCommand(input);
   /* What Codex read a command as when it only read, searched or listed files: its actions, else null. */
   const MD_LOOKS = new Set(['read', 'search', 'listFiles']);
   function mdLooks(input) {

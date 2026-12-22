@@ -26,6 +26,12 @@
  *   schedules.approve / reject { id, revision }   { state }, { conflict } or { refused }
  *   schedules.pauseAll {}                 { paused: n }
  *   schedules.markSeen { id, runIds }     {}
+ *   schedules.history { id, page?, anchor? }   page `page` (from 1) of the task's whole history, newest first, the
+ *                                         page numbers standing on `anchor` runs (scheduler.js history, store.js
+ *                                         history): { task, running, rows, total, anchor, newer, page, pages, size },
+ *                                         or { refused } for a task that is not there
+ *   schedules.retitle { id, title }       { title }: keeps `title` as the title of the conversation the task sends to,
+ *                                         which a window found renamed; the task keeps its revision, or { refused }
  *   schedules.entry {}                    the system's entry that starts the host while no window is open, made to be
  *                                         as the tasks and the user's answer want it now (below): { state, reason,
  *                                         wanted, needed, consent }
@@ -54,6 +60,15 @@
  * that still runs (a turn, a wait for the user, work in the background) waits for its end, one no open window lists
  * waits for one that does, and one archived already is done with. Nothing is archived while no window is open.
  *
+ * One whose new conversations are temporary (target `temporary`) archives none: its conversations are the keeper's
+ * (schedule-temps.js, `temps` of what the module returns), which registers each as temporary, counts it down from the
+ * end of its turn by the minutes the windows wrote (enabled.json deleteAfterMinutes) and deletes it, with or without a
+ * window, until a window makes it the user's. schedules.list gives each run of such a task what became of its
+ * conversation (`temporary`: { state, deleteAt }, runState()), and schedules.history each run of the page, one older
+ * than those the keeper has told from the session list's record (runStateOf()); removing the task, by the user's Delete (with nothing to
+ * archive) or as a one-time task the core removes days after it ran (scheduler.js onRemoved), has the keeper delete
+ * those counting down at once and one still in its turn once it ends.
+ *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
  * gives it) the dispatch is schedule-dispatch.js's, which sends the prompt to the conversation; without, the default
  * records the run as done (reason dispatch-stub) and touches no conversation, as the checks of the core want it.
@@ -67,8 +82,9 @@
  * conversations of its agent and not it; with no conversation of that agent listed, or LIST_CUT_AT or more of them (a
  * list that long may have been cut short, as Codex's is), that cannot be told and the run goes on.
  *
- * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, dispose() }
- * (archive() looks at the conversations to archive now): holdsHost() is true
+ * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, temps, dispose() }
+ * (archive() looks at the conversations to archive now): holdsHost() is true while the keeper has a temporary
+ * conversation to count down or delete, and
  * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent
  * whose conversations the host can continue with no window (src/engines/registry.js resumesWithoutWindow), unless the
  * user chose to run the tasks only while VS Code is open (enabled.json `autostart` false), or a run is waiting or under
@@ -78,8 +94,10 @@
  * The entry (autostart.js reconcile) is made to be there while the core wants it (wantsEntry(): the switch on and a
  * task of this machine active, approved and set to run with VS Code closed, of such an agent) and the user allowed it (enabled.json
  * `autostart` true, which a window writes once the user answers), and not there otherwise: when the module starts,
- * after each request that changes a task, and when the core's wish changes (a task that expires). Its result goes to
- * the host's log. opts.autostart ({ reconcile, backend? }, main.js gives autostart.js) turns this on.
+ * after each request that changes a task, and when the core's wish changes (a task that expires). The Node this host
+ * runs on goes with it as the spare one (autostart.js ownNode), noted for the launcher where no window noted one. Its
+ * result goes to the host's log. opts.autostart ({ reconcile, backend?, ownNode? }, main.js gives autostart.js) turns
+ * this on.
  *
  * With opts.uninstalled (main.js), a host no window has connected to in its life, as one the launcher started, runs
  * nothing once no editor keeps a copy of Agent Tower (launcher.js kept()): its uninstall hook did not run, and
@@ -97,7 +115,8 @@
  * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
- * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs.
+ * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
+ * 0 for none) and tempShared (the session list's folder the keeper writes in).
  *
  * No editor API here.
  */
@@ -124,6 +143,15 @@ function create(opts = {}) {
     const holders = new Set();
     const trustOf = opts.trustOf || ((p) => require('./trust').trustOf(p, { base }));
     let scheduler = null;
+    /* The temporary conversations of the tasks that start one. */
+    const temps = require('./schedule-temps').createScheduleTemps({ api, store, now: opts.now, log: say,
+      graceMs: () => store.enabled().deleteAfterMinutes * 60e3, ...(opts.tempPassMs !== undefined ? { passMs: opts.tempPassMs } : {}),
+      ...(opts.tempShared ? { shared: opts.tempShared } : {}),
+      emit: (id) => { if (typeof api.emit === 'function') api.emit('schedules.changed', { id }); } });
+    /* Whether the host is held, by a task or by a temporary conversation to delete, told to each listener. */
+    const holdsNow = () => { try { return scheduler.holdsHost() || temps.holds(); } catch (_) { return temps.holds(); } };
+    const tellHold = () => { const h = holdsNow(); for (const fn of [...holders]) { try { fn(h); } catch (_) { /* the others still hear it */ } } };
+    const tempHold = temps.onHolds(() => { if (scheduler) tellHold(); });
 
     /* A host no window has reached in its life, once no editor keeps a copy of Agent Tower. */
     let windowSeen = false;
@@ -133,12 +161,15 @@ function create(opts = {}) {
       try { if (api.windows() > 0) windowSeen = true; } catch (_) { /* as before */ }
       if (windowSeen) return '';
       let kept = true;
-      try { kept = require('./launcher').kept(d, keptOpts); } catch (_) { kept = true; }
+      const onUnsure = (w) => { if (w !== unsureSaid) { unsureSaid = w; say(`scheduled tasks: ${w}: Agent Tower's copy counts as installed`); } };
+      try { kept = require('./launcher').kept(d, { onUnsure, ...keptOpts }); } catch (_) { kept = true; }
       const why = kept ? '' : 'uninstalled: no editor keeps a copy of Agent Tower, and no window has reached this host';
       if (why !== blockedSaid) { blockedSaid = why; say(why ? `scheduled tasks: nothing runs: ${why}` : 'scheduled tasks: a copy of Agent Tower is installed again; the tasks run'); }
       return why;
     }
     let blockedSaid = '';
+    /* The last list of a profile that could not be read, said once while it lasts. */
+    let unsureSaid = '';
 
     async function targetGone(task) {
       const t = task.target || {};
@@ -151,7 +182,7 @@ function create(opts = {}) {
       return !mine.some((r) => r.sessionId === t.sessionId || (typeof api.hostKeyOf === 'function' && api.hostKeyOf(r.sourceId, r.sessionId) === t.key));
     }
 
-    const delivery = !opts.dispatch && opts.deliver ? require('./schedule-dispatch').create(Object.assign({ api, base, log: say, trustOf,
+    const delivery = !opts.dispatch && opts.deliver ? require('./schedule-dispatch').create(Object.assign({ api, base, log: say, trustOf, temps,
       onlyWhileOpen: () => store.enabled().autostart === false,
       onRecorded: (task, mode) => { if (scheduler.notePermission(task.id, task.revision, mode)) say(`scheduled tasks: task ${task.id} keeps the permission mode its first run found, ${mode}`); } },
     typeof opts.deliver === 'object' ? opts.deliver : {})) : null;
@@ -163,6 +194,9 @@ function create(opts = {}) {
       dispatch: opts.dispatch || delivery || undefined,
       blocked,
       onWant: () => { entrySoon(); },
+      /* A task whose new conversations are temporary has them deleted when it goes, by the user's Delete or on its own
+         as a one-time task days after it ran. */
+      onRemoved: (task) => { if (task && task.target && task.target.temporary === true) temps.taskDeleted(task.id); },
       onRetire: (task, keys) => {
         try { store.addArchive(task.id, keys); } catch (e) { say(`scheduled tasks: keeping the conversations of task ${task.id} to archive: ${(e && e.message) || e}`); return; }
         say(`scheduled tasks: ${keys.length} conversation${keys.length === 1 ? '' : 's'} of task ${task.id} to archive`);
@@ -176,7 +210,7 @@ function create(opts = {}) {
       limits: opts.limits,
       log: say,
       emit: (id) => { if (typeof api.emit === 'function') api.emit('schedules.changed', { id }); },
-      onHold: (h) => { for (const fn of [...holders]) { try { fn(h); } catch (_) { /* the others still hear it */ } } },
+      onHold: () => { tellHold(); },
     });
 
     /* ---------- the system's entry ---------- */
@@ -193,7 +227,10 @@ function create(opts = {}) {
           const consent = store.enabled().autostart;
           const wanted = needed && consent === true;
           let r;
-          try { r = await opts.autostart.reconcile({ wanted, d, log: say, ...(opts.autostart.backend ? { backend: opts.autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
+          /* The Node this host runs on, for a launcher no window noted one for (autostart.js ownNode). */
+          let spareNode = null;
+          try { spareNode = (typeof opts.autostart.ownNode === 'function' ? opts.autostart.ownNode : require('./autostart').ownNode)(); } catch (_) { spareNode = null; }
+          try { r = await opts.autostart.reconcile({ wanted, d, log: say, spareNode, ...(opts.autostart.backend ? { backend: opts.autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
           const next = { state: r.state, reason: r.reason || null, wanted, needed, consent, at: now() };
           const changed = !entry || entry.state !== next.state || entry.reason !== next.reason || entry.wanted !== next.wanted || entry.needed !== next.needed || entry.consent !== next.consent;
           entry = next;
@@ -286,11 +323,32 @@ function create(opts = {}) {
     const user = { kind: 'user' };
     /* A request that may change what the entry should be: the entry is made again after it. */
     const changing = (fn) => async (a, who) => { const r = await fn(a, who); entrySoon(); return r; };
+    /* Each run of a task whose new conversations are temporary, with what became of its conversation. */
+    const withTemps = (r) => {
+      for (const x of (r && Array.isArray(r.tasks) ? r.tasks : [])) {
+        if (!x || !x.task || !x.task.target || x.task.target.temporary !== true || !Array.isArray(x.lastRuns)) continue;
+        x.lastRuns = x.lastRuns.map((run) => { const st = run && temps.runState(x.task.id, run.runId); return st ? Object.assign({}, run, { temporary: st }) : run; });
+      }
+      return r;
+    };
+    /* The same for a page of a task's whole history, whose older runs the keeper tells from the session list's record. */
+    const historyWithTemps = (r) => {
+      if (!r || !r.task || !r.task.target || r.task.target.temporary !== true || !Array.isArray(r.rows)) return r;
+      return Object.assign({}, r, { rows: r.rows.map((run) => { const st = run && temps.runStateOf(r.task, run); return st ? Object.assign({}, run, { temporary: st }) : run; }) });
+    };
+    /* The user's delete: a task whose conversations are temporary archives none of them; the core's onRemoved has them
+       deleted. */
+    const removed = (a) => {
+      const id = String((a && a.id) || '');
+      const before = store.task(id);
+      const temporary = !!before && !!before.target && before.target.temporary === true;
+      return temporary ? scheduler.remove(a || {}, user, { archive: false, why: 'removed; its temporary conversations are deleted' }) : scheduler.remove(a || {});
+    };
     const subs = [
-      api.handle('schedules.list', (a) => Object.assign(scheduler.list(a || {}), { autostart: entryOut() })),
+      api.handle('schedules.list', (a) => Object.assign(withTemps(scheduler.list(a || {})), { autostart: entryOut() })),
       api.handle('schedules.create', changing((a) => { const f = filled(a || {}); return f && f.refused ? f : scheduler.create(f, user); })),
       api.handle('schedules.update', changing((a) => { const f = changed(a || {}); return f && f.refused ? f : scheduler.update(f, user); })),
-      api.handle('schedules.delete', changing((a) => scheduler.remove(a || {}))),
+      api.handle('schedules.delete', changing((a) => removed(a))),
       api.handle('schedules.pause', changing((a) => scheduler.pause(a || {}))),
       api.handle('schedules.resume', changing((a) => resumed(a || {}))),
       api.handle('schedules.runNow', (a) => scheduler.runNow(a || {})),
@@ -298,6 +356,8 @@ function create(opts = {}) {
       api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
+      api.handle('schedules.history', (a) => historyWithTemps(scheduler.history(a || {}))),
+      api.handle('schedules.retitle', (a) => scheduler.retitle(a || {})),
       api.handle('schedules.newChoices', (a) => newChoices(String((a && a.engine) || ''))),
       api.handle('schedules.entry', async () => {
         await scheduler.tick();
@@ -408,12 +468,15 @@ function create(opts = {}) {
       targetGone,
       entry: () => entryNow(),
       blocked,
-      holdsHost: () => scheduler.holdsHost(),
+      holdsHost: () => holdsNow(),
       onHoldsHost(fn) { holders.add(fn); return { dispose: () => holders.delete(fn) }; },
       setDispatch: (fn) => scheduler.setDispatch(fn),
       archive: () => archiveSoon(),
+      temps,
       dispose() {
         clearInterval(archiveTimer);
+        tempHold.dispose();
+        temps.dispose();
         for (const s of subs) s.dispose();
         holders.clear();
         requests.dispose();

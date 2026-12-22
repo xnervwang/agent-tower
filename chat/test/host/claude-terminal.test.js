@@ -7,8 +7,9 @@
  * Tests for src/host/claude-terminal.js, Open Claude Code in Terminal: the channel, program, arguments, folder and place
  * of the terminal it opens; that, as Claude Code's, the terminal runs the user's shell and the program's command line
  * in it, closing when that ends with exit code 0 and leaving the shell otherwise; how the command line is quoted for
- * the shell; a Claude Code page's /terminal (src/host/claude-extras.js) that runs it for the conversation's folder and
- * channel, and the command's registration.
+ * the shell; that with no claude program found its warning offers to install Claude Code (agentTower.installAgent);
+ * a Claude Code page's /terminal (src/host/claude-extras.js) that runs it for the conversation's folder and channel,
+ * and the command's registration.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,10 +35,13 @@ function emitter() {
   return event;
 }
 
-function setup({ channels = [DEFAULT, WORK], program, picked = null, e, platform = 'linux', shell = '/bin/bash', sendAfterMs = 3000 } = {}) {
+function setup({ channels = [DEFAULT, WORK], program, picked = null, e, platform = 'linux', shell = '/bin/bash', sendAfterMs = 3000, answer } = {}) {
   const terminals = [];
   const picks = [];
   const warnings = [];
+  /* The buttons each warning offered, and the commands run. */
+  const buttons = [];
+  const commands = [];
   const integration = emitter();
   const ended = emitter();
   const closed = emitter();
@@ -53,12 +57,13 @@ function setup({ channels = [DEFAULT, WORK], program, picked = null, e, platform
         return t;
       },
       showQuickPick: async (list, opts) => { picks.push({ list, opts }); return picked ? list.find((x) => x.label === picked) : undefined; },
-      /* Without the time a notification starts with. */
-      showWarningMessage: async (m) => { warnings.push(String(m).replace(/^\[[^\]]*\] /, '')); },
+      /* Without the time a notification starts with; `answer`, the button picked. */
+      showWarningMessage: async (m, ...items) => { warnings.push(String(m).replace(/^\[[^\]]*\] /, '')); buttons.push(items); return answer; },
       onDidChangeTerminalShellIntegration: integration,
       onDidEndTerminalShellExecution: ended,
       onDidCloseTerminal: closed,
     },
+    commands: { executeCommand: async (...a) => { commands.push(a); } },
   };
   const t = createClaudeTerminal({ vscode, engine: () => (e === undefined ? engine(channels, program) : e), isFolder: (p) => p === '/w/project', platform, sendAfterMs });
   /* The shell of terminal `x` reports its shell integration, which runs what it is given. */
@@ -68,7 +73,7 @@ function setup({ channels = [DEFAULT, WORK], program, picked = null, e, platform
   };
   /* A command line `value` run in terminal `x` ends with `exitCode`. */
   const end = (x, value, exitCode) => ended.fire({ terminal: x, execution: { commandLine: { value } }, exitCode });
-  return { t, terminals, picks, warnings, integrate, end, events: { integration, ended, closed } };
+  return { t, terminals, picks, warnings, buttons, commands, integrate, end, events: { integration, ended, closed } };
 }
 
 test('from a Claude Code page it opens a new claude in the panel, with the channel\'s program, arguments and environment, in the folder', async () => {
@@ -219,8 +224,44 @@ test('without the engine, a channel or a program it says so and opens nothing', 
   assert.deepEqual(s.warnings, ['Claude Code has no channel in the settings.']);
   s = setup({ channels: [DEFAULT], program: '' });
   assert.equal(await s.t.open({ location: 'bottom' }), false);
-  assert.deepEqual(s.warnings, ['Claude Code was not found. Set the program of the channel in the settings.']);
+  assert.deepEqual(s.warnings, ['Claude Code was not found. Install it, or set the program of the channel in the settings.']);
   assert.equal(s.terminals.length, 0);
+});
+
+test('with no claude program found, its warning offers to install Claude Code, and the button runs the install', async () => {
+  const tick = () => new Promise((r) => setImmediate(r));
+  let s = setup({ channels: [DEFAULT], program: '', answer: 'Install Claude Code' });
+  assert.equal(await s.t.open({}), false);
+  await tick();
+  assert.deepEqual(s.buttons, [['Install Claude Code']], 'one button, Install Claude Code');
+  assert.deepEqual(s.commands, [['agentTower.installAgent', 'claude']], 'picked, it runs the install of the claude engine');
+  s = setup({ channels: [DEFAULT], program: '' });
+  assert.equal(await s.t.open({}), false);
+  await tick();
+  assert.deepEqual([s.buttons, s.commands], [[['Install Claude Code']], []], 'the warning closed without the button runs nothing');
+  /* The engine's own error that none is found reads the same. */
+  s = setup({ e: { id: 'claude', label: 'Claude Code', program: async () => { throw Object.assign(new Error('not found'), { code: 'notFound' }); }, channels: () => [DEFAULT] }, answer: 'Install Claude Code' });
+  assert.equal(await s.t.open({}), false);
+  await tick();
+  assert.deepEqual([s.buttons, s.commands], [[['Install Claude Code']], [['agentTower.installAgent', 'claude']]]);
+  /* The other warnings have no button. */
+  for (const o of [{ e: null }, { channels: [] }]) {
+    s = setup({ ...o, answer: 'Install Claude Code' });
+    assert.equal(await s.t.open({}), false);
+    await tick();
+    assert.deepEqual([s.buttons, s.commands], [[[]], []], JSON.stringify(o));
+  }
+});
+
+test("a channel's own program that the shell cannot start says so with no install button", async () => {
+  const s = setup({ channels: [WORK], answer: 'Install Claude Code' });
+  assert.equal(await s.t.open({}), true);
+  const x = s.terminals[0];
+  s.integrate(x);
+  s.end(x, x.ran[0], 127);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([s.warnings, s.buttons, s.commands], [['The terminal could not start /usr/local/bin/claude-work. Set the program of the channel in the settings.'], [[]], []]);
+  x.dispose();
 });
 
 test("a Claude Code page's /terminal stands in for the program's and runs the command for the conversation's folder and channel", async () => {

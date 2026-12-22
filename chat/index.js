@@ -26,7 +26,8 @@
  *   src/host/model-file.js        each conversation's model beside its plan, for a supervisor to read
  *   src/host/set-model.js         a conversation's model changed at a supervisor's request (Agent Tower setModel)
  *   src/host/steward.js           which stewards look after each conversation, and the handoffs to them
- *   src/host/supervisor-marks.js  which conversations are supervisors, for their gold letter icons on their tabs and in Agent Tower
+ *   src/host/supervisor-marks.js  which conversations are supervisors, for their gold crown icons on their tabs and in Agent Tower
+ *   src/host/program-runs.js      whether a conversation's own program runs, which fills its tab's icon and its rows' icons
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Tower's temporary conversations: which tabs get an hourglass, and deleting them
  *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
@@ -100,6 +101,7 @@ const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIconSets, missingIconSets, stewardOf } = require('./src/host/logo');
+const { programRunsOf, tabStateOf } = require('./src/host/program-runs');
 const marks = require('../src/title-marks');
 const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -113,6 +115,7 @@ const OFFICIAL_TABS_KNOWN_TRIES = 40;
 /* How long the move waits on Windows for the table that gives the parents of Claude Code's panel processes. */
 const OFFICIAL_TABS_PARENTS_MS = 12000;
 const ownId = require('./src/host/source-id');
+const nodeLauncher = require('../src/node-launcher');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
@@ -164,6 +167,9 @@ const hookSettings = require('./src/shared/hook-settings');
 const tokenMode = require('../src/token-mode');
 const { createTrustGate } = require('./src/host/trust-gate');
 const { createOpenCodeDownload, BUTTON: DOWNLOAD_BUTTON } = require('./src/host/opencode-download');
+const { stepOf } = require('./src/host/agent-install');
+/* Install an Agent (src/host/agent-install.js), which the pages, the lists' rows and the terminals' notices run too. */
+const { INSTALL_COMMAND: INSTALL_AGENT } = require('./src/host/agent-terminal');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
 const noticeTime = require('../src/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
@@ -301,6 +307,11 @@ function start(context, log, gate, channel, core) {
   /* Before the source registers and OpenCode starts: readers in other processes learn the source id from the file. */
   log(`source id ${ownId.decide({ log })}`);
 
+  /* The launcher the work plan plugin's scripts run through, pointed at the Node running this window
+     (src/node-launcher.js): hooks, MCP servers and the model's commands name it rather than a Node whose folder changes
+     with each VS Code update. */
+  try { log(`node launcher ${nodeLauncher.write()}`); } catch (e) { log(`writing the node launcher failed: ${(e && e.message) || e}`); }
+
   /* Edited files are saved before a message goes and before a request is allowed (agentTower.chat.autosave):
      OpenCode reads and writes the files on disk, not what the editor holds. */
   const saveEdited = () => {
@@ -331,12 +342,15 @@ function start(context, log, gate, channel, core) {
     if (told.length > 50) told.shift();
     return Promise.resolve(noticeTime.info(vscode, text, ...buttons)).catch(() => undefined);
   };
-  /* OpenCode's own errors (not installed, not found where the settings say) already say what to do. */
+  /* OpenCode's own errors (not installed, not found where the settings say) already say what to do. One of a request
+     that no background process took (none runs, the connection was refused or lost, it did not answer) is said as the
+     background process's notices say it, without the paths its error names; the log keeps those. */
   const fail = (what, e) => {
     const own = e && (e.name === 'OpenCodeError' || e.code === 'notFound' || e.code === 'configuredNotFound');
+    const away = own ? '' : background.unreachedNotice(e);
     const text = own ? e.message : `${what}: ${(e && e.message) || e}`;
     log(text);
-    Promise.resolve(noticeTime.error(vscode, text)).catch(() => {});
+    Promise.resolve(noticeTime.error(vscode, away || text)).catch(() => {});
   };
   const named = () => String(vscode.workspace.getConfiguration(brand.prefix).get('model') || '').trim();
 
@@ -370,6 +384,9 @@ function start(context, log, gate, channel, core) {
      opened here is Codex's. */
   let codexUsed = false;
   const codexUsedChanged = new vscode.EventEmitter();
+  /* Fires once an agent was installed from here, for the rows over the lists to look for its program again. */
+  const programsMoved = new vscode.EventEmitter();
+  subs.push(programsMoved);
   /* Whether the work plan runs in Codex here, and its change (set where the Codex work plan is made, below). */
   let codexPlanOn = () => true;
   const codexPlanOnChanged = new vscode.EventEmitter();
@@ -385,8 +402,12 @@ function start(context, log, gate, channel, core) {
   const beforeCodex = () => { usedEngine('codex'); };
   /* The engine the router gave conversation `id` to (its ownerOf()), '' when it cannot say. */
   const askedEngine = async (id) => { try { return String((await backend.ownerOf(id)) || ''); } catch (_) { return ''; } };
+  /* The same for Antigravity: its row above the list says agy is missing once a conversation started or opened here
+     is Antigravity's, or Antigravity is the agent of new conversations. */
+  let antigravityUsed = false;
   const usedEngine = (engine, e) => {
     if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
+    if (engine === 'antigravity' && !antigravityUsed) { antigravityUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
     if (!openCodeUsed) { openCodeUsed = true; noteOpenCodeWanted(context.globalState); if (sessionListChanged) sessionListChanged(); }
     if (e && e.code === 'notFound') fetcher.offer(e);
@@ -859,12 +880,12 @@ function start(context, log, gate, channel, core) {
      (src/host/claude-process-stop.js). */
   subs.push(require('./src/host/claude-process-stop').offerClaudeStop({ engine: () => backend.engine('claude') }));
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
-  subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
+  subs.push(claudePlan);
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Antigravity's work plan plugin (src/host/antigravity-work-plan.js): installed at activation, turned off in the token
      mode's Interface features. */
   const antigravityPlan = createAntigravityWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
-  subs.push(antigravityPlan, plan.onDidChangeNotice(() => { if (plan.python && !antigravityPlan.python) antigravityPlan.sync(); }));
+  subs.push(antigravityPlan);
   antigravityPlan.start().catch((e) => log(`Antigravity work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
@@ -1033,6 +1054,15 @@ function start(context, log, gate, channel, core) {
     setSub: (v, id, from) => {
       if (viewRecord.sub(id) === v) return true;
       if (!viewRecord.setSub(id, v)) return false;
+      showElsewhere(id, from);
+      return true;
+    },
+    /* Whether the conversation's pages show the agent map in its place (media/agent-map-view.js), kept as its Focus
+       view is and shown on its other pages as it changes. */
+    map: (id) => viewRecord.map(id),
+    setMap: (on, id, from) => {
+      if (viewRecord.map(id) === (on === true)) return true;
+      if (!viewRecord.setMap(id, on === true)) return false;
       showElsewhere(id, from);
       return true;
     },
@@ -1472,6 +1502,8 @@ function start(context, log, gate, channel, core) {
       signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : conv.engine === 'opencode' ? openCodeMap(entry.id) : undefined,
       schedules: scheduledPage.mapPart(core && core.scheduledTasks, taskKey),
+      /* What links the conversation to others, for the page's agent map view (src/ui/chat-panel.js postLinks). */
+      depGraph: core && core.depGraph && typeof core.depGraph.of === 'function' ? core.depGraph : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -2262,9 +2294,21 @@ function start(context, log, gate, channel, core) {
     Promise.resolve().then(() => e.restart()).then(() => backend.refreshModels('antigravity'))
       .catch((err) => log(`Antigravity after its sign-in: ${(err && err.message) || err}`));
   };
+  /* Those waiting for a sign-in's terminal to close, by engine id (signedIn). */
+  const signInWaits = new Map();
   const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => {
     if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); else if (engineId === 'antigravity') antigravitySignedIn();
+    for (const done of signInWaits.get(engineId) || []) done();
+    signInWaits.delete(engineId);
   } });
+  /* Resolves once the terminal of a sign-in to `engineId` opened now has closed, or after SIGN_IN_WAIT_MS. */
+  const SIGN_IN_WAIT_MS = 10 * 60 * 1000;
+  const signedIn = (engineId) => new Promise((resolve) => {
+    const timer = setTimeout(resolve, SIGN_IN_WAIT_MS);
+    const list = signInWaits.get(engineId) || [];
+    list.push(() => { clearTimeout(timer); resolve(); });
+    signInWaits.set(engineId, list);
+  });
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
   const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null,
     extensionPath: context.extensionPath, log });
@@ -2597,10 +2641,12 @@ function start(context, log, gate, channel, core) {
     noteNewEngine();
     try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
   };
-  /* The last look's Promise of the agent it found, for the window tests (autoLook). */
+  /* The last look's Promise of the agent it found, for the window tests (autoLook). A look that could not tell, as
+     while no conversation host answers, leaves the agent as it was. */
   let looked = Promise.resolve(autoEngine);
   const lookAuto = () => (looked = newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => {
+      if (!id) return autoEngine;
       if (id !== autoEngine) {
         autoEngine = id;
         offerDefault();
@@ -2613,22 +2659,69 @@ function start(context, log, gate, channel, core) {
   const hostStopped = () => { try { return inHost && require('../src/agent-host/stopped').marked(require('../src/agent-host/dirs').dirs()); } catch (_) { return false; } };
   /* The look for the New bar, at auto alone and not while the user has the host stopped; it gives the agent found. */
   const lookForBar = () => (!newEnginePick.ORDER.includes(String(engineSetting() || 'auto')) && !hostStopped() ? lookAuto() : Promise.resolve(autoEngine));
-  /* Which agents' programs are not on this machine, whose New bar icon is grey, and the dialog that a new conversation
-     of one of them brings up (src/host/agent-install.js): looked for the first time the session list draws the agents'
-     icons (listIconsOf), again when a setting that names a program or picks the agent changes, and before each new
-     conversation the user starts. */
+  /* Which agents' programs are not on this machine, whose New bar icon is grey and which the lists of agents for a new
+     conversation leave out, and the dialog that a new conversation of one of them brings up (src/host/agent-install.js):
+     looked for the first time the session list draws the agents' icons (listIconsOf), again when a setting that names a
+     program or picks the agent changes, when the window gets the focus back, when the core asks as a list of the agents
+     for a new conversation opens (newAgent.onDidWantAgents), and before each new conversation the user starts. */
+  /* What an agent still needs once it is installed (src/engines/registry.js install.setup): Antigravity signs in, and
+     its conversation starts once that terminal has closed; OpenCode connects a model provider when it has none. */
+  const setupAfterInstall = async (engine, command) => {
+    if (command === `${brand.prefix}.signIn`) {
+      const waiting = signedIn(engine);
+      if ((await signIn(engine)) === true) await waiting;
+      return;
+    }
+    if (command === `${brand.prefix}.connectProvider`) {
+      const creds = await backend.credentials();
+      if (Array.isArray(creds) && !creds.some((c) => c && Array.isArray(c.credentials) && c.credentials.length)) await connectProvider();
+      return;
+    }
+    await vscode.commands.executeCommand(command, engine);
+  };
   const installs = require('./src/host/agent-install').createAgentInstall({ vscode, engines: () => (backend ? backend.engines() : []), stopped: hostStopped,
-    download: fetcher, onAsked: (engine) => usedEngine(engine), log });
+    download: fetcher, onAsked: (engine) => usedEngine(engine), log, setup: (engine, command) => setupAfterInstall(engine, command),
+    openNew: (engine) => newConversationId({ engine, waits: true, user: true }) });
   subs.push(installs);
+  /* An agent installed from here: the New bar's agent, the link over TODO comments and the rows over the lists look
+     for it again. */
+  subs.push(installs.onDidInstall((engine) => {
+    log(`${engineRegistry.labelOf(engine) || engine} was installed`);
+    lookForBar();
+    try { codexCmds.lookAgain(); } catch (_) { /* not made yet */ }
+    programsMoved.fire();
+    if (engine === 'opencode') sessionListChanged();
+  }));
   /* A conversation the session list starts: the core waits a minute at most for its id (src/session-list.js ACTION_MS),
      and the dialog of an agent not installed waits for the user, who may install the agent meanwhile. Then one that is
      not temporary is answered '' at once, and the core takes the next new conversation of that agent shown here as the
      one started (docs/protocol.md, 'create'); a temporary one waits, as the core registers it by its id alone. */
-  const listCreate = (engine, temporary, run) => {
+  /* One a supervisor asks for (`first`, its first message and the supervisor, docs/protocol.md) of an agent a fresh look
+     finds not installed is not started: it is kept with that message until the agent is installed from the
+     notification that says so, then started, given the message, and the supervisor told (src/host/kept-starts.js). */
+  const listCreate = (engine, temporary, run, first) => {
+    if (first && typeof first.text === 'string' && first.text.trim()) {
+      return installs.look([engine]).then(() => {
+        if (!installs.missing(engine)) return run();
+        keptStarts.keep(engine, first, run);
+        return '';
+      });
+    }
     if (temporary || !installs.missing(engine)) return run();
     Promise.resolve().then(run).catch(() => {});
     return Promise.resolve('');
   };
+  const supervisorKeys = require('../src/supervisors/keys');
+  const keptStarts = require('./src/host/kept-starts').createKeptStarts({ installs, log, labelOf: (e) => engineRegistry.labelOf(e) || e,
+    keyOf: (engine, id) => supervisorKeys.keyOf(engineRegistry.sourceIdOf(engine), id),
+    /* The first message goes as the supervisor's own request would deliver it once the conversation started, and the
+       supervisor's notice as its other notices go (src/supervisors/service.js tell). */
+    deliver: (id, text, engine) => (core && typeof core.deliver === 'function' ? core.deliver({ sourceId: engineRegistry.sourceIdOf(engine), sessionId: id, text })
+      : Promise.resolve({ outcome: 'notReceived', reason: "Agent Tower's core is not running in this window" })),
+    notify: (s, text) => (core && typeof core.deliver === 'function'
+      ? core.deliver({ sourceId: s.sourceId, sessionId: s.sessionId, text: require('./src/notices').withEnd(`${require('../src/supervisors/table').NOTICE_HEAD}, not a message from the user: ${text}`) })
+      : Promise.resolve({ outcome: 'notReceived', reason: "Agent Tower's core is not running in this window" })) });
+  subs.push(keptStarts);
   offerDefault();
   noteNewEngine();
   /* The first look waits for start() to return: by then every part the engines' contexts read is made, and so is the
@@ -2636,6 +2729,11 @@ function start(context, log, gate, channel, core) {
   looked = Promise.resolve().then(lookForBar);
   const PROGRAM_SETTINGS = ['engine', 'opencode.path', 'claude.channels', 'codex.channels', 'antigravity.channels'].map((k) => `${brand.prefix}.${k}`);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (PROGRAM_SETTINGS.some((k) => e.affectsConfiguration(k))) installs.lookAgain(); }));
+  /* A program installed or removed outside VS Code is found out once the user is back in the window; one installed from
+     VS Code's terminal or with an agent's extension, or by an agent, once a list of the agents opens. Each is a look at a
+     few paths per agent. */
+  if (typeof vscode.window.onDidChangeWindowState === 'function') subs.push(vscode.window.onDidChangeWindowState((st) => { if (st && st.focused) installs.lookAgain(); }));
+  if (newAgentOf && typeof newAgentOf.onDidWantAgents === 'function') subs.push(newAgentOf.onDidWantAgents(() => installs.look()));
   if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
@@ -2745,6 +2843,8 @@ function start(context, log, gate, channel, core) {
       const offering = engine === 'opencode' && fetcher.willOffer(e);
       usedEngine(engine, e);
       if (offering || standby) log(`A new conversation could not be started: ${(e && e.message) || e}`);
+      /* One whose agent is not installed, as one started for a supervisor with no tab: its notice offers to install it. */
+      else if (e && e.notInstalled === true) { log(`A new conversation could not be started: ${e.message}`); installs.tell(engine, e.message); }
       else fail('A new conversation could not be started', e);
       return '';
     }
@@ -2995,17 +3095,22 @@ function start(context, log, gate, channel, core) {
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
   const tabsDrawnAs = new Map();
+  /* Whether the program of conversation `id`, open in this window, runs now, or null (src/host/program-runs.js). */
+  const programRunsHere = (id) => programRunsOf(manager, id);
   /* The tab icon of conversation `s.sessionId` for `activity`: the icons of its agent, the one this window's router gave it
      to, or failing that the one `s.engine` names (a tab whose conversation the background process has, or whose resume
      failed, named by that failure: the router of a window that reloaded has not given such a one out); none for an
-     agent not known. */
+     agent not known. Filled while the conversation's program runs, whether or not a tab shows it; framed once it has
+     stopped (programRunsHere false), as Claude Code's claude process leaves after a while idle with its tab still open,
+     and for `s.running` false, a tab whose conversation did not open. A tab whose conversation the background process
+     has is drawn as it runs there. */
   const iconFor = (activity, s) => {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || (s && typeof s.engine === 'string' && s.engine) || '');
     if (!set) return undefined;
     /* A reply nobody has read is marked in the tab's title (label), not on its icon. A supervisor's tab has the
-       supervisor's icon of its state, the letter gold in a gold frame. */
-    const state = dotOf(activity, planAsks.asks(s));
+       supervisor's icon of its state, a gold crown in place of the letter. */
+    const state = tabStateOf(dotOf(activity, planAsks.asks(s)), { running: s && s.running, programRuns: id ? programRunsHere(id) : null });
     return set[id && supervisorMarks.has(id) ? stewardOf(state) : state];
   };
   let link = null;
@@ -3030,7 +3135,7 @@ function start(context, log, gate, channel, core) {
     show,
     /* A tab VS Code restored is put under a resource that carries its title before its page is made
        (src/host/restored-front.js). */
-    renameRestored: (uri, keep, readState, shown) => restoredFront.take(uri, keep, readState, shown),
+    renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
     openingStage: (id) => openingStages.get(id) || '',
     openingLook: (id) => openingLook(id),
     /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions
@@ -3077,10 +3182,18 @@ function start(context, log, gate, channel, core) {
         return require('./src/host/held-host').actionFor({ vscode, endHeld: (p) => backend.endHeldHost(p), titleOf: (x) => tabTitle(marks.withoutMarks(restoredTitleOf(x))),
           reopen: (x) => editor.reopen(x), log }, id, r);
       }
-      if (!f || !reopensAfterDownload(f) || !fetcher.available()) return null;
-      if (f.code === 'tooOld' && openCodeConfigured()) return null;
-      const { DOWNLOAD_HINT } = require('./src/opencode/server');
-      return { label: DOWNLOAD_BUTTON, text: String((r && r.error) || '').replace(` ${DOWNLOAD_HINT}`, ''), run: () => fetcher.run() };
+      if (!f) return null;
+      if (reopensAfterDownload(f) && fetcher.available() && !(f.code === 'tooOld' && openCodeConfigured())) {
+        const { DOWNLOAD_HINT } = require('./src/opencode/server');
+        return { label: DOWNLOAD_BUTTON, text: String((r && r.error) || '').replace(` ${DOWNLOAD_HINT}`, ''), run: () => fetcher.run() };
+      }
+      /* One whose agent is not installed (the engine's error marks it notInstalled, never for a program a channel names
+         that is not there): Install offers to install it, and the tabs of that agent that could not open their
+         conversations for it open them once it is found. */
+      const step = f.notInstalled === true ? stepOf(f.engine) : null;
+      if (!step) return null;
+      return { label: `Install ${step.name}`, text: String((r && r.error) || ''),
+        run: () => installs.offer(f.engine, { then: () => editor.reopenFailed((x) => x.notInstalled === true && x.engine === f.engine) }) };
     },
     label: (s) => {
       const t = marks.withMarks(s.title, { unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
@@ -3102,7 +3215,9 @@ function start(context, log, gate, channel, core) {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), steward = supervisorMarks.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
-      return { dispose: () => { theme.dispose(); temp.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); } };
+      /* Its program starting or stopping (programRunsHere), which its engine tells as a change of its sessions. */
+      const program = backend.onDidChangeSessions((e) => { if (!id || !e || !e.sessionId || e.sessionId === id) fn(); });
+      return { dispose: () => { theme.dispose(); temp.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); program.dispose(); } };
     },
     log,
   });
@@ -3836,6 +3951,17 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName, how) => signIn(engineId, channelName, how)),
+    /* Install an Agent: with no agent named, a pick of the four, each saying whether it is installed; one named, its
+       dialog (src/host/agent-install.js). `how` { from: 'page' } is a chat page's Install under a turn that could not
+       start the program: the page stays, no new conversation opens after, and the answer is whether the program is
+       found now, by which the page sends that turn's message again (src/ui/chat-panel.js installAndResend). */
+    vscode.commands.registerCommand(INSTALL_AGENT, async (engine, how) => {
+      const id = typeof engine === 'string' ? engine.trim() : '';
+      if (!id) return installs.choose();
+      if (!newEnginePick.ORDER.includes(id)) { warn(`There is no agent named ${id} to install here.`); return false; }
+      if (!(how && typeof how === 'object' && how.from === 'page')) return installs.offer(id, {});
+      return (await installs.offer(id, { then: () => {} })) === true && installs.known(id) === 'found';
+    }),
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
     vscode.commands.registerCommand(`${brand.prefix}.openClaudeInTerminal`, (arg) => claudeTerminal.open(arg && typeof arg === 'object' && !Array.isArray(arg)
       ? { cwd: typeof arg.cwd === 'string' ? arg.cwd : '', channel: typeof arg.channel === 'string' ? arg.channel : '', location: arg.location === 'bottom' ? 'bottom' : '' } : {})),
@@ -4165,7 +4291,7 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(scanner);
   async function detachedOf(id) {
-    const found = scanner.of(id, { rootPid: (backend.info() || {}).pid || 0 });
+    const found = await scanner.of(id, { rootPid: (backend.info() || {}).pid || 0 });
     /* The same reading tells which of the commands it listed before have ended (src/host/detached-ends.js). */
     if (ocEnds) ocEnds.saw(id, found.detached);
     if (!found.runs.length) return found.detached;
@@ -4267,7 +4393,7 @@ function start(context, log, gate, channel, core) {
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
-    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...opts, engine: 'opencode', where })),
+    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -4295,9 +4421,10 @@ function start(context, log, gate, channel, core) {
     canDownload: () => require('./src/opencode/download').available(),
     configuredOpenCode: openCodeConfigured,
     missingNoted: () => openCodeUsed || wantedOpenCode(),
-    commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs` },
+    commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs`, install: INSTALL_AGENT },
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
+    programRuns: (id) => programRunsHere(id),
     noted: (records) => {
       outside.noted(records);
       noteRename();
@@ -4330,6 +4457,7 @@ function start(context, log, gate, channel, core) {
   link = ap.createAgentTowerSource({
     manager,
     goesOn: (id) => outlivesPage(id),
+    programRuns: (id) => programRunsHere(id),
     restored: (id) => restoredTab(id),
     /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
     restoredConversations: async () => {
@@ -4561,12 +4689,13 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
+        programRuns: (id) => programRunsHere(id),
         closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
         /* The sidebar's conversation for its empty view, before its first message: neither list has it. */
         sidebarStandby: () => sidebar.standbyOne(),
         bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => listCreate(engine, !!(opts && opts.temporary === true),
-          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) })), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
@@ -4590,14 +4719,13 @@ function start(context, log, gate, channel, core) {
         steward: (id) => supervisorMarks.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
         records: titleRecords,
-        /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
-           OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
-           own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
+        /* Claude Code's plugin runs its hooks on Node, so its plans have no row above them. Codex's plugin has its own
+           row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
         /* What the conversation host's state file says of each Claude Code and Codex conversation it runs, for the rows
            no page of this window shows, as for the OpenCode source. */
         hosted: async (engine) => hostStates(engine),
-        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
+        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : null),
         /* Claude Code's, Codex's and Antigravity's plugins keep a brief while the token mode gives them the plan and the
            brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
@@ -4624,9 +4752,10 @@ function start(context, log, gate, channel, core) {
           const subs = [claudePlan.onDidChangePlansFrom(fn), codexPlan.onDidChangePlansFrom(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
-        missingNoted: (engine) => engine !== 'codex' || codexUsed || codexCmds.codexWanted(),
+        missingNoted: (engine) => (engine === 'codex' ? codexUsed || codexCmds.codexWanted()
+          : engine === 'antigravity' ? antigravityUsed || String(engineSetting() || '') === 'antigravity' : true),
         onDidChangeMissingNoted: (fn) => {
-          const both = [codexUsedChanged.event(fn), codexCmds.onDidChangeWanted(fn)];
+          const both = [codexUsedChanged.event(fn), codexCmds.onDidChangeWanted(fn), programsMoved.event(fn)];
           return { dispose() { for (const d of both) d.dispose(); } };
         },
         logo: (engine) => {

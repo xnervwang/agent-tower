@@ -165,6 +165,30 @@ function rowHashes(items) {
   return rows.map((n) => hash(`${n.dataset.id}|${n.className}|${n.hidden ? 'h' : ''}|${n.textContent.replace(/\s+/g, ' ').trim()}`));
 }
 
+/* In the page: the ids of the reply rows of the log that are hidden, the rows in its blocks too. */
+function hiddenReplies() {
+  const log = document.getElementById('log');
+  return [...log.querySelectorAll(':scope > .msg.reply, :scope > .log-block > .msg.reply')].filter((n) => n.hidden).map((n) => n.dataset.id);
+}
+
+/* In the page: the parts of a row's time line or a thought's head shown next to each other with no room between them
+   (a time running into its delay, the model or the label), as { row, a, b }, at most five. A part whose words start
+   with its own space (a "·" the sheet puts before it) has its room. */
+function touchingParts() {
+  const out = [];
+  for (const line of document.querySelectorAll('#log .meta, #log details.reasoning > summary')) {
+    const parts = [...line.children].filter((n) => n.getClientRects().length && getComputedStyle(n).display !== 'none' && n.textContent.trim());
+    for (let i = 1; i < parts.length && out.length < 5; i++) {
+      const a = parts[i - 1].getBoundingClientRect(), b = parts[i].getBoundingClientRect();
+      if (Math.abs(a.top - b.top) > 4 || b.left - a.right >= 2) continue;
+      if (/^"\s/.test(getComputedStyle(parts[i], '::before').content || '')) continue;
+      const row = line.closest('[data-id]');
+      out.push({ row: row ? row.dataset.id : '', a: `${parts[i - 1].className}: ${parts[i - 1].textContent.slice(0, 24)}`, b: `${parts[i].className}: ${parts[i].textContent.slice(0, 24)}` });
+    }
+  }
+  return out;
+}
+
 /* The programs of the window: those below `pid`, from /proc. */
 function below(pid) {
   const kids = new Map();
@@ -270,10 +294,20 @@ async function run(t) {
       if (turns) await olderTurns({ chat, call, check, until, sleep, shot, turns });
       else {
         await olderPages({ chat, call, check, until, sleep, shot, engine });
+        /* The rows Show older messages brought in were made while the message sent was still going, the page's turn
+           running: every reply among them shows, the one the turn before that message ended with too. */
+        const hidden = await chat.evaluate(hiddenReplies);
+        check(!hidden.length, `after Show older messages, every reply in the log of a long ${engine} conversation shows, while the message sent is still going`, hidden.slice(0, 5));
+        const touching = await chat.evaluate(touchingParts);
+        check(!touching.length, `no row of a long ${engine} conversation has two parts of its time line run into each other`, touching);
         await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
         const picture = (o) => (engine === 'claude' ? shot('long-history-claude', o) : shot('long-history-opencode', o));
+        /* The step's conversation takes the message and never answers it: a Claude Code page shows a message as it
+           sends it, as the Claude Code panel does, an OpenCode page once the agent gives it back. */
         await picture({ features: ['long replay'], part: '#workbench\\.parts\\.editor',
-          expect: `A chat page of a long made-up ${engine === 'claude' ? 'Claude Code' : 'OpenCode'} conversation, at the end of its log: a reply with a heading, a list of files, a code block, a small table and a picture's reference, its figures under it; above it the turn's calls of the agent's tools, each a row with its dot on the line down the left; the message box below holds the letters typed after the message was sent.` });
+          expect: `A chat page of a long made-up ${engine === 'claude' ? 'Claude Code' : 'OpenCode'} conversation, at the end of its log: the last turn's calls of the agent's tools, each a row with its dot on the line down the left, then its reply with a heading, a list of files, a code block, a small table and a picture's reference, its figures under it${engine === 'claude'
+            ? '; under that a date line, the message sent ("Long history message sent while it is drawn") and under it the line of the agent at work with its time'
+            : '; the message sent is not in the log, as an OpenCode page shows a message once the agent gives it back'}; the message box below holds the letters typed after the message was sent.` });
       }
       await call('globalThis.__agentTowerLongHistory.panel.dispose(); return true;');
       await sleep(500);
@@ -448,10 +482,12 @@ async function olderTurns({ chat, call, check, until, sleep, shot, turns }) {
   const asked = await call(`return ${L}.asked;`);
   const want = Array.from({ length: OLDER_LOADS }, (_, i) => turns.length - PAGE * (i + 1));
   check(JSON.stringify(asked) === JSON.stringify(want), 'each page is asked for from the place of the earliest turn shown', { asked, want });
+  const touching = await chat.evaluate(touchingParts);
+  check(!touching.length, "no row of a long Codex conversation has two parts of its time line run into each other: a thought's time and its label have room between them", touching);
   /* Just past the distance that would ask for more, so that the picture is of the turns read. */
   await chat.evaluate(() => { document.getElementById('log').scrollTop = 80; });
   await shot('long-history-codex', { features: ['long replay', 'older turns'], part: '#workbench\\.parts\\.editor',
-    expect: 'A chat page of a long made-up Codex conversation scrolled up to near the oldest turn it has read so far, after three pages of older turns came in above the newest: the end of a user\'s message, a thought and the turn\'s calls with their dots on the line down the left, then the reply with a heading, a list of files and a code block; nothing at the top of the log says older messages are loading or can be shown, as on Codex\'s own page.' });
+    expect: 'A chat page of a long made-up Codex conversation scrolled up to near the oldest turn it has read so far, after three pages of older turns came in above the newest: the end of a user\'s message, a thought and the turn\'s calls with their dots on the line down the left, then the reply with a heading, a list of files and a code block; each thought\'s time and its word Thought apart, as "01/05 17:10:37 Thought"; nothing at the top of the log says older messages are loading or can be shown, as on Codex\'s own page.' });
 }
 
 module.exports = { run, AGENTS, ROWS, PAGE, turnsOf };

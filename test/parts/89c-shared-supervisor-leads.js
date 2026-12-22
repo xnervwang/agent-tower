@@ -40,10 +40,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || '').slice(-600) }; }
   };
 
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const joined = Date.now();
   const stewards = () => ({
-    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' } },
+    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
+    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
+    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: joined } },
   });
   const leads = (over = {}) => ({ [M]: Object.assign({ lead: LEAD, term: 3, at: 1, why: 'first' }, over),
     [M2]: { lead: OBS, term: 1, at: 1, why: 'first' } });
@@ -402,8 +404,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const tail = 'It is now ticked for you in the Supervisor panel.';
     eq([roomed.out.split('\n')[0], roomedResume.map((l) => l.slice(l.indexOf(tail)))],
       [`Opened: a new conversation was started and its first message sent. ${tail} To make room, the window unticked "Old notes" `
-        + `(${NOBODY}), the conversation on your list that had been idle longest. You are its lead supervisor.`,
-      [`${tail} To make room, the window unticked ${NOBODY}, the conversation on your list that had been idle longest. You are its lead supervisor.`,
+        + `(${NOBODY}), the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold. `
+        + 'You are its lead supervisor.',
+      [`${tail} To make room, the window unticked ${NOBODY}, the inactive conversation on your list that had been idle longest: your list held 1000 `
+        + 'conversations, the most it can hold. You are its lead supervisor.',
         `${tail} You are its lead supervisor.`, `${tail} You are its lead supervisor.`]],
       'the answer names the conversation the window unticked to make room, by its key alone when it has no title; '
         + 'a madeRoom without a string key adds nothing');
@@ -420,9 +424,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       '  m.resume_said({"outcome": "submitted"}, "Go on.")[0]]))',
     ].join('\n'));
     const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'Act on the reason in brackets, then run --take for this one; for a full list, untick another with --drop first.'
+      + 'Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.'
       : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
-        + 'If your list is full, untick another with --drop, then run --take for this one.');
+        + 'If your list has 100 active conversations, untick another with --drop, then run --take for this one.');
     eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',

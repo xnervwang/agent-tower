@@ -18,7 +18,7 @@ const sources = require('./sources');
 const sessionWindows = require('./session-windows');
 const { readPlanAt, closedFileOf, countOpen, countUnknown, doingTitles, MAX_PLAN_BYTES } = require('./workplan');
 const { WorkPlanProvider, ageSince, cutTitle } = require('./workplan-view');
-const { ConversationsProvider, questionOf, briefOf, briefKey, stewardIcon } = require('./conversations-view');
+const { ConversationsProvider, questionOf, briefOf, briefKey, rowIcon } = require('./conversations-view');
 const conversations = require('./conversations');
 const conversationsText = require('./conversations-text');
 const folders = require('./folders');
@@ -46,6 +46,8 @@ const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
 const { createResources } = require('./resources');
 const { createResourcesView } = require('./resources-view');
+const { createDepGraph } = require('./dep-graph-host');
+const { createDepGraphView } = require('./dep-graph-view');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -863,12 +865,24 @@ function create(host, opts = {}) {
       ? (p) => vscode.workspace.fs.delete(vscode.Uri.file(p), { recursive: true, useTrash: true }) : null });
   const purgeTrash = () => { if (!trusted()) return; try { resources.purgeTrash(); } catch (e) { say(`resources: emptying the trash: ${(e && e.message) || e}`); } };
   keep({ dispose: ((t, u) => () => { clearTimeout(t); clearInterval(u); })(setTimeout(purgeTrash, 60000), setInterval(purgeTrash, 6 * 3600e3)) });
+  /* Who waits on whom across conversations (src/dep-graph-host.js), made once the session list is there; the list asks it
+     for each row's small counts. */
+  let depGraph = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
+    depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
-    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
+    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
+    /* The chat pages' look for the agents' programs, as a menu of the agents opens (src/host.js newAgent.onDidWantAgents). */
+    lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined) }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
+  depGraph = keep(createDepGraph({ vscode, registry, say, sessionList: sessionList.list, home: opts.home,
+    hostAlive: (sourceId, sessionId) => typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true }));
+  /* The list draws only the counts; the rest of the graph changing does not draw it again. */
+  keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
+  const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
+    open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
   /* The Resources view: what the conversation in front registered (src/resources-view.js). */
   const resourceTitle = (sourceId, sessionId) => {
     const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
@@ -924,7 +938,7 @@ function create(host, opts = {}) {
      when its source lists 'supervise' in the features read on that pass. One taken from another window's report has no
      `supervises`: whether its agent can supervise is that window's to say (its work plan plugin, src/host/engine-source.js),
      not what this window's source says. Listeners hear of a change only when a conversation comes, goes, or changes its
-     title, folder, colour or `supervises`. */
+     title, folder, colour, `supervises` or `alive` (false for one whose page is open with its program stopped). */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
   /* The lists from the last pass, and the key of the other windows' reports those lists were built from, so that a
@@ -960,7 +974,7 @@ function create(host, opts = {}) {
       seen.add(key);
       const color = colors.get(sessionStore.storeKey(entry.id, c.sessionId));
       out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
-        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
+        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}, c.alive === false ? { alive: false } : {}));
     };
     for (const { entry, list, all } of gathered) {
       const label = sources.labelOf(entry.source);
@@ -970,7 +984,7 @@ function create(host, opts = {}) {
     for (const { entry, c } of away) {
       if (registry.has(entry)) put(entry, c, sources.labelOf(entry.source), false);
     }
-    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true]));
+    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true, c.alive === false]));
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
@@ -1095,7 +1109,8 @@ function create(host, opts = {}) {
   const rowIcons = new Map(), rowIconUris = new Map();
   const iconUri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
-  const rowIcon = (source, activity) => {
+  /* A row's logo with the dot of its activity, drawn into a file of its own (src/sourceicons.js). */
+  const logoIcon = (source, activity) => {
     if (!trusted()) return undefined;
     const logo = sources.logoOf(source);
     if (!logo) return undefined;
@@ -1143,11 +1158,13 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
-        /* A supervisor's row has its source's supervisor icon (src/conversations-view.js stewardIcon); with more than one
-           source, any other has its source's logo with its dot. */
-        const steward = c.steward ? stewardIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
-        if (steward) c.icon = steward;
-        else if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
+        /* A row has its source's icon of its state, the letter icon its tab and its session list row have
+           (src/conversations-view.js rowIcon): a supervisor's always, with its supervisor's icon, any other with more
+           than one source registered. With more than one source, a row of a source that gives no such icons has its
+           logo with its dot. */
+        const own = c.steward || several ? rowIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
+        if (own) c.icon = own;
+        else if (several) { try { const icon = logoIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());
@@ -1788,8 +1805,9 @@ function create(host, opts = {}) {
     hold({ dispose: () => { planWatches.delete(entry); unwatch(); } });
     changed({ added: id, entry });
     sessionList.attach(entry);
+    if (depGraph) depGraph.rescan();
   };
-  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); };
+  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); if (depGraph) depGraph.rescan(); };
 
   /* ── Commands, called through src/host.js ── */
   /* The two ids of a plan bar command's argument, or null when either is unusable. */
@@ -1849,11 +1867,23 @@ function create(host, opts = {}) {
       if (!copied) { noticeTime.info(vscode, t.prefillLost(r.outcome === 'uncertain' ? '' : r.reason || t.prefillNone, text)); return; }
       noticeTime.info(vscode, r.outcome === 'uncertain' ? t.prefillUnsure : t.prefillCopied(r.reason || t.prefillNone));
     },
+    /* The question's row in the Conversations tree is selected too, so that the tree beside the Answer view shows the
+       same question when it was opened some other way than a click on that row (a plan bar's
+       agentTower.answerQuestionOf); otherwise the tree keeps whatever was clicked last. The tree's focus moves to that
+       row as well, or the row clicked last would keep the focus ring beside the selected one, and then the Answer view
+       takes the focus. */
     answerQuestion: async (q) => {
       if (!q) return;
       if (q.sessionId && q.row) remember(q);
       answerView.show(q);
+      /* The tree names a source by its registered id, which a link may give as OpenCode's other one. */
+      const entry = q.sessionId && q.row ? registry.entry(q.sourceId) : null;
+      const row = entry ? conversationsTree.questionElement(entry.id, q.sessionId, q.row) : null;
+      if (row && typeof conversationsView.reveal === 'function') {
+        await Promise.resolve(conversationsView.reveal(row, { select: true, focus: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
+      }
       await vscode.commands.executeCommand('agentTower.answer.focus');
+      answerView.focusBox();
     },
     showBrief: async (b) => {
       if (!b) return;
@@ -1867,6 +1897,8 @@ function create(host, opts = {}) {
       return commands.openConversation({ sourceId: (c.source && c.source.id) || c.sourceId || '', sessionId: c.sessionId, cwd: c.cwd, title: c.title });
     },
     showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
+    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). */
+    openDependencyGraph: () => depView.show(),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
        only one a window shows or the conversation host holds. */
@@ -1996,6 +2028,10 @@ function create(host, opts = {}) {
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
         titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
+        madeAhead: (sourceId, sessionId) => {
+          const source = registry.get(sourceId), ahead = source ? sources.optional(source, 'madeAhead') : null;
+          try { return !!ahead && ahead(sessionId) === true; } catch (_) { return false; }
+        },
         opened: (o) => afterOpen(o), endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
@@ -2007,7 +2043,11 @@ function create(host, opts = {}) {
       const scheduled = require('./scheduled-tasks/window');
       scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
+        onRowsChange: (fn) => sessionList.list.onDidChange(fn),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
+        newAgent: () => sessionList.list.newAgent(),
+        lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),
+        missingAgents: () => sessionList.list.missingAgents(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
@@ -2037,6 +2077,8 @@ function create(host, opts = {}) {
     announcesWaits() { const s = notifySettings(); return !closing && !!active && trusted() && s.enabled && s.waiting; },
     /* The session list, for the interface sources are given (src/host.js). */
     sessionList: sessionList.list,
+    /* Who waits on whom across conversations, for the core's depGraph (src/host.js). */
+    depGraph,
     /* What this window's chat pages show of the scheduled tasks that send to their conversations, and their buttons
        (src/scheduled-tasks/window.js page), for the core's scheduledTasks (src/host.js); null without that part. */
     scheduledPages: () => (scheduledHere ? scheduledHere.page : null),

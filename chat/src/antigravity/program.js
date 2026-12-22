@@ -9,7 +9,9 @@
  * puts it), then ~/.local/bin/agy (where the install script puts it) and ~/.gemini/bin/agy (where Antigravity's VS Code
  * extension puts it). Each use looks again, so one installed meanwhile needs no reload.
  * When there is none it says so as the Codex engine does of codex (src/engines/codex/program-check.js): an EngineError
- * 'notFound' that says how to install agy or which setting names it.
+ * 'notFound' that says how to install agy or which setting names it, marked notInstalled with engine 'antigravity'
+ * where none was found where it is looked for; and of a channel's program that does not exist, which is not marked, and
+ * which looks like another machine's, that it may have come with Settings Sync (src/engines/foreign-path.js).
  *
  * Its version is what `--version` prints after the channel's own arguments, kept for the program's path, modification
  * time and size and those arguments, so an update in place is read anew.
@@ -19,9 +21,10 @@ const os = require('os');
 const path = require('path');
 const childProcess = require('child_process');
 const { EngineError } = require('../../../src/engines/contract');
+const { foreignNote } = require('../../../src/engines/foreign-path');
 
 const SETTING = 'agentTower.chat.antigravity.channels';
-const INSTALL = `Install the Antigravity command line (agy), or set "program" in a channel of the ${SETTING} setting to the path of the agy program.`;
+const INSTALL = `Install the Antigravity CLI (agy) with Agent Tower: Install an Agent, or set "program" in a channel of the ${SETTING} setting to the path of the agy program.`;
 
 function expandHome(p, home) {
   if (p === '~') return home;
@@ -94,7 +97,9 @@ function findAgy(opts = {}) {
     const why = opts.isExecutable ? (opts.isExecutable(p) ? '' : 'is not executable') : unusable(p, platform);
     if (why) {
       const channel = opts.channel ? `the ${opts.channel} channel` : 'its channel';
-      throw new EngineError('notFound', `Antigravity could not be started: ${p} ${why}. Set "program" in ${channel} of the ${SETTING} setting to the path of the agy program, or remove it to use the one Agent Tower finds.`);
+      /* A path that does not exist may be another machine's, brought here with the user settings (foreign-path.js). */
+      const note = why === 'does not exist' ? foreignNote(p, { platform, home }) : '';
+      throw new EngineError('notFound', `Antigravity could not be started: ${p} ${why}. Set "program" in ${channel} of the ${SETTING} setting to the path of the agy program, or remove it to use the one Agent Tower finds.${note ? ` ${note}` : ''}`);
     }
     return { path: p, version: version(p, args) };
   }
@@ -102,7 +107,11 @@ function findAgy(opts = {}) {
     if (usable(p)) return { path: p, version: version(p, args) };
   }
   const where = platform === 'win32' ? 'on PATH, in %LOCALAPPDATA%\\agy\\bin, in ~/.local/bin or in ~/.gemini/bin' : 'on PATH, in ~/.local/bin or in ~/.gemini/bin';
-  throw new EngineError('notFound', `Antigravity is not installed: no agy program ${where}. ${INSTALL}`);
+  /* The search found none: agy is not installed, which Agent Tower offers to install (chat/src/host/agent-install.js). */
+  const e = new EngineError('notFound', `Antigravity is not installed: no agy program ${where}. ${INSTALL}`);
+  e.notInstalled = true;
+  e.engine = 'antigravity';
+  throw e;
 }
 
 module.exports = { findAgy, candidates, createVersionReader, readVersion, parseVersion, INSTALL, SETTING };

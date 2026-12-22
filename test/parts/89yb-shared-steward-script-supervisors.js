@@ -8,7 +8,8 @@
  * runs steward-relay.py (Claude Code, and Antigravity, steward_table.SCRIPT_SOURCES) or one with the supervise_* tools
  * (Codex, OpenCode). An Antigravity supervisor is told to pass messages on with steward-relay.py, and is not told it
  * only passes on messages and renames; a Claude Code or an Antigravity conversation it leads is offered a handoff, as
- * one a Claude Code supervisor leads is. A Codex and an OpenCode supervisor are told that closing, opening and resuming
+ * one a Claude Code supervisor leads is, with the words in a here-document, except an Antigravity conversation on
+ * Windows, which is told to pipe them in a PowerShell here-string. A Codex and an OpenCode supervisor are told that closing, opening and resuming
  * are left to Claude Code and Antigravity supervisors; the rest of what they, and a conversation one of them leads, are
  * told stays word for word as it was, and so is what a Codex conversation is told about its lead. steward_table.py's
  * SCRIPT_SOURCES is src/supervisors/keys.js's. The two tables in the docs that list what only these supervisors do name
@@ -42,6 +43,9 @@ const BELONGS = 'If a message plainly belongs elsewhere (meant for another conve
 const SAY_WHERE = 'say in your reply where it seems to belong, so the user decides.';
 const HANDOFF = 'run <python> <hooks>/steward-relay.py --handoff with a here-document holding the user\'s words, where it should go (a session id, '
   + 'or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.';
+/* What an Antigravity conversation is told on Windows, where its run_command uses PowerShell, which has no here-documents. */
+const HANDOFF_PS = HANDOFF.replace('with a here-document holding', () => 'with a single-quoted here-string piped into it (set $OutputEncoding = '
+  + '[Text.UTF8Encoding]::new($false) first; the closing \'@ in column 1) holding');
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
@@ -50,7 +54,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
   const sup = tmp('script-sup-supervisors');
   fs.mkdirSync(path.join(sup, 'windows'), { recursive: true });
-  const st = (list, title, at) => ({ manages: list, at, title, names: Object.fromEntries(list.map((k, i) => [k, `${title} job ${i + 1}`])) });
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const st = (list, title, at) => ({ manages: list, at, title, names: Object.fromEntries(list.map((k, i) => [k, `${title} job ${i + 1}`])),
+    since: Object.fromEntries(list.map((k) => [k, Date.now()])) });
   const first = (lead) => ({ lead, term: 1, at: 1, why: 'first' });
   fs.writeFileSync(path.join(sup, 'stewards.json'), JSON.stringify({ version: 5,
     stewards: { [CXS]: st([M1, AGM1, CL2], 'Codex lead', 1), [OCS]: st([M2, OCM2], 'OpenCode lead', 2),
@@ -70,11 +76,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     hooksOf[agent] = hooks;
   }
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: tmp('script-sup-config'), AGENT_TOWER_SUPERVISORS: sup };
+  /* A word quoted for the shell as Python's shlex.quote() quotes it: bare when it holds only characters that need no
+     quoting, as a path under a Linux or macOS temporary folder does, else in single quotes, as every path with
+     backslashes on Windows is. */
+  const shq = (w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, `'"'"'`)}'`);
   /* steward.py --key <key> --list, run from `agent`'s plugin; the hooks folder and the Python it names are written
-     <hooks> and <python>. */
+     <hooks> and <python>, and the handoff command's script, one word quoted as steward.py quotes it, <hooks>/steward-relay.py. */
   const told = (agent, key) => {
     const r = cp.spawnSync(python, ['-B', path.join(hooksOf[agent], 'steward.py'), '--key', key, '--list'], { env, encoding: 'utf8' });
-    return String(r.stdout || '').replace(/\r\n/g, '\n').trim().split(hooksOf[agent]).join('<hooks>')
+    return String(r.stdout || '').replace(/\r\n/g, '\n').trim()
+      .split(` ${shq(path.join(hooksOf[agent], 'steward-relay.py'))} --handoff`).join(' <hooks>/steward-relay.py --handoff')
+      .split(hooksOf[agent]).join('<hooks>')
       .replace(/run \S+ <hooks>\/steward-relay\.py --handoff/g, 'run <python> <hooks>/steward-relay.py --handoff');
   };
 
@@ -101,8 +113,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(told('claude', CL1), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + HANDOFF,
     'a Claude Code conversation an Antigravity supervisor leads is offered a handoff to it with steward-relay.py --handoff');
   eq(told('claude', CL3).endsWith(BELONGS + HANDOFF), true, 'as one a Claude Code supervisor leads still is');
-  eq(told('antigravity', AGM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + HANDOFF,
-    'an Antigravity conversation an Antigravity supervisor leads is offered a handoff with its own plugin\'s steward-relay.py --handoff');
+  eq(told('antigravity', AGM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + (process.platform === 'win32' ? HANDOFF_PS : HANDOFF),
+    'an Antigravity conversation an Antigravity supervisor leads is offered a handoff with its own plugin\'s steward-relay.py --handoff, '
+      + 'the words in a here-document, or on Windows, where its run_command uses PowerShell, in a here-string piped into it');
   eq(told('antigravity', AGM1), LEAD('Codex lead', CXS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
     'one a Codex supervisor leads is told to say in its reply where a message belongs, as a Claude Code conversation a Codex supervisor leads is');
   eq(told('codex', CXM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
@@ -131,9 +144,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const move = (doc.split('## Move conversations to another supervisor')[1] || '').split('\n## ')[0];
     eq([['For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**',
       'For Antigravity, you also need a trusted workspace with the work plan on'].filter((w) => !become.includes(w)),
-    ['A supervisor is a Claude Code, Codex, OpenCode or Antigravity conversation', 'and a Claude Code or Antigravity supervisor with `steward-relay.py`',
+    ['A supervisor is a Claude Code, Codex, OpenCode or Antigravity conversation', 'and a Claude Code or Antigravity supervisor with `steward-relay.js`',
       'a Claude Code or Antigravity supervisor\'s command', 'installs in Claude Code, Codex, OpenCode and Antigravity',
-      '`steward-relay.py --close`, `--resume` and `--archive` also take the key of a Codex, OpenCode or Antigravity conversation']
+      '`steward-relay.js --close`, `--resume` and `--archive` also take the key of a Codex, OpenCode or Antigravity conversation']
       .filter((w) => !flat(protocol).includes(w)),
     [/Before the interpreter/.test(checks), /exactly one conversation brought/.test(move), /, or a handoff\./.test(checks)]],
     [[], [], [false, false, false]],

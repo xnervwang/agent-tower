@@ -49,7 +49,7 @@ const MAX_STEWARDS = 20;
 const MAX_STEWARD_ENTRIES = 200;
 const MAX_STEWARD_TITLE = 200;
 /* How many entries are read from each array of a managedBy() answer. */
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
 
 /* Why a registration was refused, as `code` in the result of registerSource(). */
 const REFUSED = {
@@ -356,6 +356,8 @@ function conversation(raw) {
     hasPlan: hasPlan === true,
     /* Closing its page ends none of its work (docs/protocol.md, Conversations); kept only when true. */
     ...(get(raw, 'outlivesPage') === true ? { outlivesPage: true } : {}),
+    /* Its program has stopped though its page is open (docs/protocol.md, Conversations); kept only when false. */
+    ...(get(raw, 'alive') === false ? { alive: false } : {}),
     /* When its latest turn ended, when that turn answered with quiet replies only, which lastReplyAt leaves out; kept only
        when given. */
     ...(moment(get(raw, 'quietAt')) > 0 ? { quietAt: moment(get(raw, 'quietAt')) } : {}),

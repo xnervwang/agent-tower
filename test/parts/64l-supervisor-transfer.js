@@ -64,8 +64,8 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
       call: { tool: 'steward-relay.py', text: 'It belongs with the weekend work.', to: T, ids: M2, auto: true } });
     eq([a && a.outcome, ((a && a.results) || [])[0] && a.results[0].outcome], ['submitted', 'refused'], 'a move with --auto of one New conversations did not bring is refused');
     const codex = await ask({ action: 'transfer', to: T, ids: [M2], named: [M2], text: '', via: 'tool', call: { tool: 'steward-relay.py', text: '', to: T, ids: M2, auto: false } });
-    eq([codex && codex.outcome, codex && codex.reason], ['refused', 'only a supervisor that runs steward-relay.py (Claude Code or Antigravity) moves conversations to another supervisor'],
-      'a request made with a tool rather than steward-relay.py is refused, naming the supervisors that run the script');
+    eq([codex && codex.outcome, codex && codex.reason], ['refused', 'only a supervisor that runs the relay script (Claude Code or Antigravity) moves conversations to another supervisor'],
+      'a request made with a tool rather than the relay script is refused, naming the supervisors that run the script');
   } finally { svc.dispose(); }
 
   eq(relayRequest(['--transfer', T, M1, M2, '--said-at', '2026-12-01 09:30:00 UTC'], undefined), { kind: 'transfer', text: '', fields: { to: T, ids: `${M1} ${M2}`, auto: false } },

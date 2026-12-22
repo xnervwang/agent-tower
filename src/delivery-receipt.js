@@ -80,8 +80,9 @@ const GRACE_MS = 2500;
 const CLOSE_MS = 3000;
 /* An agent's events in a turn, which only come once it has the prompt. */
 const AGENT = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'permission', 'question', 'usage', 'retry', 'compaction', 'subagent', 'foreground', 'runningInTurn']);
-/* The errors with which Claude Code's engine ends a turn whose program never got the message. */
-const NOT_STARTED = new Set(['notStarted', 'permission']);
+/* The errors with which Claude Code's engine ends a turn whose program never got the message: one that could not start,
+   one not installed, one another process has. */
+const NOT_STARTED = new Set(['notStarted', 'notInstalled', 'permission']);
 
 const flat = (s) => String(s || '').replace(/\s+/g, '');
 

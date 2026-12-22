@@ -17,6 +17,10 @@
  *
  * Required as the module AGENT_TOWER_CHAT_TEST_BACKEND names, it is the fake backend with that model list, model and
  * version in place of the fake's own, so that the pages name the models and the version of the recording.
+ *
+ * No picture names a real model: standIns() gives each model of the pack's list a stand-in, and seed() takes the list,
+ * the sessions' models and their words through it, as readme-shots.js takes the model the window starts with
+ * (agentTower.chat.model) and shots/shared.js the files OpenCode Agent Plus kept.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -43,6 +47,43 @@ function dump(db) {
   const r = cp.spawnSync('python3', ['-I', '-c', DUMP, db], { encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) throw new Error(`reading ${db}: ${r.stderr || r.error}`);
   return JSON.parse(r.stdout);
+}
+
+/* The names of the stand-in models, in the order standIns() gives them out: plain, with no version, as a default model
+   is named. */
+const STAND_IN_NAMES = Object.freeze(['Standard', 'Fast', 'Large', 'Compact', 'Balanced', 'Lite', 'Plus', 'Pro', 'Mini', 'Max', 'Core', 'Prime']);
+
+/*
+ * The stand-ins for the models of `models`, the model list OpenCode Agent Plus kept for the pack (opencode-models.json:
+ * { current, option: { options: [{ value: '<provider>/<model>', name: '<vendor>/<name>' }] }, contextWindows }), with
+ * `recorded` (pack.json's opencode.model) the model the conversations ran on: { models, model, rewrite }. Each model
+ * becomes stand-in-<n> of its provider named STAND_IN_NAMES[n - 1], `recorded` first; `models` is the list with each
+ * replaced, `model` the stand-in of `recorded`, and rewrite(text) puts each one's stand-in in place of its id and its
+ * name in `text`, with or without the provider or vendor before them, the longest first so that no name inside another
+ * is cut.
+ */
+function standIns(models, recorded = '') {
+  const opts = models && models.option && Array.isArray(models.option.options) ? models.option.options : [];
+  const flat = [];
+  for (const o of opts) { if (o && Array.isArray(o.options)) flat.push(...o.options); else if (o) flat.push(o); }
+  const named = new Map(flat.filter((o) => typeof o.value === 'string' && o.value).map((o) => [o.value, String(o.name || '')]));
+  const values = [...new Set([...(recorded ? [String(recorded)] : []), ...named.keys(), ...(models && models.current ? [String(models.current)] : [])])];
+  const pairs = [];
+  values.forEach((value, i) => {
+    const slash = value.indexOf('/');
+    const provider = slash > 0 ? value.slice(0, slash) : '';
+    const id = `stand-in-${i + 1}`;
+    const name = STAND_IN_NAMES[i] || `Stand-in ${i + 1}`;
+    pairs.push([value, provider ? `${provider}/${id}` : id]);
+    if (provider) pairs.push([value.slice(slash + 1), id]);
+    const label = named.get(value) || '';
+    const ls = label.indexOf('/');
+    if (label) pairs.push([label, ls > 0 ? `${label.slice(0, ls)}/${name}` : name]);
+    if (ls > 0) pairs.push([label.slice(ls + 1), name]);
+  });
+  pairs.sort((a, b) => b[0].length - a[0].length);
+  const rewrite = (text) => pairs.reduce((t, [from, to]) => t.split(from).join(to), String(text));
+  return { models: models ? JSON.parse(rewrite(JSON.stringify(models))) : null, model: recorded ? rewrite(recorded) : '', rewrite };
 }
 
 /* The ACP tool kind OpenCode 2 gives each of its tools. */
@@ -109,21 +150,25 @@ function sessionEvents(session, messages, parts, { fix, shift }) {
 /*
  * Writes <chatHome>/fake-backend.json with the database's sessions, their folder `folder` and their ids as `fix` gives
  * them, and demo-opencode.json from
- * the pack's model list (`models`, the model option OpenCode Agent Plus kept), `version` and `program`.
+ * the pack's model list (`models`, the model option OpenCode Agent Plus kept), `version` and `program`. The list, each
+ * session's model and title and the words of its events go through `rewrite`, standIns()'s, so that they name the
+ * stand-in models.
  */
-function seed({ db, chatHome: home, folder, fix, shift, models, version, program }) {
+function seed({ db, chatHome: home, folder, fix, shift, models, version, program, rewrite = (text) => text }) {
   const d = dump(db);
   const sessions = {};
+  const words = (text) => rewrite(fix(text));
+  models = models ? JSON.parse(rewrite(JSON.stringify(models))) : models;
   for (const s of d.sessions) {
     const model = json(s.model || '{}');
-    const events = sessionEvents(s, d.messages, d.parts, { fix, shift });
+    const events = sessionEvents(s, d.messages, d.parts, { fix: words, shift });
     const users = events.filter((e) => e.type === 'userMessage' && !e.synthetic).map((e) => e.at);
     const ends = events.filter((e) => e.type === 'turnEnd').map((e) => e.at);
     /* The session's id as the window has it: o.fix gives each conversation its new id. */
     const id = fix(s.id);
-    sessions[id] = { id, title: s.title || '', cwd: folder, createdAt: shift(s.time_created), lastActiveAt: shift(s.time_updated),
+    sessions[id] = { id, title: rewrite(s.title || ''), cwd: folder, createdAt: shift(s.time_created), lastActiveAt: shift(s.time_updated),
       lastUserAt: users.length ? users[users.length - 1] : 0, lastReplyAt: ends.length ? ends[ends.length - 1] : 0,
-      model: model.providerID && model.id ? `${model.providerID}/${model.id}` : '', events, cost: Number(s.cost) || 0,
+      model: model.providerID && model.id ? rewrite(`${model.providerID}/${model.id}`) : '', events, cost: Number(s.cost) || 0,
       tokensIn: Number(s.tokens_input) || 0, tokensOut: Number(s.tokens_output) || 0, ...(s.parent_id ? { parent: fix(s.parent_id) } : {}) };
   }
   fs.mkdirSync(home, { recursive: true });
@@ -150,4 +195,4 @@ function createOpenCode(opts) {
   });
 }
 
-module.exports = { createOpenCode, seed, sessionEvents };
+module.exports = { createOpenCode, seed, sessionEvents, standIns, STAND_IN_NAMES };

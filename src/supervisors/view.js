@@ -98,8 +98,11 @@ function takeWhy(r) {
 const STALE_WHY = 'Reload the window first: it runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so a change made here would not be saved';
 const MANAGED_WHY = 'Another supervisor manages this conversation, so it cannot be a supervisor until it leaves that supervisor\'s list';
 const SUPERVISOR_WHY = 'This conversation is a supervisor, and a supervisor is not managed by another';
-const FULL_WHY = 'In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour. '
-  + 'Another agent\'s closed conversation also keeps its place.';
+/* What makes a conversation on a list active (src/supervisors/service.js isActive), for the hovers of the heading's
+   count and of a list that has the most active ones it can have. */
+const ACTIVE_WHAT = 'open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list '
+  + 'in the last hour, or active in the last hour';
+const FULL_WHY = `Active: ${ACTIVE_WHAT}. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`;
 const ALL_WHY = 'Ticks every conversation listed and every one opened later. Supervisors are never ticked.';
 const NEW_WHY = 'Ticks every conversation that starts from now on, except supervisors. Conversations open now keep their ticks.';
 /* An eye at the row's text size, in the colour of the text around it (.eyes sets a fainter one). */
@@ -116,24 +119,30 @@ function engineOfKey(key) {
   const p = keys.parse(key);
   return p ? engineRegistry.engineOfSource(p.sourceId) : '';
 }
-/* A supervisor's gold-framed letter icon, the one its chat tab has while no dot is on it (stewardStopped), drawn in the page:
-   the panel loads no image. Each agent's is read once; '' for a key of an agent with none. */
+/* A supervisor's gold icon (chat/src/host/logo.js), the one its chat tab has while no dot is on it, drawn in the page:
+   filled while its program `runs` (stewardStopped), framed once it does not (stewardClosed); the panel loads no image.
+   Each agent's is read once; '' for a key of an agent with none. */
 const stewardDrawings = new Map();
-function stewardIcon(key) {
+function stewardIcon(key, runs = true) {
   const engine = engineOfKey(key);
   if (!engine) return '';
-  if (!stewardDrawings.has(engine)) {
+  const kept = `${engine}\n${runs ? 'runs' : 'stopped'}`;
+  if (!stewardDrawings.has(kept)) {
     let drawn = null;
     try { drawn = logo.tabDrawings(path.join(__dirname, '..', '..', 'chat'), engine); } catch (_) { drawn = null; }
-    const icon = drawn && drawn[logo.stewardOf('stopped')];
-    /* Both themes draw a started conversation's icon alike; one in each would be put in the page twice, with a class
-       that shows only the theme's. */
-    stewardDrawings.set(engine, !icon ? '' : icon.light === icon.dark ? icon.dark
+    const icon = drawn && drawn[logo.stewardOf(runs ? 'stopped' : 'closed')];
+    /* Where both themes draw it alike it is put in the page once; otherwise once for each, with a class that shows only
+       the theme's. */
+    stewardDrawings.set(kept, !icon ? '' : icon.light === icon.dark ? icon.dark
       : `<span class="lt">${icon.light}</span><span class="dk">${icon.dark}</span>`);
   }
-  const svg = stewardDrawings.get(engine);
+  const svg = stewardDrawings.get(kept);
   return svg ? `<span class="steward" role="img" aria-label="supervisor">${svg}</span>` : '';
 }
+/* Whether a conversation's program runs, as its supervisor icon shows it: open in a window or run by the conversation
+   host, and not one whose page is open with its program stopped (`programStopped`, window.js); one not listed counts as
+   running. */
+const runsOf = (c) => !c || (c.open !== false && c.programStopped !== true);
 const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
 
 /* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
@@ -165,11 +174,14 @@ function subjectsOf(svc, list, t, isOpen) {
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
  *   { front: { key, title, agent, manageable } | null, why: '' | 'none' | 'cannot' | 'managed', ledBy: { lead, observers } | null,
- *     choose: { subject, list } | null, all, newer, count, closed, observed, full, stale, groups: [{ key, name, rows: [row] }] }
+ *     choose: { subject, list } | null, all, newer, count, active, closed, observed, full, stale, groups: [{ key, name, rows: [row] }] }
  * The panel is about the supervisor chosen under Supervisor at its top (opts.subject, a key) while that one is still
  * offered there (subjectsOf), otherwise about the conversation in front. `choose` is what that box offers and which of
  * it is chosen ('' for "The conversation in front"); null, and no box, while nothing but the conversation in front
  * could be chosen and nothing is.
+ * `active` counts the active conversations on the list (svc.activeOf), null from a service without it; the heading
+ * shows it only while some on the list are not active, so that a list of active ones keeps its heading as short as
+ * before. `full` is set while the list takes no more conversations (svc.fullFor).
  * Only the conversations open are listed (opts.isOpen, a window shows it or its agent
  * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
  * Claude Code conversations a VS Code window shows by that window (opts.windows, the window entries beside the table),
@@ -183,7 +195,7 @@ function subjectsOf(svc, list, t, isOpen) {
  * (opts.canStop(sourceId), or true for every row).
  */
 function model(svc, front, opts = {}) {
-  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [] };
+  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, active: null, closed: 0, observed: 0, full: false, stale: false, groups: [] };
   if (!svc) return out;
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
@@ -198,7 +210,7 @@ function model(svc, front, opts = {}) {
   const key = chosen || given;
   if (!key) return out;
   const me = list.find((c) => c.key === key);
-  out.front = { key, title: titled((me && me.title) || svc.titleOf(key)), agent: agentOf(key, me), manageable: keys.isClaude(key) || keys.allowed(key) };
+  out.front = { key, title: titled((me && me.title) || svc.titleOf(key)), agent: agentOf(key, me), manageable: keys.isClaude(key) || keys.allowed(key), runs: runsOf(me) };
   const mine = t[key];
   const nameOf = (k) => plain(svc.titleOf(k)) || k;
   const managers = table.stewardsOf(t, key);
@@ -214,7 +226,8 @@ function model(svc, front, opts = {}) {
   const open = new Set(list.filter((c) => isOpen(c)).map((c) => c.key));
   out.closed = mine ? mine.manages.filter((k) => !open.has(k)).length : 0;
   out.observed = mine ? mine.manages.filter((k) => leads.roleOf(t, st.leads, key, k) === 'observer').length : 0;
-  out.full = !!(mine && table.fullReason(mine)) && !svc.roomOf(key).length;
+  out.active = mine && typeof svc.activeOf === 'function' ? svc.activeOf(key).length : null;
+  out.full = !!mine && typeof svc.fullFor === 'function' && !!svc.fullFor(key);
   const nowMs = typeof svc.now === 'function' ? svc.now() : Date.now();
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
   const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
@@ -244,7 +257,7 @@ function model(svc, front, opts = {}) {
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
     /* Named as the Supervisor box names it (listedName), falling back to its session id. */
-    rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key], runs: runsOf(c),
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
@@ -316,7 +329,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key) : ''}</a>`
+      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key, r.runs !== false) : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -331,11 +344,14 @@ function body(m) {
   if (m.ledBy) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
-  const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
-  const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key) : '';
+  const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. `
+    + `One that isn't open counts toward the list's limit of ${table.MAX_ACTIVE} active conversations only while it is active otherwise.`)}">${m.closed} not open</span>` : '';
+  const active = m.count && typeof m.active === 'number' && m.active < m.count ? `, <span class="active" data-why="${esc(`${m.active} of the ${m.count} conversations on this list ${m.active === 1 ? 'is' : 'are'} active: `
+    + `${ACTIVE_WHAT}. A list can have ${table.MAX_ACTIVE} active conversations at most; the others don't count toward that.`)}">${m.active} active</span>` : '';
+  const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`
-    + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
+    + `<span>: ${m.count}${active}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
     + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
     + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
     + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></span></div>`);
@@ -349,7 +365,7 @@ function body(m) {
       + `greyed out. To make it one, untick it in the Supervisor panel of ${by.length > 1 ? 'each of them' : 'that supervisor'}, or ask a supervisor, in its own `
       + 'conversation, to move conversations to it.</p>');
   }
-  if (m.full) lines.push(`<p class="full" data-why="${esc(FULL_WHY)}">This list is full at ${table.MAX_MANAGED} conversations, all of them in use; untick one first.</p>`);
+  if (m.full) lines.push(`<p class="full" data-why="${esc(FULL_WHY)}">This list has ${table.MAX_ACTIVE} active conversations, the most it can have; untick one, or wait until one is no longer active.</p>`);
   if (m.closed) {
     lines.push(`<p class="away">${m.closed} ticked conversation${m.closed === 1 ? ' is' : 's are'} not open, so ${m.closed === 1 ? 'it is' : 'they are'} not listed below. `
       + wrap(lockWhy, `<button data-act="untickClosed"${locked ? ' disabled' : ''}>Untick ${m.closed === 1 ? 'it' : 'them'}</button>`) + '</p>');
@@ -374,7 +390,7 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    left, so the row would run past the panel's edge. The factor is that large because the state's share while the title
    gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
    supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
-   room on its line with its gold-framed letter icon keeps them there. It takes the room the line leaves after the title (a
+   room on its line with its gold icon keeps them there. It takes the room the line leaves after the title (a
    flex basis of 0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any
    shrinking would wrap the title's last word. The icon takes no room of its own on the title's lines, so that it never
    wraps onto a line by itself: the title keeps room for it at its right (.name.sup), its 16px and the 6px before it,
@@ -383,7 +399,10 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    indent is the box, the role (its 4.6em in its .85em font), the dot and the gaps between them, so that they get the
    panel's width less that indent:
    beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
-   wrapping, so that the row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat
+   wrapping, so that the row's time stays at the end of its first line. A title wraps onto two lines at most: one with
+   no room on them ends in an ellipsis at the end of the second (the line clamp), and its hover is then the whole title
+   (fitNames() in the page). A supervisor's title is not clamped, since the clamp would hide its icon with the words
+   after the second line; it wraps onto as many lines as it needs. A row's dot is in the fixed colours of the chat
    tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme, and at full strength in
    an unticked row too. The buttons have the border VS Code draws round its own, with the padding a pixel smaller for
    it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast theme marks
@@ -420,6 +439,8 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
+.name:not(.sup){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.name.whole{display:block;-webkit-line-clamp:none;line-clamp:none}
 .name.sup{padding-right:22px}.name .steward{margin-right:-22px}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
@@ -490,7 +511,25 @@ const fitTitle = () => {
   t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
   t.title = t.dataset.full;
 };
-const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); };
+/* A row's title that the line clamp cuts at the end of its second line has the whole title as its hover, before what a
+   click does, which is the hover of one that is whole. The clamp cuts a title that is taller with the clamp lifted
+   (.name.whole) than with it. Both heights are measured in place, so at the title's own width and in its own font, and
+   the clamp is back before anything is drawn. The title's scroll height is not a measure of it: by CSS Overflow 4 (the
+   continue property) what the clamp hides does not extend the scrollable overflow area, so a browser that follows it
+   gives a cut title the scroll height of a whole one. All the titles are measured lifted and then all clamped, two
+   layouts however many rows there are. Run after fitScroll(), so that lifting the clamps does not bring a scroll bar
+   that would narrow the titles while they are measured. */
+const fitNames = () => {
+  const names = Array.from(document.querySelectorAll('li.row a.name'));
+  for (const a of names) { if (a.dataset.go === undefined) a.dataset.go = a.title; a.classList.add('whole'); }
+  const lifted = names.map((a) => a.getBoundingClientRect().height);
+  for (const a of names) a.classList.remove('whole');
+  names.forEach((a, i) => {
+    const hover = lifted[i] > a.getBoundingClientRect().height + 1 ? a.textContent + '\\n' + a.dataset.go : a.dataset.go;
+    if (a.title !== hover) a.title = hover;
+  });
+};
+const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); fitNames(); };
 window.addEventListener('resize', fitTitle);
 /* No scroll bar while the list fits without one. The bar takes its width from the list, whose titles then wrap onto
    more lines, so a list that fits only without the bar would keep it once it had it (after the panel was shorter for a
@@ -503,7 +542,7 @@ const fitScroll = () => {
   root.style.overflowY = root.scrollHeight <= root.clientHeight ? 'hidden' : '';
 };
 let fitDue = false;
-const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); }, 0); };
+const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); fitNames(); }, 0); };
 if (typeof ResizeObserver === 'function') new ResizeObserver(fitSoon).observe(document.body);
 window.addEventListener('resize', fitSoon);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
@@ -516,6 +555,7 @@ document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.
 mixed();
 fitTitle();
 fitScroll();
+fitNames();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('select[data-subject]')) { held = null; vscode.postMessage({ type: 'subject', key: t.value }); t.blur(); return; }

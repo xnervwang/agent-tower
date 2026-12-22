@@ -1,0 +1,19 @@
+{
+  "id": "work-plan-view",
+  "what": "The Work plan view in the Agent Tower sidebar: the plan of the conversation in front, following its tab, with the agent's name, a badge counting its open rows, a hover on each row with its question, question marks on the rows waiting for the user's answer, which open their questions in the Answer view, and the welcome text for a tab with no conversation yet",
+  "steps": [
+    "plan-follows-tab",
+    "plan-hover",
+    "plan-no-conversation"
+  ],
+  "looks": [
+    "plan-follows-tab",
+    "plan-hover",
+    "plan-no-conversation"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.workPlan"
+  ]
+}

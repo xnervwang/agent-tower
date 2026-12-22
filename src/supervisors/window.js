@@ -59,6 +59,12 @@ const OPEN_TRIES = 5;
 const OPEN_RETRY_MS = 1000;
 
 const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* The session action's arguments for a supervisor's new conversation (src/supervisors/relay.js openOf): 'none' opens it
+   with no page, 'tab' behind the tab in front, 'show' in front; and its first message with the supervisor that asks
+   (`first`), which a source that cannot start it now, as one whose agent is not installed here, may keep, to start it
+   once it can and tell the supervisor (docs/protocol.md). `asker` is the supervisor's key as keys.js parse() gives it. */
+const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
+const createArgs = (open, asker, text) => ({ ...placeArgs(open), first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } });
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -71,6 +77,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
  * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * madeAhead(sourceId, sessionId) (optional: whether its source says it made the conversation ahead of one the user has
+ * not started, as a chat sidebar's for its empty view, docs/protocol.md madeAhead);
  * wakes (optional: src/schedules/wakes.js createWakes(), which says which conversations a scheduled task will wake);
  * test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
@@ -118,6 +126,19 @@ function create(deps) {
   const procsOf = (sourceId, sessionId) => {
     try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
   };
+  /* A conversation made ahead of one the user has not started, such as a chat sidebar's for its empty view, which the
+     session list leaves out: the table leaves it out too until its first message. This window's sources name theirs
+     (deps.madeAhead). Its entry beside the table lists them as `ahead` (aheadHere, from the last table) for the other
+     windows and the conversation host, which see it only as a new conversation a window shows; they go by an entry's
+     `ahead` only while the conversation has had no message. */
+  let aheadHere = [];
+  const madeAheadHere = (sourceId, sessionId) => { try { return typeof deps.madeAhead === 'function' && deps.madeAhead(sourceId, sessionId) === true; } catch (_) { return false; } };
+  const aheadElsewhere = () => {
+    try {
+      return new Set(windowEntries.others(dir, { self: process.pid, domain: ownDomain() })
+        .flatMap((w) => (Array.isArray(w.ahead) ? w.ahead.filter((k) => typeof k === 'string') : [])));
+    } catch (_) { return new Set(); }
+  };
   /* The session table: every conversation the core knows of, with what the windows report it doing. */
   const sessionsNow = () => {
     const out = new Map();
@@ -147,7 +168,9 @@ function create(deps) {
       const activity = it ? it.activity : had.activity || 'stopped';
       out.set(key, Object.assign(had, {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
-        title: (c && c.title) || (it && it.title) || had.title || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
+        /* The core's list has a title whole; a window's report cuts it to its MAX_TITLE (src/attention.js), with no
+           ellipsis, so it does not replace one the core's list gave. */
+        title: (c && c.title) || had.title || (it && it.title) || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
         activity, running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
         /* The core's list carries no unseen; the windows' reports (the attention files) do. */
         unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,
@@ -169,6 +192,9 @@ function create(deps) {
            room (service.js), since a message still reaches it. */
         onPanel: here || shownElsewhere || !!(it && it.here) || had.onPanel === true || (alive && ['working', 'waiting', 'background'].includes(activity)),
         supervises: (c && c.supervises === true) || had.supervises === true,
+        /* Its page is open in this window but its program has stopped (its source's `alive` false), which its supervisor
+           icon shows (view.js runsOf). */
+        programStopped: !!(c && c.alive === false),
         procs: (had.procs && had.procs.length ? had.procs : null) || (() => { const p = procsOf(sourceId, sessionId); return p.length ? p : (facts.get(attention.keyOf(sourceId, sessionId)) || {}).procs || []; })(),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),
@@ -210,6 +236,11 @@ function create(deps) {
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
     }
+    const elsewhere = aheadElsewhere();
+    aheadHere = [];
+    for (const [key, c] of out) {
+      if (madeAheadHere(c.sourceId, c.sessionId)) { aheadHere.push(key); out.delete(key); } else if (c.empty === true && elsewhere.has(key)) out.delete(key);
+    }
     return [...out.values()];
   };
 
@@ -237,9 +268,6 @@ function create(deps) {
     try { if (typeof deps.opened === 'function') deps.opened({ sourceId, sessionId, title: String(o.title || ''), by: String(o.by || ''), show: o.open === 'show' }); }
     catch (e) { say(`supervisors: after opening ${sessionId}: ${(e && e.message) || e}`); }
   };
-  /* The session action's arguments for `open` (src/supervisors/relay.js openOf): 'none' opens the conversation with no
-     page, 'tab' behind the tab in front, 'show' in front. */
-  const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
   /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`: with no tab
      unless `open` asks for one. */
   const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) => {
@@ -252,7 +280,7 @@ function create(deps) {
     if (!source || !sources.supports(source, 'sessions')) return no(`${keys.labelOf(asker) || 'its agent'} cannot start a conversation in this window`);
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], placeArgs(place)], null)), sleep(ACTION_MS).then(() => null)]);
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text)], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
@@ -324,7 +352,7 @@ function create(deps) {
     subs.push(svc.onDidChange(() => { if (typeof host.stewardsMoved === 'function') host.stewardsMoved(); if (view) view.paint(); }));
     try { listening = api() ? api().onDidChangeAllConversations(() => steerSoon()) : null; } catch (_) { listening = null; }
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
-      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say, domain: ownDomain() });
+      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key), ...(aheadHere.length ? { ahead: aheadHere.slice() } : {}) }), { log: say, domain: ownDomain() });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
@@ -469,6 +497,24 @@ function create(deps) {
     setModel: ({ sourceId, sessionId, model, effort, by }) => (deps.showsHere(sourceId, sessionId) === true
       ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
       : notHere('this window does not show it')),
+    /* A supervisor's new conversation the host could not start because its agent is not installed there: the source of
+       this window, whose first folder is the one asked for, takes the create with its first message (`first`, its own
+       create's arguments), which a source whose agent is not installed keeps until the user installs it here; 'kept'
+       then. Where this window finds the agent and the source starts the conversation, its first message is delivered,
+       and the answer names it. */
+    keepStart: async ({ sourceId, folder, text, open: place = 'none', supervisor }) => {
+      if (!firstIs(folder)) return notHere('another folder is this window\'s first');
+      const source = host.registry.get(sourceId);
+      if (!source || !sources.supports(source, 'sessions')) return notHere('this window cannot start a conversation of that agent');
+      const asker = supervisor && typeof supervisor.sourceId === 'string' && typeof supervisor.sessionId === 'string' ? supervisor : null;
+      let r = null;
+      try { r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, asker, text)], null)), sleep(ACTION_MS).then(() => null)]); } catch (_) { r = null; }
+      const made = r && Array.isArray(r.results) ? r.results[0] : null;
+      if (!made || made.outcome !== 'done') return { outcome: 'notReceived', reason: (made && made.reason) || 'the new conversation was not started' };
+      if (!made.sessionId) return { outcome: 'kept', reason: '' };
+      const d = await call('deliver', { sourceId, sessionId: made.sessionId, text: String(text || '') }, no('nothing in this window delivers it'));
+      return { outcome: d.outcome, reason: d.reason || '', sessionId: made.sessionId };
+    },
     temporary: async ({ sourceId, sessionId }) => {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
@@ -516,4 +562,4 @@ function create(deps) {
   };
 }
 
-module.exports = { create, CONTEXT };
+module.exports = { create, createArgs, CONTEXT };

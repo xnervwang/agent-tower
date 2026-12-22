@@ -34,7 +34,8 @@ function activate(context) {
   const changed = new vscode.EventEmitter();
   const focused = new vscode.EventEmitter();
   const noticeChanged = new vscode.EventEmitter();
-  context.subscriptions.push(changed, focused, noticeChanged);
+  const rowIconsChanged = new vscode.EventEmitter();
+  context.subscriptions.push(changed, focused, noticeChanged, rowIconsChanged);
 
   /* sessionId -> conversation as listed, in the order they were added. */
   const list = new Map();
@@ -50,7 +51,10 @@ function activate(context) {
        conversation a tab shows. */
     unknownTabs: [],
     stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [], conversationClicks: [], openClicks: [],
-    modelCalls: [] };
+    modelCalls: [],
+    /* configure({ notInstalled: true }) says Codex's program is not installed here; with foundOnLook, the next look the
+       core asks for (agentTower newAgent.onDidWantAgents), counted in `looks`, finds it. */
+    notInstalled: false, foundOnLook: false, looks: 0 };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
@@ -139,6 +143,14 @@ function activate(context) {
         'stewardManaged', 'setModel'].concat(state.supervise ? ['supervise'] : []);
     },
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
+    /* None, so that its rows draw the logo, except while its program is not installed: then the New bar's grey icon
+       (docs/protocol.md rowIcons `missing`), with the logo for the states that need one too. */
+    get rowIcons() {
+      if (!state.notInstalled) return null;
+      const logo = { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) };
+      return { stopped: logo, working: logo, waiting: logo, background: logo, missing: logo };
+    },
+    onDidChangeRowIcons: rowIconsChanged.event,
     planPath: (id) => path.join(state.readDir || plans, `${id}.json`),
     planDir: () => plans,
     planReadDirs: () => (state.readDir ? [state.readDir] : []),
@@ -241,6 +253,12 @@ function activate(context) {
   const core = ((api && api.exports) || {}).agentTower;
   const result = core ? core.registerSource(source) : { accepted: false, reason: 'Agent Tower gave no interface' };
   if (result.registration) context.subscriptions.push(result.registration);
+  if (core && core.newAgent && typeof core.newAgent.onDidWantAgents === 'function') {
+    context.subscriptions.push(core.newAgent.onDidWantAgents(() => {
+      state.looks++;
+      if (state.foundOnLook) { state.foundOnLook = false; state.notInstalled = false; rowIconsChanged.fire(); }
+    }));
+  }
   /* After Keep, a conversation is ordinary again and its tab loses the mark. */
   if (core && typeof core.onDidChangeTemporary === 'function') {
     context.subscriptions.push(core.onDidChangeTemporary(() => {
@@ -374,7 +392,7 @@ function activate(context) {
       return true;
     },
     setProblem(text) { state.problem = text || ''; changed.fire(); return true; },
-    configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); changed.fire(); return true; },
+    configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); rowIconsChanged.fire(); changed.fire(); return true; },
     addOther(conversations) {
       if (other) return true;
       otherList.clear();

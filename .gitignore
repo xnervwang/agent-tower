@@ -1,8 +1,10 @@
 *.vsix
 node_modules/
 
-# Python byte code the plugins' scripts leave beside them when run.
+# Python byte code the plugins' scripts leave beside them when run, or in a pycache folder of a data folder
+# (hook_runner.py use_bytecode_cache) wherever a check points one.
 __pycache__/
+*.pyc
 
 # The time each part of test/check.js took in the last run of every part, which the next run splits the parts by.
 /test/.check-times.json

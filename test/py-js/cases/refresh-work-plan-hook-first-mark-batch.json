@@ -1,0 +1,32 @@
+{
+ "script": "refresh-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "ANTHROPIC_MODEL": "",
+  "ANTHROPIC_DEFAULT_OPUS_MODEL": "",
+  "ANTHROPIC_DEFAULT_SONNET_MODEL": "",
+  "ANTHROPIC_DEFAULT_HAIKU_MODEL": "",
+  "ANTHROPIC_DEFAULT_FABLE_MODEL": "",
+  "CLAUDE_PROJECT_DIR": "",
+  "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}",
+  "asked-at: \\d+\\.\\d{3}"
+ ],
+ "files": {
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"an ordinary reply\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 170998, \"cache_creation_input_tokens\": 0}}}\n",
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n"
+ },
+ "stdin": {
+  "hook_event_name": "PostToolBatch",
+  "session_id": "5e000000-0000-0000-0000-000000000001",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}"
+ }
+}

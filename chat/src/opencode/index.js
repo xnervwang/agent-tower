@@ -61,6 +61,7 @@ const brand = require('../brand');
 const server = require('./server');
 const { createConnection, METHOD_NOT_FOUND, TIMED_OUT, NO_ANSWER } = require('./client');
 const mapper = require('./mapper');
+const { notInstalledOf } = mapper;
 const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { createUserTimes } = require('./user-times');
@@ -127,6 +128,9 @@ const CHILD_STATUS = Object.freeze({ created: 'running', running: 'running', com
 /* The events of a subagent's own stream that its card shows. */
 const CHILD_EVENTS = new Set(['text', 'reasoning', 'toolCall', 'toolResult']);
 const SUBAGENT_TOOLS = new Set(['subagent', 'task']);
+/* The error of the turnEnd for a message not sent because `writer` (an `opencode run`, as its place in the session list
+   names it) writes the conversation: src/host/send-blocked.js refusedOf() shows it. */
+const outsideError = (writer) => ({ kind: 'unavailable', outside: true, message: `This conversation runs in ${writer}. Send the message again once it has ended there.` });
 const providerList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x)) : []);
 
 /* The policy that keeps the private servers of savedData() from starting MCP servers (noMcpEnv), and the file in this
@@ -335,14 +339,12 @@ function createOpenCode(opts = {}) {
   const baseEnv = () => (typeof opts.baseEnv === 'function' && opts.baseEnv()) || process.env;
   const exportWaitMs = opts.exportWaitMs > 0 ? opts.exportWaitMs : EXPORT_WAIT_MS;
   /* The `opencode run` outside this extension that writes session `id` now, as its place in the session list names it
-     (src/opencode/elsewhere.js writersIn), or '': read from /proc on Linux, where that takes no other program; ''
-     elsewhere, where the chat page's banner is all that keeps a message from going (src/opencode/outside.js). */
+     (src/opencode/elsewhere.js writersIn), or '', or a Promise of either: read from /proc on Linux, in a child process
+     with a time limit (elsewhere.js writerOf), where a reading that does not finish in time names none; '' elsewhere,
+     where the chat page's banner is all that keeps a message from going (src/opencode/outside.js). */
   const outsideWriter = typeof opts.outsideWriter === 'function' ? opts.outsideWriter : (id) => {
     if (process.platform !== 'linux') return '';
-    const { linuxProcesses, writersIn } = require('./elsewhere');
-    const os = require('os');
-    const found = writersIn(linuxProcesses('/proc', fs), [id], [os.homedir()]).get(id);
-    return found && found.length ? found[0].label : '';
+    return require('./elsewhere').writerOf(id);
   };
   /* The session capabilities OpenCode last said it has, kept when its process stops. */
   let knownSessionCaps = null;
@@ -523,11 +525,15 @@ function createOpenCode(opts = {}) {
 
   /* ---------- the process ---------- */
 
+  /* Whether the process was stopped for having no conversation open, until something other than a listing starts it
+     again: a listing then answers from what the last listing of its folder returned rather than starting it, so that
+     the windows, which list the conversations about once a minute, do not keep it running. */
+  let idleStopped = false;
   function armIdle() {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = null;
     if (handles.size || !proc || !(idleStopMs > 0)) return;
-    idleTimer = setTimeout(() => { idleTimer = null; if (!handles.size) stopProcess(); }, idleStopMs);
+    idleTimer = setTimeout(() => { idleTimer = null; if (!handles.size) { idleStopped = true; stopProcess(); } }, idleStopMs);
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   }
 
@@ -693,8 +699,10 @@ function createOpenCode(opts = {}) {
   }
 
   /* `restarted`: started by restartSoon(), not for something asked of it. */
-  function ensure({ restarted = false } = {}) {
+  /* `listing`: started for a listing of the conversations (listSessions). */
+  function ensure({ restarted = false, listing = false } = {}) {
     if (disposed) return Promise.reject(new server.OpenCodeError('disposed', 'OpenCode integration was disposed'));
+    if (!listing) idleStopped = false;
     if (proc && !proc.conn.closed) return proc.ready;
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     const base = envGiven || baseEnv();
@@ -1447,6 +1455,20 @@ function createOpenCode(opts = {}) {
            says the last one recorded it. A Stop while OpenCode starts ends the turn (item.waiting). */
         for (let again = false; ; again = true) {
           item.waiting = true;
+          /* Whether an `opencode run` writes the conversation (send()), waited for before OpenCode is asked for: when one
+             does, the message is not sent and the turn ends saying why (finish). OpenCode is asked for once that is
+             known, so that the process the message goes to is the one running then. */
+          const outside = item.outside;
+          item.outside = null;
+          if (outside) {
+            const writer = await Promise.race([outside, item.givenUp]);
+            if (writer) {
+              log(`a message to ${id} was not sent: ${writer} writes it`);
+              item.refusedFor = writer;
+              error = { message: outsideError(writer).message, code: 'outside' };
+              break;
+            }
+          }
           p = await Promise.race([up(), item.givenUp]);
           if (p.stuck && p.stuck.ids.has(id)) {
             /* This process did not stop the conversation's last turn: the message goes to the one that replaces it. */
@@ -1502,12 +1524,14 @@ function createOpenCode(opts = {}) {
       if (item.stopTimer) clearTimeout(item.stopTimer);
       cancelAsks();
       if (item.aborted && error && error.code !== 'stuck') error = { message: 'aborted', code: 0 };
-      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted' };
+      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted', ...notInstalledOf(error) };
       /* No OpenCode took the message: OpenCode did not start or went away under it, or the turn stopped first. It is
          withdrawn after the turn's end, which says why to whoever handed it on (src/delivery-receipt.js), and the
          page gives its words back to the message box. */
       const unsent = !item.sent && !item.recorded && (!!error || item.aborted) && !!item.shownId;
       const evs = m.end(result, error);
+      /* A message an `opencode run` kept from going (runOne): its turnEnd is the one send() gives for it. */
+      if (item.refusedFor) for (const e of evs) if (e.type === 'turnEnd') Object.assign(e, { reason: 'error', error: outsideError(item.refusedFor) });
       emit(evs);
       const endEv = evs.find((e) => e.type === 'turnEnd');
       if (endEv && endEv.reason !== 'aborted') h.lastReplyAt = endEv.at;
@@ -1589,24 +1613,14 @@ function createOpenCode(opts = {}) {
         prompt.push(...files.prompt);
         attachments.push(...files.shown);
         if (h.disposed) return Promise.resolve(null);
-        /* A message that would start a turn while an `opencode run` writes the conversation is not sent: two programs
-           would write it at once. Its turnEnd says why, and the page shows that and puts the words back
-           (src/host/send-blocked.js). */
-        if (!h.running && !h.own && !queue.length) {
-          let writer = '';
-          try { writer = outsideWriter(id) || ''; } catch (_) { writer = ''; }
-          if (writer) {
-            log(`a message to ${id} was not sent: ${writer} writes it`);
-            return Promise.resolve({ type: 'turnEnd', reason: 'error', at: now(),
-              error: { kind: 'unavailable', outside: true, message: `This conversation runs in ${writer}. Send the message again once it has ended there.` } });
-          }
-        }
-        return new Promise((resolve) => {
+        /* `outside`, when given, is a Promise of outsideWriter()'s answer, which the turn waits for before the message
+           goes to OpenCode (runOne). */
+        const enqueue = (outside = null) => new Promise((resolve) => {
           /* Rejected by watchStop, or when the turn is stopped while it waits for a restart. */
           let giveUp;
           const givenUp = new Promise((_, reject) => { giveUp = reject; });
           givenUp.catch(() => {});
-          const item = { text: String(text || ''), extra: x, prompt, attachments, done: resolve, aborted: false, sent: false, givenUp, giveUp };
+          const item = { text: String(text || ''), extra: x, prompt, attachments, done: resolve, aborted: false, sent: false, givenUp, giveUp, outside };
           /* Behind a running turn the message is held, shown at once at the end of the conversation, until its turn
              takes it up (runOne) or it is taken back. */
           if (h.running || queue.length) item.heldId = `held:${id}:${now().toString(36)}-${++heldSeq}`;
@@ -1618,6 +1632,23 @@ function createOpenCode(opts = {}) {
           }
           drain();
         });
+        /* A message that would start a turn while an `opencode run` writes the conversation is not sent: two programs
+           would write it at once. Its turnEnd says why, and the page shows that and puts the words back
+           (src/host/send-blocked.js). Where outsideWriter() answers at once, that is known here and no turn starts.
+           Where it answers with a Promise (the reading of /proc in a child process), the message is queued and its turn
+           begins at once all the same, as for any other message, so that what is picked or stopped meanwhile applies
+           to it; the turn waits for the answer before it asks for OpenCode, and ends with that turnEnd, sending nothing,
+           when a writer is found (runOne). */
+        if (!h.running && !h.own && !queue.length) {
+          let writer = '';
+          try { writer = outsideWriter(id); } catch (_) { writer = ''; }
+          if (writer && typeof writer.then === 'function') return enqueue(Promise.resolve(writer).then((w) => String(w || ''), () => ''));
+          if (writer) {
+            log(`a message to ${id} was not sent: ${writer} writes it`);
+            return Promise.resolve({ type: 'turnEnd', reason: 'error', at: now(), error: outsideError(String(writer)) });
+          }
+        }
+        return enqueue();
       },
       /* Takes held message `messageId` back before its turn: its send() resolves with null. */
       async takeBack(messageId) {
@@ -1839,7 +1870,10 @@ function createOpenCode(opts = {}) {
         return out;
       },
       remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan'],
-      remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges'],
+      remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges', 'runsNow'],
+      /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the OpenCode that
+         runs, as summary() gives `live`. */
+      runsNow() { const p = proc; return !h.disposed && !!p && !p.conn.closed && h.loadedGen === p.gen; },
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {
@@ -2257,18 +2291,20 @@ function createOpenCode(opts = {}) {
 
     /*
      * Root conversations, newest first. `cwd` limits them to one folder (OpenCode matches it exactly). A listing the
-     * conversation host makes for its own parts (`background`, src/engines/contract.js) starts no OpenCode and keeps
-     * none running: with no process up, it answers with what the last listing of that folder returned and the
-     * conversations open here.
+     * conversation host makes for its own parts (`background`, src/engines/contract.js) starts no OpenCode, and neither
+     * does one after OpenCode was stopped for having no conversation open, of a folder listed before: with no process up
+     * each answers with what the last listing of that folder returned and the conversations open here. A listing does
+     * not put off that stop.
      */
     async listSessions({ cwd, limit = 200, background = false } = {}) {
-      if (background === true && !(proc && !proc.conn.closed)) {
+      const running = !!(proc && !proc.conn.closed);
+      if (!running && (background === true || (idleStopped && listed.has(cwd || '')))) {
         noteKinds([]);
         const kept = listed.get(cwd || '') || [];
         return withUserTimes(newestRoots(rowsOf(kept, cwd), limit), kept);
       }
-      const p = await ensure();
-      if (background !== true) armIdle();
+      const p = await ensure({ listing: true });
+      if (background !== true && !idleTimer) armIdle();
       const sessions = [];
       const seen = new Set();
       if (sessionCaps(p).list) {
@@ -2300,6 +2336,21 @@ function createOpenCode(opts = {}) {
 
     /* Whether OpenCode runs this session for a subagent of another one, as far as this window has learned. */
     isChild(id) { return isChild(id); },
+
+    /* The session ids of `id`'s subagents and theirs, which OpenCode deletes with it: those this window learned while
+       their turns ran, and on OpenCode 2 those whose parent the rows of /api session.list name (lookUpParents). */
+    async subagentsOf(id) {
+      const p = await ensure();
+      if (((p.found.version && p.found.version.major) || 1) >= 2) await lookUpParents(p, []);
+      noteKinds([]);
+      const out = [];
+      const seen = new Set([String(id || '')]);
+      for (let i = -1; i < out.length; i++) {
+        const parent = i < 0 ? String(id || '') : out[i];
+        for (const [child, of] of parents) if (of === parent && !seen.has(child)) { seen.add(child); out.push(child); }
+      }
+      return out;
+    },
 
     onDidChangeSessions: changed.event,
 

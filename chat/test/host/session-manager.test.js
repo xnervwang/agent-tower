@@ -1142,3 +1142,11 @@ test("a turn a subagent's report began is the user's, as one a background task's
     assert.strictEqual(manager.snapshot(A).lastTurnByUser !== false, mine, origin);
   }
 });
+
+test("an engine's error that its program is not installed reaches the tab with both marks, whatever the engine", async () => {
+  const failing = (fields) => createSessionManager({ makeConversation: async () => { throw Object.assign(new Error('Antigravity is not installed.'), fields); } });
+  assert.deepStrictEqual(await failing({ code: 'notFound', notInstalled: true, engine: 'antigravity' }).open(A),
+    { ok: false, pid: 0, error: 'Antigravity is not installed.', code: 'notFound', engine: 'antigravity', notInstalled: true });
+  assert.deepStrictEqual(await failing({ code: 'notFound', notInstalled: 'yes' }).open(A),
+    { ok: false, pid: 0, error: 'Antigravity is not installed.', code: 'notFound' }, 'a mark of the wrong type is left out');
+});

@@ -1,6 +1,6 @@
 {
   "id": "scheduled-tasks-setting",
-  "what": "agentTower.chat.scheduledTasks, on by default, which shows the Scheduled tasks view and its commands and tells the conversation host, in schedules/enabled.json, whether to run the tasks; the view, its form, its buttons, what it says while the tasks cannot run, the approval of a model's task, the question about the system's entry and the notification of what ran while no window was open are the scheduled-tasks feature of test/vscode/ui-features.json, whose steps these are",
+  "what": "agentTower.chat.scheduledTasks, on by default, which shows the Scheduled tasks view and its commands and tells the conversation host, in schedules/enabled.json, whether to run the tasks; the view, its form, its buttons, what it says while the tasks cannot run, the approval of a model's task, the question about the system's entry and its Run While Closed button, how often a task runs, the one-time tasks removed some days after they ended (agentTower.chat.scheduledTasksRemoveOneTimeAfterDays) and the notification of what ran while no window was open are the scheduled-tasks feature of test/vscode/features/, whose steps these are",
   "steps": [
     "scheduled-view",
     "scheduled-form",
@@ -16,16 +16,20 @@
     "scheduled-form-00-new",
     "scheduled-form-01-list",
     "scheduled-run-00-done",
+    "scheduled-run-01-once",
     "scheduled-host-00-background-off",
     "scheduled-host-01-stopped",
     "scheduled-approve-00-pending",
     "scheduled-entry-00-ask",
     "scheduled-entry-01-allowed",
+    "scheduled-entry-02-narrow",
+    "scheduled-entry-03-failed",
     "scheduled-summary-00-told",
     "scheduled-summary-01-shown"
   ],
   "settings": [
-    "agentTower.chat.scheduledTasks"
+    "agentTower.chat.scheduledTasks",
+    "agentTower.chat.scheduledTasksRemoveOneTimeAfterDays"
   ],
   "commands": [],
   "views": []

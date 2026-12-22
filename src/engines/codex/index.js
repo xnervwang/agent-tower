@@ -45,7 +45,7 @@ const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./ma
 const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, forWindow, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, windowFor, tidy } = require('./codex-config');
-const { commandProcesses } = require('./background');
+const { commandProcessesAway } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const listFiles = require('./list-files');
@@ -66,7 +66,7 @@ const brand = require('../../../chat/src/brand');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
+const REMOTE_FIELDS = Object.freeze(['runsNow', 'runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
   'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
@@ -236,15 +236,71 @@ function codexExtension(home = os.homedir()) {
 }
 
 /*
+ * The places Codex's installers put the program, for a VS Code started before one of them put it on PATH, as one
+ * installed from its terminal is: the folder of OpenAI's install script (CODEX_INSTALL_DIR, else ~/.local/bin; on
+ * Windows CODEX_INSTALL_DIR, else %LOCALAPPDATA%\Programs\OpenAI\Codex\bin), npm's global folder (the prefix the user
+ * set, ~/.npm-global, on Windows %APPDATA%\npm, whose codex.cmd stands for the codex.exe it runs), Homebrew's
+ * /opt/homebrew/bin and /usr/local/bin.
+ */
+function installedPrograms({ env = process.env, platform = process.platform, home = os.homedir(), read } = {}) {
+  const text = (v) => (typeof v === 'string' ? v.trim() : '');
+  const { npmPrefix } = require('../claude/launch');
+  const prefix = npmPrefix({ env, home, read });
+  if (platform === 'win32') {
+    const p = path.win32;
+    const local = text(env.LOCALAPPDATA) || p.join(home, 'AppData', 'Local');
+    const appData = text(env.APPDATA) || p.join(home, 'AppData', 'Roaming');
+    return [
+      p.join(text(env.CODEX_INSTALL_DIR) || p.join(local, 'Programs', 'OpenAI', 'Codex', 'bin'), 'codex.exe'),
+      ...(prefix ? [p.join(prefix, 'codex.cmd')] : []),
+      p.join(appData, 'npm', 'codex.cmd'),
+    ];
+  }
+  const p = path.posix;
+  return [
+    p.join(text(env.CODEX_INSTALL_DIR) || p.join(home, '.local', 'bin'), 'codex'),
+    ...(prefix ? [p.join(prefix, 'bin', 'codex')] : []),
+    p.join(home, '.npm-global', 'bin', 'codex'),
+    '/opt/homebrew/bin/codex',
+    '/usr/local/bin/codex',
+  ];
+}
+
+/* Whether `f` is a file a process can be started from; on Windows any file. */
+function startable(f, platform) {
+  let st;
+  try { st = fs.statSync(f); } catch (_) { return false; }
+  if (!st.isFile()) return false;
+  if (platform === 'win32') return true;
+  try { fs.accessSync(f, fs.constants.X_OK); return true; } catch (_) { return false; }
+}
+
+/* The first of installedPrograms() that can be started without a shell: a codex.cmd stands for the codex.exe behind it
+   (cmdTarget), and one that runs none is passed over into `skipped`. */
+function installedCodex({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], read } = {}) {
+  for (const f of installedPrograms({ env, platform, home, read })) {
+    if (!startable(f, platform)) continue;
+    if (!/\.cmd$/i.test(f)) return f;
+    const exe = cmdTarget(f, { arch });
+    if (exe) return exe;
+    skipped.push(f);
+  }
+  return '';
+}
+
+/*
  * The codex a channel that names none runs: the one Codex's VS Code extension ships, which its panel runs (it runs its
  * chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one on PATH),
- * else the first codex on PATH (onPath, which fills `skipped`). The engine's program() and the window's work plan pass
- * (chat/src/host/codex-work-plan.js) both pick it here, so the plugin is installed by the program the conversations run.
- * `extension` is the folder VS Code reports for Codex's extension (ctx.codexSettings().extensionPath): VS Code started
- * with --extensions-dir keeps its extensions outside the home folder, where codexExtension() does not look.
+ * else the first codex on PATH (onPath, which fills `skipped`), else one where Codex's installers put it
+ * (installedCodex). Each is looked for at each call, so a codex installed meanwhile is found without a reload. The
+ * engine's program() and the window's work plan pass (chat/src/host/codex-work-plan.js) both pick it here, so the plugin
+ * is installed by the program the conversations run. `extension` is the folder VS Code reports for Codex's extension
+ * (ctx.codexSettings().extensionPath): VS Code started with --extensions-dir keeps its extensions outside the home
+ * folder, where codexExtension() does not look.
  */
 function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], extension = '' } = {}) {
-  return bundledCodex(extension, { platform, arch }) || bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped }) || '';
+  return bundledCodex(extension, { platform, arch }) || bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped })
+    || installedCodex({ env, platform, arch, home, skipped }) || '';
 }
 
 /* The folder of Codex's extension the window's VS Code reports, as ctx.codexSettings() gives it, or ''. */
@@ -721,7 +777,7 @@ function createEngine(ctx = {}) {
     const entry = { channel, ready: null, handle: null, usedAt: Date.now() };
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
-      if (!launch) throw new EngineError('notFound', `Codex is not installed: no codex program on PATH or in Codex's VS Code extension. ${programCheck.INSTALL}`);
+      if (!launch) throw programCheck.notInstalled(ctx.platform || process.platform);
       /* A channel's own program given as npm's codex.cmd: on Windows a script starts only through a shell, which neither
          this window nor a runner uses, so the codex.exe it runs is started instead. */
       if ((ctx.platform || process.platform) === 'win32' && /\.cmd$/i.test(launch.command)) {
@@ -732,7 +788,7 @@ function createEngine(ctx = {}) {
       }
       /* A program that cannot be started is said before a start, naming it and its setting (program-check.js). */
       const why = programCheck.unusable(launch.command, { platform: ctx.platform || process.platform, env: launch.env });
-      if (why) throw programCheck.notStarted(channel, launch.command, why);
+      if (why) throw programCheck.notStarted(channel, launch.command, why, { platform: ctx.platform || process.platform });
       let handle = null;
       handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
@@ -1135,7 +1191,7 @@ function createEngine(ctx = {}) {
       windowFrom: (reported) => { const w = windows(); return w && w.from ? w.from(conv, reported) : null; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
-      commandProcesses: () => commandProcesses({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
+      commandProcesses: () => commandProcessesAway({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
       /*
        * A conversation moves between turns. The other channel's app-server is started first, so that a program that
        * does not start or does not answer leaves the conversation where it is. This window's app-server then lets the
@@ -1256,6 +1312,9 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    /* Whether the conversation's program runs now (src/engines/contract.js runsNow): the app-server it is loaded in has
+       not exited. */
+    conv.runsNow = () => !!conv._server && !conv._server.exited;
     const added = [];
     for (const more of each('conversation', conv)) {
       for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) { conv[k] = v; added.push(k); }
@@ -2108,4 +2167,4 @@ function createEngine(ctx = {}) {
   return engine;
 }
 
-module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, ID, LABEL };
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, installedPrograms, installedCodex, ID, LABEL };

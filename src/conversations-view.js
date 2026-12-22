@@ -7,8 +7,10 @@
  * The Conversations view, a tab of its own in the panel: one row per conversation of this workspace, and under it its
  * questions and its `doing` rows. src/conversations.js builds the list.
  *
- * The host sets `source` ({ id, label }) on each row, `briefs` when that source lists 'brief' in its features, and, with
- * more than one source registered, `icon` when the logo can be drawn (src/sourceicons.js).
+ * The host sets `source` ({ id, label }) on each row, `briefs` when that source lists 'brief' in its features, and `icon`:
+ * the letter icon of the row's state when its source gives one for each state (rowIcon), with more than one source
+ * registered or for a supervisor's row, or else, with more than one source, its logo when that can be drawn
+ * (src/sourceicons.js).
  *
  * A conversation's row shows its activity as the row's icon and, while it has a reply the user has not read, an envelope
  * at the row's end. The envelope is a file decoration badge on the row's `resourceUri`, which VS Code
@@ -36,19 +38,24 @@ const LOOK = {
 };
 const UNSEEN_SCHEME = 'agent-tower-unseen';
 
-/* The row icon states a dot stands for (src/sources.js ROW_ICON_STATES), as the session list's rows read them: a
-   conversation that is not running has the framed one with no dot. */
+/* The row icon states a dot stands for (src/sources.js ROW_ICON_STATES), as the session list's rows read them, and
+   those of a conversation that is not running: the framed icon with the same dot, as the session list draws one that is
+   not started (src/page/session-list-page.js rowLogo). */
 const DOT_STATE = { '': 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
+const NOT_RUNNING = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
 /*
- * A supervisor's row `c`'s icon: its source's supervisor icon (`icons`, src/sources.js rowIconsOf) of the state its dot
- * and whether it runs give, as { light, dark } of uri(file); undefined for another row or a source with no such icons.
- * A tree row's label is text, so this icon is the one place on the row where the supervisor's gold-framed letter icon can go,
- * as its tab and its session list row have it.
+ * Row `c`'s icon: its source's icon (`icons`, src/sources.js rowIconsOf) of the state its dot and whether it runs give
+ * (`running`, and `alive` false for one whose program has stopped though its page is open),
+ * the letter icon its chat tab and its session list row have, as { light, dark } of uri(file); a supervisor's row the
+ * supervisor's icon of that state, or the plain one when the source gives no supervisor icons. Undefined for a source
+ * with no such icons. A tree row's label is text, so this icon is the one place on the row where the supervisor's
+ * gold icon (chat/src/host/logo.js) can go, as its tab and its session list row have it.
  */
-function stewardIcon(icons, c, uri) {
-  if (!icons || !c || c.steward !== true) return undefined;
-  const state = c.running === false ? 'closed' : DOT_STATE[c.dot] || 'stopped';
-  const files = icons[stewardIconOf(state)];
+function rowIcon(icons, c, uri) {
+  if (!icons || !c) return undefined;
+  const lit = DOT_STATE[c.dot] || 'stopped';
+  const state = c.running === false || c.alive === false ? NOT_RUNNING[lit] : lit;
+  const files = (c.steward === true && icons[stewardIconOf(state)]) || icons[state];
   return files ? { light: uri(files.light), dark: uri(files.dark) } : undefined;
 }
 
@@ -151,6 +158,25 @@ class ConversationsProvider {
     return [];
   }
 
+  /* The element getChildren() puts `element` under, which TreeView.reveal() walks up; undefined for a top row. A
+     conversation not running sits under the Stopped group unless it is the one in front. */
+  getParent(element) {
+    if (!element || (element.kind !== 'conversation' && element.kind !== 'question' && element.kind !== 'doing')) return undefined;
+    if (element.kind !== 'conversation') return { kind: 'conversation', c: element.c };
+    return !this.isFront(element.c) && this.data.stopped.includes(element.c) ? { kind: 'stopped' } : undefined;
+  }
+
+  /* The row of question `row` of conversation (`sourceId`, `sessionId`), as getChildren() gives it, or null while the
+     tree does not list that question. */
+  questionElement(sourceId, sessionId, row) {
+    for (const c of this.data.running.concat(this.data.stopped)) {
+      if (c.sessionId !== sessionId || ((c.source && c.source.id) || c.sourceId || '') !== sourceId) continue;
+      const q = c.questions.find((x) => x.row === row);
+      return q ? { kind: 'question', c, q } : null;
+    }
+    return null;
+  }
+
   getTreeItem(element) {
     const t = textFor(this.lang);
     if (element.kind === 'problem') {
@@ -217,4 +243,4 @@ class ConversationsProvider {
   }
 }
 
-module.exports = { ConversationsProvider, questionOf, briefOf, briefKey, stewardIcon, LOOK, UNSEEN_SCHEME };
+module.exports = { ConversationsProvider, questionOf, briefOf, briefKey, rowIcon, LOOK, UNSEEN_SCHEME };

@@ -1,0 +1,12 @@
+{
+  "agent": "antigravity",
+  "module": "plan_agent",
+  "env": {"USERPROFILE": "{ROOT}/home", "PYTHONIOENCODING": "utf-8"},
+  "calls": [
+    {"function": "row_help", "args": ["{ROOT}/data/a9000000-0000-4000-8000-000000000000.json", "python3 row-tool {ROOT}/data/a9000000-0000-4000-8000-000000000000.json", false]},
+    {"function": "row_help", "args": ["{ROOT}/data/a9000000-0000-4000-8000-000000000000.json", "'/a b/python3' row-tool", true]},
+    {"function": "row_help", "args": ["{ROOT}/data/a9000000-0000-4000-8000-000000000000.json", "python3", ""]},
+    {"function": "row_help", "args": ["{ROOT}/data/a9000000-0000-4000-8000-000000000000.json", "python3", "yes"]},
+    {"function": "offer_how", "args": ["{ROOT}/data/a9000000-0000-4000-8000-000000000000.json"]}
+  ]
+}

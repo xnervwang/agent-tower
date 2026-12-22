@@ -1,0 +1,14 @@
+{
+  "id": "conversation-dots",
+  "what": "The icon of each conversation's row by its activity: a green dot while a turn runs, a green ring while only background work runs, red while it waits for the user, and none once it has stopped",
+  "steps": [
+    "conversation-dots",
+    "question-rows"
+  ],
+  "looks": [
+    "conversation-dots"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

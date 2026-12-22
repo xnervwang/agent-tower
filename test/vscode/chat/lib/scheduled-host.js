@@ -11,7 +11,8 @@
  *   with Open the Setting, which opens the Settings editor on that setting; enabled.json says runInBackground false.
  *   Turned on again, the box goes.
  * - Stop Background Conversations: the host stops, and the view says the background conversations are stopped; the task
- *   it listed last stays, its buttons greyed out, saying why in their hover.
+ *   it listed last stays, its buttons greyed out, saying why in their hover: the task cannot be changed now, and on Show
+ *   All Runs, which changes nothing, that the runs cannot be read now.
  * - A new conversation starts the host again (the user's stop is undone by using it), and the view is as before.
  */
 const path = require('path');
@@ -22,6 +23,10 @@ const TASK = 'Host check';
 const OFF_WORDS = 'Scheduled tasks do not run. Background running is off (agentTower.chat.runInBackground), and only the background process runs them.';
 const STOPPED_WORDS = 'The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read.';
 const LOCKED = 'The background process does not answer, so the task cannot be changed now';
+/* Show All Runs changes nothing, so its hover says what it cannot do instead (src/scheduled-tasks/view.js HISTORY_OFF). */
+const RUNS_LOCKED = 'The background process does not answer, so the runs cannot be read now';
+/* The why a greyed-out button of a task's row ends its hover with while the host does not answer. */
+const lockedWhy = (act) => (act === 'history' ? RUNS_LOCKED : LOCKED);
 
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
 async function run(t) {
@@ -75,7 +80,7 @@ async function run(t) {
     check(!!stopped, `${NAME}: Stop Background Conversations stops the host`);
     const said = await k.until(f, (r) => r.banners.some((b) => b.text.startsWith(STOPPED_WORDS)), 60000);
     const kept = said ? k.row(said, task.id) : null;
-    check(!!kept && kept.acts.every((b) => b.disabled && b.title.endsWith(LOCKED)) && said.top.find((b) => b.act === 'pauseAll').disabled,
+    check(!!kept && kept.acts.every((b) => b.disabled && b.title.endsWith(lockedWhy(b.act))) && said.top.find((b) => b.act === 'pauseAll').disabled,
       `${NAME}: the view says the background conversations are stopped, and keeps the task, its buttons greyed out with why in their hover`, said || await k.read(f));
     await k.toastsAway();
     await k.away();

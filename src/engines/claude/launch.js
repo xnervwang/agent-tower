@@ -341,8 +341,14 @@ const wrapperMissing = (wrapper, setting = '') => `Claude Code could not be star
 const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code extension, or install Claude Code so that `claude` runs in a '
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
 
+/* The error of a start whose program is the engine's own and is not there to run: none found (findProgram()), or the one
+   found cannot be run. Its code is notFound, and it says Claude Code is not installed (`notInstalled`, `engine`), which a
+   page offers to install it by. A program a channel names, and the process wrapper, are settings that an install would
+   not mend, and give no such error. */
+const notInstalledError = (message = NOT_FOUND) => Object.assign(new Error(message), { code: 'notFound', notInstalled: true, engine: 'claude' });
+
 module.exports = {
-  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND, notInstalledError, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING, startPaths, missingStartPath,
 };

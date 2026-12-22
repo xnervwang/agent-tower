@@ -34,7 +34,8 @@
  *                Claude Code panel's sticky message has its background across the panel, so that a row wider than the
  *                pin, such as a Codex page's summary card, shows past neither of its sides; and the same with the tab
  *                about 300px wide; in the high contrast theme, where the pin has a frame along its top edge, the frame
- *                is drawn there, as along its other edges
+ *                is drawn there, as along its other edges. Read in screen pixels where the window is zoomed out
+ *                (middlePicture()); a failed check keeps the dyed picture it was read from in <out>/failures
  *   PF5 words    (all three) with a message pinned, its words given less width than its time and its first word take on
  *                one line but more than either: the first word starts the second line, whole, rather than being cut
  *                after a letter or two at the end of the time's line
@@ -51,6 +52,7 @@
  *
  * The theme is put back, the bookmark taken off and the tabs closed.
  */
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -59,6 +61,7 @@ const pixels = require(path.join(ROOT, 'test', 'vscode', 'lib', 'pixels.js'));
 const cx = require('./cx-timeline-rows');
 const t3 = require('./t3-replies-common');
 const { widthTo } = require('./editor-room');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const DARK = 'Default Dark Modern';
@@ -353,26 +356,57 @@ function dye(on) {
   if (!on && s) s.remove();
   return true;
 }
-/* Counts the magenta pixels of picture `png` of #middle in the strip above the pin and outside its round corners
-   within its box; with `beside`, also those beside the pin from the log's top to the pin's foot, across the log from
-   its left edge to the scrollbar, outside the pin's round box; and counts how many of the pixels along the middle of
-   the pin's top edge, between its round corners, are in the colour `edge` ([r, g, b]) when it is given. */
-function magentaAround(png, parts, { beside = false, edge = null } = {}) {
+/* The colour at pixel (x, y) of decoded picture `img`, [r, g, b], or null outside it. */
+function dot(img, x, y) {
+  if (x < 0 || y < 0 || x >= img.width || y >= img.height) return null;
+  const i = (y * img.width + x) * 4;
+  return [img.data[i], img.data[i + 1], img.data[i + 2]];
+}
+/* A picture of #middle as PF4 reads it: at(x, y), the colour drawn at point (x, y) of #middle, in its page's pixels from
+   its top left (null outside the picture); `scale`, the picture's pixels to a page pixel; `px`, a screen pixel in page
+   pixels (lib/screen-px.js); and the PNG. In a window zoomed out, where a screen pixel is more than a page pixel, a
+   picture of an element is taken from its place in page pixels read as screen pixels, which is somewhere else: #middle's
+   picture then shows the log well under the pin, all of it dyed. There the picture is of the whole window, which has the
+   window's screen pixels from its top left (as lib/claude-mode-line-hc-focus.js grab() reads one), and a point of
+   #middle is at its box in the window's page pixels, over a screen pixel. Elsewhere it is #middle's own picture. */
+async function middlePicture(page, chat, width) {
+  const px = await SP.screenPx(chat);
+  if (px > 1) {
+    const box = await chat.locator('#middle').boundingBox().catch(() => null);
+    const png = box ? await page.screenshot({ animations: 'disabled' }).catch(() => null) : null;
+    if (!png) return null;
+    const img = pixels.decode(png);
+    return { png, scale: 1 / px, px, at: (x, y) => dot(img, Math.floor((box.x + x) / px), Math.floor((box.y + y) / px)) };
+  }
+  const png = await chat.locator('#middle').screenshot({ scale: 'css', animations: 'disabled' }).catch(() => null);
+  if (!png) return null;
   const img = pixels.decode(png);
-  const k = img.width / parts.middle.width;
+  const k = img.width / width;
+  return { png, scale: k, px, at: (x, y) => dot(img, Math.floor(x * k), Math.floor(y * k)) };
+}
+/* Counts the magenta pixels of picture `pic` of #middle (middlePicture()) in the strip above the pin and outside its
+   round corners within its box; with `beside`, also those beside the pin from the log's top to the pin's foot, across
+   the log from its left edge to the scrollbar, outside the pin's round box; and counts how many of the pixels along the
+   middle of the pin's top edge, between its round corners, are in the colour `edge` ([r, g, b]) when it is given.
+   The slack round an edge is a pixel, or a screen pixel where that is more: in a window zoomed out an edge is drawn on
+   the nearest whole screen pixel, so the pin's frame can be on the screen row under its box's top; and the scrollbar,
+   whose width the page gives as the difference of two lengths each rounded to a whole page pixel (offsetWidth less
+   clientWidth), can start up to a page pixel and a screen pixel left of where that puts it, its track showing the
+   log's own background, which is dyed too. */
+function magentaAround(pic, parts, { beside = false, edge = null } = {}) {
   const magenta = (x, y) => {
-    const px = Math.floor(x * k), py = Math.floor(y * k);
-    if (px < 0 || py < 0 || px >= img.width || py >= img.height) return false;
-    const i = (py * img.width + px) * 4;
-    const [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]];
+    const c = pic.at(x, y);
+    if (!c) return false;
+    const [r, g, b] = c;
     return r > 150 && b > 150 && g < 110 && Math.abs(r - b) < 60;
   };
+  const px = pic.px > 1 ? pic.px : 1;
   const { pin, radii } = parts;
   const strip = [], corners = [];
   for (let y = Math.ceil(parts.logTop) + 0.5; y < pin.top - 0.5; y += 1) {
     for (let x = Math.ceil(pin.left) + 0.5; x < pin.right - 0.5; x += 1) if (magenta(x, y)) strip.push([x, y]);
   }
-  /* Each corner: the pixels inside the box more than a pixel outside its arc. */
+  /* Each corner: the pixels inside the box more than that slack outside its arc. */
   const spots = [[pin.left, pin.top, 1, 1, radii[0]], [pin.right, pin.top, -1, 1, radii[1]], [pin.right, pin.bottom, -1, -1, radii[2]], [pin.left, pin.bottom, 1, -1, radii[3]]];
   for (const [cx0, cy0, dx, dy, r] of spots) {
     if (r < 2) continue;
@@ -380,21 +414,22 @@ function magentaAround(png, parts, { beside = false, edge = null } = {}) {
     for (let i = 0.5; i < r; i += 1) {
       for (let j = 0.5; j < r; j += 1) {
         const x = cx0 + dx * i, y = cy0 + dy * j;
-        if (Math.hypot(x - ox, y - oy) > r + 1 && magenta(x, y)) corners.push([Math.round(x), Math.round(y)]);
+        if (Math.hypot(x - ox, y - oy) > r + px && magenta(x, y)) corners.push([Math.round(x), Math.round(y)]);
       }
     }
   }
   const side = [];
   if (beside) {
     const r = Math.max(...radii);
-    /* Whether a point is inside the pin's box with its round corners, or within a pixel of its edge. */
+    /* Whether a point is inside the pin's box with its round corners, or within that slack of its edge. */
     const inPin = (x, y) => {
-      if (x < pin.left - 1 || x > pin.right + 1 || y < pin.top - 1 || y > pin.bottom + 1) return false;
+      if (x < pin.left - px || x > pin.right + px || y < pin.top - px || y > pin.bottom + px) return false;
       const cx = Math.min(Math.max(x, pin.left + r), pin.right - r), cy = Math.min(Math.max(y, pin.top + r), pin.bottom - r);
-      return Math.hypot(x - cx, y - cy) <= r + 1;
+      return Math.hypot(x - cx, y - cy) <= r + px;
     };
+    const end = parts.logRight - parts.sb - (px > 1 ? 1 + px : 0.5);
     for (let y = Math.ceil(parts.logTop) + 0.5; y < pin.bottom - 0.5; y += 1) {
-      for (let x = Math.ceil(parts.logLeft) + 0.5; x < parts.logRight - parts.sb - 0.5; x += 1) {
+      for (let x = Math.ceil(parts.logLeft) + 0.5; x < end; x += 1) {
         if (y < pin.top - 0.5 && x > pin.left && x < pin.right) continue;
         if (!inPin(x, y) && magenta(x, y)) side.push([x, y]);
       }
@@ -403,18 +438,18 @@ function magentaAround(png, parts, { beside = false, edge = null } = {}) {
   let edgeIn = null, edgeOf = 0;
   if (edge) {
     edgeIn = 0;
-    const y = pin.top + 0.5;
-    const near = (x) => {
-      const px = Math.floor(x * k), py = Math.floor(y * k);
-      const i = (py * img.width + px) * 4;
-      return Math.abs(img.data[i] - edge[0]) < 60 && Math.abs(img.data[i + 1] - edge[1]) < 60 && Math.abs(img.data[i + 2] - edge[2]) < 60;
-    };
+    /* The row under the box's top, and in a window zoomed out the screen row under that one as well. */
+    const rows = px > 1 ? [pin.top + 0.5, pin.top + px] : [pin.top + 0.5];
+    const near = (x) => rows.some((y) => {
+      const c = pic.at(x, y);
+      return !!c && Math.abs(c[0] - edge[0]) < 60 && Math.abs(c[1] - edge[1]) < 60 && Math.abs(c[2] - edge[2]) < 60;
+    });
     for (let x = pin.left + radii[0] + 2.5; x < pin.right - radii[1] - 2.5; x += 1) { edgeOf++; if (near(x)) edgeIn++; }
   }
-  return { strip: strip.length, corners: corners.length, beside: side.length, edgeIn, edgeOf, at: [...strip.slice(0, 3), ...corners.slice(0, 3), ...side.slice(0, 3)], scale: k };
+  return { strip: strip.length, corners: corners.length, beside: side.length, edgeIn, edgeOf, at: [...strip.slice(0, 3), ...corners.slice(0, 3), ...side.slice(0, 3)], scale: pic.scale, px: pic.px };
 }
 
-/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root, out } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -669,18 +704,30 @@ async function run(t) {
             if (!check(!!before, at(`${where}: a message is pinned`), before || await read())) continue;
             await chat.evaluate(dye, true);
             await chat.evaluate(frames).catch(() => {});
-            const png = await chat.locator('#middle').screenshot({ scale: 'css', animations: 'disabled' }).catch(() => null);
+            const pic = await middlePicture(page, chat, before.middle.width);
             const now = await chat.evaluate(cornerParts).catch(() => null) || before;
             await chat.evaluate(dye, false);
-            if (!check(!!png, at(`${where}: #middle pictured with its rows dyed`), null)) continue;
+            if (!check(!!pic, at(`${where}: #middle pictured with its rows dyed`), null)) continue;
             const rgb = (c) => (String(c).match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
             const frame = own && tag === 'hc' && now.topEdge.width >= 1 ? rgb(now.topEdge.color) : null;
-            const seen = magentaAround(png, now, { beside: true, edge: frame });
-            console.log(`  note  ${at(`${where} corners`)}: pin ${JSON.stringify(now.pin)}, radii ${now.radii.join('/')}, log top ${now.logTop}, log ${now.logLeft}-${now.logRight} sb ${now.sb}, top edge ${JSON.stringify(now.topEdge)}, scale ${seen.scale}`);
-            check(seen.strip === 0, at(`${where}: no row shows in the strip between the log's top and the pinned message`), seen);
-            check(seen.corners === 0, at(`${where}: no row shows past the pinned message's round corners`), seen);
-            check(seen.beside === 0, at(`${where}: no row shows beside the pinned message, from the log's top to its foot, across the log from its left edge to the scrollbar`), seen);
-            if (frame) check(seen.edgeOf > 0 && seen.edgeIn >= seen.edgeOf - 2, at(`${where}: the pinned message's frame is drawn along its top edge, ${now.topEdge.width}px in ${now.topEdge.color}`), seen);
+            const seen = magentaAround(pic, now, { beside: true, edge: frame });
+            console.log(`  note  ${at(`${where} corners`)}: pin ${JSON.stringify(now.pin)}, radii ${now.radii.join('/')}, log top ${now.logTop}, log ${now.logLeft}-${now.logRight} sb ${now.sb}, top edge ${JSON.stringify(now.topEdge)}, scale ${seen.scale}, screen pixel ${seen.px}`);
+            const held = [
+              check(seen.strip === 0, at(`${where}: no row shows in the strip between the log's top and the pinned message`), seen),
+              check(seen.corners === 0, at(`${where}: no row shows past the pinned message's round corners`), seen),
+              check(seen.beside === 0, at(`${where}: no row shows beside the pinned message, from the log's top to its foot, across the log from its left edge to the scrollbar`), seen),
+              !frame || check(seen.edgeOf > 0 && seen.edgeIn >= seen.edgeOf - 2, at(`${where}: the pinned message's frame is drawn along its top edge, ${now.topEdge.width}px in ${now.topEdge.color}`), seen),
+            ];
+            /* The dyed picture these were read from, which the window's own picture of a failed check does not show,
+               with what was measured on it: <out>/failures/pin-fold-<page>-<theme>[-<width>].png and .json. */
+            if (held.includes(false) && t.out) {
+              try {
+                const base = path.join(t.out, 'failures', `pin-fold-${p.engine}-${tag}${wide ? `-${wide}` : ''}`);
+                fs.mkdirSync(path.dirname(base), { recursive: true });
+                fs.writeFileSync(`${base}.png`, pic.png);
+                fs.writeFileSync(`${base}.json`, `${JSON.stringify({ parts: now, seen, picture: pic.px > 1 ? 'the window, in screen pixels' : '#middle, at the scale given' }, null, 1)}\n`);
+              } catch (e) { console.log(`  note  ${at(`${where}: the dyed picture was not kept`)}: ${e.message}`); }
+            }
           }
           await single(); await again(); await settle();
         }
@@ -768,4 +815,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewFor, readPin, readFold, magentaAround, pinWords, growBar, pinLags, MESSAGES, PAST };
+module.exports = { run, viewFor, readPin, readFold, middlePicture, magentaAround, pinWords, growBar, pinLags, MESSAGES, PAST };

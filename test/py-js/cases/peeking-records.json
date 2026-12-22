@@ -1,0 +1,273 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-records",
+  "calls": [
+    {
+      "function": "records_of",
+      "args": [
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "33333333-0000-4000-8000-333333333333"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "55555555-0000-4000-8000-555555555555"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "77777777-0000-4000-8000-777777777777"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "12345"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "12345.0"
+      ]
+    },
+    {
+      "function": "records_of",
+      "args": [
+        "nobody"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "33333333-0000-4000-8000-333333333333"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "55555555-0000-4000-8000-555555555555"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "66666666-0000-4000-8000-666666666666"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "77777777-0000-4000-8000-777777777777"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "nobody"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        [
+          [
+            1,
+            "idle",
+            "",
+            false
+          ],
+          [
+            2147483646,
+            "busy",
+            "",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        [
+          [
+            1,
+            "x",
+            "",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        [
+          [
+            2147483646,
+            "busy",
+            "",
+            true
+          ],
+          [
+            1,
+            "idle",
+            "",
+            false
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        [
+          [
+            2147483646,
+            "busy",
+            "",
+            0
+          ],
+          [
+            2147483646,
+            "idle",
+            "",
+            ""
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        []
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        null
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x"
+      ],
+      "kwargs": {
+        "records": [
+          [
+            1,
+            null,
+            "",
+            false
+          ]
+        ]
+      }
+    },
+    {
+      "function": "state_of",
+      "args": [],
+      "kwargs": {
+        "sid": "x",
+        "records": [
+          [
+            1,
+            "waiting",
+            "",
+            false
+          ]
+        ]
+      }
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        [
+          [
+            1,
+            "a"
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        [
+          [
+            1,
+            "a",
+            "",
+            false,
+            5
+          ]
+        ]
+      ],
+      "python_below": "3.14"
+    },
+    {
+      "function": "state_of",
+      "args": [
+        "x",
+        [
+          [
+            1,
+            {
+              "a": 1
+            },
+            "",
+            false
+          ]
+        ]
+      ]
+    }
+  ]
+}

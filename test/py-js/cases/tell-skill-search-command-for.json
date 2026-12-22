@@ -1,0 +1,82 @@
+{
+  "module": "tell-skill-search",
+  "calls": [
+    {
+      "function": "command_for",
+      "args": [
+        "11111111-2222-4333-8444-555555555555"
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        "a b"
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        "it's"
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        0
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        false
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        123
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        [
+          "x"
+        ]
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        "é"
+      ]
+    },
+    {
+      "function": "command_for",
+      "args": [
+        "a\nb"
+      ]
+    },
+    {
+      "function": "command_for"
+    }
+  ]
+}

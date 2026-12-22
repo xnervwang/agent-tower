@@ -320,7 +320,7 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /body\[data-look="panel"\] #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
   assert.match(CSS, /body\[data-look="panel"\] #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
   assert.match(SCRIPT, /if \(!shown\(e\) \|\| \(whole && e\.id === 'subBtn'\)\) continue;/, 'and not counted in that line\'s room, so that coming and going it moves nothing');
-  assert.match(SCRIPT, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
+  assert.match(SCRIPT, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'mapBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
   assert.match(SCRIPT, /const whole = document\.body\.dataset\.look !== 'codex';/, 'a Codex page keeps its own footer');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
@@ -361,4 +361,16 @@ test("the mode's words count as cut short once they overflow the select by any p
   /* The page measures the select's drawn width (composer-fit.js look()), not its clientWidth. */
   assert.match(SCRIPT, /modeShown = select\.getBoundingClientRect\(\)\.width - px\(c\.paddingLeft\) - px\(c\.paddingRight\) - px\(c\.borderLeftWidth\) - px\(c\.borderRightWidth\);\n\s*modeCut = F\.cutOf\(need, modeShown\);/);
   assert.doesNotMatch(SCRIPT, /select\.clientWidth/);
+});
+
+test("the narrow side bar's window step names the page's own buttons, in the row's order and by their names in the … button's menu, as this script does", () => {
+  /* test/vscode/chat/lib/narrow-sidebar.js checks the order of the buttons that went up and that the menu lists each
+     button folded into it by its name: with a list of its own that left one out, that check fails on every page. */
+  const STEP = fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'narrow-sidebar.js'), 'utf8');
+  const literal = (text, re) => { const m = text.match(re); return m ? Function(`'use strict'; return (${m[1]});`)() : null; };
+  const own = literal(SCRIPT, /const OWN = Object\.freeze\((\[[^\]]*\])\);/);
+  const names = literal(SCRIPT, /const NAMES = Object\.freeze\((\{[^}]*\})\);/);
+  assert.ok(Array.isArray(own) && own.length > 0 && names && typeof names === 'object', 'the script\'s own buttons and their menu names are found');
+  assert.deepEqual(literal(STEP, /const OWN_BUTTONS = (\[[^\]]*\]);/), own, 'the step\'s own buttons are the script\'s, in its order');
+  assert.deepEqual(literal(STEP, /const MENU_NAMES = (\{[^}]*\});/), names, 'the step\'s menu names are the script\'s');
 });

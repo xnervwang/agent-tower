@@ -19,9 +19,23 @@ The uninstall script removes the work plan plugins from Claude Code, Codex and A
 1. Uninstall Agent Tower in the **Extensions** view, or run `code --uninstall-extension xnervwang.agent-tower`. With Remote-SSH, uninstall it from a window connected to the remote machine.
 2. Reload each window that still runs Agent Tower; until then, it keeps the extension running and writing to its data folders.
 
-If no other editor on the machine still has Agent Tower, the uninstall script also removes the system entry that starts the background process for [scheduled tasks](scheduled-tasks.md#when-each-system-runs-tasks). It removes the two crontab lines on Linux, the LaunchAgent on macOS or the scheduled task on Windows, along with the launcher in `~/.agent-tower/bin/` that the entry runs.
+If no other editor on the machine still has Agent Tower, the uninstall script also removes the system entry that starts the background process for [scheduled tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks). It removes the two crontab lines on Linux, the LaunchAgent on macOS or the scheduled task on Windows, along with the launcher in `~/.agent-tower/bin/` that the entry runs.
 
 If the uninstall script cannot remove the entry, the launcher checks, the next time the system runs it, whether any editor still has Agent Tower installed. If none does, the launcher removes the entry and itself. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`.
+
+### Uninstall with no VS Code window open
+
+Running `code --uninstall-extension xnervwang.agent-tower` with no VS Code window open removes Agent Tower from the default profile's list of installed extensions on Linux, macOS and Windows, but leaves Agent Tower's folder in the extensions folder without running the uninstall script. VS Code deletes Agent Tower's folder and runs the uninstall script during the first or second startup after the command.
+
+The background process and the launcher in `~/.agent-tower/bin/` check the default profile's list, which VS Code keeps in the extensions folder, and the lists of your other profiles in its user data folder. They can find the lists when VS Code, VS Code Insiders, Cursor or the VS Code Server uses its default extensions and user data folders. For VS Code, the default extensions folder is `~/.vscode/extensions`. If none of the lists names Agent Tower's folder, they treat Agent Tower as uninstalled.
+
+Even if you leave VS Code closed, the background process stops running your scheduled tasks within about a minute, and the system entry and the launcher are removed within about a minute on Linux and macOS or 5 minutes on Windows.
+
+#### With portable VS Code or other folders
+
+If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user-data-dir`, Agent Tower cannot find the lists and counts its folder as installed until you next start VS Code. The system entry stays and the background process keeps running your scheduled tasks.
+
+Within a few seconds of startup, VS Code marks Agent Tower's folder for removal. The same time limits described above for stopping scheduled tasks and removing the system entry and launcher apply from that point, even if you close VS Code again.
 
 ## What stays on disk
 
@@ -32,7 +46,7 @@ If the uninstall script cannot remove the entry, the launcher checks, the next t
 | `~/.agent-work-plan/messages/` | The requests a conversation's work plan plugin writes to message another conversation, kept for about ten minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-work-plan/supervisors/` | The [supervisors](supervisor.md): who manages whom, their requests in flight and what each was told |
-| `~/.agent-work-plan/python/` (Windows only) | The Python downloaded for work plans |
+| `~/.agent-work-plan/python/` (Windows only) | Earlier versions of Agent Tower downloaded Python here for work plans. Once you've restarted VS Code after the update and all conversations started before the update have ended, nothing uses this folder and you can delete it. |
 | `~/.agent-tower-chat/` (or the folder `AGENT_TOWER_CHAT_HOME` names) | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.gemini/plugins/data/agent-work-plan-agent-tower/` | The work plans of Antigravity conversations; removing the plugin leaves them |
 | `~/.agent-tower-chat/scratch/` | Images and other files the model saved for each OpenCode conversation |
@@ -50,7 +64,7 @@ If the uninstall script cannot remove the entry, the launcher checks, the next t
 | `$CODEX_HOME/scratch/<folder>/<session id>/` | Images and other files the model saved for each Codex conversation |
 | `~/.agent-tower/engines/codex/` | What Agent Tower keeps for Codex conversations in every window and VS Code profile on this machine: the approval mode and memory switches you last picked for new conversations, the conversations you haven't sent a message to yet, which conversations each window holds, which queued messages you paused by stopping a turn, and the context windows Codex reported |
 | `~/.agent-tower/schedules/` | Your [scheduled tasks](scheduled-tasks.md): each task, its state and the records of its latest 200 runs, whether scheduled tasks are on, which folders each window found trusted in VS Code, and the requests models sent to list, make, change or stop their tasks |
-| `~/.agent-tower/run/<machine name>/engines-config/` | The agent settings a window last gave the background process for each folder, without keys or tokens. The background process loads those saved settings when no window is open: [With no window open](scheduled-tasks.md#with-no-window-open) |
+| `~/.agent-tower/run/<machine name>/engines-config/` | The agent settings a window last gave the background process for each folder, without keys or tokens. The background process loads those saved settings when no window is open: [With no window open](scheduled-tasks-closed.md#with-no-window-open) |
 | `~/.agent-tower/run/<machine name>/launcher.log` | What the launcher that starts the background process for scheduled tasks did |
 | `$CODEX_HOME/config.toml` | `skills.max_context_tokens` and the `[[skills.config]]` entries that `agentTower.chat.codex.skillsListBudget` and `agentTower.chat.codex.disabledSkills` wrote. Put both settings back to their defaults before you uninstall, as [Before you uninstall](#before-you-uninstall) says |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |

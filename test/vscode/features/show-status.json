@@ -1,0 +1,15 @@
+{
+  "id": "show-status",
+  "what": "Show Status writing the version, the extensions using Agent Tower, the token mode and every registered agent to the Agent Tower output",
+  "steps": [
+    "show-status"
+  ],
+  "looks": [
+    "show-status"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.showStatus"
+  ],
+  "views": []
+}

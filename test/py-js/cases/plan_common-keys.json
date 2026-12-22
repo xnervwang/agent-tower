@@ -1,0 +1,440 @@
+{
+ "module": "plan_common",
+ "calls": [
+  {
+   "function": "conversation_key",
+   "args": [
+    "5E000000-0000-0000-0000-0000000000AB"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "  5E000000-0000-0000-0000-0000000000AB\n"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "claude-code:5E000000-0000-0000-0000-0000000000AB"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "claude-code:ses_x"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "codex:019a-ABC_def"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "opencode-plus:ses_AbC"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "opencode:ses_AbC"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "Codex:abc"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "codex:"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "xxxxxxx"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "abcdef01"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "abcdef0"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    12345678
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    [
+     "a"
+    ]
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    " abcdef01\u001c"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "codex:abc\n"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "zz:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "zz:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+   ]
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "-ab:x"
+   ]
+  },
+  {
+   "function": "key_parts",
+   "args": [
+    "codex:abc"
+   ]
+  },
+  {
+   "function": "key_parts",
+   "args": [
+    "codex:abc\n"
+   ]
+  },
+  {
+   "function": "key_parts",
+   "args": [
+    "abcdef01"
+   ]
+  },
+  {
+   "function": "key_parts",
+   "args": [
+    "claude-code:abc"
+   ]
+  },
+  {
+   "function": "key_parts",
+   "args": [
+    "zz:a b"
+   ]
+  },
+  {
+   "function": "key_parts",
+   "args": [
+    "Up:x"
+   ]
+  },
+  {
+   "function": "own_key",
+   "args": [
+    "/data/5E000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "own_key",
+   "args": [
+    "/data/x.y.json"
+   ]
+  },
+  {
+   "function": "own_key",
+   "args": [
+    "/data/.hidden"
+   ]
+  },
+  {
+   "function": "own_key",
+   "args": [
+    "plain"
+   ]
+  },
+  {
+   "function": "own_key",
+   "args": [
+    "/data/dir/"
+   ]
+  },
+  {
+   "function": "own_key",
+   "args": [
+    "a/b.c/d"
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": null
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": "3"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": "3.1.2"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": "3\n"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": "0"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": 3
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": "1.1.1.1.1.1.1.1.1"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": "5E000000-0000-0000-0000-0000000000AB"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": "5E000000-0000-0000-0000-0000000000AB",
+      "title": "  A   title\twith space "
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": "codex:abc",
+      "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": "codex:abc",
+      "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": "codex:abc",
+      "title": 5
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": "nope"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "session": 5
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": {
+      "row": "x",
+      "session": "codex:q"
+     }
+    }
+   ]
+  },
+  {
+   "function": "awaits_of",
+   "args": [
+    {
+     "awaits": [
+      "row"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "questions_in",
+   "args": [
+    "What? Really？"
+   ]
+  },
+  {
+   "function": "questions_in",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "questions_in",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "questions_in",
+   "args": [
+    "no marks"
+   ]
+  },
+  {
+   "function": "questions_in",
+   "args": [
+    "???"
+   ]
+  },
+  {
+   "function": "questions_in",
+   "args": [
+    5
+   ]
+  }
+ ]
+}

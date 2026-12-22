@@ -7,10 +7,10 @@
  * The buttons of the rail beside the log (top, previous, the list's handle, next, bottom; chat-media.css #rail), as
  * the page's style sheets draw each side of them, worked out as the browser cascades a longhand from every shorthand
  * that sets it (border, border-right, border-color, border-radius ...) across every sheet the page loads.
- *   a Codex page      the rail stands off the page's edge, at the scrollbar's left (codex-chrome.css), so each button
- *                     is closed on that side as on the other three: the same 1px border in the same colour, its
- *                     corners rounded on both sides, in a dark and a light theme
- *   the other pages   the rail keeps chat-media.css's strip, flat on its right side
+ *   every page        the rail stands off the page's edge, at the scrollbar's left (codex-chrome.css on a Codex page,
+ *                     claude-row-look.css on the others), so each button is closed on that side as on the other three:
+ *                     the same 1px border in the same colour, its corners rounded on both sides, in a dark and a light
+ *                     theme
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -97,12 +97,16 @@ for (const theme of ['vscode-dark', 'vscode-light']) {
   });
 }
 
-test('on a Claude Code page the rail keeps its strip, flat on the right side that meets the edge', () => {
-  for (const b of page('panel')) {
-    assert.equal(border(b, 'left').width, 1);
-    assert.equal(border(b, 'right').width, 0, `${b.id} has no right border`);
-    assert.ok(radius(b, 'top-left') > 0);
-    assert.equal(radius(b, 'top-right'), 0, `${b.id} is square on its right`);
-    assert.equal(radius(b, 'bottom-right'), 0);
-  }
-});
+for (const theme of ['vscode-dark', 'vscode-light']) {
+  test(`on a Claude Code page each of the rail's buttons is closed on its right side as on its left, in a ${theme.slice(7)} theme`, () => {
+    for (const b of page('panel', theme)) {
+      const left = border(b, 'left');
+      const right = border(b, 'right');
+      assert.equal(left.width, 1, `${b.id} has the 1px widget border on its left`);
+      assert.deepEqual(right, left, `${b.id}: its right border as its left, so that it does not end in the open beside the scrollbar`);
+      const r = radius(b, 'top-left');
+      assert.ok(r > 0, `${b.id} keeps its rounded left corners`);
+      for (const corner of ['top-right', 'bottom-right', 'bottom-left']) assert.equal(radius(b, corner), r, `${b.id}: its ${corner} corner rounded as its top-left`);
+    }
+  });
+}

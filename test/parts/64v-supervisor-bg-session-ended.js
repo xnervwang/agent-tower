@@ -45,6 +45,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   emit({ type: 'toolCall', name: 'Bash', input: { command: 'claude stop 6bc98583' } });
   emit(bgEv('6bc98583', 'running', '', 'own'));
   emit(bgEv('6bc98583', 'done', 'stopped', 'own'));
+  emit({ type: 'toolCall', name: 'PowerShell', input: { command: "& 'C:\\Users\\u\\.local\\bin\\claude.exe' stop 7cd98583" } });
+  emit(bgEv('7cd98583', 'running', '', 'own from PowerShell'));
+  emit(bgEv('7cd98583', 'done', 'stopped', 'own from PowerShell'));
   emit(bgEv('1a2b3c4d', 'running', '', 'fine'));
   emit(bgEv('1a2b3c4d', 'done', 'done', 'fine'));
   emit(bgEv('0f0f0f0f', 'done', 'failed', 'replayed'));

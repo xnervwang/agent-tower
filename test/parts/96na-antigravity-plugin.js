@@ -8,8 +8,8 @@
  * Antigravity loads from ~/.gemini/config/plugins/. Its shared Python is copied from shared/ (shared/copies.json, node
  * build/copies.js), its skills are the shared templates filled from shared/plugin/antigravity/, and the files in OWN
  * are its own: the manifest, hooks.json, mcp_config.json, and the scripts that translate between Antigravity's hooks
- * and the shared ones (hooks/run-event.py), serve the row tools (hooks/plan-mcp.py) and add the supervisor note
- * (hooks/tell-supervisor.py).
+ * and the shared ones (hooks/run-event), serve the row tools (hooks/plan-mcp) and add the supervisor note
+ * (hooks/tell-supervisor), each as a .py and a .js of the same name.
  *
  * run-event.py is run here as Antigravity runs it: from the plugin's folder, laid out as installed under a .gemini
  * folder, with an event in Antigravity's own fields on standard input. What it prints has only keys Antigravity reads
@@ -27,6 +27,9 @@ const OWN = Object.freeze([
   `${ROOT}/hooks/run-event.py`,
   `${ROOT}/hooks/plan-mcp.py`,
   `${ROOT}/hooks/tell-supervisor.py`,
+  `${ROOT}/hooks/run-event.js`,
+  `${ROOT}/hooks/plan-mcp.js`,
+  `${ROOT}/hooks/tell-supervisor.js`,
 ]);
 /* No retitle skill: Antigravity cannot rename a conversation over ACP, and the chat pages take no rename request from one
    (chat/src/host/retitle.js). No skill-search skill either: agy loads skills by their descriptions itself, and the
@@ -61,8 +64,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
   eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'steward.py',
-    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'run-python.sh']
-    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import, and run-python.sh');
+    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'plan_agent.js', 'pyextra.js']
+    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import');
+  eq([plain('run-python.sh'), fs.existsSync(path.join(root, ROOT, 'hooks', 'run-python.sh'))], [false, false],
+    'it does not carry run-python.sh: its scripts run with the Node launcher');
   /* Nor the rename command: nothing in the plugin tells the model to run it, and it could only answer that Antigravity
      conversations are not renamed. */
   eq([plain('retitle.py'), fs.existsSync(path.join(root, ROOT, 'hooks', 'retitle.py'))], [false, false],
@@ -95,17 +100,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const g = h[groups[0]] || {};
     const flat = (e) => (Array.isArray(g[e]) ? g[e].map((x) => x.command) : null);
     const wrapped = Array.isArray(g.PostToolUse) ? g.PostToolUse.map((x) => [x.matcher, (x.hooks || []).map((y) => y.command)]) : null;
-    const RUN = 'python3 ./hooks/run-event.py';
+    const RUN = 'node ./hooks/run-event.js';
     eq([groups, Object.keys(g).sort(), flat('SessionStart'), flat('PreInvocation'), flat('Stop'), wrapped],
       [['agent-work-plan'], ['PostToolUse', 'PreInvocation', 'SessionStart', 'Stop'], [RUN], [RUN], [RUN], [['', [RUN]]]],
-      'hooks.json has one named group that runs run-event.py from the plugin\'s folder on SessionStart, PreInvocation and Stop, and on PostToolUse for every tool');
+      'hooks.json has one named group that runs run-event.js with node from the plugin\'s folder on SessionStart, PreInvocation and Stop, and on PostToolUse for every tool');
     const timeouts = ['SessionStart', 'PreInvocation', 'Stop'].map((e) => (g[e] || [])[0] && g[e][0].timeout).concat([((g.PostToolUse || [])[0] || { hooks: [{}] }).hooks[0].timeout]);
     eq(timeouts.every((t) => Number.isInteger(t) && t > 0 && t <= 60), true, 'each handler has a timeout of a minute or less');
   }
   {
     const m = json(`${ROOT}/mcp_config.json`);
     eq([Object.keys(m.mcpServers || {}), m.mcpServers && m.mcpServers.work_plan && m.mcpServers.work_plan.command, m.mcpServers && m.mcpServers.work_plan && m.mcpServers.work_plan.args],
-      [['work_plan'], 'python3', ['${PLUGIN_ROOT}/hooks/plan-mcp.py']], 'mcp_config.json runs one server, work_plan, as plan-mcp.py in the plugin\'s folder');
+      [['work_plan'], 'node', ['${PLUGIN_ROOT}/hooks/plan-mcp.js']], 'mcp_config.json runs one server, work_plan, as plan-mcp.js in the plugin\'s folder with node');
   }
 
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -219,7 +224,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
       hook(at({ hookEventName: 'PostToolUse', toolCall: { id: 'd1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' }));
       const stop = hook(at({ hookEventName: 'Stop', executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
       const reason = String(stop.out.reason || '');
-      const fallback = new RegExp(`unavailable, use run_command with py -3 \\S*/hooks/plan-row\\.py \\S*${conv}\\.json add <state> TITLE`);
+      /* Each path is one word, quoted for the shell: elsewhere as shlex.quote() quotes it, bare when it holds only
+         characters that need no quoting, as under a Linux or macOS temporary folder, and otherwise in single quotes; on
+         Windows, where run_command may use Windows PowerShell, PowerShell 7 or cmd.exe, bare or in double quotes, which
+         all three read alike (plan_agent.windows_line(), run in each of them below). */
+      const word = process.platform === 'win32' ? (tail) => `(?:[^\\s'"$\`]*${tail}|"[^"$\`]*${tail}")` : (tail) => `(?:[^\\s']*${tail}|'[^']*${tail}')`;
+      const fallback = new RegExp(`unavailable, use run_command with py -3 ${word('/hooks/plan-row\\.py')} ${word(`${conv}\\.json`)} add <state> TITLE`);
       eq([/keeping no work plan/.test(reason), reason.includes(`plan=${path.join(data, `${conv}.json`)}`), fallback.test(reason.split(path.sep).join('/'))],
         [true, true, true], 'the offer of a plan names the row tools with the plan file, and for an unavailable server the row command with the Python found here');
     } finally {
@@ -228,6 +238,165 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const skill = fs.readFileSync(path.join(root, ROOT, 'skills', 'maintain', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     eq([skill.includes('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/plan-row.py'), /the first row.{0,200}note the plugin added once[^.]*to offer one/.test(skill)],
       [false, true], 'the maintain skill gives no python3 command of its own for the first row, and points to the command in the offer of a plan');
+  }
+
+  /* The line the row command is on Windows (plan_agent.windows_line()), the same on every system: a word that needs
+     quoting in double quotes, the program's from its second character, and, for a word with $ or a backquote, the line
+     for PowerShell alone. */
+  {
+    const cases = [
+      [['py', '-3', 'C:\\h\\plan-row.py', 'C:\\d\\c.json'], 'py -3 C:\\h\\plan-row.py C:\\d\\c.json'],
+      [['python', 'C:\\a b\\plan-row.py', 'C:\\a b\\c.json'], 'python "C:\\a b\\plan-row.py" "C:\\a b\\c.json"'],
+      [['C:/a b/python.exe', 'C:\\a b\\plan-row.py', 'C:\\d\\c.json'], 'C":/a b/python.exe" "C:\\a b\\plan-row.py" C:\\d\\c.json'],
+      [['python', "C:\\o'b & 100% (x86)\\plan-row.py", 'C:\\d\\c.json'], "python \"C:\\o'b & 100% (x86)\\plan-row.py\" C:\\d\\c.json"],
+      [['python', 'C:\\a$b\\plan-row.py', 'C:\\d\\c.json'], "python 'C:\\a$b\\plan-row.py' C:\\d\\c.json"],
+      [['C:/a b/python.exe', "C:\\o'b `x\\plan-row.py", 'C:\\d\\c.json'], "& 'C:/a b/python.exe' 'C:\\o''b `x\\plan-row.py' C:\\d\\c.json"],
+      [['python', 'C:\\O\u2019B \u201cx\u201d\\plan-row.py', 'C:\\d\\c.json'], "python 'C:\\O\u2019\u2019B \u201cx\u201d\\plan-row.py' C:\\d\\c.json"],
+      [['//srv/a b/python.exe', 'C:\\d\\plan-row.py', 'C:\\d\\c.json'], "& '//srv/a b/python.exe' C:\\d\\plan-row.py C:\\d\\c.json"],
+    ];
+    const r = cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_agent; '
+      + 'sys.stdout.write(json.dumps([plan_agent.windows_line(w) for w in json.load(sys.stdin)]))', path.join(root, ROOT, 'hooks')],
+    { input: JSON.stringify(cases.map(([w]) => w)), encoding: 'utf8', env: { ...baseEnv, PYTHONIOENCODING: 'utf-8' } });
+    let lines = null;
+    try { lines = JSON.parse(r.stdout); } catch (_) { lines = { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
+    eq(lines, cases.map(([, line]) => line),
+      'on Windows the row command is one line Windows PowerShell, PowerShell 7 and cmd.exe read alike, and for a path with $ or a backquote the line for PowerShell');
+  }
+
+  /* plan_agent's Node form finds Antigravity's folder as its Python form does: the one the plugin is installed in
+     (<folder>/config/plugins/<plugin>/hooks/), also when it is reached through a link, and else ~/.gemini.
+     test/py-js/compare.js loads the module from this repository, which is not laid out so. */
+  {
+    const h = tmp('agy-plan-agent-home');
+    const g = path.join(h, 'g dir');
+    const installed = path.join(g, 'config', 'plugins', 'agent-work-plan');
+    const loose = path.join(h, 'loose', 'agent-work-plan');
+    for (const dir of [installed, loose]) {
+      fs.mkdirSync(path.join(dir, 'hooks'), { recursive: true });
+      for (const f of ['plan_agent.py', 'plan_agent.js', 'pycompat.js', 'pyextra.js']) fs.copyFileSync(path.join(root, ROOT, 'hooks', f), path.join(dir, 'hooks', f));
+    }
+    const link = path.join(h, 'link');
+    fs.symlinkSync(installed, link, 'junction');
+    const env = { ...baseEnv, HOME: h, USERPROFILE: h };
+    const ask = (hooks) => {
+      const py = cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_agent as a; '
+        + 'sys.stdout.write(json.dumps([a.gemini_home(), a.FALLBACK]))', hooks], { encoding: 'utf8', env });
+      const js = cp.spawnSync(process.execPath, ['-e', 'const a = require(require("path").join(process.argv[1], "plan_agent.js")); '
+        + 'process.stdout.write(JSON.stringify([a.gemini_home(), a.FALLBACK]))', hooks], { encoding: 'utf8', env });
+      const read = (r) => { try { return JSON.parse(r.stdout); } catch (_) { return { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; } };
+      return [read(py), read(js)];
+    };
+    const data = (dir) => path.join(dir, 'plugins', 'data', 'agent-work-plan-agent-tower');
+    const real = fs.realpathSync.native(g);
+    eq([ask(path.join(installed, 'hooks')), ask(path.join(link, 'hooks')), ask(path.join(loose, 'hooks'))],
+      [[[real, data(real)], [real, data(real)]], [[real, data(real)], [real, data(real)]],
+        [[path.join(h, '.gemini'), data(path.join(h, '.gemini'))], [path.join(h, '.gemini'), data(path.join(h, '.gemini'))]]],
+      'plan_agent.py and plan_agent.js find Antigravity\'s folder alike: the one the plugin is installed in, also through a link, else ~/.gemini');
+  }
+
+  /* On Windows the row command of plan_agent.js starts the Node the launcher recorded for the machine itself, not the
+     launcher's .cmd, through which cmd.exe would read &, |, ^, < and %NAME% in the model's arguments: recorded_node()
+     reads the record src/node-launcher.js writes, and electron_line() is the PowerShell line for VS Code's program. */
+  {
+    const L = require(path.join(root, 'src', 'node-launcher.js'));
+    const h = tmp('agy-recorded-node');
+    const program = path.join(h, 'Code.exe');
+    fs.writeFileSync(program, '');
+    const recorded = (env) => {
+      const r = cp.spawnSync(process.execPath, ['-e', 'const a = require(process.argv[1]); process.stdout.write(JSON.stringify(a.recorded_node()))',
+        path.join(root, ROOT, 'hooks', 'plan_agent.js')], { encoding: 'utf8', env: { ...baseEnv, HOME: h, USERPROFILE: h, COMPUTERNAME: 'Build-PC7', ...env } });
+      try { return JSON.parse(r.stdout); } catch (_) { return { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
+    };
+    const none = recorded();
+    L.write({ home: h, platform: 'win32', env: { COMPUTERNAME: 'Build-PC7' }, execPath: program, electron: true });
+    const electron = recorded();
+    const other = recorded({ COMPUTERNAME: 'other-pc' });
+    L.write({ home: h, platform: 'win32', env: { COMPUTERNAME: 'Build-PC7' }, execPath: path.join(h, 'gone', 'node.exe'), electron: false });
+    const gone = recorded();
+    const A = require(path.join(root, ROOT, 'hooks', 'plan_agent.js'));
+    eq([none, electron, other, gone, A.electron_line(['C:\\a b\\Code.exe', "C:\\o'b\u2019\\plan-row.js", 'C:\\d\\c.json'])],
+      [null, { program, electron: true }, null, null, "$env:ELECTRON_RUN_AS_NODE='1'; & 'C:\\a b\\Code.exe' 'C:\\o''b\u2019\u2019\\plan-row.js' 'C:\\d\\c.json'"],
+      'recorded_node() reads the program and its kind the launcher recorded for this machine, and nothing for another machine or a program that is gone; '
+      + 'electron_line() sets ELECTRON_RUN_AS_NODE and runs VS Code\'s program, each word in single quotes');
+  }
+
+  /* The row command of the offer run as the model runs it, typed into the shell: on Windows into Windows PowerShell,
+     PowerShell 7 and cmd.exe (with /s and without), each of which run_command may use there, and elsewhere into sh. The
+     plugin is under a home folder with no space, one with a space, where on Windows Python is started by its path
+     there, one with characters those shells read outside quotes, and one with a $, which on Windows only PowerShell
+     takes. Each run adds a row, which must then be in the plan file. */
+  {
+    const win = process.platform === 'win32';
+    const ps = (exe) => (line, env) => cp.spawnSync(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')],
+      { encoding: 'utf8', env, windowsHide: true, timeout: 60000 });
+    const cmd = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+    const shells = [];
+    if (win) {
+      shells.push(['Windows PowerShell', ps(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')), true]);
+      if (cp.spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0'], { windowsHide: true, timeout: 60000 }).status === 0) shells.push(['PowerShell 7', ps('pwsh'), true]);
+      else note('no PowerShell 7 (pwsh) here: the row command was run in Windows PowerShell and cmd.exe only');
+      shells.push(['cmd.exe /s /c', (line, env) => cp.spawnSync(cmd, ['/d', '/s', '/c', `"${line}"`], { encoding: 'utf8', env, windowsHide: true, windowsVerbatimArguments: true, timeout: 60000 }), false]);
+      shells.push(['cmd.exe /c', (line, env) => cp.spawnSync(cmd, ['/d', '/c', line], { encoding: 'utf8', env, windowsHide: true, windowsVerbatimArguments: true, timeout: 60000 }), false]);
+    } else {
+      shells.push(['sh', (line, env) => cp.spawnSync('/bin/sh', ['-c', line], { encoding: 'utf8', env, timeout: 60000 }), true]);
+    }
+    const exe = cp.spawnSync(python, ['-c', 'import os, sys; b = os.path.join(sys.base_prefix, "python.exe"); print(b if os.path.isfile(b) else sys.executable)'], { encoding: 'utf8' }).stdout.trim();
+    const homes = [['agy-row-home', false, false], ['agy row home', true, false], ["agy o'b & 100% (x86) ^!", false, false], ['agy a$b', false, true]];
+    const got = [];
+    const forms = [];
+    const links = [];
+    try {
+      for (const [name, byPath, onlyPs] of homes) {
+        const h = tmp(name);
+        const g = path.join(h, '.gemini');
+        const pl = path.join(g, 'config', 'plugins', 'agent-work-plan');
+        fs.cpSync(path.join(root, ROOT), pl, { recursive: true });
+        const d = path.join(g, 'plugins', 'data', 'agent-work-plan-agent-tower');
+        fs.mkdirSync(d, { recursive: true });
+        fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ remindMinCalls: 1, offerMinToolCalls: 1, offerMinTurns: 1 }));
+        let program = python;
+        if (win && byPath) {
+          /* The Python Agent Tower fetches is started by its path in the home folder, which then holds a space. */
+          const link = path.join(h, 'py dir');
+          fs.symlinkSync(path.dirname(exe), link, 'junction');
+          links.push(link);
+          program = path.join(link, path.basename(exe)).split(path.sep).join('/');
+        }
+        fs.writeFileSync(path.join(pl, 'hooks', 'launcher.json'), JSON.stringify({ row: [program] }));
+        const conv = 'c0ffee00-0000-4000-8000-0000000000f' + homes.findIndex(([n]) => n === name);
+        const run = (ev, more) => cp.spawnSync(python, ['-B', path.join('hooks', 'run-event.py')], { cwd: pl, encoding: 'utf8', timeout: 60000,
+          input: JSON.stringify({ ...event(ev, { conversationId: conv, rootConversationId: conv, transcriptPath: path.join(h, 'transcript.jsonl'), ...more }) }),
+          env: { ...baseEnv, HOME: h, USERPROFILE: h } });
+        run('PreInvocation', { invocationNum: 0, lastUserInput: 'sort out the release notes' });
+        run('PostToolUse', { toolCall: { id: 'e1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' });
+        let reason = '';
+        try { reason = String(JSON.parse(run('Stop', { executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }).stdout).reason || ''); } catch (_) { reason = ''; }
+        const m = /use run_command with (.+) add <state> TITLE/.exec(reason);
+        const command = m ? m[1] : '';
+        const plan = path.join(d, `${conv}.json`);
+        forms.push([name, win ? (onlyPs ? command.startsWith(`${program} '`) : !/'/.test(command.replace(/"[^"]*"/g, ''))) : command.startsWith(`${program} `)]);
+        for (const [shell, start, takesDollar] of shells) {
+          if (onlyPs && win && !takesDollar) continue;
+          const title = `by-${shell.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '')}`;
+          const r = start(`${command} add todo ${title}`, { ...baseEnv, HOME: h, USERPROFILE: h });
+          let titles = [];
+          try { titles = (JSON.parse(fs.readFileSync(plan, 'utf8')).nodes || []).map((n) => n.title); } catch (_) { titles = []; }
+          got.push([name, shell, r.status, titles.includes(title) ? 'added' : `not added: ${(r.stderr || r.stdout || String(r.error || '')).trim().slice(-200)}`]);
+        }
+        /* The block injected once the plan has a row gives the same command. */
+        const block = run('PreInvocation', { invocationNum: 0, lastUserInput: 'next turn' });
+        let said = '';
+        try { said = steps(JSON.parse(block.stdout)).join('\n'); } catch (_) { said = ''; }
+        forms.push([`${name}: block`, !!command && said.includes(`use run_command with ${command} set|add`)]);
+      }
+    } finally {
+      /* The junction alone, not the folder it points to. */
+      for (const link of links) { try { fs.rmdirSync(link); } catch (_) { fs.unlinkSync(link); } }
+    }
+    eq(forms, homes.flatMap(([name]) => [[name, true], [`${name}: block`, true]]),
+      `the offer and the injected block give the row command ${win ? 'in double quotes, and for a path with $ the line for PowerShell' : 'quoted as shlex.quote() quotes it'}`);
+    eq(got, got.map(([name, shell]) => [name, shell, 0, 'added']),
+      `the row command adds the row when typed into ${shells.map(([s]) => s).join(', ')}, under a home folder with no space, with a space, with ' & % ( ) ^ ! and with $`);
   }
 
   /* Events it does not answer, a subagent's events, and input it cannot read all give {}. */
@@ -269,5 +438,31 @@ module.exports = async ({ eq, note, tmp, root }) => {
         + 'and refuses a plan elsewhere and a tool it does not have');
     eq([top.state, ((top.children || [])[0] || {}).title, JSON.parse(fs.readFileSync(outside, 'utf8')).nodes[0].state],
       ['doing', 'B', 'todo'], 'the plan in the data folder has the changes, and the file outside it is as it was');
+  }
+
+  /* A SessionStart clears the turn records nothing wrote for SWEEP_DAYS, but those of the conversation it is for, the
+     same in run-event.py and run-event.js: each sweeps a folder of its own, laid out alike, with files 31 days old and
+     new ones. test/py-js/compare.js cannot give a file an old time. */
+  {
+    const old = (Date.now() - 31 * 86400 * 1000) / 1000;
+    const lay = (name) => {
+      const folder = tmp(name);
+      const files = [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'];
+      for (const f of files) fs.writeFileSync(path.join(folder, f), '{}\n');
+      fs.mkdirSync(path.join(folder, 'a folder'));
+      for (const f of [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'a folder']) fs.utimesSync(path.join(folder, f), old, old);
+      return folder;
+    };
+    const left = (folder) => fs.readdirSync(folder).sort();
+    const pyFolder = lay('agy-sweep-py');
+    const jsFolder = lay('agy-sweep-js');
+    const hooks = path.join(root, ROOT, 'hooks');
+    const py = cp.spawnSync(python, ['-B', '-c', 'import importlib, sys; sys.path.insert(0, sys.argv[1]); importlib.import_module("run-event").sweep(sys.argv[2], sys.argv[3])',
+      hooks, pyFolder, CONV], { encoding: 'utf8', env: baseEnv });
+    const js = cp.spawnSync(process.execPath, ['-e', 'require(require("path").join(process.argv[1], "run-event.js")).sweep(process.argv[2], process.argv[3])',
+      hooks, jsFolder, CONV], { encoding: 'utf8', env: baseEnv });
+    const want = [`${CONV}.jsonl`, `${CONV}.turn.json`, 'a folder', 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'].sort();
+    eq([py.status, js.status, left(pyFolder), left(jsFolder)], [0, 0, want, want],
+      'run-event.py and run-event.js each sweep away the turn records of other conversations 31 days old, and keep this conversation\'s, the new ones and a folder');
   }
 };

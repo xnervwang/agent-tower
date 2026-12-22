@@ -111,6 +111,12 @@
  *              agent's alike). act() does a button of a task's card when the page sends 'mapAction' { key, action } for
  *              one the card has and can use now, and the page gets 'mapAction' { key, action, ok } back; onDidChange(fn)
  *              calls fn() when the tasks may differ, and the map is sent again
+ *   depGraph   { of(sourceId, sessionId), onDidChange(fn), takeMapWanted(sourceId, sessionId), onDidWantMap(fn) }:
+ *              core.depGraph, what links the conversation to other conversations (its supervisors, those it supervises,
+ *              relays, messages, plan rows waiting on it or on others), which the page's agent map view draws
+ *              (postLinks, 'agentLinks' { links, off }); takeMapWanted() says once that the dependency graph asked for
+ *              the conversation to open on its agent map, and onDidWantMap(fn) calls fn(sourceId, sessionId) when it asks
+ *              that of a conversation already open, which the page is then told ('mapView' { on: true })
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -398,6 +404,11 @@ const ownModelRow = require('../host/claude-own-model-row');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
+const { resendOf } = require('./install-resend');
+/* Marks a send message the panel makes itself, to send again what went before: it carries the IDE context that went
+   then, which the page cannot give. */
+const RESEND = Symbol('resend');
+const { unreachedNotice } = require('../host/background');
 const { execFile } = require('child_process');
 /* The open pull requests Claude Code pages' Review PR #N offers, kept for all the pages of the window. */
 const reviewOffers = require('../host/claude-review-offer').create();
@@ -1064,6 +1075,12 @@ class ChatPanel {
     this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
     this.schedules = opts.schedules && typeof opts.schedules.schedules === 'function' ? opts.schedules : null;
+    this.depGraph = opts.depGraph && typeof opts.depGraph.of === 'function' ? opts.depGraph : null;
+    /* The links the page was last given, as JSON, and for which conversation id; whether the page shows its agent map
+       view, which a page loaded again shows again. */
+    this.linksKey = '';
+    this.linksFor = null;
+    this.mapViewOn = false;
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -1227,6 +1244,12 @@ class ChatPanel {
     }
     if (this.schedules && typeof this.schedules.onDidChange === 'function') {
       this.subs.push(toOff(this.schedules.onDidChange(() => this.postMap())));
+    }
+    if (this.depGraph && typeof this.depGraph.onDidChange === 'function') {
+      this.subs.push(toOff(this.depGraph.onDidChange(() => this.postLinks())));
+    }
+    if (this.depGraph && typeof this.depGraph.onDidWantMap === 'function') {
+      this.subs.push(toOff(this.depGraph.onDidWantMap((sourceId, sessionId) => this.wantMap(sourceId, sessionId))));
     }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
@@ -2061,6 +2084,61 @@ ${files.scripts}
     if (!this.ready || this.disposed) return;
     const map = this.mapToSend();
     if (map) this.post(map);
+    /* A new conversation's links once it has an id. */
+    if (this.linksFor !== this.ownConversationId()) this.postLinks();
+  }
+
+  ownConversationId() {
+    return this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+  }
+  /* The id of the source that lists this conversation (src/agent-host/module-api.js sourceIdOf; OpenCode's own, which
+     depends on which of its ids is in use). */
+  ownSourceId() {
+    const engine = (this.conversation && this.conversation.engine) || '';
+    let sourceId = '';
+    try { sourceId = engine === 'opencode' ? ownId.current() : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
+    return sourceId || engine;
+  }
+  /* What links this conversation to others (core.depGraph.of()), sent to the page as 'agentLinks' { links, off } when it
+     differs from what the page was last given; `off` when this window's Agent Tower gives none. The time it was read
+     does not count as a difference. */
+  postLinks() {
+    /* Without core.depGraph the page knows no links from the start (agent-map-view.js linksOff). */
+    if (!this.ready || this.disposed || !this.depGraph) return;
+    const id = this.ownConversationId();
+    this.linksFor = id;
+    let links = null;
+    if (this.depGraph && id) {
+      try { links = this.depGraph.of(this.ownSourceId(), id) || null; } catch (_) { links = null; }
+    }
+    const msg = { type: 'agentLinks', links, off: !this.depGraph };
+    const key = JSON.stringify({ off: msg.off, links: links && typeof links === 'object' ? { ...links, at: 0 } : links });
+    if (key === this.linksKey) return;
+    this.linksKey = key;
+    this.post(msg);
+  }
+  /* Whether `sourceId` and `sessionId` name this conversation; `sourceId` may be its source's id or its engine's. */
+  namesThis(sourceId, sessionId) {
+    const id = this.ownConversationId();
+    if (!id || sessionId !== id) return false;
+    const engine = (this.conversation && this.conversation.engine) || '';
+    const s = String(sourceId || '');
+    return s === engine || s === this.ownSourceId() || (engine === 'opencode' && /^opencode(?:-plus)?$/.test(s));
+  }
+  /* The dependency graph asked for this conversation on its agent map: its page comes to the front on it. */
+  wantMap(sourceId, sessionId) {
+    if (this.disposed || !this.namesThis(sourceId, sessionId)) return;
+    this.keepMapView(true);
+    try { if (typeof this.panel.reveal === 'function') this.panel.reveal(this.panel.viewColumn, false); } catch (_) { /* not shown then */ }
+    if (this.ready) this.post({ type: 'mapView', on: true });
+  }
+  /* Keeps whether the page shows the agent map view, for the conversation where a record keeps it (view.setMap, which
+     shows it on the conversation's other pages) and for this page. */
+  keepMapView(on) {
+    this.mapViewOn = on === true;
+    const id = this.ownConversationId();
+    if (!id || !this.view || typeof this.view.setMap !== 'function') return;
+    Promise.resolve().then(() => this.view.setMap(on === true, id, this)).catch((err) => this.showError(err));
   }
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
@@ -2269,6 +2347,8 @@ ${files.scripts}
   sendReset(shift = 0) {
     this.posted = this.state;
     this.mapKey = '';
+    /* The links go after the reset, below. */
+    this.linksFor = this.ownConversationId();
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
@@ -2285,6 +2365,8 @@ ${files.scripts}
     this.postSupervisorBadge();
     this.supervisorsSent = '';
     this.postSupervisors();
+    this.linksKey = '';
+    this.postLinks();
     this.postFold();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
@@ -2849,7 +2931,11 @@ ${files.scripts}
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
       if (this.view && typeof this.view.sub === 'function') sub = String(this.view.sub(viewOf) || 'all');
     } catch (_) { /* the defaults */ }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), ...(sub ? { sub } : {}) });
+    /* Whether the page shows the agent map view: as the conversation keeps it, or as this page last showed it where no
+       record keeps it. */
+    let map = this.mapViewOn;
+    try { if (this.view && typeof this.view.map === 'function') map = this.view.map(viewOf) === true; } catch (_) { map = this.mapViewOn; }
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, ...(sub ? { sub } : {}) });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
@@ -3254,6 +3340,12 @@ ${files.scripts}
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
         this.sendReset();
+        /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
+           before the page was ready. */
+        if (this.depGraph && typeof this.depGraph.takeMapWanted === 'function') {
+          try { if (this.depGraph.takeMapWanted(this.ownSourceId(), this.ownConversationId()) === true) this.keepMapView(true); } catch (_) { /* not asked */ }
+        }
+        if (this.mapViewOn) this.post({ type: 'mapView', on: true });
         if (this.suggestion) this.post({ type: 'suggestion', text: this.suggestion });
         this.pauseSuggestions(false);
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
@@ -3349,7 +3441,7 @@ ${files.scripts}
           }).catch((err) => this.showError(err));
           break;
         }
-        const ide = this.ideContextText();
+        const ide = msg[RESEND] ? msg[RESEND].ide : this.ideContextText();
         /* Without text, a message goes when the user attached something to it: images, PDF or text files, or a selection
            added with its button. The file or selection the editor offers on its own does not count. */
         const attached = (extra.images && extra.images.length) || (extra.documents && extra.documents.length) || (Array.isArray(msg.selections) && msg.selections.length);
@@ -3386,6 +3478,11 @@ ${files.scripts}
            (`before`) itself. */
         const op = crypto.randomBytes(8).toString('hex');
         const words = ide ? { ...extra, ideContext: ide } : extra;
+        /* What went, should its turn end because the agent's program is not installed: Install under that error sends it
+           again as it went (installAndResend). */
+        const sent = { ...msg };
+        delete sent[RESEND];
+        this.lastSent = { msg: sent, ide, text };
         const going = () => (this.conversation.keepsSends === true
           ? this.conversation.send(text, words, { op, before: () => this.saveFirst(op) })
           : this.saveFirst(op).then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, words) : this.conversation.send(text))));
@@ -3639,6 +3736,10 @@ ${files.scripts}
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
           Promise.resolve().then(() => this.view.setSub(msg.view, id, this)).catch((err) => this.showError(err));
         }
+        break;
+      /* The page's agent map view turned on or off, which it shows again when it is loaded again. */
+      case 'setMapView':
+        this.keepMapView(msg.on === true);
         break;
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {
@@ -3912,6 +4013,14 @@ ${files.scripts}
       case 'showLogs':
         Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
         break;
+      /* Install <agent> under an error that says the agent's program is not installed: Install an Agent for that agent,
+         from a page, which stays where it is (chat/index.js), and once the program is found the message whose turn
+         ended with that error goes again (installAndResend). */
+      case 'installAgent':
+        if (typeof msg.engine === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(msg.engine)) {
+          this.installAndResend(msg.engine, typeof msg.notice === 'string' ? msg.notice.slice(0, 200) : '').catch((err) => this.showError(err));
+        }
+        break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
         const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
@@ -4081,6 +4190,28 @@ ${files.scripts}
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     }, UNSENT_MS);
     if (typeof b.timer.unref === 'function') b.timer.unref();
+  }
+
+  /* Install an Agent for `engine` from Install under notice `noticeId`, the error that its program is not installed; once
+     the command says the program is found (it answers true from a page then), the message whose turn ended with that
+     error is sent again, once, as it went, where nothing was sent since (install-resend.js resendOf), and the page says
+     so ('installResent', which also takes those words out of the message box where the agent gave them back). A second
+     Install under the same notice while the first runs, or after it sent again, sends nothing more. */
+  async installAndResend(engine, noticeId) {
+    const going = this.installing || (this.installing = new Set());
+    const resent = this.resentFor || (this.resentFor = new Set());
+    if (noticeId && going.has(noticeId)) return false;
+    if (noticeId) going.add(noticeId);
+    let found = false;
+    try { found = (await this.vscode.commands.executeCommand('agentTower.installAgent', engine, { from: 'page' })) === true; } finally { if (noticeId) going.delete(noticeId); }
+    if (!found || !noticeId || resent.has(noticeId) || this.disposed) return false;
+    const again = resendOf(this.state, noticeId, this.lastSent);
+    if (!again) return false;
+    resent.add(noticeId);
+    this.logLine(`${this.conversation.id}: ${engine} was installed from the page; its message is sent again`);
+    this.post({ type: 'installResent', text: again.text });
+    this.onMessage({ ...again.msg, type: 'send', [RESEND]: { ide: again.ide } });
+    return true;
   }
 
   /* Whether sendNow() works now, as the agent's queueActions() says. */
@@ -4603,8 +4734,10 @@ ${files.scripts}
     if (this.ready && parent) this.post({ type: 'parent', parent, open: !!this.links });
   }
 
+  /* One of a request no background process took is said as the background process's notices say it (src/host/
+     background.js unreachedNotice). */
   showError(err) {
-    const text = (err && err.message) || String(err);
+    const text = unreachedNotice(err) || (err && err.message) || String(err);
     Promise.resolve(noticeTime.error(this.vscode, text)).catch(() => {});
   }
 

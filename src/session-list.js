@@ -33,6 +33,10 @@
  * once. What still runs in it does not hold that back: closing its page stopped its turn, and deleting it stops the
  * rest. Every refresh asks the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
+ * One a scheduled task's run started (`by` 'schedule') the conversation host counts down and deletes while no window
+ * has shown it (src/agent-host/schedule-temps.js): the list leaves it out as any temporary conversation and leaves it
+ * alone, closing, counting down, telling of and deleting nothing of it; once this window shows it, it becomes the
+ * user's (`by` 'user'), its countdown cancelled, and goes as any other from then on.
  *
  * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
  * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
@@ -205,6 +209,9 @@ function sessionOf(raw) {
     /* Its agent still runs it, though maybe nothing shows it, as the conversation host does after its tab closed; kept
        only when true. */
     ...(g('live') === true ? { live: true } : {}),
+    /* For one open in this window, whether its program runs now, as its source says (true or false); kept only when
+       given, which the row's icon reads (session-rules.js programRuns). */
+    ...(typeof g('alive') === 'boolean' ? { alive: g('alive') } : {}),
     /* Open with no message yet, as a new conversation's page before its first one: Next and Previous Conversation pass
        over it unless it is in front. Kept only when true. */
     ...(g('blank') === true ? { blank: true } : {}),
@@ -275,7 +282,8 @@ function resultsOf(answer, ids, why) {
  * workspace storage folder of this extension, '' without one. `asksOf` says how many questions the
  * conversation's plan puts to the user after their last message; `waits` is called once a build and gives a function of
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
- * else null; `open` brings another window's conversation forward (src/window-open.js).
+ * else null; `open` brings another window's conversation forward (src/window-open.js); `depCounts(sourceId, sessionId)`,
+ * optional, gives { user, others, waitedBy } for the small counts on a row (src/dep-graph.js countsOf), or null.
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
   domain = ownDomain() } = {}) {
@@ -328,7 +336,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let newSeen = null;
 
   const settings = () => Object.assign({ archiveAfterDays: 14, deleteArchived: true, deleteAfterDays: 90, recentlyClosed: 10, hideBackground: true,
-    tempMinutes: 10 }, host.settings ? host.settings() : {});
+    newConversationAgents: {}, tempMinutes: 10 }, host.settings ? host.settings() : {});
   const entries = () => (registry.entries || []).filter((e) => sources.supports(e.source, 'sessions'));
   const fire = () => { for (const fn of listeners) { try { fn(); } catch (_) { /* a failing listener is ignored */ } } };
 
@@ -1149,6 +1157,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* Open again once closed: shown here or in another VS Code window, or open in a terminal or the desktop app. A program
      of its own that is still finishing, or the agent's background process, does not count. */
   const tempBack = (r) => r.here || r.elsewhere.some((x) => x.background !== true && ['vscode', 'terminal', 'desktop'].includes(x.kind));
+  /* A scheduled run's temporary conversation that no window has shown: the conversation host's to count down and
+     delete. */
+  const hostHeld = (t) => !!t && t.by === 'schedule';
   /* Closes temporary row `r` now: its closing time, due time and title go into the record that keeps it; one never sent
      a message is due at once and deleted without a word, as there is nothing in it to keep. `told`: this window showed
      it, and tells the user. `why` is for the log. */
@@ -1157,7 +1168,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const empty = !(r.lastUserAt > 0) && !(r.lastReplyAt > 0) && !rules.busy(r);
     /* The row from the last build still says it is shown here; closeTempsNow() has just found it is not. */
     r.here = false;
-    r.temp = Object.assign({}, r.temp, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
+    r.temp = Object.assign({}, r.temp, hostHeld(r.temp) ? { by: 'user' } : {}, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
     setRowTemp(r, r.temp);
     tempSeenHere.delete(r.key);
     if (empty) {
@@ -1186,7 +1197,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function closeTempsNow() {
     if (closed || (host.trusted && !host.trusted())) return;
     for (const r of [...rows.values()]) {
-      if (!r.temp || r.temp.closedAt || !look.here.has(r.key) || shownNow(r)) continue;
+      /* A scheduled run's one the host counts down was shown here, and closing it now is the user's. */
+      if (!r.temp || (r.temp.closedAt && !hostHeld(r.temp)) || !look.here.has(r.key) || shownNow(r)) continue;
       if ((r.alsoIn || []).some((x) => x.background !== true)) continue;
       closeTemp(r, { told: true, why: 'this window stopped showing it' });
     }
@@ -1202,6 +1214,16 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const [sourceId, sessionId] of store.temps()) { const k = keyOf(sourceId, sessionId); if (look.here.has(k)) tempSeenHere.add(k); }
     for (const r of rows.values()) {
       if (!r.temp) continue;
+      /* A scheduled run's one: the host's until this window shows it, then the user's, its countdown cancelled. */
+      if (hostHeld(r.temp)) {
+        if (!r.here) continue;
+        const t = Object.assign({}, r.temp, { by: 'user', closedAt: 0, deleteAt: 0, title: '' });
+        setRowTemp(r, t);
+        r.temp = t;
+        tempSeenHere.add(r.key);
+        say(`session list: "${r.title || r.sessionId}", a scheduled task's temporary conversation, is shown here; it is the user's now, and its countdown is cancelled`);
+        continue;
+      }
       if (r.here) tempSeenHere.add(r.key);
       else if (tempSeenHere.has(r.key) && r.elsewhere.some((x) => x.kind === 'vscode')) {
         tempSeenHere.delete(r.key);
@@ -1235,7 +1257,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     for (const [sourceId, sessionId, t] of store.temps()) {
       const st = lists.get(sourceId);
-      if (!st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
+      if (hostHeld(t) || !st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
       if (now() - Math.max(t.addedAt, t.closedAt) > TEMP_GONE_MS) { setTemp([[sourceId, sessionId]], null); tempSeenHere.delete(keyOf(sourceId, sessionId)); }
     }
     armTempTimer();
@@ -1247,7 +1269,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function countdowns() {
     const out = [];
     const add = (sourceId, sessionId, t) => {
-      if (!(t.closedAt > 0) || !(t.deleteAt > 0)) return;
+      if (!(t.closedAt > 0) || !(t.deleteAt > 0) || hostHeld(t)) return;
       const k = keyOf(sourceId, sessionId);
       if (!entryOf(sourceId) || out.some((x) => x.key === k)) return;
       const title = tempTitle(k, { temp: t });
@@ -1274,7 +1296,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (closed) return;
     armTick();
     const due = [...store.temps().map(([sourceId, sessionId, t]) => [keyOf(sourceId, sessionId), t]), ...[...rows.values()].filter((r) => r.tempIn && r.temp).map((r) => [r.key, r.temp])];
-    const next = due.filter(([, t]) => t.deleteAt > 0).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
+    const next = due.filter(([, t]) => t.deleteAt > 0 && !hostHeld(t)).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
     if (!Number.isFinite(next)) return;
     tempTimer = setTimeout(() => { tempTimer = null; schedule(0); }, Math.min(Math.max(0, next - now()) + 50, 2 ** 31 - 1));
     if (tempTimer.unref) tempTimer.unref();
@@ -1290,7 +1312,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const due = [];
     const take = (sourceId, sessionId, t, r) => {
       const k = keyOf(sourceId, sessionId);
-      if (!(t.deleteAt > 0) || t.deleteAt > now() || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
+      if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
       if (r ? tempOpen(r) : look.here.has(k)) return;
       if (!r) { const st = lists.get(sourceId); if (!st || !st.complete) return; }
       due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId });
@@ -1488,19 +1510,53 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: at, agent: sourceId }))
       .then(() => { if (pickedHere === sourceId) pickedHere = null; schedule(0); }, () => schedule(0));
   }
+  /* Whether `x`, a source as the model lists it, says its agent's program is not installed here: it gives the grey icon
+     the New bar draws then (rowIcons `missing`, docs/protocol.md). */
+  const notInstalled = (x) => !!(x && x.rowIcons && x.rowIcons.missing);
+  /* Of `srcs` as the model lists them, those that can start conversations (`can`), of them those whose agent's program
+     is installed (`here`), and of those the ones agentTower.sessions.newConversationAgents leaves on (`on`). */
+  function creatable(srcs) {
+    const value = settings().newConversationAgents;
+    const can = srcs.filter((x) => (x.create || []).length);
+    const here = can.filter((x) => !notInstalled(x));
+    return { can, here, on: here.filter((x) => engineRegistry.listedForNew(value, engineRegistry.engineOfSource(x.id))) };
+  }
   /* The agent the New bar shows, which every new conversation that does not name one starts with, of `srcs` as the
      model lists them: in this order, the one picked in the bar's menu, the one the chat pages' settings give and the
-     first of NEW_ORDER, skipping those that cannot start conversations, if any can. */
+     first of NEW_ORDER, of those that can start conversations, are installed and agentTower.sessions.newConversationAgents
+     leaves on. With none of them, the bar keeps the agent it showed last (newSeen) while that one is installed, so that
+     turning off the last agent does not change it; else the same order of the agents installed; and with none
+     installed, it keeps the agent it showed last, whose New then says how to install it, failing that the same order of
+     those that can start conversations. */
   function newSourceOf(srcs) {
-    const can = srcs.filter((x) => (x.create || []).length);
+    const { can, here, on } = creatable(srcs);
+    const kept = !on.length && newSeen ? (here.length ? here : can).find((x) => sourceIds.same(x.id, newSeen)) : null;
+    if (kept) return kept.id;
+    const pool = on.length ? on : here.length ? here : can;
     for (const want of [pickedNew(), defaultNew()]) {
-      const hit = want ? can.find((x) => sourceIds.same(x.id, want)) : null;
+      const hit = want ? pool.find((x) => sourceIds.same(x.id, want)) : null;
       if (hit) return hit.id;
     }
-    const first = byAgent(can)[0];
+    const first = byAgent(pool)[0];
     return first ? first.id : (srcs[0] || {}).id || '';
   }
-  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
+  /* The ids of the agents the New bar's menu and New Conversation in This Group offer, of `srcs` as the model lists
+     them: those that can start conversations, are installed and agentTower.sessions.newConversationAgents leaves on;
+     with none of them, `shown`, the agent the bar shows. */
+  function newListOf(srcs, shown) {
+    const { can, on } = creatable(srcs);
+    return (on.length ? on : can.filter((x) => x.id === shown)).map((x) => x.id);
+  }
+  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create, rowIcons: sources.rowIconsOf(e.source) }))));
+  /* The engines (src/engines/registry.js) of the agents whose source says their program is not installed here. */
+  const missingAgents = () => (closed ? [] : entries().filter((e) => notInstalled({ rowIcons: sources.rowIconsOf(e.source) }))
+    .map((e) => engineRegistry.engineOfSource(e.id)).filter(Boolean));
+  /* A menu of the agents for a new conversation opens: the window looks for their programs again (host.lookForAgents),
+     and a source whose answer changes tells the list (onDidChangeRowIcons). Resolves once the look is done. */
+  const wantAgents = () => {
+    if (closed || typeof host.lookForAgents !== 'function') return Promise.resolve();
+    return Promise.resolve().then(() => host.lookForAgents()).then(() => undefined, (e) => { say(`session list: looking for the agents' programs: ${(e && e.message) || e}`); });
+  };
   /* Tells onDidChangeNewAgent's listeners when newAgent() has changed since it was last checked: after a pick in the
      bar, a refresh (run when a window comes to the front, picking up a choice made in another window), or a new
      default. */
@@ -1814,6 +1870,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } catch (_) { pick = undefined; }
     if (pick !== 'Make Temporary') return 'cancelled';
     setTemp(go.map((r) => [r.sourceId, r.sessionId]), { by: 'convert', addedAt: now() });
+    /* Said as a Keep is, so that the output channel does not read as if a Keep had not held. */
+    for (const r of go) say(`session list: "${withoutMarks(r.title) || r.sessionId}" made temporary`);
     for (const r of go) tempSeenHere.add(r.key);
     schedule(0);
     return 'done';
@@ -1985,6 +2043,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
      temporary conversations, and the ids of the groups not deleted. */
+  const depsOf = (r) => { try { return typeof host.depCounts === 'function' ? host.depCounts(r.sourceId, r.sessionId) || null : null; } catch (_) { return null; } };
   function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;
     const caps = src.caps;
@@ -2010,9 +2069,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
+      /* Rows of its plan that wait on the user and on other conversations, and rows of others that wait on it (src/dep-graph.js countsOf). */
+      deps: depsOf(r),
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
-      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), open: rules.isOpen(r),
+      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
       ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
@@ -2090,9 +2151,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (info && typeof info === 'object') accounts.push({ id: e.id, label: sources.labelOf(e.source), info: accountOf(info) });
     }
     const last = (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
+    const newSource = newSourceOf(srcs);
     return {
       sections, counts: rules.counts(visible), groups: groups.map((g) => ({ id: g.id, name: g.name })), sources: srcs, accounts,
-      newSource: newSourceOf(srcs), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
+      /* `sources` holds every agent, whose rows and filter need it; `newSources` the ids of those offered for a new
+         conversation (newListOf). */
+      newSource, newSources: newListOf(srcs, newSource), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
       problems: shown.map((e) => ({ id: e.id, label: sources.labelOf(e.source), text: (lists.get(e.id) || {}).problem || '' })).filter((p) => p.text),
       notices: shown.map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
       /* The temporary conversations counting down to their deletion, each a line above the sections with Keep, Delete Now
@@ -2326,6 +2390,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
     /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
+    missingAgents,
+    wantAgents,
     /* fn(sourceId) once newAgent() has changed. */
     onDidChangeNewAgent(fn) { newListeners.add(fn); return { dispose: () => newListeners.delete(fn) }; },
     /* host.newDefault() may give another agent now: the bar is drawn again. */

@@ -1,0 +1,262 @@
+{
+ "module": "plan_common",
+ "calls": [
+  {
+   "get": "STALE"
+  },
+  {
+   "get": "STATES"
+  },
+  {
+   "get": "OPEN_STATES"
+  },
+  {
+   "get": "CLOSED_STATES"
+  },
+  {
+   "get": "WAITING_ON"
+  },
+  {
+   "get": "HELD_STATES"
+  },
+  {
+   "get": "AWAITS_ON"
+  },
+  {
+   "get": "MAX_AWAITS_TITLE"
+  },
+  {
+   "get": "CLAUDE_KEY"
+  },
+  {
+   "get": "OTHER_KEY"
+  },
+  {
+   "get": "ROW_NUMBER"
+  },
+  {
+   "get": "CLAUDE_SOURCE"
+  },
+  {
+   "get": "MAX_QUESTION_CHARS"
+  },
+  {
+   "get": "QUESTION_MARK"
+  },
+  {
+   "get": "SETTINGS_FILE"
+  },
+  {
+   "get": "DEFAULTS"
+  },
+  {
+   "get": "SKILL_SEARCH_VALUES"
+  },
+  {
+   "get": "MAX_DETAIL_LINES"
+  },
+  {
+   "get": "MAX_DETAIL_CHARS"
+  },
+  {
+   "get": "BRIEF_WIDTH"
+  },
+  {
+   "get": "STATUS_PARTS"
+  },
+  {
+   "get": "TAIL_START"
+  },
+  {
+   "get": "TAIL_MAX"
+  },
+  {
+   "get": "SESSION_ID"
+  },
+  {
+   "get": "SESSION_NAME"
+  },
+  {
+   "get": "PLAN_NAME"
+  },
+  {
+   "get": "TURN_SUFFIX"
+  },
+  {
+   "get": "NUDGED_SUFFIX"
+  },
+  {
+   "get": "SETTLED_SUFFIX"
+  },
+  {
+   "get": "OFFERED_SUFFIX"
+  },
+  {
+   "get": "WATERMARK_SUFFIX"
+  },
+  {
+   "get": "TOLD_SUFFIX"
+  },
+  {
+   "get": "IMAGES_TOLD_SUFFIX"
+  },
+  {
+   "get": "COMPACTED_SUFFIX"
+  },
+  {
+   "get": "BRIEFED_SUFFIX"
+  },
+  {
+   "get": "INJECTED_SUFFIX"
+  },
+  {
+   "get": "SKILLS_SUFFIX"
+  },
+  {
+   "get": "SKILLS_SEEN_SUFFIX"
+  },
+  {
+   "get": "SKILL_SEARCH_TOLD_SUFFIX"
+  },
+  {
+   "get": "MODEL_SUFFIX"
+  },
+  {
+   "get": "LOCK_SUFFIX"
+  },
+  {
+   "get": "MODEL_FORMAT"
+  },
+  {
+   "get": "MAX_MODEL_CHARS"
+  },
+  {
+   "get": "MAX_MODEL_CHOICES"
+  },
+  {
+   "get": "MAX_MODEL_EFFORTS"
+  },
+  {
+   "get": "CLOSED_DIR"
+  },
+  {
+   "get": "ARCHIVE_AFTER"
+  },
+  {
+   "get": "ARCHIVED_TITLE_CHARS"
+  },
+  {
+   "get": "PLAN_FORMAT"
+  },
+  {
+   "get": "REFUSED_ERRNOS"
+  },
+  {
+   "get": "LOCK_STALE"
+  },
+  {
+   "get": "LOCK_WAIT"
+  },
+  {
+   "get": "LOCK_POLL"
+  },
+  {
+   "get": "STAMP"
+  },
+  {
+   "get": "STEWARD_NOTICES"
+  },
+  {
+   "get": "PEER_LEAD"
+  },
+  {
+   "get": "PEER_TAG"
+  },
+  {
+   "get": "NOTICE_END"
+  },
+  {
+   "get": "TITLE_SUFFIX"
+  },
+  {
+   "get": "TITLING_SUFFIX"
+  },
+  {
+   "get": "TITLING_FORMAT"
+  },
+  {
+   "get": "TITLE_BY"
+  },
+  {
+   "get": "TITLE_WIDTH"
+  },
+  {
+   "get": "TITLE_EVERY"
+  },
+  {
+   "get": "TITLE_SOON"
+  },
+  {
+   "get": "MAX_SUGGESTED"
+  },
+  {
+   "get": "_MONTH"
+  },
+  {
+   "get": "_DAY"
+  },
+  {
+   "get": "PROGRESS_WORDS"
+  },
+  {
+   "get": "_WORD"
+  },
+  {
+   "get": "_SEP_AFTER"
+  },
+  {
+   "get": "_SEP_BEFORE"
+  },
+  {
+   "get": "RETITLE_DIR"
+  },
+  {
+   "get": "RETITLE_KEY"
+  },
+  {
+   "get": "RETITLE_WAIT"
+  },
+  {
+   "get": "RETITLE_CLAIMED_WAIT"
+  },
+  {
+   "get": "RETITLE_POLL"
+  },
+  {
+   "function": "utf8_output"
+  },
+  {
+   "function": "listed",
+   "args": [
+    [
+     1,
+     "a"
+    ]
+   ]
+  },
+  {
+   "function": "listed",
+   "args": [
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "function": "listed",
+   "args": [
+    null
+   ]
+  }
+ ]
+}

@@ -20,6 +20,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.sessions.claudeCleanupMarginDays` | `14` | User or Workspace | [Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations) |
 | `agentTower.sessions.recentlyClosed` | `10` | User or Workspace | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentTower.sessions.hideBackground` | `true` | User or Workspace | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
+| `agentTower.sessions.newConversationAgents` | `{"claude": true, "codex": true, "antigravity": true, "opencode": true}` | User or Workspace | [Conversations sidebar](conversations.md#choose-which-agents-are-offered) |
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
 | `agentTower.supervisors.noticeBatchMinutes` | `10` | User | [Supervisor panel](supervisor.md#see-when-a-conversation-needs-attention) |
@@ -61,7 +62,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
 | `agentTower.chat.codex.wakeUps` | `true` | User | [Codex](codex.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
-| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity.md#choose-how-agy-starts) |
+| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity-setup.md#choose-how-agy-starts) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | User | [Claude Code](claude.md#when-the-work-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.claude.initialPermissionMode` | empty (last used) | User or Remote | [Claude Code](claude.md#permission-modes) |
 | `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | User or Remote | [Claude Code](claude.md#permission-modes) |
@@ -112,12 +113,13 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.scheduledTasks` | `true` | User | [Scheduled tasks](scheduled-tasks.md#where-scheduled-tasks-appear) |
-| `agentTower.chat.scheduledNewConversations` | `false` | User | [Scheduled tasks](scheduled-tasks.md#tasks-that-start-a-new-conversation) |
+| `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | User | [Manage scheduled tasks](scheduled-tasks-manage.md#what-a-row-shows) |
+| `agentTower.chat.scheduledNewConversations` | `true` | User | [Scheduled tasks](scheduled-tasks-new-conversations.md) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.resources` | `true` | User | [Resources](resources.md#settings), [Token costs](token-costs.md#what-each-feature-adds) |
-| `agentTower.chat.scheduleTools` | `true` | User | [Scheduled tasks](scheduled-tasks.md#tasks-a-model-asks-for), [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.scheduleTools` | `true` | User | [Scheduled tasks](scheduled-tasks-models.md), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
 | `agentTower.chat.tellAntigravityYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Antigravity](antigravity.md#settings) |
@@ -158,12 +160,13 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Group** | yes, as **Agent Tower: New Group**, in a trusted workspace | The folder button in the Conversations sidebar's title bar | [Organize conversations](organize-conversations.md#group-conversations) |
 | **Agent Tower: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | **Agent Tower: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
+| **Agent Tower: Show Conversation Dependencies** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#see-who-waits-on-whom) |
 | **Agent Tower: Next Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: Previous Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes |  | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **Agent Tower: New Scheduled Task** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **New Task** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks.md#make-a-task) |
-| **Agent Tower: Show Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on |  | [Scheduled tasks](scheduled-tasks.md#use-the-scheduled-tasks-view) |
-| **Agent Tower: Pause All Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **Pause All** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks.md#run-pause-edit-and-delete) |
+| **Agent Tower: Show Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on |  | [Scheduled tasks](scheduled-tasks-manage.md#use-the-scheduled-tasks-view) |
+| **Agent Tower: Pause All Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **Pause All** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks-manage.md#run-pause-edit-and-delete) |
 | **New Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
 | **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar | [Chat pages](chat.md#commands) |
@@ -213,8 +216,6 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Download OpenCode 2.4.1** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Set Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Clear Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
-| **Download Python for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Look for Python Again for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
@@ -225,6 +226,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Toggle Focus View** | yes, with a chat tab in front, in a trusted workspace | Ctrl+Alt+F in a chat tab or the Agent Tower Chat view; the **Focus** button under the message box | [Chat pages](chat.md#commands), [Claude Code](claude.md#focus-view) |
 | **Connect a Model Provider** | yes, in a trusted workspace | `Connect a provider…` in a chat tab's model list | [OpenCode](opencode.md#commands) |
 | **Sign In to an Agent** | yes, in a trusted workspace | **Sign in** in Claude Code's or Codex's part of Account & usage, while it needs a sign-in and has none | [Claude Code](claude.md#sign-in), [Codex](codex.md#sign-in) |
+| **Install an Agent…** | yes, in a trusted workspace | The install dialog that opens when an agent is not installed, **Install** under a conversation's error, a tab that can't open its conversation and the note above the **Conversations** list; a link in the descriptions of the settings that name the agents' programs (`program` in each agent's channels, and `agentTower.chat.opencode.path`) | [Install the agents](install-agents.md#let-agent-tower-install-it) |
 | **Codex Settings** | yes, in a trusted workspace | `/settings` in a Codex conversation | [Codex](codex.md#codex-settings) |
 | **Open Codex config.toml** | yes, in a trusted workspace | **Open config.toml** in Codex Settings | [Codex](codex.md#codex-settings) |
 | **Log Out of Codex** | yes, in a trusted workspace | **Log out** in Codex's part of Account & usage, while Codex is signed in with a ChatGPT account or an API key | [Codex](codex.md#check-the-account-and-log-out) |

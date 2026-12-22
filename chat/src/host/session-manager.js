@@ -28,6 +28,7 @@ const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
 const { requestsOutliveTurns, requestOutlivesTurn } = require('../../../src/agent-host/journal');
+const { unreachedNotice } = require('./background');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -123,7 +124,9 @@ const modelOf = (conv) => {
    its code, such as 'elsewhere', and for that code where the conversation is open and whether opening it again may
    work, and what it does in the Agent Tower background process when that has it (src/host/host-let-go.js); for the
    conversation host's leaseHeld, the earlier host that still has it open (`held`, its error's detail: { instanceId,
-   pid, conversations }, src/host/held-host.js). Fields of the wrong type are left out. */
+   pid, conversations }, src/host/held-host.js); and, of any code, whether the engine's program is not installed
+   (`notInstalled`, with the error's `engine`), which the tab offers to install it by. Fields of the wrong type are left
+   out. */
 const failureOf = (err) => {
   const out = {};
   if (!err || typeof err !== 'object') return out;
@@ -131,6 +134,7 @@ const failureOf = (err) => {
   if (typeof err.where === 'string') out.where = err.where.slice(0, 200);
   if (typeof err.retryable === 'boolean') out.retryable = err.retryable;
   if (typeof err.engine === 'string' && err.engine) out.engine = err.engine;
+  if (typeof err.notInstalled === 'boolean') out.notInstalled = err.notInstalled;
   if (typeof err.background === 'string' && err.background) out.background = err.background.slice(0, 40);
   if (out.code === 'leaseHeld' && err.detail && typeof err.detail === 'object' && Number(err.detail.pid) > 0 && typeof err.detail.instanceId === 'string') {
     const list = Array.isArray(err.detail.conversations) ? err.detail.conversations : [];
@@ -614,12 +618,14 @@ function createSessionManager(deps) {
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
       log(`opening ${id} failed: ${(err && err.stack) || err}`);
-      return { ok: false, pid: 0, error: String((err && err.message) || err), ...failureOf(err) };
+      /* Its tab says why (chat-editor.js fail()): for a request no background process took, as the background
+         process's notices say it, without the paths of the connection's error. */
+      return { ok: false, pid: 0, error: unreachedNotice(err) || String((err && err.message) || err), ...failureOf(err) };
     }
   }
 
   /* { ok: true, entry } | { ok: false, pid } (another window has it) | { ok: false, error, code?, where?, retryable?,
-     engine? }, the last four as the engine's error had them (failureOf). */
+     engine?, notInstalled? }, the last five as the engine's error had them (failureOf). */
   function open(id) {
     if (!validId(id)) return Promise.resolve({ ok: false, pid: 0, error: `not a conversation id: ${String(id).slice(0, 80)}` });
     if (entries.has(id)) return Promise.resolve({ ok: true, entry: entries.get(id) });
