@@ -5,15 +5,15 @@
 ### Fixes
 
 - Long setting names in the notes above the **Conversations** list now move to the next line instead of being cut off in the middle of a word.
-- After you reload the window with the side bar closed, the activity bar again shows how many conversations need you.
-- After you pick an item in the status or agent filter of the **Conversations** list, the menu stays next to its button even when the list's scroll bar goes away.
+- After you reload the window with the side bar closed, the activity bar now shows how many conversations need you.
+- In the **Conversations** list, the status or agent filter menu stays next to its button even if picking an item makes the scroll bar disappear.
 
 ### Changes
 
 - VS Code's **Command Palette** now lists 33 Agent Tower commands, down from 94.
-  - The **Command Palette** keeps common commands for settings, agent installation, sign-in and logout. You can still start or open a conversation there, or reopen the one you just closed. Commands with no other way in stay too, such as **Show Status** and **Next Conversation**.
-  - Buttons, menus and slash commands still run the other 61 commands. Default and custom keybindings for those commands keep working.
-  - **Close the Sidebar's Conversation** shows there only while the **Agent Tower Chat** view is narrower than 400 pixels, when its title bar has no close button.
+  - The **Command Palette** still lists commands for settings, model selection, agent installation, sign-in and logout, plus commands to start a conversation, open one or reopen the one you just closed. It also keeps **Show Status**, **Next Conversation** and **Previous Conversation**, which have no button, menu item or keybinding.
+  - Most of the other 61 commands run from buttons, menu items, status bar entries or slash commands, and existing keybindings still work for all 61.
+  - **Close the Sidebar's Conversation**, one of the 61, shows in the **Command Palette** only while the **Agent Tower Chat** view is narrower than 400 pixels, when its title bar has no close button.
   - [Commands](docs/settings.md#commands) lists where to find each command.
 
 ## 2.1.0 - 2026-12-22
