@@ -10,20 +10,21 @@
  * host runs the tasks only while both are on, and it cannot read a window's settings itself. `autostart` is the user's
  * answer to writing the system's entry that starts the host while VS Code is closed (true or false; left out before
  * the user answered), which the host keeps the entry by (src/agent-host/schedules.js). `newConversations` is whether
- * agentTower.chat.scheduledNewConversations is on: the host runs the tasks that start a new conversation only then. A
- * window writes it when
- * either setting changes and each time it connects to the host, so a host that starts with no window reads the last
- * values.
+ * agentTower.chat.scheduledNewConversations is on: the host runs the tasks that start a new conversation only then.
+ * `removeOneTimeAfterDays` is agentTower.chat.scheduledTasksRemoveOneTimeAfterDays, the days a one-time task stays once
+ * it has run or was missed, after which the host removes it (0 keeps them; left out when not a whole number, which the
+ * host takes as 3). A window writes it when any of these settings changes and each time it connects to the host, so a
+ * host that starts with no window reads the last values.
  *
  * It is written as the scheduler's own files are (src/schedules/store.js safeDir and writeJson): the folder this user's
  * and 0700, never a link; the file 0600, written to a new temporary file renamed over it, which replaces a link there
  * rather than writing through it.
  *
- *   write(enabled, { base, now, runInBackground, autostart, newConversations })   { written: true } or { written: false,
- *                                                    reason }
+ *   write(enabled, { base, now, runInBackground, autostart, newConversations, removeOneTimeAfterDays })
+ *                                                    { written: true } or { written: false, reason }
  *   read(base)                                       the file's { enabled, runInBackground, newConversations,
- *                                                    autostart? }, or null when it is not there or cannot be read (no
- *                                                    autostart when not answered)
+ *                                                    autostart?, removeOneTimeAfterDays? }, or null when it is not there
+ *                                                    or cannot be read (no autostart when not answered)
  *
  * No editor API here.
  */
@@ -35,12 +36,17 @@ const { FORMAT, writerStamp } = require('./from-core');
 const FILE = 'enabled.json';
 const folderOf = (base) => path.join(base, 'schedules');
 
-function write(enabled, { base = require('../agent-host/dirs').home(), now = Date.now(), runInBackground = true, autostart = null, newConversations = false } = {}) {
+/* A count of days a file may say. */
+const daysOk = (v) => Number.isInteger(v) && v >= 0 && v <= 3650;
+
+function write(enabled, { base = require('../agent-host/dirs').home(), now = Date.now(), runInBackground = true, autostart = null, newConversations = false,
+  removeOneTimeAfterDays = null } = {}) {
   try {
     fs.mkdirSync(base, { recursive: true, mode: 0o700 });
     const dir = safeDir(folderOf(base));
     writeJson(path.join(dir, FILE), { format: FORMAT, writer: writerStamp({}, now), enabled: enabled === true, runInBackground: runInBackground !== false,
-      newConversations: newConversations === true, ...(typeof autostart === 'boolean' ? { autostart } : {}) });
+      newConversations: newConversations === true, ...(typeof autostart === 'boolean' ? { autostart } : {}),
+      ...(daysOk(removeOneTimeAfterDays) ? { removeOneTimeAfterDays } : {}) });
     return { written: true };
   } catch (e) { return { written: false, reason: String((e && e.message) || e).slice(0, 200) }; }
 }
@@ -48,7 +54,7 @@ function write(enabled, { base = require('../agent-host/dirs').home(), now = Dat
 function read(base = require('../agent-host/dirs').home()) {
   const v = readJson(path.join(folderOf(base), FILE));
   return v && typeof v.enabled === 'boolean' ? { enabled: v.enabled, runInBackground: v.runInBackground !== false, newConversations: v.newConversations === true,
-    ...(typeof v.autostart === 'boolean' ? { autostart: v.autostart } : {}) } : null;
+    ...(typeof v.autostart === 'boolean' ? { autostart: v.autostart } : {}), ...(daysOk(v.removeOneTimeAfterDays) ? { removeOneTimeAfterDays: v.removeOneTimeAfterDays } : {}) } : null;
 }
 
 module.exports = { write, read, FILE };

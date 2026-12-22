@@ -14,7 +14,7 @@
  *     the user allowed it, failed with its reason in schedules.list; a host no window reached runs nothing once no
  *     editor keeps a copy of Agent Tower, and holdsHost() is false;
  *   - the window (src/scheduled-tasks/window.js): the first task that runs with VS Code closed asks once; refused, the
- *     task stays and the view says tasks run only while VS Code is open, with a button that writes the entry later;
+ *     task stays and the view's toggle button Run While Closed is not pressed, a click on it writing the entry later;
  *     the window makes the entry with its extensions folder and asks the host to make it again; one that could not be
  *     written is said, with why;
  *   - the summary's lines about what the launcher could not do (summary.js launcherNews).
@@ -273,8 +273,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([asks.length, asks[0] && asks[0].buttons], [1, [W.ALLOW, W.ONLY_OPEN]], 'the first task that runs with VS Code closed asks once whether Agent Tower may write the entry');
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [false, false, 'absent'], 'refused: the answer is kept, for the host too, and no entry is written');
       const m = x.w.model();
-      eq([m.groups.length, m.entry && m.entry.text, m.entry && m.entry.act], [1, 'Tasks run only while VS Code is open, as you chose.', 'allowClosed'],
-        'the task stays, and the view says it runs only while VS Code is open, with a button to allow it');
+      eq([m.groups.length, m.entry, m.closed.pressed, m.closed.act], [1, null, false, 'allowClosed'],
+        'the task stays; the view draws no line about it, and its button Run While Closed is not pressed, a click allowing it');
       x.sch.note();
       await settle();
       eq(x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length, 1, 'it is not asked again');
@@ -284,13 +284,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [true, true, 'installed'], 'allowed later from the view, the entry is written');
       eq(x.sch.asked.filter((n) => n === 'schedules.entry').length > before, true, 'and the host is asked to make its own reading of it again');
       eq(fs.readFileSync(launcher.dirsFileOf(dirs(x.base)), 'utf8').split('\n').filter(Boolean), ['/x/exts'], 'the launcher\'s list of extensions folders has the window\'s');
-      eq([x.w.model().entry.text, x.w.model().entry.act, x.w.model().entry.label], ['Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.', 'onlyOpen', 'Only While Open'],
-        'the view says tasks run with VS Code closed, with a button to go back to running them only while it is open');
+      eq([x.w.model().entry, x.w.model().closed.pressed, x.w.model().closed.act, x.w.model().closed.title],
+        [null, true, 'onlyOpen', 'Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. On now.'],
+        'the button is pressed, its hover text saying when the system starts the host, and a click goes back to running tasks only while VS Code is open');
       await x.w.act({ type: 'act', act: 'onlyOpen' });
       await settle();
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [false, false, 'absent'], 'taken back from the view, the answer is kept as no, for the host too, and the entry is removed');
-      eq([x.w.model().entry.text, x.w.model().entry.act, x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length], ['Tasks run only while VS Code is open, as you chose.', 'allowClosed', 1],
-        'the view says so again, with the button to allow it, and nothing is asked');
+      eq([x.w.model().entry, x.w.model().closed.pressed, x.w.model().closed.act, x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length], [null, false, 'allowClosed', 1],
+        'the button is no longer pressed, a click allowing it again, and nothing is asked');
     } finally { x.w.dispose(); x.undo(); }
   }
   {

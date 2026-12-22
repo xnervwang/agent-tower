@@ -8,6 +8,10 @@
   - The same install starts from **Install** under a conversation's error, from a tab that can't open its conversation, from the note above the **Conversations** list and from **Agent Tower: Install an Agent…**, which lists the four agents and which are installed.
   - Agent Tower finds a `codex` that OpenAI's install script put in `~/.local/bin` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` without a restart of VS Code, and also looks in npm's global folder, `/opt/homebrew/bin` and `/usr/local/bin`.
 
+- Each scheduled task's row in the **Scheduled tasks** tab and its card in the **Agent map** say how often it runs, such as `Every day at 09:00 · 0 9 * * *`. Hover over it for the full schedule and its time zone.
+  - A one-time task is deleted 3 days after it runs or is missed, with its run history. `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` sets the days, and `0` keeps them. **Run now** on a one-time task is its one run.
+  - The **Run While Closed** button at the top of the tab turns running tasks while VS Code is closed on and off, in place of the line that said so.
+
 ## 2.0.0 - 2026-12-20
 
 ### Fixes
