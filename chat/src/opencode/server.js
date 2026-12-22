@@ -23,7 +23,6 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
-const brand = require('../brand');
 const download = require('./download');
 
 /* Each use of OpenCode looks for it again (findOpenCode), so one installed meanwhile needs no reload. How to install it
@@ -32,8 +31,10 @@ const STEPS = require('../../../src/engines/registry').byId('opencode').install;
 const INSTALL_HINT = `Install OpenCode with \`${STEPS.posix}\` on macOS and Linux, or \`${STEPS.win32}\` on Windows, then try again. If OpenCode is `
   + 'installed somewhere else, set its path in your user settings, or in the remote machine\'s settings over Remote-SSH.';
 
-/* Added to the notFound message where an archive is published for the machine (download.js). */
-const DOWNLOAD_HINT = `Or run "${brand.displayName}: Download OpenCode ${download.VERSION}" from the Command Palette.`;
+/* Added to the notFound message where an archive is published for the machine (download.js). The command is not in the
+   Command Palette; the Conversations sidebar shows its button in the OpenCode note once a conversation has failed to
+   find OpenCode (src/host/session-source.js). */
+const DOWNLOAD_HINT = `Or download OpenCode ${download.VERSION} with the Download OpenCode button in the OpenCode note of the Conversations sidebar.`;
 
 class OpenCodeError extends Error {
   constructor(code, message) {
