@@ -54,7 +54,10 @@ function create({ page, call, until, sleep }) {
     return { source: key[0] || '', id: key[1] || '', title: r.querySelector('.sl-title').textContent, section: sec ? sec.dataset.key : '',
       dot: r.dataset.dot, stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!r.offsetParent && !r.closest('.sl-hidden'),
       marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '',
-      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden') };
+      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden'),
+      /* The alarm clock before the title of a conversation a scheduled task will send to (src/page/session-row.js). */
+      alarm: !!r.querySelector('.sl-alarm') && !r.querySelector('.sl-alarm').hidden && !!r.querySelector('.sl-alarm svg'),
+      alarmTip: (r.querySelector('.sl-alarm') || {}).title || '' };
   }));
   h.wait = (fn, ms = 15000) => until(async () => { const r = await h.rows().catch(() => null); return r && fn(r) ? r : null; }, ms);
   h.find = (rs, id, section) => (rs || []).find((r) => r.id === id && (!section || r.section === section));
@@ -68,8 +71,9 @@ function create({ page, call, until, sleep }) {
   }), 5000);
   h.item = (label, sub = false) => h.sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   /* The filter button's menu: choose() opens it unless it is open and ticks or unticks each choice named ('active',
-     'needs', 'working', 'completed', 'open', 'closed', 'pinned'); count() reads a choice's count while it is open;
-     done() closes it. */
+     'needs', 'working', 'completed', 'open', 'closed', 'pinned', 'scheduled'); count() reads a choice's count while it is
+     open, and ticked() whether it is ticked; done() closes it. */
+  h.ticked = (k) => h.sl.evaluate((k) => { const b = document.querySelector(`.sl-ctx-filter [data-filter="${k}"]`); return b ? b.getAttribute('aria-checked') === 'true' : null; }, k).catch(() => null);
   h.choose = async (...ks) => {
     if (!await h.sl.evaluate(() => !!document.querySelector('.sl-ctx-filter'))) await h.sl.locator('.sl-tools .sl-tool').click();
     for (const k of ks) await h.sl.locator(`.sl-ctx-filter [data-filter="${k}"]`).click();
