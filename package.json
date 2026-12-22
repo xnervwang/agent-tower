@@ -1224,7 +1224,7 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "false"
+          "when": "agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showHistory",
