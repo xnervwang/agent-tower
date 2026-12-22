@@ -26,6 +26,11 @@
 }(typeof self !== 'undefined' ? self : this, (root) => {
   const PAINT_MS = 150;
   const MIN_SCALE = 0.75;
+  /* The room kept for the canvas's scroll bar down its side, which a picture taller than the view brings. */
+  const SCROLL_ROOM = 10;
+  /* The widest picture that fits a canvas `clientWidth` wide made smaller down to MIN_SCALE, with room for that scroll
+     bar: the layout widens a gap for a count no further than this. */
+  const widthFor = (clientWidth) => Math.max(0, clientWidth - 2 - SCROLL_ROOM) / MIN_SCALE;
   const NS = 'http://www.w3.org/2000/svg';
   const WORDS = Object.freeze({
     en: Object.freeze({
@@ -131,10 +136,11 @@
     function paint() {
       if (!on || !G || !GC) return;
       words();
-      const input = { map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() };
+      const room = canvas.clientWidth;
+      const input = { map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
+        ...(room > 0 ? { maxWidth: widthFor(room) } : {}) };
       let next = G.build(input);
       /* Three columns that would not fit even made smaller become two: this conversation's and the rest. */
-      const room = canvas.clientWidth;
       narrow = room > 0 && next.width * MIN_SCALE > room && next.headings.some((h) => h.col === 'left');
       if (narrow) next = G.build({ ...input, narrow: true });
       const sig = JSON.stringify([next.width, next.height, next.headings, next.cards, next.chips, next.edges, next.curves, lit]);
@@ -260,7 +266,8 @@
     function resized() {
       if (!on || !built) return;
       const room = canvas.clientWidth;
-      const wide = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() });
+      const wide = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
+        ...(room > 0 ? { maxWidth: widthFor(room) } : {}) });
       const want = room > 0 && wide.width * MIN_SCALE > room && wide.headings.some((h) => h.col === 'left');
       if (want !== narrow) paint(); else size(canvas.querySelector('svg'));
     }
@@ -299,5 +306,5 @@
     };
   }
 
-  return { create, WORDS, PAINT_MS, MIN_SCALE };
+  return { create, WORDS, PAINT_MS, MIN_SCALE, SCROLL_ROOM, widthFor };
 }));

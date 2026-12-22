@@ -437,3 +437,29 @@ test('a count sits on its line with nothing else within 3 px: no other line, cou
   }
   assert.ok(counted >= 12, `the pictures have counts to read (${counted})`);
 });
+
+test("on a page as narrow as the step's, the narrow picture fits the view made smaller, and its counts keep clear of the lines", () => {
+  const fs = require('fs');
+  const path = require('path');
+  const MV = require('../../media/agent-map-view.js');
+  /* The page width the window step agent-map-view lays the page out at for its narrow pictures. */
+  const step = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'agent-map-view.js'), 'utf8');
+  const page = Number((/const NARROW = (\d+);/.exec(step) || [])[1]);
+  assert.ok(page > 0, 'the step names its narrow width');
+  /* The canvas spans the page; the view keeps 2 px and room for a scroll bar down its side. */
+  const room = page - 2 - MV.SCROLL_ROOM;
+  for (const engine of ['claude', 'codex', 'opencode']) {
+    const r = G.build({ map: stepMap(engine), links: stepLinks(), me: { title: 'Agent map view', dot: 'waiting', engine }, narrow: true, maxWidth: MV.widthFor(page) });
+    assert.ok(r.width * MV.MIN_SCALE <= room + 0.01, `${engine}: ${r.width} px made smaller by ${MV.MIN_SCALE} is ${r.width * MV.MIN_SCALE} px, wider than the ${room} px the view has`);
+    for (const e of r.edges.filter((x) => x.label)) {
+      const rect = { x1: e.mid.x - G.countW(e.label) / 2, x2: e.mid.x + G.countW(e.label) / 2, y1: e.mid.y - G.COUNT_H / 2, y2: e.mid.y + G.COUNT_H / 2 };
+      for (const o of r.edges) if (o !== e) for (const p of piecesOf(o.d)) assert.ok(rectGap(rect, p) >= G.COUNT_CLEAR - 0.15, `${engine}: the count "${e.label}" is ${rectGap(rect, p).toFixed(1)} px from a line`);
+    }
+  }
+  /* A gap is widened for a count where the page has the room, and never past maxWidth: this file's links crowd the
+     sides of this conversation's card more than the step's do. */
+  const of = (maxWidth) => G.build({ map: map(), links: links(), me: { title: 'Main', engine: 'claude' }, narrow: true, maxWidth });
+  const none = of(0), free = of(Infinity), some = of(none.width + 20);
+  assert.ok(free.width > none.width, `with room to spare a gap is widened: ${free.width} px against ${none.width}`);
+  assert.ok(some.width <= none.width + 20, `with ${none.width + 20} px it stays within them: ${some.width}`);
+});
