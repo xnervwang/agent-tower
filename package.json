@@ -947,12 +947,32 @@
       ],
       "commandPalette": [
         {
+          "command": "agentTower.searchSessions",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.filterSessions",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.newSessionGroup",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.findConversation",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "false"
+        },
+        {
           "command": "agentTower.newSession",
           "when": "false"
         },
         {
           "command": "agentTower.chat.addToGroup",
-          "when": "activeCustomEditorId == agentTower.chat.chat && !agentTower.alone && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.copyLink",
@@ -996,19 +1016,19 @@
         },
         {
           "command": "agentTower.chat.addCellToConversation",
-          "when": "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.resolveMergeConflicts",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.refreshWorkPlan",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.openWorkPlanFile",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.showConversations",
@@ -1016,19 +1036,19 @@
         },
         {
           "command": "agentTower.chooseTokenMode",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.newScheduledTask",
-          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.showScheduledTasks",
-          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks"
+          "when": "false"
         },
         {
           "command": "agentTower.pauseAllScheduledTasks",
-          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.showWorkPlanDetail",
@@ -1060,7 +1080,7 @@
         },
         {
           "command": "agentTower.showAttention",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.openAttention",
@@ -1088,39 +1108,39 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canRename && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.forkConversation",
-          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canFork && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.pauseGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.resumeGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.clearGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.archiveConversation",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.setGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
@@ -1128,19 +1148,19 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.acceptProposedDiff",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.rejectProposedDiff",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.reviewSessionChanges",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.refreshSessionChanges",
@@ -1148,11 +1168,11 @@
         },
         {
           "command": "agentTower.chat.acceptChangeAtCursor",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.rejectChangeAtCursor",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.acceptChange",
@@ -1180,11 +1200,11 @@
         },
         {
           "command": "agentTower.chat.nextPrompt",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.previousPrompt",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.focusLastMessage",
@@ -1204,15 +1224,15 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
+          "when": "agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.hideHistory",
-          "when": "agentTower.chat.sidebarHistory == open && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.chooseModel",
@@ -1224,7 +1244,7 @@
         },
         {
           "command": "agentTower.chat.downloadOpenCode",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.setBedrockApiKey",
@@ -1244,7 +1264,7 @@
         },
         {
           "command": "agentTower.chat.trustCodexWorkPlanHooks",
-          "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.installClaudeWorkPlanPlugin",
@@ -1256,7 +1276,7 @@
         },
         {
           "command": "agentTower.chat.showMcpServers",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.showLogs",
@@ -1268,7 +1288,7 @@
         },
         {
           "command": "agentTower.chat.chooseReplyStreaming",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.stopBackgroundConversations",
@@ -1284,19 +1304,19 @@
         },
         {
           "command": "agentTower.chat.openWalkthrough",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.toggleFocusView",
-          "when": "(activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.connectProvider",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.focusInput",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.blurInput",
@@ -1304,15 +1324,15 @@
         },
         {
           "command": "agentTower.chat.insertAtMention",
-          "when": "editorIsOpen && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.addToConversation",
-          "when": "editorIsOpen && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.addToCodexChat",
-          "when": "editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.fixWithOpenCode",
@@ -1320,31 +1340,31 @@
         },
         {
           "command": "agentTower.chat.newOpenCodeConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newClaudeConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newCodexConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newCodexConversationInSidebar",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newAntigravityConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodex",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexSidebar",
-          "when": "agentTower.chat.codexFound && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.tabBarOpenCodexSidebar",
@@ -1352,7 +1372,7 @@
         },
         {
           "command": "agentTower.chat.addFileToConversation",
-          "when": "editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.implementTodo",
@@ -1368,11 +1388,11 @@
         },
         {
           "command": "agentTower.chat.openCodexSettings",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexConfig",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.logOutOfCodex",
@@ -1384,23 +1404,23 @@
         },
         {
           "command": "agentTower.chat.openClaudeAccountUsage",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openClaudeInTerminal",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openOpenCodeInTerminal",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexInTerminal",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.cycleCodexSpeed",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexCommandMenu",

@@ -14,7 +14,7 @@ You can start it in any way this window starts a new conversation:
 
 - The bar, or **New Session** in the sidebar's title bar
 - `Ctrl+N` (`Cmd+N` on macOS) on a chat page
-- **New Conversation** or an agent's own new conversation command in the Command Palette
+- **New Conversation** in the Command Palette
 - **New Session** in the chat sidebar's title bar
 
 A Claude Code conversation started this way opens in a tab, even if you started it from the chat sidebar.

@@ -194,7 +194,7 @@ test('a channel with no program starts the engine\'s; one no longer in the setti
   x.dispose();
 });
 
-test('from the Command Palette it asks which channel when there are several, and opens beside the editor', async () => {
+test('run with no argument, it asks which channel when there are several, and opens beside the editor', async () => {
   let s = setup({ picked: 'Work' });
   assert.equal(await s.t.open(), true);
   assert.equal(s.picks.length, 1);
@@ -281,11 +281,11 @@ test("a Claude Code page's /terminal stands in for the program's and runs the co
   x.dispose();
 });
 
-test('the command is registered and contributed, in the Command Palette of a trusted folder', () => {
+test('the command is registered and contributed, and left out of the Command Palette: a Claude Code conversation\'s command menu and /terminal run it', () => {
   assert.equal(COMMAND, 'agentTower.chat.openClaudeInTerminal');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /registerCommand\(`\$\{brand\.prefix\}\.openClaudeInTerminal`, \(arg\) => claudeTerminal\.open\(/);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   assert.deepEqual(pkg.contributes.commands.filter((x) => x.command === COMMAND), [{ command: COMMAND, title: 'Open Claude Code in Terminal', category: 'Agent Tower' }]);
-  assert.deepEqual(pkg.contributes.menus.commandPalette.filter((x) => x.command === COMMAND), [{ command: COMMAND, when: 'isWorkspaceTrusted' }]);
+  assert.deepEqual(pkg.contributes.menus.commandPalette.filter((x) => x.command === COMMAND), [{ command: COMMAND, when: 'false' }]);
 });

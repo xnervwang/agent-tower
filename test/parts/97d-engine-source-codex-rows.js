@@ -460,7 +460,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],
     'Pause Goal, Resume Goal and Clear Goal are commands of Agent Tower');
   eq(['pause', 'resume', 'clear'].map((a) => ((pkg.contributes.menus.commandPalette || []).find((m) => m.command === `agentTower.chat.${a}Goal`) || {}).when),
-    Array(3).fill('activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted'), 'shown in the command palette for a chat tab in front, in a trusted workspace');
+    Array(3).fill('false'), 'left out of the command palette: the goal bar, the background map and the row menu run them');
 
   all.dispose();
   ok('the sources go with the registration');

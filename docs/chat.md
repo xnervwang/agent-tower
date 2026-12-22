@@ -10,13 +10,6 @@ For where Agent Tower finds each program and how to sign in, see [Claude Code](c
 
 ## Start a conversation
 
-To start a conversation with a specific agent, open the **Command Palette** and run one of these commands:
-
-- **New Claude Code Conversation**
-- **New Codex Conversation in a Tab**
-- **New Antigravity Conversation**
-- **New OpenCode Conversation**
-
 **New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
 
 Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs. Setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection. The bar skips an agent you turn off in `agentTower.sessions.newConversationAgents`, and one whose program Agent Tower can't find; see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered).
@@ -117,11 +110,11 @@ You can open a conversation from any of the four agents in the **Agent Tower Cha
 ![An OpenCode conversation in the Agent Tower Chat view in the sidebar, beside a chat tab](../images/shots/chat-sidebar.png)
 
 - Click **New in sidebar** to start a conversation in the **Agent Tower Chat** view with the agent shown on the **New** bar. You can also use the **New Conversation in the Sidebar** command or the **+** button in the **Agent Tower Chat** title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
-- To switch conversations, click the history button in the view's title bar or run **Session History**, then pick a conversation. While the list is open, click **Hide Session History** to close it.
+- To switch conversations, click the history button in the view's title bar, then pick a conversation. While the list is open, click **Hide Session History** to close it.
 
 A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view says so and a notification offers **Take over here**, as for a chat tab. If you choose it, the conversation opens here. The other window closes its tab or clears its **Agent Tower Chat** view.
 
-Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar.
+Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar. To remove the conversation then, run **Close the Sidebar's Conversation** from the Command Palette.
 
 The view remembers its conversation for the workspace and shows it again after a reload. Hiding the view or switching the side bar to another view leaves the conversation running.
 
@@ -649,7 +642,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 
 ## Commands
 
-In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the four agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md#commands) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Process**.
+In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New Conversation**. [Commands](settings.md#commands) lists which commands are in the **Command Palette** and where else you can use each one. You can use each command in the table in conversations with at least two of the four agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md#commands) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Process**.
 
 | Command | What it does |
 | --- | --- |
