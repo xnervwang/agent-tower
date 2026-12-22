@@ -3605,24 +3605,26 @@ async function main() {
         expect: 'The panel at the bottom shows Agent Tower\'s Conversations view, which lists this conversation by its title (possibly cut short) with no icon in front of it (Agent Tower draws a source\'s logo only once more than one source is registered) and no activity dot, since the conversation has stopped.',
         part: '#workbench\\.parts\\.panel' });
 
-      // 4b. With a second source registered, Agent Tower draws this source's logo on its rows, in each theme.
+      // 4b. With a second source registered, Agent Tower draws an icon of this source on its rows, in each theme: the
+      //     letter icon its tabs have when the source gives row icons (chat/src/host/logo.js, <prefix>tab-<state>-<theme>-
+      //     <hash>.svg), otherwise its logo with the row's dot (src/sourceicons.js, under conversation-icons/).
       const second = await call(`const ap = vscode.extensions.getExtension('xnervwang.agent-tower').exports.agentTower;
         const r = ap.registerSource({ protocol: 1, id: 'look-second', label: 'Second source', listConversations: async () => [] });
         global.__lookSecond = r.registration; return r.accepted;`);
       const logoShown = () => until(() => page.evaluate(() => {
         const panel = document.getElementById('workbench.parts.panel');
-        return !!panel && [...panel.querySelectorAll('.monaco-list-row *')].some((e) => /conversation-icons/.test(e.style.backgroundImage || ''));
+        return !!panel && [...panel.querySelectorAll('.monaco-list-row *')].some((e) => /conversation-icons|tab-[A-Za-z]+-(?:light|dark)-/.test(e.style.backgroundImage || ''));
       }), 30000);
-      check(second === true && await logoShown(), "with a second source registered, Agent Tower's rows of this source show the Agent Tower logo", { second });
+      check(second === true && await logoShown(), "with a second source registered, Agent Tower's rows of this source show the source's icon", { second });
       await page.mouse.move(800, 300);
       await shot('05b-agent-tower-logo-dark', { features: ['Agent Tower logo'],
-        expect: 'Agent Tower\'s Conversations view in the dark theme: this conversation\'s row starts with the Agent Tower logo, the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour, in light grey, readable against the dark panel, about the size of a tree icon, with no activity dot since the conversation has stopped.',
+        expect: 'Agent Tower\'s Conversations view in the dark theme: this conversation\'s row starts with OpenCode\'s icon, the letter O in a small square in OpenCode\'s blue, the same icon as its chat tab (framed, not filled, since the conversation\'s program has stopped), followed by the title.',
         part: '#workbench\\.parts\\.panel' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme');
       await logoShown();
       await page.mouse.move(800, 300);
       await shot('05c-agent-tower-logo-light', { features: ['Agent Tower logo'],
-        expect: 'The same Conversations view in the light theme: the row\'s Agent Tower logo is now dark grey on the light panel (the OpenCode mark: an upright rectangular frame with the lower two thirds of its inside filled in a fainter tone of the same colour), readable, with no dot.',
+        expect: 'The same Conversations view in the light theme: the row still starts with OpenCode\'s letter icon, the O in a small square in OpenCode\'s blue, drawn for the light theme.',
         unchanged: 'The rows and their titles, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.panel' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
