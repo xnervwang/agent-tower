@@ -1,0 +1,33 @@
+{
+ "script": "record-background",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PID": "4321",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ],
+ "stderr": "exact",
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000004.tasks": "{\"at\": 1, \"pid\": 1, \"domain\": \"old\", \"event\": \"Stop\", \"tasks\": [{\"id\": \"old\"}], \"crons\": []}\n"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000004",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}",
+  "background_tasks": [
+   {
+    "id": "b1",
+    "type": "local_bash",
+    "status": "running",
+    "description": "Build the engine"
+   }
+  ]
+ }
+}

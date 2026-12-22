@@ -1,0 +1,49 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "calls": [
+    {
+      "get": "TAIL_BYTES"
+    },
+    {
+      "get": "MAX_REPLY_CHARS"
+    },
+    {
+      "get": "MAX_SAID"
+    },
+    {
+      "get": "MAX_SAID_CHARS"
+    },
+    {
+      "get": "NOT_TYPED"
+    },
+    {
+      "get": "STATE_WORDS"
+    },
+    {
+      "get": "TOOL_RESULT"
+    },
+    {
+      "get": "LEAD_LINE"
+    },
+    {
+      "get": "REPLY_SUFFIX"
+    },
+    {
+      "get": "REPLY_FORMAT"
+    },
+    {
+      "get": "NOBODY_SAID"
+    },
+    {
+      "get": "BRIEF_WIDTHS"
+    }
+  ]
+}

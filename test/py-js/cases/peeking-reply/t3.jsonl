@@ -1,0 +1,4 @@
+{"type": "user", "timestamp": "2026-12-03T10:00:00Z", "message": {"role": "user", "content": "Before the bad row."}, "uuid": "r1"}
+{"type": "assistant", "timestamp": "2026-12-03T10:01:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "A reply."}]}}
+{"type": "user", "timestamp": "2026-12-03T10:02:00Z", "message": "a string where an object goes"}
+{"type": "assistant", "timestamp": "2026-12-03T10:03:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "After the bad row."}]}}

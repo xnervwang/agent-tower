@@ -1,0 +1,9 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nPlease rebase."
+ }
+}

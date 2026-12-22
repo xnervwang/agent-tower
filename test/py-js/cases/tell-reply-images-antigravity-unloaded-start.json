@@ -1,0 +1,20 @@
+{
+ "agent": "antigravity",
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat-home"
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true,\"unloaded\":true}",
+  "data/a9000000-0000-4000-8000-0000000000a1.images-told": "{\"told\": true, \"folder\": \"{ROOT/}/chat-home/scratch/a9000000-0000-4000-8000-0000000000a1\"}"
+ },
+ "stdin": {
+  "hook_event_name": "SessionStart",
+  "session_id": "a9000000-0000-4000-8000-0000000000a1",
+  "cwd": "/work/repo",
+  "in_panel": true
+ }
+}

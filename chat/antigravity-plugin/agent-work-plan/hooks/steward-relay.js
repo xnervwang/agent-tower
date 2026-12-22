@@ -62,7 +62,7 @@
  *
  * Of the stewards that manage a conversation, only its lead acts on it: sends it messages, renames, closes, resumes or
  * archives it. The others observe it. Each request carries the conversation's current lead term from stewards.json
- * (steward_table.py) and a sequence number that follows the requests for it already in the relay folder. It is written
+ * (steward_table.js) and a sequence number that follows the requests for it already in the relay folder. It is written
  * as <id>.v4.json, which windows of older builds ignore. The window checks again right before it acts, and refuses a
  * request when this steward does not lead the conversation or the lead changed after the request was written; the script
  * prints the window's reason. When another steward already leads the conversation, the script refuses before it writes a
@@ -78,7 +78,7 @@
  * --rename gives the conversation a new title, once plan_common.check_title passes it: a rename is refused while the user's
  * title stands, within a day of the last rename by the conversation or a supervisor, for a title wider than
  * plan_common.TITLE_WIDTH, and for a date, a percentage or a word about progress in it. A rename the user asked for takes
- * --said-at with the time steward-peek.py --said <this steward's session id> prints for the user's message; it is held
+ * --said-at with the time steward-peek.js --said <this steward's session id> prints for the user's message; it is held
  * only to the width, and the request carries "asked" and "saidAt" for the window to check that message as it does for
  * --transfer. When this steward renamed or suggested a title less than 30 minutes before, the script prints a reminder to
  * ask the user first, and still renames. A rename the user did not ask for is recorded as this steward's latest in its
@@ -157,7 +157,7 @@
  * --take. "New conversations" does not add them back either. Agent Tower requires a request the user typed in this
  * steward's conversation no more than 30 minutes before the command. By default it uses the latest message the user typed
  * there. If the user typed another message in this steward's conversation after asking for the move, --said-at "<time>"
- * selects the request by the time steward-peek.py --said <this steward's session id> prints for it, such as
+ * selects the request by the time steward-peek.js --said <this steward's session id> prints for it, such as
  * 2026-01-15 09:30:00 UTC. Notices, handoffs, messages from other sessions and messages Agent Tower typed in from other
  * conversations do not count as messages the user typed. If Agent Tower typed the latest user message in this steward's
  * conversation from its Answer view, it refuses the move. The script prints the user's message that asked for the move,
@@ -167,7 +167,7 @@
  * request.
  *
  * --transfer <target session id> --auto <session id or key> moves one conversation on this steward's "byNew" list
- * (steward_table.py) to a Claude Code conversation that is already a steward, without the user's request. It reads the
+ * (steward_table.js) to a Claude Code conversation that is already a steward, without the user's request. It reads the
  * reason from standard input and sends it with the request (`auto`, `text`); it takes no --said-at. The script refuses
  * before writing a request if the conversation is not on that list, the target is not a steward, no reason is given, more
  * than one conversation is given or --said-at is present. Agent Tower checks that the target is already a Claude Code
@@ -183,12 +183,12 @@
  *
  * --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> asks for the conversation to use that
  * model, that effort or both from its next message; an empty model ('') changes only the effort. It is for a change the
- * user asked for, so --said-at is required: the time steward-peek.py --said <this steward's session id> prints for the
+ * user asked for, so --said-at is required: the time steward-peek.js --said <this steward's session id> prints for the
  * user's message, or that time in epoch milliseconds. supervising.request_model writes the request, first checking the
  * model and the effort against the choices in the conversation's model record when it has any; the window does the rest,
  * through Agent Tower for another agent's conversation.
  *
- * A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. An OpenCode session id, which
+ * A key "<source id>:<session id>" (steward_table.js) names another agent's conversation. An OpenCode session id, which
  * starts with ses_, also names one alone, and so does a Codex thread id or an Antigravity session id that this steward's
  * list holds only as that agent's conversation (steward_table.key_for); any other bare id is read as a Claude Code session
  * id. As with a Claude Code conversation, only the conversation's lead steward can send a plain message or run --rename,
@@ -205,7 +205,7 @@
  * through Agent Tower's confirmRequest() instead of reading the steward's transcript.
  *
  * A plain message, --rename, --take, --drop, --all, --new, --take-lead, --hand-over and --model go through the shared
- * functions in supervising.py, which the supervisor tools of Codex and OpenCode call too. They make the
+ * functions in supervising.js, which the supervisor tools of Codex and OpenCode call too. They make the
  * checks above, write the request with the caller's key, "command" as `via` and the call as given, and wait for the
  * window's answer.
  * This script prints what supervising.describe() says of it.
@@ -262,7 +262,7 @@ const GONE = {
   anyway: 'only a conversation\'s lead sends it messages',
   to: 'a hand-off always goes to the conversation\'s lead supervisor',
 };
-/* Each action supervising.py carries out, with the kind of request function that runs it. */
+/* Each action supervising.js carries out, with the kind of request function that runs it. */
 const SHARED = { '': 'relay', '--rename': 'relay', '--take': 'manage', '--drop': 'manage', '--all': 'manage', '--new': 'manage',
   '--take-lead': 'take-lead', '--hand-over': 'hand-over' };
 /* Added to the window's refusal of a conversation named by a bare id read as a Claude Code session id, when the
@@ -484,7 +484,7 @@ const environ = () => (IO ? IO.env : process.env);
 const stdin_isatty = () => tty.isatty(0);
 
 /**
- * The key of the conversation running this command (steward_table.py): the session id its agent names in
+ * The key of the conversation running this command (steward_table.js): the session id its agent names in
  * plan_agent.SELF_ENV, a Claude Code one in lower case and another agent's as "<plan_agent.SOURCE_ID>:<session id>";
  * "" when it names none.
  */
@@ -520,7 +520,7 @@ function folders(given) {
 }
 
 /**
- * `request` with the caller, "command" as `via` and the call it came from, as supervising.py writes them: while
+ * `request` with the caller, "command" as `via` and the call it came from, as supervising.js writes them: while
  * Agent Tower keeps the supervisors' table, it asks the caller's own extension, through confirmRequest() with the
  * request's action as the kind, whether the conversation ran this command (Agent Tower's docs/protocol.md, "Supervisor
  * request kinds"). `fields` are the ones that kind has, each always given.
@@ -767,7 +767,7 @@ function archive(args) {
 }
 
 /**
- * Parses a time as steward-peek.py --said prints it ("2026-01-15 09:30:00 UTC"), or an ISO time read as UTC when it
+ * Parses a time as steward-peek.js --said prints it ("2026-01-15 09:30:00 UTC"), or an ISO time read as UTC when it
  * has no zone, into milliseconds since the epoch; null when it does not parse.
  */
 function said_at(text) {
@@ -803,7 +803,7 @@ function transfer(args) {
       }
       at = said_at(args[i + 1]);
       if (at === null) {
-        print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".');
+        print('Not done: --said-at takes a time as steward-peek.js --said prints it, such as "2026-01-15 09:30:00 UTC".');
         return 2;
       }
       i += 2;
@@ -966,7 +966,7 @@ function model(args) {
     const raw = strip(given['--said-at']);
     at = /^[0-9]+$/.test(raw) ? Number(raw) : said_at(raw);
     if (!truthy(at)) {
-      print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC", '
+      print('Not done: --said-at takes a time as steward-peek.js --said prints it, such as "2026-01-15 09:30:00 UTC", '
         + 'or that time in epoch milliseconds.');
       return 2;
     }
@@ -1050,7 +1050,7 @@ function suggest_title(args) {
     print(fmt('Not noted: "%s" is the title already.', wanted));
     return 1;
   }
-  /* Where a rename through supervising.py keeps this steward's titling record too. */
+  /* Where a rename through supervising.js keeps this steward's titling record too. */
   const mine = supervising.titling_plan({ plans: data }, sup, me);
   const soon = soon_note(mine);
   let earlier;
@@ -1093,7 +1093,7 @@ function run(argv) {
     }
     said_at_ms = said_at(args[i + 1]);
     if (said_at_ms === null) {
-      print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".');
+      print('Not done: --said-at takes a time as steward-peek.js --said prints it, such as "2026-01-15 09:30:00 UTC".');
       return 2;
     }
     args = [...args.slice(0, i), ...args.slice(i + 2)];
@@ -1280,7 +1280,7 @@ function run(argv) {
     if (resuming) {
       print(fmt('Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Tower is '
         + 'opening the conversation; a long one can take a few minutes to load, and %s. Check later with '
-        + 'steward-peek.py %s whether it is open.', text ? 'the message is sent once it has' : 'nothing more is needed', target));
+        + 'steward-peek.js %s whether it is open.', text ? 'the message is sent once it has' : 'nothing more is needed', target));
     } else {
       print('Unclear whether it was done: a window took the request but gave no answer in time.');
     }
@@ -1311,7 +1311,7 @@ function main(argv, io) {
 }
 
 /**
- * Runs `action` through supervising.py; `given` is the conversation's key, or on or off, or the conversation as the
+ * Runs `action` through supervising.js; `given` is the conversation's key, or on or off, or the conversation as the
  * command named it for --take and --drop. `named` is the conversation as the command named it.
  */
 function shared(action, me, given, text, data, said_at_ms, asking, other, named = '') {

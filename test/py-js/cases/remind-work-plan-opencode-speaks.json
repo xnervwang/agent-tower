@@ -1,0 +1,21 @@
+{
+ "agent": "opencode",
+ "script": "remind-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/ses_df3c20000ffeFakeSession017.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\"}]}",
+  "data/ses_df3c20000ffeFakeSession017.turn": "{\"prompt\": \"t1\", \"began\": 1766361600.25, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false, \"calls\": 2}"
+ },
+ "stdin": {
+  "session_id": "ses_df3c20000ffeFakeSession017",
+  "turn_id": "t1",
+  "hook_event_name": "PostToolUse",
+  "cwd": "{ROOT}",
+  "tool_name": "bash",
+  "tool_input": {
+   "command": "echo a > b"
+  }
+ }
+}

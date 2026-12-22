@@ -1,0 +1,30 @@
+{
+ "format": 1,
+ "agent": "claude",
+ "model": "model-x",
+ "label": "Model X",
+ "effort": "high",
+ "writtenAt": 1700000000000,
+ "choices": [
+  {
+   "model": "model-y",
+   "label": "Model Y",
+   "efforts": [
+    "low",
+    "high"
+   ]
+  },
+  {
+   "model": "model-z"
+  }
+ ],
+ "change": {
+  "by": "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa",
+  "byTitle": "Release supervisor",
+  "at": 1700000000000,
+  "from": {
+   "model": "model-w",
+   "effort": "low"
+  }
+ }
+}

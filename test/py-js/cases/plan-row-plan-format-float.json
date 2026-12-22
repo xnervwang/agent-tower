@@ -1,0 +1,22 @@
+{
+ "script": "plan-row",
+ "args": [
+  "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
+  "add",
+  "todo",
+  "x"
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ],
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\"format\": 2.0, \"nodes\": []}"
+ }
+}

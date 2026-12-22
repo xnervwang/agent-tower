@@ -1,0 +1,190 @@
+{
+  "module": "tell-skill-search",
+  "files": {
+    "on/config.json": "{\"skillSearch\":\"on\"}",
+    "off/config.json": "{\"skillSearch\":\"off\"}",
+    "off/11111111-2222-4333-8444-555555555555.skill-search-told": "{\"told\":true,\"command\":\"x\"}",
+    "relay/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"^Done\"}",
+    "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n"
+  },
+  "calls": [
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "turn_id": "t1",
+          "prompt": "hi",
+          "cwd": "/w"
+        },
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "turn_id": "t1",
+          "prompt": "hi",
+          "cwd": "/w"
+        },
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/on/11111111-2222-4333-8444-555555555555.skill-search-told"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "SessionStart",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "source": "compact"
+        },
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "turn_id": "t1",
+          "prompt": "hi",
+          "cwd": "/w"
+        },
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "22222222-2222-4333-8444-555555555555",
+          "turn_id": "t1",
+          "prompt": "hi",
+          "cwd": "/w"
+        }
+      ],
+      "kwargs": {
+        "directory": "{ROOT}/on"
+      }
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "turn_id": "t1",
+          "prompt": "hi",
+          "cwd": "/w"
+        },
+        "{ROOT}/off"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/off/11111111-2222-4333-8444-555555555555.skill-search-told"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "SessionStart",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "source": "compact"
+        },
+        "{ROOT}/off"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/off/11111111-2222-4333-8444-555555555555.skill-search-told"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "SessionStart",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "source": "compact",
+          "transcript_path": "{ROOT}/t.jsonl"
+        },
+        "{ROOT}/relay"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/relay/11111111-2222-4333-8444-555555555555.skill-search-told"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "11111111-2222-4333-8444-555555555555",
+          "turn_id": "t1",
+          "prompt": "hi",
+          "cwd": "/w",
+          "transcript_path": "{ROOT}/t.jsonl"
+        },
+        "{ROOT}/relay"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {},
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "session_id": "11111111-2222-4333-8444-555555555555"
+        },
+        "{ROOT}/nowhere"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        [
+          "x"
+        ],
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        null,
+        "{ROOT}/on"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        "s",
+        "{ROOT}/on"
+      ]
+    }
+  ]
+}

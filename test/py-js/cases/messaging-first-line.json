@@ -1,0 +1,924 @@
+{
+ "note": "clean_title, first_line and compose on the examples the shared test gives Agent Tower's src/message-line.js, and more",
+ "module": "messaging",
+ "calls": [
+  {
+   "function": "clean_title",
+   "args": [
+    "Release notes",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    " ⏳ Temp\ttitle  ",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "👑",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Tabs andbreaks\r\nhere",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Emoji 😀 kept",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "a\u0000bc",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Unread ✉︎",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Rung 🔔️ now",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "a  b   c",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "   ",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "line sep par",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "🛎🛎bell",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "mid👑️dle",
+    "sid"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Release notes"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    " ⏳ Temp\ttitle  "
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "👑"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Tabs andbreaks\r\nhere"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Emoji 😀 kept"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "a\u0000bc"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Unread ✉︎"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Rung 🔔️ now"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "a  b   c"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "   "
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "line sep par"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "🛎🛎bell"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "mid👑️dle"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [],
+   "kwargs": {
+    "title": "By name",
+    "session_id": "sid"
+   }
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "",
+    ""
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    null,
+    "fallback id"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    5,
+    7
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "",
+    " a\"b\nc "
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "👑",
+    ""
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": []
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Release notes",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " ⏳ Temp\ttitle  ",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "👑",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Tabs andbreaks\r\nhere",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Emoji 😀 kept",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "a\u0000bc",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Unread ✉︎",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Rung 🔔️ now",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "a  b   c",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "   ",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "line sep par",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "🛎🛎bell",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "mid👑️dle",
+    "codex",
+    "sid"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "abc-1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "claude-code",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "opencode-plus",
+    "ses_X1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "has space",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    " x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "x "
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "a\nb"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex\n",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex\n\n",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "x\n"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    5
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    5,
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    null,
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    null
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "co:dex",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "a\"b"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "\""
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    "q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\""
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex",
+    ""
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "abc-1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "claude-code",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "opencode-plus",
+    "ses_X1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "has space",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    " x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "x "
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "a\nb"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex\n",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex\n\n",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "x\n"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    5
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    5,
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    null,
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    null
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "co:dex",
+    "x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "a\"b"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "\""
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    "q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\"q\""
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex",
+    ""
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    "Please rebase.\nThanks"
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    null
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    ""
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    5
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    [
+     1,
+     "a"
+    ]
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    {
+     "k": 1.5
+    }
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    "abc",
+    true
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "has space",
+    "abc",
+    "text"
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "Alpha",
+    "codex",
+    " abc",
+    "text"
+   ]
+  }
+ ]
+}

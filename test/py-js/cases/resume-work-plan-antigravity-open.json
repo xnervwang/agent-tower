@@ -1,0 +1,26 @@
+{
+ "agent": "antigravity",
+ "script": "resume-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": ""
+ },
+ "mask": [
+  "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+00:00"
+ ],
+ "files": {
+  "t.jsonl": "{\"type\":\"assistant_text\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"text\":\"an ordinary reply\"}\n",
+  "data/a9000000-0000-4000-8000-000000000001.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "data/closed/a9000000-0000-4000-8000-000000000001.json": "{}"
+ },
+ "stdin": {
+  "hook_event_name": "SessionStart",
+  "source": "compact",
+  "session_id": "a9000000-0000-4000-8000-000000000001",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}"
+ }
+}

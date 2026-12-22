@@ -1,0 +1,14 @@
+{
+ "script": "../../../../test/py-js/cases/run-event-table/entry",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "files": {
+  "data/config.json": "{\"unloaded\": true, \"extensionMarkers\": [\"{ROOT}/editor\"]}\n",
+  "editor/keep": "x\n"
+ }
+}

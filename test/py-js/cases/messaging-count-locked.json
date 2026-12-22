@@ -1,0 +1,93 @@
+{
+ "note": "count_message and _lock while the lock is held: after PAIRS_LOCK_WAIT they go on without it; with a file where the messages folder goes nothing is written",
+ "module": "messaging",
+ "env": {
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:box-1"
+ },
+ "files": {
+  "h1/messages/pairs.json.lock/held": "x",
+  "h3/messages": "a file"
+ },
+ "calls": [
+  {
+   "function": "count_message",
+   "args": [
+    "a:1",
+    "b:2",
+    1000,
+    "{ROOT}/h1"
+   ]
+  },
+  {
+   "function": "_lock",
+   "args": [
+    "{ROOT}/h1"
+   ]
+  },
+  {
+   "function": "_unlock",
+   "args": [
+    "{ROOT}/h1"
+   ]
+  },
+  {
+   "function": "_lock",
+   "args": [
+    "{ROOT}/h2"
+   ]
+  },
+  {
+   "function": "_lock",
+   "args": [],
+   "kwargs": {
+    "home": "{ROOT}/h2"
+   }
+  },
+  {
+   "function": "_unlock",
+   "args": [],
+   "kwargs": {
+    "home": "{ROOT}/h2"
+   }
+  },
+  {
+   "function": "_lock",
+   "args": [
+    "{ROOT}/h2"
+   ]
+  },
+  {
+   "function": "_unlock",
+   "args": [
+    "{ROOT}/h2"
+   ]
+  },
+  {
+   "function": "_unlock",
+   "args": [
+    "{ROOT}/h2"
+   ]
+  },
+  {
+   "function": "count_message",
+   "args": [
+    "a:1",
+    "b:2",
+    1000,
+    "{ROOT}/h3"
+   ]
+  },
+  {
+   "function": "read_pairs",
+   "args": [
+    "{ROOT}/h1"
+   ]
+  },
+  {
+   "function": "_lock",
+   "args": [
+    5
+   ]
+  }
+ ]
+}

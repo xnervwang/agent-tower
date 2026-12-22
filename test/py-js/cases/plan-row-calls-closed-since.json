@@ -1,0 +1,114 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done",
+     "closed": "2020-01-01T00:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done",
+     "since": "2020-01-01T00:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "todo",
+     "closed": "2020-01-01T00:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done"
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done",
+     "closed": "2020-01-01T00:00:00+00:00",
+     "children": [
+      {
+       "state": "dropped",
+       "closed": "2199-01-01T00:00:00+00:00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done",
+     "closed": "2020-01-01T00:00:00+00:00",
+     "children": [
+      {
+       "state": "todo"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done",
+     "closed": "2020-01-01T00:00:00+00:00",
+     "children": [
+      {
+       "archived": true
+      },
+      "x",
+      {
+       "state": "done",
+       "since": "2020-01-01T00:00:00+00:00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    {
+     "state": "done",
+     "closed": "1970-01-01T00:00:00+00:00",
+     "since": "2020-01-01T00:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "function": "closed_since",
+   "args": [
+    "x"
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

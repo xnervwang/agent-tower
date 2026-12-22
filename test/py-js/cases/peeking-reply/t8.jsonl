@@ -1,0 +1,9 @@
+{"type": "user", "timestamp": "2026-12-08T10:00:00Z", "message": {"role": "user", "content": "m0"}, "uuid": "m0"}
+{"type": "user", "timestamp": "2026-12-08T10:00:01Z", "message": {"role": "user", "content": "m1"}, "uuid": "m1"}
+{"type": "user", "timestamp": "2026-12-08T10:00:02Z", "message": {"role": "user", "content": "m2"}, "uuid": "m2"}
+{"type": "user", "timestamp": "2026-12-08T10:00:03Z", "message": {"role": "user", "content": "m3"}, "uuid": "m3"}
+{"type": "user", "timestamp": "2026-12-08T10:00:04Z", "message": {"role": "user", "content": "m4"}, "uuid": "m4"}
+{"type": "user", "timestamp": "2026-12-08T10:00:05Z", "message": {"role": "user", "content": "m5"}, "uuid": "m5"}
+{"type": "user", "timestamp": "2026-12-08T10:00:06Z", "message": {"role": "user", "content": "m6"}, "uuid": "m6"}
+{"type": "user", "timestamp": "2026-12-08T10:00:07Z", "message": {"role": "user", "content": "m7"}, "uuid": "m7"}
+{"type": "assistant", "timestamp": "2026-12-01T10:01:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "no newline at the end"}]}}

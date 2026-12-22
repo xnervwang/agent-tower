@@ -1,0 +1,87 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "id_text",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    2049
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    9007199254740991
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    9007199254740992
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    -1
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    "5"
+   ]
+  },
+  {
+   "function": "id_text",
+   "args": [
+    [
+     1
+    ]
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

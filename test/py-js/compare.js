@@ -43,7 +43,8 @@
  * and for a script:
  *   script    the script's name without .py or .js, e.g. "plan-row"
  *   args      its arguments
- *   stdin     its standard input: a string, or { "file": "<file beside the case>" }, or a value written as JSON
+ *   stdin     its standard input: a string, or { "file": "<file beside the case>" } (with "bytes": true its bytes as
+ *             they are, with no placeholders filled, for input that is not UTF-8), or a value written as JSON
  *   stdin_as  "pipe" (default) or "file": the standard input given through a pipe, or as a file under the root opened
  *             for reading, which is how a here-document reaches a command and what a script that checks whether it was
  *             given input sees
@@ -245,7 +246,9 @@ function runSide(c, caseDir, side, { python }) {
     if (!fs.existsSync(file)) return { root, missing: file };
     let input = '';
     if (typeof c.stdin === 'string') input = fill(c.stdin, root);
-    else if (c.stdin && typeof c.stdin === 'object' && typeof c.stdin.file === 'string') input = fill(fs.readFileSync(path.join(caseDir, c.stdin.file), 'utf8'), root);
+    else if (c.stdin && typeof c.stdin === 'object' && typeof c.stdin.file === 'string') {
+      input = c.stdin.bytes === true ? fs.readFileSync(path.join(caseDir, c.stdin.file)) : fill(fs.readFileSync(path.join(caseDir, c.stdin.file), 'utf8'), root);
+    }
     else if (c.stdin !== undefined) input = JSON.stringify(fill(c.stdin, root));
     const prog = side === 'py' ? python : process.execPath;
     const filled = fill(c.args || [], root);

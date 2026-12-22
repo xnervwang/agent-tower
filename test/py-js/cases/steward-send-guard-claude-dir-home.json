@@ -1,0 +1,19 @@
+{
+  "module": "steward-send-guard",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]",
+    "HOME": "{ROOT}/home//"
+  },
+  "calls": [
+    {
+      "function": "claude_dir"
+    },
+    {
+      "function": "sessions"
+    }
+  ]
+}

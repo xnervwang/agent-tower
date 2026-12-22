@@ -1,0 +1,21 @@
+{
+ "agent": "opencode",
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat-home"
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true,\"unloaded\":true}",
+  "data/ses_df3c20000ffeFakeSession0a1.images-told": "{\"told\": true, \"folder\": \"{ROOT/}/chat-home/scratch/ses_df3c20000ffeFakeSession0a1\"}"
+ },
+ "stdin": {
+  "hook_event_name": "SessionStart",
+  "session_id": "ses_df3c20000ffeFakeSession0a1",
+  "cwd": "/work/repo",
+  "prompt": "hi",
+  "in_panel": true
+ }
+}

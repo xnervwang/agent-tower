@@ -1,0 +1,7 @@
+{
+ "pid": 11,
+ "sessionId": "B0000000-0000-4000-8000-0000000000B2",
+ "status": "busy",
+ "cwd": "/work",
+ "pidDomain": "linux:elsewhere:pid:[4026531836]"
+}
