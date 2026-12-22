@@ -439,4 +439,30 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([top.state, ((top.children || [])[0] || {}).title, JSON.parse(fs.readFileSync(outside, 'utf8')).nodes[0].state],
       ['doing', 'B', 'todo'], 'the plan in the data folder has the changes, and the file outside it is as it was');
   }
+
+  /* A SessionStart clears the turn records nothing wrote for SWEEP_DAYS, but those of the conversation it is for, the
+     same in run-event.py and run-event.js: each sweeps a folder of its own, laid out alike, with files 31 days old and
+     new ones. test/py-js/compare.js cannot give a file an old time. */
+  {
+    const old = (Date.now() - 31 * 86400 * 1000) / 1000;
+    const lay = (name) => {
+      const folder = tmp(name);
+      const files = [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'];
+      for (const f of files) fs.writeFileSync(path.join(folder, f), '{}\n');
+      fs.mkdirSync(path.join(folder, 'a folder'));
+      for (const f of [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'a folder']) fs.utimesSync(path.join(folder, f), old, old);
+      return folder;
+    };
+    const left = (folder) => fs.readdirSync(folder).sort();
+    const pyFolder = lay('agy-sweep-py');
+    const jsFolder = lay('agy-sweep-js');
+    const hooks = path.join(root, ROOT, 'hooks');
+    const py = cp.spawnSync(python, ['-B', '-c', 'import importlib, sys; sys.path.insert(0, sys.argv[1]); importlib.import_module("run-event").sweep(sys.argv[2], sys.argv[3])',
+      hooks, pyFolder, CONV], { encoding: 'utf8', env: baseEnv });
+    const js = cp.spawnSync(process.execPath, ['-e', 'require(require("path").join(process.argv[1], "run-event.js")).sweep(process.argv[2], process.argv[3])',
+      hooks, jsFolder, CONV], { encoding: 'utf8', env: baseEnv });
+    const want = [`${CONV}.jsonl`, `${CONV}.turn.json`, 'a folder', 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'].sort();
+    eq([py.status, js.status, left(pyFolder), left(jsFolder)], [0, 0, want, want],
+      'run-event.py and run-event.js each sweep away the turn records of other conversations 31 days old, and keep this conversation\'s, the new ones and a folder');
+  }
 };
