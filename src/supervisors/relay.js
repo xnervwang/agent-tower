@@ -219,7 +219,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        optional, as typed.js createLastTyped gives them: for the request of a supervisor that runs
  *                        steward-relay.py, the message before it has to be one the user typed there, and the message
  *                        --said-at names one the user typed there in the 30 minutes before it
- *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
+ *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
  *   open(asker, folder, text, { temp, open, by }), setModel(key, { model, effort, by }), draft(key, row, text, from),
@@ -454,9 +454,10 @@ function create(deps) {
     return Object.assign({ outcome: 'kept', reason: `the note did not reach it (${(r && r.reason) || 'no answer'}), and it is told who leads it at its next turn` }, lead);
   };
 
-  /* Whether a conversation on supervisor `s`'s full list may give up its place (deps.room, service.js roomOf), which
-     lets a supervisor open one then; true when this place cannot tell. */
-  const roomFor = (s) => { try { return typeof deps.room !== 'function' || (deps.room(s) || []).length > 0; } catch (_) { return true; } };
+  /* Why supervisor `s`'s list takes no more conversations now (deps.full, service.js fullFor), which keeps it from opening
+     one, since what it opens is ticked for it; '' when this place cannot tell. */
+  const fullFor = (s) => { try { return typeof deps.full === 'function' ? String(deps.full(s) || '') : ''; } catch (_) { return ''; } };
+  const fullRefusal = (why) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}, or wait until one is no longer active` });
 
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
@@ -504,7 +505,8 @@ function create(deps) {
       if (auto && !t0[to]) return { outcome: 'refused', reason: `${titled(to)} is not a supervisor, and a move without the user's request does not make one` };
     } else if (action === 'open') {
       if (!path.isAbsolute(String(to || ''))) return { outcome: 'refused', reason: 'the folder is not an absolute path' };
-      if (!mine.all && table.fullReason(mine) && !roomFor(asker)) return { outcome: 'refused', reason: `${table.fullReason(mine)}, and ${table.ROOMLESS}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}` };
+      const full = mine.all ? '' : fullFor(asker);
+      if (full) return fullRefusal(full);
     } else if (archiving) {
       if (!ids.length || ids[0] !== to || ids.some((x) => !keys.isClaude(x) && !keys.allowed(x))) return { outcome: 'refused', reason: 'the request names something that is not a conversation a supervisor can archive' };
       if (ids.length > ARCHIVE_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${ARCHIVE_MAX} go in one request` };
@@ -514,8 +516,8 @@ function create(deps) {
       return { outcome: 'refused', reason: `a supervisor cannot act on ${keys.labelOf(to)} conversations` };
     } else if (action !== 'take-lead' && action !== 'hand-over' && action !== 'resume' && !table.manages(t0, asker, to)) {
       return { outcome: 'refused', reason: 'that conversation is not one this supervisor manages' };
-    } else if (action === 'resume' && !table.manages(t0, asker, to) && table.fullReason(mine) && !roomFor(asker)) {
-      return { outcome: 'refused', reason: `${table.fullReason(mine)}, and ${table.ROOMLESS}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}` };
+    } else if (action === 'resume' && !table.manages(t0, asker, to) && fullFor(asker)) {
+      return fullRefusal(fullFor(asker));
     }
     const model = action === 'model' ? trimmed(req.model) : '', effort = action === 'model' ? trimmed(req.effort) : '';
     if (action === 'model') {

@@ -58,7 +58,7 @@ const STEWARDS_FILE = 'stewards.json';
 const WINDOWS_DIR = 'windows';
 /* Agent Tower rewrites a window's entry while the window is open (shared/host/window-entries.js). */
 const WINDOW_STALE_SECONDS = 120;
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
 const MAX_NAME = 200;
 const CLAUDE = 'claude-code';
 /* Who takes a supervisor's request, in the words of an answer that says nothing took it: `%s` is the conversation whose

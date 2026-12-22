@@ -56,12 +56,15 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
 
   const plans = tmp('peek-plans');
   const cxPlan = path.join(plans, 'Managed2.json'), ocPlan = path.join(plans, 'ses_Managed03.json');
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const joined = Date.now();
   const table = (leads = {}) => ({ version: 5,
     stewards: {
-      [LEAD]: { manages: [M], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build' } },
+      [LEAD]: { manages: [M], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build' }, since: { [M]: joined } },
       [CX]: { manages: [M, CXM, OCM], at: 3, title: 'Codex supervisor', names: { [M]: 'Fix the build', [CXM]: 'Port the parser', [OCM]: 'Docs pass' },
-        paths: { [CXM]: cxPlan, [OCM]: ocPlan } },
-      [OC]: { manages: [OCM2], at: 4, title: 'OpenCode supervisor', names: { [OCM2]: 'Review docs' }, paths: { [OCM2]: path.join(plans, 'ses_Managed04.json') } },
+        paths: { [CXM]: cxPlan, [OCM]: ocPlan }, since: { [M]: joined, [CXM]: joined, [OCM]: joined } },
+      [OC]: { manages: [OCM2], at: 4, title: 'OpenCode supervisor', names: { [OCM2]: 'Review docs' }, paths: { [OCM2]: path.join(plans, 'ses_Managed04.json') },
+        since: { [OCM2]: joined } },
     },
     leads: Object.assign({ [M]: { lead: LEAD, term: 3, at: 1, why: 'first' }, [CXM]: { lead: CX, term: 2, at: 1, why: 'first' },
       [OCM]: { lead: CX, term: 1, at: 1, why: 'first' }, [OCM2]: { lead: OC, term: 1, at: 1, why: 'first' } }, leads) });

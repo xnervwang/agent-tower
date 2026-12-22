@@ -63,9 +63,11 @@ function makeEnv(t) {
   const table = (stewards) => fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5, stewards,
     leads: { [OC]: { lead: `opencode-plus:${SUP}`, term: 1, at: 1, why: 'first' }, [CX]: { lead: `opencode-plus:${SUP}`, term: 1, at: 1, why: 'first' },
       [CC]: { lead: CC_LEAD, term: 1, at: 1, why: 'first' } }, tickets: {} }));
+  /* The three joined the list just now, so each is active and gets its line in the list (steward.py active_of). */
+  const joined = Date.now();
   const supervising = {
     [`opencode-plus:${SUP}`]: { manages: [OC, CX, CC], at: 2, title: 'OpenCode lead', names: { [OC]: 'Docs pass', [CX]: 'Port the parser', [CC]: 'Release work' },
-      paths: { [OC]: path.join(plans, `${LOOKED}.json`), [CX]: cxPlan } },
+      paths: { [OC]: path.join(plans, `${LOOKED}.json`), [CX]: cxPlan }, since: { [OC]: joined, [CX]: joined, [CC]: joined } },
     [CC_LEAD]: { manages: [CC], at: 1, title: 'Release lead', names: { [CC]: 'Release work' } },
   };
   table(supervising);

@@ -98,8 +98,11 @@ function takeWhy(r) {
 const STALE_WHY = 'Reload the window first: it runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so a change made here would not be saved';
 const MANAGED_WHY = 'Another supervisor manages this conversation, so it cannot be a supervisor until it leaves that supervisor\'s list';
 const SUPERVISOR_WHY = 'This conversation is a supervisor, and a supervisor is not managed by another';
-const FULL_WHY = 'In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour. '
-  + 'Another agent\'s closed conversation also keeps its place.';
+/* What makes a conversation on a list active (src/supervisors/service.js isActive), for the hovers of the heading's
+   count and of a list that has the most active ones it can have. */
+const ACTIVE_WHAT = 'open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list '
+  + 'in the last hour, or active in the last hour';
+const FULL_WHY = `Active: ${ACTIVE_WHAT}. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`;
 const ALL_WHY = 'Ticks every conversation listed and every one opened later. Supervisors are never ticked.';
 const NEW_WHY = 'Ticks every conversation that starts from now on, except supervisors. Conversations open now keep their ticks.';
 /* An eye at the row's text size, in the colour of the text around it (.eyes sets a fainter one). */
@@ -171,11 +174,14 @@ function subjectsOf(svc, list, t, isOpen) {
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
  *   { front: { key, title, agent, manageable } | null, why: '' | 'none' | 'cannot' | 'managed', ledBy: { lead, observers } | null,
- *     choose: { subject, list } | null, all, newer, count, closed, observed, full, stale, groups: [{ key, name, rows: [row] }] }
+ *     choose: { subject, list } | null, all, newer, count, active, closed, observed, full, stale, groups: [{ key, name, rows: [row] }] }
  * The panel is about the supervisor chosen under Supervisor at its top (opts.subject, a key) while that one is still
  * offered there (subjectsOf), otherwise about the conversation in front. `choose` is what that box offers and which of
  * it is chosen ('' for "The conversation in front"); null, and no box, while nothing but the conversation in front
  * could be chosen and nothing is.
+ * `active` counts the active conversations on the list (svc.activeOf), null from a service without it; the heading
+ * shows it only while some on the list are not active, so that a list of active ones keeps its heading as short as
+ * before. `full` is set while the list takes no more conversations (svc.fullFor).
  * Only the conversations open are listed (opts.isOpen, a window shows it or its agent
  * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
  * Claude Code conversations a VS Code window shows by that window (opts.windows, the window entries beside the table),
@@ -189,7 +195,7 @@ function subjectsOf(svc, list, t, isOpen) {
  * (opts.canStop(sourceId), or true for every row).
  */
 function model(svc, front, opts = {}) {
-  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [] };
+  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, active: null, closed: 0, observed: 0, full: false, stale: false, groups: [] };
   if (!svc) return out;
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
@@ -220,7 +226,8 @@ function model(svc, front, opts = {}) {
   const open = new Set(list.filter((c) => isOpen(c)).map((c) => c.key));
   out.closed = mine ? mine.manages.filter((k) => !open.has(k)).length : 0;
   out.observed = mine ? mine.manages.filter((k) => leads.roleOf(t, st.leads, key, k) === 'observer').length : 0;
-  out.full = !!(mine && table.fullReason(mine)) && !svc.roomOf(key).length;
+  out.active = mine && typeof svc.activeOf === 'function' ? svc.activeOf(key).length : null;
+  out.full = !!mine && typeof svc.fullFor === 'function' && !!svc.fullFor(key);
   const nowMs = typeof svc.now === 'function' ? svc.now() : Date.now();
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
   const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
@@ -337,11 +344,14 @@ function body(m) {
   if (m.ledBy) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
-  const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
+  const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. `
+    + `One that isn't open counts toward the list's limit of ${table.MAX_ACTIVE} active conversations only while it is active otherwise.`)}">${m.closed} not open</span>` : '';
+  const active = m.count && typeof m.active === 'number' && m.active < m.count ? `, <span class="active" data-why="${esc(`${m.active} of the ${m.count} conversations on this list ${m.active === 1 ? 'is' : 'are'} active: `
+    + `${ACTIVE_WHAT}. A list can have ${table.MAX_ACTIVE} active conversations at most; the others don't count toward that.`)}">${m.active} active</span>` : '';
   const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`
-    + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
+    + `<span>: ${m.count}${active}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
     + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
     + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
     + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></span></div>`);
@@ -355,7 +365,7 @@ function body(m) {
       + `greyed out. To make it one, untick it in the Supervisor panel of ${by.length > 1 ? 'each of them' : 'that supervisor'}, or ask a supervisor, in its own `
       + 'conversation, to move conversations to it.</p>');
   }
-  if (m.full) lines.push(`<p class="full" data-why="${esc(FULL_WHY)}">This list is full at ${table.MAX_MANAGED} conversations, all of them in use; untick one first.</p>`);
+  if (m.full) lines.push(`<p class="full" data-why="${esc(FULL_WHY)}">This list has ${table.MAX_ACTIVE} active conversations, the most it can have; untick one, or wait until one is no longer active.</p>`);
   if (m.closed) {
     lines.push(`<p class="away">${m.closed} ticked conversation${m.closed === 1 ? ' is' : 's are'} not open, so ${m.closed === 1 ? 'it is' : 'they are'} not listed below. `
       + wrap(lockWhy, `<button data-act="untickClosed"${locked ? ' disabled' : ''}>Untick ${m.closed === 1 ? 'it' : 'them'}</button>`) + '</p>');

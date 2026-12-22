@@ -274,7 +274,8 @@ messages in that conversation instead, oldest first, each with its time.
 Read with it rather than opening transcripts yourself. Keep what you learn in your answer, not in your plan: the
 conversation's own plan is where its work is recorded, and a copy in yours would go stale.
 
-`supervise_list` returns the list you get at the start of each turn, as it stands now.
+`supervise_list` returns your whole list as it stands now: a line for each conversation on it, the active ones first as
+in the list you get at the start of each turn, then the inactive ones, each marked inactive.
 
 === other-agents
 The conversations you manage can belong to four agents: Claude Code, Codex, OpenCode and Antigravity. Agent Tower shows
