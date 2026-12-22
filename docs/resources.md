@@ -86,7 +86,7 @@ No list appears when a [temporary conversation](temporary-conversations.md#what-
 
 ## The Resources view
 
-**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. It shows what the conversation you select in the **Conversations** view has registered. A question or plan row you select counts as its conversation. While no conversation is selected there, it shows the conversation in front, the one the **Work plan** view follows. To clear the selection, press Escape in the **Conversations** view. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view is hidden while no conversation has a registration file.
+**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. When you select a conversation in the **Conversations** view, **Resources** lists the files, folders and worktrees that conversation has registered. Under each conversation, the **Conversations** view also shows rows for its plan questions and for the plan rows it is working on. Selecting one of those rows counts as selecting the conversation it belongs to. While no conversation is selected there, it shows the conversation in front, the one the **Work plan** view follows. To clear the selection, press Escape in the **Conversations** view. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view is hidden while no conversation has a registration file.
 
 ### Read an item
 
