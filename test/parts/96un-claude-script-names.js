@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * What Agent Tower tells a supervisor's model to run names the script its own skill names: a Claude Code supervisor's
- * plugin runs on Node, so it is told steward-relay.js and steward-peek.js, and an Antigravity one, whose plugin runs
- * Python, steward-relay.py (src/supervisors/keys.js relayScript(), relay.js, service.js, table.js PEEK_SKILL). The chat
+ * What Agent Tower tells a supervisor's model to run names the script its own skill names: the plugins of Claude Code
+ * and Antigravity run on Node, so a Claude Code supervisor is told steward-relay.js and steward-peek.js, and an
+ * Antigravity one steward-relay.js (src/supervisors/keys.js relayScript(), relay.js, service.js, table.js PEEK_SKILL). The chat
  * page still takes a notice that names steward-peek.py, as older transcripts hold, for one of Agent Tower's.
  * Agent Tower's own readers of the plugin's constants read them from claude_data.js: the window's claude-data.js, the
  * unit checks' harness, the injection statistics and the window tests' readme shots and supervisors step.
@@ -19,7 +19,7 @@ module.exports = async ({ eq, root }) => {
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const CLAUDE = '00000000-0000-4000-8000-0000000000c1';
   const AGY = 'antigravity:00000000-0000-4000-8000-0000000000c2';
-  eq([keys.relayScript(CLAUDE), keys.relayScript(AGY)], ['steward-relay.js', 'steward-relay.py'], 'a Claude Code supervisor runs steward-relay.js, an Antigravity one steward-relay.py');
+  eq([keys.relayScript(CLAUDE), keys.relayScript(AGY)], ['steward-relay.js', 'steward-relay.js'], 'a Claude Code supervisor and an Antigravity one run steward-relay.js');
   eq([table.PEEK_SKILL.includes('steward-peek.js'), table.PEEK_SKILL.includes('.py')], [true, false], 'a Claude Code supervisor is told to peek with steward-peek.js');
   const relay = fs.readFileSync(path.join(root, 'src', 'supervisors', 'relay.js'), 'utf8');
   const service = fs.readFileSync(path.join(root, 'src', 'supervisors', 'service.js'), 'utf8');
