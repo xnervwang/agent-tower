@@ -644,12 +644,13 @@ const compiled = new Map();
 
 /**
  * re.compile(pattern, flags): a RegExp that matches what Python's pattern matches. `flags` is a string of Python's
- * letters: "i" (IGNORECASE), "s" (DOTALL), "m" (MULTILINE), "a" (ASCII); the pattern's own (?aimsux) count too.
+ * letters: "i" (IGNORECASE), "s" (DOTALL), "m" (MULTILINE), "a" (ASCII), "x" (VERBOSE); the pattern's own (?aimsux)
+ * count too.
  * \d, \s, \w and \b take their Unicode meaning (str.isspace() for \s, letters, digits and _ for \w), . leaves out only
  * \n, $ also matches before a newline that ends the text, (?P<name>...) and (?P=name) name groups, and {,n} and a
  * brace that is no repeat read as Python reads them. Raises error, as re.error, for what neither can read, and for
- * what this does not take: VERBOSE and LOCALE, flags for part of a pattern, conditional groups, and \S, \W and \D in
- * a class under ASCII.
+ * what this does not take: flags for part of a pattern, conditional groups, \S and \W in a class, and \D in a class
+ * under ASCII.
  */
 function py_compile(pattern, flags = '') {
   if (pattern instanceof RegExp) return pattern;
@@ -684,7 +685,8 @@ function translate(pattern, given) {
       if (f && p[j] === ')') for (const x of f) flags.add(x);
     }
   }
-  if (flags.has('x') || flags.has('L')) throw reError('VERBOSE and LOCALE patterns are not read here');
+  if (flags.has('L')) throw reError('cannot use LOCALE flag with a str pattern');
+  const verbose = flags.has('x');
   const ascii = flags.has('a');
   const W = ascii ? 'A-Za-z0-9_' : WORD_CLASS;
   const S = ascii ? ' \\t\\n\\r\\f\\v' : SPACE_CLASS;
@@ -764,6 +766,11 @@ function translate(pattern, given) {
   let i = 0;
   while (i < n) {
     const c = p[i];
+    if (verbose && ' \t\n\r\v\f'.includes(c)) { i += 1; continue; }
+    if (verbose && c === '#') {
+      while (i < n && p[i] !== '\n') i += 1;
+      continue;
+    }
     if (c === '\\') {
       const [text, next] = escape(i, false);
       out += text;

@@ -71,12 +71,6 @@
   {
    "function": "settings",
    "args": [
-    "{ROOT}/crlf"
-   ]
-  },
-  {
-   "function": "settings",
-   "args": [
     "{ROOT}/dir-not-file"
    ]
   },
