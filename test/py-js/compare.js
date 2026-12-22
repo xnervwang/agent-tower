@@ -23,6 +23,10 @@
  * text there with \r\n and the Node scripts with \n, and each side reads the other's. Exit status 0 when every case agrees, 1 when one
  * does not, 2 for a case that cannot be read.
  *
+ * A command that runs one of the plugin's scripts is the one place the two forms differ on purpose: Python writes
+ * "<python> <hooks>/<name>.py", Node "<Agent Tower's launcher> <hooks>/<name>.js". In what either side wrote, both are put
+ * back as "<run <name>>", quoted or not; a launcher with a .py script, or Python with a .js one, is left as it is.
+ *
  * A case is a JSON file:
  *   agent     "claude", "codex", "opencode" or "antigravity": whose hooks folder (default "claude")
  *   files     a folder beside the case copied as each root, or an object { "<path under the root>": "<text>" }
@@ -94,6 +98,7 @@ const plain = (v) => {
   if (v instanceof Set) return [...v].map(plain).sort();
   if (Array.isArray(v)) return v.map(plain);
   if (v instanceof RegExp) return { pattern: v.source };
+  if (v && typeof v === 'object' && v.constructor && v.constructor.name === 'PyFloat') return v.value;
   if (v === null || v === undefined) return null;
   if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = plain(v[k]); return o; }
   if (['boolean', 'number', 'string'].includes(typeof v)) return v;
@@ -168,11 +173,19 @@ function rootForms(root) {
   return [...forms].sort((a, b) => b.length - a.length);
 }
 
-/* `text` with this side's root written as "{ROOT}" and the case's masks applied. */
+/* A script run by Python, or by Agent Tower's Node launcher, each word quoted or not. */
+const RUNS = [
+  /(['"]?)([^\s'"]*\bpython[0-9.]*(?:\.exe)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.py\3(?![A-Za-z0-9_.-])/g,
+  /(['"]?)([^\s'"]*\brun-node(?:\.cmd)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.js\3(?![A-Za-z0-9_.-])/g,
+];
+
+/* `text` with this side's root written as "{ROOT}", the commands that run the plugin's scripts as "<run <name>>",
+   and the case's masks applied. */
 function norm(text, root, masks) {
   let t = String(text);
   if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
+  for (const re of RUNS) t = t.replace(re, (all, q1, prog, q2, dir, name) => `<run ${name}>`);
   for (const m of masks) t = t.replace(m, '<masked>');
   return t;
 }
