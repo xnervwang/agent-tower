@@ -1,0 +1,129 @@
+{
+ "note": "shared_home, messages_dir, _pairs_path and host_record with AGENT_WORK_PLAN_HOME set, and this machine named by AGENT_WORK_PLAN_PID_DOMAIN",
+ "module": "messaging",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:box-1"
+ },
+ "calls": [
+  {
+   "function": "shared_home",
+   "args": []
+  },
+  {
+   "function": "messages_dir",
+   "args": []
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    "{ROOT}/given"
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [],
+   "kwargs": {
+    "home": "{ROOT}/named"
+   }
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    "{ROOT}/x/"
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    "{ROOT}//x//../y"
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    "/abs"
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "function": "messages_dir",
+   "args": [],
+   "kwargs": {
+    "place": "x"
+   }
+  },
+  {
+   "function": "_pairs_path",
+   "args": []
+  },
+  {
+   "function": "_pairs_path",
+   "args": [
+    "{ROOT}/p"
+   ]
+  },
+  {
+   "function": "_pairs_path",
+   "args": [],
+   "kwargs": {
+    "home": "{ROOT}/q"
+   }
+  },
+  {
+   "function": "host_record",
+   "args": []
+  },
+  {
+   "function": "host_record",
+   "args": [
+    "{ROOT}/h"
+   ]
+  },
+  {
+   "function": "host_record",
+   "args": [],
+   "kwargs": {
+    "home": "{ROOT}/k"
+   }
+  },
+  {
+   "function": "host_record",
+   "args": [
+    0
+   ]
+  }
+ ]
+}
