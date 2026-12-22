@@ -1,0 +1,189 @@
+{
+ "note": "Every constant the module gives, and every function it gives by name (compared by kind)",
+ "module": "messaging",
+ "calls": [
+  {
+   "get": "PREFIX"
+  },
+  {
+   "get": "MIDDLE"
+  },
+  {
+   "get": "SUFFIX"
+  },
+  {
+   "get": "MAX_TITLE"
+  },
+  {
+   "get": "MAX_ID"
+  },
+  {
+   "get": "MAX_TEXT"
+  },
+  {
+   "get": "SOURCE"
+  },
+  {
+   "get": "MARKS"
+  },
+  {
+   "get": "MESSAGES_DIR"
+  },
+  {
+   "get": "PAIRS_FILE"
+  },
+  {
+   "get": "FORMAT"
+  },
+  {
+   "get": "KEY"
+  },
+  {
+   "get": "MESSAGE_WAIT"
+  },
+  {
+   "get": "MESSAGE_CLAIMED_WAIT"
+  },
+  {
+   "get": "MESSAGE_LIVE_WAIT"
+  },
+  {
+   "get": "MESSAGE_POLL"
+  },
+  {
+   "get": "ATTENTION_DIR"
+  },
+  {
+   "get": "ATTENTION_STALE"
+  },
+  {
+   "get": "HOST_DIR"
+  },
+  {
+   "get": "PAIRS_FORMAT"
+  },
+  {
+   "get": "DEFAULT_MAX"
+  },
+  {
+   "get": "MAX_LIMIT"
+  },
+  {
+   "get": "WINDOW"
+  },
+  {
+   "get": "PAIRS_LOCK_STALE"
+  },
+  {
+   "get": "PAIRS_LOCK_WAIT"
+  },
+  {
+   "get": "MAX_PAIRS"
+  },
+  {
+   "get": "LOCK_SUFFIX"
+  },
+  {
+   "get": "SESSION_NAME"
+  },
+  {
+   "get": "_breaks"
+  },
+  {
+   "get": "_usable_session"
+  },
+  {
+   "get": "_plain"
+  },
+  {
+   "get": "clean_title"
+  },
+  {
+   "get": "first_line"
+  },
+  {
+   "get": "compose"
+  },
+  {
+   "get": "parse_line"
+  },
+  {
+   "get": "message_from"
+  },
+  {
+   "get": "is_message"
+  },
+  {
+   "get": "messages_in"
+  },
+  {
+   "get": "shared_home"
+  },
+  {
+   "get": "messages_dir"
+  },
+  {
+   "get": "_read_json"
+  },
+  {
+   "get": "host_record"
+  },
+  {
+   "get": "taker_runs"
+  },
+  {
+   "get": "_answer"
+  },
+  {
+   "get": "request_message"
+  },
+  {
+   "get": "_pairs_path"
+  },
+  {
+   "get": "_time"
+  },
+  {
+   "get": "_notice"
+  },
+  {
+   "get": "read_pairs"
+  },
+  {
+   "get": "_lock"
+  },
+  {
+   "get": "_unlock"
+  },
+  {
+   "get": "_current"
+  },
+  {
+   "get": "count_message"
+  },
+  {
+   "get": "_write_pairs"
+  },
+  {
+   "get": "wait_words"
+  },
+  {
+   "get": "limit_reason"
+  },
+  {
+   "get": "_quote"
+  },
+  {
+   "get": "describe"
+  },
+  {
+   "get": "_listing"
+  },
+  {
+   "get": "refused_write"
+  },
+  {
+   "get": "write_atomic"
+  }
+ ]
+}
