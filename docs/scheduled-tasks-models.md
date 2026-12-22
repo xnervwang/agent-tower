@@ -24,7 +24,7 @@ You control the permission mode, the folder's trust and whether the task can run
 
 ## Approve or reject a model's task
 
-You approve each task the model makes, and each change it makes to a task's prompt or run times. The task cannot run while its row says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. To review the request on the chat page, see [Over the message box](scheduled-tasks-manage.md#over-the-message-box).
+Each task the model makes needs your approval, and so does each change it makes to a task's prompt or run times. The task cannot run while its row in the **Scheduled tasks** view says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. You can also review the request on the chat page: see [Over the message box](scheduled-tasks-manage.md#over-the-message-box).
 
 The **Approve…** dialog shows the destination conversation under **Sends to**, the run times and time zone under **When**, and the end date under **Ends**. **Asked for by** identifies the requester, **Revision** gives the version number, and **Prompt** shows the full prompt. Choose **Approve** in the dialog to approve that version only. If the task has changed since the view loaded the list, it stays unapproved and Agent Tower asks you to review it again.
 
