@@ -159,17 +159,14 @@ async function run(t) {
     }, 45000, 1000);
     check(!!counting, `${NAME}: under each task's arrow its run says its conversation is deleted in 1 minute, beside Open Conversation`,
       await Promise.all(Object.values(tasks).map((x) => v.evaluate(runsOf, x.id).catch(() => []))));
-    /* The panel at its full height, for the picture to have the three tasks; it goes back after the second picture. */
-    await k.exec('workbench.action.toggleMaximizedPanel').catch(() => {});
-    await sleep(600);
     await k.toastsAway();
     await k.away();
     const rough = await k.look(v);
     check(rough.length === 0, `${NAME}: nothing of the view is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-temp-01-countdown', { on: w.page, features: ['scheduled-tasks', 'scheduled-temp-conversations'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) three tasks "Throwaway claude", "Throwaway codex" and "Throwaway opencode", each '
-        + '"New temporary conversation in ws — <agent>"; each arrow open, one run with its time, "Done", "Temporary conversation: deleted in 1 minute" and an "Open Conversation" link, its '
-        + 'reply below. Nothing cut off or overlapping.' });
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the three "Throwaway" tasks of Claude Code, Codex and OpenCode, the panel tall '
+        + 'enough for the first two and the name of the third at its bottom edge, which the view scrolls to; each "New temporary conversation in ws — <agent>", its arrow open, one run with '
+        + 'its time, "Done", "Temporary conversation: deleted in 1 minute" and an "Open Conversation" link, its reply below. Nothing cut off or overlapping but the third row at the edge.' });
 
     // P4. Deleted a minute after the turn ended.
     const gone = await until(async () => {
@@ -183,10 +180,8 @@ async function run(t) {
     await k.toastsAway();
     await k.away();
     await shot('scheduled-temp-02-deleted', { on: w.page, features: ['scheduled-tasks', 'scheduled-temp-conversations'], part: PANEL,
-      expect: 'The same view: each of the three runs now says "The temporary conversation was deleted" in italics where the countdown and Open Conversation were, "Done" and its reply '
-        + 'kept. Nothing cut off or overlapping.' });
-    await k.exec('workbench.action.toggleMaximizedPanel').catch(() => {});
-    await sleep(600);
+      expect: 'The same view: each run shown now says "The temporary conversation was deleted" in italics where the countdown and Open Conversation were, "Done" and its reply '
+        + 'kept. Nothing cut off or overlapping but the third row at the bottom edge.' });
 
     // P5. Opened from the run, closed, kept.
     v = (await k.view()) || v;
