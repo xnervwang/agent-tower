@@ -18,7 +18,7 @@ const path = require('path');
 const THREAD = '5e000000-0000-7000-8000-0000000000c4';
 const RESOURCES_SKILL = 'agent-work-plan:resources';
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, tmp, root }) => {
   const cw = require(path.join(root, 'chat', 'src', 'claude-workplan'));
   const skillsOf = (home) => { try { return fs.readdirSync(path.join(cw.marketDir(home), cw.PLUGIN, 'skills')).sort(); } catch (_) { return null; } };
   const stagedBy = (home) => { try { return JSON.parse(fs.readFileSync(path.join(cw.marketDir(home), cw.STAGED_BY), 'utf8')); } catch (_) { return null; } };
@@ -174,11 +174,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'codexSettings() gives resources as the token mode has it, and a change of agentTower.chat.resources counts as a change of the settings');
   }
 
-  /* ── Codex: the MCP server's tools/list, in Node, which Agent Tower's launcher starts, and in Python, kept for the
-     conversations that started it before ── */
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  for (const script of ['plan-mcp.js', 'plan-mcp.py']) {
-    if (script.endsWith('.py') && !python) { note('no Python 3.7 or later here: the Codex MCP server\'s Python form was not run'); continue; }
+  /* ── Codex: the MCP server's tools/list, which Agent Tower's launcher starts ── */
+  for (const script of ['plan-mcp.js']) {
     const base = fs.realpathSync(tmp(`res-codex-mcp-${script}`));
     const made = path.join(base, 'made');
     fs.mkdirSync(made);
@@ -192,9 +189,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const call = (id, args) => ({ id, method: 'tools/call', params: { name: 'resources', arguments: args } });
       const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
         call(3, { plan, action: 'add', path: made }), call(4, { plan, action: 'list' })];
-      const r = cp.spawnSync(script.endsWith('.js') ? process.execPath : python, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', script)], {
+      const r = cp.spawnSync(process.execPath, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', script)], {
         cwd: base, input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
-        env: { ...process.env, CODEX_HOME: home, AGENT_TOWER_CHAT_HOME: path.join(base, 'chat-home'), PYTHONDONTWRITEBYTECODE: '1', ELECTRON_RUN_AS_NODE: '1' },
+        env: { ...process.env, CODEX_HOME: home, AGENT_TOWER_CHAT_HOME: path.join(base, 'chat-home'), ELECTRON_RUN_AS_NODE: '1' },
         encoding: 'utf8', timeout: 60000 });
       const answers = String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
       const of = (id) => (answers.find((x) => x.id === id) || {}).result || {};

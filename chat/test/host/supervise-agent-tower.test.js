@@ -8,13 +8,13 @@
  * agent"), in four pairings: an OpenCode supervisor of a Codex and of a Claude Code conversation, and a Codex and a
  * Claude Code supervisor of an OpenCode conversation. The OpenCode side is this extension's own code: its source with
  * the supervisor checks (src/host/supervise.js), its session manager, reply file and steward module, and the plugin's
- * supervise-tool.py with the shared Python it carries. Claude Code and Codex are stand-ins, each listing 'supervise'
+ * supervise-tool.js with the shared scripts it carries. Claude Code and Codex are stand-ins, each listing 'supervise'
  * and keeping a record of its conversations' supervise_* calls, which its madeRequest looks up field by field.
  * confirmRequest() is the real one, from Agent Tower's src/confirm-request.js, and so are the supervisors service and
  * its relay (src/supervisors/service.js, relay.js), which take each request, ask the supervisor's agent through
  * confirmRequest(), a Claude Code supervisor's too, change the supervisor's list, and deliver the message.
  *
- * The core is the Agent Tower these pages are part of (the folder above chat/). The tests are skipped without Python 3.
+ * The core is the Agent Tower these pages are part of (the folder above chat/).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +23,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
-const { PYTHONS } = require('../../src/shared/python-runtime');
 const { supervisorsFolder } = require('../supervisors-folder');
 const ids = require('../../../src/source-ids');
 
@@ -41,8 +40,6 @@ const ROOT = path.join(__dirname, '..', '..');
 const CORE = path.join(ROOT, '..');
 const confirm = require(path.join(CORE, 'src', 'confirm-request.js'));
 const service = require(path.join(CORE, 'src', 'supervisors', 'service.js'));
-const python = PYTHONS.find(([cmd, ...pre]) => cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7)'], { windowsHide: true }).status === 0) || null;
-const SKIP = !python && 'no Python 3.7 or later';
 const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
 
 /* The supervisors, and the conversations they look after. */
@@ -127,7 +124,7 @@ async function machine(t) {
   for (const d of [home, plans, codexPlans]) fs.mkdirSync(d, { recursive: true });
   /* As at activation (src/host/source-id.js): the shared folder names the id the chat pages register OpenCode under. */
   fs.writeFileSync(path.join(home, ids.FILE), JSON.stringify(ids.record(1)) + '\n');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_CHAT_HOME: root };
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, AGENT_TOWER_CHAT_HOME: root };
   const planOf = (key) => (split(key)[0] === 'codex' ? path.join(codexPlans, `${split(key)[1]}.json`) : path.join(plans, `${split(key)[1]}.json`));
 
   /* The supervisors' table: each supervisor leads the conversations of its pairings. */
@@ -212,30 +209,30 @@ async function machine(t) {
     if (sharedBefore === undefined) delete process.env.AGENT_WORK_PLAN_HOME; else process.env.AGENT_WORK_PLAN_HOME = sharedBefore;
   });
 
-  /* Runs the plugin's supervise-tool.py as the OpenCode supervisor's tools do. */
+  /* Runs the plugin's supervise-tool.js as the OpenCode supervisor's tools do. */
   const tool = (asked) => new Promise((resolve) => {
-    const child = cp.spawn(python[0], [...python.slice(1), path.join(HOOKS, 'supervise-tool.py'), plans], { env, windowsHide: true });
+    const child = cp.spawn(process.execPath, [path.join(HOOKS, 'supervise-tool.js'), plans], { env, windowsHide: true });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.on('close', () => resolve(out.trim()));
     child.stdin.end(JSON.stringify({ session: OC_SUP, ...asked }));
   });
-  /* The shared Python called directly, as another agent's plugin calls the same files. */
-  const py = (code, args = []) => new Promise((resolve) => {
-    const child = cp.spawn(python[0], [...python.slice(1), '-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(HOOKS)})\n${code}`, ...args], { env, windowsHide: true });
+  /* The shared scripts called directly, as another agent's plugin calls the same files. */
+  const js = (code, args = []) => new Promise((resolve) => {
+    const child = cp.spawn(process.execPath, ['-e', `const path = require('path');\nconst HOOKS = ${JSON.stringify(HOOKS)};\n${code}`, ...args], { env, windowsHide: true });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('close', () => { try { resolve(JSON.parse(out)); } catch (_) { resolve({ err: (err || out).slice(-600) }); } });
   });
   const REQUEST = `
-import supervising as S
-FN = {"relay": S.request_relay, "manage": S.request_manage}
-kind, args, kw = json.loads(sys.argv[1])
-got = FN[kind](*args, **kw)
-print(json.dumps({"outcome": got.get("outcome"), "said": S.describe(got, kind), "ok": S.succeeded(got, kind)}))`;
-  const request = (kind, args, kw) => py(REQUEST, [JSON.stringify([kind, args, kw])]);
-  const peek = (caller, key) => py('import peeking as P\nprint(json.dumps(P.peek(sys.argv[1], sys.argv[2])))', [caller, key]);
+const S = require(path.join(HOOKS, 'supervising.js'));
+const FN = { relay: S.request_relay, manage: S.request_manage };
+const [kind, args, kw] = JSON.parse(process.argv[1]);
+const got = FN[kind](...args, kw);
+process.stdout.write(JSON.stringify({ outcome: got.outcome, said: S.describe(got, kind), ok: S.succeeded(got, kind) }));`;
+  const request = (kind, args, kw) => js(REQUEST, [JSON.stringify([kind, args, kw])]);
+  const peek = (caller, key) => js("const P = require(path.join(HOOKS, 'peeking.js'));\nprocess.stdout.write(JSON.stringify(P.peek(process.argv[1], process.argv[2])));", [caller, key]);
   return { plans, data, convs, manager, oc, cc, codex, checks, clock, taker, svc, state, stewards, deliver, tool, request, peek };
 }
 
@@ -244,7 +241,7 @@ const last = (conv) => vm.reduceAll(conv.events).items.filter((i) => i.kind === 
 /* ---------- an OpenCode supervisor ---------- */
 
 for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
-  test(`${c.name}: Agent Tower's notice reaches the OpenCode supervisor through deliver(), even when its tools run without asking, and is not the user's`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: Agent Tower's notice reaches the OpenCode supervisor through deliver(), even when its tools run without asking, and is not the user's`, async (t) => {
     const m = await machine(t);
     m.state.bypass = true;
     await m.convs[OC_SUP].send('Keep an eye on them.');
@@ -256,7 +253,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
       ['submitted', [text], before, false, true]);
   });
 
-  test(`${c.name}: supervise_relay is confirmed by the OpenCode conversation's own call through confirmRequest(), and a forged request is not`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: supervise_relay is confirmed by the OpenCode conversation's own call through confirmRequest(), and a forged request is not`, async (t) => {
     const m = await machine(t);
     const said = 'Run the tests.';
     const none = await m.tool({ kind: 'relay', to: c.key, text: said });
@@ -276,7 +273,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     assert.deepEqual(supervisorLine.senderOf(typed[0][1]), { key: OC_KEY, title: 'OpenCode supervisor', sourceId: 'opencode', sessionId: OC_SUP });
   });
 
-  test(`${c.name}: a call more than 5 minutes old confirms nothing`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: a call more than 5 minutes old confirms nothing`, async (t) => {
     const m = await machine(t);
     m.clock.skew = -(CALL_BEFORE_MS + 5000);
     m.convs[OC_SUP].call('supervise_relay', { to: c.key, text: 'Old words.' });
@@ -285,7 +282,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', false]]);
   });
 
-  test(`${c.name}: supervise_peek reads the conversation's latest reply, and supervise_manage take and all on are confirmed and carried out`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: supervise_peek reads the conversation's latest reply, and supervise_manage take and all on are confirmed and carried out`, async (t) => {
     const m = await machine(t);
     const lines = (await m.tool({ kind: 'peek', key: c.key })).split('\n');
     assert.equal(lines.slice(lines.indexOf('latest reply:') + 1).join('\n'), REPLIES[c.key]);
@@ -314,7 +311,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
   const [supSource, supSession] = split(c.sup);
   const via = supSource === 'claude-code' ? 'command' : 'tool';
 
-  test(`${c.name}: its hand-off reaches the ${supSource === 'codex' ? 'Codex' : 'Claude Code'} supervisor through deliver(), named by its opencode key`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: its hand-off reaches the ${supSource === 'codex' ? 'Codex' : 'Claude Code'} supervisor through deliver(), named by its opencode key`, async (t) => {
     const m = await machine(t);
     m.stewards.refresh();
     assert.deepEqual(readLead(m.plans, sid), { sourceId: supSource, sessionId: supSession, title: TITLES[c.sup], open: true }, 'the lead beside its plan');
@@ -327,7 +324,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     assert.ok(typed[0][1].endsWith('\nThis belongs to the release work.'));
   });
 
-  test(`${c.name}: a message the supervisor passes on is typed in as the user's, drawn under the supervisor's badge, even when tools run without asking; a forged one is refused`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: a message the supervisor passes on is typed in as the user's, drawn under the supervisor's badge, even when tools run without asking; a forged one is refused`, async (t) => {
     const m = await machine(t);
     m.state.bypass = true;
     const stand = supSource === 'codex' ? m.codex : m.cc;
@@ -346,7 +343,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     assert.deepEqual([s.lastUserAt > 0, s.lastTurnByUser], [true, undefined], "the user's words, through the supervisor");
   });
 
-  test(`${c.name}: the supervisor's peek reads the reply file this extension writes beside the plan, before the plan exists`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: the supervisor's peek reads the reply file this extension writes beside the plan, before the plan exists`, async (t) => {
     const m = await machine(t);
     await m.convs[sid].send(`Look at ${c.title}.`);
     await settle(50);
@@ -355,7 +352,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
       ['source: OpenCode', m.convs[sid].events.filter((e) => e.type === 'text').pop().delta, false]);
   });
 
-  test(`${c.name}: the supervisor's supervise_manage take is carried out, and this extension then names that supervisor as the lead`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: the supervisor's supervise_manage take is carried out, and this extension then names that supervisor as the lead`, async (t) => {
     const m = await machine(t);
     const otherKey = `opencode:${OC3}`;
     const stand = supSource === 'codex' ? m.codex : m.cc;

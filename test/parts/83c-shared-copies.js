@@ -8,7 +8,7 @@
  * them. Every file under chat/ or src/ that is byte for byte a file of shared/ is listed there, and each listed copy is
  * what build/copies.js makes from its source (or from its template and fill). chat/ holds no second copy of a module
  * of src/: one extension has one copy of each module, so a module's state is kept once. Each plugin's
- * plan_agent.py and skills come from shared/plugin/<agent>/, which is what 83-shared-plugin.js tests.
+ * plan_agent.js and skills come from shared/plugin/<agent>/, which is what 83-shared-plugin.js tests.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -100,8 +100,8 @@ module.exports = async ({ eq, root }) => {
     }
     const off = [];
     for (const [agent, p] of Object.entries(plugins)) {
-      const own = read(`shared/plugin/${agent}/plan_agent.py`), shipped = read(`${p.to}/hooks/plan_agent.py`);
-      if (!own || !shipped || !own.equals(shipped)) off.push(`${p.to}/hooks/plan_agent.py is not shared/plugin/${agent}/plan_agent.py`);
+      const own = read(`shared/plugin/${agent}/plan_agent.js`), shipped = read(`${p.to}/hooks/plan_agent.js`);
+      if (!own || !shipped || !own.equals(shipped)) off.push(`${p.to}/hooks/plan_agent.js is not shared/plugin/${agent}/plan_agent.js`);
       const skills = p.skillsTo || `${p.to}/skills`;
       let names = [];
       try { names = fs.readdirSync(path.join(root, skills)); } catch (_) { names = []; }
@@ -116,7 +116,7 @@ module.exports = async ({ eq, root }) => {
         if (!template || !fill || String(read(`${skills}/${n}/SKILL.md`)) !== want) off.push(`${skills}/${n}/SKILL.md is not filled from shared/plugin/${agent}/${n}-skill.txt`);
       }
     }
-    eq(off, [], 'each plugin\'s plan_agent.py is the one in shared/plugin/<agent>/ and each of its skills is filled from there');
+    eq(off, [], 'each plugin\'s plan_agent.js is the one in shared/plugin/<agent>/ and each of its skills is filled from there');
   }
 
   /* ── node build/copies.js --check ── */

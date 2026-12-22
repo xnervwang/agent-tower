@@ -4,7 +4,7 @@
 
 /* Supervisors in any agent (docs/protocol.md): a stand-in OpenCode source whose conversations can supervise,
    beside the Codex stand-in, which cannot; confirmRequest() asked about a supervisor's recorded tool call; a notice
-   to the supervisor through deliver(); and the request the shared Python writes into Agent Tower's relay folder,
+   to the supervisor through deliver(); and the request the shared scripts write into Agent Tower's relay folder,
    taken and checked here in place of the window that shows the supervisor. This window shows no conversation of the
    stand-in source, so Agent Tower here leaves the request alone (src/supervisors/relay.js take()), and the step reads
    it as written, field by field. Agent Tower's own relay is in the chat window's supervisors step
@@ -60,30 +60,24 @@ module.exports = {
     check(!!told && told.outcome === 'submitted' && heard.length === 1 && heard[0].sessionId === SUP && heard[0].text === notice && (await answers()).length === typedBefore,
       'a notice to the supervisor through deliver() reaches the OpenCode stand-in word for word, and nothing is typed into the Codex stand-in', { told, heard });
 
-    /* The shared Python as the OpenCode plugin carries it, writing into a Claude Code data folder of this run. */
+    /* The shared scripts as the OpenCode plugin carries them (build/copies.js), run with Node and writing into a Claude
+       Code data folder of this run. */
     const cp = require('child_process');
-    const python = ['python3', 'python'].find((p) => { try { return cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)'], { env }).status === 0; } catch (_) { return false; } });
-    if (!python) note('no Python 3.7 or later here: no request from the shared Python was written');
-    else {
+    {
       const repo = path.join(__dirname, '..', '..');
-      const hooks = path.join(path.dirname(profile.home), 'supervisor-hooks');
-      fs.mkdirSync(hooks, { recursive: true });
-      for (const d of ['hooks', 'claude']) {
-        for (const f of fs.readdirSync(path.join(repo, 'shared', 'plugin', d)).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(repo, 'shared', 'plugin', d, f), path.join(hooks, f));
-      }
-      fs.copyFileSync(path.join(repo, 'shared', 'plugin', 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+      const hooks = path.join(repo, 'chat', 'opencode-plugin', 'agent-work-plan', 'hooks');
       const config = path.join(path.dirname(profile.home), 'claude-config');
       /* The supervisors' table and its relay folder are in Agent Tower's shared folder (claude_data.js
-         kept_by_agent_tower()), which the shared Python finds from the same environment as the window. */
+         kept_by_agent_tower()), which the shared scripts find from the same environment as the window. */
       const rule = fs.readFileSync(path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.js'), 'utf8');
       const named = (constant) => rule.match(new RegExp(`^const ${constant} = '([^']+)';$`, 'm'))[1];
       const relay = path.join(profile.shared, named('SUPERVISORS'), 'relay');
       const supLine = require(path.join(repo, 'src', 'supervisor-line.js'));
       const write = (text) => new Promise((resolve) => {
-        const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, sys.argv[1])\nimport supervising as S\n`
-          + 'got = S.request_relay(sys.argv[2], sys.argv[3], sys.argv[4], via="tool")\n'
-          + 'print(json.dumps({"outcome": got.get("outcome"), "reason": got.get("reason"), "said": S.describe(got, "relay")}))', hooks, KEY, LOOKED, text],
-        { env: Object.assign({}, env, { CLAUDE_CONFIG_DIR: config, PYTHONDONTWRITEBYTECODE: '1' }) });
+        const c = cp.spawn(process.execPath, ['-e', 'const S = require(require("path").join(process.argv[1], "supervising.js"));\n'
+          + 'const got = S.request_relay(process.argv[2], process.argv[3], process.argv[4], { via: "tool" });\n'
+          + 'console.log(JSON.stringify({ outcome: got.outcome ?? null, reason: got.reason ?? null, said: S.describe(got, "relay") }));', hooks, KEY, LOOKED, text],
+        { env: Object.assign({}, env, { CLAUDE_CONFIG_DIR: config, ELECTRON_RUN_AS_NODE: '1' }) });
         let outText = '', err = '';
         c.stdout.on('data', (d) => { outText += d; });
         c.stderr.on('data', (d) => { err += d; });
@@ -114,8 +108,8 @@ module.exports = {
         fs.unlinkSync(held);
         return { request: r, tool, ok };
       };
-      /* The shared Python writes an OpenCode caller's key with the id that source-ids.json in the shared folder names
-         (canonical_key in source_ids.py), which Agent Tower's chat pages write as they start. */
+      /* The shared scripts write an OpenCode caller's key with the id that source-ids.json in the shared folder names
+         (canonical_key in source_ids.js), which Agent Tower's chat pages write as they start. */
       const inUse = (() => {
         try { const d = JSON.parse(fs.readFileSync(path.join(profile.shared, 'source-ids.json'), 'utf8')); return ['opencode', 'opencode-plus'].includes(d.opencode) ? d.opencode : 'opencode-plus'; } catch (_) { return 'opencode-plus'; }
       })();
@@ -125,7 +119,7 @@ module.exports = {
       const typed = (await answers()).slice(before);
       check(!!sent && sent.outcome === 'submitted' && sent.said === 'Sent: it reached the conversation as the user\'s message.' && !!taken && taken.ok === true
         && taken.request.caller === CALLER && taken.request.via === 'tool' && JSON.stringify(taken.request.call) === JSON.stringify({ tool: 'supervise_relay', text: TEXT, to: LOOKED, action: 'send', asked: false }),
-      'the shared Python\'s request_relay writes the OpenCode supervisor\'s request into Agent Tower\'s relay folder with its key as caller, via tool and the call as given', { sent, taken });
+      'the shared scripts\' request_relay writes the OpenCode supervisor\'s request into Agent Tower\'s relay folder with its key as caller, via tool and the call as given', { sent, taken });
       check(typed.length === 1 && typed[0].sessionId === 'sup-cx' && typed[0].text === `Sent by the supervisor "OpenCode supervisor" (${CALLER}) for the user:\n${TEXT}`,
         'the message passed on reaches the Codex conversation through deliver(), after the supervisor\'s first line with its key', typed);
       const [forged, forgedTaken] = await Promise.all([write('Run every suite and merge.'), take()]);

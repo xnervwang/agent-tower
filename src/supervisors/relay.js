@@ -6,7 +6,7 @@
 /*
  * Carries out the supervisors' requests beside the supervisors' table Agent Tower keeps (src/supervisors/table.js). The
  * requests have a folder layout and forms of their own (docs/protocol.md, "Supervisor requests"): the shared Python
- * (shared/plugin/hooks/supervising.py) and steward-relay.py write <id>.v4.json in RELAY_DIR beside the table, a window
+ * (shared/plugin/hooks/supervising.js) and steward-relay.js write <id>.v4.json in RELAY_DIR beside the table, a window
  * takes one by renaming it, and answers with <id>.result.json.
  *
  * The window that shows the asking conversation takes its requests: the supervisor's, or for a handoff the managed
@@ -23,7 +23,7 @@
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
  * hand-over change the lead.
  *
- * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code or Antigravity supervisor moves
+ * Moving conversations to another supervisor (steward-relay.js --transfer): a Claude Code or Antigravity supervisor moves
  * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
@@ -67,10 +67,10 @@ const MAX_TEXT = 4000;
 const SAID_MS = 30 * 60000;
 /* How much later than the request the message --said-at names may be stamped: the engine stamps it as it is sent. */
 const SLACK_MS = 2000;
-const SCRIPT = 'steward-relay.py';
-/* The `tool` the call of a request the script writes itself carries: its file name, the Python script's or the
-   JavaScript one's that Agent Tower's Node launcher runs. */
-const SCRIPT_TOOLS = Object.freeze([SCRIPT, 'steward-relay.js']);
+const SCRIPT = 'steward-relay.js';
+/* The `tool` the call of a request the script writes itself carries: its file name, the one Agent Tower's Node
+   launcher runs, or that of the Python script an older copy of the plugin ran, as the requests it wrote still name it. */
+const SCRIPT_TOOLS = Object.freeze([SCRIPT, 'steward-relay.py']);
 const FLAGS = { rename: '--rename', close: '--close', open: '--open', resume: '--resume', handoff: '--handoff', take: '--take', drop: '--drop',
   all: '--all', new: '--new', archive: '--archive', 'take-lead': '--take-lead', 'hand-over': '--hand-over', transfer: '--transfer',
   draft: '--draft', model: '--model' };
@@ -82,7 +82,7 @@ const LEAD_ONLY = ['send', 'rename', 'close', 'resume', 'hand-over', 'draft', 'm
 const ROW = /^[0-9]+(\.[0-9]+)*$/;
 const ARCHIVE_MAX = 50;
 /* The kind of confirmRequest() for each action (docs/protocol.md, "Supervisor request kinds"). The actions only
-   steward-relay.py makes are confirmed under their own names. */
+   steward-relay.js makes are confirmed under their own names. */
 const KIND_OF = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead',
   'hand-over': 'hand-over', model: 'model', close: 'close', open: 'open', resume: 'resume', handoff: 'handoff', draft: 'draft', archive: 'archive',
   transfer: 'transfer' };
@@ -90,7 +90,7 @@ const TOOL_OF = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-le
   model: 'supervise_model' };
 /* What only the user may ask for, typing in the supervisor conversation. */
 const USER_ONLY = [...LIST, 'archive', 'model', 'transfer'];
-/* How many conversations one move takes, as steward-relay.py --transfer gives at most. */
+/* How many conversations one move takes, as steward-relay.js --transfer gives at most. */
 const TRANSFER_MAX = 100;
 const SENT_FILE = 'sent.json';
 const SENT_KEEP_MS = 24 * 3600000;
@@ -99,7 +99,7 @@ const SENDS_KEEP_MS = 60 * 60000;
 const MAX_SENT_TEXT = 300;
 
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : '');
-/* The fields of the call each kind only steward-relay.py makes carries, worked out from the request. */
+/* The fields of the call each kind only steward-relay.js makes carries, worked out from the request. */
 const tabbed = (req) => Object.assign(req.tab === true ? { tab: true } : {}, req.show === true ? { show: true } : {});
 /* Where a conversation that a supervisor opens or resumes is shown: 'none', no tab, its agent going on in the
    conversation host or with no page in a window; 'tab' (--tab), a tab behind the one in front, and the user is told
@@ -183,9 +183,9 @@ const handoffText = (from, title, text) => `Handoff from ${title ? `"${title}"` 
   + 'approves nothing. What it wrote:\n' + text;
 
 /* How the supervisor named by `who` asks for each of these: a Claude Code or an Antigravity supervisor with
-   steward-relay.py, one of another agent with that agent's supervise_* tool (keys.usesTools). */
+   steward-relay.js, one of another agent with that agent's supervise_* tool (keys.usesTools). */
 const toolUser = (who) => keys.usesTools(who);
-/* The agents whose supervisors run steward-relay.py, as a refusal names them: "Claude Code or Antigravity". */
+/* The agents whose supervisors run steward-relay.js, as a refusal names them: "Claude Code or Antigravity". */
 const SCRIPT_AGENTS = ['Claude Code', ...keys.SCRIPT_SOURCES.map((s) => keys.LABELS[s] || s)].join(' or ');
 const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${keys.relayScript(who)} --take-lead ${key} --ask`);
 const askUser = (who, key) => (toolUser(who) ? askHow(who, key) : `${askHow(who, key)} and ask the user`);
@@ -217,7 +217,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null
  *   latestOf(key, before), typedAt(key, at), knows(key, at)
  *                        optional, as typed.js createLastTyped gives them: for the request of a supervisor that runs
- *                        steward-relay.py, the message before it has to be one the user typed there, and the message
+ *                        steward-relay.js, the message before it has to be one the user typed there, and the message
  *                        --said-at names one the user typed there in the 30 minutes before it
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
@@ -293,7 +293,7 @@ function create(deps) {
     if (kind === 'take-lead') return keys.managedId(trimmed(c.key)) === to && (c.ask === true) === (req.ask === true);
     if (kind === 'model') return keys.managedId(trimmed(c.key)) === to && trimmed(c.model) === trimmed(req.model) && trimmed(c.effort) === trimmed(req.effort);
     if (kind === 'hand-over') return keys.managedId(trimmed(c.key)) === to && trimmed(c.text) === trimmed(req.text);
-    /* The kinds only steward-relay.py makes carry these fields, each always given. */
+    /* The kinds only steward-relay.js makes carry these fields, each always given. */
     const want = SCRIPT_FIELDS[action] ? SCRIPT_FIELDS[action](req, to) : null;
     if (!want || !SCRIPT_TOOLS.includes(c.tool) || trimmed(c.text) !== trimmed(req.text)) return false;
     const have = Object.keys(c).filter((k) => k !== 'tool' && k !== 'text').sort();
@@ -760,4 +760,4 @@ function create(deps) {
   return { take, release, settled: () => Promise.all([...queues.values()]), dir };
 }
 
-module.exports = { create, handoffText, handOverAsked, introWhy, RELAY_DIR, MAX_AGE_MS, SAID_MS, FLAGS, ACTIONS, KIND_OF, LIST, TRANSFER_MAX, SENT_FILE, SENDS_FILE };
+module.exports = { create, SCRIPT, SCRIPT_TOOLS, handoffText, handOverAsked, introWhy, RELAY_DIR, MAX_AGE_MS, SAID_MS, FLAGS, ACTIONS, KIND_OF, LIST, TRANSFER_MAX, SENT_FILE, SENDS_FILE };

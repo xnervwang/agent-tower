@@ -25,10 +25,8 @@ module.exports = async (h) => {
   walk(shared);
   /* shared/vendor/ holds another project's files as it released them, so they carry no source line;
      83b-shared-skill-search.js checks them against their record instead. */
-  /* shared/copies.json is the list of the copies, not a file that is copied. The Codex plugin ships plan_agent.py
-     without the line, and its source here keeps the plugin's bytes so that the plugin does not change; the line goes
-     into both with the next change to that file. */
-  const UNNAMED = ['shared/copies.json', 'shared/plugin/codex/plan_agent.py'];
+  /* shared/copies.json is the list of the copies, not a file that is copied. */
+  const UNNAMED = ['shared/copies.json'];
   const own = files.filter((f) => !f.startsWith('shared/vendor/') && !UNNAMED.includes(f));
   eq(own.filter((f) => !fs.readFileSync(path.join(root, f), 'utf8').includes(sync.sourceLine(f))), [],
     `each of the ${own.length} files in shared/ outside shared/vendor/ names itself as the source its copies come from`);

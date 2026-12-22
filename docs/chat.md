@@ -359,7 +359,7 @@ If you reopen a sketch from its thumbnail and make no changes, you can close it 
 
 A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar.
 
-In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
+In the sidebar, a Claude Code, Antigravity or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
 
 In a Codex chat tab, the header has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 
@@ -403,7 +403,7 @@ The handle on the rail at the right edge of the page lists your messages. On a C
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
-On a Claude Code or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus. While the list of your messages is open, the rail stays visible and the conversation narrows to make room for it, so it covers no text.
+On a Claude Code, Antigravity or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus. While the list of your messages is open, the rail stays visible and the conversation narrows to make room for it, so it covers no text.
 
 #### Find conversations and text
 
@@ -421,7 +421,7 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, you see your messages, replies and requests that need your input. On a Claude Code or OpenCode page, tool calls and thinking between visible rows fold into one line. A Claude Code page keeps the model's narration visible, as the Claude Code panel does. The steps before and after the narration fold into separate lines.
+In **Focus view**, you see your messages, replies and requests that need your input. On a Claude Code, Antigravity or OpenCode page, tool calls and thinking between visible rows fold into one line. A Claude Code page keeps the model's narration visible, as the Claude Code panel does. The steps before and after the narration fold into separate lines.
 
 While the turn runs, the line shows the panel's wording for the current step, such as `Running a command…` or `Thinking…`, and the call count so far: `Thinking… 2 tool calls`. When you get a reply, a summary such as `Read 2 files, ran a command · 1 failed` replaces the count (`9 tool calls`). A line with only thinking in it reads `Thought for 12s`.
 
@@ -441,7 +441,7 @@ While a command is running, select **Run in background** under the line to move 
 
 #### Thinking rows and the subagent filter
 
-On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
+On a Claude Code, Antigravity or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
 
@@ -588,7 +588,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. When this setting is off, you can add your selection by clicking the pill that shows it under the message box or by pressing Alt+K. In a Codex conversation the selection is part of the IDE context |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS) and makes Enter start a new line |
-| `agentTower.chat.ctrlJInsertsNewline` | `true` | Ctrl+J starts a new line in the message box of a Claude Code or OpenCode conversation. Off, Ctrl+J goes to VS Code, which toggles the panel on Windows and Linux |
+| `agentTower.chat.ctrlJInsertsNewline` | `true` | Ctrl+J starts a new line in the message box of a Claude Code, Antigravity or OpenCode conversation. Off, Ctrl+J goes to VS Code, which toggles the panel on Windows and Linux |
 | `agentTower.chat.contextUsageThreshold` | `0` | Shows the context meter once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the agent while it works; with the setting off, only the Stop button does. Esc still closes menus and declines a waiting request or question |
 | `agentTower.chat.dailyTip` | `true` | Turns the day's tip on or off, including on pages you already have open. When you turn it off, Claude Code shows its own tips at random after your first message, and the other pages show their usual prompts. See [The day's tip](#the-days-tip) |

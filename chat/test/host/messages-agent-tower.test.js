@@ -8,10 +8,9 @@
  * stand-ins for Claude Code and Codex sources registered as Agent Tower docs/protocol.md describes them: the Claude
  * Code one has its SendMessage channel as well as Agent Tower's, the Codex one only Agent Tower's. Each pair of agents
  * that includes this one is tried in both directions. A message sent from this extension's side goes through the
- * plugin's real message-tool.py.
+ * plugin's real message-tool.js.
  *
- * The core is the Agent Tower these pages are part of (the folder above chat/); the tests that send from here need
- * Python 3.
+ * The core is the Agent Tower these pages are part of (the folder above chat/).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +19,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
-const { PYTHONS } = require('../../src/shared/python-runtime');
 
 const { vscode } = fake.create();
 fake.install(vscode);
@@ -32,11 +30,6 @@ const vm = require('../../src/ui/view-model');
 const ROOT = path.join(__dirname, '..', '..');
 const CORE = path.join(ROOT, '..');
 const M = require(path.join(CORE, 'src', 'messages.js'));
-const python = PYTHONS.find(([cmd, ...pre]) => {
-  const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && String(r.stdout).trim() === '3';
-}) || null;
-const NO_PYTHON = !python && 'no Python 3';
 const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
 
 const A = 'ses_0000000000AAAAAAAAAAAAAA';
@@ -143,8 +136,8 @@ async function machine(t, { bypass = false } = {}) {
 
 function runTool(asked, home) {
   return new Promise((resolve) => {
-    const child = cp.spawn(python[0], [...python.slice(1), path.join(HOOKS, 'message-tool.py')],
-      { env: { ...process.env, AGENT_WORK_PLAN_HOME: home, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' }, windowsHide: true });
+    const child = cp.spawn(process.execPath, [path.join(HOOKS, 'message-tool.js')],
+      { env: { ...process.env, AGENT_WORK_PLAN_HOME: home }, windowsHide: true });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.on('close', () => resolve(out.trim()));
@@ -156,7 +149,7 @@ const line = (title, key) => `Message from "${title}" (${key}), not from the use
 
 /* ---------- sending from an OpenCode conversation ---------- */
 
-test('OpenCode to Claude Code goes on Agent Tower\'s channel, and the first line names the sender', { skip: NO_PYTHON }, async (t) => {
+test('OpenCode to Claude Code goes on Agent Tower\'s channel, and the first line names the sender', async (t) => {
   const m = await machine(t);
   const said = await m.sendFromHere(A, KEYS.cc, 'The CI fix is on the branch.');
   assert.deepEqual(m.cc.got, [{ sessionId: CC, text: `${line('Fix CI', KEYS.a)}\nThe CI fix is on the branch.` }]);
@@ -164,14 +157,14 @@ test('OpenCode to Claude Code goes on Agent Tower\'s channel, and the first line
   assert.deepEqual(m.pairs(), { [[KEYS.cc, KEYS.a].sort().join(' & ')]: 1 });
 });
 
-test('OpenCode to Codex goes on Agent Tower\'s channel, and the first line names the sender', { skip: NO_PYTHON }, async (t) => {
+test('OpenCode to Codex goes on Agent Tower\'s channel, and the first line names the sender', async (t) => {
   const m = await machine(t);
   const said = await m.sendFromHere(A, KEYS.codex, 'Docs need the new flag.');
   assert.deepEqual(m.codex.got, [{ sessionId: CX, text: `${line('Fix CI', KEYS.a)}\nDocs need the new flag.` }]);
   assert.equal(said, `Sent: "Docs pass" (${KEYS.codex}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`);
 });
 
-test('OpenCode to OpenCode: typed into the other conversation, which keeps its lastUserAt and reports the turn as not the user\'s', { skip: NO_PYTHON }, async (t) => {
+test('OpenCode to OpenCode: typed into the other conversation, which keeps its lastUserAt and reports the turn as not the user\'s', async (t) => {
   const m = await machine(t);
   const before = m.manager.snapshot(B).lastUserAt;
   const said = await m.sendFromHere(A, KEYS.b, 'Can you rebase?');
@@ -181,7 +174,7 @@ test('OpenCode to OpenCode: typed into the other conversation, which keeps its l
   assert.deepEqual([row.lastUserAt, row.lastTurnByUser], [before, false]);
 });
 
-test('the list from an OpenCode conversation names all three, each reached on Agent Tower\'s channel', { skip: NO_PYTHON }, async (t) => {
+test('the list from an OpenCode conversation names all three, each reached on Agent Tower\'s channel', async (t) => {
   const m = await machine(t);
   const said = await runTool({ kind: 'list', session: A }, m.home);
   for (const [title, key] of [['Release work', KEYS.cc], ['Docs pass', KEYS.codex], ['Parser fix', KEYS.b]]) {
@@ -191,7 +184,7 @@ test('the list from an OpenCode conversation names all three, each reached on Ag
   assert.ok(!said.includes('SendMessage'), 'OpenCode cannot send on Claude Code\'s own channel');
 });
 
-test('each pair keeps its own count, whichever way its messages go', { skip: NO_PYTHON }, async (t) => {
+test('each pair keeps its own count, whichever way its messages go', async (t) => {
   const m = await machine(t);
   await m.sendFromHere(A, KEYS.cc, 'one');
   await m.sendFromHere(A, KEYS.codex, 'two');
@@ -228,7 +221,7 @@ for (const [who, key, title] of [['Claude Code', KEYS.cc, 'Release work'], ['Cod
   });
 }
 
-test('OpenCode to OpenCode, the other way: B\'s message reaches A through the plugin\'s script, shown with Parser fix as its sender', { skip: NO_PYTHON }, async (t) => {
+test('OpenCode to OpenCode, the other way: B\'s message reaches A through the plugin\'s script, shown with Parser fix as its sender', async (t) => {
   const m = await machine(t);
   const said = await m.sendFromHere(B, KEYS.a, 'Done with the parser.');
   assert.match(said, /^Sent: "Fix CI" /);

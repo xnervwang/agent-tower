@@ -5,9 +5,8 @@
 'use strict';
 /*
  * The scheduled-task tools as the plugins ship them, against the conversation host's schedules module run in this
- * process: Claude Code's schedule-task.py, the Codex plugin's MCP server (schedule_* tools) and the OpenCode plugin's
- * schedule_* tools each write a request through the shared scheduling.py (the Codex server's Node form through
- * scheduling.js), which the module confirms from the calling
+ * process: Claude Code's schedule-task.js, the Codex plugin's MCP server (schedule_* tools) and the OpenCode plugin's
+ * schedule_* tools each write a request through the shared scheduling.js, which the module confirms from the calling
  * conversation's events and carries out; the answer the model gets says the task waits for the user's approval. The
  * tools are there, and run, only while the plugin's config.json says scheduleTools is true; a request no host takes
  * is withdrawn.
@@ -20,14 +19,12 @@ const CLAUDE = '5e000000-0000-4000-8000-0000000000e1';
 const THREAD = '5e000000-0000-7000-8000-0000000000e2';
 const SES = 'ses_df3c20000ffeFakeSession0e3';
 
-module.exports = async ({ eq, note, tmp, root, wait }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the scheduled-task tools were not run'); return; }
+module.exports = async ({ eq, tmp, root, wait }) => {
   const base = fs.realpathSync(tmp('schedule-tools'));
   const hostHome = path.join(base, 'host');
   const chatHome = path.join(base, 'chat-home');
-  const run = (args, { input = '', env = {}, program = python } = {}) => new Promise((resolve) => {
-    const child = cp.execFile(program, args, { cwd: base, env: { ...process.env, AGENT_TOWER_HOST_HOME: hostHome, AGENT_TOWER_CHAT_HOME: chatHome, PYTHONDONTWRITEBYTECODE: '1', ...env },
+  const run = (args, { input = '', env = {} } = {}) => new Promise((resolve) => {
+    const child = cp.execFile(process.execPath, args, { cwd: base, env: { ...process.env, AGENT_TOWER_HOST_HOME: hostHome, AGENT_TOWER_CHAT_HOME: chatHome, ELECTRON_RUN_AS_NODE: '1', ...env },
       encoding: 'utf8', timeout: 90000 }, (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }));
     child.stdin.end(input);
   });
@@ -56,17 +53,17 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   try {
     /* ── Claude Code ── */
     {
-      const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'schedule-task.py');
+      const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'schedule-task.js');
       const data = path.join(base, 'claude-data');
       const params = { name: 'Build check', prompt: 'Check the nightly build.', cron: '0 9 * * 1-5' };
       const env = { CLAUDE_CODE_SESSION_ID: CLAUDE };
       const off = await run([script, 'create', data], { input: JSON.stringify(params), env });
       eq([off.code, /scheduled-task tools are off/.test(off.stdout), fs.existsSync(path.join(hostHome, 'schedules', 'requests'))], [1, true, false],
-        'Claude Code\'s schedule-task.py refuses, writing nothing, while config.json does not switch the tools on');
+        'Claude Code\'s schedule-task.js refuses, writing nothing, while config.json does not switch the tools on');
       on(data);
       fs.writeFileSync(path.join(data, 'client-time-zone.json'), JSON.stringify({ timeZone: 'Europe/Paris' }));
       const body = JSON.stringify(params);
-      feed(CLAUDE, 'claude', 'Bash', { command: `python3 "${script}" create ${data} <<'EOF'\n${body}\nEOF` });
+      feed(CLAUDE, 'claude', 'Bash', { command: `node "${script}" create ${data} <<'EOF'\n${body}\nEOF` });
       const r = await run([script, 'create', data], { input: `${body}\n`, env });
       const t = tasks().find((x) => x.name === 'Build check');
       eq([r.code, /^Submitted: the task "Build check" \(id [0-9a-f]{12}\)\. It does not run until the user approves it/.test(r.stdout.trim())], [0, true],
@@ -75,22 +72,21 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         'the task sends to that conversation, waits for approval, and takes the reader\'s zone the extension wrote');
       const forged = await run([script, 'create', data], { input: `${body}\n`, env: { CLAUDE_CODE_SESSION_ID: '5e000000-0000-4000-8000-0000000000ff' } });
       eq([forged.code, /Not done: unconfirmed/.test(forged.stdout)], [1, true], 'run in another conversation\'s name, with no such call there, it is refused');
-      feed(CLAUDE, 'claude', 'Bash', { command: `python3 "${script}" list ${data}` });
+      feed(CLAUDE, 'claude', 'Bash', { command: `node "${script}" list ${data}` });
       const listed = await run([script, 'list', data], { env });
       eq([listed.code, /Build check \(id [0-9a-f]{12}, revision 1\); waiting for the user's approval; cron "0 9 \* \* 1-5" in Europe\/Paris/.test(listed.stdout)], [0, true],
         'its list gives the task, waiting for approval');
     }
 
-    /* ── Codex: its server in Node, which Agent Tower's launcher starts, and in Python, kept for the conversations that
-       started it before ── */
-    for (const form of ['plan-mcp.js', 'plan-mcp.py']) {
+    /* ── Codex: its server, which Agent Tower's launcher starts ── */
+    for (const form of ['plan-mcp.js']) {
       const home = path.join(base, `codex-home-${form}`);
       const data = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower');
       const server = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', form);
       const ask = async (calls) => {
         const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} }, ...calls];
         const r = await run([server], { input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
-          env: { CODEX_HOME: home, ELECTRON_RUN_AS_NODE: '1' }, program: form.endsWith('.js') ? process.execPath : python });
+          env: { CODEX_HOME: home } });
         const answers = r.stdout.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
         const of = (id) => (answers.find((a) => a.id === id) || {}).result || {};
         return { names: (of(2).tools || []).map((x) => x.name), text: (id) => ((of(id).content || [])[0] || {}).text || '', error: (id) => of(id).isError === true };
@@ -158,7 +154,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     {
       const hooks = path.join(root, 'shared', 'plugin', 'hooks');
       const lone = path.join(base, 'no-host');
-      const r = await run(['-c', `import sys; sys.path.insert(0, ${JSON.stringify(hooks)}); import scheduling, json; print(json.dumps(scheduling.request("list", "claude:${CLAUDE}", {}, via="command", wait=0.4)))`],
+      const r = await run(['-e', `const scheduling = require(${JSON.stringify(path.join(hooks, 'scheduling.js'))}); process.stdout.write(JSON.stringify(scheduling.request("list", "claude:${CLAUDE}", {}, { via: "command", wait: 0.4 })) + "\\n");`],
         { env: { AGENT_TOWER_HOST_HOME: lone } });
       let got = {};
       try { got = JSON.parse(r.stdout.trim()); } catch (_) { got = {}; }

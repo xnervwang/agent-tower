@@ -58,7 +58,7 @@ test('each stand-in\'s call renames its conversation, on Linux, macOS and Window
 
 test('the Codex lines are those Codex reports: its shell\'s words, quoted for a POSIX shell', () => {
   assert.match(codex.line('powershell', 't'), /^"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1\.0\\\\powershell\.exe" -Command '\$OutputEncoding /);
-  assert.match(codex.line('bash', 't'), /^\/bin\/bash -lc "python3 '/);
+  assert.match(codex.line('bash', 't'), /^\/bin\/bash -lc "node '/);
 });
 
 test('the Claude Code call is read as PowerShell reads it, not as the Bash tool\'s', async () => {

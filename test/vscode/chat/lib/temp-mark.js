@@ -22,13 +22,11 @@
  *             by OpenCode, whose agent it reads off the New bar; each takes its own command, and OpenCode the chat
  *             sidebar's New Session, which Claude Code has none of. The session list's create with the hourglass on,
  *             which New Session in the title bar runs, starts each agent's temporary conversation in `again`
- *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.py, or
+ *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.js, or
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
  *             'supervisor'); one conversation cannot take both, since one that renamed itself takes no other rename for
- *             a day. A Claude Code or Codex conversation renames itself by running retitle.py, as the stand-ins do; on
- *             a machine with no Python (python on Windows, python3 elsewhere) the stand-in writes the rename request
- *             itself, as retitle.py writes it (test/lib/retitle-request.js), said in a note, and the window takes it
- *             from the same call
+ *             a day. A Claude Code or Codex conversation renames itself by running retitle.js with Node, as the
+ *             stand-ins do, and the window takes the request from that call
  *   restored  after VS Code quits and opens the folder again, every temporary conversation's tab is back, for each
  *             agent, with the hourglass before its title: the one in front, the ones behind it whose pages are not
  *             made yet, and any VS Code dropped, which the record of the window's chat tabs opens again; each is
@@ -39,9 +37,6 @@
 const fs = require('fs');
 const path = require('path');
 const sessionList = require('./session-list');
-/* Whether this machine has the Python the stand-ins run retitle.py with (helper/stand-in-turns/tempmark-retitle.js,
-   test/fake-codex/tempmark.js), as they find it. */
-const { havePython } = require('../../../lib/retitle-request');
 
 const CORE_ID = 'xnervwang.agent-tower';
 const HOURGLASS = '\u23F3';
@@ -120,8 +115,8 @@ async function run(t) {
 
     const AGENTS = [
       { key: 'claude', src: 'claude-code', label: 'Claude Code', quick: 'Reply with the single word ready', self: (title) => `[turn:tempmark-retitle] ${title}`,
-        own: 'agentTower.chat.newClaudeConversation', sidebar: false, python: true },
-      { key: 'codex', src: 'codex', label: 'Codex', quick: 'hello', self: (title) => `tempmark retitle ${title}`, own: 'agentTower.chat.newCodexConversation', sidebar: true, python: true },
+        own: 'agentTower.chat.newClaudeConversation', sidebar: false },
+      { key: 'codex', src: 'codex', label: 'Codex', quick: 'hello', self: (title) => `tempmark retitle ${title}`, own: 'agentTower.chat.newCodexConversation', sidebar: true },
       { key: 'opencode', src: 'opencode', label: '', quick: 'Say: ready', self: (title) => `Use the set_title tool to rename this conversation to ${title}.`,
         own: 'agentTower.chat.newOpenCodeConversation', sidebar: true },
     ];
@@ -132,7 +127,6 @@ async function run(t) {
        (chat/src/host/title-record.js). */
     const kept = {};
     const outside = {};
-    const python = havePython();
 
     // again
     for (const A of AGENTS) {
@@ -212,9 +206,6 @@ async function run(t) {
       if (!id) continue;
       await front(id);
       const self = `${A.key} self title`;
-      if (A.python && !python) {
-        console.log(`  note  temp-mark: ${A.label}: this machine has no Python to run retitle.py with, so the stand-in writes the rename request itself, as retitle.py writes it`);
-      }
       const s = await sendWait(id, A.self(self), 40000);
       const l1 = await labelWhen(id, (l) => marked(l) && l.includes(self), 20000);
       console.log(`  note  temp-mark: ${A.label}: after renaming itself: ${JSON.stringify({ label: l1, title: s && s.title })}`);

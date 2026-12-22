@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * shared/plugin/hooks/pycompat.js gives what Python gave (the expected values below are Python's own output), and the
- * cases of test/py-js/cases/ find the Python and Node forms of the plugin's modules agreeing, where a Python is at hand.
- * Every case has its expected values (test/py-js/expected/), the comparison with them finds one that changed or is
- * missing, and the Node forms give them in every case, where the system keeps them.
+ * shared/plugin/hooks/pycompat.js gives what Python gave (the expected values below are Python's own output). Every case
+ * of test/py-js/cases/ has its expected values (test/py-js/expected/), the comparison with them finds one that changed
+ * or is missing, and the Node forms of the plugin's modules give them in every case, where the system keeps them; a
+ * case whose Python form is there is also run in both forms, where a Python is at hand.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -216,8 +216,13 @@ module.exports = async ({ eq, root, note, tmp }) => {
     eq([py.stdout.trim(), js.stdout.trim()], ['[{"value": []}]', '[{"value":[]}]'],
       'a module of a calls case sees no arguments of the harness, from Python and from Node');
   }
+  /* The cases whose Python form is there are run in both forms; the others are compared with their expected values
+     above. */
+  const { sideFile } = require(path.join(root, 'test', 'py-js', 'compare.js'));
   const dir = path.join(root, 'test', 'py-js', 'cases');
-  const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
+  const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f))
+    .filter((f) => fs.existsSync(sideFile(JSON.parse(fs.readFileSync(f, 'utf8')), 'py')));
+  if (!cases.length) { say('no case has its Python form here: the Python and Node forms are not compared'); return; }
   /* The cases in four batches run side by side, each a process of its own that this one waits for without blocking, so
      that the run's guard against a part that stops answering does not end it while the cases take minutes. */
   const BATCHES = 4;

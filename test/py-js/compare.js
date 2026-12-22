@@ -660,4 +660,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, differences, fill, hooksOf, norm, PY_CALLS, JS_CALLS };
+module.exports = { main, differences, fill, hooksOf, norm, PY_CALLS, JS_CALLS, sideFile };

@@ -94,12 +94,17 @@ const SHIPPED = path.join(__dirname, '..', '..', 'opencode-plugin');
 const NEW = Object.freeze({ version: '1.5.0', installed: 2000, build: 'b-new', root: '/ext/new', machine: 'm1' });
 const rel = (...p) => path.join('agent-work-plan', ...p);
 /* A copy as a build that ran the scripts on Python left it in `root`: this repository's opencode-plugin/ with every
-   *.py, a launcher.json and a plugin of its own. Returns its folder. */
+   *.py, skillfind's Python form under vendor/, a launcher.json and a plugin of its own. Returns its folder. */
 function pythonCopy(root) {
   const to = workplan.groupDir(root);
   fs.cpSync(SHIPPED, to, { recursive: true, filter: (p) => path.basename(p) !== '__pycache__' });
+  fs.writeFileSync(path.join(to, rel('vendor', 'skillfind', 'skillfind', 'core.py')), '"""skillfind\'s core, as a build that ran Python shipped it."""\n');
   fs.appendFileSync(path.join(to, rel('index.js')), '\n// a build that ran the scripts on Python\n');
   fs.writeFileSync(path.join(to, rel('hooks', 'launcher.json')), '{"row":["python3"]}\n');
+  /* The Python form of each script of hooks/, which such a build shipped beside it and this repository no longer has. */
+  for (const n of fs.readdirSync(path.join(to, rel('hooks'))).filter((f) => f.endsWith('.js'))) {
+    fs.writeFileSync(path.join(to, rel('hooks', `${n.slice(0, -3)}.py`)), `"""${n.slice(0, -3)}, as a build that ran Python shipped it."""\n`);
+  }
   return to;
 }
 /* Every file of the copy in `group`, relative, leaving out the note and the machines' Python records. */

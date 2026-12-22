@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The list a supervisor is given each turn (shared/plugin/claude/steward.py and steward.js, as the Codex plugin runs
- * them with --key): only its active conversations get a line, in the list's order, and the others are counted in one
+ * The list a supervisor is given each turn (shared/plugin/claude/steward.js, as the Codex plugin runs
+ * it with --key): only its active conversations get a line, in the list's order, and the others are counted in one
  * sentence that ends by saying how to see the whole list, supervise_list for a supervisor with the supervise_* tools.
  * Active as Agent Tower's src/supervisors/service.js has it, from what the plugin sees: a Claude Code conversation
  * whose running process last changed state in the last hour, or whose plan asks the user a question; another agent's
@@ -14,7 +14,7 @@
  * another agent's last active hours ago are not. Past 30 active ones the rest are counted in that sentence too.
  * With --list every conversation on the list gets its line, the active ones first and then the others, each marked
  * inactive, with no limit of 30 and no counting sentence. A Claude Code supervisor gets the same whole list from
- * steward-relay --list, and its sentence names that command. Both forms give the same text.
+ * steward-relay --list, and its sentence names that command.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -26,8 +26,7 @@ const CC_SUP = '55555555-0000-4000-8000-000000000001';
 const ELSEWHERE = 'linux:ffffffffffffffffffffffffffffffff:pid:[1]';
 const INACTIVE = 'not open, with nothing running, no question for the user and no activity in the last hour';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+module.exports = async ({ eq, tmp, root }) => {
   const hooksOf = (agent) => path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan', 'hooks');
   const now = Date.now(), MIN = 60000, HOUR = 60 * MIN;
 
@@ -41,19 +40,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }
     return dir;
   };
-  const envOf = (dir, more = {}) => ({ ...process.env, PYTHONDONTWRITEBYTECODE: '1', HOME: path.join(dir, 'home'), CLAUDE_CONFIG_DIR: path.join(dir, 'config'),
+  const envOf = (dir, more = {}) => ({ ...process.env, HOME: path.join(dir, 'home'), CLAUDE_CONFIG_DIR: path.join(dir, 'config'),
     AGENT_WORK_PLAN_HOME: path.join(dir, 'shared'), AGENT_TOWER_SUPERVISORS: path.join(dir, 'sup'), AGENT_TOWER_HOST_HOME: path.join(dir, 'host'),
     AGENT_TOWER_CHAT_HOME: path.join(dir, 'chat'), CODEX_HOME: path.join(dir, 'codexhome'), CLAUDE_PLUGIN_DATA: path.join(dir, 'data'), PLUGIN_DATA: '',
     CLAUDE_CODE_SESSION_ID: '', AGENT_TOWER_OPENCODE_ID: '', AGENT_WORK_PLAN_PID_DOMAIN: 'linux:00000000000000000000000000000001:pid:[4026531836]', ...more });
   const out = (r) => (r.status === 0 ? r.stdout : `exit ${r.status}: ${(r.stderr || r.stdout || '').slice(-600)}`);
-  /* What `script` of `agent`'s plugin prints with `args(dir)`, from each form, each in a root folder of its own made from
-     `files`, since a turn records what it saw there; null for Python where there is none. */
+  /* What `script` of `agent`'s plugin prints with `args(dir)`, in a root folder of its own made from `files`, since a
+     turn records what it saw there. */
   const run = (name, files, agent, script, args, env = {}) => {
-    const one = (form, program, file) => {
-      const dir = world(`${name}-${form}`, files);
-      return out(cp.spawnSync(program, [...(form === 'py' ? ['-B'] : []), path.join(hooksOf(agent), file), ...args(dir)], { encoding: 'utf8', env: envOf(dir, env), timeout: 60000 }));
-    };
-    return { py: python ? one('py', python, `${script}.py`) : null, js: one('js', process.execPath, `${script}.js`) };
+    const dir = world(name, files);
+    return out(cp.spawnSync(process.execPath, [path.join(hooksOf(agent), `${script}.js`), ...args(dir)], { encoding: 'utf8', env: envOf(dir, env), timeout: 60000 }));
   };
   const turnOf = (name, files) => run(name, files, 'codex', 'steward', (dir) => ['--key', SUP, path.join(dir, 'codexdata')]);
   const listOf = (name, files) => run(name, files, 'codex', 'steward', (dir) => ['--key', SUP, '--list', path.join(dir, 'codexdata')]);
@@ -65,9 +61,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const keysOf = (text) => [...String(text).matchAll(/^- "[^"]*" \(([^,)]+)/gm)].map((m) => m[1]);
   const idleOf = (text) => [...String(text).matchAll(/^- "[^"]*" \(([^,)]+)[^\n]*; inactive$/gm)].map((m) => m[1]);
   const countOf = (text) => (String(text).split('\n').find((l) => /not listed; /.test(l)) || '');
-  const forms = (got) => [['Python', got.py], ['Node', got.js]].filter(([, text]) => text !== null);
-
-  if (!python) note('no Python 3.7 or later here: only the Node form of the list was run');
 
   /* ── Which are active ── */
   const manages = [C(1), C(2), C(3), C(4), 'codex:Recent01', 'codex:Shown01', 'codex:Old01', 'codex:Joined01', 'opencode:ses_Idle01', 'codex:Busy01'];
@@ -88,16 +81,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const idle = [C(2), C(4), 'codex:Old01', 'opencode-plus:ses_Idle01'];
   {
     const turn = turnOf('active-turn', files(SUP)), whole = listOf('active-list', files(SUP));
-    for (const [form, text] of forms(turn)) {
-      eq([keysOf(text), countOf(text)], [active, `4 other conversations on your list are inactive (${INACTIVE}) and are not listed; supervise_list gives the whole list.`],
-        `${form}: each turn, a line for each active conversation in the list's order, and one sentence counting the inactive ones that names supervise_list`);
-      eq(/You are the supervisor of 10 conversations /.test(text), true, `${form}: the first sentence counts the whole list`);
-    }
-    for (const [form, text] of forms(whole)) {
-      eq([keysOf(text), idleOf(text), /not listed/.test(text)], [active.concat(idle), idle, false],
-        `${form}: --list gives every conversation, the active ones first and then the others, each of those marked inactive, and no counting sentence`);
-    }
-    if (turn.py !== null) eq([turn.js, whole.js], [turn.py, whole.py], 'both forms give the same text, each turn and with --list');
+    eq([keysOf(turn), countOf(turn)], [active, `4 other conversations on your list are inactive (${INACTIVE}) and are not listed; supervise_list gives the whole list.`],
+      'each turn, a line for each active conversation in the list\'s order, and one sentence counting the inactive ones that names supervise_list');
+    eq(/You are the supervisor of 10 conversations /.test(turn), true, 'the first sentence counts the whole list');
+    eq([keysOf(whole), idleOf(whole), /not listed/.test(whole)], [active.concat(idle), idle, false],
+      '--list gives every conversation, the active ones first and then the others, each of those marked inactive, and no counting sentence');
   }
 
   /* ── A Claude Code supervisor: steward-relay --list ── */
@@ -105,23 +93,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const relay = run('relay-list', files(CC_SUP), 'claude', 'steward-relay', () => ['--list'], { CLAUDE_CODE_SESSION_ID: CC_SUP });
     const hook = run('relay-hook', files(CC_SUP), 'claude', 'steward', (dir) => ['--key', CC_SUP, '--list', claudeData(dir)]);
     const turn = run('relay-turn', files(CC_SUP), 'claude', 'steward', (dir) => ['--key', CC_SUP, claudeData(dir)]);
-    for (const [form, text] of forms(relay)) {
-      eq([keysOf(text), idleOf(text)], [active.concat(idle), idle], `${form}: steward-relay --list prints the whole list`);
-    }
-    for (const [form, text] of forms(turn)) {
-      eq(/^4 other conversations on your list are inactive \(.*\) and are not listed; run steward-relay\.(py|js) --list to see the whole list\.$/m.test(text), true,
-        `${form}: a supervisor that runs the relay script is told to run steward-relay --list`);
-    }
+    eq([keysOf(relay), idleOf(relay)], [active.concat(idle), idle], 'steward-relay --list prints the whole list');
+    eq(/^4 other conversations on your list are inactive \(.*\) and are not listed; run steward-relay\.js --list to see the whole list\.$/m.test(turn), true,
+      'a supervisor that runs the relay script is told to run steward-relay --list');
     /* Their root folders differ, so the lines are compared by the conversations they name. */
-    eq([keysOf(relay.js), idleOf(relay.js), relay.py === null || keysOf(relay.py).join() === keysOf(hook.py).join()], [keysOf(hook.js), idleOf(hook.js), true],
-      'steward-relay --list prints the lines steward --list gives');
+    eq([keysOf(relay), idleOf(relay)], [keysOf(hook), idleOf(hook)], 'steward-relay --list prints the lines steward --list gives');
     const nobody = run('relay-nobody', files(CC_SUP), 'claude', 'steward-relay', () => ['--list'], { CLAUDE_CODE_SESSION_ID: C(9) });
     const unset = run('relay-unset', files(CC_SUP), 'claude', 'steward-relay', () => ['--list'], {});
     const bad = run('relay-bad', files(CC_SUP), 'claude', 'steward-relay', () => ['--list', 'relative'], { CLAUDE_CODE_SESSION_ID: CC_SUP });
-    eq([nobody.js.trim(), /CLAUDE_CODE_SESSION_ID is not set/.test(unset.js), /^exit 2: [^]*steward-relay\.js --model <session id or key>/.test(bad.js)],
+    eq([nobody.trim(), /CLAUDE_CODE_SESSION_ID is not set/.test(unset), /^exit 2: [^]*steward-relay\.js --model <session id or key>/.test(bad)],
       ['No conversation is on your list now. The user ticks conversations for you in Agent Tower\'s Supervisor panel, or asks you in this conversation to take one with --take.', true, true],
       'a conversation that supervises nothing is told how to get a list; one run with no session id or with a folder that is not absolute is refused');
-    if (relay.py !== null) eq([nobody.py, unset.py, bad.py], [nobody.js, unset.js, bad.js.replace(/steward-relay\.js/g, 'steward-relay.py')], 'both forms refuse alike');
   }
 
   /* ── Past 30 active ── */
@@ -131,13 +113,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const since2 = Object.fromEntries(many.map((k) => [k, now - 5 * MIN]).concat(gone.map((k) => [k, now - 5 * HOUR])));
     const many_ = { 'sup/stewards.json': table(SUP, many.concat(gone), since2) };
     const turn = turnOf('many-turn', many_), whole = listOf('many-list', many_);
-    for (const [form, text] of forms(turn)) {
-      eq([keysOf(text), countOf(text)], [many.slice(0, 30), `3 more active conversations and 2 inactive ones (${INACTIVE}) on your list are not listed; supervise_list gives the whole list.`],
-        `${form}: past 30 active ones the list stops, and the sentence counts the active ones it left out with the inactive ones`);
-    }
-    for (const [form, text] of forms(whole)) {
-      eq([keysOf(text), idleOf(text)], [many.concat(gone), gone], `${form}: --list has no limit of 30`);
-    }
-    if (turn.py !== null) eq([turn.js, whole.js], [turn.py, whole.py], 'both forms give the same text past 30 too');
+    eq([keysOf(turn), countOf(turn)], [many.slice(0, 30), `3 more active conversations and 2 inactive ones (${INACTIVE}) on your list are not listed; supervise_list gives the whole list.`],
+      'past 30 active ones the list stops, and the sentence counts the active ones it left out with the inactive ones');
+    eq([keysOf(whole), idleOf(whole)], [many.concat(gone), gone], '--list has no limit of 30');
   }
 };

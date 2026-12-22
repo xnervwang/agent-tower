@@ -274,27 +274,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     clock += 2000; await w.svc.pass();
     eq([still, table.read(w.dir)[SUP].manages], [true, [N]], 'a conversation that closed stays for a while, then leaves, though it was ticked before All was on');
   }
-  /* ── A request the shared Python writes ── */
+  /* ── A request the plugin's shared scripts write ── */
   {
     const cp = require('child_process');
-    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-    if (python) {
-      const w = world('python');
+    {
+      const w = world('scripts');
       clock = Date.now();
       w.add(SUP, { title: 'Codex supervisor' }); w.add(M, { title: 'Fix the build' });
       table.setManaged(SUP, [M], { [M]: 'Fix the build' }, { dir: w.dir, now: 1 });
-      /* The window's first pass makes the supervisor the conversation's lead, a new lead term; a request the Python
+      /* The window's first pass makes the supervisor the conversation's lead, a new lead term; a request the scripts
          wrote under the term before would be refused as written under another lead. */
       await w.svc.pass();
       const hooks = path.join(tmp('sup-service-hooks'), 'hooks');
       fs.mkdirSync(hooks, { recursive: true });
       for (const sub of ['hooks', 'claude']) {
-        for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', sub)).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', sub, f), path.join(hooks, f));
+        for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', sub)).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', sub, f), path.join(hooks, f));
       }
-      fs.copyFileSync(path.join(root, 'shared', 'plugin', 'codex', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
-      const child = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\nimport supervising as S\n`
-        + `r = S.request_relay(${JSON.stringify(SUP)}, ${JSON.stringify(M)}, "Run the tests.", wait=10, claimed_wait=10)\nprint(json.dumps([r["outcome"], S.describe(r, "relay")]))`],
-      { env: Object.assign({}, process.env, { AGENT_TOWER_SUPERVISORS: w.dir, PYTHONDONTWRITEBYTECODE: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+      fs.copyFileSync(path.join(root, 'shared', 'plugin', 'codex', 'plan_agent.js'), path.join(hooks, 'plan_agent.js'));
+      fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+      const child = cp.spawn(process.execPath, ['-e', `const S = require(${JSON.stringify(path.join(hooks, 'supervising.js'))});\n`
+        + `const r = S.request_relay(${JSON.stringify(SUP)}, ${JSON.stringify(M)}, "Run the tests.", { wait: 10, claimed_wait: 10 });\n`
+        + 'process.stdout.write(JSON.stringify([r.outcome, S.describe(r, "relay")]));'],
+      { env: Object.assign({}, process.env, { AGENT_TOWER_SUPERVISORS: w.dir }), stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       child.stdout.on('data', (d) => { out += d; });
       let ended = false;
@@ -302,7 +303,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       for (let i = 0; i < 300 && !ended; i++) { clock = Date.now(); await w.svc.pass(); await wait(50); }
       let got = null;
       try { got = JSON.parse(out); } catch (_) { got = out; }
-      eq([got && got[0], w.delivered.map(([k]) => k)], ['submitted', [M]], 'a request written by the shared Python\'s request_relay is confirmed, carried out and answered');
+      eq([got && got[0], w.delivered.map(([k]) => k)], ['submitted', [M]], 'a request written by the shared scripts\' request_relay is confirmed, carried out and answered');
     }
   }
   /* ── A temporary conversation with its tab closed ── */

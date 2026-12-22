@@ -201,7 +201,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
 | **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |
 | **Ask Side Question About Reply Text** | no | The chat page's right-click menu on words selected in a reply, in a Claude Code conversation | [Claude Code](claude.md#side-questions-and-suggestions) |
-| **Archive Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page of a Claude Code or OpenCode conversation | [Chat pages](chat.md#commands) |
+| **Archive Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page of a Claude Code, Antigravity or OpenCode conversation | [Chat pages](chat.md#commands) |
 | **Set Goal...** | no | `/goal <objective>` in a Codex conversation | [Codex](codex.md#goals) |
 | **Pause Goal** | no | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
 | **Resume Goal** | no | A Codex conversation's row in the session list | [Codex](codex.md#goals) |
