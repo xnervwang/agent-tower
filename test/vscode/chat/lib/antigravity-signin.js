@@ -29,11 +29,13 @@ async function run(t) {
   const k = agy.kit(t);
   const was = await k.was();
   const login = [agy.FAKE_AGY, 'acp', '--login'];
-  const terminals = () => call(`return vscode.window.terminals.filter((x) => x.name === arg).map((x) => { const o = x.creationOptions || {};
+  const terminals = () => call(`return vscode.window.terminals.filter((x) => (x.creationOptions || {}).name === arg).map((x) => { const o = x.creationOptions || {};
     return { shellPath: o.shellPath || "", shellArgs: Array.isArray(o.shellArgs) ? o.shellArgs : [] }; });`, TERMINAL).catch(() => []);
-  /* Disposes of the sign-in terminals and resolves, with how many there were, when VS Code has said each one closed
+  /* The sign-in terminals are found by the name Sign In gave them (creationOptions.name): on Windows a terminal's name
+     follows the title its program sets, so its current name may not be TERMINAL while it runs.
+     closeTerminals disposes of them and resolves, with how many there were, when VS Code has said each one closed
      (onDidCloseTerminal); -1 when the window did not answer within call's own limit. */
-  const closeTerminals = () => call(`const ts = vscode.window.terminals.filter((x) => x.name === arg);
+  const closeTerminals = () => call(`const ts = vscode.window.terminals.filter((x) => (x.creationOptions || {}).name === arg);
     if (!ts.length) return 0;
     const left = new Set(ts);
     await new Promise((resolve) => {
