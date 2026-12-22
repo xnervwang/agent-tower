@@ -47,7 +47,7 @@
  * "constructor".
  */
 const fs = require('fs');
-const { match, sleep } = require('./pycompat');
+const { match, os_path, sleep } = require('./pycompat');
 const claude_data = require('./claude_data');
 const { LOCK_SUFFIX, listed } = require('./plan_path');
 const { alive, here } = require('./proc_alive');
@@ -95,7 +95,6 @@ const TICKET_SECONDS = 30 * 60;
 /* ── Python's view of values, files and paths ── */
 
 const WINDOWS = process.platform === 'win32';
-const SEPS = WINDOWS ? '\\/' : '/';
 
 /* Whether `v` is what Python reads as a dict: an object that is not a list (a Table is one). */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -271,71 +270,12 @@ function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share, indexed by code point. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
 /* os.path.join(a, ...parts), which unlike path.join leaves "..", "." and doubled separators as they are. */
-function join(a, ...parts) {
-  const first = fspath(a);
-  if (!WINDOWS) {
-    let out = first;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  let [drive, rest] = splitdrive(first);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
-}
+const join = (a, ...parts) => os_path.join(fspath(a), ...parts);
 /* os.path.isabs(s). */
-function isabs(s) {
-  if (!WINDOWS) return s.startsWith('/');
-  if (s.replace(/\//g, '\\').startsWith('\\\\?\\')) return true;
-  const rest = splitdrive(s)[1];
-  return rest.length > 0 && SEPS.includes(rest[0]);
-}
+const isabs = os_path.isabs;
 /* os.path.basename(p): what follows the last separator, '' when the path ends in one (path.basename drops it). */
-function basename(p) {
-  const rest = WINDOWS ? splitdrive(p)[1] : p;
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  return rest.slice(i);
-}
+const basename = os_path.basename;
 /* os.path.exists(p). */
 function exists(p) {
   try {

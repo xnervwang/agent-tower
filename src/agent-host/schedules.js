@@ -26,6 +26,12 @@
  *   schedules.approve / reject { id, revision }   { state }, { conflict } or { refused }
  *   schedules.pauseAll {}                 { paused: n }
  *   schedules.markSeen { id, runIds }     {}
+ *   schedules.history { id, page?, anchor? }   page `page` (from 1) of the task's whole history, newest first, the
+ *                                         page numbers standing on `anchor` runs (scheduler.js history, store.js
+ *                                         history): { task, running, rows, total, anchor, newer, page, pages, size },
+ *                                         or { refused } for a task that is not there
+ *   schedules.retitle { id, title }       { title }: keeps `title` as the title of the conversation the task sends to,
+ *                                         which a window found renamed; the task keeps its revision, or { refused }
  *   schedules.entry {}                    the system's entry that starts the host while no window is open, made to be
  *                                         as the tasks and the user's answer want it now (below): { state, reason,
  *                                         wanted, needed, consent }
@@ -58,7 +64,8 @@
  * (schedule-temps.js, `temps` of what the module returns), which registers each as temporary, counts it down from the
  * end of its turn by the minutes the windows wrote (enabled.json deleteAfterMinutes) and deletes it, with or without a
  * window, until a window makes it the user's. schedules.list gives each run of such a task what became of its
- * conversation (`temporary`: { state, deleteAt }, runState()); removing the task, by the user's Delete (with nothing to
+ * conversation (`temporary`: { state, deleteAt }, runState()), and schedules.history each run of the page, one older
+ * than those the keeper has told from the session list's record (runStateOf()); removing the task, by the user's Delete (with nothing to
  * archive) or as a one-time task the core removes days after it ran (scheduler.js onRemoved), has the keeper delete
  * those counting down at once and one still in its turn once it ends.
  *
@@ -324,6 +331,11 @@ function create(opts = {}) {
       }
       return r;
     };
+    /* The same for a page of a task's whole history, whose older runs the keeper tells from the session list's record. */
+    const historyWithTemps = (r) => {
+      if (!r || !r.task || !r.task.target || r.task.target.temporary !== true || !Array.isArray(r.rows)) return r;
+      return Object.assign({}, r, { rows: r.rows.map((run) => { const st = run && temps.runStateOf(r.task, run); return st ? Object.assign({}, run, { temporary: st }) : run; }) });
+    };
     /* The user's delete: a task whose conversations are temporary archives none of them; the core's onRemoved has them
        deleted. */
     const removed = (a) => {
@@ -344,6 +356,8 @@ function create(opts = {}) {
       api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
+      api.handle('schedules.history', (a) => historyWithTemps(scheduler.history(a || {}))),
+      api.handle('schedules.retitle', (a) => scheduler.retitle(a || {})),
       api.handle('schedules.newChoices', (a) => newChoices(String((a && a.engine) || ''))),
       api.handle('schedules.entry', async () => {
         await scheduler.tick();

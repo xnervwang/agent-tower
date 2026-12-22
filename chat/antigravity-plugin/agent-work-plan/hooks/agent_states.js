@@ -19,7 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, py_float, match } = require('./pycompat');
+const { PyFloat, py_float, match, os_path } = require('./pycompat');
 const { alive } = require('./proc_alive');
 const source_ids = require('./source_ids');
 const steward_table = require('./steward_table');
@@ -118,18 +118,8 @@ function argsOf(rest, names) {
   return names.map((n, i) => (own(kw, n) ? kw[n] : i < given.length ? given[i] : null));
 }
 
-/* os.path.join: on Linux and macOS posixpath's, which leaves the parts as they are, a part starting with / beginning the
-   path anew. */
-function pjoin(a, ...parts) {
-  if (process.platform === 'win32') return path.join(a, ...parts);
-  let p = a;
-  for (const b of parts) {
-    if (b.startsWith('/')) p = b;
-    else if (!p || p.endsWith('/')) p += b;
-    else p += `/${b}`;
-  }
-  return p;
-}
+/* os.path.join. */
+const pjoin = os_path.join;
 
 /* posixpath.normpath: one or two leading slashes kept (three or more are one), "." and ".." resolved. */
 function normpath(p) {

@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * src/host/shell-calls.js and src/host/retitle.js reading a command that runs a shared script through Agent Tower's
- * Node launcher (src/node-launcher.js): <home>/.agent-tower/bin/run-node <hooks>/<script>.js on Linux and macOS,
- * run-node.cmd on Windows, the launcher being the command's program and the script its first argument. A script.py
- * run by Python is read as before, for a conversation that started before the scripts became JavaScript. Only those two
- * pairs count: script.js run by another Node program, by Python, or as the program itself, and script.py run by the
- * launcher, run nothing these checks know.
+ * src/host/shell-calls.js and src/host/retitle.js reading a command that runs a shared script through a Node program:
+ * Agent Tower's launcher (src/node-launcher.js), <home>/.agent-tower/bin/run-node <hooks>/<script>.js on Linux and
+ * macOS and run-node.cmd on Windows, node, or on Windows the program the launcher recorded, the program being the
+ * command's and the script its first argument. A script.py run by Python is read as before, for a conversation that
+ * started before the scripts became JavaScript. Only those two pairs count: script.js run by Python or as the program
+ * itself, and script.py run by a Node program, run nothing these checks know.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -63,12 +63,20 @@ test('bash: message.py run by Python is read as before', () => {
   assert.deepEqual(messageSends(doc(`${HOOKS}/message.py send --to ${CX}`, 'run as a program')), sent('run as a program'));
 });
 
-test('bash: message.js run by anything but the launcher, and message.py run by the launcher, are not read', () => {
+test('bash: message.js run by node, by a node program by its path, or by the program the launcher recorded on Windows is read', () => {
   const forms = [
     [`node ${HOOKS}/message.js send --to ${CX}`, 'node on PATH'],
     [`/usr/bin/node ${HOOKS}/message.js send --to ${CX}`, 'a node program by its path'],
     [`"C:\\Program Files\\nodejs\\node.exe" "${WIN_HOOKS}\\message.js" send --to ${CX}`, 'node.exe'],
+    [`ELECTRON_RUN_AS_NODE=1 'C:\\Program Files\\Microsoft VS Code\\Code.exe' '${WIN_HOOKS}\\message.js' send --to ${CX}`, 'VS Code\'s program run as Node'],
+  ];
+  for (const [cmd, what] of forms) assert.deepEqual(messageSends(doc(cmd, 'Run the tests.')), sent('Run the tests.'), what);
+});
+
+test('bash: message.js run by anything but a Node program, and message.py run by one, are not read', () => {
+  const forms = [
     [`${HOOKS}/message.js send --to ${CX}`, 'the script as the program'],
+    [`"C:\\Python312\\python.exe" "${WIN_HOOKS}\\message.js" send --to ${CX}`, 'message.js run by python.exe'],
     [`python3 ${HOOKS}/message.js send --to ${CX}`, 'message.js run by Python'],
     [`${RUN} ${HOOKS}/message.py send --to ${CX}`, 'message.py run by the launcher'],
     [`"${WIN_RUN}" "${WIN_HOOKS}\\message.py" send --to ${CX}`, 'message.py run by run-node.cmd'],
@@ -95,9 +103,9 @@ test('PowerShell: the launcher with the call operator, quoted, with $env:, or as
   ];
   for (const [cmd, what] of forms) assert.deepEqual(messageSends(cmd, PS), sent('Run the tests.'), what);
   assert.deepEqual(messageSends(`& '${WIN_RUN}' '${WIN_HOOKS}\\message.js' send --to ${CX}`, PS), sent(null), 'nothing piped in: the text is unknown');
+  assert.deepEqual(messageSends(`'Run the tests.' | & 'C:\\Program Files\\nodejs\\node.exe' '${WIN_HOOKS}\\message.js' send --to ${CX}`, PS), sent('Run the tests.'), 'node.exe');
+  assert.deepEqual(messageSends(`'Run the tests.' | node ${WIN_HOOKS}\\message.js send --to ${CX}`, PS), sent('Run the tests.'), 'node on PATH');
   const refused = [
-    [`'x' | & 'C:\\Program Files\\nodejs\\node.exe' '${WIN_HOOKS}\\message.js' send --to ${CX}`, 'node.exe'],
-    [`'x' | node ${WIN_HOOKS}\\message.js send --to ${CX}`, 'node on PATH'],
     [`'x' | & '${WIN_HOOKS}\\message.js' send --to ${CX}`, 'the script as the program'],
     [`'x' | py -3 ${WIN_HOOKS}\\message.js send --to ${CX}`, 'message.js run by Python'],
     [`'x' | & '${WIN_RUN}' '${WIN_HOOKS}\\message.py' send --to ${CX}`, 'message.py run by the launcher'],
@@ -113,7 +121,7 @@ test('steward-relay.js: the requests it writes, read from the launcher\'s comman
   assert.deepEqual(relayRequests(`"${WIN_RUN}" "${WIN_HOOKS}\\steward-relay.js" --close ${CX}`), close(), 'run-node.cmd from bash');
   assert.deepEqual(relayRequests(`'Run the tests.' | & '${WIN_RUN}' '${WIN_HOOKS}\\steward-relay.js' ${CX}`, PS), relay('Run the tests.'), 'PowerShell');
   assert.deepEqual(relayRequests(`python3 "$HOME/.claude/plugins/x/hooks/steward-relay.py" --close ${CX}`), close(), 'steward-relay.py, as before');
-  assert.deepEqual(relayRequests(`node ${HOOKS}/steward-relay.js --close ${CX}`), [], 'node on PATH');
+  assert.deepEqual(relayRequests(`node ${HOOKS}/steward-relay.js --close ${CX}`), close(), 'node on PATH');
   assert.deepEqual(relayRequests(`python3 ${HOOKS}/steward-relay.js --close ${CX}`), [], 'steward-relay.js run by Python');
   assert.deepEqual(relayRequests(`${RUN} ${HOOKS}/steward-relay.py --close ${CX}`), [], 'steward-relay.py run by the launcher');
   assert.deepEqual(relayRequests(`'x' | & '${WIN_RUN}' '${WIN_HOOKS}\\steward-relay.py' ${CX}`, PS), [], 'and in PowerShell');
@@ -135,12 +143,12 @@ function setup(create, engine, id, platform) {
   return { checks, conv, at: () => clock.at };
 }
 
-test('a send and a supervisor\'s request are confirmed from the launcher\'s commands, and not from node\'s', async () => {
+test('a send and a supervisor\'s request are confirmed from the launcher\'s commands and from node\'s', async () => {
   const m = setup(createMessageChecks, 'claude', CC, 'linux');
   m.conv.call('Bash', { command: doc(`${RUN} ${HOOKS}/message.js send --to ${CX}`, 'Run the tests.') });
   assert.equal(await m.checks.madeRequest(CC, 'send', 'Run the tests.', { to: CX, at: m.at(), via: 'command' }), true, 'Claude Code\'s Bash tool');
   m.conv.call('Bash', { command: doc(`node ${HOOKS}/message.js send --to ${CX}`, 'Again.') });
-  assert.equal(await m.checks.madeRequest(CC, 'send', 'Again.', { to: CX, at: m.at(), via: 'command' }), false, 'node on PATH');
+  assert.equal(await m.checks.madeRequest(CC, 'send', 'Again.', { to: CX, at: m.at(), via: 'command' }), true, 'node on PATH');
   m.conv.call('PowerShell', { command: `'Ping' | & '${WIN_RUN}' '${WIN_HOOKS}\\message.js' send --to ${CX}` });
   assert.equal(await m.checks.madeRequest(CC, 'send', 'Ping', { to: CX, at: m.at(), via: 'command' }), true, 'Claude Code\'s PowerShell tool');
   const s = setup(createSuperviseChecks, 'antigravity', AG, 'win32');
@@ -150,7 +158,7 @@ test('a send and a supervisor\'s request are confirmed from the launcher\'s comm
   s.conv.call('run_command', { CommandLine: `& '${WIN_RUN}' '${WIN_HOOKS}\\steward-relay.js' --close ${CX}` });
   assert.equal(await s.checks.madeRequest(AG, 'close', '', { to: CX, confirmed: false, at: s.at(), via: 'command' }), true, 'a close');
   s.conv.call('run_command', { CommandLine: `& node '${WIN_HOOKS}\\steward-relay.js' --close ${CX}` });
-  assert.equal(await s.checks.madeRequest(AG, 'close', '', { to: CX, confirmed: false, at: s.at(), via: 'command' }), false, 'not from node');
+  assert.equal(await s.checks.madeRequest(AG, 'close', '', { to: CX, confirmed: false, at: s.at(), via: 'command' }), true, 'from node too');
 });
 
 test('retitle.js: a rename read from the launcher\'s command in bash, PowerShell and a Codex line, and retitle.py as before', () => {
@@ -162,7 +170,7 @@ test('retitle.js: a rename read from the launcher\'s command in bash, PowerShell
   assert.deepEqual(commandCalls(`'Parser rewrite' | py -3 ${WIN_HOOKS}\\retitle.py`, PS), title('Parser rewrite'), 'and in PowerShell');
   const run = lineScript(shlexJoin(['/bin/bash', '-lc', doc(`${RUN} /home/dev/.codex/plugins/cache/agent-tower/agent-work-plan/1.0.0/hooks/retitle.js`, 'Parser rewrite')]));
   assert.deepEqual(commandCalls(run.text, run.dialect), title('Parser rewrite'), 'the line Codex reports, the script after bash -lc');
-  assert.deepEqual(commandCalls(doc(`node ${HOOKS}/retitle.js`, 'Parser rewrite')), [], 'node on PATH');
+  assert.deepEqual(commandCalls(doc(`node ${HOOKS}/retitle.js`, 'Parser rewrite')), title('Parser rewrite'), 'node on PATH');
   assert.deepEqual(commandCalls(doc(`python3 ${HOOKS}/retitle.js`, 'Parser rewrite')), [], 'retitle.js run by Python');
   assert.deepEqual(commandCalls(doc(`${RUN} ${HOOKS}/retitle.py`, 'Parser rewrite')), [], 'retitle.py run by the launcher');
   assert.deepEqual(commandCalls(`'Parser rewrite' | & '${WIN_RUN}' '${WIN_HOOKS}\\retitle.py'`, PS), [], 'and in PowerShell');
@@ -177,8 +185,8 @@ test('retitle.js: a Claude Code transcript and a Codex rollout confirm a rename 
     const transcript = path.join(dir, `${CC}.jsonl`);
     const tool = (id, command) => fs.appendFileSync(transcript, `${JSON.stringify({ type: 'assistant', sessionId: CC, timestamp: at,
       message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } })}\n`);
-    tool('toolu_node', doc(`node ${HOOKS}/retitle.js`, 'Parser rewrite'));
-    assert.equal(transcriptCall(transcript, want, { now }), null, 'node on PATH');
+    tool('toolu_py', doc(`python3 ${HOOKS}/retitle.js`, 'Parser rewrite'));
+    assert.equal(transcriptCall(transcript, want, { now }), null, 'retitle.js run by Python');
     tool('toolu_run', doc(`${RUN} ${HOOKS}/retitle.js`, 'Parser rewrite'));
     assert.deepEqual(transcriptCall(transcript, want, { now }), { id: 'toolu_run', at: now - 1000, typedAt: 0 });
     const rollout = path.join(dir, 'rollout-2026-12-20T08-00-00-019a2b3c-0000-7000-8000-00000000a1b2.jsonl');

@@ -30,6 +30,9 @@
    "function": "settings",
    "args": [
     "{ROOT}/gone"
+   ],
+   "skip_on": [
+    "win32"
    ]
   },
   {
@@ -118,6 +121,9 @@
       "/nonexistent/m"
      ]
     }
+   ],
+   "skip_on": [
+    "win32"
    ]
   },
   {

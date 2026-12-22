@@ -65,7 +65,7 @@ const commandWords = (script, args = [], opts = {}) => [launcherPath(opts), scri
 /* The record of a Node: its program, then whether it is VS Code's program run as Node. */
 const recordOf = (execPath, electron) => `${String(execPath).replace(/[\r\n]/g, '')}\n${electron ? 'electron' : 'node'}\n`;
 
-/* The sh launcher. The machine's name is computed as run-python.sh computes it. */
+/* The sh launcher. The machine's name is the one machineName() gives, as run-python.sh computes it. */
 const SH = `#!/bin/sh
 # Agent Tower's Node launcher, written by Agent Tower each time it starts; edits are written over.
 #   run-node <script.js> [<argument>...]
@@ -76,9 +76,9 @@ dir=\${0%/*}
 [ "$dir" = "$0" ] && dir=.
 
 domain=\${AGENT_WORK_PLAN_PID_DOMAIN:-}
+name=
 if [ -z "$domain" ]; then
-  system=$(uname -s 2>/dev/null)
-  if [ "$system" = Linux ]; then
+  if [ -e /proc/self/ns/pid ]; then
     id=
     for f in /etc/machine-id /var/lib/dbus/machine-id; do
       id=
@@ -96,10 +96,12 @@ if [ -z "$domain" ]; then
       domain="linux-host:$(uname -n 2>/dev/null):$ns"
     fi
   else
-    domain="$(printf '%s' "$system" | tr '[:upper:]' '[:lower:]'):$(uname -n 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+    # "<platform>:<host name>" in lower case, named with "-" for ":" and "_" for any other character a file name here
+    # does not take, in one pipeline: each process this starts is a noticeable part of a hook's time on macOS.
+    name=$(uname -sn 2>/dev/null | tr 'A-Z :' 'a-z--' | tr -c 'A-Za-z0-9._\\n-' '_')
   fi
 fi
-name=$domain
+[ -n "$name" ] || name=$domain
 case $domain in
   linux:*:pid:\\[*\\]|linux-host:*:pid:\\[*\\])
     kind=\${domain%%:*}

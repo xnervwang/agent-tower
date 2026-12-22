@@ -38,7 +38,9 @@
  * { key, id, engine, sourceId, cwd, project, task, runId, state, addedAt, endedAt, deleteAt, title, taskGone, retryAt,
  * deletedAt }, `state` running (the host's, its turn not over), counting (the host's), opened (the user's), kept or
  * deleted. Those ended are kept, the latest FINAL_KEPT of each task, for the view; a task's list goes once the task is
- * gone and all of it has ended, as the next host finds it.
+ * gone and all of it has ended, as the next host finds it. Of a run older than those, which only the task's whole
+ * history keeps, runStateOf() tells from the session list's record of its conversation: that record goes when the
+ * conversation is deleted, by this host or a window, and stays, its mark taken off, when the user keeps it.
  *
  * It holds the host (holds(), onHolds(fn)) while it has one of its own to count down or delete, for host.js not to
  * end as idle while no window is open and leave it undeleted.
@@ -192,6 +194,18 @@ function createScheduleTemps(opts = {}) {
     const it = (lists.get(String(taskId || '')) || []).find((x) => x.runId === runId);
     return it ? { state: it.state, deleteAt: it.state === 'counting' ? it.deleteAt : 0, ...(it.deletedAt ? { deletedAt: it.deletedAt } : {}) } : null;
   }
+  /* What became of the conversation of run record `run` of task `task`: runState(), else, for a run of a task whose
+     conversations are temporary that the keeper no longer has, { state: 'deleted' } when the session list has no record
+     of its conversation, null when it has one or the run started none. */
+  function runStateOf(task, run) {
+    const got = task && run ? runState(task.id, run.runId) : null;
+    if (got || !run || !task || !task.target || task.target.temporary !== true) return got;
+    const key = String(run.conversationKey || ''), i = key.indexOf(':');
+    const sourceId = i > 0 ? safe(() => api.sourceIdOf(key.slice(0, i)), '') : '';
+    if (!sourceId) return null;
+    const r = safe(() => sessionStore.recordIn(shared, projectOf(task.target.cwd), sourceId, key.slice(i + 1)), null);
+    return r && r.found === false ? { state: 'deleted', deleteAt: 0 } : null;
+  }
   /* The user deleted task `taskId`. */
   function taskDeleted(taskId) {
     const list = lists.get(String(taskId || ''));
@@ -272,6 +286,7 @@ function createScheduleTemps(opts = {}) {
     settled,
     blocks,
     runState,
+    runStateOf,
     taskDeleted,
     pass,
     holds,

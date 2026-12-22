@@ -283,15 +283,14 @@ function shippedState(home, source, { python, platform = process.platform, machi
   else if (!versions.includes(want)) why = 'other version';
   else {
     const have = plugin.installedDigest(home, want);
-    const others = () => platform !== 'win32' && plugin.othersHavePython(home, machine || require('../../../chat/src/claude-workplan/pythons').machineName());
     why = !have ? 'no digest' : have !== digest ? 'files differ'
-      : python !== undefined && plugin.installedFit(home, want) !== plugin.fitOf(python, { platform, othersHavePython: others() }) ? 'python differs' : 'current';
+      : python !== undefined && plugin.installedFit(home, want) !== plugin.fitOf(python, { platform }) ? 'launcher differs' : 'current';
   }
   return { current: why === 'current', why, versions, want };
 }
 
 /* What a copy that is not the one Agent Tower ships is, for the plugin's line. */
-const WHY_WORDS = { 'python differs': 'files fitted to another Python than the one found now, reinstall to update it' };
+const WHY_WORDS = { 'launcher differs': 'hooks that start another program than this build\'s launcher, reinstall to update it' };
 
 /* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (shippedState), as words for the plugin's
    line, with the version Agent Tower ships; '' when there is no copy to compare. `source` is the plugin's tree to

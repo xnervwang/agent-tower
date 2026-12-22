@@ -563,10 +563,10 @@ const newest = (text) => Math.max(0, ...[...text.matchAll(ISO)].map((m) => Date.
 const LS_LINE = /^([-dlcbps][-rwxsStT]{9}[.+@]?\s+\d+\s+)\S+(\s+)\S+(?=\s+\d)/gm;
 
 /* The folder of Claude Code's work plans in `home`: the work plan plugin's data folder, named NAME in
-   shared/plugin/hooks/claude_data.py. */
+   shared/plugin/hooks/claude_data.js. */
 function claudePlans(home) {
-  const rule = fs.readFileSync(path.join(REPO, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
-  return path.join(home, '.claude', 'plugins', 'data', rule.match(/^NAME = "([^"]+)"$/m)[1]);
+  const rule = fs.readFileSync(path.join(REPO, 'shared', 'plugin', 'hooks', 'claude_data.js'), 'utf8');
+  return path.join(home, '.claude', 'plugins', 'data', rule.match(/^const NAME = '([^']+)';$/m)[1]);
 }
 
 /*

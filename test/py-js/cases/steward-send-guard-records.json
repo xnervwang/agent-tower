@@ -1,6 +1,10 @@
 {
   "module": "steward-send-guard",
   "files": "steward-send-guard-records",
+  "rename": {
+    "config/sessions/superscript-two.json": "config/sessions/\u00b2.json",
+    "config/sessions/arabic-indic-twelve.json": "config/sessions/\u0661\u0662.json"
+  },
   "env": {
     "CLAUDE_CONFIG_DIR": "{ROOT}/config",
     "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",

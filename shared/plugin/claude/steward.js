@@ -72,19 +72,8 @@ const path = require('path');
 // The check below needs claude_data alone, so the other modules are required only once it has passed.
 const claude_data = require('./claude_data');
 
-/* os.path.join(): on POSIX a part that starts with "/" starts the path again, and nothing is normalized. */
-function join(first, ...rest) {
-  if (process.platform === 'win32') return path.join(first, ...rest);
-  let out = first;
-  for (const part of rest) {
-    if (part.startsWith('/')) out = part;
-    else if (!out || out.endsWith('/')) out += part;
-    else out += `/${part}`;
-  }
-  return out;
-}
-
-const isabs = (p) => path.isAbsolute(p);
+/* os.path.join() and os.path.isabs(). */
+const { join, isabs } = require('./pycompat').os_path;
 
 /**
  * True for the hook form (no --key) when it is given an absolute data directory with no supervisors' table: then no

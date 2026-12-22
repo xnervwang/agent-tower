@@ -2028,6 +2028,7 @@ function create(host, opts = {}) {
       const scheduled = require('./scheduled-tasks/window');
       scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
+        onRowsChange: (fn) => sessionList.list.onDidChange(fn),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
         newAgent: () => sessionList.list.newAgent(),
         lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),

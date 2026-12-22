@@ -73,10 +73,10 @@ module.exports = {
       }
       fs.copyFileSync(path.join(repo, 'shared', 'plugin', 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
       const config = path.join(path.dirname(profile.home), 'claude-config');
-      /* The supervisors' table and its relay folder are in Agent Tower's shared folder (claude_data.py
+      /* The supervisors' table and its relay folder are in Agent Tower's shared folder (claude_data.js
          kept_by_agent_tower()), which the shared Python finds from the same environment as the window. */
-      const rule = fs.readFileSync(path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
-      const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
+      const rule = fs.readFileSync(path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.js'), 'utf8');
+      const named = (constant) => rule.match(new RegExp(`^const ${constant} = '([^']+)';$`, 'm'))[1];
       const relay = path.join(profile.shared, named('SUPERVISORS'), 'relay');
       const supLine = require(path.join(repo, 'src', 'supervisor-line.js'));
       const write = (text) => new Promise((resolve) => {

@@ -16,11 +16,14 @@
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
  * colour.
  *
+ * A task's Show All Runs, with its other buttons, opens the tab of its whole history (history.js), which draws each run
+ * as the arrow does (runOf, runHtml); a window that is not trusted shows it too, and a task this build leaves alone.
+ *
  * A task that starts a new conversation each time names the folder and the agent in place of a conversation, and each of
  * its runs that started one has Open Conversation, which opens that one (its record's conversationKey). One whose new
  * conversations are temporary names them so; a run says how long its conversation has left while it counts down, and
  * once it was deleted says so in place of Open Conversation, its result and summary kept (the run's `temporary`, which
- * schedules.list adds, src/agent-host/schedule-temps.js). While the host says those tasks are off (schedules.list
+ * schedules.list and schedules.history add, src/agent-host/schedule-temps.js). While the host says those tasks are off (schedules.list
  * newConversations, agentTower.chat.scheduledNewConversations) such a task is shown only, and can be deleted.
  *
  * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
@@ -75,6 +78,38 @@ function dueOf(item, now) {
   return given || nextRuns(task, { from: now, count: 1 })[0] || 0;
 }
 
+/* The name of the conversation `target` sends to: `live`, the title the lists give it by its session id now, else the
+   title the task keeps (the one it had when the task was made, or last renamed to), else its id. Every place that
+   names a task's conversation (the view's row, the chat pages' approval card, the approval dialog, the history tab)
+   names it so. */
+function conversationName(target, live = '') {
+  const t = target && typeof target === 'object' ? target : {};
+  return String(live || '').trim() || String(t.title || '').trim() || (t.sessionId ? `Conversation ${String(t.sessionId).slice(0, 8)}` : 'No conversation');
+}
+
+/* A host key's conversation, as the view opens it: { sourceId, sessionId }, null for a key of no agent known here. */
+function conversationOf(key) {
+  const k = String(key || ''), i = k.indexOf(':');
+  const sourceId = i > 0 ? require('../engines/registry').sourceIdOf(k.slice(0, i)) : '';
+  return sourceId ? { sourceId, sessionId: k.slice(i + 1) } : null;
+}
+
+/* Run record `r` of `task` as a line of its runs shows it at `now`: { runId, when, text, tone, why, summary, catchUp,
+   unseen, conversation, temporary, gone }, `conversation` the one a run of a task that starts new ones started, which
+   Open Conversation opens, else null; `temporary` what became of it when it is temporary (words.js tempRunText of the
+   run's `temporary`), '' else, and `gone` whether it was deleted, which leaves no conversation to open. The runs under a
+   task's arrow and those of its history's tab (history.js) are drawn so alike. */
+function runOf(r, task, now) {
+  const o = words.outcomeOf(r);
+  const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
+  const fresh = !!task.target && task.target.kind === 'new';
+  const gone = fresh && !!r.temporary && r.temporary.state === 'deleted';
+  return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
+    summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
+    conversation: fresh && !gone ? conversationOf(r.conversationKey) : null,
+    temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone };
+}
+
 /*
  * The view's content for `list` (the scheduler's last answer to schedules.list, or null before one came) and `ctx`:
  *   now, folders (this window's folders), machine (this machine's id, when the list does not give it), trusted,
@@ -91,9 +126,8 @@ function dueOf(item, now) {
  * rows }] }, `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
  * ({ pressed, act, label, title }).
  * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
- * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject }, open,
- * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen, conversation }] }, `conversation` { sourceId, sessionId } of
- * the conversation a run of a task that starts new ones started, else null.
+ * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, open,
+ * runs: [runOf()] }.
  */
 /* The setting that says how many days a one-time task stays once it has run or was missed. */
 const REMOVE_SETTING = 'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays';
@@ -148,12 +182,6 @@ function model(list, ctx = {}) {
   /* Whether the tasks that start a new conversation run. */
   const newOn = !!list && list.newConversations === true;
   const registry = require('../engines/registry');
-  /* A host key's conversation, as the view opens it. */
-  const conversationOf = (key) => {
-    const k = String(key || ''), i = k.indexOf(':');
-    const sourceId = i > 0 ? registry.sourceIdOf(k.slice(0, i)) : '';
-    return sourceId ? { sourceId, sessionId: k.slice(i + 1) } : null;
-  };
   const groups = new Map();
   for (const item of items) {
     const task = item.task, state = item.state || {};
@@ -179,6 +207,8 @@ function model(list, ctx = {}) {
       remove: live && !newer && !elsewhere && !unknown,
       approve: live && !readOnly && st === 'pending',
       reject: live && !readOnly && st === 'pending',
+      /* Reading the history changes nothing: a window that is not trusted shows it, and a task left alone here. */
+      history: host.state === 'ok',
     };
     const named = titleOf(target) || {};
     const lastOut = last ? words.outcomeOf(last) : null;
@@ -192,7 +222,7 @@ function model(list, ctx = {}) {
       id: task.id, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
       target: target.kind === 'new'
         ? { title: `New ${target.temporary === true ? 'temporary ' : ''}conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
-        : { title: String(named.title || target.title || '').trim() || (target.sessionId ? `Conversation ${String(target.sessionId).slice(0, 8)}` : 'No conversation'),
+        : { title: conversationName(target, named.title),
           sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
       next: { text: due ? words.timeText(due, task.tz, now) : '', zone: String(task.tz || '') },
       freq: words.frequencyOf(task.schedule, task.tz, { lang, now }),
@@ -200,15 +230,7 @@ function model(list, ctx = {}) {
         title: textFor(lang).removalTitle(words.timeText(Number(item.removeAt), task.tz, now), keepDays, REMOVE_SETTING) } : null,
       last: lastOut ? { ...lastOut, ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
-      runs: runs.map((r) => {
-        const o = words.outcomeOf(r);
-        const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
-        const gone = target.kind === 'new' && !!r.temporary && r.temporary.state === 'deleted';
-        return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
-          summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
-          conversation: target.kind === 'new' && !gone ? conversationOf(r.conversationKey) : null,
-          temporary: target.kind === 'new' ? words.tempRunText(r.temporary, now) : '', gone };
-      }),
+      runs: runs.map((r) => runOf(r, task, now)),
     };
     const folder = String(target.cwd || '');
     const key = folder ? realish(folder) : '';
@@ -232,9 +254,10 @@ const ICON = {
   edit: '<path d="M10.8 2.7l2.5 2.5-7.6 7.6-3.1.6.6-3.1z"/><path d="M9.6 3.9l2.5 2.5"/>',
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
   arrow: '<path d="M6 4l4 4-4 4"/>',
+  history: '<path d="M3.3 8a4.7 4.7 0 1 0 1.4-3.3"/><path d="M3 2.7v2.5h2.5"/><path d="M8 5.3V8l2 1.3"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[name]}</svg>`;
-const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete' };
+const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete', history: 'Show All Runs' };
 /* The buttons under a task that waits for approval, as words. */
 const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
@@ -270,14 +293,24 @@ function entryBanner(m) {
   return e ? `<div class="banner${e.tone ? ` ${e.tone}` : ''}">${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>` : '';
 }
 
+/* Run `x` (runOf()) of task `id` as a line of its runs. */
+const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
+  + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
+  + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
+  + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
+  + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`;
+
+/* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
+const HISTORY_OFF = 'The background process does not answer, so the runs cannot be read now';
+
 function row(m, r) {
   const why = lockWhy(m) || r.readOnly;
   const btn = (act) => {
     const on = r.can[act];
-    const title = on ? ACTS[act] : `${ACTS[act]}: ${why || 'not for this task now'}`;
+    const title = on ? ACTS[act] : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || 'not for this task now'}`;
     return `<button class="icon" data-act="${act}" data-id="${esc(r.id)}" title="${esc(title)}" aria-label="${esc(title)}"${on ? '' : ' disabled'}>${icon(act)}</button>`;
   };
-  const acts = [btn('run'), r.can.resume ? btn('resume') : btn('pause'), btn('edit'), btn('remove')].join('');
+  const acts = [btn('run'), r.can.resume ? btn('resume') : btn('pause'), btn('history'), btn('edit'), btn('remove')].join('');
   const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
   const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
   const target = r.target.sourceId && r.target.sessionId
@@ -290,11 +323,7 @@ function row(m, r) {
   const ro = r.readOnly ? `<span class="ro">${esc(r.readOnly)}</span>` : '';
   const decide = r.can.approve || r.can.reject ? `<div class="l3 decide">${['approve', 'reject'].filter((a) => r.can[a])
     .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
-  const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
-    + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
-    + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
-    + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(r.id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
-    + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
+  const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => runHtml(x, r.id)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
   return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
     + `<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
@@ -444,4 +473,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };

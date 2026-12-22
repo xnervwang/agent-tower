@@ -247,7 +247,7 @@ function create(deps) {
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
     const tools = keys.usesTools(c.to);
     notice(c.to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${who(c.key)}, as ${how}. `
-      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Tower starts that `
+      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : keys.relayScript(c.to)}; Agent Tower starts that `
       + 'message with a line saying how you came to lead it.');
   };
   const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });
@@ -275,7 +275,7 @@ function create(deps) {
       const how = auto ? `${who(asker)} moved ${them} to you without the user's request${reason ? `, giving its reason: ${reason}` : ''}`
         : `the user asked ${who(asker)} to move ${them} to you`;
       notice(to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${moved.map((r) => who(r.key)).join(', ')}, as ${how}. `
-        + `Before you go on with what the user asked, send each a message with steward-relay.py; Agent Tower starts that message with a line saying how you came to lead it.`);
+        + `Before you go on with what the user asked, send each a message with ${keys.relayScript(to)}; Agent Tower starts that message with a line saying how you came to lead it.`);
     }
     const made = out.unticked.length ? ` Its list was full, so ${out.unticked.length === 1 ? 'the conversation idle longest on it was' : `the ${out.unticked.length} conversations idle longest on it were`} `
       + `unticked to make room: ${out.unticked.map(who).join(', ')}.` : '';

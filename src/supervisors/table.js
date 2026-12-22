@@ -865,7 +865,7 @@ const turnLines = (c) => (c.status ? `\n  Its plan says: ${['doing', 'progress',
 /* How a notice to a supervisor ends. A supervisor of another agent peeks with its supervise_peek tool, and its agent hides
    no [[quiet]]; a Claude Code supervisor peeks with its skill's script. */
 const PEEK_TOOLS = '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
-const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the'
+const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.js only if you need its latest reply. If none of it needs the'
   + ' user, reply with exactly [[quiet]] or a single dash.';
 
 function noticeText(list, names, details = {}, { tools = false } = {}) {

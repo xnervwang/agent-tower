@@ -6,7 +6,8 @@
 /*
  * A Codex supervisor with every VS Code window closed: the conversation host, asked once to carry the supervisors'
  * requests out (src/agent-host/modules.js), takes the requests the Codex plugin's own MCP server writes
- * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.py, started as Codex starts it) and carries them out, confirmed by
+ * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.js, started as Codex starts it, by Agent Tower's Node launcher)
+ * and carries them out, confirmed by
  * the supervisor's own work_plan_supervise_* call in its events (src/agent-host/checks.js), as the supervisor skill of
  * that plugin says. A list change and a message are carried out; a message the supervisor made no call for is refused,
  * and so is a close request in its name, which only steward-relay.py makes, run by a Claude Code or an Antigravity supervisor.
@@ -19,8 +20,6 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, note, tmp, root, wait }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the Codex plugin\'s MCP server could not be run'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -56,8 +55,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   /* The plugin's MCP server, as Codex runs it for one call: it writes the request and waits for its answer. */
   const callTool = (name, args) => new Promise((resolve) => {
-    const child = cp.spawn(python, [path.join(plugin, 'hooks', 'plan-mcp.py')], { cwd: plugin,
-      env: { ...process.env, CODEX_HOME: codexHome, AGENT_WORK_PLAN_HOME: shared }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = cp.spawn(process.execPath, [path.join(plugin, 'hooks', 'plan-mcp.js')], { cwd: plugin,
+      env: { ...process.env, CODEX_HOME: codexHome, AGENT_WORK_PLAN_HOME: shared, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (b) => { out += b; });
     child.stderr.on('data', () => {});

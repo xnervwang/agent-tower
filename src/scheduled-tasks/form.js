@@ -453,6 +453,9 @@ document.getElementById('reopen').addEventListener('click', () => vscode.postMes
 window.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.type === 'preview') document.getElementById('preview').innerHTML = m.html;
+  else if (m.type === 'titles' && targetBox && m.titles && typeof m.titles === 'object') {
+    for (const o of targetBox.options) if (typeof m.titles[o.value] === 'string') o.textContent = m.titles[o.value];
+  }
   else if (m.type === 'choices') {
     for (const k of ['models', 'efforts', 'modes']) { const el = document.getElementById(k); if (el && typeof m[k] === 'string') el.innerHTML = m[k]; }
   }
@@ -525,7 +528,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     const title = task ? `Edit "${String(task.name || 'Untitled task')}"` : 'New Scheduled Task';
     const panel = vscode.window.createWebviewPanel(FORM, title, { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
-    const entry = { panel, task, revision: task ? Number(task.revision) || 0 : 0 };
+    const entry = { panel, task, revision: task ? Number(task.revision) || 0 : 0, list };
     open.set(key, entry);
     const draw = () => {
       const p = previewOf(start, { now: now(), readerZone: zone });
@@ -583,6 +586,21 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
   return {
     open: (item, opts) => show(item || null, opts && typeof opts === 'object' ? opts : {}),
     isOpen: (id) => open.has(id || ''),
+    /* The conversations were renamed: each open form's list takes the names `fresh` (choicesOf's list now) gives them,
+       for what it shows and for the title a task it saves keeps. */
+    retitle(fresh) {
+      const by = new Map((Array.isArray(fresh) ? fresh : []).filter((c) => c && typeof c.key === 'string').map((c) => [c.key, c]));
+      for (const e of open.values()) {
+        const titles = {};
+        for (const c of e.list || []) {
+          const now = by.get(c.key);
+          if (!now || !now.title || now.title === c.title) continue;
+          c.title = now.title;
+          titles[c.key] = `${c.title}${c.agent ? ` — ${c.agent}` : ''}`;
+        }
+        if (Object.keys(titles).length) { try { e.panel.webview.postMessage({ type: 'titles', titles }); } catch (_) { /* closed */ } }
+      }
+    },
     dispose() { for (const e of [...open.values()]) { try { e.panel.dispose(); } catch (_) { /* closed */ } } open.clear(); },
   };
 }

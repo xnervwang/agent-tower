@@ -1,0 +1,20 @@
+{
+ "agent": "codex",
+ "script": "mark-waiting",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "PermissionRequest",
+  "session_id": 12345678,
+  "turn_id": "t1",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "make test",
+   "description": "Run the tests"
+  }
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ]
+}

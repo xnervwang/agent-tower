@@ -333,17 +333,8 @@ function listdir(folder) {
   return out;
 }
 
-/* os.path.join(): on POSIX a part that starts with "/" starts the path again, and nothing is normalized. */
-function join(first, ...rest) {
-  if (process.platform === 'win32') return path.join(first, ...rest);
-  let out = first;
-  for (const part of rest) {
-    if (part.startsWith('/')) out = part;
-    else if (!out || out.endsWith('/')) out += part;
-    else out += `/${part}`;
-  }
-  return out;
-}
+/* os.path.join(). */
+const join = P.os_path.join;
 
 /* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one. */
 function home() {

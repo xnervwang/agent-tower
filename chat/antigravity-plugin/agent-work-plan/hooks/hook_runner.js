@@ -41,7 +41,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { SystemExit, json_dumps, json_loads, py_float, run_cli } = require('./pycompat');
+const { SystemExit, json_dumps, json_loads, py_float, os_path, run_cli } = require('./pycompat');
 
 // Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
 // Claude Code reads both on every event; Codex and Antigravity read only decision and reason on Stop.
@@ -139,11 +139,7 @@ function processIo() {
 }
 
 /* `b` joined to folder `a` as os.path.join does: an absolute `b` stands for itself, and nothing is normalized. */
-function join(a, b) {
-  if (process.platform === 'win32') return path.win32.isAbsolute(b) ? b : path.win32.join(a, b);
-  if (b.startsWith('/')) return b;
-  return !a || a.endsWith('/') ? a + b : `${a}/${b}`;
-}
+const join = os_path.join;
 
 /* Whether `file` is a regular file, following links, as os.path.isfile. */
 function isFile(file) {

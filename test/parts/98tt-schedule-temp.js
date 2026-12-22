@@ -25,7 +25,9 @@
  *     one whose message did not go is deleted at once; Antigravity, which cannot start temporary conversations, is
  *     failed; the core keeps the mark on the target, refuses it for Antigravity, and archives none of those
  *     conversations, also when the task is deleted;
- *   - schedules.list gives each run of such a task what became of its conversation.
+ *   - schedules.list gives each run of such a task what became of its conversation, and schedules.history each run of
+ *     its whole history: from the keeper, else, for one older than those it keeps, from the session list's record,
+ *     whose absence says it was deleted.
  */
 const fs = require('fs');
 const path = require('path');
@@ -275,6 +277,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const run = listed.tasks.find((x) => x.task.id === made.id).lastRuns[0];
       eq([run.temporary && run.temporary.state, run.temporary && run.temporary.deleteAt, part.holdsHost()], ['counting', clock + 25 * MIN, true],
         'schedules.list gives each run what became of its temporary conversation, and the module holds the host while one counts down');
+
+      /* Two runs older than those the keeper has: one whose conversation the session list still has a record of (kept),
+         one whose record went with it. */
+      for (const [slot, id] of [[600, 'old2'], [500, 'old1']]) store.putRun(made.id, slot, 1, { runId: `${made.id}-${slot}`, slot, catchUp: false, claimedAt: 1, dispatchedAt: 1, endedAt: 2, outcome: 'done', reason: null, conversationKey: `codex:${id}`, summary: '', seen: true });
+      const kept = S.createStore({ dir: path.join(require(path.join(root, 'src', 'files.js')).sharedHome(), S.STORE_DIR), key: T.projectOf(cwd), now });
+      kept.setTemp([['codex', 'old2']], null);
+      kept.flush();
+      kept.dispose();
+      const hist = await call('schedules.history', { id: made.id });
+      eq((hist.rows || []).map((r) => [r.runId.slice(made.id.length + 1), (r.temporary && r.temporary.state) || '']), [['1000', 'counting'], ['600', ''], ['500', 'deleted']],
+        'schedules.history gives each run what became of its temporary conversation: the keeper says it of the runs it keeps; an older one whose record the session list no longer has was deleted');
       await call('schedules.delete', { id: made.id });
       await part.temps.pass();
       eq([part.temps.runState(made.id, `${made.id}-1000`).state, part.holdsHost()], ['deleted', false], 'deleting the task deletes it at once');

@@ -17,6 +17,8 @@
  *     the temporary choice is made, and such a task is not saved;
  *   - in the view such a task names its folder and agent as a temporary conversation, a run whose conversation counts
  *     down says how long it has left, and one whose conversation was deleted says so in place of Open Conversation;
+ *     its history tab (history.js) says the same, and Open Conversation there or in the view of one deleted, also since
+ *     the tab was drawn, says so and opens nothing;
  *   - Delete says what happens to its temporary conversations;
  *   - the window writes agentTower.temporaryConversations.deleteAfterMinutes into enabled.json for the host.
  */
@@ -148,6 +150,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       /<span class="temp gone">The temporary conversation was deleted<\/span>/.test(html), /Two items\./.test(html)], [true, false, true, true, true],
     'on the page the counting one keeps Open Conversation beside its countdown; the deleted one keeps its summary, with the words in place of the button');
     eq(words.tempRunText({ state: 'counting', deleteAt: NOW + 10 }, NOW), 'Temporary conversation: deleted in 1 minute', 'less than a minute left reads as one minute');
+    /* The task's history tab draws its runs as the arrow does (history.js, view.js runOf and runHtml). */
+    const Hist = require(path.join(root, 'src', 'scheduled-tasks', 'history.js'));
+    const hm = Hist.pageModel({ task: tempItem([]).task, running: false, rows: runs, total: 3, anchor: 3, newer: 0, page: 1, pages: 1 }, { now: NOW, name: 'Throwaway' });
+    const hh = Hist.pageHtml(hm);
+    eq([hm.rows.map((x) => [x.gone, !!x.conversation]), /data-run="aaaaaaaaaac3-3"[^>]*>Open Conversation<\/a>/.test(hh), /data-run="aaaaaaaaaac3-2"/.test(hh),
+      /<span class="temp">Temporary conversation: deleted in 8 minutes<\/span>/.test(hh), /<span class="temp gone">The temporary conversation was deleted<\/span>/.test(hh)],
+    [[[false, true], [true, false], [false, true]], true, false, true, true],
+    'the history tab says the same of each run: the counting one with Open Conversation and its countdown, the deleted one with the words in place of the button');
   }
 
   /* ── The window ── */
@@ -156,7 +166,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fake.fresh(root);
     const { vscode, control } = fake.create();
     const shown = [];
-    vscode.window.createWebviewPanel = (type, title) => { const p = { type, title, webview: { html: '', cspSource: 'x', postMessage() {}, onDidReceiveMessage() {} }, reveal() {}, onDidDispose() {}, dispose() {} }; shown.push(p); return p; };
+    vscode.window.createWebviewPanel = (type, title) => { const p = { type, title, webview: { html: '', cspSource: 'x', postMessage() {}, onDidReceiveMessage(fn) { p.got = fn; } }, reveal() {}, onDidDispose() {}, dispose() {} }; shown.push(p); return p; };
     const warned = [];
     const warn = vscode.window.showWarningMessage;
     vscode.window.showWarningMessage = (msg, opts, ...rest) => { warned.push({ msg, detail: (opts && opts.detail) || '' }); return warn(msg, opts, ...rest); };
@@ -169,7 +179,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const base = tmp('sched-temp-window');
     const asked = [];
     const list = { tasks: [tempItem([])], on: true, newConversations: true, machine: 'm-here' };
-    const link = () => ({ running: async () => true, module: async (name, args) => { asked.push([name.replace(/^schedules\./, ''), args]); return name === 'schedules.list' ? JSON.parse(JSON.stringify(list)) : { ok: true }; },
+    const histRuns = [
+      { runId: 'aaaaaaaaaac3-9', slot: 9, outcome: 'done', dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3, conversationKey: 'codex:thread-9', summary: '', seen: true, temporary: { state: 'counting', deleteAt: NOW + 60e4 } },
+      { runId: 'aaaaaaaaaac3-8', slot: 8, outcome: 'done', dispatchedAt: NOW - 90e5, endedAt: NOW - 80e5, conversationKey: 'codex:thread-8', summary: '', seen: true, temporary: { state: 'deleted', deleteAt: 0 } },
+    ];
+    const answers = { 'schedules.list': () => list, 'schedules.history': () => ({ task: tempItem([]).task, running: false, rows: histRuns, total: 2, anchor: 2, newer: 0, page: 1, pages: 1 }) };
+    const link = () => ({ running: async () => true, module: async (name, args) => { asked.push([name.replace(/^schedules\./, ''), args]); return answers[name] ? JSON.parse(JSON.stringify(answers[name]())) : { ok: true }; },
       onConnect: () => ({ dispose() {} }), onModuleEvent: () => ({ dispose() {} }), dispose() {} });
     const w = W.create({ vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true, folders: () => ['/w/budget'], rows: () => [], others: () => [],
       front: () => ({}), link, base, now: () => NOW, machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: null, trustedFolders: () => [] });
@@ -182,6 +197,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([/<option value="new-temp">Start a new temporary conversation<\/option>/.test(html), /deleted 25 minutes after its turn ends/.test(html)], [true, true],
       'its form offers the temporary choice, with the minutes the setting gives');
     for (const p of shown) p.dispose();
+    /* Open Conversation in its history tab opens the one a run started, unless it was deleted: a notice says so. */
+    await w.act({ type: 'act', act: 'history', id: 'aaaaaaaaaac3' });
+    await wait(40);
+    const tab = shown[shown.length - 1];
+    const opened = () => control.state.commands.filter((c) => c[0] === 'agentTower.openConversation').map((c) => c[1] && c[1].sessionId);
+    tab.got({ type: 'openRun', runId: 'aaaaaaaaaac3-8' });
+    await wait(40);
+    const told = control.state.said.some((x) => /The temporary conversation this run started was deleted/.test(String(x.message)));
+    tab.got({ type: 'openRun', runId: 'aaaaaaaaaac3-9' });
+    await wait(40);
+    eq([told, opened()], [true, ['thread-9']], 'in the history tab, Open Conversation of a deleted temporary conversation says it was deleted and opens nothing; one counting down opens');
+    /* Deleted since the tab was drawn: the view's latest list says so, in the view and in the tab. */
+    list.tasks[0].lastRuns = [Object.assign({}, histRuns[0], { temporary: { state: 'deleted', deleteAt: 0 } })];
+    await w.refresh();
+    const before = control.state.said.length;
+    tab.got({ type: 'openRun', runId: 'aaaaaaaaaac3-9' });
+    await wait(40);
+    await w.act({ type: 'openRun', id: 'aaaaaaaaaac3', runId: 'aaaaaaaaaac3-9' });
+    eq([control.state.said.slice(before).filter((x) => /The temporary conversation this run started was deleted/.test(String(x.message))).length, opened()], [2, ['thread-9']],
+      'one deleted since the tab was drawn, as the latest list says, is not opened from the tab or from the view; each says it was deleted');
+    list.tasks[0].lastRuns = [];
     control.answer('Delete the scheduled task', 'Delete');
     await w.act({ type: 'act', act: 'remove', id: 'aaaaaaaaaac3' });
     const del = warned.find((x) => /Delete the scheduled task/.test(x.msg));

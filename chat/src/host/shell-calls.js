@@ -12,9 +12,10 @@
  * written them, computed from the command line and its here-document the way the script reads its arguments and
  * standard input.
  *
- * A script runs in one of two forms (scriptAt()): <script>.py by Python, or <script>.js as the first argument of Agent
- * Tower's Node launcher, run-node or run-node.cmd (src/node-launcher.js). Each is read only in its own form: no other
- * program counts as the launcher, and <script>.js run by Python or <script>.py by the launcher is not read.
+ * A script runs in one of two forms (scriptAt()): <script>.py by Python, or <script>.js as the first argument of a
+ * Node program: Agent Tower's launcher, run-node or run-node.cmd (src/node-launcher.js), node, or on Windows the
+ * program the launcher recorded for the machine, an .exe, which the plugin's row command and skills start directly
+ * there. Each is read only in its own form: <script>.js run by Python or <script>.py by a Node program is not read.
  *
  * Only what a shell would pass the script unchanged is read: words with single or double quotes and backslashes, and a
  * here-document on the script's own line. A word with an unquoted $ or backquote is kept as written; it then matches
@@ -275,9 +276,12 @@ function psPipelines(command) {
 /* Whether a word names the script `name`, with or without a folder. */
 const runs = (w, name) => w === name || w.endsWith('/' + name) || w.endsWith('\\' + name);
 const PYTHON = /(^|[\\/])(python[0-9.]*|py)(\.exe)?$/i;
-/* Agent Tower's Node launcher (src/node-launcher.js), known by its file name in any folder: run-node, which sh runs,
-   and run-node.cmd, which cmd.exe runs. */
-const LAUNCHER = /(^|[\\/])run-node(\.cmd)?$/i;
+/* A program that runs a script's Node form: the launcher, node, or on Windows the program the launcher recorded for
+   the machine, which is an .exe such as VS Code's own (run with ELECTRON_RUN_AS_NODE=1). Python's programs are not. */
+const NODE = /(^|[\\/])(run-node(\.cmd)?|node(\.exe)?|[^\\/]+\.exe)$/i;
+const isNode = (w) => NODE.test(w) && !PYTHON.test(w);
+/* The shared script's name without .py or .js: callers name it either way. */
+const baseOf = (script) => String(script).replace(/\.(py|js)$/, '');
 /* nice's niceness, and timeout's duration: a number with an optional unit. */
 const NICENESS = /^[+-]?[0-9]+$/;
 const DURATION = /^([0-9]+\.?[0-9]*|\.[0-9]+)[smhd]?$/;
@@ -313,21 +317,22 @@ function wrapperWords(seg, i) {
   }
   return 0;
 }
-/* Where a simple command runs the shared script `script` (its name without .py or .js), after what comes before a
-   command (variable assignments, env, exec, command, nice and timeout with their options): <script>.py as the first
-   word or the first after Python and its options, or <script>.js as the word right after the launcher; -1 when it
-   does not run it. <script>.js after Python or any other program, and <script>.py after the launcher, run nothing the
-   scripts know. A word that is only a variable, such as "$RELAY", is not the script: what the shell runs then cannot
-   be read from the command. */
+/* Where a simple command runs the shared script `script` (its name, with or without .py or .js), after what comes
+   before a command (variable assignments, env, exec, command, nice and timeout with their options): <script>.py as the
+   first word or the first after Python and its options, or <script>.js as the word right after a Node program (NODE);
+   -1 when it does not run it. <script>.js after Python, and <script>.py after a Node program, run nothing the scripts
+   know. A word that is only a variable, such as "$RELAY", is not the script: what the shell runs then cannot be read
+   from the command. */
 function scriptAt(seg, script) {
-  const py = `${script}.py`, js = `${script}.js`;
+  const base = baseOf(script);
+  const py = `${base}.py`, js = `${base}.js`;
   let python = false;
   for (let i = 0; i < seg.length; i++) {
     const w = seg[i];
     if (runs(w, py)) return i;
     if (PYTHON.test(w)) { python = true; continue; }
     if (python) { if (/^-/.test(w)) continue; return -1; }
-    if (LAUNCHER.test(w)) return i + 1 < seg.length && runs(seg[i + 1], js) ? i + 1 : -1;
+    if (isNode(w)) return i + 1 < seg.length && runs(seg[i + 1], js) ? i + 1 : -1;
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) continue;
     const n = wrapperWords(seg, i);
     if (!n) return -1;
@@ -337,27 +342,28 @@ function scriptAt(seg, script) {
 }
 
 /*
- * Each run of the shared script `script` in `command` (scriptAt(): <script>.py by Python, <script>.js by the launcher),
- * as { args, stdin }: the words after the script on its line, and the text of the first here-document on that line, or
- * null when it has none. A body without a quoted delimiter is the shell's to expand; it is kept only when it holds
- * nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a string or here-string piped straight
- * into the script holds, with the line break PowerShell ends it with, undefined when PowerShell would expand it, and
- * null when nothing like that is piped in.
+ * Each run of the shared script `script` in `command` (scriptAt(): <script>.py by Python, <script>.js by a Node
+ * program), as { args, stdin }: the words after the script on its line, and the text of the first here-document on
+ * that line, or null when it has none. A body without a quoted delimiter is the shell's to expand; it is kept only when
+ * it holds nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a string or here-string piped
+ * straight into the script holds, with the line break PowerShell ends it with, undefined when PowerShell would expand
+ * it, and null when nothing like that is piped in.
  */
 function scriptRuns(command, script, dialect = 'posix') {
-  if (typeof command !== 'string' || !command.includes(script)) return [];
-  if (dialect === 'powershell') return psRuns(command, script);
+  const base = baseOf(script);
+  if (typeof command !== 'string' || !command.includes(base)) return [];
+  if (dialect === 'powershell') return psRuns(command, base);
   const lines = command.replace(/\r\n/g, '\n').split('\n');
   const out = [];
   for (let n = 0; n < lines.length; n++) {
-    if (!lines[n].includes(script)) continue;
+    if (!lines[n].includes(base)) continue;
     const parsed = lineWords(lines[n]);
     if (!parsed) continue;
     const bodies = parsed.heredocs.length ? heredocBodies(lines, n, parsed.heredocs) : [];
     const first = bodies[0];
     const stdin = first ? (first.quoted || !/[$`\\]/.test(first.text) ? first.text : undefined) : null;
     for (const seg of parsed.segments) {
-      const at = scriptAt(seg, script);
+      const at = scriptAt(seg, base);
       if (at < 0) continue;
       out.push({ args: seg.slice(at + 1), stdin });
     }

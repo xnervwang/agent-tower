@@ -32,9 +32,8 @@
  * it was not.
  */
 const fs = require('fs');
-const os = require('os');
 
-const { PyFloat, run_cli } = require('./pycompat');
+const { PyFloat, is_os_error, oserror, run_cli } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -156,40 +155,14 @@ function percentNamed(template, mapping) {
   });
 }
 
-/* ── OSError as Python words it ── */
-
-/* The C library's words for an error code, which str() of an OSError gives. */
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', EINTR: 'Interrupted system call',
-  EIO: 'Input/output error', ENXIO: 'No such device or address', EBADF: 'Bad file descriptor',
-  EAGAIN: 'Resource temporarily unavailable', ENOMEM: 'Cannot allocate memory', EACCES: 'Permission denied',
-  EBUSY: 'Device or resource busy', EEXIST: 'File exists', EXDEV: 'Invalid cross-device link', ENODEV: 'No such device',
-  ENOTDIR: 'Not a directory', EISDIR: 'Is a directory', EINVAL: 'Invalid argument',
-  ENFILE: 'Too many open files in system', EMFILE: 'Too many open files', ETXTBSY: 'Text file busy',
-  EFBIG: 'File too large', ENOSPC: 'No space left on device', EROFS: 'Read-only file system', EMLINK: 'Too many links',
-  ENAMETOOLONG: 'File name too long', ENOTEMPTY: 'Directory not empty', ELOOP: 'Too many levels of symbolic links',
-  ESTALE: 'Stale file handle', EDQUOT: 'Disk quota exceeded', ENOTSUP: 'Operation not supported',
-  EOPNOTSUPP: 'Operation not supported',
-};
-/* Where macOS's C library words them differently. */
-const STRERROR_DARWIN = {
-  ENXIO: 'Device not configured', EBUSY: 'Resource busy', EXDEV: 'Cross-device link', ESTALE: 'Stale NFS file handle',
-  EDQUOT: 'Disc quota exceeded', EOPNOTSUPP: 'Operation not supported on socket',
-};
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-/* str() of `e` when it is what Python raises as an OSError: an error of Node's file system calls, or one plan_common
-   has already worded as Python's ("[Errno 17] File exists: 'path'"); null for any other error. */
+/* ── OSError as Python words it ── */
+
+/* str() of `e` when it is what Python raises as an OSError, as pycompat words it on this system ("[Errno 17] File
+   exists: 'path'", or Windows' "[WinError n] ..."); null for any other error. */
 function os_error_str(e) {
-  if (!e || typeof e.code !== 'string' || typeof e.errno !== 'number' || !own(os.constants.errno, e.code)) return null;
-  const message = String(e.message);
-  if (message.startsWith('[Errno ')) return message;
-  const words = (process.platform === 'darwin' && own(STRERROR_DARWIN, e.code) && STRERROR_DARWIN[e.code])
-    || (own(STRERROR, e.code) && STRERROR[e.code]) || e.code;
-  let out = `[Errno ${os.constants.errno[e.code]}] ${words}`;
-  if (typeof e.path === 'string') out += `: ${reprStr(e.path)}`;
-  if (typeof e.path === 'string' && typeof e.dest === 'string') out += ` -> ${reprStr(e.dest)}`;
-  return out;
+  return is_os_error(e) ? oserror(e).message : null;
 }
 
 /* ── The command ── */

@@ -49,18 +49,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(calls.commandCalls(`"${WIN_RUN}" "${WIN_ST}.js" list`), [{ op: 'list', call: {} }], 'run-node.cmd with a Windows path, from bash');
   eq(calls.commandCalls(`'${JSON.stringify(params)}' | & '${WIN_RUN}' '${WIN_ST}.js' create`, 'powershell'), [{ op: 'create', call: params }],
     'run-node.cmd with the call operator, in PowerShell');
-  eq([calls.commandCalls('node /plugin/hooks/schedule-task.js list'), calls.commandCalls('/plugin/hooks/schedule-task.js list'),
+  eq([calls.commandCalls('node /plugin/hooks/schedule-task.js list'), calls.commandCalls(`& 'C:\\Program Files\\nodejs\\node.exe' '${WIN_ST}.js' list`, 'powershell')],
+    [[{ op: 'list', call: {} }], [{ op: 'list', call: {} }]], 'node, and node.exe in PowerShell, run schedule-task.js as the launcher does');
+  eq([calls.commandCalls('/plugin/hooks/schedule-task.js list'),
     calls.commandCalls('python3 /plugin/hooks/schedule-task.js list'), calls.commandCalls(`${RUN} /plugin/hooks/schedule-task.py list`),
-    calls.commandCalls(`& '${WIN_RUN}' '${WIN_ST}.py' list`, 'powershell'), calls.commandCalls(`& 'C:\\Program Files\\nodejs\\node.exe' '${WIN_ST}.js' list`, 'powershell')],
-  [[], [], [], [], [], []], 'schedule-task.js run by node, as the program or by Python, and schedule-task.py run by the launcher, stand for nothing');
+    calls.commandCalls(`& '${WIN_RUN}' '${WIN_ST}.py' list`, 'powershell')],
+  [[], [], [], []], 'schedule-task.js as the program or by Python, and schedule-task.py run by the launcher, stand for nothing');
   {
     const c = calls.createScheduleCalls({ now: () => 1000000, confirmMs: 0 });
     let feed = null;
     c.track(CLAUDE, 'claude', { on(fn) { feed = fn; return () => {}; } });
     feed({ type: 'toolCall', id: 'n1', name: 'Bash', input: { command: node(JSON.stringify(params)) } });
     feed({ type: 'toolCall', id: 'n2', name: 'Bash', input: { command: `node "/plugin/hooks/schedule-task.js" list` } });
-    eq([await c.madeRequest(CLAUDE, 'claude', 'create', params, { at: 1000000, via: 'command' }), await c.madeRequest(CLAUDE, 'claude', 'list', {}, { at: 1000000, via: 'command' })],
-      [true, false], 'the launcher\'s command confirms a Claude Code conversation\'s request, and node\'s does not');
+    feed({ type: 'toolCall', id: 'n3', name: 'Bash', input: { command: `python3 "/plugin/hooks/schedule-task.js" delete` } });
+    eq([await c.madeRequest(CLAUDE, 'claude', 'create', params, { at: 1000000, via: 'command' }), await c.madeRequest(CLAUDE, 'claude', 'list', {}, { at: 1000000, via: 'command' }),
+      await c.madeRequest(CLAUDE, 'claude', 'delete', {}, { at: 1000000, via: 'command' })],
+      [true, true, false], 'the launcher\'s command and node\'s confirm a Claude Code conversation\'s request, and Python running the .js does not');
   }
 
   /* ── Confirming a call ── */

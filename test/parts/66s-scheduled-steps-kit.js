@@ -8,8 +8,9 @@
  * lib/scheduled-*.js that use it) rely on outside a window, so that a step does not first fail in a window for a name
  * that changed:
  *
- * - every class, id and attribute the steps look for in the view's page and the form's is one that src/scheduled-tasks/
- *   view.js and form.js draw, over a list with a task in each state, each kind of box above it, and a form; those of the
+ * - every class, id and attribute the steps look for in the view's page, the form's and the history tab's is one that
+ *   src/scheduled-tasks/view.js, form.js and history.js draw, over a list with a task in each state, each kind of box
+ *   above it, a form, and a page of runs, one with none and one with no host; those of the
  *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's page src/page/
  *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette, panes and the panel's tabs) are left out; and
  *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
@@ -84,6 +85,13 @@ module.exports = async ({ eq, tmp, root }) => {
     pages.push(V.body(V.model(temp, { ...ctx, open: new Set(['f00000000008']) })));
     pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start: { ...start, target: F.NEW, folder: '/w/ws', engine: 'opencode' }, choices: [choice], missing: null,
       zones: ['UTC'], preview, error: '', newOn: true, folders: [{ path: '/w/ws', here: true }] }), 'nonce', 'csp'));
+    /* The history tab's page: a page of runs with its pager under them too, one with no runs, and one while no host answers. */
+    const H = require(path.join(root, 'src', 'scheduled-tasks', 'history.js'));
+    const runs = Array.from({ length: 12 }, (_, i) => ({ runId: `a-${i}`, slot: NOW - i * 60e3, n: 1, outcome: 'done', summary: 'All green.', dispatchedAt: NOW - i * 60e3, endedAt: NOW - i * 60e3 + 1000, seen: true }));
+    for (const answer of [{ task: task('a00000000001'), rows: runs, total: 120, anchor: 120, newer: 0, page: 2, pages: 3, size: 50 },
+      { task: task('a00000000001'), rows: [], total: 0, anchor: 0, newer: 0, page: 1, pages: 1, size: 50 }, { gone: true }]) {
+      pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task' })), 'nonce', 'csp'));
+    }
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
@@ -113,7 +121,7 @@ module.exports = async ({ eq, tmp, root }) => {
         if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
       }
     }
-    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the folded line and the session list\'s page is one that they draw');
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line and the session list\'s page is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
 
     /* scheduled-new's picture of the form: the form brought back to its heading after the last fill, with fields the

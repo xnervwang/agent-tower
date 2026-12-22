@@ -28,8 +28,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([AG, CX, CL, `opencode:ses_Sup64vbSession`, ''].map((k) => usesTools(k)), [false, true, false, true, false],
     'of the supervisors, a Codex and an OpenCode one ask with the supervise_* tools, an Antigravity and a Claude Code one do not');
 
-  const handOver = (lead) => /Run steward-relay\.py --hand-over /.test(relay.handOverAsked(M, '"Fix the build"', '"Night"', lead));
-  eq([AG, CX, CL].map(handOver), [true, false, true], 'an Antigravity lead is asked to hand a conversation over with steward-relay.py --hand-over');
+  const handOver = (lead) => ((/Run (steward-relay\.(?:py|js)) --hand-over /.exec(relay.handOverAsked(M, '"Fix the build"', '"Night"', lead)) || [])[1] || false);
+  eq([AG, CX, CL].map(handOver), ['steward-relay.py', false, 'steward-relay.js'],
+    'an Antigravity lead is asked to hand a conversation over with steward-relay.py --hand-over, a Claude Code one with steward-relay.js');
 
   let clock = 1e12;
   const worlds = [];

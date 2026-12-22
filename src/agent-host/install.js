@@ -145,8 +145,9 @@ const COPIED = Object.freeze([
      chat/src/ui/view-model.js, listed above. */
   'chat/src/host/reply-file.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
-     context) the host loads beside the Claude engine. */
+     context) the host loads beside the Claude engine; its index.js names the Node launcher the plugin's hooks start. */
   'chat/src/claude-workplan',
+  'src/node-launcher.js',
 ]);
 const MANIFEST = 'MANIFEST.json';
 /* The name of a copy's folder, with the build it is of: <version>-<hash>, or <version>.<8 hex>-<hash> for one made
