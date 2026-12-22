@@ -1,0 +1,64 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "America/Los_Angeles"
+ },
+ "calls": [
+  {
+   "function": "clocks",
+   "args": [
+    "America/Los_Angeles",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Asia/Tokyo",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "America/Vancouver",
+    1797612060
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Etc/UTC",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Europe/Paris",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Europe/Paris",
+    1797612060
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Asia/Tokyo",
+    1797612060
+   ]
+  }
+ ]
+}

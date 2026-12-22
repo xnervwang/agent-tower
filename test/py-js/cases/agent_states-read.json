@@ -1,0 +1,186 @@
+{
+  "module": "agent_states",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": "agent_states-read",
+  "calls": [
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/shared/attention"
+      ]
+    },
+    {
+      "function": "read",
+      "kwargs": {
+        "now": 1700000000000,
+        "directory": "{ROOT}/shared/attention"
+      }
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000
+      ],
+      "kwargs": {
+        "home": "{ROOT}/nohost"
+      }
+    },
+    {
+      "function": "read",
+      "args": [
+        0,
+        "{ROOT}/shared/attention"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/missing"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/shared/attention/a1-0000aaaa.json"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        ""
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1",
+        1700000000000,
+        "{ROOT}/shared/attention"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1"
+      ],
+      "kwargs": {
+        "directory": "{ROOT}/shared/attention",
+        "now": 1700000000000
+      }
+    },
+    {
+      "function": "shown",
+      "args": [
+        "opencode-plus:ses_000000000001Abc",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "opencode:ses_000000000001Abc",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:nl000001\n",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:nl000001",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "antigravity:ag00000005",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "claude-code:c1a0d000-1111-4222-8333-444400000001",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1",
+        1700000060000
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1",
+        1700000000000
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1"
+      ],
+      "kwargs": {
+        "now": 1700000000000,
+        "home": "{ROOT}/nohost"
+      }
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "antigravity:ag00000001",
+        1700000000000,
+        "{ROOT}/shared/attention",
+        "{ROOT}/nohost"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1"
+      ]
+    },
+    {
+      "function": "hosted",
+      "args": []
+    },
+    {
+      "function": "shared_home",
+      "args": []
+    },
+    {
+      "function": "host_home",
+      "args": []
+    }
+  ]
+}

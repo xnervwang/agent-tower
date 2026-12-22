@@ -173,6 +173,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([answer(w, busy).outcome, /^busy: it is working; ask the user/.test(answer(w, busy).reason), answer(w, done).outcome, w.closed, w.confirms.map((c) => c[2])],
       ['refused', true, 'submitted', [[M, false], [M, true]], ['close', 'close']],
       'a close of a working conversation is refused until it is confirmed, and each is confirmed by the supervisor\'s source under its own kind');
+    const byNode = request(w, Object.assign(close(true), { at: clock + 2, call: { tool: 'steward-relay.js', text: '', to: M, confirmed: true } }));
+    const byOther = request(w, Object.assign(close(true), { at: clock + 3, call: { tool: 'steward-peek.js', text: '', to: M, confirmed: true } }));
+    await w.svc.pass();
+    eq([answer(w, byNode).outcome, answer(w, byOther).outcome, /does not ask for what the request says/.test(answer(w, byOther).reason), w.closed.length],
+      ['submitted', 'refused', true, 3], 'a call that steward-relay.js made counts as one of steward-relay.py, and one another script made does not');
     const handoff = request(w, { action: 'handoff', to: CL, text: 'This belongs to the docs.', from: M, caller: M, via: 'command',
       call: { tool: 'steward-relay.py', text: 'This belongs to the docs.' } });
     w.acts.add(M);

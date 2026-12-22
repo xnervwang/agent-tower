@@ -15,8 +15,9 @@
  *   - Everything is synchronous, as it is in Python: files with fs.*Sync, waits with sleep() below.
  *   - A script exports main(argv, io) and leaves the process alone: it writes with io.out() and io.err(), reads its
  *     input with io.stdin(), its environment with io.env, and returns its exit status (sys.exit(n) is
- *     throw new SystemExit(n)). run_cli(main) at the end of the file runs it as a program. So one process can run
- *     several scripts in turn, as OpenCode's hook runner does, and a check can run one without spawning.
+ *     throw new SystemExit(n)). Its last line, `if (require.main === module) run_cli(main);`, runs it as a program only
+ *     when it is started as one. So one process can run several scripts in turn, as OpenCode's hook runner does, and a
+ *     check can run one without spawning.
  *   - A module that raised an exception class of its own exports a class extending Error under the same name.
  *   - A compiled pattern is a RegExp with the same source, with named groups written (?<name>...); match(),
  *     fullmatch() and search() below give re's three ways of applying it. Python's $ also matches before a final
@@ -71,8 +72,9 @@ function floatRepr(n) {
   if (Number.isNaN(n)) return 'NaN';
   if (n === Infinity) return 'Infinity';
   if (n === -Infinity) return '-Infinity';
+  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
   const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
+  if (abs >= 1e16 || abs < 1e-4) {
     const [m, e] = n.toExponential().split('e');
     const exp = Number(e);
     return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
@@ -81,15 +83,11 @@ function floatRepr(n) {
   return /[.e]/.test(s) ? s : `${s}.0`;
 }
 
-/* What Python wrote for number `n`: an int when it is whole, else its float repr. */
+/* What Python wrote for number `n`: an int when it is whole and short of 1e16, else its float repr. */
 function number(n) {
-  if (Number.isNaN(n)) return 'NaN';
-  if (n === Infinity) return 'Infinity';
-  if (n === -Infinity) return '-Infinity';
   if (Number.isInteger(n) && Math.abs(n) < 1e16) return String(n);
-  let s = String(n);
-  if (Number.isInteger(n) && !/e/.test(s)) s = n.toExponential().replace(/\.0+e/, 'e');
-  return s.replace(/e([+-])(\d)$/, 'e$10$2');
+  if (Number.isInteger(n)) return floatRepr(n).replace(/\.0$/, '');
+  return floatRepr(n);
 }
 
 /**
@@ -176,9 +174,19 @@ function sleep(seconds) {
 
 /* The whole of this process's standard input, read once; '' when there is none to read. */
 let stdinText = null;
+/* Standard input as Python's sys.stdin gives it in a UTF-8 locale: decoded strictly, so that bytes that are not UTF-8
+   raise UnicodeDecodeError (a ValueError in Python) each time it is read, as a script's read of it would have. */
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 function readStdin() {
   if (stdinText === null) {
-    try { stdinText = fs.readFileSync(0, 'utf8'); } catch (_) { stdinText = ''; }
+    let buf;
+    try { buf = fs.readFileSync(0); } catch (_) { buf = Buffer.alloc(0); }
+    try { stdinText = STRICT_UTF8.decode(buf); } catch (_) { stdinText = { undecodable: true }; }
+  }
+  if (typeof stdinText !== 'string') {
+    const e = new Error("'utf-8' codec can't decode the bytes of standard input: invalid utf-8");
+    e.name = 'UnicodeDecodeError';
+    throw e;
   }
   return stdinText;
 }

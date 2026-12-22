@@ -1,0 +1,32 @@
+{
+ "module": "supervisor_line",
+ "calls": [
+  {
+   "get": "HEAD"
+  },
+  {
+   "get": "TAIL"
+  },
+  {
+   "get": "WORDS"
+  },
+  {
+   "get": "MAX_TITLE"
+  },
+  {
+   "get": "CLAUDE"
+  },
+  {
+   "get": "UUID"
+  },
+  {
+   "get": "KEY"
+  },
+  {
+   "get": "MARKS"
+  },
+  {
+   "get": "LEADING"
+  }
+ ]
+}

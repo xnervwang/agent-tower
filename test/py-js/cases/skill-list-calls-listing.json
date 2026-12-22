@@ -1,0 +1,206 @@
+{
+ "module": "skill-list",
+ "calls": [
+  {
+   "get": "FORMAT"
+  },
+  {
+   "get": "AGENT"
+  },
+  {
+   "get": "SCAN_MAX"
+  },
+  {
+   "get": "ELLIPSIS"
+  },
+  {
+   "get": "NAME_ONLY"
+  },
+  {
+   "get": "MANAGED"
+  },
+  {
+   "get": "MANAGED_DEFAULT"
+  },
+  {
+   "get": "SKILLS_SUFFIX"
+  },
+  {
+   "get": "SKILLS_SEEN_SUFFIX"
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    {
+     "content": "- a: one\nmore\n- b\nlost\n- c: x: y",
+     "names": [
+      "a",
+      "b",
+      "c"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    {
+     "content": "x\n- a: one\n- z: other\n",
+     "names": [
+      "a",
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    {
+     "content": "- a: one\n- z: other",
+     "names": "a"
+    }
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    {
+     "content": "",
+     "names": []
+    }
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    {
+     "content": 5
+    }
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    [
+     "content"
+    ]
+   ]
+  },
+  {
+   "function": "entries_of",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    null,
+    {
+     "content": "- a: one",
+     "isInitial": true
+    }
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    null,
+    {
+     "content": "- a: one",
+     "isInitial": false
+    }
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    {
+     "x": "kept",
+     "a": "old"
+    },
+    {
+     "content": "- a: new\n- b",
+     "isInitial": 0
+    }
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    {
+     "x": "kept"
+    },
+    {
+     "content": "- a: new",
+     "isInitial": "yes"
+    }
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    {
+     "x": "kept"
+    },
+    {
+     "content": null,
+     "isInitial": true
+    }
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    null,
+    {
+     "content": null
+    }
+   ]
+  },
+  {
+   "function": "apply",
+   "args": [
+    {
+     "x": "kept"
+    },
+    "att"
+   ]
+  },
+  {
+   "function": "as_dict",
+   "args": [
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "function": "as_dict",
+   "args": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "as_dict",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "as_dict",
+   "args": [
+    "s"
+   ]
+  }
+ ]
+}

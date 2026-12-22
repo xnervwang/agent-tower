@@ -1,0 +1,19 @@
+{
+  "agent": "opencode",
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/plans"
+  ],
+  "stdin": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "11111111-2222-4333-8444-555555555555",
+    "turn_id": "msg_1",
+    "prompt": "hi",
+    "cwd": "/w",
+    "transcript_path": "{ROOT}/turn.jsonl",
+    "in_panel": true
+  },
+  "files": {
+    "plans/config.json": "{\"skillSearch\":\"on\"}"
+  }
+}

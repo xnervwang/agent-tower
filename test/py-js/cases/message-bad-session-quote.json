@@ -1,0 +1,15 @@
+{
+  "script": "message",
+  "args": [
+    "send",
+    "--to",
+    "codex:t1"
+  ],
+  "stdin": "hello",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "it's",
+    "ANTIGRAVITY_CONVERSATION_ID": "",
+    "CODEX_THREAD_ID": ""
+  }
+}

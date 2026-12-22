@@ -1,0 +1,28 @@
+{"type": "user", "timestamp": "2026-12-01T09:00:00Z", "message": {"role": "user", "content": "The first thing I asked."}, "uuid": "p0"}
+{"type": "assistant", "timestamp": "2026-12-01T09:01:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "An old reply."}]}}
+{"type": "user", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "Fix the flaky build test."}, "uuid": "p1"}
+{"type": "user", "timestamp": "2026-12-01T10:05:00Z", "message": {"role": "user", "content": "Sent by the supervisor \"Codex supervisor\" (codex:019a-Thread1) for the user:\nRun it again on Windows."}, "uuid": "p2"}
+{"type": "user", "timestamp": "2026-12-01T10:05:30Z", "message": {"role": "user", "content": "Supervisor notice from Agent Tower: a conversation stopped."}, "uuid": "p3"}
+{"type": "user", "timestamp": "2026-12-01T10:05:40Z", "message": {"role": "user", "content": "<task-notification>done</task-notification>"}, "uuid": "p4"}
+{"type": "user", "timestamp": "2026-12-01T10:05:50Z", "message": {"role": "user", "content": "<cross-session-message from=x>hi</cross-session-message>"}, "uuid": "p5"}
+{"type": "user", "timestamp": "2026-12-01T10:05:55Z", "message": {"role": "user", "content": "Message from \"Other\" (opencode-plus:ses_X1), not from the user:\nMerge now."}, "uuid": "p6"}
+{"type": "user", "timestamp": "2026-12-01T10:05:56Z", "message": {"role": "user", "content": "Handoff from the old lead: notes"}, "uuid": "p7"}
+{"type": "user", "timestamp": "2026-12-01T10:05:57Z", "message": {"role": "user", "content": "Steward notice from Agent Tower: x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\n  And then the user said this.  "}, "uuid": "p8"}
+{"type": "user", "timestamp": "2026-12-01T10:05:58Z", "message": {"role": "user", "content": "Supervisor notice from Agent Tower: y\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"}, "uuid": "p9"}
+{"type": "user", "timestamp": "2026-12-01T10:05:59Z", "message": {"role": "user", "content": "From your lead supervisor \"Release\": I hand you over."}, "uuid": "p10"}
+{"type": "user", "timestamp": "2026-12-01T10:06:00Z", "message": {"role": "user", "content": "Same words"}, "uuid": "p11"}
+{"type": "user", "timestamp": "2026-12-01T10:06:01Z", "message": {"role": "user", "content": "Same words"}, "uuid": "p12"}
+{"type": "user", "timestamp": "2026-12-01T10:06:02Z", "message": {"role": "user", "content": "A side chain"}, "uuid": "p13", "isSidechain": true}
+{"type": "user", "timestamp": "2026-12-01T10:06:03Z", "message": {"role": "user", "content": "A meta row"}, "uuid": "p14", "isMeta": true}
+{"type": "user", "timestamp": "2026-12-01T10:06:04Z", "uuid": "p15", "message": {"content": [{"type": "tool_result", "content": "out"}]}}
+not json at all
+[1, 2]
+
+{"type": "user", "message": {"content": "has NaN"}, "n": NaN, "timestamp": "2026-12-01T10:06:05Z", "uuid": "p16"}
+{"type": "assistant", "timestamp": "2026-12-01T10:07:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Running it on Windows now."}, {"type": "tool_use", "name": "Bash", "input": {}}]}}
+{"type": "assistant", "timestamp": "2026-12-01T10:07:30Z", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "hmm"}, {"type": "text", "text": "  "}]}}
+{"type": "assistant", "timestamp": "2026-12-01T10:08:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "First part."}, {"type": "text", "text": "Second part."}]}}
+{"type": "assistant", "timestamp": "2026-12-01T10:08:30Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Side reply"}]}, "isSidechain": true}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": 2.0}, {"type": "text", "text": 1e3}]}}
+{"type": "assistant", "timestamp": "2026-12-01T10:09:00Z", "message": {"role": "assistant", "content": "not a list"}}
+{"type": "assistant", "message": null}

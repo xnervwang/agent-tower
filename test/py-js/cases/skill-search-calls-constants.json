@@ -1,0 +1,31 @@
+{
+ "module": "skill-search",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "get": "TOP"
+  },
+  {
+   "get": "OWN_NAME"
+  },
+  {
+   "get": "DESCRIPTION_CHARS"
+  },
+  {
+   "get": "USAGE"
+  },
+  {
+   "get": "VENDOR"
+  },
+  {
+   "get": "HERE"
+  }
+ ]
+}

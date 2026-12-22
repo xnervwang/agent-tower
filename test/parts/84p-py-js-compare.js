@@ -23,6 +23,8 @@ module.exports = async ({ eq, root, note }) => {
   eq(P.json_dumps('😀'), '"\\ud83d\\ude00"', 'a character past U+FFFF as a pair of escapes');
   eq(P.json_dumps([P.py_float(2), P.py_float(0.5), P.py_float(1e-7), P.py_float(1e16), P.py_float(123456789012345680), P.py_float(-0.0001), 3]),
     '[2.0, 0.5, 1e-07, 1e+16, 1.2345678901234568e+17, -0.0001, 3]', 'a float Python kept, given as py_float(), written as Python wrote it');
+  eq(P.json_dumps([P.py_float(0), P.py_float(-0), -0, 0]), '[0.0, -0.0, 0, 0]', 'zero and minus zero as a float Python kept, and as an int');
+  eq(P.json_dumps([0.00005, -0.00012345, 0.0001, 1e-7, 2.5, 1e21]), '[5e-05, -0.00012345, 0.0001, 1e-07, 2.5, 1e+21]', 'a number with a fraction written as Python writes a float, in exponent form below 1e-4');
   const re = /ab+/;
   eq([!!P.match(re, 'abbx'), !!P.match(re, 'xab'), !!P.fullmatch(re, 'abb'), !!P.fullmatch(re, 'abbx'), !!P.search(re, 'xabx')],
     [true, false, true, false, true], 're.match, re.fullmatch and re.search');
@@ -35,6 +37,22 @@ module.exports = async ({ eq, root, note }) => {
   if (has.error || has.status !== 0) { say(`no ${python} here: the Python and Node forms are not compared`); return; }
   const dir = path.join(root, 'test', 'py-js', 'cases');
   const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
-  const r = cp.spawnSync(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...cases], { encoding: 'utf8', env: { ...process.env, PYTHON: python } });
-  eq([r.status, r.stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []], `the Python and Node forms agree in every case of test/py-js/cases/ (${cases.length})${r.status ? `:\n${r.stdout}${r.stderr}` : ''}`);
+  /* The cases in four batches run side by side, each a process of its own that this one waits for without blocking, so
+     that the run's guard against a part that stops answering does not end it while the cases take minutes. */
+  const BATCHES = 4;
+  const run = (batch) => new Promise((resolve) => {
+    const child = cp.spawn(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...batch], { env: { ...process.env, PYTHON: python } });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('error', (e) => resolve({ status: -1, stdout, stderr: `${stderr}${e.message}` }));
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+  const batches = Array.from({ length: BATCHES }, (_, i) => cases.filter((_, j) => j % BATCHES === i)).filter((b) => b.length);
+  const results = await Promise.all(batches.map(run));
+  const status = results.some((x) => x.status !== 0) ? 1 : 0;
+  const stdout = results.map((x) => x.stdout).join('');
+  const stderr = results.map((x) => x.stderr).join('');
+  eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []], `the Python and Node forms agree in every case of test/py-js/cases/ (${cases.length})${status ? `:\n${stdout}${stderr}` : ''}`);
 };

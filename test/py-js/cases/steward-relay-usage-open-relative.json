@@ -1,0 +1,14 @@
+{
+ "script": "steward-relay",
+ "files": "steward-relay-table",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "CLAUDE_CODE_SESSION_ID": "a0000000-0000-4000-8000-000000000001"
+ },
+ "args": [
+  "--open",
+  "work/app"
+ ],
+ "stdin": ""
+}

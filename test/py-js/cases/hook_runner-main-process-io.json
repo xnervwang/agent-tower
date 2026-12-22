@@ -1,0 +1,8 @@
+{
+  "script": "../../../../test/py-js/cases/hook_runner-run/entry",
+  "files": "hook_runner-run/scripts",
+  "env": {"HR_HOST":"claude","HR_FOLDER":"{ROOT}","HR_TABLE":"{\"Stop\":[[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"broken\",5],[\"missing\",5],[\"no-main\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5],[\"act\",5]]}","HR_PROCESS_IO":"1"},
+  "args": ["data"],
+  "stdin": {"file":"hook_runner-run/main-event.json"},
+  "mask": ["\\.(?:py|js)\\b","broken<masked> failed: .*"]
+}

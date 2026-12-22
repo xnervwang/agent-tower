@@ -1,0 +1,7 @@
+{
+ "script": "guard-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": "{\"tool_name\": \"Write\t\", \"tool_input\": {}}"
+}

@@ -1,0 +1,48 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": ":Asia/Tokyo"
+ },
+ "calls": [
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles",
+    1792341660
+   ],
+   "skip_on": [
+    "darwin"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles",
+    1797612060
+   ],
+   "skip_on": [
+    "darwin"
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Pacific/Kiritimati",
+    1792341660
+   ],
+   "skip_on": [
+    "darwin"
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Pacific/Kiritimati",
+    1798761600
+   ],
+   "skip_on": [
+    "darwin"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{
+  "pid": 1,
+  "sessionId": "55555555-5555-4555-8555-555555555555",
+  "name": "port-parser",
+  "messagingSocketPath": "/run/cc/port-parser.sock",
+  "status": "idle"
+}

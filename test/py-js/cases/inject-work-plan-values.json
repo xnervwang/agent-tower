@@ -1,0 +1,28 @@
+{
+ "script": "inject-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "mask": [
+  "\"began\": [-0-9.e+]+",
+  "for \\d+d",
+  "\\d+d ago"
+ ],
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\": [{\"title\": 5.0, \"state\": \"todo\"}, {\"title\": 1e20, \"state\": \"todo\"}, {\"title\": 12345678901234567890, \"state\": \"todo\"}, {\"title\": null, \"state\": \"todo\"}, {\"title\": true, \"state\": \"todo\"}, {\"title\": [1, \"a\", 2.5, null, false, {\"k\": \"it's\"}], \"state\": \"todo\"}, {\"title\": {\"k\": \"v\", \"n\": -0.0}, \"state\": \"todo\"}, {\"title\": \"State one\", \"state\": 1.0, \"waitingOn\": \"user\", \"question\": 3}, {\"title\": \"State null\", \"state\": null, \"waitingOn\": \"user\", \"question\": \"Why?\"}, {\"title\": \"No state\"}, {\"title\": 0.0001, \"state\": \"todo\"}, {\"title\": 1e-05, \"state\": \"todo\"}, {\"title\": 0, \"state\": 7}, {\"title\": \"Note is a number\", \"state\": \"doing\", \"note\": 2.50}, {\"title\": -0, \"state\": \"todo\"}]}",
+  "data/1a000000-0000-4000-8000-000000000001.injected": "{\"digest\": \"x\", \"compacted\": 1.5, \"tops\": 3.0}"
+ },
+ "stdin": {
+  "session_id": "1a000000-0000-4000-8000-000000000001",
+  "prompt_id": "turn-1",
+  "prompt": "Carry on with the release.",
+  "hook_event_name": "UserPromptSubmit"
+ }
+}

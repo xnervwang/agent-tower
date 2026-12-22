@@ -1,0 +1,19 @@
+{
+ "script": "steward-relay",
+ "files": "steward-relay-table",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "CLAUDE_CODE_SESSION_ID": "a0000000-0000-4000-8000-000000000001"
+ },
+ "args": [
+  "--model",
+  "20000000-0000-4000-8000-000000000008",
+  "",
+  "--effort",
+  "high",
+  "--said-at",
+  "2026-01-15 09:30:00 UTC"
+ ],
+ "stdin": ""
+}

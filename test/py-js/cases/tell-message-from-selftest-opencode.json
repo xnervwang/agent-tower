@@ -1,0 +1,7 @@
+{
+ "agent": "opencode",
+ "script": "tell-message-from",
+ "args": [
+  "--selftest"
+ ]
+}
