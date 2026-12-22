@@ -107,17 +107,16 @@ function installPlugin({ root = paths.root(), source = sourceFile() } = {}) {
 }
 
 /*
- * Copies the shared scripts (every *.py file directly in `source`) into scriptsDir(root). Files only there are left:
- * the plugin runs scripts by name, and each machine's Python record in pythons/ there is written by whoever finds
- * Python on that machine (writeLauncher). Returns
- * { dir, changed: [names written] }.
+ * Copies the shared scripts (every *.py and *.js file directly in `source`) into scriptsDir(root). Files only there
+ * are left: the plugin runs scripts by name, and each machine's Python record in pythons/ there is written by whoever
+ * finds Python on that machine (writeLauncher). Returns { dir, changed: [names written] }.
  */
 function installScripts({ root = paths.root(), source }) {
   const dir = scriptsDir(root);
   const changed = [];
   for (const name of fs.readdirSync(source).sort()) {
     const from = path.join(source, name);
-    if (!name.endsWith('.py') || !fs.statSync(from).isFile()) continue;
+    if (!/\.(py|js)$/.test(name) || !fs.statSync(from).isFile()) continue;
     if (writeIfDifferent(path.join(dir, name), fs.readFileSync(from))) changed.push(name);
   }
   return { dir, changed };

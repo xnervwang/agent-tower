@@ -19,7 +19,8 @@ const AGENTS = ['claude', 'codex', 'opencode'];
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
   opencode: 'ses_df3c20000ffeFakeSession016' };
 const VENDORED = ['LICENSE', 'skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py',
-  'skillfind/frontmatter.py', 'skillfind/reader.py', 'skillfind/store.py'];
+  'skillfind/frontmatter.py', 'skillfind/reader.py', 'skillfind/store.py', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js',
+  'skillfind/core.js', 'skillfind/frontmatter.js', 'skillfind/pycompat.js', 'skillfind/reader.js', 'skillfind/store.js'];
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 module.exports = async ({ eq, note, tmp, root, claudeData }) => {
@@ -36,7 +37,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name)); else found.push(path.relative(path.join(vendor, 'skillfind'), path.join(d, e.name)).split(path.sep).join('/')); } };
     walk(path.join(vendor, 'skillfind'));
     eq([found.sort(), Object.keys(record.files || {}).sort()], [VENDORED.slice().sort(), VENDORED.slice().sort()],
-      'shared/vendor/skillfind/ holds the license and the seven files of the skillfind package, and the record lists exactly those');
+      'shared/vendor/skillfind/ holds the license and the files of the skillfind package in Python and in Node, and the record lists exactly those');
     eq(VENDORED.filter((f) => !fs.existsSync(path.join(vendor, 'skillfind', f)) || sha(path.join(vendor, 'skillfind', f)) !== record.files[f]), [],
       'and each is the file the record gives the sha256 of');
     eq(fs.readdirSync(vendor).sort(), ['skillfind', 'skillfind.json'], 'shared/vendor/ holds nothing else');

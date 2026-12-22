@@ -32,6 +32,10 @@
  *
  * A case is a JSON file:
  *   agent     "claude", "codex", "opencode" or "antigravity": whose hooks folder (default "claude")
+ *   dir       a folder under the agent's agent-work-plan/ (e.g. "vendor/skillfind") to take the module or script from
+ *             instead of hooks/: there `module` is a dotted name in a package ("skillfind.core", imported as Python
+ *             imports it, required as <dir>/skillfind/core.js) and `script` a package run as a program (python -m
+ *             <script>, node <dir>/<script>/__main__.js)
  *   files     a folder beside the case copied as each root, or an object { "<path under the root>": "<text>" }
  *   env       { NAME: value } added to the environment
  *   mask      [pattern, ...]: regular expressions whose matches in any output or file become "<masked>" on both sides
@@ -96,7 +100,7 @@ print(json.dumps(out))
 const JS_CALLS = `
 const fs = require('fs');
 const path = require('path');
-const mod = require(path.join(process.argv[1], process.argv[2] + '.js'));
+const mod = require(path.join(process.argv[1], ...process.argv[2].split('.')) + '.js');
 const plain = (v) => {
   if (v instanceof Set) return [...v].map(plain).sort();
   if (Array.isArray(v)) return v.map(plain);
@@ -118,6 +122,15 @@ for (const c of JSON.parse(fs.readFileSync(0, 'utf8'))) {
   } catch (e) { out.push({ raised: (e && (e.name !== 'Error' ? e.name : e.constructor && e.constructor.name)) || 'Error', message: String(e && e.message !== undefined ? e.message : e) }); }
 }
 process.stdout.write(JSON.stringify(out) + '\\n');
+`;
+
+/* Python's side of a script case with a `dir`: the package run as python -m runs it. */
+const PY_PACKAGE = `
+import runpy, sys
+sys.path.insert(0, sys.argv[1])
+name = sys.argv[2]
+sys.argv = [name] + sys.argv[3:]
+runpy.run_module(name, run_name="__main__", alter_sys=True)
 `;
 
 /* This machine's name, and the name of its folder under the host's run/ (dirs.js hostName()). */
@@ -214,24 +227,27 @@ const callsHere = (c) => (c.calls || []).filter((call) => !(Array.isArray(call.s
 function runSide(c, caseDir, side, { python }) {
   const root = rootFor(c, caseDir);
   const hooks = hooksOf(c.agent || 'claude');
+  const base = c.dir ? path.join(path.dirname(hooks), ...c.dir.split('/')) : hooks;
   const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', ...fill(c.env || {}, root) };
   delete env.ELECTRON_RUN_AS_NODE;
+  const ext = side === 'py' ? 'py' : 'js';
   let r;
   if (c.module) {
-    const file = path.join(hooks, `${c.module}.${side === 'py' ? 'py' : 'js'}`);
+    const file = path.join(base, ...c.module.split('.')) + `.${ext}`;
     if (!fs.existsSync(file)) return { root, missing: file };
     r = side === 'py'
-      ? childProcess.spawnSync(python, ['-c', PY_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' })
-      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' });
+      ? childProcess.spawnSync(python, ['-c', PY_CALLS, base, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' })
+      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, base, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' });
   } else {
-    const file = path.join(hooks, `${c.script}.${side === 'py' ? 'py' : 'js'}`);
+    const file = c.dir ? path.join(base, c.script, `__main__.${ext}`) : path.join(hooks, `${c.script}.${ext}`);
     if (!fs.existsSync(file)) return { root, missing: file };
     let input = '';
     if (typeof c.stdin === 'string') input = fill(c.stdin, root);
     else if (c.stdin && typeof c.stdin === 'object' && typeof c.stdin.file === 'string') input = fill(fs.readFileSync(path.join(caseDir, c.stdin.file), 'utf8'), root);
     else if (c.stdin !== undefined) input = JSON.stringify(fill(c.stdin, root));
     const prog = side === 'py' ? python : process.execPath;
-    const args = [file, ...fill(c.args || [], root)];
+    const filled = fill(c.args || [], root);
+    const args = side === 'py' && c.dir ? ['-c', PY_PACKAGE, base, c.script, ...filled] : [file, ...filled];
     if (c.stdin_as === 'file') {
       /* Outside the root, so that the file is not among those compared. */
       const given = `${root}.stdin`;
