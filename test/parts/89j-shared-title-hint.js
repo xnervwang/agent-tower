@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * The injection's reminder about the conversation's title, run with each agent's plan_agent.py. It comes once on the
+ * The injection's reminder about the conversation's title, run with each agent's plan_agent.js in a copy of that
+ * agent's plugin (which node build/copies.js makes from shared/plugin/). It comes once on the
  * first injection after a compaction, and once on the first that finds a new top-level row while the title record is a
  * day old or missing.
  */
@@ -17,19 +18,16 @@ const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const LEAD = '11111111-0000-4000-8000-111111111111';
 const HINT = /Rename this conversation with the retitle skill/;
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the title reminder was not run'); return; }
+module.exports = async ({ eq, tmp, root }) => {
+  const plugin = (agent) => {
+    const dir = tmp(`hint-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), dir, { recursive: true });
+    return path.join(dir, 'hooks');
+  };
   const now = Date.now() / 1000;
   const iso = (sec) => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, '+00:00');
   for (const agent of AGENTS) {
-    const hooks = path.join(tmp(`hint-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(hooks, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    /* Claude Code's part ships the supervisor scripts beside the hooks; the other agents' part here has only its plan_agent.py. */
-    if (agent === 'claude') for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
-    else fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    const hooks = plugin(agent);
     const turn = agent === 'claude' ? 'prompt_id' : 'turn_id';
     let n = 0;
     const fresh = (name, nodes) => {
@@ -41,9 +39,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     /* The supervisors' table is in Agent Tower's supervisors folder, not beside the plans. */
     const supervisors = tmp(`hint-supervisors-${agent}`);
     const inject = (p) => {
-      const r = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), p.data],
+      const r = cp.spawnSync(process.execPath, [path.join(hooks, 'inject-work-plan.js'), p.data],
         { input: JSON.stringify({ session_id: SID, [turn]: `t${++n}`, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8',
-          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', AGENT_TOWER_SUPERVISORS: supervisors } });
+          env: { ...process.env, AGENT_TOWER_SUPERVISORS: supervisors } });
       if (r.status !== 0) return `exit ${r.status}: ${r.stderr.slice(-300)}`;
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return r.stdout.trim() ? 'not JSON' : ''; }
     };
@@ -120,10 +118,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* The OpenCode plugin has no supervisors' table beside its hooks; the chat pages keep <session id>.steward.json beside the plan,
      naming the lead, or a null lead while only observers watch. */
-  const hooks = path.join(tmp('hint-hooks-opencode'), 'hooks');
-  fs.mkdirSync(hooks, { recursive: true });
-  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  fs.copyFileSync(path.join(shared, 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+  const hooks = plugin('opencode');
   const OSID = 'ses_df3c20000ffeFakeSession016';
   const rows = () => [{ title: 'Ship it', state: 'doing' }, { title: 'Later', state: 'todo' }];
   let turns = 0;
@@ -132,9 +127,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const file = path.join(data, OSID + '.json');
     if (steward) fs.writeFileSync(file.replace(/\.json$/, '.steward.json'), JSON.stringify({ format: 1, stewards: [], ...steward }));
     const run = () => {
-      const r = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), data],
+      const r = cp.spawnSync(process.execPath, [path.join(hooks, 'inject-work-plan.js'), data],
         { input: JSON.stringify({ session_id: OSID, turn_id: `o${++turns}`, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8',
-          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+          env: { ...process.env } });
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return `exit ${r.status}: ${(r.stderr || '').slice(-300)}`; }
     };
     fs.writeFileSync(file, JSON.stringify({ nodes: rows() }));

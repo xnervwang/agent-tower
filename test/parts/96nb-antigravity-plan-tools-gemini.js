@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The tools the Antigravity work plan plugin's MCP server (hooks/plan-mcp.py) lists are sent to Gemini as function
+ * The tools the Antigravity work plan plugin's MCP server (hooks/plan-mcp.js) lists are sent to Gemini as function
  * declarations, and Gemini refuses the whole request when one of them breaks its rules: an empty string among an
  * enum's values is answered with INVALID_ARGUMENT "enum[n]: cannot be empty", so every turn fails. Each tool's
  * inputSchema is checked here for what Gemini's function calling documentation states (parameters are an object, not a
@@ -27,10 +27,7 @@ function enums(schema, at = '', out = []) {
   return out;
 }
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the Antigravity plan tools were not run'); return; }
-
+module.exports = async ({ eq, tmp, root }) => {
   const home = tmp('agy-plan-tools-home');
   const plugin = path.join(home, '.gemini', 'config', 'plugins', 'agent-work-plan');
   fs.cpSync(path.join(root, ROOT), plugin, { recursive: true });
@@ -45,7 +42,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     { title: 'B', state: 'waiting', waitingOn: 'build' }] }));
   const rows = () => { try { return JSON.parse(fs.readFileSync(plan, 'utf8')).nodes; } catch (_) { return []; } };
   const mcp = (msgs) => {
-    const r = cp.spawnSync(python, ['-B', path.join(plugin, 'hooks', 'plan-mcp.py')], { cwd: plugin, encoding: 'utf8', env: { ...env, PLUGIN_ROOT: plugin },
+    const r = cp.spawnSync(process.execPath, [path.join(plugin, 'hooks', 'plan-mcp.js')], { cwd: plugin, encoding: 'utf8', env: { ...env, PLUGIN_ROOT: plugin },
       input: msgs.map((m, i) => JSON.stringify({ jsonrpc: '2.0', id: i + 1, ...m })).join('\n') + '\n', timeout: 60000 });
     const replies = new Map();
     for (const line of String(r.stdout || '').split('\n').filter(Boolean)) { try { const v = JSON.parse(line); replies.set(v.id, v); } catch (_) { /* skipped */ } }
@@ -53,7 +50,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   };
 
   const tools = ((mcp([{ method: 'initialize', params: { protocolVersion: '2025-06-18' } }, { method: 'tools/list' }]).get(2) || {}).result || {}).tools || [];
-  eq(tools.length > 0, true, 'plan-mcp.py lists its tools');
+  eq(tools.length > 0, true, 'plan-mcp.js lists its tools');
   eq(tools.filter((t) => !t.inputSchema || t.inputSchema.type !== 'object' || t.inputSchema.anyOf || t.inputSchema.oneOf).map((t) => t.name), [],
     'each tool\'s parameters are an object, not a top-level anyOf or oneOf union, as Gemini\'s function calling requires');
   eq(tools.flatMap((t) => enums(t.inputSchema).filter(([, vals]) => vals.some((v) => typeof v !== 'string' || v === '')).map(([at, vals]) => `${t.name} ${at}: ${JSON.stringify(vals)}`)), [],
@@ -81,12 +78,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   /* The row command, the fallback the injected block names, takes the same word for the same change. */
-  const row = (folder, file, args) => cp.spawnSync(python, ['-B', path.join(folder, 'hooks', 'plan-row.py'), file, ...args], { encoding: 'utf8', env, timeout: 60000 });
+  const row = (folder, file, args) => cp.spawnSync(process.execPath, [path.join(folder, 'hooks', 'plan-row.js'), file, ...args], { encoding: 'utf8', env, timeout: 60000 });
   held();
   {
     const r = row(plugin, plan, ['set', '1', '--waiting-on', 'none']);
     const a = rows()[0];
-    eq([r.status, 'waitingOn' in a, 'question' in a], [0, false, false], 'the Antigravity plugin\'s plan-row.py takes --waiting-on none as an empty --waiting-on');
+    eq([r.status, 'waitingOn' in a, 'question' in a], [0, false, false], 'the Antigravity plugin\'s plan-row.js takes --waiting-on none as an empty --waiting-on');
   }
   /* The plugins of the other agents keep taking an empty value only; none stays a value they refuse. */
   for (const [agent, id] of [['claude', CONV], ['codex', CONV], ['opencode', 'ses_0fakeSessionForPlanTools']]) {
@@ -97,6 +94,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.writeFileSync(file, JSON.stringify({ nodes: [{ title: 'A', state: 'waiting', waitingOn: 'build' }] }));
     const r = row(theirs, file, ['set', '1', '--waiting-on', 'none']);
     eq([r.status, /--waiting-on is one of user, build, someone, session, other, not 'none'/.test(r.stderr || ''), JSON.parse(fs.readFileSync(file, 'utf8')).nodes[0].waitingOn],
-      [1, true, 'build'], `${agent}'s plan-row.py still refuses --waiting-on none and leaves the row as it was`);
+      [1, true, 'build'], `${agent}'s plan-row.js still refuses --waiting-on none and leaves the row as it was`);
   }
 };

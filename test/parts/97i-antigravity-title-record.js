@@ -6,7 +6,7 @@
 /*
  * The record beside an Antigravity conversation's plan of who gave it its title (chat/src/host/title-record.js), kept up
  * to date from the Antigravity engine's list (chat/src/host/antigravity-titles.js), so that a supervisor's
- * steward-peek.py names the conversation by the title agy gave it, as steward.py and the Conversations view do, rather
+ * steward-peek.js names the conversation by the title agy gave it, as steward.js and the Conversations view do, rather
  * than the placeholder a conversation started here is recorded with. agy names a conversation itself and Agent Tower
  * cannot rename one, so the first title agy lists in place of the placeholder, or for a conversation with no record, is
  * the extension's; so is one agy gave in a session update to the agy Agent Tower runs the conversation in (the row's
@@ -22,7 +22,7 @@ const NEW = 'a9000000-0000-4000-8000-0000000000b1';
 const OLD = 'a9000000-0000-4000-8000-0000000000b2';
 const KEPT = 'a9000000-0000-4000-8000-0000000000b3';
 
-module.exports = async ({ eq, note, root, tmp }) => {
+module.exports = async ({ eq, root, tmp }) => {
   const { createTitleRecords, PLACEHOLDER } = require(path.join(root, 'chat', 'src', 'host', 'title-record.js'));
   const { noteAntigravityTitles, SETTLE_MS, NAMED_WITHIN_MS } = require(path.join(root, 'chat', 'src', 'host', 'antigravity-titles.js'));
   const plans = tmp('antigravity-titles');
@@ -62,12 +62,10 @@ module.exports = async ({ eq, note, root, tmp }) => {
   eq(require(path.join(root, 'src', 'agent-host', 'install.js')).COPIED.includes('chat/src/host/antigravity-titles.js'), true,
     'and the conversation host carries the file, as it runs engine-source.js');
 
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here, so what a supervisor reads of the title was not checked'); return; }
   const hooks = path.join(root, 'chat', 'antigravity-plugin', 'agent-work-plan', 'hooks');
-  const peek = (id, names) => cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import peeking; '
-    + 'print(peeking.title_line(sys.argv[2], {"s": {"names": json.loads(sys.argv[4])}}, sys.argv[3]))', hooks, path.join(plans, `${id}.json`), `antigravity:${id}`, JSON.stringify(names)],
-  { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }).stdout.trim();
+  const peek = (id, names) => cp.spawnSync(process.execPath, ['-e', 'const peeking = require(require("path").join(process.argv[1], "peeking.js")); '
+    + 'process.stdout.write(peeking.title_line(process.argv[2], { s: { names: JSON.parse(process.argv[4]) } }, process.argv[3]))', hooks, path.join(plans, `${id}.json`), `antigravity:${id}`, JSON.stringify(names)],
+  { encoding: 'utf8' }).stdout.trim();
   eq(/^title: "Execute Python Hook Message Script", set automatically by its agent or extension at /.test(peek(OLD, { [`antigravity:${OLD}`]: 'Execute Python Hook Message Script' })), true,
-    'steward-peek.py\'s line names the title agy gave the conversation, the one steward.py names from the supervisors\' table');
+    'steward-peek.js\'s line names the title agy gave the conversation, the one steward.js names from the supervisors\' table');
 };

@@ -45,7 +45,6 @@ const KEPT = ['Show done rows', '隐藏已完成', '已完成的行归档', 'Row
   'May 2x speed', 'TODO: cache', 'Unblocked queue', 'Pending requests', 'Fix build — blocked', 'may 5 retries', 'Plan for 2026-11',
   'Parser 3/5 split'];
 const HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks');
-const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
 
 test('a title wider than 32 is refused, not cut, a CJK character counting 2', () => {
   assert.equal(titles.checkWidth('x'.repeat(32)), '');
@@ -67,11 +66,11 @@ test('dates, percentages and progress words are refused, quoting the part found;
   assert.equal(titles.checkTitle('x'.repeat(40), { asked: true }), WIDE(40));
 });
 
-test("on every example, the word list agrees with stale_in in the shared scripts as this extension ships them", { skip: !python && 'no Python 3.7 or later here' }, () => {
+test("on every example, the word list agrees with stale_in in the shared scripts as this extension ships them", () => {
   const all = [...STALE, ...KEPT];
-  const r = cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_common as C; '
-    + 'print(json.dumps([C.stale_in(t) for t in json.loads(sys.argv[2])], ensure_ascii=False))', HOOKS, JSON.stringify(all)],
-  { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' } });
+  const r = cp.spawnSync(process.execPath, ['-e', 'const C = require(require("path").join(process.argv[1], "plan_common.js")); '
+    + 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map((t) => C.stale_in(t))))', HOOKS, JSON.stringify(all)],
+  { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const want = JSON.parse(r.stdout).map((s) => (s ? `the title has ${JSON.stringify(s[1])}, ${s[0]}, which goes stale; name the work instead` : ''));
   assert.deepEqual(all.map((t) => titles.checkWords(t)), want);

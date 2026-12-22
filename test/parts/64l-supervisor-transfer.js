@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Claude Code supervisor moves conversations to another Claude Code conversation (steward-relay.py --transfer;
+ * A Claude Code supervisor moves conversations to another Claude Code conversation (steward-relay.js --transfer;
  * src/supervisors/relay.js, service.js transferFor, table.js transfer): those it leads move, one
  * being handed over to another supervisor is refused with why; the target becomes a supervisor and leads them, gets one notice that
  * lists them, and its first message to each says it was handed over at the user's request; they leave the first
@@ -22,7 +22,7 @@ const path = require('path');
 const id = (c) => `64${c.repeat(6)}-0000-4000-8000-0000000000${c}${c}`;
 const SUP = id('a'), OBS = id('b'), T = id('c'), M1 = id('d'), M2 = id('e');
 
-module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
+module.exports = async ({ eq, tmp, root, wait, claudeData }) => {
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const { relayRequest } = require(path.join(root, 'chat', 'src', 'host', 'shell-calls.js'));
@@ -143,8 +143,6 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   }
 
   /* The shipped script, run as the supervisor runs it, moves a conversation through the service and prints what moved. */
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here, so steward-relay.py --transfer was not run'); return; }
   {
     const now = () => Date.now();
     const w = world('sup-transfer-script', now);
@@ -155,9 +153,9 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
       await w.svc.pass();
       table.setManaged(OBS, [T], {}, { dir: w.d, title: 'Night', now: now() });
       await w.svc.pass();
-      const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.py');
-      const kid = cp.spawn(python, ['-B', script, '--transfer', OBS, M2, data], { stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_TOWER_SUPERVISORS: w.d, CLAUDE_CODE_SESSION_ID: SUP } });
+      const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.js');
+      const kid = cp.spawn(process.execPath, [script, '--transfer', OBS, M2, data], { stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_TOWER_SUPERVISORS: w.d, CLAUDE_CODE_SESSION_ID: SUP } });
       let out = '', ended = false;
       kid.stdout.on('data', (x) => { out += x; });
       kid.stderr.on('data', (x) => { out += x; });
@@ -167,7 +165,7 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
       eq([await code, lines.includes(`Moved: "Docs" (${M2}).`), lines.includes(`"Night" (${OBS}) leads it; Agent Tower sent it one notice that lists it.`),
         listOf(w.d, SUP), listOf(w.d, OBS), table.state(w.d).leads[M2].lead],
       [0, true, true, [M1], [T, M2], OBS],
-      `steward-relay.py --transfer moves the conversation, prints Moved: and the target's line, and exits 0; both lists are right after it (${lines.join(' | ').slice(0, 300)})`);
+      `steward-relay.js --transfer moves the conversation, prints Moved: and the target's line, and exits 0; both lists are right after it (${lines.join(' | ').slice(0, 300)})`);
     } finally { w.svc.dispose(); }
   }
 };

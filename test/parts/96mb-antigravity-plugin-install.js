@@ -172,14 +172,15 @@ module.exports = async ({ eq, tmp, root }) => {
     const domain = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js')).ownDomain();
     /* agy's processes as a test plays them: `now` the ones listed, `alive` whether the recorded ones still run. */
     const agyOf = (state) => ({ list: () => state.now, running: (was) => { state.asked.push(was); return state.alive; } });
-    /* A copy as 2.0.0 left it on Linux, with a .py the plugin no longer carries and Python's own records. */
+    /* A copy as 2.0.0 left it on Linux: its Python scripts, which the plugin no longer carries (the two its hooks and
+       its MCP server run, and one no later build had), and Python's own records. */
     const oldCopy = (home) => {
       const dir = plugin.pluginDir(home);
       fs.cpSync(plugin.SOURCE, dir, { recursive: true });
       const hooks = { 'agent-work-plan': { Stop: [{ type: 'command', command: '/bin/sh ./hooks/run-python.sh --pythons ../../../plugins/data/agent-work-plan-agent-tower/pythons ./hooks/run-event.py', timeout: 40 }] } };
       fs.writeFileSync(path.join(dir, 'hooks.json'), `${JSON.stringify(hooks, null, 2)}\n`);
       fs.writeFileSync(path.join(dir, 'mcp_config.json'), `${JSON.stringify({ mcpServers: { work_plan: { command: '/bin/sh', args: ['${PLUGIN_ROOT}/hooks/run-python.sh', '${PLUGIN_ROOT}/hooks/plan-mcp.py'] } } }, null, 2)}\n`);
-      for (const f of ['run-python.sh', 'launcher.json', 'only_in_2_0.py']) fs.writeFileSync(path.join(dir, 'hooks', f), 'old\n');
+      for (const f of ['run-python.sh', 'launcher.json', 'run-event.py', 'plan-mcp.py', 'only_in_2_0.py']) fs.writeFileSync(path.join(dir, 'hooks', f), 'old\n');
       fs.mkdirSync(path.join(dir, 'hooks', '__pycache__'), { recursive: true });
       fs.writeFileSync(path.join(dir, plugin.MARKER), `${JSON.stringify({ by: 'agent-tower', version: '2.0.0', digest: 'old', fit: 'run-python.sh' })}\n`);
       fs.mkdirSync(path.join(plugin.planDir(home), 'pythons'), { recursive: true });
@@ -199,7 +200,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [m.runtime, m.fit, m.legacy && m.legacy.agy, m.legacy && m.legacy.domain === domain, m.legacy && m.legacy.none, m.legacy && m.legacy.since > 0], agy.asked.length],
     [true, true, 'kept', Array(4).fill(`${L} ./hooks/run-event.js`), { command: L, args: ['${PLUGIN_ROOT}/hooks/plan-mcp.js'] },
       [false, false, true, true, true], ['node', L, [{ pid: 4242, start: '77' }], true, 0, true], 0],
-    'from 2.0.0 the hooks and the MCP server move to Node at once and launcher.json and run-python.sh go; a .py only that copy had stays, '
+    'from 2.0.0 the hooks and the MCP server move to Node at once and launcher.json and run-python.sh go; the .py files that copy had stay, '
     + 'and the marker records the agy processes running then; this install does not yet ask whether they run');
 
     const still = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
@@ -220,8 +221,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const gone = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
     eq([gone.legacy, has(dir, 'only_in_2_0.py'), has(dir, '__pycache__'), fs.existsSync(path.join(plugin.planDir(home), 'pythons')), 'legacy' in markerIn(dir),
       has(dir, 'run-event.py'), has(dir, 'run-event.js'), plugin.status({ home, launcher: L }).current],
-    ['removed', false, false, false, false, true, true, true],
-    'the second install in a row to find none removes the .py files the plugin does not carry, the Python cache and records, and the marker\'s note');
+    ['removed', false, false, false, false, false, true, true],
+    'the second install in a row to find none removes the .py files the plugin does not carry, which are all of them, the Python cache and records, and the marker\'s note');
     const after = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
     eq([after.changed, after.legacy], [false, undefined], 'after that an install has nothing left to ask about');
 

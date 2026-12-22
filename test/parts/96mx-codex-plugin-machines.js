@@ -11,7 +11,7 @@
  * They hold one copy whatever Python each found, or none, and do not take turns staging it: every hook and the MCP
  * server start the Node launcher in the shared Agent Tower folder, which runs the script with the Node recorded for the
  * machine it runs on. Each still keeps its Python in a file of its own in the plugin's data directory, which an earlier
- * copy's run-python.sh reads, and which the scripts' Python form names in the commands they show.
+ * copy's run-python.sh reads.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -187,19 +187,6 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
         };
         eq([runMcp(A), runMcp(B)], [[0, JSON.stringify({ args: [] })], [0, 'the Node of machine B: ./hooks/plan-mcp.js']],
           'the MCP server starts the same way, the launcher as its program and its script found from the plugin\'s folder, where Codex starts it');
-
-        const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-        if (!python) { note('the scripts\' launcher was not read: no Python 3.7 or later here'); return; }
-        /* The scripts' Python form as this extension carries it: Codex's copy holds Python files only where the copy it
-           replaced had them (plugin-python.js carry), and this one replaced none. */
-        const pyHooks = path.join(plugin.SOURCE, names.PLUGIN, 'hooks');
-        const launcherOn = (domain) => {
-          const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(pyHooks)})\nimport plan_common\nprint(json.dumps(plan_common.launcher()))`, data],
-            { encoding: 'utf8', env: { ...process.env, [pythons.DOMAIN_ENV]: domain, PYTHONDONTWRITEBYTECODE: '1', CODEX_HOME: home.codexHome } });
-          try { return JSON.parse(r.stdout); } catch (_) { return r.stderr.slice(-400); }
-        };
-        eq([launcherOn(A), launcherOn(B), launcherOn(C), launcherOn(D)], [['python3'], ['python'], ['python3'], ['python3']],
-          'the scripts name the Python of the machine they run on in the commands they show, read from the data directory');
       });
     }
   } finally {

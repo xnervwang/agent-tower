@@ -36,9 +36,9 @@ test("agy acp starts after the channel's arguments, with its variables over the 
 test("agy acp starts with the work plan plugin's chat page variable set to 1, and a channel that sets it keeps its own value", async (t) => {
   const fs = require('fs');
   const path = require('path');
-  const planAgent = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'shared', 'plugin', 'antigravity', 'plan_agent.py'), 'utf8');
-  const name = (/^PANEL_ENV = "([A-Z0-9_]+)"$/m.exec(planAgent) || [])[1];
-  assert.equal(name, 'AGENT_TOWER_ANTIGRAVITY_PANEL', 'the name plan_agent.py reads (PANEL_ENV)');
+  const planAgent = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'shared', 'plugin', 'antigravity', 'plan_agent.js'), 'utf8');
+  const name = (/^const PANEL_ENV = '([A-Z0-9_]+)';$/m.exec(planAgent) || [])[1];
+  assert.equal(name, 'AGENT_TOWER_ANTIGRAVITY_PANEL', 'the name plan_agent.js reads (PANEL_ENV)');
   const plain = setup(t);
   await plain.ag.start();
   assert.equal(plain.agents[0].launch.env[name], '1');
