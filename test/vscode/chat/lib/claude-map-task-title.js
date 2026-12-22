@@ -26,11 +26,14 @@ function readMap() {
   const rows = dlg ? [...dlg.querySelectorAll('.map-work .map-card')].map((c) => {
     const name = c.querySelector('.map-name');
     const s = name ? getComputedStyle(name) : null;
-    /* How long it has run, at the row's right, and whether the title's end stops before it. */
+    /* How long it has run, at the row's right, and whether the title's line, which cuts it, stops before it. */
     const nums = c.querySelector('.map-nums');
     return { name: name ? name.textContent : '', hover: c.title, cut: !!name && name.scrollWidth > name.clientWidth + 0.5,
       ellipsis: s ? s.textOverflow : '', overflow: s ? s.overflowX : '', nowrap: s ? getComputedStyle(name.parentElement).whiteSpace : '',
-      time: nums ? nums.textContent.trim() : '', clear: !!name && !!nums && name.getBoundingClientRect().right <= nums.getBoundingClientRect().left + 0.5 };
+      time: nums ? nums.textContent.trim() : '',
+      /* The time's own words: its line may draw no box of its own. */
+      clear: !!name && !!nums && [...nums.querySelectorAll('*')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0)
+        .every((r) => name.parentElement.getBoundingClientRect().right <= r.left + 0.5) && !!nums.textContent.trim() };
   }) : [];
   const h = dlg ? dlg.querySelector('.map-top > .map-title') : null;
   const hs = h ? getComputedStyle(h) : null;
