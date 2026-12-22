@@ -1,0 +1,128 @@
+{
+ "script": "skill-list",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/config.json": "{}\n",
+  "home/.claude/skills/blind-review/SKILL.md": "---\nname: blind-review\ndescription: Read a text the way a stranger would\n---\n\nBody.\n",
+  "home/.claude/skills/on-purpose/SKILL.md": "---\nname: on-purpose\ndescription: Ends on purpose…\n---\n\nBody.\n",
+  "home/.claude/settings.json": {
+   "enabledPlugins": {
+    "tools@a": true,
+    "tools@b": false
+   }
+  },
+  "home/.claude/plugins/installed_plugins.json": {
+   "version": 2,
+   "plugins": {
+    "tools@a": [
+     {
+      "installPath": "{ROOT/}/a"
+     }
+    ],
+    "tools@b": {
+     "installPath": "{ROOT/}/b"
+    },
+    "solo@c": [
+     {
+      "installPath": "{ROOT/}/solo"
+     }
+    ],
+    "none@d": [
+     {
+      "installPath": "{ROOT/}/none"
+     }
+    ],
+    "empty@e": [
+     {
+      "installPath": ""
+     }
+    ],
+    "nopath": [
+     5,
+     {},
+     {
+      "installPath": 7
+     }
+    ],
+    "dflt@f": [
+     {
+      "installPath": "{ROOT/}/dflt"
+     }
+    ]
+   }
+  },
+  "home/.claude/plugins/known_marketplaces.json": {
+   "a": {
+    "source": {
+     "source": "github"
+    }
+   },
+   "b": "x"
+  },
+  "home/work/app/.git/HEAD": "ref: refs/heads/main\n",
+  "home/work/app/.claude/skills/build-it/SKILL.md": "---\nname: build-it\ndescription: Builds the app and runs its tests\n---\n\nBody.\n",
+  "home/work/.claude/skills/outside/SKILL.md": "---\nname: outside\ndescription: Above the git root\n---\n\nBody.\n",
+  "market/.claude-plugin/marketplace.json": {
+   "plugins": [
+    {
+     "name": "tools",
+     "source": "./tools"
+    }
+   ]
+  },
+  "market/tools/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploy the service\n---\n\nBody.\n",
+  "market/tools/skills/db/migrate/SKILL.md": "---\nname: migrate\ndescription: Run the migrations\n---\n\nBody.\n",
+  "cache/tools/1.0/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: An older copy\n---\n\nBody.\n",
+  "cache/docs/2.0/.claude-plugin/plugin.json": {
+   "name": "docs",
+   "skills": [
+    "./extra"
+   ]
+  },
+  "cache/docs/2.0/extra/write/SKILL.md": "---\nname: write\ndescription: Write the docs\n---\n\nBody.\n",
+  "home/work/app/src/.claude/settings.json": {
+   "enabledPlugins": {
+    "tools@a": false
+   }
+  },
+  "home/work/app/src/.claude/settings.local.json": {
+   "enabledPlugins": {
+    "tools@b": true
+   }
+  },
+  "a/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: From a\n---\n\nBody.\n",
+  "b/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: From b\n---\n\nBody.\n",
+  "solo/.claude-plugin/plugin.json": {
+   "name": "solo",
+   "skills": [
+    "./single",
+    "./more"
+   ]
+  },
+  "solo/single/SKILL.md": "---\nname: single\ndescription: The folder is the skill\n---\n\nBody.\n",
+  "solo/more/x/SKILL.md": "---\nname: x\ndescription: Nested\n---\n\nBody.\n",
+  "none/.claude-plugin/plugin.json": {
+   "skills": [
+    5,
+    null
+   ]
+  },
+  "none/skills/y/SKILL.md": "---\nname: y\ndescription: Not looked at\n---\n\nBody.\n",
+  "dflt/.claude-plugin/plugin.json": {
+   "skills": []
+  },
+  "dflt/skills/z/SKILL.md": "---\nname: z\ndescription: Default folder\n---\n\nBody.\n",
+  "t.jsonl": "{\"type\":\"attachment\",\"isSidechain\":false,\"attachment\":{\"type\":\"skill_listing\",\"content\":\"- tools:deploy: From b\\n- solo:single: The folder is the skill\\n- solo:x: Nested\\n- solo:more:x: Nested\\n- none:y: Not looked at\\n- dflt:z: Default folder\\n- solo:: Empty part\\n- tools:/etc: Absolute part\",\"skillCount\":8,\"isInitial\":true,\"names\":[\"tools:deploy\",\"solo:single\",\"solo:x\",\"solo:more:x\",\"none:y\",\"dflt:z\",\"solo:\",\"tools:/etc\"]}}\n"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-4000-8000-0000000000a1",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}/home/work/app/src",
+  "hook_event_name": "Stop"
+ },
+ "mask": [
+  "20[2-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z"
+ ]
+}
