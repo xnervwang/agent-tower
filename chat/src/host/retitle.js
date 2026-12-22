@@ -37,9 +37,10 @@
  * conversation's transcript instead of its own events. If another process has the conversation open, the Claude Code
  * engine refuses the rename because that process would write the old title back. The window replies with the reason
  * without waiting for a timeout. With rolloutOf, the same holds for a Codex conversation no window shows, confirmed
- * from its rollout: a set_title call, or a shell command that runs retitle.py with the title. A command is read the way
- * the shell that runs it reads it, PowerShell on Windows among them (shell-calls.js shellDialect()); in the events of
- * a Codex conversation, that shell is the one its line starts (lineScript()).
+ * from its rollout: a set_title call, or a shell command that runs retitle.py, or retitle.js through Agent Tower's Node
+ * launcher, with the title (shell-calls.js scriptRuns()). A command is read the way the shell that runs it reads it,
+ * PowerShell on Windows among them (shell-calls.js shellDialect()); in the events of a Codex conversation, that shell
+ * is the one its line starts (lineScript()).
  */
 const fs = require('fs');
 const path = require('path');
@@ -67,11 +68,11 @@ const OWN_SESSIONS = Object.freeze({ opencode: SESSION });
 const ENGINES = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id,
   Object.freeze({ agent: d.label, session: OWN_SESSIONS[d.id] || ANY_SESSION, ...(d.renames ? {} : { renames: false }) })])));
 
-/* The renames a Claude Code or Codex command asks for with retitle.py, as { title, asked, suggest }, the command read
-   in `dialect` (shell-calls.js scriptRuns()); --suggest asks no window. */
+/* The renames a Claude Code or Codex command asks for with retitle.py or retitle.js, as { title, asked, suggest }, the
+   command read in `dialect` (shell-calls.js scriptRuns()); --suggest asks no window. */
 function commandCalls(command, dialect = 'posix') {
   const out = [];
-  for (const r of scriptRuns(command, 'retitle.py', dialect)) {
+  for (const r of scriptRuns(command, 'retitle', dialect)) {
     const flags = r.args.filter((a) => a.startsWith('--'));
     if (flags.some((f) => f !== '--asked') || r.stdin === null || r.stdin === undefined) continue;
     out.push({ title: r.stdin.replace(/^[\s\u0085]+|[\s\u0085]+$/g, ''), asked: flags.includes('--asked'), suggest: false });
@@ -130,10 +131,10 @@ function typedBefore(from, textAt, timeAt) {
 }
 
 /*
- * The Bash or PowerShell call in Claude Code transcript `file` that ran retitle.py for `want` ({ title, asked,
- * suggest }), its command read the way that tool's shell reads it (shellDialect()), no older than SEEN_MS and not in
- * `used`: { id, at, typedAt }, typedAt when the user typed the latest message before it that speaks for the user, or -1
- * or 0 as typedBefore gives it; or null.
+ * The Bash or PowerShell call in Claude Code transcript `file` that ran retitle.py or retitle.js for `want` ({ title,
+ * asked, suggest }), its command read the way that tool's shell reads it (shellDialect()), no older than SEEN_MS and
+ * not in `used`: { id, at, typedAt }, typedAt when the user typed the latest message before it that speaks for the
+ * user, or -1 or 0 as typedBefore gives it; or null.
  */
 function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {}) {
   const recs = tailRecords(file);
@@ -175,9 +176,9 @@ function commandText(name, args, platform) {
 
 /*
  * The call in Codex rollout `file` that asked for `want` ({ title, asked, suggest }): the set_title tool's or a shell
- * command's that ran retitle.py, read as its shell on `platform` reads it (commandText()), no older than SEEN_MS and
- * not in `used`. { id, at, typedAt } as transcriptCall gives it, typedAt from the user messages Codex records
- * (event_msg user_message), or null.
+ * command's that ran retitle.py or retitle.js, read as its shell on `platform` reads it (commandText()), no older than
+ * SEEN_MS and not in `used`. { id, at, typedAt } as transcriptCall gives it, typedAt from the user messages Codex
+ * records (event_msg user_message), or null.
  */
 function rolloutCall(file, want, { now = Date.now(), used = new Set(), platform = process.platform } = {}) {
   const recs = tailRecords(file);
