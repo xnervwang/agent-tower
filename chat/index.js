@@ -914,7 +914,7 @@ function start(context, log, gate, channel, core) {
     onTrusted: () => trustReload.run() });
   codexReady.turn = async () => { await codexPlan.beforeTurn(); await trustReload.settled(); };
   subs.push(codexTrustWait.from(codexPlan));
-  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
+  subs.push(codexPlan);
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
   /* A minute after the start, the plans of Codex conversations that no longer exist go (src/host/plan-sweep.js). */
   const codexAgent = engineAgents.AGENTS.find((a) => a.engine === 'codex');
