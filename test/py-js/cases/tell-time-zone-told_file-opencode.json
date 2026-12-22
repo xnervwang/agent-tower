@@ -1,0 +1,90 @@
+{
+ "module": "tell-time-zone",
+ "agent": "opencode",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "ses_df3c20000ffeFakeSession016"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": " ses_df3c20000ffeFakeSession016\n"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "not an id"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {},
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": null
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "ses_df3c20000ffeFakeSession016"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "told_file",
+   "kwargs": {
+    "payload": {
+     "session_id": "ses_df3c20000ffeFakeSession016"
+    },
+    "directory": "{ROOT}/e"
+   }
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "ses_df3c20000ffeFakeSession016"
+    }
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "ses_df3c20000ffeFakeSession016"
+    },
+    null
+   ]
+  },
+  {
+   "function": "told_file"
+  }
+ ]
+}

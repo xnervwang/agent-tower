@@ -1,0 +1,236 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    1797612060
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Asia/Kolkata",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Asia/Dubai",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Asia/Kathmandu",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Pacific/Chatham",
+    1797612060
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/St_Johns",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Australia/Lord_Howe",
+    1797612060
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Europe/London",
+    1797612060
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Etc/GMT+5",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "right/UTC",
+    1483228826
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "right/UTC",
+    1483228827
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    4102444800
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    32503680000
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    -10000000000
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    1773568799
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    1773568800
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    1793962799
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America/Los_Angeles",
+    1793962800
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC",
+    1.9
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC",
+    -1.5
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC",
+    true
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC",
+    0
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "Mars/Olympus_Mons",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "America",
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "/etc/passwd",
+    1792341660
+   ],
+   "skip_on": [
+    "darwin"
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    5,
+    1792341660
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC",
+    "x"
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC",
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "clock_in",
+   "kwargs": {
+    "zone": "Asia/Tokyo",
+    "now": 1792341660
+   }
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "UTC"
+   ]
+  }
+ ]
+}
