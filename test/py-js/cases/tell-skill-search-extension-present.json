@@ -11,7 +11,7 @@
     "cwd": "/w"
   },
   "files": {
-    "data/config.json": "{\"skillSearch\":\"on\",\"extensionMarkers\":[\"{ROOT}/marker\"]}",
+    "data/config.json": "{\"skillSearch\":\"on\",\"extensionMarkers\":[\"{ROOT/}/marker\"]}",
     "marker/keep": ""
   }
 }
