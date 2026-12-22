@@ -33,6 +33,9 @@
  *   script    the script's name without .py or .js, e.g. "plan-row"
  *   args      its arguments
  *   stdin     its standard input: a string, or { "file": "<file beside the case>" }, or a value written as JSON
+ *   stdin_as  "pipe" (default) or "file": the standard input given through a pipe, or as a file under the root opened
+ *             for reading, which is how a here-document reaches a command and what a script that checks whether it was
+ *             given input sees
  *   stderr    "exact" (default), "ignore", or "empty": whether both wrote nothing there (a traceback and a stack differ)
  * Compared: exit status, standard output, standard error as `stderr` says, and every file under the root afterwards.
  * Or for functions of a module:
@@ -197,7 +200,14 @@ function runSide(c, caseDir, side, { python }) {
     else if (c.stdin && typeof c.stdin === 'object' && typeof c.stdin.file === 'string') input = fill(fs.readFileSync(path.join(caseDir, c.stdin.file), 'utf8'), root);
     else if (c.stdin !== undefined) input = JSON.stringify(fill(c.stdin, root));
     const prog = side === 'py' ? python : process.execPath;
-    r = childProcess.spawnSync(prog, [file, ...fill(c.args || [], root)], { input, env, cwd: root, encoding: 'utf8' });
+    const args = [file, ...fill(c.args || [], root)];
+    if (c.stdin_as === 'file') {
+      /* Outside the root, so that the file is not among those compared. */
+      const given = `${root}.stdin`;
+      fs.writeFileSync(given, input);
+      const fd = fs.openSync(given, 'r');
+      try { r = childProcess.spawnSync(prog, args, { stdio: [fd, 'pipe', 'pipe'], env, cwd: root, encoding: 'utf8' }); } finally { fs.closeSync(fd); fs.rmSync(given, { force: true }); }
+    } else r = childProcess.spawnSync(prog, args, { input, env, cwd: root, encoding: 'utf8' });
   }
   if (r.error) return { root, error: r.error.message };
   return { root, code: r.status, stdout: r.stdout, stderr: r.stderr, files: treeOf(root) };
