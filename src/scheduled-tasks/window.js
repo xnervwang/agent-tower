@@ -32,7 +32,16 @@
  *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
- * seen once the view has shown them.
+ * seen once the view has shown them. A task's Show All Runs opens the tab of its whole history (history.js), in a
+ * window that is not trusted too, which hears the same schedules.changed and closes when the link does.
+ *
+ * A task's conversation is named by its session id as this window's lists name it now, else by the title the task
+ * keeps (nameOf, view.js conversationName), in the view, the chat pages, the approval dialog, the history tabs and the
+ * form. Each time the session list changes (deps.onRowsChange: a rename from any of its places, or one made outside VS
+ * Code that a listing finds), what names a task's conversation is drawn again at once where a name changed, and a
+ * trusted window has the host keep the new name as the task's title (schedules.retitle, no new revision), once for
+ * each new name; it does the same for a kept title it finds out of date when it reads the list, such as one renamed
+ * while no window was open.
  *
  * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
@@ -55,8 +64,8 @@
  * list, and when the setting changes.
  *
  * deps: vscode, context (its globalState keeps what the summary told), say(line), trusted(), folders() (this window's
- * folders), rows() (the session list's rows), others() (the core's allConversations()), isTemporary(sourceId,
- * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known), newAgent() (the source id of the
+ * folders), rows() (the session list's rows), others() (the core's allConversations()), onRowsChange(fn) (the session
+ * list's onDidChange: { dispose }), isTemporary(sourceId, sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known), newAgent() (the source id of the
  * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
  * leaves none on that is installed), lookForAgents() (the chat pages' look for the agents' programs, src/host.js, done
  * before a form opens), missingAgents() (the engines whose program the session list's sources say is not installed);
@@ -74,6 +83,7 @@ const { createClient } = require('./client');
 const { machineId } = require('./from-core');
 const pagePart = require('./page');
 const { langOf } = require('./text');
+const historyPart = require('./history');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
 
@@ -172,6 +182,8 @@ function create(deps) {
     const r = sourceId ? allRows().find((x) => x && x.sourceId === sourceId && x.sessionId === t.sessionId) : null;
     return { title: r ? withoutMarks(String(r.title || '')).trim() : '', sourceId, sessionId: String(t.sessionId || '') };
   };
+  /* What names a task's conversation everywhere: the lists' title by its session id, else the one the task keeps. */
+  const nameOf = (target) => viewPart.conversationName(target, titleOf(target).title);
   const needed = () => entryNeeded(list);
   const entryShown = () => {
     const e = entry || (list && list.autostart) || null;
@@ -207,7 +219,48 @@ function create(deps) {
     onSaved: () => refresh(),
     reopen: async (id) => { await refresh(); return itemOf(id); } });
 
+  /* Opens the conversation of host key `k` (`<engine>:<session id>`), as one a run started. */
+  const openKey = async (k) => {
+    const key = String(k || ''), i = key.indexOf(':');
+    const sourceId = i > 0 ? sourceOf(key.slice(0, i)) : '';
+    if (sourceId) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId, sessionId: key.slice(i + 1), title: '' })).catch(() => {});
+  };
+  const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey,
+    nameOf: (task) => (task && task.target && task.target.kind === 'conversation' ? nameOf(task.target) : '') });
+
+  /* ── Renamed conversations ── */
+  /* The names of the tasks' conversations when what shows them was last drawn, and the title this window last had
+     the host keep for each task. */
+  let namesDrawn = '';
+  const keptTitle = new Map();
+  const namesNow = () => JSON.stringify((list && Array.isArray(list.tasks) ? list.tasks : []).filter((x) => x && x.task && x.task.target && x.task.target.kind === 'conversation')
+    .map((x) => [x.task.id, nameOf(x.task.target)]));
+  /* Has the host keep, as each task's title, the name the lists give its conversation now where the task keeps another. */
+  function keepTitles() {
+    if (closed || !trusted() || host.state !== 'ok' || !list || !Array.isArray(list.tasks)) return;
+    for (const x of list.tasks) {
+      const t = x && x.task && x.task.target;
+      if (!t || t.kind !== 'conversation' || x.readOnly) continue;
+      const live = titleOf(t).title;
+      if (!live || live === String(t.title || '').trim() || keptTitle.get(x.task.id) === live) continue;
+      keptTitle.set(x.task.id, live);
+      ask().retitle(x.task.id, live).then((r) => { if (!r || !r.title) say(`scheduled tasks: the new title of the conversation of task ${x.task.id} was not kept: ${(r && (r.refused || r.failed)) || 'no answer'}`); });
+    }
+  }
+  /* The session list changed: what names a task's conversation is drawn again where a name changed. */
+  function renamed() {
+    if (closed || !on() || !list) return;
+    if (namesNow() !== namesDrawn) {
+      paint();
+      history.renamed();
+      forms.retitle(formPart.choicesOf(allRows(), { folders: folders(), engineOf }));
+    }
+    keepTitles();
+  }
+  const rowsSub = typeof deps.onRowsChange === 'function' ? (() => { try { return deps.onRowsChange(() => renamed()); } catch (_) { return null; } })() : null;
+
   const paint = () => {
+    namesDrawn = namesNow();
     const m = model();
     view.badge(m.unseen, `${m.unseen} scheduled task result${m.unseen === 1 ? '' : 's'} not seen yet`);
     view.paint();
@@ -232,11 +285,12 @@ function create(deps) {
       link = deps.link ? deps.link() : require('../agent-host/remote').connectWindow({ log: say, shouldReconnect: () => !closed && on() });
       client = createClient({ link: () => link, log: say });
       subs.push(client.onConnect(() => { writeEnabled(); refresh(); }));
-      subs.push(client.onChanged(() => refresh()));
+      subs.push(client.onChanged((id) => { refresh(); history.changed(id); }));
     }
     return client;
   }
   function stop() {
+    history.dispose();
     for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
     if (link) { try { link.dispose(); } catch (_) { /* gone */ } }
     link = null; client = null; list = null; host = { state: 'loading', reason: '' };
@@ -254,6 +308,7 @@ function create(deps) {
       else host = { state: 'failed', reason: (r && r.failed) || 'no answer' };
       const m = paint();
       if (host.state === 'ok') {
+        keepTitles();
         if (await markShown(m)) again = true;
         if (!told) { told = true; await tell(); }
         if (entryDue || (needed() && consentOf() === null && !asked)) reviewEntry();
@@ -353,10 +408,7 @@ function create(deps) {
     if (msg.type === 'openRun' && typeof msg.id === 'string' && typeof msg.runId === 'string') {
       const item = itemOf(msg.id);
       const run = item && Array.isArray(item.lastRuns) ? item.lastRuns.find((r) => r && r.runId === msg.runId) : null;
-      const k = run ? String(run.conversationKey || '') : '';
-      const i = k.indexOf(':');
-      const sourceId = i > 0 ? sourceOf(k.slice(0, i)) : '';
-      if (sourceId) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId, sessionId: k.slice(i + 1), title: '' })).catch(() => {});
+      if (run) await openKey(run.conversationKey);
       return;
     }
     if (msg.type === 'open' && typeof msg.id === 'string') {
@@ -375,6 +427,8 @@ function create(deps) {
     if (a === 'allowClosed' && trusted()) { await answer(true); await reviewEntry(); return; }
     if (a === 'onlyOpen' && trusted()) { await answer(false); await reviewEntry(); return; }
     if (a === 'entryRetry' && trusted()) { await reviewEntry(); return; }
+    /* The history changes nothing, so a window that is not trusted shows it too. */
+    if (a === 'history') { if (item) history.open(item); return; }
     if (!item || !trusted()) return;
     const name = String(item.task.name || 'Untitled task');
     let r = null;
@@ -413,10 +467,9 @@ function create(deps) {
   function approvalText(item) {
     const t = item.task || {}, s = t.schedule || {};
     const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
-    const named = titleOf(t.target) || {};
     const by = t.createdBy && t.createdBy.kind === 'model' ? 'the model of the conversation it sends to' : 'you';
     const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
-    return [`Sends to: ${String(named.title || (t.target && t.target.title) || (t.target && t.target.sessionId) || 'a conversation')}`, `When: ${when}, in ${t.tz || 'UTC'}`,
+    return [`Sends to: ${t.target ? nameOf(t.target) : 'a conversation'}`, `When: ${when}, in ${t.tz || 'UTC'}`,
       `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
   }
   async function decide(item, approve) {
@@ -528,6 +581,7 @@ function create(deps) {
       pageHeard.clear();
       clearInterval(timer); timer = 0;
       try { changes.dispose(); } catch (_) { /* gone */ }
+      if (rowsSub) { try { rowsSub.dispose(); } catch (_) { /* gone */ } }
       stop();
       forms.dispose();
       view.dispose();

@@ -8,7 +8,7 @@ Use **Agent Tower: Show Scheduled Tasks** to open the **Scheduled tasks** view. 
 
 ### What a row shows
 
-Each row shows the task's name, the count of unseen run results and the conversation title. Click the title to open the conversation.
+Each row shows the task's name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, its title updates immediately in the task's row, and the task keeps the new title, so a window whose Conversations list doesn't include the conversation shows the new title too. Click the title to open the conversation.
 
 Each row has a line that shows how often the task runs, with common cron schedules shown in words followed by the cron line as written in the task, for example `Every day at 09:00 · 0 9 * * *`. For a task that runs at an interval in minutes, you see only the interval, for example `Every 30 minutes`. You also see words for hourly runs at a given minute, daily runs at a given time, and runs at a given time on selected days of the week or month. Monday to Friday is `Weekdays`; Saturday and Sunday is `Weekends`. Other cron lines appear as written, without words. A one-time task shows its date and time, for example `Once · Dec 22, 14:17`.
 
@@ -40,7 +40,7 @@ If this version of Agent Tower doesn't recognize the task's agent, the row says 
 
 ### Run, pause, edit and delete
 
-Point at a row or move focus to it to see **Run now**, **Pause** or **Resume**, **Edit** and **Delete**. If a button is greyed out, point at it to see why.
+Point at a row or move focus to it to see **Run now**, **Pause** or **Resume**, **Show All Runs** (the clock), **Edit** and **Delete**. If a button is greyed out, point at it to see why.
 
 **Run now** is available for active tasks and tasks you've paused. It's unavailable while the task awaits approval or has a run waiting or under way. For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 
@@ -54,13 +54,29 @@ Choose **Delete** to open the `Delete the scheduled task "<name>"?` dialog. It s
 
 ### Read a task's runs
 
-Choose the arrow at the left of a row to see the task's latest five runs. Opening the list marks those results as seen. Each entry shows when the run took place, its result and the reason. The **caught up** tag means the task ran once to make up for a missed time. Agent Tower keeps each task's latest 200 run records.
+Choose the arrow at the left of a row to see the task's latest five runs. Opening the list marks those results as seen. Each entry shows when the run took place, its result and the reason. The **caught up** tag means the task ran once to make up for a missed time. See [Where run records are kept](scheduled-tasks-runs.md#where-run-records-are-kept).
 
 When a run has a reply, the entry shows its first paragraph, up to 300 characters. Agent Tower replaces anything that looks like a key, token or password with `[redacted]`.
 
 In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped** or **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)). Red marks **Failed**, **Timed out** or **Result unknown**.
 
 The view's badge counts run results you have not seen. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
+
+### See all of a task's runs
+
+Choose **Show All Runs** on a task's row to open `Runs of "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation.
+
+Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it.
+
+You can use **Show All Runs** in an untrusted workspace. It also works for read-only tasks. The tab reads the runs from the background process on this machine, so **Show All Runs** is greyed out while that process is unresponsive.
+
+#### Move between pages
+
+Above the list, **First**, **Previous**, **Next** and **Last** let you change pages. A line shows your place, for example `Page 1 of 41 · 2,034 runs`. The buttons also appear below the list when the page has more than 10 runs. **First** and **Previous** are greyed out on the first page, as are **Next** and **Last** on the last page.
+
+Each new run appears at the top of the first page as soon as it starts, with the result added to the same entry when the run ends. If you're viewing another page, its entries stay in place. **Next** and **Previous** continue from the runs on your page. When you change pages, you may see `2,034 runs · 3 newer`. The 2,034 runs are the ones that existed when you last viewed the first page, and `3 newer` counts the runs that started since then. Choose **First** to see the newest runs again.
+
+The tab keeps your page and scroll position while you look at another tab.
 
 ## On the chat page
 

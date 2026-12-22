@@ -1,0 +1,16 @@
+{
+  "id": "scheduled-history",
+  "what": "A scheduled task's whole history of runs: Show All Runs among a task's buttons in the Scheduled tasks view opens the tab Runs of \"<name>\" in the editor area, 50 runs to a page, newest first, each drawn as under the task's arrow, with First, Previous, Next and Last and Page k of n with the count of runs; a run that comes in while another page is shown leaves it as it was, and comes in at the top of the first page by itself; the tab narrow; and Open Conversation of a run that started a conversation. The host's month files past the latest 200 records, the pages it reads and the rest of the rules are in test/parts/98tx-schedules-history.js, the button and the tab in 66v-scheduled-history.js",
+  "steps": [
+    "scheduled-history"
+  ],
+  "looks": [
+    "scheduled-history-00-button",
+    "scheduled-history-01-first",
+    "scheduled-history-02-last",
+    "scheduled-history-03-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

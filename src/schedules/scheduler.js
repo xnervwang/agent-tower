@@ -97,6 +97,10 @@
  * tasks only while VS Code is open (enabled.json autostart false); a run waiting or under way holds it. Nothing runs while
  * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off.
  * notePermission(id, revision, mode) keeps the permission mode a run found for a task made while it could not be read.
+ * history({ id, page, anchor }) reads a page of a task's whole history (store.js history), the user's to read for any
+ * task listed here, one this host leaves alone included. retitle({ id, title }) keeps `title` as the title of the
+ * conversation a task sends to (target.title), when it was renamed: shown only, so the task keeps its revision and
+ * its approval, and a form opened on it before saves as it would have.
  *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
@@ -1116,6 +1120,34 @@ function createScheduler(deps = {}) {
     return {};
   }
 
+  function retitle(args) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return refuse('there is no such task');
+    const ro = readOnlyOf(task, store.state(id));
+    if (ro) return refuse(`${ro}: the task cannot be changed here`);
+    if (!task.target || task.target.kind !== 'conversation') return refuse('its target is not an existing conversation');
+    const title = text(args.title, TITLE_MAX * 2).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
+    if (!title) return refuse('no title was given');
+    if (title === task.target.title) return { title };
+    const next = Object.assign({}, task, { target: Object.assign({}, task.target, { title }) });
+    delete next.format; delete next.writer;
+    store.putTask(next);
+    emit(id);
+    return { title };
+  }
+
+  /* Page `page` of task `id`'s history, the page numbers standing on `anchor` runs (0 for all there are), with the
+     task and whether a run of it is under way. */
+  function history(args) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return refuse('there is no such task');
+    const page = Number.isSafeInteger(args.page) && args.page > 0 ? args.page : 1;
+    const anchor = Number.isSafeInteger(args.anchor) && args.anchor > 0 ? args.anchor : 0;
+    return Object.assign({ task, running: running.has(id) || queue.some((q) => q.id === id) }, store.history(id, { page, anchor }));
+  }
+
   function start() {
     if (started) return;
     started = true;
@@ -1158,6 +1190,8 @@ function createScheduler(deps = {}) {
     reject: guard((a) => decide(a, false)),
     pauseAll: guard(pauseAll),
     markSeen: guard(markSeen),
+    history: guard(history),
+    retitle: guard(retitle),
     /* For the checks. */
     running: () => [...running.keys()],
     queued: () => queue.map((q) => ({ id: q.id, slot: q.slot })),

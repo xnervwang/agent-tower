@@ -33,7 +33,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, and each row says how often its task runs. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row says how often its task runs, and a task's **Show All Runs** opens its whole run history. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
 ### Status bar
 
@@ -97,8 +97,8 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
-- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's runs, and the tasks on a conversation's chat page
-- [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times and tasks that pause themselves
+- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's latest runs and all of them, and the tasks on a conversation's chat page
+- [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and where run records are kept
 - [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
 - [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
 - [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting the tasks a model asks for

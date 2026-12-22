@@ -61,6 +61,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const rec = await until(async () => { const l = await w.module('schedules.list', {}); const r = l.tasks.find((x) => x.task.id === made.id); return r && r.lastRuns[0] && r.lastRuns[0].outcome === 'done' ? r : null; });
   eq(rec && [rec.lastRuns[0].reason, rec.lastRuns[0].runId, rec.unseen], ['dispatch-stub', ran.runId, 1], 'the default dispatch records it done, touching no conversation');
   eq(await w.module('schedules.markSeen', { id: made.id, runIds: [ran.runId] }), {}, 'schedules.markSeen marks it seen');
+  const hist = await w.module('schedules.history', { id: made.id, page: 1 });
+  eq(hist && [hist.task && hist.task.id, hist.total, hist.pages, hist.rows.map((r) => [r.runId, r.outcome, r.seen])], [made.id, 1, 1, [[ran.runId, 'done', true]]],
+    'schedules.history gives a page of the task\'s runs, newest first, with the task');
+  eq(typeof (await w.module('schedules.history', { id: 'ffffffffffff' })).refused, 'string', 'and refuses one for a task that is not there');
   eq((await w.module('schedules.update', { id: made.id, revision: 7, patch: { prompt: 'x' } })), { conflict: 1 }, 'schedules.update with an old revision answers the current one');
   eq((await w.module('schedules.pause', { id: made.id })).state.status, 'paused', 'schedules.pause');
   eq((await w.module('schedules.resume', { id: made.id })).state.status, 'active', 'schedules.resume');
