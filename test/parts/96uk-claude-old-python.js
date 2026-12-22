@@ -34,14 +34,18 @@ module.exports = async ({ eq, tmp, root }) => {
   walk(tree, (p) => { if (p.endsWith('.py') && !exists(`${p.slice(0, -3)}.js`)) fs.writeFileSync(`${p.slice(0, -3)}.js`, '\n'); });
   const NEW = { version: '2.1.0', installed: 2, build: 'bbbbbbbbbbbb', plugin: '2222222222222222' };
 
-  /* The copy a build that ran Python staged, as 2.0.0 did on Linux: a .py beside each script of hooks/, as that build
-     carried them, and every hook run-python.sh with the script's .py. */
+  /* The copy a build that ran Python staged, as 2.0.0 did on Linux: a .py beside each script of hooks/ and each module
+     of vendor/skillfind/skillfind/, as that build carried them, and every hook run-python.sh with the script's .py. */
   function oldCopy(home) {
     const dir = cw.marketDir(home);
     fs.cpSync(tree, dir, { recursive: true });
     const hooks = path.join(dir, 'agent-work-plan', 'hooks');
     for (const n of fs.readdirSync(hooks)) {
       if (n.endsWith('.js') && !exists(path.join(hooks, `${n.slice(0, -3)}.py`))) write(path.join(hooks, `${n.slice(0, -3)}.py`), '# a script of a build that ran on Python\n');
+    }
+    const vendored = path.join(dir, 'agent-work-plan', 'vendor', 'skillfind', 'skillfind');
+    for (const n of fs.readdirSync(vendored)) {
+      if (n.endsWith('.js') && !exists(path.join(vendored, `${n.slice(0, -3)}.py`))) write(path.join(vendored, `${n.slice(0, -3)}.py`), '# a module of a build that ran on Python\n');
     }
     const file = path.join(hooks, 'hooks.json');
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
