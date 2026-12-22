@@ -86,7 +86,6 @@ If you use portable VS Code, `--extensions-dir`, or `--user-data-dir`, uninstall
 - OpenCode 1 conversations lack the work plan, messages, supervising and several other features: [OpenCode](opencode.md#opencode-versions).
 - A conversation Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#reopening-an-opencode-conversation).
 - An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: [OpenCode](opencode.md#opencode-versions).
-- A supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
 - A scheduled run with no VS Code window open doesn't receive the keys and tokens from your Agent Tower channel settings: [Scheduled tasks](scheduled-tasks-closed.md#with-no-window-open).
 - If a scheduled run fails or a task pauses itself while no VS Code window is open, you see a notice in the next window you open: [Scheduled tasks](scheduled-tasks-closed.md#when-a-window-opens-again).

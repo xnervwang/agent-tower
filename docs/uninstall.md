@@ -36,7 +36,7 @@ If you use portable VS Code, `--extensions-dir`, or `--user-data-dir`, Agent Tow
 | `~/.agent-work-plan/messages/` | The requests a conversation's work plan plugin writes to message another conversation, kept for about ten minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-work-plan/supervisors/` | The [supervisors](supervisor.md): who manages whom, their requests in flight and what each was told |
-| `~/.agent-work-plan/python/` (Windows only) | The Python downloaded for work plans |
+| `~/.agent-work-plan/python/` (Windows only) | Earlier versions of Agent Tower downloaded Python here for work plans. Once you've restarted VS Code after the update and all conversations started before the update have ended, nothing uses this folder and you can delete it. |
 | `~/.agent-tower-chat/` (or the folder `AGENT_TOWER_CHAT_HOME` names) | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.gemini/plugins/data/agent-work-plan-agent-tower/` | The work plans of Antigravity conversations; removing the plugin leaves them |
 | `~/.agent-tower-chat/scratch/` | Images and other files the model saved for each OpenCode conversation |

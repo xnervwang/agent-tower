@@ -144,9 +144,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const move = (doc.split('## Move conversations to another supervisor')[1] || '').split('\n## ')[0];
     eq([['For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**',
       'For Antigravity, you also need a trusted workspace with the work plan on'].filter((w) => !become.includes(w)),
-    ['A supervisor is a Claude Code, Codex, OpenCode or Antigravity conversation', 'and a Claude Code or Antigravity supervisor with `steward-relay.py`',
+    ['A supervisor is a Claude Code, Codex, OpenCode or Antigravity conversation', 'and a Claude Code or Antigravity supervisor with `steward-relay.js`',
       'a Claude Code or Antigravity supervisor\'s command', 'installs in Claude Code, Codex, OpenCode and Antigravity',
-      '`steward-relay.py --close`, `--resume` and `--archive` also take the key of a Codex, OpenCode or Antigravity conversation']
+      '`steward-relay.js --close`, `--resume` and `--archive` also take the key of a Codex, OpenCode or Antigravity conversation']
       .filter((w) => !flat(protocol).includes(w)),
     [/Before the interpreter/.test(checks), /exactly one conversation brought/.test(move), /, or a handoff\./.test(checks)]],
     [[], [], [false, false, false]],

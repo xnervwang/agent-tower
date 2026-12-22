@@ -216,8 +216,6 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Download OpenCode 2.4.1** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Set Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Clear Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
-| **Download Python for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Look for Python Again for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |

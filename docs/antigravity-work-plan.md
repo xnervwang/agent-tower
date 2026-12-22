@@ -12,15 +12,15 @@ Agent Tower installs or updates the plugin when you open a VS Code window in a t
 
 All VS Code windows with Agent Tower on your machine use the same plugin folder. An older build of Agent Tower does not replace the copy a newer build installed. If another plugin named `agent-work-plan` occupies the folder, Agent Tower skips installation without changing the folder.
 
-The plugin needs Python 3.7 or later. On Windows, you can run **Agent Tower: Download Python for Work Plans** to download Python from python.org; on Linux and macOS, install it yourself. See [Commands](chat.md#commands).
+The plugin's scripts run on the Node.js that comes with VS Code. Agent Tower keeps the launcher that starts Node.js in `~/.agent-tower/bin/`.
 
-Hooks are actions the plugin runs at set points in a turn, such as adding the plan to the model's first request. The plugin's Model Context Protocol (MCP) server gives the model tools to change the plan. Skills are instruction files the model reads for a task. Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills, so the model receives neither the plan nor the tools to change it.
+Hooks are actions the plugin runs at set points in a turn, such as adding the plan to the model's first request. The plugin's Model Context Protocol (MCP) server gives the model tools to change the plan. Skills are instruction files the model reads for a task. If the launcher can't find Node.js, the hooks and the MCP server don't start, so the model receives neither the plan nor the tools to change it.
 
 ## How the model keeps the plan
 
 On the first model call of each turn, a plugin hook adds the conversation's plan as a system message to the request `agy` sends the model.
 
-The model changes the plan through the plugin's MCP server, which `agy` names `agent-work-plan_work_plan`. The model uses `set_row` to change a row's state or note and `add_row` to add a row. The `set_summary` and `set_status` tools write the conversation's [brief](conversations-panel.md#see-where-a-conversation-stands). If the server is unavailable, the model runs the plugin's [row command](work-plan.md#how-the-agent-changes-a-row), `plan-row.py`, with `agy`'s `run_command` tool instead of the server's tools.
+The model changes the plan through the plugin's MCP server, which `agy` names `agent-work-plan_work_plan`. The model uses `set_row` to change a row's state or note and `add_row` to add a row. The `set_summary` and `set_status` tools write the conversation's [brief](conversations-panel.md#see-where-a-conversation-stands). If the server is unavailable, the model runs the plugin's [row command](work-plan.md#how-the-agent-changes-a-row), `plan-row.js`, with `agy`'s `run_command` tool instead of the server's tools.
 
 If the model is working but its plan shows no row as `doing`, a hook can append a reminder to the output of a tool call. A hook can extend a turn that would otherwise end so the model can bring the plan up to date. See [How the agent keeps the plan](work-plan.md#how-the-agent-keeps-the-plan).
 
@@ -32,7 +32,7 @@ Agent Tower disables the plugin in Interface features mode and enables it again 
 
 ## Supervisors and skills
 
-In a trusted workspace with the work plan on, you can [make an Antigravity conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor) if `agy` has loaded Agent Tower's copy of the work plan plugin. The supervisor uses `run_command` to make its requests with the plugin's `steward-relay.py` and to read a conversation's state, open plan rows and latest reply with `steward-peek.py`. Like a Claude Code supervisor, it can make every request listed under [Ask a supervisor to act](supervisor.md#ask-a-supervisor-to-act).
+In a trusted workspace with the work plan on, you can [make an Antigravity conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor) if `agy` has loaded Agent Tower's copy of the work plan plugin. The supervisor uses `run_command` to make its requests with the plugin's `steward-relay.js` and to read a conversation's state, open plan rows and latest reply with `steward-peek.js`. Like a Claude Code supervisor, it can make every request listed under [Ask a supervisor to act](supervisor.md#ask-a-supervisor-to-act).
 
 The plugin's three skills hold the model's instructions for the [work plan](work-plan.md) (`maintain`), [messages between conversations](messages.md) (`messages`) and [supervising other conversations](supervisor.md) (`supervisor`). `agy` loads the plugin's skills itself. Skill search skips Antigravity conversations, regardless of the `agentTower.skillSearch` setting (see [Limits](skill-search.md#limits)).
 
