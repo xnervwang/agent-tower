@@ -13,7 +13,7 @@
  * whole reply is [[quiet]] brings no bell.
  *
  * OpenCode lead calls supervise_list and supervise_relay; for each, the fake backend runs the plugin's own
- * supervise-tool.py, which lists its conversations and writes the request through the shared Python. Agent Tower in
+ * supervise-tool.js, which lists its conversations and writes the request through the shared scripts. Agent Tower in
  * this window, which shows OpenCode lead, takes the request (src/supervisors/relay.js): confirmRequest() checks with
  * this extension that OpenCode lead made that call, and deliver() sends the message under the supervisor's first line,
  * which names OpenCode lead by its key. Docs pass draws it as the user's message, as the user's own are drawn, with
@@ -183,10 +183,10 @@ async function run(t) {
     const list = await toolResult(X, /^(You are the supervisor|No conversation|Not done)/);
     await idle(lf);
     /* The shared scripts name a conversation of any OpenCode source id after its engine, OpenCode (LABELS in
-       chat/opencode-plugin/agent-work-plan/hooks/steward_table.py). */
+       chat/opencode-plugin/agent-work-plan/hooks/steward_table.js). */
     check(!!list && list.startsWith('You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode)')
       && list.includes(`- "Docs pass" (${docsKey}, OpenCode): lead;`),
-    "OpenCode lead's supervise_list runs the shared steward.py: one conversation, Docs pass, which it leads", list);
+    "OpenCode lead's supervise_list runs the shared steward.js: one conversation, Docs pass, which it leads", list);
 
     // V4. supervise_relay, confirmed and delivered.
     const before = await listed(Y);
@@ -409,7 +409,7 @@ async function run(t) {
       /* The supervisors service's own notices and moves, on the table set again as at V2: a turn of Docs pass's that
          OpenCode lead started and whose whole reply is [[quiet]]; a stand-in Claude Code conversation stopped half an
          hour before it is ticked, while OpenCode lead waits at a permission request; and a move with the shipped
-         steward-relay.py --transfer, run as a stand-in Claude Code supervisor runs it. Docs pass is named by the title it
+         steward-relay.js --transfer, run as a stand-in Claude Code supervisor runs it. Docs pass is named by the title it
          has now, which an earlier part of the step may have changed. */
       const docsTitle = ((await listed(Y)) || {}).title || 'Docs pass';
       writeTable(leadOnly());
@@ -515,7 +515,7 @@ async function run(t) {
       fs.rmSync(stallDir, { recursive: true, force: true });
 
       // V11. A Claude Code supervisor moves Docs pass to another Claude Code conversation with the shipped
-      // steward-relay.py --transfer, as its supervisor skill runs it when the user asks. A stand-in for the Claude Code
+      // steward-relay.js --transfer, as its supervisor skill runs it when the user asks. A stand-in for the Claude Code
       // source lists Release lead, which leads Docs pass and where the user typed a minute ago, and Night lead, both shown
       // in this window; it confirms the command as Release lead's own and keeps the notices delivered to either. The
       // script runs as Release lead's Bash call runs it, with its session id. A real Claude Code supervisor deciding to
@@ -575,16 +575,14 @@ async function run(t) {
       check(!!reported, "the window's report on the conversations it shows has when the user last typed in Release lead", { attentionDir, reported });
       await sleep(4000);
       const cp = require('child_process');
-      const python = ['python3', 'python'].find((p) => { try { return cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0; } catch (_) { return false; } });
-      if (!python) console.log('  note  no Python 3.7 or later here: steward-relay.py --transfer was not run');
-      else {
+      {
         const pluginData = path.join(t.home, 'transfer-plugin-data');
         fs.mkdirSync(pluginData, { recursive: true });
-        const script = path.join(__dirname, '..', '..', '..', '..', 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.py');
+        const script = path.join(__dirname, '..', '..', '..', '..', 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.js');
         const ran = await new Promise((resolve) => {
-          const kid = cp.spawn(python, ['-B', script, '--transfer', NIGHT_LEAD, docsKey, pluginData], { cwd: t.folder, stdio: ['ignore', 'pipe', 'pipe'],
+          const kid = cp.spawn(process.execPath, [script, '--transfer', NIGHT_LEAD, docsKey, pluginData], { cwd: t.folder, stdio: ['ignore', 'pipe', 'pipe'],
             env: { ...process.env, HOME: t.home, USERPROFILE: t.home, CLAUDE_CONFIG_DIR: path.join(t.home, '.claude'), AGENT_TOWER_SUPERVISORS: data,
-              CLAUDE_CODE_SESSION_ID: RELEASE_LEAD, PYTHONDONTWRITEBYTECODE: '1' } });
+              CLAUDE_CODE_SESSION_ID: RELEASE_LEAD, ELECTRON_RUN_AS_NODE: '1' } });
           let out = '';
           kid.stdout.on('data', (x) => { out += x; });
           kid.stderr.on('data', (x) => { out += x; });
@@ -593,11 +591,11 @@ async function run(t) {
         });
         const moved = JSON.parse(fs.readFileSync(tableFile, 'utf8'));
         const move = (await call('const g = globalThis.__agentTowerChatMoveStandIn; return g ? { asked: g.asked, got: g.got } : null;')) || { asked: [], got: [] };
-        /* The shared scripts may name Docs pass under the other OpenCode source id (source_ids.py). */
+        /* The shared scripts may name Docs pass under the other OpenCode source id (source_ids.js). */
         const docsIs = (k) => typeof k === 'string' && /^opencode(-plus)?:/.test(k) && k.endsWith(`:${Y}`);
         const docsIn = (o) => Object.keys(o || {}).find(docsIs);
         check(ran.code === 0 && ran.lines.some((l) => new RegExp(`^Moved: "${escaped(docsTitle)}" \\(opencode(-plus)?:${Y}\\)\\.$`).test(l)) && ran.lines.some((l) => l.startsWith(`"Night lead" (${NIGHT_LEAD})`)),
-          'steward-relay.py --transfer, run as Release lead, moves Docs pass to Night lead, prints Moved: and Night lead\'s line, and exits 0', ran);
+          'steward-relay.js --transfer, run as Release lead, moves Docs pass to Night lead, prints Moved: and Night lead\'s line, and exits 0', ran);
         check(((moved.leads || {})[docsIn(moved.leads)] || {}).lead === NIGHT_LEAD && ((moved.stewards || {})[NIGHT_LEAD] || { manages: [] }).manages.some(docsIs)
           && !((moved.stewards || {})[RELEASE_LEAD] || { manages: [] }).manages.some(docsIs),
         'Night lead now leads Docs pass and has it on its list, and Release lead does not', { leads: moved.leads, stewards: Object.keys(moved.stewards || {}) });

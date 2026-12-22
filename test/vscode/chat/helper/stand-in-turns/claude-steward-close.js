@@ -5,11 +5,11 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-steward-close] <json>`, for the window
    test of a supervisor closing the tab of a conversation it leads (test/vscode/ui.js cx-close-restored). The model runs
-   the shared steward-relay.py with --close and the conversation's key from its Bash tool, as the supervisor skill has a
-   Claude Code supervisor run it; the stand-in then runs that command as Claude Code's Bash tool would, in its folder,
-   with its session id in CLAUDE_CODE_SESSION_ID, answers the call with what the script printed and replies with DONE.
-   <json>: { python, script, key, env (more of the command's environment), out (a file the script's words are copied
-   to, for the test to read) }. */
+   the shared steward-relay.js with Node, --close and the conversation's key from its Bash tool, as the supervisor skill
+   has a Claude Code supervisor run it; the stand-in then runs that command as Claude Code's Bash tool would, in its
+   folder, with its session id in CLAUDE_CODE_SESSION_ID, answers the call with what the script printed and replies with
+   DONE. <json>: { node (the Node program to run the script with), script, key, env (more of the command's environment),
+   out (a file the script's words are copied to, for the test to read) }. */
 const cp = require('child_process');
 const fs = require('fs');
 
@@ -21,15 +21,15 @@ async function play(ctx, words) {
   let p = {};
   try { p = JSON.parse(words); } catch (_) { /* no parameters */ }
   const session = ctx.base().session_id;
-  const command = `${p.python} '${p.script}' --close ${p.key}`;
+  const command = `node '${p.script}' --close ${p.key}`;
   const id = ctx.id('toolu');
   ctx.answer([{ type: 'tool_use', id, name: 'Bash', input: { command, description: 'Close the tab of the conversation this supervisor leads' } }], 'tool_use');
   const said = await new Promise((resolve) => {
     let text = '';
     let kid;
     try {
-      kid = cp.spawn(p.python, [p.script, '--close', p.key], { cwd: ctx.cwd, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, ...(p.env || {}), CLAUDE_CODE_SESSION_ID: session, PYTHONDONTWRITEBYTECODE: '1' } });
+      kid = cp.spawn(p.node || process.execPath, [p.script, '--close', p.key], { cwd: ctx.cwd, stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, ...(p.env || {}), CLAUDE_CODE_SESSION_ID: session, ELECTRON_RUN_AS_NODE: '1' } });
     } catch (e) { resolve(`Not done: ${e.message}`); return; }
     kid.stdout.on('data', (d) => { text += d; });
     kid.stderr.on('data', (d) => { text += d; });
