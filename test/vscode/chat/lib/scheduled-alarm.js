@@ -10,6 +10,9 @@
  * on the run's fake backend. Each wait is for what the window shows, never a fixed time, and nothing is reopened. The
  * window's folder is trusted in Claude Code first, as the Claude Code steps do, and a modal dialog of VS Code's that comes
  * up meanwhile (the Codex work plan's "Trust the work plan hooks in Codex?") is noted and put away before the next click.
+ * Opening an OpenCode conversation closes every editor first (lib/opencode-turns.js open()): the two OpenCode
+ * conversations below are opened first, the temporary one after them, whose tab then stays open, and the two are
+ * opened again (agentTower.openConversation) before the tasks are made.
  *
  * - Temporary as well: an OpenCode conversation with a task made in New Scheduled Task's form has its tab titled with
  *   the clock before the title; made temporary right after its turn (Agent Tower's addTemporary, which takes only a
@@ -109,7 +112,19 @@ async function run(t) {
     const made = (c, task) => !!task && task.target.kind === 'conversation' && task.target.engine === c.engine && task.target.sessionId === c.id;
     const fields = (c, name) => ({ name, target: c.id, prompt: 'Look at the build.', preset: 'daily', time: '06:00', tz: 'UTC', ...(c.engine === 'antigravity' ? {} : { whenClosed: false }) });
 
-    // S1. Temporary as well: the hourglass, then the clock.
+    // S1. The two OpenCode conversations: one a task sends to, and one no task sends to.
+    const convs = [];
+    {
+      const oc = await k.conversation('Ready.');
+      if (!oc) return;
+      convs.push({ engine: 'opencode', source: ocSource, id: oc.id, label: 'OpenCode' });
+    }
+    /* Made before the New bar is turned to another agent: New Conversation starts one of the bar's agent. */
+    const plain = await k.conversation('Nothing scheduled.');
+    if (!plain) return;
+
+    // S2. Temporary as well: the hourglass, then the clock. Opening this OpenCode conversation closes the editors
+    // (lib/opencode-turns.js open()), so it comes after the other two OpenCode ones, and its tab stays open after it.
     {
       const tc = await k.conversation('Ready to be temporary.');
       if (!tc) return;
@@ -135,16 +150,7 @@ async function run(t) {
       v = null;
     }
 
-    // S2. A conversation of each agent with a turn of its own, and one no task sends to.
-    const convs = [];
-    {
-      const oc = await k.conversation('Ready.');
-      if (!oc) return;
-      convs.push({ engine: 'opencode', source: ocSource, id: oc.id, label: 'OpenCode' });
-    }
-    /* Made before the New bar is turned to another agent: New Conversation starts one of the bar's agent. */
-    const plain = await k.conversation('Nothing scheduled.');
-    if (!plain) return;
+    // S3. A conversation of Claude Code, Codex and Antigravity with a turn of its own; the five in tabs again.
     for (const [engine, source, label, words] of [['claude', 'claude-code', 'Claude Code', 'Reply with the single word ready'], ['codex', 'codex', 'Codex', 'hello']]) {
       const id = await newIn(label);
       if (!check(!!id, `${NAME}: the New bar starts a ${label} conversation in a tab`, { tabs: await tabIds(), agent: await h.newAgent() })) return;
@@ -161,7 +167,8 @@ async function run(t) {
     }
     const listed = (await h.show()) ? await h.wait((rs) => convs.every((c) => rowOf(rs, c.id)) && !!rowOf(rs, plain.id), 45000) : null;
     if (!check(!!listed, `${NAME}: the session list lists the five conversations`, listed || await h.rows().catch(() => null))) return;
-    /* Each of the five in a tab: one whose tab another start closed is opened again here, before any task is made. */
+    /* Each of the five in a tab: the two OpenCode ones, whose tabs the temporary one's start closed, are opened again
+       here, before any task is made. */
     const openTab = async (id, source) => {
       if (await labelOf(id)) return true;
       await w.call('await vscode.commands.executeCommand("agentTower.openConversation", arg); return true;', { sourceId: source, sessionId: id, title: '' }).catch(() => {});
@@ -171,7 +178,7 @@ async function run(t) {
       if (!check(await openTab(id, source), `${NAME}: the ${label} conversation has a tab`, await tabIds())) return;
     }
 
-    // S3. A task for each of the four: the clock on its row and its tab.
+    // S4. A task for each of the four: the clock on its row and its tab.
     const tasks = {};
     for (const c of convs) {
       await calm();
@@ -208,7 +215,7 @@ async function run(t) {
       expect: `The editor area, its row of tabs showing the chat tabs titled ${all.labels.map((x) => `"${x}"`).join(', ')}: each starts with the alarm clock emoji (⏰), drawn in colour, not as a box, `
         + `then the title; the tab "${all.plainLabel}" has no clock, and one tab starts with the hourglass alone. The OpenCode page is in front.` });
 
-    // S4. The filter's Scheduled.
+    // S5. The filter's Scheduled.
     await calm();
     await h.show();
     await h.choose('scheduled');
@@ -224,7 +231,7 @@ async function run(t) {
         + 'then Pinned and Scheduled, each with a checkbox and a count; Scheduled is ticked and counts 4. Under the menu the list shows only the four rows with the alarm clock icon before the title.' });
     await h.done();
 
-    // S5. Pause and Resume, each agent's in turn.
+    // S6. Pause and Resume, each agent's in turn.
     await calm();
     const v = await k.view();
     const look = async (c) => { const rs = await h.rows().catch(() => null); return { r: rowOf(rs, c.id), l: await labelOf(c.id) }; };
@@ -239,7 +246,7 @@ async function run(t) {
       check(!!on, `${NAME}: ${c.label}: Resume puts the clock back on both, and the row back in the filtered list`, await look(c));
     }
 
-    // S6. Delete, each agent's in turn.
+    // S7. Delete, each agent's in turn.
     for (const c of convs) {
       const id = tasks[c.engine].id;
       await calm();
