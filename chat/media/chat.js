@@ -15670,10 +15670,12 @@
     }
     return n;
   }
-  /* The room the message box takes at the bottom of the page, which the view and the details beside it stop above. */
+  /* The room the message box takes at the bottom of the page, which the view and the details beside it stop above: the
+     bar's height rounded down, so that the view reaches under the bar's top edge rather than leaving a fraction of a
+     pixel of the log it covers showing between them. */
   function placeMapView() {
     if (!MV) return;
-    const room = bottom ? bottom.offsetHeight : 0;
+    const room = bottom ? Math.floor(bottom.getBoundingClientRect().height) : 0;
     MV.el.style.bottom = `${room}px`;
     const mid = $('middle').getBoundingClientRect();
     document.body.style.setProperty('--mv-top', `${Math.max(0, Math.round(mid.top))}px`);
