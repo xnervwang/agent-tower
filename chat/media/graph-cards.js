@@ -31,6 +31,7 @@
  *                                              them); `reach` { from, to } how far each end's handle reaches;
  *                                              `geometry` a path from GraphCards.pair instead; returns its <path>
  *   GraphCards.pair(a, b, gap, avoid, offset)          the two lines of a pair of boxes that wait on each other, as two
+ *   GraphCards.countSpot(p, w, boxes)          where a count `w` wide goes along path `p` so it lies on none of `boxes`
  *                                              parallel paths [there, back] for edge()'s `geometry`
  *   GraphCards.legend(el, items)               items [{ kind, text }], kind an edge kind, 'here' | 'window' |
  *                                              'background' | 'none' for a card border, 'youBadge', or 'text' for
@@ -235,6 +236,15 @@
     return [draw(there, 0.34), draw(back, 0.34)];
   }
 
+  /* Where a line's count goes: its own place along the line unless that lies on one of `boxes` (any card, its two ends'
+     included), else the first place along the line, from the middle outwards, where a count `w` wide lies on none. */
+  const COUNT_AT = [0.5, 0.6, 0.4, 0.68, 0.32, 0.76, 0.24, 0.84, 0.16];
+  function countSpot(p, w, boxes) {
+    const free = (m) => !boxes.some((r) => r && Math.abs(m.x - r.x) < r.w / 2 + w / 2 + 2 && Math.abs(m.y - r.y) < r.h / 2 + 7 + 2);
+    if (free(p.mid) || !p.c) return p.mid;
+    for (const t of COUNT_AT) { const m = pointAt(p.c, t); if (free(m)) return m; }
+    return p.mid;
+  }
   function edge(parent, labels, spec) {
     const kind = KINDS.includes(spec.kind) ? spec.kind : 'wait';
     /* The two lines of a pair, offset apart, each carry their count nearer their own start, so the two are apart. */
@@ -246,7 +256,8 @@
     if (spec.label !== undefined && spec.label !== '' && labels) {
       const s = String(spec.label);
       const w = Math.ceil(widthOf(s, fontOf(10, 600))) + 8;
-      const g = el('g', { class: `gc-count gc-${kind}`, transform: `translate(${p.mid.x.toFixed(1)},${p.mid.y.toFixed(1)})`,
+      const mid = spec.avoid && spec.avoid.length ? countSpot(p, w, spec.avoid) : p.mid;
+      const g = el('g', { class: `gc-count gc-${kind}`, transform: `translate(${mid.x.toFixed(1)},${mid.y.toFixed(1)})`,
         ...(spec.fromKey ? { 'data-from': spec.fromKey } : {}), ...(spec.toKey ? { 'data-to': spec.toKey } : {}) }, labels);
       el('rect', { x: -w / 2, y: -7, width: w, height: 14, rx: 7 }, g);
       text(g, { x: 0, y: 3.5, 'text-anchor': 'middle' }, s);
@@ -277,5 +288,5 @@
     }
   }
 
-  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, pair, hits, cubic };
+  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, pair, hits, cubic, countSpot };
 }));

@@ -296,7 +296,9 @@
   const state = vscode.getState() || {};
   $('all').checked = state.all === true;
   $('manage').checked = state.manage !== false;
+  /* Showing more or fewer conversations fits the graph to the view again when the new model comes. */
   const tellOptions = () => {
+    fitted = false;
     vscode.setState({ all: $('all').checked, manage: $('manage').checked });
     vscode.postMessage({ type: 'options', all: $('all').checked, manage: $('manage').checked });
   };

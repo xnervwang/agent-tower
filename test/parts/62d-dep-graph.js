@@ -111,6 +111,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const wide = page.layout(Object.assign({}, v), { aspect: 0.4 }), tall = page.layout(Object.assign({}, v), { aspect: 1 });
   eq(tall.bounds.h / tall.bounds.w > wide.bounds.h / wide.bounds.w, true, 'a taller view gets a taller ring');
 
+  /* A line's count stays off every card: one at its own place on a card moves along the line to a free place. */
+  const near = { x: 0, y: 0, w: 216, h: 44 }, far = { x: 0, y: 300, w: 216, h: 44 }, onIt = { x: 0, y: 225, w: 216, h: 44 };
+  const down = GC.path(near, far, 0, 0, 0.75);
+  const countAt = GC.countSpot(down, 20, [near, far, onIt]);
+  const offAll = [near, far, onIt].every((r) => Math.abs(countAt.x - r.x) >= r.w / 2 + 10 || Math.abs(countAt.y - r.y) >= r.h / 2 + 7);
+  eq([GC.hits({ p0: down.mid, c1: down.mid, c2: down.mid, p3: down.mid }, [onIt], 0) > 0, offAll], [true, true],
+    'a count whose place on its line lies on a card is moved along the line to where it lies on none');
+
   /* Dragging cards: kept places, free spots, alignment, the grid. */
   const sep = (m) => { const l = [...m]; return l.every(([ka, p], i) => l.every(([kb, q], j) => i === j || !page.clashes(ka, p, new Map([[kb, q]])))); };
   const autoAt = new Map([['a', { x: 0, y: 0 }], ['b', { x: 300, y: 0 }], ['c', { x: 0, y: 120 }]]);
