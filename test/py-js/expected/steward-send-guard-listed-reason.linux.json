@@ -1,0 +1,40 @@
+{
+ "calls": [
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: \"Fix the build\" has no lead supervisor now. A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.<script>, and to act on it run steward-relay.<script> --take-lead 44444444-4444-4444-8444-444444444444 --ask and ask the user."
+  },
+  {
+   "value": "Not sent: \"Fix the build\" has no lead supervisor now. A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.<script>, and to act on it run steward-relay.<script> --take-lead 44444444-4444-4444-8444-444444444444 --ask and ask the user."
+  },
+  {
+   "value": "Not sent: \"77777777-7777-4777-8777-777777777777\" has no lead supervisor now. A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.<script>, and to act on it run steward-relay.<script> --take-lead 77777777-7777-4777-8777-777777777777 --ask and ask the user."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  }
+ ]
+}

@@ -36,7 +36,10 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
-const { PyFloat, py_float, json_dumps, os_path, is_os_error, given_paths, oserror, sleep } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict: isDict, truthy,
+  type_name: typeName, py_error: pyError, cp_length: cpLength, cp_head: cpHead, hex, SPACE, repr_str: reprStr,
+  float_repr: floatStr, kw, fspath } = require('./pycompat');
+const { exists, isdir } = os_path;
 const A = require('./plan_agent');
 const { LOCK_SUFFIX, SESSION_NAME, refused_write, write_atomic, match_end } = require('./plan_common');
 
@@ -44,28 +47,6 @@ const WINDOWS = process.platform === 'win32';
 
 /* ---- Python's view of values ---- */
 
-/* Python's name for the type of `v`, as its messages give it. */
-function typeName(v) {
-  if (v === null || v === undefined) return 'NoneType';
-  if (typeof v === 'string') return 'str';
-  if (typeof v === 'boolean') return 'bool';
-  if (v instanceof PyFloat) return 'float';
-  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
-  if (Array.isArray(v)) return 'list';
-  if (typeof v === 'function') return 'function';
-  if (typeof v === 'object') return 'dict';
-  return typeof v;
-}
-
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* d.get(key) on a dict: its value at `key`, or null. */
 const get = (d, key) => (isDict(d) && Object.prototype.hasOwnProperty.call(d, key) && d[key] !== undefined ? d[key] : null);
 /* d.get(key), raising what Python raised when `d` is not a dict. */
@@ -86,13 +67,15 @@ function setKey(d, key, value) {
 
 /* Whether `v` is an int or a float, not a bool. */
 const isNum = (v) => typeof v === 'number' || v instanceof PyFloat;
-/* Whether `v` is an int, not a bool: a float read from a file is a PyFloat, one a caller gives has a fraction. */
+/* Whether `v` is an int, not a bool: a float read from a file is a PyFloat, one a caller gives has a fraction. Unlike
+   pycompat's is_int, a bool is not one here. */
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
 /* isinstance(v, int), which a bool is too. */
 const isPyInt = (v) => isInt(v) || typeof v === 'boolean';
 /* Whether `v` is a float. */
 const isFloat = (v) => v instanceof PyFloat || (typeof v === 'number' && !Number.isInteger(v));
-/* Whether Python takes `v` as a number in arithmetic: an int, a float or a bool. */
+/* Whether Python takes `v` as a number in arithmetic: an int, a float or a bool; a test, where pycompat's numeric()
+   gives the number. */
 const numeric = (v) => isNum(v) || typeof v === 'boolean';
 /* The value of number `v`. */
 const num = (v) => (v instanceof PyFloat ? v.value : typeof v === 'boolean' ? Number(v) : v);
@@ -113,15 +96,6 @@ function order(a, b) {
 const pmax = (a, b) => (order(b, a) > 0 ? b : a);
 const pmin = (a, b) => (order(b, a) < 0 ? b : a);
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
@@ -142,11 +116,7 @@ function sortNumbers(values) {
   return [...values].sort((x, y) => (num(x) < num(y) ? -1 : num(x) > num(y) ? 1 : 0));
 }
 
-/* The characters str.isspace() is true of, which strip() takes away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-
-/* s.strip(), or s.strip(chars). */
+/* s.strip(), or s.strip(chars). Kept here rather than pycompat's strip(), which takes no `chars`. */
 function strip(s, chars = SPACE) {
   let i = 0;
   let j = s.length;
@@ -155,58 +125,10 @@ function strip(s, chars = SPACE) {
   return s.slice(i, j);
 }
 
-/* len(s), in code points. */
-function cpLength(s) {
-  let n = 0;
-  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
-  return n;
-}
-
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  if (s.length <= n) return s;
-  let out = '';
-  let count = 0;
-  for (const c of s) {
-    if (count >= n) break;
-    out += c;
-    count += 1;
-  }
-  return out;
-}
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-
-/* repr() of a str. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
 /* str() of an int. */
 const intStr = (n) => (Math.abs(n) < 1e21 ? String(n) : BigInt(n).toString());
 
-/* repr() of a value json.load can give. */
+/* repr() of a value json.load can give. Unlike pycompat's py_repr, a function is written as <function name>. */
 function pyRepr(v) {
   if (typeof v === 'string') return reprStr(v);
   if (v === null || v === undefined) return 'None';
@@ -220,7 +142,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* str() of a value json.load can give. */
+/* str() of a value json.load can give: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* ascii() of a value: its repr() with every character past U+007F escaped. */
@@ -233,7 +155,8 @@ function pyAscii(v) {
   return out;
 }
 
-/* int(v): a number truncated, a bool as 0 or 1, a string of decimal digits read; Python's errors for anything else. */
+/* int(v): a number truncated, a bool as 0 or 1, a string of decimal digits read; Python's errors for anything else.
+   Not shared through pycompat: each module's pyInt takes a str, a bool or a BigInt its own way. */
 function pyInt(v) {
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (typeof v === 'string') {
@@ -267,7 +190,8 @@ function dValue(v) {
   if (!isNum(v)) throw new TypeError(`%d format: a number is required, not ${typeName(v)}`);
   return pyInt(v);
 }
-/* "%d" % v. */
+/* "%d" % v. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 const pyD = (v) => intStr(dValue(v));
 
 /* Python's `fmt % arg` for one argument that is not a tuple: the conversions %s, %r, %a, %d, %i, %u, %x, %X, %o, %c and
@@ -381,57 +305,16 @@ function pyPercent(fmt, arg) {
   return out;
 }
 
-/* `impl` taking its parameters `names` in order or by name, as Python binds them: in order, then by name from a last
-   options object (a plain object with at least one key, every key a parameter name). A parameter not given is
-   undefined, so that its default applies; a call that fits none raises the TypeError Python raised for it. */
-function kw(names, required, impl, name = impl.name) {
-  const fn = (...given) => {
-    const args = [...given];
-    const last = args[args.length - 1];
-    let named = {};
-    if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-      const keys = Object.keys(last);
-      if (keys.length && keys.every((k) => names.includes(k))) {
-        named = last;
-        args.pop();
-      }
-    }
-    if (args.length > names.length) {
-      const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-        : `from ${required} to ${names.length} positional arguments`;
-      throw new TypeError(`${name}() takes ${takes} but ${args.length} were given`);
-    }
-    const out = names.map((_, i) => args[i]);
-    for (const [k, v] of Object.entries(named)) {
-      const i = names.indexOf(k);
-      if (i < args.length) throw new TypeError(`${name}() got multiple values for argument '${k}'`);
-      out[i] = v;
-    }
-    const missing = names.slice(0, required).filter((k, i) => i >= args.length && !(k in named));
-    if (missing.length) {
-      const list = missing.map((k) => `'${k}'`);
-      const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-      throw new TypeError(`${name}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-    }
-    return impl(...out);
-  };
-  Object.defineProperty(fn, 'name', { value: name });
-  return fn;
-}
-
 /* ---- os.path ---- */
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
-function fspath(v) {
-  if (typeof v === 'string') return v;
-  throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
-}
-
-/* os.path.join(a, ...parts), with the TypeError Python raised for a part that is not a string. */
+/* os.path.join(a, ...parts), with the TypeError Python raised for a part that is not a string. pycompat's os_path.join
+   raises none. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
   return os_path.join(a, ...parts);
 }
+/* os.path.dirname(p), with the TypeError Python raised for a value that is not a str; pycompat's os_path.dirname raises
+   none. */
 const dirname = (p) => os_path.dirname(fspath(p));
 
 /* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
@@ -451,19 +334,14 @@ function userHome() {
   return found.replace(/\/+$/, '') || '/';
 }
 
-function statOf(p) {
-  try { return fs.statSync(p); } catch (_) { return null; }
-}
-const exists = (p) => statOf(p) !== null;
-const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
-
 /* ---- OSError ---- */
 
 /* Whether `e` is an error of the file system, as Node's fs raises it: what Python raised as OSError. */
 const isOSError = is_os_error;
 
 /* os.makedirs(name, mode=mode, exist_ok=exist_ok): each missing folder made in turn, `mode` for the last one only, the
-   error the first one that fails raised, naming the folder as it was given. */
+   error the first one that fails raised, naming the folder as it was given. Kept here rather than pycompat's makedirs
+   for its mode. */
 function makedirs(name, mode = 0o777, exist_ok = false) {
   let [head, tail] = os_path.split(fspath(name));
   if (!tail) [head, tail] = os_path.split(head);

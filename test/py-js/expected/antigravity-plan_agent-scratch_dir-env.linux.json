@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/chat/"
+  },
+  {
+   "value": "{ROOT}/chat/scratch/a9000000-0000-4000-8000-000000000000"
+  }
+ ]
+}

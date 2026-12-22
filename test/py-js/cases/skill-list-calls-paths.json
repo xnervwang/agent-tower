@@ -1,5 +1,9 @@
 {
  "module": "skill-list",
+ "note": "On Windows the folders above the root, which the walk to the drive's root lists last, are this machine's: the mask takes them as one",
+ "mask": [
+  "(?<=, ?\")[A-Za-z]:(?:[^\"]|\", ?\"[A-Za-z]:)*(?=\"\\])"
+ ],
  "files": {
   "data/config.json": "{}\n",
   "home/.claude/skills/blind-review/SKILL.md": "---\nname: blind-review\ndescription: Read a text the way a stranger would\n---\n\nBody.\n",

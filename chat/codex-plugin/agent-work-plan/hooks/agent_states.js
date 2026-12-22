@@ -19,7 +19,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, py_float, match, os_path } = require('./pycompat');
+const { PyFloat, py_float, py_str, match, os_path } = require('./pycompat');
+const { normpath } = os_path;
 const { alive } = require('./proc_alive');
 const source_ids = require('./source_ids');
 const steward_table = require('./steward_table');
@@ -57,7 +58,8 @@ class AttributeError extends Error {
 
 const own = (d, k) => Object.prototype.hasOwnProperty.call(d, k);
 
-/* A JSON object, Python's dict. */
+/* A JSON object, Python's dict: any object but a list or a PyFloat (a Set, an Error too), where pycompat's is_dict
+   takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PyFloat);
 
 /* Python's isinstance(v, (int, float)) and not isinstance(v, bool): load() gives a float as a PyFloat. */
@@ -66,7 +68,8 @@ const isNumber = (v) => typeof v === 'number' || v instanceof PyFloat;
 /* Python's v == 1 for a value read from JSON: True and 1.0 are equal to it. */
 const isOne = (v) => v === 1 || v === true || (v instanceof PyFloat && v.value === 1);
 
-/* Python's bool(v). */
+/* Python's bool(v). Unlike pycompat's truthy, an object other than a list or a PyFloat counts by its own keys (an
+   empty Set or an Error is false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'boolean') return v;
@@ -77,7 +80,8 @@ function truthy(v) {
   return true;
 }
 
-/* The name of Python's type for a value read from JSON. */
+/* The name of Python's type for a value read from JSON. Unlike pycompat's type_name, a bigint, a function or a
+   symbol is a dict here. */
 function typeName(v) {
   if (typeof v === 'string') return 'str';
   if (typeof v === 'boolean') return 'bool';
@@ -88,11 +92,10 @@ function typeName(v) {
   return 'dict';
 }
 
-/* Python's "%s" % v for a string, a bool or a number. */
-function pyStr(v) {
-  if (typeof v === 'boolean') return v ? 'True' : 'False';
-  return String(v);
-}
+/* Python's "%s" % v: pycompat's py_str, except that a whole number from 1e21 up is written as String() writes it
+   (1e+21). A value of the states Agent Tower writes, or of a caller's JSON, is a float there: JSON.stringify writes such
+   a number in exponent form. */
+const pyStr = (v) => (typeof v === 'number' && Number.isInteger(v) ? String(v) : py_str(v));
 
 /* Python's `x in d` for dict `d` with string keys: a list or a dict, which Python cannot hash, raises its TypeError. */
 function has(d, x) {
@@ -121,21 +124,8 @@ function argsOf(rest, names) {
 /* os.path.join. */
 const pjoin = os_path.join;
 
-/* posixpath.normpath: one or two leading slashes kept (three or more are one), "." and ".." resolved. */
-function normpath(p) {
-  if (!p) return '.';
-  let lead = p.startsWith('/') ? 1 : 0;
-  if (lead && p.startsWith('//') && !p.startsWith('///')) lead = 2;
-  const comps = [];
-  for (const c of p.split('/')) {
-    if (c === '' || c === '.') continue;
-    if (c !== '..' || (!lead && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(c);
-    else if (comps.length) comps.pop();
-  }
-  return `${'/'.repeat(lead)}${comps.join('/')}` || '.';
-}
-
-/* os.path.abspath. */
+/* os.path.abspath. Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value that
+   is not a str its own way. */
 function abspath(p) {
   if (process.platform === 'win32') return path.resolve(p);
   return normpath(p.startsWith('/') ? p : pjoin(process.cwd(), p));
@@ -164,7 +154,8 @@ function listdir(dir) {
   return names;
 }
 
-/* An error of the system, Python's OSError. */
+/* An error of the system, Python's OSError. Unlike pycompat's is_os_error, an error counts by having a system call
+   named, and an OSError made here does not. */
 const isOSError = (e) => Boolean(e) && typeof e.syscall === 'string';
 
 /* json.load of the file `file`. A number written with a fraction or an exponent, a float in Python, comes back as a

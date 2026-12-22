@@ -1,0 +1,312 @@
+{
+ "calls": [
+  {
+   "value": "hello"
+  },
+  {
+   "value": "aNone7b"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "5"
+  },
+  {
+   "value": "5.0"
+  },
+  {
+   "value": "2.5e-07"
+  },
+  {
+   "value": "inf"
+  },
+  {
+   "value": "123456789012345678901234567890"
+  },
+  {
+   "value": "True"
+  },
+  {
+   "value": "['a', 1, 2.0, None, True, {'k': \"v'\"}, 'é\\xa0\\u200b😀\\ud800\\'\"\\\\\\t\\x01\\x7f']"
+  },
+  {
+   "value": "{'x': [1, {'y': \"it's\"}]}"
+  },
+  {
+   "value": "café � \ud800 truncated é"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "padded"
+  },
+  {
+   "value": "last"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": 1200
+    },
+    "model_context_window": 258400
+   }
+  },
+  {
+   "value": 1200
+  },
+  {
+   "value": 258400
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": 0
+    },
+    "model_context_window": 0
+   }
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": -3
+    },
+    "model_context_window": -1
+   }
+  },
+  {
+   "value": -3
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": true
+    },
+    "model_context_window": true
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": "12"
+    },
+    "model_context_window": "9"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {},
+    "model_context_window": null
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": [
+     1
+    ]
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": 5
+    },
+    "model_context_window": 258000
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": 120
+    },
+    "model_context_window": 1.5
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "last_token_usage": {
+     "input_tokens": 9007199254740992
+    },
+    "model_context_window": 0
+   }
+  },
+  {
+   "value": 9007199254740992
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "hello"
+  }
+ ]
+}

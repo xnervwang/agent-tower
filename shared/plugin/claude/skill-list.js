@@ -79,7 +79,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_int: isInt, numeric, os_path } = require('./pycompat');
+const { splitdrive, dirname, basename, normpath, exists, isdir } = os_path;
 
 const planPath = require('./plan_path');
 
@@ -118,7 +119,8 @@ class AttributeError extends Error {
 const WINDOWS = process.platform === 'win32';
 const SEPS = WINDOWS ? '\\/' : '/';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a Buffer is
+   bytes. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -131,10 +133,14 @@ function typeName(v) {
   return typeof v;
 }
 
+/* Any object but a list, bytes or a PyFloat is a dict here (a Set, a Map, an Error too), where pycompat's is_dict
+   takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !Buffer.isBuffer(v) && !(v instanceof PyFloat);
 const own = (d, k) => Object.prototype.hasOwnProperty.call(d, k);
 
-/* Whether Python takes `v` as true: None, False, zero and every empty string, list or dict are false; NaN is true. */
+/* Whether Python takes `v` as true: None, False, zero and every empty string, list or dict are false; NaN is true.
+   Unlike pycompat's truthy, bytes count by their length, any other object but a PyFloat by its own keys (an empty
+   Set or an Error is false), and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;
@@ -173,15 +179,8 @@ function copyDict(d) {
   return out;
 }
 
-/* A bool, int or float as the number it compares as, or null for anything else. */
-function numeric(v) {
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  if (typeof v === 'number') return v;
-  if (v instanceof PyFloat) return v.value;
-  return null;
-}
-
-/* Python's a == b for values read from JSON or made here: True == 1 == 1.0, dicts equal whatever their order. */
+/* Python's a == b for values read from JSON or made here: True == 1 == 1.0, dicts equal whatever their order. Not
+   shared through pycompat: each module's pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   const x = numeric(a);
   const y = numeric(b);
@@ -203,7 +202,8 @@ function pyEq(a, b) {
 /* `impl` taking its parameters `names` in order or by name, the ones given by name in an options object last
    (pycompat.js): a plain object with at least one key, every key one of `names`. A parameter left out takes `impl`'s
    default; one of the first `required` left out raises the TypeError Python raised. Only for a function whose last
-   parameter is never a dict, which could not be told from the options. */
+   parameter is never a dict, which could not be told from the options. Unlike pycompat's kw(), its TypeErrors name
+   neither the parameters missing nor a range of counts. */
 function kw(names, required, impl) {
   const fn = (...given) => {
     let args = given;
@@ -239,9 +239,6 @@ function kw(names, required, impl) {
   Object.defineProperty(fn, 'name', { value: impl.name });
   return fn;
 }
-
-/* isinstance(v, int): bool is one, a float is not. */
-const isInt = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
 
 /* str.partition(sep). */
 function partition(s, sep) {
@@ -280,7 +277,9 @@ const JSON_WORDS = [['null', () => null], ['true', () => true], ['false', () => 
 
 /* json.loads(text) as Python's decoder reads it: NaN, Infinity and -Infinity are numbers, a number written with a fraction
    or an exponent is a float (a PyFloat), a whole one an int, and an object a dict in the order its keys first appear,
-   the last value of a repeated key kept. Throws a ValueError for anything Python refuses, a byte order mark included. */
+   the last value of a repeated key kept. Throws a ValueError for anything Python refuses, a byte order mark included.
+   Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+   dict and a refusal its own way. */
 function loads(s) {
   const refuse = (what) => {
     const e = new Error(what);
@@ -374,25 +373,8 @@ const readText = (p) => UTF8.decode(fs.readFileSync(p)).replace(/\r\n?/g, '\n');
 
 /* --- os.path ------------------------------------------------------------------------------------------------------- */
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.join(a, ...parts): a part that is absolute starts the path anew. */
+/* os.path.join(a, ...parts): a part that is absolute starts the path anew. Kept here for the TypeError Python raised
+   for a part that is not a str, which pycompat's os_path.join does not raise. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) {
     if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
@@ -429,44 +411,8 @@ function join(a, ...parts) {
   return drive + rest;
 }
 
-/* os.path.normpath(p): "." and ".." resolved and repeated separators made one; on POSIX two leading slashes are kept
-   and three or more become one, on Windows the separators become backslashes. */
-function normpath(p) {
-  if (!WINDOWS) {
-    if (!p) return '.';
-    let lead = p.startsWith('/') ? 1 : 0;
-    if (lead && p.startsWith('//') && !p.startsWith('///')) lead = 2;
-    const comps = [];
-    for (const c of p.split('/')) {
-      if (c === '' || c === '.') continue;
-      if (c !== '..' || (!lead && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(c);
-      else if (comps.length) comps.pop();
-    }
-    return `${'/'.repeat(lead)}${comps.join('/')}` || '.';
-  }
-  if (p.startsWith('\\\\.\\') || p.startsWith('\\\\?\\')) return p;
-  let [prefix, rest] = splitdrive(p.replace(/\//g, '\\'));
-  if (rest.startsWith('\\')) {
-    prefix += '\\';
-    rest = rest.replace(/^\\+/, '');
-  }
-  const comps = rest.split('\\');
-  let i = 0;
-  while (i < comps.length) {
-    if (!comps[i] || comps[i] === '.') comps.splice(i, 1);
-    else if (comps[i] === '..') {
-      if (i > 0 && comps[i - 1] !== '..') {
-        comps.splice(i - 1, 2);
-        i -= 1;
-      } else if (i === 0 && prefix.endsWith('\\')) comps.splice(i, 1);
-      else i += 1;
-    } else i += 1;
-  }
-  if (!prefix && !comps.length) comps.push('.');
-  return prefix + comps.join('\\');
-}
-
-/* os.path.isabs(s). */
+/* os.path.isabs(s). Kept here for the TypeError Python raised for a value that is not a str, which pycompat's
+   os_path.isabs does not raise. */
 function isabs(s) {
   if (typeof s !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(s)}`);
   if (!WINDOWS) return s.startsWith('/');
@@ -475,28 +421,12 @@ function isabs(s) {
   return rest.length > 0 && SEPS.includes(rest[0]);
 }
 
-/* os.path.abspath(p): `p` against the current folder, normalised. */
+/* os.path.abspath(p): `p` against the current folder, normalised. Not shared through pycompat: each module's abspath()
+   takes a relative path, Windows or a value that is not a str its own way. */
 function abspath(p) {
   if (WINDOWS) return normpath(path.resolve(p));
   return normpath(isabs(p) ? p : join(process.cwd(), p));
 }
-
-/* os.path.split(p). */
-function splitPath(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => splitPath(p)[0];
-const basename = (p) => splitPath(p)[1];
 
 /* os.path.normcase(s): on Windows lower case with backslashes, elsewhere `s` itself. */
 const normcase = (s) => (WINDOWS ? s.replace(/\//g, '\\').toLowerCase() : s);
@@ -520,8 +450,6 @@ function userHome() {
 function statOf(p) {
   try { return fs.statSync(p); } catch (_) { return null; }
 }
-const exists = (p) => statOf(p) !== null;
-const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
 const isfile = (p) => { const st = statOf(p); return Boolean(st && st.isFile()); };
 
 /* --- The hook ------------------------------------------------------------------------------------------------------ */
@@ -530,6 +458,8 @@ function config_dir() {
   return process.env.CLAUDE_CONFIG_DIR || join(userHome(), '.claude');
 }
 
+/* The JSON in the file at `p` as loads() reads it, or null where Python's json.load raised. Kept here: the other
+   modules' load_json take the text, or raise. */
 const load_json = kw(['path'], 1, function load_json(p) {
   try {
     return loads(readText(p));

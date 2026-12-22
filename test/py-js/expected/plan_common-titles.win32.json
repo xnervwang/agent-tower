@@ -1,0 +1,532 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress word",
+    "(done)"
+   ]
+  },
+  {
+   "value": [
+    "a date",
+    "2026-11-30"
+   ]
+  },
+  {
+   "value": [
+    "a date",
+    "2026/1/3"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a date",
+    "2026年11月"
+   ]
+  },
+  {
+   "value": [
+    "a date",
+    "11月 30日"
+   ]
+  },
+  {
+   "value": [
+    "a date",
+    "Nov 30"
+   ]
+  },
+  {
+   "value": [
+    "a date",
+    "3 March"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a percentage",
+    "50%"
+   ]
+  },
+  {
+   "value": [
+    "a percentage",
+    "50％"
+   ]
+  },
+  {
+   "value": [
+    "a percentage",
+    "百分之"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "WIP"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress word",
+    "[Done]"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "（已完成）"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "Done:"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "- done"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "— finished."
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress count",
+    "(3/5)"
+   ]
+  },
+  {
+   "value": [
+    "a progress count",
+    "step 2 of 4"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress mark",
+    "✅"
+   ]
+  },
+  {
+   "value": [
+    "a progress mark",
+    "✓"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "in progress:"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "| In-Progress"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress word",
+    "- done"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress word",
+    "— completed!"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "【进行中】"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "a progress word",
+    "done:"
+   ]
+  },
+  {
+   "value": [
+    "a progress word",
+    "| unfinished"
+   ]
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the title is 33 wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the title is 34 wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1"
+  },
+  {
+   "value": "the title is empty"
+  },
+  {
+   "value": "the title has \"2026-11-30\", a date, which goes stale; name the work instead"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the title is empty"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "2026-01-15 09:30 UTC"
+  },
+  {
+   "value": "1970-01-01 00:00 UTC"
+  },
+  {
+   "value": "2026-01-15 09:30 UTC"
+  },
+  {
+   "value": "1969-12-31 23:59 UTC"
+  },
+  {
+   "value": "1970-01-01 00:00 UTC"
+  },
+  {
+   "value": {
+    "at": 1768469400000,
+    "by": "user",
+    "steward": "abcdef01-x",
+    "title": "User title"
+   }
+  },
+  {
+   "value": {
+    "at": 1768465800000,
+    "by": "self",
+    "steward": "",
+    "title": "Self"
+   }
+  },
+  {
+   "value": {
+    "at": 1768379400000,
+    "by": "supervisor",
+    "steward": "codex:AbC",
+    "title": "Sup"
+   }
+  },
+  {
+   "value": {
+    "at": 1768469400000,
+    "by": "extension",
+    "steward": "",
+    "title": "Ext"
+   }
+  },
+  {
+   "value": {
+    "at": 0,
+    "by": "user",
+    "steward": "",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "at": 0,
+    "by": "user",
+    "steward": "",
+    "title": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "user",
+    "the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead"
+   ]
+  },
+  {
+   "value": [
+    "daily",
+    "it renamed itself at 2026-01-15 08:30 UTC; unless the user asks for a new title, it can be renamed again after 2026-01-16 08:30 UTC"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "daily",
+    "it renamed itself at 2026-01-15 09:29 UTC; unless the user asks for a new title, it can be renamed again after 2026-01-16 09:29 UTC"
+   ]
+  },
+  {
+   "value": "{ROOT}/data\\5e000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "value": "{ROOT}/data\\5.json"
+  },
+  {
+   "value": "the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead"
+  },
+  {
+   "value": "it renamed itself at 2026-01-15 08:30 UTC; unless the user asks for a new title, it can be renamed again after 2026-01-16 08:30 UTC"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "the title has \"2026-11-30\", a date, which goes stale; name the work instead"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "the title is 40 wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Codex conv"
+  },
+  {
+   "value": "Open conv"
+  },
+  {
+   "value": "Self"
+  },
+  {
+   "value": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "From claude data"
+  },
+  {
+   "value": "Sup"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Ext"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": {
+    "format": 1,
+    "last": null,
+    "suggested": []
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "at": 1768468800000,
+    "from": "Old  title",
+    "key": "codex:k1",
+    "to": "New title",
+    "why": "because"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "format": 1,
+    "last": {
+     "at": 1768468800000,
+     "key": "codex:k1",
+     "kind": "suggest"
+    },
+    "suggested": [
+     {
+      "at": 1768468800000,
+      "from": "Old  title",
+      "key": "codex:k1",
+      "to": "New title",
+      "why": "because"
+     },
+     {
+      "at": 1768469000000,
+      "from": "",
+      "key": "codex:k2",
+      "to": "新标题",
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": true
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "format": 1,
+    "last": {
+     "at": 1768469340000,
+     "key": "codex:k3",
+     "kind": "rename"
+    },
+    "suggested": [
+     {
+      "at": 1768468800000,
+      "from": "Old  title",
+      "key": "codex:k1",
+      "to": "New title",
+      "why": "because"
+     },
+     {
+      "at": 1768469000000,
+      "from": "",
+      "key": "codex:k2",
+      "to": "新标题",
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "at": 54,
+    "from": "",
+    "key": "k54",
+    "to": "t54",
+    "why": ""
+   }
+  },
+  {
+   "value": {
+    "format": 1,
+    "last": null,
+    "suggested": []
+   }
+  },
+  {
+   "value": true
+  }
+ ]
+}

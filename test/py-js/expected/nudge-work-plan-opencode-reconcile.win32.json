@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/ses_df3c20000ffeFakeSession016.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\", \"opened\": \"2025-12-31T22:00:00+00:00\"}]}",
+  "data/ses_df3c20000ffeFakeSession016.nudged": "<masked>",
+  "data/ses_df3c20000ffeFakeSession016.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
+  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"text\": \"go on\"}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"name\": \"write\", \"input\": {\"path\": \"/w/x\", \"content\": \"y\"}}\n{\"type\": \"tool_call\", \"timestamp\": \"2100-01-01T00:00:03Z\", \"name\": \"bash\", \"input\": {\"command\": \"echo a > b\"}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"This turn changed 2 things and neither read nor updated the work plan ({ROOT}/data\\\\ses_df3c20000ffeFakeSession016.json). Reconcile it before finishing: add what this turn opened, close what it finished, and leave the rest alone. Reading it and finding nothing owed is a complete answer, but read it in the turn so this can tell. Only the user's word moves a row to \\\"todo\\\". This will not be said again until the plan has been written to. The user reads anything you write after this note, so write it in the language you have been using with them, even though this note is in English.\"}}\n"
+}

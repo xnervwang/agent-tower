@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 1,
+ "stderr": "{ROOT}/plans/notes.json is not a work plan: a plan is named by its conversation's session id.\n",
+ "stdout": ""
+}

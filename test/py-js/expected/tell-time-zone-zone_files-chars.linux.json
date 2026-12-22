@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{ROOT}/d/client-time-zone/win32-Host_Name__.json",
+    "{ROOT}/d/client-time-zone.json"
+   ]
+  }
+ ]
+}

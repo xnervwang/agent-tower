@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS 31 read-only commands\nPASS 47 changing commands\nall checks pass\n"
+}

@@ -1,0 +1,62 @@
+{
+ "calls": [
+  {
+   "value": "The user is in America/Los_Angeles (PDT, UTC-07:00), where it is now Sun 2026-10-18 09:41. This machine runs on local time (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": "The user is in America/Los_Angeles (PST, UTC-08:00), where it is now Fri 2026-12-18 08:41. This machine runs on local time (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  },
+  {
+   "value": [
+    [
+     2026,
+     10,
+     19,
+     6,
+     41,
+     0,
+     0,
+     292,
+     0
+    ],
+    [
+     2026,
+     10,
+     18,
+     16,
+     41,
+     0,
+     6,
+     291,
+     0
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     2027,
+     1,
+     1,
+     14,
+     0,
+     0,
+     4,
+     1,
+     0
+    ],
+    [
+     2027,
+     1,
+     1,
+     0,
+     0,
+     0,
+     4,
+     1,
+     0
+    ]
+   ]
+  }
+ ]
+}

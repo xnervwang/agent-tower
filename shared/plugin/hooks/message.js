@@ -50,7 +50,8 @@ const SPACE = new Set('\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u
   + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000');
 
 /* s.strip(chars): the characters of `chars` taken off both ends, or with no `chars` those str.isspace() is true of. All
-   of them are single UTF-16 units, so walking units walks code points here. */
+   of them are single UTF-16 units, so walking units walks code points here. Kept here rather than pycompat's strip(),
+   which takes no `chars`. */
 function strip(s, chars = null) {
   const drop = chars === null ? (c) => SPACE.has(c) : (c) => chars.includes(c);
   let i = 0;

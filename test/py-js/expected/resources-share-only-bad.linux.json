@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [\"x\", {\"path\": 3}]}\n"
+ },
+ "status": 1,
+ "stderr": "This conversation has no resources registered to share.\n",
+ "stdout": ""
+}

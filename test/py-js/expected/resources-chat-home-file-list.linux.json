@@ -1,0 +1,8 @@
+{
+ "files": {
+  "afile": "x"
+ },
+ "status": 1,
+ "stderr": "{ROOT}/afile/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json could not be read (Not a directory); nothing was changed.\n",
+ "stdout": ""
+}

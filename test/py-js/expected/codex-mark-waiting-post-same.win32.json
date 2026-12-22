@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/waiting/01a2fa4e-0000-7000-8000-000000000003.703bfa51f65c95f8.json": "{<masked>, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000003\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

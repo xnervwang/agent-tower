@@ -1,0 +1,839 @@
+{
+ "calls": [
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "not a key is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "None is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "'' is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "5 is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "close",
+     "caller": "codex:019a-Thread1",
+     "check": "action",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "there is no action 'close'; use send or rename."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": null,
+     "caller": "codex:019a-Thread1",
+     "check": "action",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "there is no action None; use send or rename."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": [
+      "send"
+     ],
+     "caller": "codex:019a-Thread1",
+     "check": "action",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "there is no action ['send']; use send or rename."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "it's",
+     "caller": "codex:019a-Thread1",
+     "check": "action",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "there is no action \"it's\"; use send or rename."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "Port the parser is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "None is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "'' is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "   is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "source",
+     "key": "gemini:abc",
+     "kind": "relay",
+     "name": "gemini:abc",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "a supervisor cannot send to conversations of gemini."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "relay",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the message is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "rename",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "relay",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the title is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "relay",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the message is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "relay",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "the message is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "relay",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the message is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "relay",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "  AAAAAAAA-0000-0000-0000-000000000001 is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "send",
+     "caller": "aaaaaaaa-0000-0000-0000-000000000001",
+     "check": "text",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "relay",
+     "name": "cccccccc-0000-0000-0000-000000000004",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "the message is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "nope is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "close",
+     "caller": "codex:019a-Thread1",
+     "check": "op",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "there is no op 'close'; use take, drop, all or new."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": null,
+     "caller": "codex:019a-Thread1",
+     "check": "op",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "there is no op None; use take, drop, all or new."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "drop",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "no conversation was named."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "no conversation was named."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "no conversation was named."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "all",
+     "caller": "codex:019a-Thread1",
+     "check": "value",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "op all takes on or off."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "new",
+     "caller": "aaaaaaaa-0000-0000-0000-000000000001",
+     "check": "value",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "--new takes on or off."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "new",
+     "caller": "codex:019a-Thread1",
+     "check": "value",
+     "key": "",
+     "kind": "manage",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "op new takes on or off."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "take-lead",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "{} is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "take-lead",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "Fix the build is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "codex:019a-Thread1",
+     "check": "source",
+     "key": "gemini:x",
+     "kind": "take-lead",
+     "name": "gemini:x",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "a supervisor cannot send to conversations of gemini."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "take-lead",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "take-lead",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "5 is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "hand-over",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the note is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "codex:019a-Thread1",
+     "check": "text",
+     "key": "codex:Managed2",
+     "kind": "hand-over",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the note is empty."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "hand-over",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "x is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "hand-over",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "bad key! is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "hand-over",
+     "caller": "codex:019a-Thread1",
+     "check": "source",
+     "key": "gemini:x",
+     "kind": "hand-over",
+     "name": "gemini:x",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "a supervisor cannot send to conversations of gemini."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "model",
+     "key": "codex:Managed2",
+     "kind": "model",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the model is not a string."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "effort",
+     "key": "codex:Managed2",
+     "kind": "model",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the effort is longer than 200 characters."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "model",
+     "key": "codex:Managed2",
+     "kind": "model",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the model has a control character in it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "model",
+     "key": "codex:Managed2",
+     "kind": "model",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "name a model, an effort or both."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "model",
+     "key": "codex:Managed2",
+     "kind": "model",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "name a model, an effort or both."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "aaaaaaaa-0000-0000-0000-000000000001",
+     "check": "said",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "model",
+     "name": "cccccccc-0000-0000-0000-000000000004",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "change a conversation's model only once the user has asked for it: run it again with --said-at and the time of the user's message, as steward-peek.<script> --said <your session id> prints it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "aaaaaaaa-0000-0000-0000-000000000001",
+     "check": "said",
+     "key": "cccccccc-0000-0000-0000-000000000004",
+     "kind": "model",
+     "name": "cccccccc-0000-0000-0000-000000000004",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "command"
+    },
+    "outcome": "refused",
+    "reason": "change a conversation's model only once the user has asked for it: run it again with --said-at and the time of the user's message, as steward-peek.<script> --said <your session id> prints it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "",
+     "check": "caller",
+     "key": "",
+     "kind": "model",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "x is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "key",
+     "key": "",
+     "kind": "model",
+     "name": "",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "nope is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "source",
+     "key": "gemini:abc",
+     "kind": "model",
+     "name": "gemini:abc",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "a supervisor cannot send to conversations of gemini."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "action": "model",
+     "caller": "codex:019a-Thread1",
+     "check": "model",
+     "key": "codex:Managed2",
+     "kind": "model",
+     "name": "codex:Managed2",
+     "notes": [],
+     "plans": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower",
+     "via": "tool"
+    },
+    "outcome": "refused",
+    "reason": "the model is not a string."
+   }
+  }
+ ]
+}

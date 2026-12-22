@@ -1,0 +1,17 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\n  \"format\": 1,\n  \"resources\": [\n    {\n      \"path\": \"{ROOT}\\\\wt\",\n      \"kind\": \"worktree\",\n      \"added\": \"<masked>\",\n      \"note\": \"the fix\",\n      \"repo\": \"{ROOT}/main\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      }\n    }\n  ]\n}\n",
+  "main/.git/HEAD": "ref: refs/heads/main\n",
+  "main/.git/objects/.keep": "",
+  "main/.git/refs/heads/.keep": "",
+  "main/.git/worktrees/wt/HEAD": "ref: refs/heads/wt\n",
+  "main/.git/worktrees/wt/commondir": "../..\n",
+  "main/.git/worktrees/wt/gitdir": "{ROOT}/wt/.git\n",
+  "main/a.txt": "a",
+  "wt/.git": "gitdir: {ROOT}/main/.git/worktrees/wt\n",
+  "wt/a.txt": "a"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "registered {ROOT}\\wt (worktree)\n"
+}

@@ -1,0 +1,88 @@
+{
+ "calls": [
+  {
+   "value": "o 1. Plain"
+  },
+  {
+   "value": "  > 2. Doing   [doing for 1m · n]"
+  },
+  {
+   "value": "    > 2. Doing   [doing for 59m]"
+  },
+  {
+   "value": "> 2. Doing   [doing for 1h]"
+  },
+  {
+   "value": "> 2. Doing   [doing for 47h]"
+  },
+  {
+   "value": "> 2. Doing   [doing for 2d]"
+  },
+  {
+   "value": "> 2. Doing   [doing]"
+  },
+  {
+   "value": "> 2. Doing   [doing]"
+  },
+  {
+   "value": "> 2. Doing   [doing]"
+  },
+  {
+   "value": "  ~ 3.1. Asks   [waiting on user for 2h · asks: Which one?]"
+  },
+  {
+   "value": "~ 3. Asks nothing"
+  },
+  {
+   "value": "? 4. Discussing   [discussing on user · asks: Q?]"
+  },
+  {
+   "value": "~ 4. Odd wait"
+  },
+  {
+   "value": "~ 5. Row wait   [waiting on other · awaits row 1 \"Target row with a title long enough to be cut at sixty char…\"]"
+  },
+  {
+   "value": "~ 5. Row wait   [waiting on other · awaits row 2]"
+  },
+  {
+   "value": "~ 5. Row wait   [waiting on other · awaits row 7]"
+  },
+  {
+   "value": "~ 5. Row wait   [waiting · awaits row 2.1 \"x\"]"
+  },
+  {
+   "value": "> 6. Long   [doing · zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz…"
+  },
+  {
+   "value": "o 7. TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT…"
+  },
+  {
+   "value": "o 8.    [None on user · asks: q]"
+  },
+  {
+   "value": "o 9. Unknown"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    "> 1. Doing   [doing for 2m]",
+    "> 1. Doing   [doing]",
+    true
+   ]
+  },
+  {
+   "value": [
+    "  + 2. Done",
+    "  + 2. Done",
+    false
+   ]
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "calls": [
+  {
+   "value": "usage: message.<script> list | message.<script> send --to <source id>:<session id> < message"
+  },
+  {
+   "value": "message.<script> send --to %s"
+  },
+  {
+   "value": [
+    "listed",
+    "submitted",
+    "drafted"
+   ]
+  },
+  {
+   "value": "Antigravity"
+  },
+  {
+   "value": "ANTIGRAVITY_CONVERSATION_ID"
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is empty"
+   }
+  }
+ ]
+}

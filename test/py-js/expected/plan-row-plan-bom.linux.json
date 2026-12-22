@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "﻿{\"nodes\": []}"
+ },
+ "status": 1,
+ "stderr": "The plan at {ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json does not parse (Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)). Fix it by hand rather than through this.\n",
+ "stdout": ""
+}

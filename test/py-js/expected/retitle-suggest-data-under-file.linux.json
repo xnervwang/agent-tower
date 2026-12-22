@@ -1,0 +1,8 @@
+{
+ "files": {
+  "f": "a file\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not noted: the titling record could not be written ([Errno 20] Not a directory: '{ROOT}/f/data').\n"
+}

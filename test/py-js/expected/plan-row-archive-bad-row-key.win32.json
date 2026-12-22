@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"Old\",\n      \"state\": \"done\",\n      \"closed\": \"2020-01-01T00:00:00+00:00\"\n    },\n    {\n      \"title\": \"x\",\n      \"state\": \"todo\"\n    },\n    {\n      \"title\": \"y\",\n      \"state\": \"todo\"\n    }\n  ]\n}\n",
+  "data/closed/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"bad\",\n      \"row\": \"a\"\n    }\n  ]\n}\n"
+ },
+ "status": 1,
+ "stdout": ""
+}

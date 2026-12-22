@@ -1,0 +1,64 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/shared"
+  },
+  {
+   "value": "{ROOT}/shared\\messages"
+  },
+  {
+   "value": "{ROOT}/given\\messages"
+  },
+  {
+   "value": "{ROOT}/named\\messages"
+  },
+  {
+   "value": "{ROOT}/shared\\messages"
+  },
+  {
+   "value": "{ROOT}/shared\\messages"
+  },
+  {
+   "value": "{ROOT}/x/messages"
+  },
+  {
+   "value": "{ROOT}//x//../y\\messages"
+  },
+  {
+   "value": "/abs\\messages"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{ROOT}/shared\\messages\\pairs.json"
+  },
+  {
+   "value": "{ROOT}/p\\messages\\pairs.json"
+  },
+  {
+   "value": "{ROOT}/q\\messages\\pairs.json"
+  },
+  {
+   "value": "{ROOT}/shared\\host-modules\\test-box-1.json"
+  },
+  {
+   "value": "{ROOT}/h\\host-modules\\test-box-1.json"
+  },
+  {
+   "value": "{ROOT}/k\\host-modules\\test-box-1.json"
+  },
+  {
+   "value": "{ROOT}/shared\\host-modules\\test-box-1.json"
+  }
+ ]
+}

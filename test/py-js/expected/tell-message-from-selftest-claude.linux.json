@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS an event with no message prints nothing\nPASS   and imports neither plan_common nor messaging\nPASS an event with a message prints the note\nPASS a message from another conversation gets the note\nPASS   naming the sender by title and key\nPASS   and saying it is not the user's\nPASS a message the user typed gets nothing\nPASS nor one that only begins the same way\nPASS a first line later in the text counts\nPASS an event with no prompt gets nothing\nPASS another event says nothing\nall checks pass\n"
+}

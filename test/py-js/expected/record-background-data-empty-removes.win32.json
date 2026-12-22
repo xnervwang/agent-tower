@@ -1,0 +1,8 @@
+{
+ "files": {
+  "plugdata/5e000000-0000-0000-0000-000000000031.tasks": "{<masked>, \"pid\": 1, \"domain\": \"old\", \"event\": \"Stop\", \"tasks\": [{\"id\": \"old\"}], \"crons\": []}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

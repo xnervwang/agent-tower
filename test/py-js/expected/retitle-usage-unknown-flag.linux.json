@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "",
+ "stdout": "usage: retitle.<script> [--asked | --suggest] [DATA_DIR] < title (with --suggest, the reason on the lines after it)\n"
+}

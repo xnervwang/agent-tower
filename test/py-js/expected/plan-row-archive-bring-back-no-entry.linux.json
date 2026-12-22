@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"First\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Archived\",\n      \"state\": \"todo\",\n      \"since\": \"<masked>\"\n    },\n    {\n      \"title\": \"Kept\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    }\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "row 2: done -> todo\n"
+}

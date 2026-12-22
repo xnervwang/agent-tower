@@ -65,7 +65,10 @@ const os = require('os');
 const nodePath = require('path');
 const tty = require('tty');
 
-const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, oserror, run_cli, is_dict: isDict, truthy, strip,
+  str_split: split, cp_length: cpLength, cp_head: cpHead, hex, repr_str: reprStr, float_repr: floatStr, os_path,
+  is_os_error: isOSError, makedirs } = require('./pycompat');
+const { join, split: splitPath, dirname, basename, isabs, normpath, exists, isdir } = os_path;
 const A = require('./plan_agent');
 const planCommon = require('./plan_common');
 
@@ -118,51 +121,11 @@ function keysOf(d) {
   return [...read, ...keys.filter((k) => !known.has(k))];
 }
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* d.get(key) on a dict: its value at `key`, or null. */
 const get = (d, key) => (isDict(d) && hasOwn(d, key) && d[key] !== undefined ? d[key] : null);
-/* Whether `v` is a Python int (not a bool): a whole JavaScript number, or a BigInt. */
+/* Whether `v` is a Python int (not a bool): a whole JavaScript number, or a BigInt; pycompat's is_int takes a bool and
+   no BigInt. */
 const isInt = (v) => (typeof v === 'number' && Number.isInteger(v)) || typeof v === 'bigint';
-
-/* Whether Python takes `v` as true: None, False, 0, 0.0, '' and an empty list or dict are false. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (typeof v === 'bigint') return v !== 0n;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
-
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s[i])) i += 1;
-  while (j > i && isSpace(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
-/* s.split(). */
-function split(s) {
-  const out = [];
-  let word = '';
-  for (const c of s) {
-    if (isSpace(c)) {
-      if (word) out.push(word);
-      word = '';
-    } else word += c;
-  }
-  if (word) out.push(word);
-  return out;
-}
 
 /* s.rstrip(chars). */
 function rstripChars(s, chars) {
@@ -177,10 +140,6 @@ function partition(s, sep) {
   return i < 0 ? [s, '', ''] : [s.slice(0, i), sep, s.slice(i + sep.length)];
 }
 
-/* len(s), in code points. */
-const cpLength = (s) => [...s].length;
-/* s[:n], in code points. */
-const cpHead = (s, n) => (s.length <= n ? s : [...s].slice(0, n).join(''));
 /* Python's order of two strings: by code point. */
 function cpCompare(a, b) {
   const x = [...a];
@@ -212,34 +171,8 @@ function splitlines(s) {
   return out;
 }
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-/* repr() of a str. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
-}
-
-/* str() of a float. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* repr() of a value json.load can give. */
+/* repr() of a value json.load can give. Unlike pycompat's py_repr, a whole number from 1e21 up is written as String()
+   writes it (1e+21). */
 function pyRepr(v) {
   if (typeof v === 'string') return reprStr(v);
   if (v === null || v === undefined) return 'None';
@@ -253,7 +186,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* str() of a value json.load can give. */
+/* str() of a value json.load can give: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* `a == b` for two values json.load can give. */
@@ -288,9 +221,6 @@ class OSError extends Error {
   }
 }
 
-/* Whether `e` is an error of the file system: Node's, or OSError above. */
-const isOSError = (e) => e instanceof OSError || is_os_error(e);
-
 /* OSError.strerror of `e`, or '' when it has none. */
 function strerror(e) {
   if (e instanceof OSError) return e.strerror;
@@ -308,76 +238,6 @@ const isNulPath = (e) => Boolean(e) && e.code === 'ERR_INVALID_ARG_VALUE';
 /* os.getcwd(). */
 const getcwd = () => process.cwd();
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  if (!WINDOWS) return ['', p];
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.join(a, ...parts). */
-function join(a, ...parts) {
-  if (!WINDOWS) {
-    let out = a;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  let [drive, rest] = splitdrive(a);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
-}
-
-/* os.path.split(p). */
-function splitPath(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => splitPath(p)[0];
-const basename = (p) => splitPath(p)[1];
-
 /* os.path.splitext(p): [root, ext], ext from the last dot of the last part when that part is not all dots before it. */
 function splitext(p) {
   const sepIndex = WINDOWS ? Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) : p.lastIndexOf('/');
@@ -388,51 +248,8 @@ function splitext(p) {
   return [p, ''];
 }
 
-/* os.path.isabs(s). */
-function isabs(s) {
-  if (!WINDOWS) return s.startsWith('/');
-  if (s.replace(/\//g, '\\').startsWith('\\\\?\\')) return true;
-  const rest = splitdrive(s)[1];
-  return rest.length > 0 && SEPS.includes(rest[0]);
-}
-
-/* os.path.normpath(p). */
-function normpath(p) {
-  if (!WINDOWS) {
-    if (!p) return '.';
-    let initial = p.startsWith('/') ? 1 : 0;
-    if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
-    const comps = [];
-    for (const comp of p.split('/')) {
-      if (comp === '' || comp === '.') continue;
-      if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
-      else if (comps.length) comps.pop();
-    }
-    return ('/'.repeat(initial) + comps.join('/')) || '.';
-  }
-  if (p.startsWith('\\\\.\\') || p.startsWith('\\\\?\\')) return p;
-  let [prefix, rest] = splitdrive(p.replace(/\//g, '\\'));
-  if (rest.startsWith('\\')) {
-    prefix += '\\';
-    rest = rest.replace(/^\\+/, '');
-  }
-  const comps = rest.split('\\');
-  let i = 0;
-  while (i < comps.length) {
-    if (!comps[i] || comps[i] === '.') comps.splice(i, 1);
-    else if (comps[i] === '..') {
-      if (i > 0 && comps[i - 1] !== '..') {
-        comps.splice(i - 1, 2);
-        i -= 1;
-      } else if (i === 0 && prefix.endsWith('\\')) comps.splice(i, 1);
-      else i += 1;
-    } else i += 1;
-  }
-  if (!prefix && !comps.length) comps.push('.');
-  return prefix + comps.join('\\');
-}
-
-/* os.path.abspath(p). */
+/* os.path.abspath(p). Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value
+   that is not a str its own way. */
 function abspath(p) {
   if (WINDOWS) return normpath(nodePath.win32.resolve(p));
   return normpath(isabs(p) ? p : join(getcwd(), p));
@@ -490,7 +307,8 @@ function expanduser(p) {
   return (userhome + p.slice(i)) || '/';
 }
 
-/* Whether `p` is a symbolic link; false when it cannot be read. */
+/* Whether `p` is a symbolic link; false when it cannot be read. Unlike pycompat's os_path.islink, an error that is not
+   the system's (a path holding a NUL) is raised. */
 function islink(p) {
   try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) {
     if (isOSError(e)) return false;
@@ -534,7 +352,8 @@ function joinRealpath(path, rest, seen) {
   return [path, true];
 }
 
-/* os.path.realpath(p): every link in it resolved, a part that is not there kept as it is. */
+/* os.path.realpath(p): every link in it resolved, a part that is not there kept as it is. Not shared through pycompat:
+   each module's realpath() resolves a path on Windows, and words its errors, its own way. */
 function realpath(p) {
   if (!WINDOWS) return abspath(joinRealpath('', p, new Map())[0]);
   let head = abspath(p);
@@ -576,41 +395,6 @@ function lexists(p) {
     return true;
   } catch (_) {
     return false;
-  }
-}
-
-/* os.path.exists(p). */
-function exists(p) {
-  try {
-    fs.statSync(p);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-/* os.path.isdir(p). */
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
-}
-
-/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised,
-   naming the folder as it was given. */
-function makedirs(name, exist_ok = false) {
-  let [head, tail] = splitPath(name);
-  if (!tail) [head, tail] = splitPath(head);
-  if (head && tail && !exists(head)) {
-    try {
-      makedirs(head, exist_ok);
-    } catch (e) {
-      if (!(isOSError(e) && e.code === 'EEXIST')) throw e;
-    }
-    if (tail === '.') return;
-  }
-  try {
-    fs.mkdirSync(name);
-  } catch (e) {
-    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
   }
 }
 

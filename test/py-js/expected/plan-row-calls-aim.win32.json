@@ -1,0 +1,32 @@
+{
+ "calls": [
+  {
+   "value": "row 1 \"A b\""
+  },
+  {
+   "value": "\"T\" (5e000000-0000-0000-0000-0000000000b2)"
+  },
+  {
+   "message": "That is this conversation's own key.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--awaits is only for a waiting row, and this one is todo.",
+   "raised": "Refused"
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "--awaits with a row number needs --waiting-on other.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--awaits-title needs --awaits with a conversation's key.",
+   "raised": "Refused"
+  },
+  {
+   "value": ""
+  }
+ ]
+}

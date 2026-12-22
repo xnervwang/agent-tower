@@ -1,0 +1,73 @@
+{
+ "calls": [
+  {
+   "value": "py -3 C:\\h\\plan-row.<script> C:\\d\\c.json"
+  },
+  {
+   "value": "python \"C:\\a b\\plan-row.<script>\" \"C:\\a b\\c.json\""
+  },
+  {
+   "value": "C\":/a b/python.exe\" \"C:\\a b\\plan-row.<script>\" C:\\d\\c.json"
+  },
+  {
+   "value": "python \"C:\\o'b & 100% (x86)\\plan-row.<script>\" C:\\d\\c.json"
+  },
+  {
+   "value": "python 'C:\\a$b\\plan-row.<script>' C:\\d\\c.json"
+  },
+  {
+   "value": "& 'C:/a b/python.exe' 'C:\\o''b `x\\plan-row.<script>' C:\\d\\c.json"
+  },
+  {
+   "value": "python 'C:\\O’’B “x”\\plan-row.<script>' C:\\d\\c.json"
+  },
+  {
+   "value": "& '//srv/a b/python.exe' C:\\d\\plan-row.<script> C:\\d\\c.json"
+  },
+  {
+   "value": "C\":\\Program Files\\Python 3\\python.exe\" \"C:\\Users\\a b\\.gemini\\hooks\\plan-row.<script>\" \"C:\\Users\\a b\\c.json\""
+  },
+  {
+   "value": "& 'C:\\a$b\\python.exe' C:\\d\\plan-row.<script> C:\\d\\c.json"
+  },
+  {
+   "value": "python 'C:\\a‘‘b‚‚‛‛c\\plan-row.<script>' 'C:\\d „x\\c.json'"
+  },
+  {
+   "value": "python \"C:\\o’b\\plan-row.<script>\" C:\\d\\c.json"
+  },
+  {
+   "value": "//srv/share/python.exe C:\\d\\plan-row.<script> C:\\d\\c.json"
+  },
+  {
+   "value": "& '\\\\srv\\share\\py dir\\python.exe' C:\\d\\plan-row.<script>"
+  },
+  {
+   "value": "python \"\\\\srv\\share\\a b\\plan-row.<script>\" C:\\d\\c.json"
+  },
+  {
+   "value": "python 'C:\\a\"b\\plan-row.<script>'"
+  },
+  {
+   "value": "C\":\\it's\\python.exe\" C:\\d\\plan-row.<script>"
+  },
+  {
+   "value": "p\"y thon\" a"
+  },
+  {
+   "value": "1py \"a b\""
+  },
+  {
+   "value": "& '' a"
+  },
+  {
+   "value": "python"
+  },
+  {
+   "value": "python \"\""
+  },
+  {
+   "value": "& 'C:\\a$b c\\python.exe' x"
+  }
+ ]
+}

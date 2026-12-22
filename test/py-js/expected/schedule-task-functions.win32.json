@@ -1,0 +1,22 @@
+{
+ "calls": [
+  {
+   "value": "    <run schedule-task> create [<plugin data directory>] <<'EOF'\n    {\"name\": \"...\", \"prompt\": \"...\", \"every_minutes\": 30}\n    EOF\n    <run schedule-task> list [<plugin data directory>]\n    <run schedule-task> update [<plugin data directory>] <<'EOF'\n    {\"id\": \"<task id>\", \"prompt\": \"...\"}\n    EOF\n    <run schedule-task> delete [<plugin data directory>] <<'EOF'\n    {\"id\": \"<task id>\"}\n    EOF"
+  },
+  {
+   "value": "Europe/Paris"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  }
+ ]
+}

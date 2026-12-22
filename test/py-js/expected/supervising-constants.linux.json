@@ -1,0 +1,110 @@
+{
+ "calls": [
+  {
+   "value": "relay"
+  },
+  {
+   "value": ".v4.json"
+  },
+  {
+   "value": ".result.json"
+  },
+  {
+   "value": 15
+  },
+  {
+   "value": 50
+  },
+  {
+   "value": 25
+  },
+  {
+   "value": 0.25
+  },
+  {
+   "value": {
+    "hand-over": "supervise_hand_over",
+    "manage": "supervise_manage",
+    "model": "supervise_model",
+    "relay": "supervise_relay",
+    "take-lead": "supervise_take_lead"
+   }
+  },
+  {
+   "value": [
+    "send",
+    "rename"
+   ]
+  },
+  {
+   "value": [
+    "take",
+    "drop",
+    "all",
+    "new"
+   ]
+  },
+  {
+   "value": [
+    "on",
+    "off"
+   ]
+  },
+  {
+   "value": {
+    "notReceived": "Not sent",
+    "queued": "Queued, not sent yet",
+    "refused": "Not sent",
+    "submitted": "Sent: it reached the conversation as the user's message.",
+    "uncertain": "Unclear whether it was sent"
+   }
+  },
+  {
+   "value": "This message replaces your earlier one, which the panel had not taken yet: %s."
+  },
+  {
+   "value": "Not sent: the text was left in the conversation's message input as a draft."
+  },
+  {
+   "value": " It is now ticked for you in the Supervisor panel."
+  },
+  {
+   "value": "Your last rename or title suggestion was %s ago. Within 30 minutes of one, rename or suggest another title only after the user agrees."
+  },
+  {
+   "value": " Record it first with steward-relay.<script> --suggest-title %s, the title on the first line and the reason after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>."
+  },
+  {
+   "value": " Once the user agrees, rename it with supervise_relay, action rename and asked true."
+  },
+  {
+   "value": " The VS Code window \"%s\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": "Agent Tower's background process carries out such requests only while agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own chat pages; otherwise a VS Code window that shows %s carries them out, so it has to be open in a VS Code window"
+  },
+  {
+   "value": "nothing took the request within %s. Agent Tower's background process carries out such requests only while agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own chat pages; otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window."
+  },
+  {
+   "value": "a window took the request but gave no answer in time."
+  },
+  {
+   "value": "a VS Code window took the request but gave no answer within %s."
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 35
+  },
+  {
+   "value": "change a conversation's model only once the user has asked for it: run it again with --said-at and the time of the user's message, as steward-peek.<script> --said <your session id> prints it."
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  }
+ ]
+}

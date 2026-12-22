@@ -28,7 +28,9 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, cp_length: cpLength, cp_head: cpHead,
+  repr_str: reprStr, float_repr: floatRepr, os_path } = require('./pycompat');
+const { split, dirname, basename, normpath } = os_path;
 
 const WINDOWS = process.platform === 'win32';
 
@@ -37,14 +39,8 @@ const TITLE_SHOWN = 60;
 
 /* ── Python's reading of values ── */
 
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint or a
+   symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -56,8 +52,6 @@ function typeName(v) {
   return 'dict';
 }
 
-/* Whether `v` is what json.loads gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* Whether dict `d` has `key` of its own. */
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key) on a dict: its value at `key`, or null. */
@@ -68,69 +62,12 @@ function pget(d, key) {
   return get(d, key);
 }
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (typeof v === 'number') return v !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  let out = '';
-  let count = 0;
-  for (const c of s) {
-    if (count >= n) break;
-    out += c;
-    count += 1;
-  }
-  return out;
-}
-
-const NOT_PRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-
-/* repr() of a str. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const cp = ch.codePointAt(0);
-    const hex = (width) => cp.toString(16).padStart(width, '0');
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (cp < 0x20 || cp === 0x7f) out += `\\x${hex(2)}`;
-    else if (cp < 0x7f || !NOT_PRINTABLE.test(ch)) out += ch;
-    else if (cp <= 0xff) out += `\\x${hex(2)}`;
-    else if (cp <= 0xffff) out += `\\u${hex(4)}`;
-    else out += `\\U${hex(8)}`;
-  }
-  return out + quote;
-}
-
-/* repr() of float `n`: the shortest form that reads back as `n`, in exponent form below 1e-4 and from 1e16. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* repr(v) and str(v) of a value loads() gave: there a whole number stands for an int, a PyFloat for a float. */
+/* repr(v) and str(v) of a value loads() gave: there a whole number stands for an int, a PyFloat for a float. Unlike
+   pycompat's py_repr and py_str, a bigint or any object but a list (a Set, an Error) is written as a dict of its own
+   keys. */
 function pyRepr(v) {
   return typeof v === 'string' ? reprStr(v) : pyStr(v);
 }
@@ -157,17 +94,11 @@ const JSON_ESCAPES = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n'
 const JSON_CONSTANTS = [['null', () => null], ['true', () => true], ['false', () => false], ['NaN', () => new PyFloat(NaN)],
   ['Infinity', () => new PyFloat(Infinity)], ['-Infinity', () => new PyFloat(-Infinity)]];
 
-/* The number of code points in `s`. */
-function cpLength(s) {
-  let n = 0;
-  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
-  return n;
-}
-
 /* json.loads(text), as Python's decoder reads it: a whole number as a number, one written with a fraction or an
    exponent, and NaN, Infinity and -Infinity, as PyFloat, so that str() of each is what Python gives; anything else
    raises JSONDecodeError with Python's words and position. Kept here rather than taken from plan_path, which this hook
-   requires only for a write that may be to a plan. */
+   requires only for a write that may be to a plan. Not pycompat's json_loads (JSON.parse, which tells no float from an
+   int): each module's loads() gives a large int, a dict and a refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   const refuse = (what, at) => {
@@ -263,43 +194,6 @@ function loads(s) {
 
 /* ── os.path ── */
 
-const SEPS = WINDOWS ? '\\/' : '/';
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.split(p). */
-function split(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => split(p)[0];
-const basename = (p) => split(p)[1];
-
 /* posixpath.join(a, ...parts). */
 function joinPosix(a, ...parts) {
   let out = a;
@@ -311,25 +205,13 @@ function joinPosix(a, ...parts) {
   return out;
 }
 
-/* posixpath.normpath(p). */
-function normpath(p) {
-  if (p === '') return '.';
-  let initial = p.startsWith('/') ? 1 : 0;
-  if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
-  const comps = [];
-  for (const comp of p.split('/')) {
-    if (comp === '' || comp === '.') continue;
-    if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
-    else if (comps.length) comps.pop();
-  }
-  return '/'.repeat(initial) + comps.join('/') || '.';
-}
-
-/* posixpath.abspath(p). */
+/* posixpath.abspath(p), which realpath() below asks for only on POSIX. Not shared through pycompat: each module's
+   abspath() takes a relative path, Windows or a value that is not a str its own way. */
 const abspath = (p) => normpath(p.startsWith('/') ? p : joinPosix(process.cwd(), p));
 
 /* os.path.islink(p) as the realpath below asks it: a path Node refuses outright (one holding a NUL) raises, as Python's
-   lstat raises ValueError for it; any other failure is not a link. */
+   lstat raises ValueError for it; any other failure is not a link. Unlike pycompat's os_path.islink, it raises for such
+   a path. */
 function islink(p) {
   try {
     return fs.lstatSync(p).isSymbolicLink();
@@ -383,7 +265,8 @@ function joinRealpath(path, rest, seen) {
 }
 
 /* os.path.realpath(p). On Windows: the longest part of the absolute path that exists, resolved by the file system, with
-   the rest as it is written. */
+   the rest as it is written. Not shared through pycompat: each module's realpath() resolves a path on Windows, and
+   words its errors, its own way. */
 function realpath(p) {
   if (typeof p !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(p)}`);
   if (!WINDOWS) return abspath(joinRealpath('', p, new Map())[0]);

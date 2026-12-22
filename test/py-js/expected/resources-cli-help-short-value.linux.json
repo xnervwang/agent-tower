@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "usage: resources.<script> plan drop [-h] path\nresources.<script> plan drop: error: argument -h/--help: ignored explicit argument 'x'\n",
+ "stdout": ""
+}

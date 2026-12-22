@@ -40,12 +40,11 @@ const fs = require('fs');
 const path = require('path');
 const tty = require('tty');
 
-const { run_cli } = require('./pycompat');
+const { run_cli, is_dict: isDict, os_path } = require('./pycompat');
+const { isabs } = os_path;
 const A = require('./plan_agent');
 const { data_dir, read_payload, settings, utf8_output } = require('./plan_common');
 const scheduling = require('./scheduling');
-
-const WINDOWS = process.platform === 'win32';
 
 /* The commands of the help above, printed when the command is wrongly used. */
 const USAGE = [
@@ -68,35 +67,6 @@ class UnicodeEncodeError extends Error {
 
 /* The characters str.strip() takes off, those str.isspace() is true for: wider than String.prototype.trim()'s. */
 const ONLY_SPACE = /^[\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/u;
-
-/* Whether `v` is what json.loads gives as a dict: a plain object (a float it read is a PyFloat, an object too). */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.isabs(p): a leading slash on POSIX; on Windows (ntpath) a separator after the drive, or a \\?\ path. */
-function isabs(p) {
-  if (!WINDOWS) return p.startsWith('/');
-  if (p.replace(/\//g, '\\').startsWith('\\\\?\\')) return true;
-  const rest = splitdrive(p)[1];
-  return rest.length > 0 && '\\/'.includes(rest[0]);
-}
 
 /* `text` as print() writes it in UTF-8: a lone surrogate raises UnicodeEncodeError before anything is written. */
 function encodable(text) {

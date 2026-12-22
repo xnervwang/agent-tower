@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT}/other\", \"kind\": \"dir\", \"note\": \"\\ud800\"}]}\n",
+  "data/keep.txt": "x"
+ },
+ "status": 1,
+ "stdout": ""
+}

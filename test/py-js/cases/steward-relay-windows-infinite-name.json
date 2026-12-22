@@ -1,0 +1,16 @@
+{
+  "script": "steward-relay",
+  "files": {
+    "shared/supervisors/windows/1.json": "{\"name\": 1e999, \"folders\": [\"/work/a\"], \"at\": 32503680000000, \"pid\": 1, \"domain\": \"linux-host:elsewhere:pid:[1]\"}\n",
+    "shared/supervisors/windows/2.json": "{\"name\": -1e999, \"at\": 32503680000000, \"pid\": 1, \"domain\": \"linux-host:elsewhere:pid:[1]\"}\n"
+  },
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+    "CLAUDE_CODE_SESSION_ID": "a0000000-0000-4000-8000-000000000001"
+  },
+  "args": [
+    "--windows"
+  ],
+  "stdin": ""
+}

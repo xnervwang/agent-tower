@@ -225,7 +225,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const tty = require('tty');
 
-const { match, os_path, oserror, sleep, run_cli } = require('./pycompat');
+const { match, os_path, oserror, sleep, run_cli, is_object: is_dict, strip,
+  repr_str: str_repr, float_repr } = require('./pycompat');
 const { SESSION_NAME, listed } = require('./plan_path');
 const { epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output } = require('./plan_common');
 const A = require('./plan_agent');
@@ -329,9 +330,9 @@ const SCRIPT = 'steward-relay.js';
  */
 const WS = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 const WS_RUN = new RegExp(`[${WS}]+`);
-const WS_ENDS = new RegExp(`^[${WS}]+|[${WS}]+$`, 'g');
 const LINE_BREAK = /\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]/g;
-const strip = (s) => s.replace(WS_ENDS, '');
+/* s.split(). Kept rather than pycompat's str_split: given a list (a title read from a file can be one), that one
+   splits its items where this throws, as Python did. */
 const split = (s) => s.split(WS_RUN).filter(Boolean);
 /* " ".join(s.split()). */
 const words = (s) => split(s).join(' ');
@@ -347,8 +348,9 @@ function splitlines(s) {
   return out;
 }
 const own = (d, key) => Object.prototype.hasOwnProperty.call(d, key);
-const is_dict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/* bool(v). Unlike pycompat's truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set
+   false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;
@@ -400,31 +402,11 @@ function join(sep, v) {
   return items.join(sep);
 }
 
-const PRINTABLE_NOT = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-function str_repr(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c === 0x20 || !PRINTABLE_NOT.test(ch)) out += ch;
-    else out += c < 0x100 ? `\\x${hex(c, 2)}` : c < 0x10000 ? `\\u${hex(c, 4)}` : `\\U${hex(c, 8)}`;
-  }
-  return out + q;
-}
-function number_str(n) {
-  if (Number.isInteger(n)) return String(n);
-  const a = Math.abs(n);
-  if (a !== 0 && (a >= 1e16 || a < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    return `${m}e${e[0] === '-' ? '-' : '+'}${e.replace(/^[+-]/, '').padStart(2, '0')}`;
-  }
-  return String(n);
-}
+/* str() of a number: an int as String() writes it, anything else (nan, inf and -inf among them) as pycompat's
+   float_repr writes it. */
+const number_str = (n) => (Number.isInteger(n) ? String(n) : float_repr(n));
+/* repr(v), and str(v) below. Unlike pycompat's py_repr and py_str, a whole number from 1e21 up is written as String()
+   writes it, and a PyFloat or any object but a list is a dict of its own keys. */
 const repr = (v) => (typeof v === 'string' ? str_repr(v) : str(v));
 function str(v) {
   if (v === null || v === undefined) return 'None';
@@ -458,7 +440,7 @@ function os_error_text(e) {
   return String(got && got.message !== undefined ? got.message : got);
 }
 
-/* os.path.isabs(). */
+/* os.path.isabs(). Unlike pycompat's os_path.isabs, a value that is not a str is not absolute rather than an error. */
 const isabs = (p) => typeof p === 'string' && os_path.isabs(p);
 /* os.path.join(directory, name). */
 const join_path = os_path.join;

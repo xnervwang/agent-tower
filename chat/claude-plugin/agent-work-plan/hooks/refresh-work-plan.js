@@ -60,7 +60,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, json_loads, os_path, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, json_loads, os_path, is_os_error, given_paths, oserror, run_cli, strip, isdigit,
+  repr_str: reprStr, float_repr: floatRepr } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -98,7 +99,8 @@ class UnicodeDecodeError extends ValueError {
 
 const ON_WINDOWS = process.platform === 'win32';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
+   int, a Set a set and a Buffer bytes. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -112,10 +114,14 @@ function typeName(v) {
   return typeof v;
 }
 
+/* Any object but a list, a set, bytes or a PyFloat is a dict here (a Map, an Error too), where pycompat's is_dict
+   takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Set) && !Buffer.isBuffer(v)
   && !(v instanceof PyFloat);
 
-/* Whether Python takes `v` as true: None, False, zero and every empty string, list, dict or set are false. */
+/* Whether Python takes `v` as true: None, False, zero and every empty string, list, dict or set are false. Unlike
+   pycompat's truthy, a Set or a Map counts by its size, bytes by their length, and any other object by its own keys
+   (an Error is false). */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;
@@ -149,7 +155,8 @@ function named(args, names) {
   }
   return [args, {}];
 }
-/* `args` bound to `names` in order, then from a last options object; null for what neither gives. */
+/* `args` bound to `names` in order, then from a last options object; null for what neither gives. Unlike pycompat's
+   bind(), it raises nothing for a call that does not fit. */
 function bind(args, names) {
   const [given, opts] = named(args, names);
   return names.map((k, i) => (i < given.length && given[i] !== undefined ? given[i] : k in opts ? opts[k] : null));
@@ -160,21 +167,7 @@ const PY_SPACE = new Set('\t\n\u000b\f\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1
 /* The same characters as the inside of a regular expression's class. */
 const SPACE_CLASS = '\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 
-/* str.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && PY_SPACE.has(s[i])) i += 1;
-  while (j > i && PY_SPACE.has(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
 const DECIMAL = /^\p{Nd}$/u;
-/* The characters str.isdigit() is true of besides the decimal digits: superscripts, circled digits and the like. */
-const DIGIT_ONLY = [[0xb2, 0xb3], [0xb9, 0xb9], [0x1369, 0x1371], [0x19da, 0x19da], [0x2070, 0x2070], [0x2074, 0x2079],
-  [0x2080, 0x2089], [0x2460, 0x2468], [0x2474, 0x247c], [0x2488, 0x2490], [0x24ea, 0x24ea], [0x24f5, 0x24fd],
-  [0x24ff, 0x24ff], [0x2776, 0x277e], [0x2780, 0x2788], [0x278a, 0x2792], [0x10a40, 0x10a43], [0x10e60, 0x10e68],
-  [0x11052, 0x1105a], [0x1f100, 0x1f10a]];
 
 /* The value of decimal digit `cp`, or -1. Unicode keeps every script's digits in runs of ten from zero. */
 function decimalValue(cp) {
@@ -182,12 +175,6 @@ function decimalValue(cp) {
   let k = 0;
   while (cp - k - 1 >= 0 && DECIMAL.test(String.fromCodePoint(cp - k - 1))) k += 1;
   return k % 10;
-}
-
-/* str.isdigit(). */
-function isdigit(s) {
-  const cps = [...s].map((c) => c.codePointAt(0));
-  return cps.length > 0 && cps.every((cp) => decimalValue(cp) >= 0 || DIGIT_ONLY.some(([a, b]) => cp >= a && cp <= b));
 }
 
 /* What int() and float() read of `s`: each whitespace character as a space, each decimal digit as its ASCII digit,
@@ -222,46 +209,9 @@ const mod = (a, n) => ((a % n) + n) % n;
 /* Python's order for numbers, BigInt or not. */
 const numCmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-const NOT_PRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-
-/* repr(s) of a str. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const cp = ch.codePointAt(0);
-    const hex = (width) => cp.toString(16).padStart(width, '0');
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (cp < 0x20 || cp === 0x7f) out += `\\x${hex(2)}`;
-    else if (cp < 0x7f || !NOT_PRINTABLE.test(ch)) out += ch;
-    else if (cp <= 0xff) out += `\\x${hex(2)}`;
-    else if (cp <= 0xffff) out += `\\u${hex(4)}`;
-    else out += `\\U${hex(8)}`;
-  }
-  return out + quote;
-}
-
-/* repr() of float `n`: the shortest form that reads back as `n`, in exponent form below 1e-4 and from 1e16. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
 /* repr(v) and str(v) of a value loads() gave, or one of the arguments a caller gave: there a whole number stands for an
-   int, a PyFloat for a float. */
+   int, a PyFloat for a float. Unlike pycompat's py_repr and py_str, a Set is written as Python writes a set, and any
+   other object but a list (a Map, an Error) as a dict of its own keys. */
 function pyRepr(v) {
   if (typeof v === 'string') return reprStr(v);
   return pyStr(v);
@@ -283,7 +233,8 @@ function pyStr(v) {
   return String(v);
 }
 
-/* "%d" % n. */
+/* "%d" % n. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 function pyD(n) {
   if (n instanceof PyFloat) return pyD(n.value);
   if (typeof n === 'bigint') return String(n);
@@ -494,7 +445,9 @@ const CONSTANTS = [['null', () => null], ['true', () => true], ['false', () => f
 
 /* json.loads(s): the document `s` holds, or a Refused for one Python's decoder refuses. A number with a fraction or an
    exponent, and NaN, Infinity and -Infinity, come back as PyFloat, a whole number written without either as a number,
-   so that what is read here is told apart as Python tells it (str() of 5.0 is "5.0", and 5.0 is no int). */
+   so that what is read here is told apart as Python tells it (str() of 5.0 is "5.0", and 5.0 is no int). Not pycompat's
+   json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a dict and a
+   refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   if (s.startsWith('\ufeff')) throw new Refused('Unexpected UTF-8 BOM (decode using utf-8-sig)');
@@ -975,7 +928,8 @@ function copy_state(state) {
   return { ...state, fired: new Set(state.fired), nagged: new Set(state.nagged) };
 }
 
-/* Python's == for the values a state holds: sets, the window's list, numbers that may be BigInts, null. */
+/* Python's == for the values a state holds: sets, the window's list, numbers that may be BigInts, null. Not shared
+   through pycompat: each module's pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (a instanceof Set && b instanceof Set) return a.size === b.size && [...a].every((x) => b.has(x));
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => pyEq(x, b[i]));

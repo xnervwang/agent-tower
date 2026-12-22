@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS with no settings written nothing is said\nPASS with the setting on, in the panel, the first message is told\nPASS   naming the conversation's own folder\nPASS   and asking for an absolute path, and for an image from the web to be downloaded first\nPASS the next message is not told again\nPASS   and where the panel is settled when a conversation starts, the next message does not ask where it is shown\nPASS a compaction tells it again\nPASS and the message after it is not told a third time\nPASS once the setting is off, the next message is told images are no longer shown\nPASS and only once\nPASS turned back on, it is told again\nPASS in Interface features nothing is said, not even that images are no longer shown\nPASS   and a compaction then says nothing either\nPASS   out of it again, the note comes back, as the compaction dropped it\nPASS and a new one outside the panel is told nothing\nPASS a new one in the panel is told\nPASS after a compaction with the setting off there is nothing to take back\nPASS with the extension uninstalled from every editor nothing is said\nPASS a message with no session id names no folder and says nothing\nPASS a compaction in a conversation that relays another model says nothing\nall checks pass\n"
+}

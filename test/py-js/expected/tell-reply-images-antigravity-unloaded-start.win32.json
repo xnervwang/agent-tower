@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/a9000000-0000-4000-8000-0000000000a1.images-told": "{\"told\": false}",
+  "data/config.json": "{\"replyImages\":true,\"unloaded\":true}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

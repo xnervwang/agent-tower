@@ -1,0 +1,8 @@
+{
+ "files": {
+  "config/scratch/some-project/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}\\config\\scratch\\some-project is this conversation's scratch folder or a folder above it; Agent Tower offers to remove the scratch folder anyway.\n",
+ "stdout": ""
+}

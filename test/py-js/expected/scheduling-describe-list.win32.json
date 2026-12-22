@@ -1,0 +1,31 @@
+{
+ "calls": [
+  {
+   "value": "No scheduled task was made by this conversation or sends to it."
+  },
+  {
+   "value": "No scheduled task was made by this conversation or sends to it."
+  },
+  {
+   "value": "No scheduled task was made by this conversation or sends to it."
+  },
+  {
+   "value": "No scheduled task was made by this conversation or sends to it."
+  },
+  {
+   "value": "No scheduled task was made by this conversation or sends to it."
+  },
+  {
+   "value": "No scheduled task was made by this conversation or sends to it."
+  },
+  {
+   "value": "Scheduled tasks made by this conversation or sending to it:\n- Nightly build (id 0123456789ab, revision 2); active; cron \"0 9 * * 1-5\" in Europe/Paris; next 2027-01-04T08:00:00Z; ends 2027-01-10T08:00:00Z; last run sent at 2027-01-03T08:00:00Z; made by this conversation\n  prompt: Check the nightly build, then report back. ﻿Done᠎"
+  },
+  {
+   "value": "Scheduled tasks made by this conversation or sending to it:\n- (no name) (id None, revision None); active, None;  in UTC; made by the user\n  prompt: "
+  },
+  {
+   "value": "Scheduled tasks made by this conversation or sending to it:\n- Waiting (id a1, revision 1); waiting for the user's approval; every 30 minutes in UTC; made by the user\n  prompt: p\n- Pending status (id a2, revision 1); waiting for the user's approval;  in UTC; made by the user\n  prompt: p\n- Rejected (id a3, revision 4); paused, rejected;  in UTC; made by the user\n  prompt: \n- No approval (id a4, revision 1); active, None;  in UTC; made by the user\n  prompt: \n- No approval, status (id a5, revision None); ended, None;  in UTC; made by the user\n  prompt: \n- Paused with reason (id a6, revision None); paused: the user paused it;  in UTC; made by the user\n  prompt: \n- Paused no reason (id a7, revision None); paused;  in UTC; made by the user\n  prompt: \n- Ended (id a8, revision None); ended;  in UTC; made by the user\n  prompt: \n- (no name) (id a9, revision None); active;  in UTC; last run missed at None; made by the user\n  prompt: 42\n- (no name) (id None, revision None); 5, ['approved']; {'type': 'at', 'at': '2027-01-04T09:00'} in UTC; next 7; ends [1]; made by the user\n  prompt: ['a', 'b c']\n- Values (id 1.5, revision 1e-07); active;  in UTC; next 1e+21; ends 12345678901; made by the user\n  prompt: {'k': 'a\\x01é\\u200b\\xa0'}\n- Quotes (id it's, revision say \"hi\"); active;  in UTC; made by the user\n  prompt: [\"it's\", 'both \\' and \"', 'back\\\\slash', '😀', '\\ud800']"
+  }
+ ]
+}
