@@ -15,8 +15,9 @@
  *   - Everything is synchronous, as it is in Python: files with fs.*Sync, waits with sleep() below.
  *   - A script exports main(argv, io) and leaves the process alone: it writes with io.out() and io.err(), reads its
  *     input with io.stdin(), its environment with io.env, and returns its exit status (sys.exit(n) is
- *     throw new SystemExit(n)). run_cli(main) at the end of the file runs it as a program. So one process can run
- *     several scripts in turn, as OpenCode's hook runner does, and a check can run one without spawning.
+ *     throw new SystemExit(n)). Its last line, `if (require.main === module) run_cli(main);`, runs it as a program only
+ *     when it is started as one. So one process can run several scripts in turn, as OpenCode's hook runner does, and a
+ *     check can run one without spawning.
  *   - A module that raised an exception class of its own exports a class extending Error under the same name.
  *   - A compiled pattern is a RegExp with the same source, with named groups written (?<name>...); match(),
  *     fullmatch() and search() below give re's three ways of applying it. Python's $ also matches before a final

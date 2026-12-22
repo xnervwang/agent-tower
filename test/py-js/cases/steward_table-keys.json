@@ -1,0 +1,2147 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "calls": [
+    {
+      "get": "STEWARDS_FILE"
+    },
+    {
+      "get": "WINDOWS_DIR"
+    },
+    {
+      "get": "WINDOW_STALE_SECONDS"
+    },
+    {
+      "get": "MAX_MANAGED"
+    },
+    {
+      "get": "MAX_NAME"
+    },
+    {
+      "get": "CLAUDE"
+    },
+    {
+      "get": "CARRIED_BY"
+    },
+    {
+      "get": "OTHER_SOURCES"
+    },
+    {
+      "get": "NEW_IN_5"
+    },
+    {
+      "get": "LABELS"
+    },
+    {
+      "get": "SAME_SHAPE"
+    },
+    {
+      "get": "WHY"
+    },
+    {
+      "get": "TELL_KINDS"
+    },
+    {
+      "get": "MAX_TELL"
+    },
+    {
+      "get": "TICKET_SECONDS"
+    },
+    {
+      "get": "SCRIPT_SOURCES"
+    },
+    {
+      "get": "READ_WAIT_SECONDS"
+    },
+    {
+      "function": "parse",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "abcdef12"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "abcdef12\n"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "abcdef12\n\n"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "abcdef1"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "ses_AbCdEf1234\n"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "ses_short"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "codex:Thr-Id_1"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "codex:abc\n"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "codex:abc\n\n"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "claude-code:xyz"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "claude-code:abcdef12"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "Codex:abc"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "constructor:abc"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "foo:bar"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "a:b:c"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        ":x"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "x:"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        {
+          "k": 1
+        }
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "claude-code:aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "11111111-1111-4111-8111-111111111111x"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode:ses_x"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode-plus:Ses_X"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+        "/p/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        "/p/AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "codex:dddddddd-4444-4444-8444-dddddddddddd",
+        "/p/dddddddd-4444-4444-8444-dddddddddddd.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "codex:dddddddd-4444-4444-8444-dddddddddddd",
+        "/p/codex:dddddddd-4444-4444-8444-dddddddddddd.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "opencode:ses_AbCdEf1234",
+        "/x//y/../ses_AbCdEf1234.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        5
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        null
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        "x",
+        "/p/x.json"
+      ]
+    },
+    {
+      "function": "plan_file_ok",
+      "args": [
+        7,
+        "/p/7.json"
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        5.5
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        5.5
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        -3
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        -3
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        0
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        0
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        false
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        false
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        "5"
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        "5"
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "_when",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "_positive",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "_ids",
+      "args": [
+        [
+          "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+          "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+          "bad",
+          42,
+          null,
+          "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+          "11111111-1111-4111-8111-111111111111",
+          "codex:dddddddd-4444-4444-8444-dddddddddddd",
+          "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb\n",
+          "codex:abc\n",
+          "codex:abc"
+        ],
+        "11111111-1111-4111-8111-111111111111"
+      ]
+    },
+    {
+      "function": "_ids",
+      "args": [
+        [
+          "codex:t000",
+          "codex:t001",
+          "codex:t002",
+          "codex:t003",
+          "codex:t004",
+          "codex:t005",
+          "codex:t006",
+          "codex:t007",
+          "codex:t008",
+          "codex:t009",
+          "codex:t010",
+          "codex:t011",
+          "codex:t012",
+          "codex:t013",
+          "codex:t014",
+          "codex:t015",
+          "codex:t016",
+          "codex:t017",
+          "codex:t018",
+          "codex:t019",
+          "codex:t020",
+          "codex:t021",
+          "codex:t022",
+          "codex:t023",
+          "codex:t024",
+          "codex:t025",
+          "codex:t026",
+          "codex:t027",
+          "codex:t028",
+          "codex:t029",
+          "codex:t030",
+          "codex:t031",
+          "codex:t032",
+          "codex:t033",
+          "codex:t034",
+          "codex:t035",
+          "codex:t036",
+          "codex:t037",
+          "codex:t038",
+          "codex:t039",
+          "codex:t040",
+          "codex:t041",
+          "codex:t042",
+          "codex:t043",
+          "codex:t044",
+          "codex:t045",
+          "codex:t046",
+          "codex:t047",
+          "codex:t048",
+          "codex:t049",
+          "codex:t050",
+          "codex:t051",
+          "codex:t052",
+          "codex:t053",
+          "codex:t054",
+          "codex:t055",
+          "codex:t056",
+          "codex:t057",
+          "codex:t058",
+          "codex:t059",
+          "codex:t060",
+          "codex:t061",
+          "codex:t062",
+          "codex:t063",
+          "codex:t064",
+          "codex:t065",
+          "codex:t066",
+          "codex:t067",
+          "codex:t068",
+          "codex:t069",
+          "codex:t070",
+          "codex:t071",
+          "codex:t072",
+          "codex:t073",
+          "codex:t074",
+          "codex:t075",
+          "codex:t076",
+          "codex:t077",
+          "codex:t078",
+          "codex:t079",
+          "codex:t080",
+          "codex:t081",
+          "codex:t082",
+          "codex:t083",
+          "codex:t084",
+          "codex:t085",
+          "codex:t086",
+          "codex:t087",
+          "codex:t088",
+          "codex:t089",
+          "codex:t090",
+          "codex:t091",
+          "codex:t092",
+          "codex:t093",
+          "codex:t094",
+          "codex:t095",
+          "codex:t096",
+          "codex:t097",
+          "codex:t098",
+          "codex:t099",
+          "codex:t100",
+          "codex:t101",
+          "codex:t102",
+          "codex:t103",
+          "codex:t104"
+        ],
+        ""
+      ]
+    },
+    {
+      "function": "_ids",
+      "args": [
+        "notalist",
+        ""
+      ]
+    },
+    {
+      "function": "_ids",
+      "args": [
+        null,
+        null
+      ]
+    },
+    {
+      "function": "_ids",
+      "args": [
+        [
+          "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+        ],
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        {
+          "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA": "upper",
+          "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "lower",
+          "bad": "x",
+          "codex:dddddddd-4444-4444-8444-dddddddddddd": "cx",
+          "opencode:ses_AbCdEf1234": "new",
+          "opencode-plus:ses_AbCdEf1234": "old"
+        }
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        {
+          "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "lower",
+          "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA": "upper"
+        }
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        [
+          "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+        ]
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        "str"
+      ]
+    }
+  ]
+}

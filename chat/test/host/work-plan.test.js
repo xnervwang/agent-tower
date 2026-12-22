@@ -81,7 +81,8 @@ test('start copies the plugin and scripts, writes config.json with this storage 
   }
   const vendored = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'vendor', 'skillfind');
   for (const n of ['LICENSE.txt', 'skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py', 'skillfind/frontmatter.py',
-    'skillfind/reader.py', 'skillfind/store.py']) {
+    'skillfind/reader.py', 'skillfind/store.py', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js', 'skillfind/core.js',
+    'skillfind/frontmatter.js', 'skillfind/pycompat.js', 'skillfind/reader.js', 'skillfind/store.js']) {
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');

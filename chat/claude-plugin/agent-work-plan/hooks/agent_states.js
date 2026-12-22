@@ -1,0 +1,363 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+// Source: agent-tower shared/plugin/claude/agent_states.js; sync-shared.js copies it, so edit it there.
+
+'use strict';
+/*
+ * What other agents' conversations are doing, as steward.js and steward-peek.py report it: the attention files every VS
+ * Code window with Agent Tower writes in the shared folder (Agent Tower's docs/protocol.md, "Notifications"), read the
+ * same way as in the extension's src/agent-states.js.
+ *
+ * A window lists its sources' running conversations there, leaving out stopped ones whose reply has been read. A
+ * conversation whose agent goes on in Agent Tower's conversation host with no window showing it, as after its tab
+ * closed, is in no window's file: the host's state file says what it does (in_host(), hosted()), and read() takes it
+ * from there. A conversation that neither lists is stopped, or no window has it open and its agent does not run in the
+ * host.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { PyFloat, py_float, match } = require('./pycompat');
+const { alive } = require('./proc_alive');
+const source_ids = require('./source_ids');
+const steward_table = require('./steward_table');
+
+const ATTENTION_DIR = 'attention';
+const FORMAT = 1;
+const STALE_SECONDS = 60;
+const MAX_ITEMS = 200;
+const MAX_TOOL = 80;
+/* Ends in $, which in Python's re also matches before a newline that ends the text: applied through matchEnd(). */
+const WINDOW = /^[0-9a-z]+-[0-9a-f]{8}\.json$/;
+const RANK = { waiting: 0, working: 1, background: 2, stopped: 3 };
+const OF_STATE = { prompt: 'waiting', working: 'working', unread: 'stopped', idle: 'stopped' };
+const KINDS = ['permission', 'question', 'plan', 'choice', 'planQuestion'];
+
+/* The characters Python's str.split() splits at: JavaScript's \s has U+FEFF and lacks U+001C to U+001F and U+0085. */
+const SPACES = /[\t\n\u000b\u000c\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u;
+/* Strict UTF-8 that keeps a byte order mark, as Python's open(encoding="utf-8") reads: a file that is not UTF-8, or
+   starts with a mark, does not parse. */
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+class KeyError extends Error {
+  constructor(key) {
+    super(`'${key}'`);
+    this.name = 'KeyError';
+  }
+}
+
+class AttributeError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'AttributeError';
+  }
+}
+
+const own = (d, k) => Object.prototype.hasOwnProperty.call(d, k);
+
+/* A JSON object, Python's dict. */
+const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PyFloat);
+
+/* Python's isinstance(v, (int, float)) and not isinstance(v, bool): load() gives a float as a PyFloat. */
+const isNumber = (v) => typeof v === 'number' || v instanceof PyFloat;
+
+/* Python's v == 1 for a value read from JSON: True and 1.0 are equal to it. */
+const isOne = (v) => v === 1 || v === true || (v instanceof PyFloat && v.value === 1);
+
+/* Python's bool(v). */
+function truthy(v) {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
+  if (v instanceof PyFloat) return v.value !== 0;
+  if (typeof v === 'object') return Object.keys(v).length > 0;
+  return true;
+}
+
+/* The name of Python's type for a value read from JSON. */
+function typeName(v) {
+  if (typeof v === 'string') return 'str';
+  if (typeof v === 'boolean') return 'bool';
+  if (Array.isArray(v)) return 'list';
+  if (v instanceof PyFloat) return 'float';
+  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
+  if (v === null || v === undefined) return 'NoneType';
+  return 'dict';
+}
+
+/* Python's "%s" % v for a string, a bool or a number. */
+function pyStr(v) {
+  if (typeof v === 'boolean') return v ? 'True' : 'False';
+  return String(v);
+}
+
+/* Python's `x in d` for dict `d` with string keys: a list or a dict, which Python cannot hash, raises its TypeError. */
+function has(d, x) {
+  if (Array.isArray(x) || isDict(x)) throw new TypeError(`unhashable type: '${typeName(x)}'`);
+  return typeof x === 'string' && own(d, x);
+}
+
+/* re.match(`re`, `text`) for a pattern ending in $: also a match of `text` without the one newline that ends it. */
+function matchEnd(re, text) {
+  return match(re, text) || (text.endsWith('\n') ? match(re, text.slice(0, -1)) : null);
+}
+
+/* The first `n` code points of `s`. */
+const head = (s, n) => [...s].slice(0, n).join('');
+
+/* The values of the parameters `names` after the required ones, given in order or by name in an options object last
+   (pycompat's keyword arguments); null for one not given. */
+function argsOf(rest, names) {
+  const given = rest.slice();
+  const last = given[given.length - 1];
+  const proto = isDict(last) ? Object.getPrototypeOf(last) : undefined;
+  const kw = proto === Object.prototype || proto === null ? given.pop() : {};
+  return names.map((n, i) => (own(kw, n) ? kw[n] : i < given.length ? given[i] : null));
+}
+
+/* os.path.join: on Linux and macOS posixpath's, which leaves the parts as they are, a part starting with / beginning the
+   path anew. */
+function pjoin(a, ...parts) {
+  if (process.platform === 'win32') return path.join(a, ...parts);
+  let p = a;
+  for (const b of parts) {
+    if (b.startsWith('/')) p = b;
+    else if (!p || p.endsWith('/')) p += b;
+    else p += `/${b}`;
+  }
+  return p;
+}
+
+/* posixpath.normpath: one or two leading slashes kept (three or more are one), "." and ".." resolved. */
+function normpath(p) {
+  if (!p) return '.';
+  let lead = p.startsWith('/') ? 1 : 0;
+  if (lead && p.startsWith('//') && !p.startsWith('///')) lead = 2;
+  const comps = [];
+  for (const c of p.split('/')) {
+    if (c === '' || c === '.') continue;
+    if (c !== '..' || (!lead && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(c);
+    else if (comps.length) comps.pop();
+  }
+  return `${'/'.repeat(lead)}${comps.join('/')}` || '.';
+}
+
+/* os.path.abspath. */
+function abspath(p) {
+  if (process.platform === 'win32') return path.resolve(p);
+  return normpath(p.startsWith('/') ? p : pjoin(process.cwd(), p));
+}
+
+/* os.path.expanduser("~"): HOME without the slashes that end it ("/" when nothing is left), or the account's home folder
+   when HOME is not set; Node's home folder on Windows. */
+function userHome() {
+  if (process.platform === 'win32') return os.homedir();
+  let home = process.env.HOME;
+  if (home === undefined) {
+    try { home = os.userInfo().homedir; } catch (_) { return '~'; }
+  }
+  return home.replace(/\/+$/, '') || '/';
+}
+
+/* os.listdir(dir): the names in the order the system gives them, as fs.readdirSync, which sorts them, does not. */
+function listdir(dir) {
+  const d = fs.opendirSync(dir);
+  const names = [];
+  try {
+    for (let e = d.readSync(); e; e = d.readSync()) names.push(e.name);
+  } finally {
+    d.closeSync();
+  }
+  return names;
+}
+
+/* An error of the system, Python's OSError. */
+const isOSError = (e) => Boolean(e) && typeof e.syscall === 'string';
+
+/* json.load of the file `file`. A number written with a fraction or an exponent, a float in Python, comes back as a
+   PyFloat, so that a check for an int can tell it apart; a Node that gives a reviver no source text (before Node 21)
+   reads every number as an int. Throws when the file cannot be read or does not parse. */
+function load(file) {
+  const text = UTF8.decode(fs.readFileSync(file));
+  return JSON.parse(text, (key, value, context) => (typeof value === 'number' && context && /[.eE]/.test(context.source) ? py_float(value) : value));
+}
+
+function shared_home() {
+  return process.env.AGENT_WORK_PLAN_HOME || pjoin(userHome(), '.agent-work-plan');
+}
+
+/* {kind}, with "tool" for a permission whose tool is known, or null. */
+function reason_of(raw) {
+  if (!isDict(raw) || !KINDS.includes(raw.kind)) return null;
+  if (raw.kind !== 'permission') return { kind: raw.kind };
+  const tool = typeof raw.tool === 'string' ? head(raw.tool.split(SPACES).filter((w) => w).join(' '), MAX_TOOL) : '';
+  return tool ? { kind: 'permission', tool } : { kind: 'permission' };
+}
+
+function detailOf(r) {
+  if (!truthy(r)) return 0;
+  return r.kind === 'permission' && !truthy(r.tool) ? 1 : 2;
+}
+
+/* [key, item] for each of another agent's conversations listed in a live window's attention file. */
+function* items(now, directory) {
+  const t = now === null || now === undefined ? Date.now() : now;
+  const dir = directory || pjoin(shared_home(), ATTENTION_DIR);
+  let names;
+  try {
+    names = listdir(dir);
+  } catch (e) {
+    if (isOSError(e)) return;
+    throw e;
+  }
+  for (const name of names) {
+    if (!matchEnd(WINDOW, name)) continue;
+    let d;
+    try { d = load(pjoin(dir, name)); } catch (_) { continue; }
+    const at = isDict(d) ? d.at : null;
+    if (!isDict(d) || !isOne(d.format) || !Array.isArray(d.items) || !isNumber(at) || !(t - Number(at) < STALE_SECONDS * 1000)) continue;
+    for (const raw of d.items.slice(0, MAX_ITEMS)) {
+      if (!isDict(raw) || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string' || raw.sourceId === steward_table.CLAUDE) continue;
+      const key = source_ids.canonical_key(`${raw.sourceId}:${raw.sessionId}`);
+      // steward_table.KEY already ends like Python's $, so it is matched as it stands.
+      if (match(steward_table.KEY, key)) yield [key, raw];
+    }
+  }
+}
+
+/* shown(key, now=None, directory=None): whether a live window's attention file lists conversation `key` as shown there
+   (its "here"). */
+function shown(key, ...rest) {
+  const [now, directory] = argsOf(rest, ['now', 'directory']);
+  for (const [k, raw] of items(now, directory)) if (k === key && raw.here === true) return true;
+  return false;
+}
+
+/* The folder of Agent Tower's conversation host (its src/agent-host/dirs.js home()). */
+function host_home() {
+  const given = process.env.AGENT_TOWER_HOST_HOME;
+  return given ? abspath(given) : pjoin(userHome(), '.agent-tower');
+}
+
+/* This machine's name as the host's folder is named (dirs.js hostName()). */
+function hostName() {
+  const first = (os.hostname() || 'localhost').split('.')[0];
+  return first.replace(/[^A-Za-z0-9_-]/gu, '_').slice(0, 64) || 'localhost';
+}
+
+const HOST_SOURCE = { claude: steward_table.CLAUDE, codex: 'codex', opencode: 'opencode', antigravity: 'antigravity' };
+
+/*
+ * hosted(home=None): key -> {activity, waitingFor} for each conversation the running conversation host has open, read
+ * from its instance's state.json (src/agent-host/state.js): the newest instance whose process runs. Claude Code's keys
+ * are the bare session id, as steward_table names them.
+ */
+function hosted(...rest) {
+  const [home] = argsOf(rest, ['home']);
+  const folder = pjoin(home || host_home(), 'run', hostName(), 'instances');
+  let names;
+  try {
+    names = listdir(folder);
+  } catch (e) {
+    if (isOSError(e)) return {};
+    throw e;
+  }
+  const states = [];
+  for (const name of names) {
+    let d;
+    try { d = load(pjoin(folder, name, 'state.json')); } catch (_) { continue; }
+    if (isDict(d) && typeof d.pid === 'number' && d.pid > 0) states.push(d);
+  }
+  /* Newest first, by a stable sort, as Python's sort with reverse=True keeps instances started at the same time in the
+     order they were listed. */
+  const startedAt = (d) => (isNumber(d.startedAt) || typeof d.startedAt === 'boolean' ? Number(d.startedAt) : 0);
+  states.sort((a, b) => {
+    const x = startedAt(a);
+    const y = startedAt(b);
+    return x > y ? -1 : x < y ? 1 : 0;
+  });
+  const live = states.find((d) => alive(d.pid)) || null;
+  const convs = live ? live.conversations : null;
+  const out = {};
+  for (const c of (isDict(convs) ? Object.values(convs) : [])) {
+    if (!isDict(c) || typeof c.id !== 'string' || !has(HOST_SOURCE, c.engine)) continue;
+    const source = HOST_SOURCE[c.engine];
+    const key = source === steward_table.CLAUDE ? c.id.toLowerCase() : source_ids.canonical_key(`${source}:${c.id}`);
+    if (!steward_table.parse(key)) continue;
+    const activity = has(RANK, c.state) ? c.state : 'stopped';
+    out[key] = { activity, waitingFor: activity === 'waiting' ? reason_of(c.waitingFor) : null };
+  }
+  return out;
+}
+
+/* in_host(key, home=None): whether the conversation host has conversation `key` open: its agent goes on whether or not
+   a window shows it. */
+function in_host(key, ...rest) {
+  const [home] = argsOf(rest, ['home']);
+  const k = steward_table.managed_id(key);
+  return Boolean(k) && own(hosted(home), k);
+}
+
+/* open_now(key, now=None, directory=None, home=None): whether conversation `key` is open: a window shows it, or its
+   agent goes on in the conversation host. */
+function open_now(key, ...rest) {
+  const [now, directory, home] = argsOf(rest, ['now', 'directory', 'home']);
+  return shown(key, now, directory) || in_host(key, home);
+}
+
+/*
+ * read(now=None, directory=None, home=None): key -> {activity, unseen, waitingFor}: from the windows' attention files,
+ * and for a conversation that no window lists, from the conversation host's state file while it is at work or waiting
+ * there.
+ */
+function read(...rest) {
+  const [now, directory, home] = argsOf(rest, ['now', 'directory', 'home']);
+  const out = {};
+  for (const [key, raw] of items(now, directory)) {
+    let activity;
+    if (has(RANK, raw.activity)) activity = raw.activity;
+    else activity = has(OF_STATE, raw.state) ? OF_STATE[raw.state] : '';
+    const unseen = typeof raw.unseen === 'boolean' ? raw.unseen : raw.state === 'unread';
+    if (!activity || (activity === 'stopped' && !unseen)) continue;
+    const it = { activity, unseen, waitingFor: activity === 'waiting' ? reason_of(raw.waitingFor) : null };
+    const had = own(out, key) ? out[key] : null;
+    if (!had) {
+      out[key] = it;
+      continue;
+    }
+    const win = RANK[activity] < RANK[had.activity] ? it : had;
+    out[key] = {
+      activity: win.activity,
+      unseen: had.unseen || unseen,
+      waitingFor: win.activity === 'waiting' ? (detailOf(it.waitingFor) > detailOf(had.waitingFor) ? it.waitingFor : had.waitingFor) : null,
+    };
+  }
+  for (const [key, h] of Object.entries(hosted(home))) {
+    if (own(out, key) || !steward_table.is_other(key) || h.activity === 'stopped') continue;
+    out[key] = { activity: h.activity, unseen: false, waitingFor: h.waitingFor };
+  }
+  return out;
+}
+
+function words(st) {
+  if (!truthy(st)) return 'idle, or not open in any window';
+  if (!own(st, 'activity')) throw new KeyError('activity');
+  if (st.activity === 'waiting') {
+    const w = truthy(st.waitingFor) ? st.waitingFor : {};
+    if (!isDict(w)) throw new AttributeError(`'${typeName(w)}' object has no attribute 'get'`);
+    if (w.kind === 'permission') return `waiting for the user to approve ${pyStr(truthy(w.tool) ? w.tool : 'a tool')} in its window`;
+    if (w.kind === 'question') return 'waiting for the user to answer a question in its window';
+    return 'waiting for the user in its window';
+  }
+  if (st.activity === 'working') return 'working';
+  if (st.activity === 'background') return 'running background work';
+  return truthy(st.unseen) ? 'idle, reply not read by the user' : 'idle';
+}
+
+module.exports = {
+  ATTENTION_DIR, FORMAT, STALE_SECONDS, MAX_ITEMS, MAX_TOOL, WINDOW, RANK, OF_STATE, KINDS, HOST_SOURCE,
+  shared_home, reason_of, shown, host_home, hosted, in_host, open_now, read, words,
+};

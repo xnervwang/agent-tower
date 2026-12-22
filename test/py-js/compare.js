@@ -23,8 +23,19 @@
  * text there with \r\n and the Node scripts with \n, and each side reads the other's. Exit status 0 when every case agrees, 1 when one
  * does not, 2 for a case that cannot be read.
  *
+ * The name of one of the plugin's scripts is the one place the two forms differ on purpose: each names the scripts in its
+ * own form. A command that runs one, "<python> <hooks>/<name>.py" from Python and "<Agent Tower's launcher>
+ * <hooks>/<name>.js" from Node, is put back as "<run <name>>", quoted or not; a launcher with a .py script, or Python
+ * with a .js one, is left as it is. Any other "<name>.py" or "<name>.js", for a script the hooks folder has a .py of, is
+ * put back as "<name>.<script>"; from Node, "<name>.py" only while the folder has no <name>.js yet, as that script still
+ * runs only in Python, so a Node script that names another script's Python form once that has a Node one is found.
+ *
  * A case is a JSON file:
  *   agent     "claude", "codex", "opencode" or "antigravity": whose hooks folder (default "claude")
+ *   dir       a folder under the agent's agent-work-plan/ (e.g. "vendor/skillfind") to take the module or script from
+ *             instead of hooks/: there `module` is a dotted name in a package ("skillfind.core", imported as Python
+ *             imports it, required as <dir>/skillfind/core.js) and `script` a package run as a program (python -m
+ *             <script>, node <dir>/<script>/__main__.js)
  *   files     a folder beside the case copied as each root, or an object { "<path under the root>": "<text>" }
  *   env       { NAME: value } added to the environment
  *   mask      [pattern, ...]: regular expressions whose matches in any output or file become "<masked>" on both sides
@@ -89,11 +100,12 @@ print(json.dumps(out))
 const JS_CALLS = `
 const fs = require('fs');
 const path = require('path');
-const mod = require(path.join(process.argv[1], process.argv[2] + '.js'));
+const mod = require(path.join(process.argv[1], ...process.argv[2].split('.')) + '.js');
 const plain = (v) => {
   if (v instanceof Set) return [...v].map(plain).sort();
   if (Array.isArray(v)) return v.map(plain);
   if (v instanceof RegExp) return { pattern: v.source };
+  if (v && typeof v === 'object' && v.constructor && v.constructor.name === 'PyFloat') return v.value;
   if (v === null || v === undefined) return null;
   if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = plain(v[k]); return o; }
   if (['boolean', 'number', 'string'].includes(typeof v)) return v;
@@ -110,6 +122,15 @@ for (const c of JSON.parse(fs.readFileSync(0, 'utf8'))) {
   } catch (e) { out.push({ raised: (e && (e.name !== 'Error' ? e.name : e.constructor && e.constructor.name)) || 'Error', message: String(e && e.message !== undefined ? e.message : e) }); }
 }
 process.stdout.write(JSON.stringify(out) + '\\n');
+`;
+
+/* Python's side of a script case with a `dir`: the package run as python -m runs it. */
+const PY_PACKAGE = `
+import runpy, sys
+sys.path.insert(0, sys.argv[1])
+name = sys.argv[2]
+sys.argv = [name] + sys.argv[3:]
+runpy.run_module(name, run_name="__main__", alter_sys=True)
 `;
 
 /* This machine's name, and the name of its folder under the host's run/ (dirs.js hostName()). */
@@ -148,7 +169,9 @@ function treeOf(root) {
   const walk = (rel) => {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) { if (e.name !== '__pycache__') walk(r); } else if (e.isFile()) out[r] = fs.readFileSync(path.join(root, r), 'utf8');
+      /* Python's compiled files: __pycache__ beside a module, and pycache, where a script that sets sys.pycache_prefix
+         to a folder of its data keeps them (hook_runner.py, from Python 3.8). */
+      if (e.isDirectory()) { if (e.name !== '__pycache__' && e.name !== 'pycache') walk(r); } else if (e.isFile()) out[r] = fs.readFileSync(path.join(root, r), 'utf8');
     }
   };
   walk('');
@@ -168,11 +191,34 @@ function rootForms(root) {
   return [...forms].sort((a, b) => b.length - a.length);
 }
 
-/* `text` with this side's root written as "{ROOT}" and the case's masks applied. */
-function norm(text, root, masks) {
+/* A script run by Python, or by Agent Tower's Node launcher, each word quoted or not. */
+const RUNS = [
+  /(['"]?)([^\s'"]*\bpython[0-9.]*(?:\.exe)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.py\3(?![A-Za-z0-9_.-])/g,
+  /(['"]?)([^\s'"]*\brun-node(?:\.cmd)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.js\3(?![A-Za-z0-9_.-])/g,
+];
+
+/* The scripts of hooks folder `hooks`: `py`, the names with a .py there, and `js`, those of them with a .js too. */
+function scriptsOf(hooks) {
+  let names = [];
+  try { names = fs.readdirSync(hooks); } catch (_) { /* no folder: no names */ }
+  const py = new Set(names.filter((n) => n.endsWith('.py')).map((n) => n.slice(0, -3)));
+  return { py, js: new Set([...py].filter((n) => names.includes(`${n}.js`))) };
+}
+
+/* A script's name with .py or .js, not inside a longer name. */
+const SCRIPT_NAME = /(?<![A-Za-z0-9_.-])([A-Za-z0-9_-]+)\.(py|js)(?![A-Za-z0-9_.-])/g;
+
+/* `text` from side `side` ("py" or "js") with this side's root written as "{ROOT}", the plugin's scripts named as
+   above (`scripts`, scriptsOf() the case's hooks folder) and the case's masks applied. */
+function norm(text, root, masks, side, scripts) {
   let t = String(text);
   if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
+  for (const re of RUNS) t = t.replace(re, (all, q1, prog, q2, dir, name) => `<run ${name}>`);
+  t = t.replace(SCRIPT_NAME, (all, name, ext) => {
+    const own = side === 'py' || ext === 'js' || !scripts.js.has(name);
+    return own && scripts.py.has(name) ? `${name}.<script>` : all;
+  });
   for (const m of masks) t = t.replace(m, '<masked>');
   return t;
 }
@@ -183,24 +229,27 @@ const callsHere = (c) => (c.calls || []).filter((call) => !(Array.isArray(call.s
 function runSide(c, caseDir, side, { python }) {
   const root = rootFor(c, caseDir);
   const hooks = hooksOf(c.agent || 'claude');
+  const base = c.dir ? path.join(path.dirname(hooks), ...c.dir.split('/')) : hooks;
   const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', ...fill(c.env || {}, root) };
   delete env.ELECTRON_RUN_AS_NODE;
+  const ext = side === 'py' ? 'py' : 'js';
   let r;
   if (c.module) {
-    const file = path.join(hooks, `${c.module}.${side === 'py' ? 'py' : 'js'}`);
+    const file = path.join(base, ...c.module.split('.')) + `.${ext}`;
     if (!fs.existsSync(file)) return { root, missing: file };
     r = side === 'py'
-      ? childProcess.spawnSync(python, ['-c', PY_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' })
-      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' });
+      ? childProcess.spawnSync(python, ['-c', PY_CALLS, base, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' })
+      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, base, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' });
   } else {
-    const file = path.join(hooks, `${c.script}.${side === 'py' ? 'py' : 'js'}`);
+    const file = c.dir ? path.join(base, c.script, `__main__.${ext}`) : path.join(hooks, `${c.script}.${ext}`);
     if (!fs.existsSync(file)) return { root, missing: file };
     let input = '';
     if (typeof c.stdin === 'string') input = fill(c.stdin, root);
     else if (c.stdin && typeof c.stdin === 'object' && typeof c.stdin.file === 'string') input = fill(fs.readFileSync(path.join(caseDir, c.stdin.file), 'utf8'), root);
     else if (c.stdin !== undefined) input = JSON.stringify(fill(c.stdin, root));
     const prog = side === 'py' ? python : process.execPath;
-    const args = [file, ...fill(c.args || [], root)];
+    const filled = fill(c.args || [], root);
+    const args = side === 'py' && c.dir ? ['-c', PY_PACKAGE, base, c.script, ...filled] : [file, ...filled];
     if (c.stdin_as === 'file') {
       /* Outside the root, so that the file is not among those compared. */
       const given = `${root}.stdin`;
@@ -216,6 +265,9 @@ function runSide(c, caseDir, side, { python }) {
 /* The differences between the two sides of case `c`, as lines; [] when they agree. */
 function differences(c, py, js) {
   const masks = (c.mask || []).map((m) => new RegExp(m, 'g'));
+  const scripts = scriptsOf(hooksOf(c.agent || 'claude'));
+  const normPy = (t) => norm(t, py.root, masks, 'py', scripts);
+  const normJs = (t) => norm(t, js.root, masks, 'js', scripts);
   const out = [];
   for (const [side, r] of [['Python', py], ['Node', js]]) {
     if (r.missing) out.push(`${side}: ${r.missing} is not there`);
@@ -226,24 +278,24 @@ function differences(c, py, js) {
   if (c.module) {
     let a;
     let b;
-    try { a = JSON.parse(norm(py.stdout, py.root, masks)); } catch (_) { return [`Python's calls did not finish: ${norm(py.stderr, py.root, masks).slice(-2000)}`]; }
-    try { b = JSON.parse(norm(js.stdout, js.root, masks)); } catch (_) { return [`Node's calls did not finish: ${norm(js.stderr, js.root, masks).slice(-2000)}`]; }
+    try { a = JSON.parse(normPy(py.stdout)); } catch (_) { return [`Python's calls did not finish: ${normPy(py.stderr).slice(-2000)}`]; }
+    try { b = JSON.parse(normJs(js.stdout)); } catch (_) { return [`Node's calls did not finish: ${normJs(js.stderr).slice(-2000)}`]; }
     /* A TypeError is compared by its class alone (see above). */
     const shape = (r) => (r && r.raised === 'TypeError' ? { raised: 'TypeError' } : r);
     callsHere(c).forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(shape(a[i]))), JSON.stringify(sorted(shape(b[i])))));
     return out;
   }
   say('exit status', py.code, js.code);
-  say('standard output', norm(py.stdout, py.root, masks), norm(js.stdout, js.root, masks));
+  say('standard output', normPy(py.stdout), normJs(js.stdout));
   const mode = c.stderr || 'exact';
-  if (mode === 'exact') say('standard error', norm(py.stderr, py.root, masks), norm(js.stderr, js.root, masks));
+  if (mode === 'exact') say('standard error', normPy(py.stderr), normJs(js.stderr));
   else if (mode === 'empty') say('standard error being empty', py.stderr === '', js.stderr === '');
   const fa = py.files;
   const fb = js.files;
   for (const f of [...new Set([...Object.keys(fa), ...Object.keys(fb)])].sort()) {
     if (!(f in fa)) out.push(`file ${f}: only Node wrote it`);
     else if (!(f in fb)) out.push(`file ${f}: only Python wrote it`);
-    else say(`file ${f}`, norm(fa[f], py.root, masks), norm(fb[f], js.root, masks));
+    else say(`file ${f}`, normPy(fa[f]), normJs(fb[f]));
   }
   return out;
 }

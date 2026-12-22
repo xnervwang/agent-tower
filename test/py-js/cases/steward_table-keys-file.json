@@ -1,0 +1,42 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": {
+    "shared/source-ids.json": "{\"format\": 1, \"opencode\": \"opencode\"}\n"
+  },
+  "calls": [
+    {
+      "function": "parse",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    }
+  ]
+}
