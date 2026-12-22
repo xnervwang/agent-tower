@@ -14,7 +14,7 @@ Send a message when the work needs another conversation to know or do something.
 
 ## Find the conversation
 
-In `run_command`, start `hooks/message.py list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
+In `run_command`, start `hooks/message.js list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
 
 The list gives the title, agent and key for every other conversation on this machine that is running or shown in a VS Code window. For each conversation, it tells you how to send a message or why you cannot. When it gives Agent Tower as the way to send, it also says whether a VS Code window shows the conversation. Use the full key, `<source id>:<session id>`, for example `codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61`. The source IDs are `claude-code`, `codex`, `antigravity` and `opencode`; a key with `opencode-plus`, OpenCode's earlier ID, names the same conversation.
 
@@ -29,7 +29,7 @@ Send from this conversation and include the message text in the call itself. Kee
 In `run_command`, replace `python3` with the interpreter you used for `list`. Use the full script path and put the message in a here-document in the command itself:
 
 ```sh
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js send --to <key> <<'EOF'
 <the message>
 EOF
 ```
@@ -38,9 +38,10 @@ On Windows, `run_command` uses Windows PowerShell, which has no here-documents; 
 
 ```powershell
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
+$env:ELECTRON_RUN_AS_NODE = '1'
 @'
 <the message>
-'@ | python3 "$HOME\.gemini\config\plugins\agent-work-plan\hooks\message.py" send --to <key>
+'@ | & '<the Node program>' "$HOME\.gemini\config\plugins\agent-work-plan\hooks\message.js" send --to <key>
 ```
 
 Agent Tower refuses a message redirected from a file.

@@ -259,7 +259,7 @@ If the server is unavailable, use `run_command` with the full row command from t
 Before you add the first row, the plugin does not inject a block. If you have worked for a while without a plan, look
 for the note the plugin added once, at the end of a turn, to offer one: it names the plan file and gives the full
 fallback command ending in `add <state> TITLE`, with the Python name that works on this machine. Without the note, use
-Python to run `hooks/plan-row.py` from the plugin folder `~/.gemini/config/plugins/agent-work-plan`, followed by the
+Python to run `hooks/plan-row.js` from the plugin folder `~/.gemini/config/plugins/agent-work-plan`, followed by the
 plan file's absolute path. Then pass `set <row> [<state>]` or `add <state> <title>`. With `set`, omit `<state>` to keep
 the row's current state. Pass options as flags, such as `--waiting-on` for `waiting_on` and `--awaits-title` for
 `awaits_title`. The command follows the same rules as the tools. Do not write the plan file with `write_file` or

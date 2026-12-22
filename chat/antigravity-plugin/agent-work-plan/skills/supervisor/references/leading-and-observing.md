@@ -9,7 +9,7 @@ conversation over:
 1. Run, with the conversation's session id or key:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --take-lead <session id or key> --ask
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --take-lead <session id or key> --ask
    ```
 
    Agent Tower notes that you asked and gives you a question for the user, which the script prints.
@@ -51,7 +51,7 @@ as the user's own words"). If the recipient is not a supervisor and needs the us
 list with you as its lead. Follow "Changing your list". If another supervisor leads the conversation, follow the
 take-over steps above.
 
-In the messages skill, use `message.py list` to find the recipient, then `message.py send` when the list gives Agent
+In the messages skill, use `message.js list` to find the recipient, then `message.js send` when the list gives Agent
 Tower as the way to send.
 
 When the user agrees that another supervisor takes over a conversation you lead, a notice asks you to hand it over.
@@ -59,7 +59,7 @@ Hand it over at once, with a short note for the conversation: what you had asked
 the other supervisor takes over from now on. Do not pass on anything else.
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --hand-over <session id or key> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --hand-over <session id or key> <<'EOF'
 <the note>
 EOF
 ```

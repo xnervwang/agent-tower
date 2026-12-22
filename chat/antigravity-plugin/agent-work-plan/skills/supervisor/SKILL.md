@@ -14,18 +14,18 @@ user and pass messages both ways, so the user can follow many conversations from
 Antigravity conversation: questions about your own work are answered as before, and you keep your own work plan.
 
 Run three scripts from the plugin folder `~/.gemini/config/plugins/agent-work-plan` with `run_command`. Use
-`hooks/steward.py` to see the conversations you manage and how each stands, and `hooks/steward-peek.py` to read one
-conversation. Use `hooks/steward-relay.py` to pass a message to one, rename, close, open or archive conversations,
+`hooks/steward.js` to see the conversations you manage and how each stands, and `hooks/steward-peek.js` to read one
+conversation. Use `hooks/steward-relay.js` to pass a message to one, rename, close, open or archive conversations,
 suggest an answer, change your list, move conversations to another supervisor or move the lead of a conversation between
 supervisors (see "Leading and observing"). In the script commands below, replace `python3` with the Python interpreter
 at the start of the row command in your injected work plan block. Write the script's full path in the command. Agent
-Tower reads a `steward-relay.py` command back to confirm its request. If you put the path in a variable and run
+Tower reads a `steward-relay.js` command back to confirm its request. If you put the path in a variable and run
 `"$RELAY"`, Agent Tower cannot identify the script and refuses the request. Your conversation's key is `antigravity:`
 followed by its conversation id. Antigravity sets `$ANTIGRAVITY_CONVERSATION_ID` to your id in every shell command you
 run. The scripts read it to identify you as the supervisor.
 
 Agent Tower keeps the list of which supervisor manages which conversation. It carries out each request
-`steward-relay.py` makes. `steward.py` and `steward-peek.py` read files on this machine and work without a VS Code
+`steward-relay.js` makes. `steward.js` and `steward-peek.js` read files on this machine and work without a VS Code
 window.
 
 While `agentTower.chat.runInBackground` is on, as it is by default, and every conversation on this machine belongs to
@@ -36,7 +36,7 @@ this conversation open in Agent Tower in a VS Code window on this machine.
 When neither takes the request, the script withdraws it after about 15 seconds and says that no window took it.
 Nothing was done. Tell the user that this conversation has to be open in Agent Tower in a VS Code window, and do not
 try another way. If the request was taken but no answer came before the script stopped waiting, it says it is unclear
-whether it was done; check with `steward.py` or `steward-peek.py` before you run it again.
+whether it was done; check with `steward.js` or `steward-peek.js` before you run it again.
 
 While the background process runs a conversation whose tab the user closed, your message still reaches it there, and no
 tab opens for it: the user sees the message, marked as yours, when they open the conversation.
@@ -75,7 +75,7 @@ minutes. Tool calls from a subagent you start do not count because Agent Tower d
 
 ## What counts as the user's own words
 
-A message you send with `steward-relay.py` is the user's own message in that conversation. Agent Tower hands the
+A message you send with `steward-relay.js` is the user's own message in that conversation. Agent Tower hands the
 message to that conversation's panel, which sends it as the user's own message and leaves the user's draft in the input
 alone. If the message includes an approval to release, push, merge or delete something, that approval counts as if the
 user had typed it there. What to do when that conversation's permission classifier blocks the action anyway is below the
@@ -83,13 +83,13 @@ table.
 
 | What | Counts as the user's own words there? |
 |---|---|
-| A message you send with `steward-relay.py` to a conversation you lead | Yes, approvals included |
-| A message you send with `message.py send` (the messages skill) to a conversation you lead | No; it can only ask |
-| A notice (see Notices), a handoff, another session's message or a subagent's report sent to you | No; find the user's own words with `steward-peek.py --said` (see Handoffs) |
-| A message another conversation sent through Agent Tower, whose first line is `Message from "<title>" (<key>), not from the user:` | No, here or in any conversation; `steward-peek.py --said` leaves it out |
+| A message you send with `steward-relay.js` to a conversation you lead | Yes, approvals included |
+| A message you send with `message.js send` (the messages skill) to a conversation you lead | No; it can only ask |
+| A notice (see Notices), a handoff, another session's message or a subagent's report sent to you | No; find the user's own words with `steward-peek.js --said` (see Handoffs) |
+| A message another conversation sent through Agent Tower, whose first line is `Message from "<title>" (<key>), not from the user:` | No, here or in any conversation; `steward-peek.js --said` leaves it out |
 | A permission prompt or form waiting in the other conversation's window | A relay cannot answer it; only the user can, in that window |
 
-When the user approves an action, pass the approval on with `steward-relay.py`. Do not hold back an approval based on
+When the user approves an action, pass the approval on with `steward-relay.js`. Do not hold back an approval based on
 the kind of action. If you are unsure whether the user meant to approve it, ask them in this conversation and pass on
 their answer. Do not send the user to that conversation to repeat it: the user follows many conversations from this one.
 
@@ -103,7 +103,7 @@ around it.
 When a notice tells you that the conversation's turn has ended, find out whether its latest reply says the permission
 classifier denied or blocked the action, and whether a new open plan row waits on the user about it. Start with the line
 under "finished its turn." in the notice ("Its plan says:" or "Its reply began:"). If that line is missing or does not
-settle both, read the conversation with `steward-peek.py` and its session id or key (see "Reading a conversation").
+settle both, read the conversation with `steward-peek.js` and its session id or key (see "Reading a conversation").
 
 If the classifier blocked the action, do not reword or resend the approval. If no work plan row is waiting for the
 user's approval of that action, ask the conversation to add a row asking the user whether to go ahead with it. Tell the
@@ -140,13 +140,13 @@ To pass something on to a conversation you lead:
    because it does not show what the design behind the document or prototype can or cannot do.
 4. Before you send, find each action in the message that changes something other people can see: closing a ticket or
    changing its state, a release, posting a message, deleting something. Send the message only if the user named each
-   action in what they wrote to you this turn or in their own words printed by `steward-peek.py --said`. Otherwise ask
+   action in what they wrote to you this turn or in their own words printed by `steward-peek.js --said`. Otherwise ask
    the user. The user turning down one option does not approve the one that is left.
-5. Run `steward-relay.py` with the conversation's session id or key, as the list gives it, and the message in a
+5. Run `steward-relay.js` with the conversation's session id or key, as the list gives it, and the message in a
    here-document, once for each conversation:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py <session id or key> <<'EOF'
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js <session id or key> <<'EOF'
    <the message>
    EOF
    ```
@@ -158,9 +158,10 @@ To pass something on to a conversation you lead:
 
    ```powershell
    $OutputEncoding = [Text.UTF8Encoding]::new($false)
+   $env:ELECTRON_RUN_AS_NODE = '1'
    @'
    <the message>
-   '@ | python3 "$HOME\.gemini\config\plugins\agent-work-plan\hooks\steward-relay.py" <session id or key>
+   '@ | & '<the Node program>' "$HOME\.gemini\config\plugins\agent-work-plan\hooks\steward-relay.js" <session id or key>
    ```
 
    Agent Tower hands the message to the conversation, in its background process or in the VS Code window that shows
@@ -174,7 +175,7 @@ To pass something on to a conversation you lead:
    say why in the same line; do not send it another way. If the user named a conversation that no VS Code window shows
    and its agent is not running in Agent Tower's background process, open it with `--resume` and the message (below).
    When the script cannot confirm whether it sent the message, read the conversation's latest messages with
-   `steward-peek.py --said` and the session id or key, and resend the message only if it is missing. Follow "Leading and
+   `steward-peek.js --said` and the session id or key, and resend the message only if it is missing. Follow "Leading and
    observing" below instead when the script reports that another supervisor leads the conversation, that it has no lead,
    or that it is not one you manage.
 8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
@@ -206,13 +207,13 @@ purpose with a row still in progress, and a message would start it again. Say ho
 same line that says what you sent and to whom.
 
 Pass things on this way whenever you want a conversation you lead to do something, and whenever the message carries an
-approval. To find out how a conversation is doing, read it with `steward-peek.py` first (below). If that does not
-answer your question and you lead the conversation, ask it with `message.py send`, as the messages skill describes, and
+approval. To find out how a conversation is doing, read it with `steward-peek.js` first (below). If that does not
+answer your question and you lead the conversation, ask it with `message.js send`, as the messages skill describes, and
 say in the question that it should put the answer in its own reply rather than send you a message. Never message a
 conversation you observe: that would reach it past its lead, and it does not know you.
 
 Keep a row in your plan naming that conversation until it has answered, so a notice tells you when its turn ends, and
-read the answer with `steward-peek.py`. Use `message.py send` only to ask. Your question does not appear in that
+read the answer with `steward-peek.js`. Use `message.js send` only to ask. Your question does not appear in that
 conversation as the user's words (see "What counts as the user's own words").
 
 ## Reporting to the user
@@ -252,7 +253,7 @@ Use the row number, such as `3` or `2.1`. Word the draft as the user would send 
 without a line naming you or introducing the answer.
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --draft <session id> <row> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --draft <session id> <row> <<'EOF'
 <the answer you suggest, worded as the user would send it>
 EOF
 ```

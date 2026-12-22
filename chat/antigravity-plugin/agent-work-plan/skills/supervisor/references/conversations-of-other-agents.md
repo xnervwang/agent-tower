@@ -18,7 +18,7 @@ colon and the session id:
 Wherever this skill calls for a session id, give the session id or the full key exactly as listed. It is case sensitive.
 
 A message to a Codex, OpenCode or Antigravity conversation goes through Agent Tower and reaches it as the user's own
-message. `steward-relay.py` waits up to about a minute for Agent Tower to say whether it was delivered.
+message. `steward-relay.js` waits up to about a minute for Agent Tower to say whether it was delivered.
 
 While such a conversation waits for the user to approve a tool or answer a question, it does not accept your message,
 and the script prints the reason. Tell the user the prompt is waiting in that conversation and only they can answer it
@@ -26,7 +26,7 @@ there.
 Do not try to send the message another way. If the conversation asks for a decision in its reply after the user
 answers the prompt, you can pass on the user's decision.
 
-When `steward-peek.py` gives the state of such a conversation as "idle, or not open in any window", it cannot tell the
+When `steward-peek.js` gives the state of such a conversation as "idle, or not open in any window", it cannot tell the
 two apart, so tell the user it is one or the other.
 
 A conversation you lead puts its questions for the user in its work plan. If you lead a Claude Code, an OpenCode or an
