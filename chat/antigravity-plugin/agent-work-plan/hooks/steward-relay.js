@@ -28,6 +28,7 @@
  *     <a message for it, sent once it is open>
  *     EOF]
  *     run-node steward-relay.js --windows [<plugin data directory>]
+ *     run-node steward-relay.js --list [<plugin data directory>]
  *     run-node steward-relay.js --handoff [<plugin data directory>] <<'EOF'
  *     <the user's words, where they should go, and why>
  *     EOF
@@ -99,13 +100,20 @@
  * --temp before it writes a request, and nothing is opened.
  * --windows prints the open windows and their folders.
  *
+ * --list prints this steward's whole list as steward.js --list gives it: a line for each conversation on it, the active
+ * ones first and then the others, each of those marked inactive. The list at the start of each turn gives at most 30
+ * active ones and counts the rest. It changes nothing and needs no message from the user.
+ *
  * --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
  * sends it the message, if one is given. One that is not running at all starts again that way, with no tab: in Agent
  * Tower's background process while the conversations run there, its program started once, and a tab the user opens
  * later takes up that same conversation. It is not done while a window shows the conversation; it says so. Only its lead
  * resumes a conversation; one with no lead any steward may resume, and then leads it. A
  * conversation opened with --open or --resume is ticked for this steward in the Supervisor panel; the printed answer
- * mentions the tick.
+ * mentions the tick. Neither is done while this steward's list has 100 active conversations, the most it can have: a
+ * conversation on it is active while it is open, at work, waiting for the user, asking the user a question in its plan or
+ * running background work, for an hour after it was put on the list and for an hour after its last activity; the others
+ * do not count toward that.
  *
  * --open and --resume open no tab: the conversation runs in Agent Tower's background process, or with no page in the VS
  * Code window that opened it, takes the message as the user's, and is peeked and reported on as any conversation is; the
@@ -139,7 +147,7 @@
  * all were archived.
  *
  * --transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks Agent Tower to move
- * up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A here-document can
+ * up to 100 conversations at a time to the target Claude Code conversation. A here-document can
  * supply one session id or key per line. Agent Tower accepts the command only if this steward ran it itself, from the
  * shell tool of a Claude Code or an Antigravity conversation (src/supervisors/keys.js SCRIPT_SOURCES). A subagent cannot
  * run it for this steward. Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. To move
@@ -147,9 +155,10 @@
  * the target's Supervisor panel. Agent Tower moves the conversations on this
  * steward's list that this steward leads or that have no lead. It skips the target itself, any steward, conversations off
  * this steward's list and conversations being handed over to another steward. If another steward leads a conversation, the
- * script prints which one and skips the conversation. When the target's list is full, Agent Tower unticks the
- * conversations idle longest on that list to make room and says which it unticked. It skips a conversation if none on the
- * target's list can make room for it. Agent Tower unticks the moved conversations for this steward and ticks them for the
+ * script prints which one and skips the conversation. It skips a conversation while the target's list has 100 active
+ * conversations. When the target's list holds 1000 conversations, the most it can hold, Agent Tower unticks the inactive
+ * conversations idle longest on that list to make room and says which it unticked, and skips a conversation if none on
+ * the target's list is inactive. Agent Tower unticks the moved conversations for this steward and ticks them for the
  * target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward that
  * acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the target was
  * not a steward, it becomes one and leaves all lists it was on. With "All, including new ones" on, the moved conversations
@@ -247,7 +256,7 @@ const FLAGS = ['--rename', '--close', '--open', '--resume', '--handoff', '--take
 const ROW = /^[0-9]+(\.[0-9]+)*$/;
 /* Agent Tower archives at most this many in one call. */
 const ARCHIVE_MAX = 50;
-const TRANSFER_MAX = steward_table.MAX_MANAGED;
+const TRANSFER_MAX = 100;
 /* How much of an --auto transfer's reason goes into the request. */
 const MAX_REASON = 500;
 const LIST = ['--take', '--drop', '--all', '--new'];
@@ -283,10 +292,13 @@ const SHOWN = {
 const LEADS = ' You are its lead supervisor.';
 /* For a conversation the window opened without ticking it. */
 const NOT_TICKED = ' It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in '
-  + 'brackets, then run --take for this one; for a full list, untick another with --drop first.';
+  + 'brackets, then run --take for this one; when your list has 100 active conversations, untick another '
+  + 'with --drop first.';
 const NOT_TICKED_UNSAID = ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no '
-  + 'reason. If your list is full, untick another with --drop, then run --take for this one.';
-const MADE_ROOM = ' To make room, the window unticked %s, the conversation on your list that had been idle longest.';
+  + 'reason. If your list has 100 active conversations, untick another with --drop, then run --take for '
+  + 'this one.';
+const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
+  + 'your list held 1000 conversations, the most it can hold.';
 const DONE = {
   '--close': 'Closed: the conversation\'s tab was closed; it is not deleted and can be opened again from the session list.',
   '--open': 'Opened: a new conversation was started and its first message sent.',
@@ -301,6 +313,9 @@ const DRAFT_NOT = {
 const HANDED = 'Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave '
   + 'the rest to the supervisor.';
 const NOT_HANDED = ' Say in your reply where it seems to belong, so the user decides.';
+/* --list for a conversation with nothing on its list. */
+const NOTHING_LISTED = 'No conversation is on your list now. The user ticks conversations for you in Agent Tower\'s Supervisor '
+  + 'panel, or asks you in this conversation to take one with --take.';
 
 const windows = steward_table.open_windows;
 /* The name a request's call gives this script: Agent Tower's window confirms a request only when its call names one of
@@ -610,6 +625,7 @@ const USAGE = 'usage: steward-relay.js [--rename | --close [--confirmed] | --ope
   + ' <session id, key or folder> [<plugin data directory>] < text\n'
   + '       steward-relay.js --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n'
   + '       steward-relay.js --suggest-title <session id or key> [<plugin data directory>] < title and reason\n'
+  + '       steward-relay.js --list [<plugin data directory>]\n'
   + '       steward-relay.js --handoff [<plugin data directory>] < text\n'
   + '       steward-relay.js --take-lead <session id or key> [--ask] [<plugin data directory>]\n'
   + '       steward-relay.js --hand-over <session id or key> [<plugin data directory>] < note\n'
@@ -1051,6 +1067,29 @@ function suggest_title(args) {
 }
 
 /* main()'s work: `argv` is the command line's words after the script. */
+/* --list: the whole list of the steward running this, as steward.js --list gives it. */
+function whole_list(args) {
+  const rest = args.filter((a) => a !== '--list');
+  if (rest.length > 1 || rest.some((a) => !isabs(a))) {
+    print(USAGE);
+    return 2;
+  }
+  const me = caller();
+  if (!me) {
+    print(not_run());
+    return 1;
+  }
+  const [data, sup] = folders(rest.length ? rest[0] : '');
+  if (!in_table(stewards_table(sup), me)) {
+    print(NOTHING_LISTED);
+    return 0;
+  }
+  const steward = require('./steward');
+  const mine = A.SOURCE_ID === steward_table.CLAUDE ? data : steward.own_dir(rest);
+  print(steward.turn_text(me, sup, mine, { record: false }) || NOTHING_LISTED);
+  return 0;
+}
+
 function run(argv) {
   utf8_output();
   let args = [...argv];
@@ -1059,6 +1098,7 @@ function run(argv) {
     print(said);
     return 2;
   }
+  if (args.includes('--list')) return whole_list(args);
   if (args.includes('--archive')) return archive(args);
   if (args.includes('--transfer')) return transfer(args);
   if (args.includes('--suggest-title')) return suggest_title(args);
@@ -1316,10 +1356,10 @@ function shared(action, me, given, text, data, said_at_ms, asking, other, named 
 Object.assign(module.exports, {
   WAIT_SECONDS, OPEN_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
   TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
-  NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED,
+  NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
   windows, SCRIPT, caller, not_run, folders, stamped, window_lines, stewards_table, handoff_check, made_room, ticked_said,
   input_given, resume_said, written, read_input, USAGE, gone, named_key, hinted, archive, said_at, transfer, model,
-  suggest_title, main, shared,
+  suggest_title, whole_list, main, shared,
 });
 
 if (require.main === module) run_cli(main);

@@ -49,7 +49,7 @@ const MAX_STEWARDS = 20;
 const MAX_STEWARD_ENTRIES = 200;
 const MAX_STEWARD_TITLE = 200;
 /* How many entries are read from each array of a managedBy() answer. */
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
 
 /* Why a registration was refused, as `code` in the result of registerSource(). */
 const REFUSED = {

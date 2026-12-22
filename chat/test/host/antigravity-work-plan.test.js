@@ -23,7 +23,8 @@ const plugin = require('../../../src/engines/antigravity/plugin');
 const { createAntigravityWorkPlan } = require('../../src/host/antigravity-work-plan');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'at-host-agy-plan-')));
-const PY = async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.11' });
+/* No agy runs: a copy fitted to Python is replaced with none of its conversations left. */
+const NO_AGY = Object.freeze({ list: () => [], running: () => false });
 const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
 
 function setUp({ trusted = true } = {}) {
@@ -32,7 +33,7 @@ function setUp({ trusted = true } = {}) {
   vscode.workspace.isTrusted = trusted;
   const home = plugin.homeIn({}, user);
   const lines = [];
-  const plan = createAntigravityWorkPlan({ vscode, storage, find: PY, userHome: user, platform: 'linux', machine: 'm1', zone: () => 'Europe/Paris', log: (l) => lines.push(l) });
+  const plan = createAntigravityWorkPlan({ vscode, storage, userHome: user, platform: 'linux', agy: NO_AGY, zone: () => 'Europe/Paris', log: (l) => lines.push(l) });
   return { vscode, control, home, plan, lines };
 }
 
@@ -143,10 +144,10 @@ test('a copy a newer build put in place is left there by this window\'s passes, 
   const { control, home, plan, lines } = setUp();
   const source = path.join(tmp(), plugin.PLUGIN);
   fs.cpSync(plugin.SOURCE, source, { recursive: true, filter: (f) => !f.includes(`${path.sep}__pycache__`) });
-  fs.appendFileSync(path.join(source, 'hooks', 'run-event.py'), '\n# a newer build\n');
+  fs.appendFileSync(path.join(source, 'hooks', 'run-event.js'), '\n// a newer build\n');
   const newer = { version: '99.0.0', installed: 0, id: 'bbbbbbbbbbbb.20261220T010000000Z', root: tmp() };
   try {
-    await plugin.install({ home, source, build: newer, python: await PY(), platform: 'linux', machine: 'm1' });
+    await plugin.install({ home, source, build: newer, platform: 'linux', agy: NO_AGY });
     const ino = fs.statSync(plugin.pluginDir(home)).ino;
     await plan.start();
     control.setConfig('agentTower.chat.tellAntigravityYourTimeZone', false);

@@ -12,7 +12,7 @@ work". Renaming, closing or reopening a conversation you observe is refused, lik
 To close a conversation, run:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --close <session id>
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --close <session id>
 ```
 
 Closing only closes the editor tab, and the conversation can be opened again from the session list.
@@ -25,7 +25,7 @@ conversations below.
 If the script refuses because the conversation is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it anyway. Only if the user says yes, run:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --close --confirmed <session id>
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --close --confirmed <session id>
 ```
 
 A conversation shown only in the sidebar cannot be closed this way. If the script says so, tell the user.
@@ -35,7 +35,7 @@ To open a new conversation:
 1. List the open VS Code windows and their folders:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --windows
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --windows
    ```
 
 2. Pick the project folder the user named. If you proposed the project, use its folder only if the user agreed. The
@@ -43,20 +43,20 @@ To open a new conversation:
 3. Open the conversation with the first message in a here-document:
 
    ```bash
-   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --open <folder> <<'EOF'
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --open <folder> <<'EOF'
    <first message>
    EOF
    ```
 
 Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts a new Antigravity conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
 
-A Claude Code supervisor adds `--temp` after the folder in `steward-relay.py --open <folder>` to make a one-off conversation temporary; when you use `--open`, you open an Antigravity conversation, which cannot be temporary. If you pass `--temp`, the script refuses it, prints a line starting with `Not done: Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without `--temp` only if they want an ordinary conversation.
+A Claude Code supervisor adds `--temp` after the folder in `steward-relay.js --open <folder>` to make a one-off conversation temporary; when you use `--open`, you open an Antigravity conversation, which cannot be temporary. If you pass `--temp`, the script refuses it, prints a line starting with `Not done: Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without `--temp` only if they want an ordinary conversation.
 
 To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
 the message, if there is one, in a here-document:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --resume <session id> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --resume <session id> <<'EOF'
 <the message>
 EOF
 ```
@@ -70,7 +70,7 @@ later, the tab takes up that same conversation.
 
 Reopen a conversation with `--resume` only if the user named it and asked you to open it or pass something to it. The
 request can come from the user this turn or from their own words in another conversation, as in a handoff.
-`steward-peek.py --said <key>` shows the user's latest messages in that conversation with their times.
+`steward-peek.js --said <key>` shows the user's latest messages in that conversation with their times.
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
 conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
@@ -96,12 +96,12 @@ The script prints one of these:
 - `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
 - `Opened in a VS Code window, but the message was not sent` or `... unclear whether the message was sent`: the
   conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
-  steward-peek.py before you send it anything else.
+  steward-peek.js before you send it anything else.
 - `Still opening: ...` means a window accepted the request and is still loading the conversation;
   `Unclear whether it was opened: ...`, that a window took it but did not answer in time. In either case, wait a few
-  minutes, then run `steward-peek.py <session id>`. If the conversation still shows as not running, `steward-peek.py`
-  shows no reply newer than the time `steward-relay.py` printed that line, and the conversation has a tab (you added `--tab` or
-  `--show`), close the tab with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking
+  minutes, then run `steward-peek.js <session id>`. If the conversation still shows as not running, `steward-peek.js`
+  shows no reply newer than the time `steward-relay.js` printed that line, and the conversation has a tab (you added `--tab` or
+  `--show`), close the tab with `steward-relay.js --close <session id>` and reopen it once with `--resume` without asking
   the user first. If it has no tab, or it still does not load, tell the user.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
@@ -124,14 +124,14 @@ When you lead the conversation and the user has not asked, change its title only
 
 Choose a title that sums up the conversation's work as a whole.
 
-The first line of what `steward-peek.py` prints gives the title and who set it: the user, the conversation itself, a
+The first line of what `steward-peek.js` prints gives the title and who set it: the user, the conversation itself, a
 supervisor, or its agent or extension automatically.
 
 For a rename you initiate, keep the title at most 32 wide. Count each CJK or full-width character, or emoji, as 2 and
 each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
 place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
 
-`steward-relay.py` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done"
+`steward-relay.js` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done"
 only in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and,
 for the 24-hour check, the earliest time you can rename again.
 
@@ -142,7 +142,7 @@ or title suggestion was N minutes ago" and still renames.
 To rename, run:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --rename <session id or key> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --rename <session id or key> <<'EOF'
 <new title>
 EOF
 ```
@@ -151,7 +151,7 @@ If the user set the title and a new title would help, record a suggestion. Put t
 reason on the lines after it:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key> <<'EOF'
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --suggest-title <session id or key> <<'EOF'
 <the title to suggest>
 <why it should change>
 EOF
@@ -161,7 +161,7 @@ Suggest the title to the user once in your reply and give the reason. `--suggest
 records the same title for the same conversation only once.
 
 When the user asks for a rename or agrees to a title you suggested, add `--said-at "<time>"` after the session id or
-key. Use the time that `steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID` prints for that message. The
+key. Use the time that `steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID` prints for that message. The
 key in this command names your supervisor conversation. Agent Tower checks that the user typed that message here in the
 30 minutes before the request. For a user-requested rename, only the width limit of 32 applies. It does not count toward
 the 30 minutes between your own renames.

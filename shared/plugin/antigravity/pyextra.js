@@ -6,9 +6,10 @@
 'use strict';
 /*
  * What the Antigravity plugin's Node scripts need, beyond pycompat, to give what their Python forms gave: Python's
- * reading of a value (truth, str(), repr(), dict.get(), str.strip()) and of a path (os.path.join() without
- * normalising, expanduser(), realpath() of a path that need not exist). Each is the Python built-in of the same name,
- * for the values a script reads from JSON. No Python form: nothing in Python imports it.
+ * reading of a value (truth, str(), repr(), dict.get(), str.strip()), of a path (os.path.join() without normalising,
+ * isabs(), abspath(), expanduser(), realpath() of a path that need not exist) and of a text file (the line ends Python's
+ * text mode writes and reads). Each is the Python built-in of the same name, for the values a script reads from JSON.
+ * No Python form: nothing in Python imports it.
  */
 const fs = require('fs');
 const os = require('os');
@@ -91,15 +92,72 @@ function user_home() {
   return home.replace(/\/+$/, '') || '/';
 }
 
-/* os.path.realpath(p) of an absolute path: its links resolved as far as it exists, the rest kept as it is. Python
+/* os.path.isabs(p), as Python 3.13 and later read it: on Windows a drive with a separator after it, or two separators at
+   the start; elsewhere a / at the start. */
+const isabs = (p) => (WIN ? /^([A-Za-z]:[\\/]|[\\/]{2})/.test(String(p)) : String(p).startsWith('/'));
+
+/* os.path.abspath(p): `p` against the current folder, with . and .. taken out. */
+const abspath = (p) => nodePath.resolve(String(p));
+
+/* The home folder of user `name` in the password file, or null when it has none there. */
+function passwdHome(name) {
+  try { const me = os.userInfo(); if (me.username === name) return me.homedir; } catch (_) { /* read below */ }
+  try {
+    for (const line of fs.readFileSync('/etc/passwd', 'utf8').split('\n')) {
+      const f = line.split(':');
+      if (f.length >= 7 && f[0] === name) return f[5];
+    }
+  } catch (_) { /* no password file */ }
+  return null;
+}
+
+/* os.path.expanduser(p): a ~ or ~<user> at the start as that user's home folder. On Windows another user's is the
+   folder beside this user's named for them, as Python guesses it; elsewhere it is read from the password file. */
+function expanduser(p) {
+  const s = String(p);
+  if (!s.startsWith('~')) return s;
+  let i = 1;
+  while (i < s.length && !(s[i] === '/' || (WIN && s[i] === '\\'))) i += 1;
+  const rest = s.slice(i);
+  if (WIN) {
+    const env = process.env;
+    let home;
+    if (env.USERPROFILE !== undefined) home = env.USERPROFILE;
+    else if (env.HOMEPATH !== undefined) home = join(env.HOMEDRIVE || '', env.HOMEPATH);
+    else return s;
+    if (i !== 1) {
+      const target = s.slice(1, i);
+      const current = env.USERNAME;
+      if (target !== current) {
+        if (current !== nodePath.win32.basename(home)) return s;
+        home = join(nodePath.win32.dirname(home), target);
+      }
+    }
+    return home + rest;
+  }
+  let home = i === 1 ? (process.env.HOME !== undefined ? process.env.HOME : os.homedir()) : passwdHome(s.slice(1, i));
+  if (home === null) return s;
+  home = home.replace(/\/+$/, '');
+  return (home + rest) || '/';
+}
+
+/* os.path.realpath(p): `p` made absolute, its links resolved as far as it exists, the rest kept as it is. Python
    resolves a path that is not there without complaint, and so names the file a plan will be in before it is written.
    The system's own resolution (realpathSync.native), as Python's, which on Windows also gives the long form of a
    short name. */
 function realpath(p) {
-  try { return fs.realpathSync.native(p); } catch (_) { /* resolved below as far as it exists */ }
-  const parent = nodePath.dirname(p);
-  if (parent === p) return p;
-  return nodePath.join(realpath(parent), nodePath.basename(p));
+  const a = abspath(p);
+  try { return fs.realpathSync.native(a); } catch (_) { /* resolved below as far as it exists */ }
+  const parent = nodePath.dirname(a);
+  if (parent === a) return a;
+  return nodePath.join(realpath(parent), nodePath.basename(a));
 }
 
-module.exports = { truthy, get, or_empty, repr, str, strip, join, user_home, realpath };
+/* `text` as a file Python opened for writing in text mode holds it: on Windows each \n as \r\n. */
+const text_out = (text) => (WIN ? String(text).replace(/\n/g, '\r\n') : String(text));
+
+/* The lines of `text` as file.readlines() in text mode gives them: \r\n and a lone \r read as \n, each line with its
+   \n. */
+const lines_in = (text) => String(text).replace(/\r\n?/g, '\n').match(/[^\n]*\n|[^\n]+$/g) || [];
+
+module.exports = { truthy, get, or_empty, repr, str, strip, join, user_home, isabs, abspath, expanduser, realpath, text_out, lines_in };

@@ -21,16 +21,20 @@
  * (steward_table.claude_plans()). The words that name what a supervisor runs name steward-relay.js for a supervisor that
  * runs it, a Claude Code or an Antigravity conversation (steward_table.SCRIPT_SOURCES), and the supervise_* tools for a
  * Codex or an OpenCode one (steward_table.uses_tools). With --list it gives the whole list whatever the last turn saw and
- * records nothing.
+ * records nothing: every conversation on it gets its line, the active ones first and then the others, each of those
+ * marked inactive, with no MAX_LISTED and no sentence that counts them. steward-relay.js --list prints the same text for
+ * a supervisor that runs it, as supervise_list does for one with the supervise_* tools.
  *
  * Agent Tower's Supervisor panel keeps who manages whom in stewards.json in its supervisors folder
  * (src/supervisors/table.js).
  *
- * Each managed conversation gets one line: its state from Claude Code's session records, what its plan has in progress,
- * whether it has background work running, and how many questions it has for the user. The line ends with the model and
- * effort it uses next. Background work is what a window last wrote in WORKING_FILE, used only while that window still
- * runs. Then what changed since the steward's previous turn,
- * kept in <steward>.steward-seen in the plugin's data directory, the steward named by steward_table.file_name().
+ * Each active conversation on the list gets one line, in the list's order and at most MAX_LISTED of them: its state from
+ * Claude Code's session records, what its plan has in progress, whether it has background work running, and how many
+ * questions it has for the user. The line ends with the model and effort it uses next. Background work is what a window
+ * last wrote in WORKING_FILE, used only while that window still runs. The others, and the active ones past MAX_LISTED, are
+ * counted in one sentence (unlisted()), which says how to see the whole list. Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
+ * this hook can see (active_of()). Then what changed since the steward's previous turn, kept in <steward>.steward-seen in
+ * the plugin's data directory, the steward named by steward_table.file_name().
  *
  * Another agent's conversation (a key "<source id>:<session id>", steward_table) gets its state from Agent Tower's
  * attention files (agent_states) and its plan from the path the table recorded for it. It has no background work
@@ -108,6 +112,20 @@ function load() {
 
 const SEEN_SUFFIX = '.steward-seen';
 const MAX_LISTED = 30;
+// A conversation on a list is active for this long after it joined it and after its last activity (Agent Tower's
+// src/supervisors/service.js JUST_TICKED_MS and RECENT_MS).
+const ACTIVE_MS = 3600 * 1000;
+// The states() words of a Claude Code conversation at work or waiting for the user, and the activities of another
+// agent's in agent_states.read().
+const BUSY_WORDS = ['working', 'running a command', 'waiting for the user', 'running'];
+const BUSY_ACTIVITIES = ['working', 'waiting', 'background'];
+const INACTIVE = 'not open, with nothing running, no question for the user and no activity in the last hour';
+// How the sentence that counts what the list leaves out says where to see the whole list: with the relay script, or with
+// the supervise_* tools (steward_table.uses_tools).
+const SEE_ALL = 'run %s --list to see the whole list';
+const SEE_ALL_TOOLS = 'supervise_list gives the whole list';
+// The part of a line that marks a conversation that is not active, in the whole list.
+const IDLE_PART = 'inactive';
 const MAX_DOING = 2;
 const TITLE_CHARS = 80;
 const STATE_WORDS = { busy: 'working', shell: 'running a command', waiting: 'waiting for the user', idle: 'idle' };
@@ -577,12 +595,17 @@ function session_records() {
   }
 }
 
+/* isinstance(v, (int, float)) and not isinstance(v, bool) for a value read from JSON. */
+const is_number = (v) => typeof v === 'number' || isPyFloat(v);
+
 /**
- * session id -> state word, from the records of running claude processes. A record another machine sharing this home
- * folder wrote (its pidDomain) names a pid that cannot be checked here, so it counts as running, in the state it
- * gives.
+ * states(times=null): session id -> state word, from the records of running claude processes. A record another machine
+ * sharing this home folder wrote (its pidDomain) names a pid that cannot be checked here, so it counts as running, in
+ * the state it gives. `times`, when given, gets for each session id the latest time a record says its state last
+ * changed (statusUpdatedAt, else updatedAt): when a process that is idle now last worked.
  */
-function states() {
+function states(...rest) {
+  const { times } = args_of(rest, ['times'], { times: null });
   const out = {};
   const folder = join(claude_dir(), 'sessions');
   const names = session_records();
@@ -603,6 +626,11 @@ function states() {
     // A conversation held by two processes reads as the busier of them.
     const had = get(out, sid);
     if (had === null || had === 'idle') out[sid] = word;
+    if (times !== null && times !== undefined) {
+      let at = get(rec, 'statusUpdatedAt');
+      if (!is_number(at)) at = get(rec, 'updatedAt');
+      if (is_number(at) && numeric(at) > numeric(get(times, sid, 0))) times[sid] = at;
+    }
   }
   return out;
 }
@@ -650,7 +678,71 @@ function plan_summary(file) {
 function managed_by(table, sid) {
   const entry = get(table, sid);
   if (!py_truthy(entry)) return [[], {}, {}];
-  return [item(entry, 'manages').slice(0, MAX_LISTED), item(entry, 'names'), item(entry, 'paths')];
+  return [item(entry, 'manages'), item(entry, 'names'), item(entry, 'paths')];
+}
+
+/**
+ * plan_of(m, directory, paths=null, claude=null): the plan file of conversation `m`: where the table recorded it, else,
+ * for a Claude Code conversation, in `claude` (`directory` when not given); "" for another agent's conversation with
+ * none recorded.
+ */
+function plan_of(m, directory, ...rest) {
+  const { paths, claude } = args_of(rest, ['paths', 'claude'], { paths: null, claude: null });
+  return or(get(or(paths, {}), m), steward_table.is_other(m) ? '' : join(or(claude, directory), `${m}.json`));
+}
+
+/**
+ * active_of(table, sid, ids, now, directory, paths=null, claude=null, found=null, times=null): the conversations of
+ * `ids`, on steward `sid`'s list, that are active, in the order of `ids`, as Agent Tower's src/supervisors/service.js
+ * isActive() has it, from what this hook can see: one is active while a window shows it or its agent goes on in the
+ * conversation host, while it is at work, waiting for the user or running background work, while its plan asks the
+ * user a question, for ACTIVE_MS after it joined the list, and for ACTIVE_MS after its last activity. That is, for a
+ * Claude Code conversation, the last change of state of its running process (`times`, from states()), and for another
+ * agent's, the latest a window's attention file gives; for a Claude Code conversation no process runs, nothing here
+ * tells it. `now` maps a key to its words (states(), and agent_states.words() for another agent's), `found` is
+ * agent_states.read().
+ */
+function active_of(table, sid, ids, now, directory, ...rest) {
+  const given = args_of(rest, ['paths', 'claude', 'found', 'times'], { paths: null, claude: null, found: null, times: null });
+  const found = or(given.found, {});
+  const times = or(given.times, {});
+  const since = or(get(or(get(table, sid), {}), 'since'), {});
+  const clock = Date.now();
+  const windows = steward_table.open_windows(directory);
+  const hosted = agent_states.hosted();
+  const listed = ids.some((m) => steward_table.is_other(m)) ? agent_states.windows_of() : {};
+  const running = background(directory);
+  const out = [];
+  for (const m of ids) {
+    const other = steward_table.is_other(m);
+    const seen = or(get(listed, m), {});
+    const last = other ? get(seen, 'lastActiveAt', 0) : get(times, m, 0);
+    if (clock - numeric(or(get(since, m), 0)) < ACTIVE_MS || contains(hosted, m) || clock - numeric(last) < ACTIVE_MS) out.push(m);
+    else if (other ? get(seen, 'here') === true : steward_table.shown(windows, m)) out.push(m);
+    else if (other ? BUSY_ACTIVITIES.includes(get(or(get(found, m), {}), 'activity')) : BUSY_WORDS.includes(get(now, m)) || running.has(m)) out.push(m);
+    else {
+      const plan = plan_of(m, directory, given.paths, given.claude);
+      if (py_truthy(plan) && plan_summary(plan)[1]) out.push(m);
+    }
+  }
+  return out;
+}
+
+/* unlisted(more, idle, see=''): the sentence that counts what the list leaves out: `more` active conversations past
+   MAX_LISTED and `idle` inactive ones, ending with `see`, how to see the whole list; "" when there are none. */
+function unlisted(more, idle, ...rest) {
+  const { see } = args_of(rest, ['see'], { see: '' });
+  const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  const tail = see ? `; ${see}.` : '.';
+  if (more && idle) return `${n(more, 'more active conversation')} and ${n(idle, 'inactive one')} (${INACTIVE}) on your list are not listed${tail}`;
+  if (more) return `${n(more, 'more active conversation')} on your list ${more === 1 ? 'is' : 'are'} not listed${tail}`;
+  if (idle) return `${n(idle, 'other conversation')} on your list ${idle === 1 ? 'is' : 'are'} inactive (${INACTIVE}) and ${idle === 1 ? 'is' : 'are'} not listed${tail}`;
+  return '';
+}
+
+/* How supervisor `sid` sees its whole list (unlisted()). */
+function see_all(sid) {
+  return steward_table.uses_tools(sid) ? SEE_ALL_TOOLS : fmt(SEE_ALL, path.basename(RELAY));
 }
 
 /**
@@ -801,14 +893,14 @@ function model_words(rec) {
 }
 
 /**
- * lines_of(ids, names, now, directory, paths=null, roles=null, joined=[], models=null, claude=null). `models`, when
- * given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's plans, `directory`
- * when not given.
+ * lines_of(ids, names, now, directory, paths=null, roles=null, joined=[], models=null, claude=null, idle=[]). `models`,
+ * when given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's plans,
+ * `directory` when not given. The line of a conversation in `idle` says it is inactive.
  */
 function lines_of(ids, names, now, directory, ...rest) {
-  const given = args_of(rest, ['paths', 'roles', 'joined', 'models', 'claude'],
-    { paths: null, roles: null, joined: [], models: null, claude: null });
-  const { joined, models, claude } = given;
+  const given = args_of(rest, ['paths', 'roles', 'joined', 'models', 'claude', 'idle'],
+    { paths: null, roles: null, joined: [], models: null, claude: null, idle: [] });
+  const { joined, models, claude, idle } = given;
   const lines = [];
   const running = background(directory);
   const paths = or(given.paths, {});
@@ -816,7 +908,7 @@ function lines_of(ids, names, now, directory, ...rest) {
   for (const m of ids) {
     const name = cut(py_str(or(get(names, m), m)), TITLE_CHARS);
     const other = steward_table.is_other(m);
-    const plan = or(get(paths, m), other ? '' : join(or(claude, directory), `${m}.json`));
+    const plan = plan_of(m, directory, paths, claude);
     const [doing, questions] = py_truthy(plan) ? plan_summary(plan) : [[], 0];
     const rec = py_truthy(plan) ? C.read_model(plan) : null;
     const parts = (contains(roles, m) ? [roles[m][1]] : []).concat([get(now, m, STOPPED)]);
@@ -825,6 +917,7 @@ function lines_of(ids, names, now, directory, ...rest) {
     if (doing.length) parts.push(`doing: ${doing.join(' / ')}`);
     if (questions) parts.push(`${questions} question${questions === 1 ? '' : 's'} for the user`);
     if (contains(joined, m)) parts.push(JOINED);
+    if (contains(idle, m)) parts.push(IDLE_PART);
     const where = other ? `${m}, ${steward_table.label_of(m)}` : m;
     const said = py_truthy(rec) ? model_words(rec) : '';
     if (py_truthy(rec) && models !== null && models !== undefined) models[m] = [rec.model, rec.effort, said];
@@ -1051,9 +1144,11 @@ function turn_text(sid, directory, ...rest) {
   const claude = py_truthy(mine) && A.SOURCE_ID === steward_table.CLAUDE ? mine : steward_table.claude_plans();
   const compacted = compacted_mark(directory, sid, table, mine, claude);
   if (!ids.length) return managed_note(directory, sid, table, compacted, record);
-  const now = states();
+  const times = {};
+  const now = states(times);
+  let found = {};
   if (ids.some((m) => steward_table.is_other(m))) {
-    const found = agent_states.read();
+    found = agent_states.read();
     for (const m of ids) if (steward_table.is_other(m)) now[m] = agent_states.words(get(found, m));
   }
   const seen_path = steward_table.kept_path(directory, sid, SEEN_SUFFIX);
@@ -1078,7 +1173,28 @@ function turn_text(sid, directory, ...rest) {
   const roles = roles_of(table, sid, ids);
   const joined = new Set(steward_table.by_new(table, sid));
   const models = {};
-  const lines = lines_of(ids, names, now, directory, paths, roles, joined, models, claude);
+  const active = active_of(table, sid, ids, now, directory, paths, claude, found, times);
+  // What the list says, the counting sentence with how to see the whole list: `lines` without that last part, which
+  // names the relay script in this script's own form, so that the digest kept is the same from either form.
+  let shown;
+  let lines;
+  let told = null;
+  if (py_truthy(record)) {
+    shown = active.slice(0, MAX_LISTED);
+    lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude);
+    const more = active.length - shown.length;
+    const idle = ids.length - active.length;
+    if (more || idle) {
+      told = lines.concat([unlisted(more, idle, see_all(sid))]);
+      lines.push(unlisted(more, idle));
+    }
+  } else {
+    // The whole list: the active ones, then the others, each marked.
+    const on = new Set(active);
+    const rest_ = ids.filter((m) => !on.has(m));
+    shown = active.concat(rest_);
+    lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude, new Set(rest_));
+  }
   // A seen file from an older build has no models: a change of model or effort is reported once both turns have one.
   const seen_models = {};
   for (const [m, v] of items(steward_table.keyed(get(last, 'models')))) {
@@ -1088,7 +1204,7 @@ function turn_text(sid, directory, ...rest) {
   let text;
   if (get(last, 'digest') === digest && py_eq(get(last, 'compacted', ''), compacted)) {
     text = `${lead(ids, roles, tools)} Nothing has changed since your previous turn.`;
-  } else text = block(ids, names, now, seen, lines, roles, was, table, elsewhere, models, seen_models, tools);
+  } else text = block(ids, names, now, seen, told || lines, roles, was, table, elsewhere, models, seen_models, tools);
   // Without a seen file this is the steward's first turn, which reads the skill anyway.
   const version = skill_version();
   if (version && known && !py_eq(get(last, 'skill'), version)) text += `\n${fmt(elsewhere ? SKILL_CHANGED_ELSEWHERE : SKILL_CHANGED, version)}`;
@@ -1099,7 +1215,7 @@ function turn_text(sid, directory, ...rest) {
   const [route, fresh] = route_note(table, sid, ids, roles, names, directory, routed, claude);
   if (route) text += `\n${route}`;
   const kept_now = {};
-  for (const m of ids) kept_now[m] = get(now, m, STOPPED);
+  for (const m of shown) kept_now[m] = get(now, m, STOPPED);
   const kept_roles = {};
   for (const m of ids) kept_roles[m] = roles[m][0];
   const kept = { states: kept_now, digest, compacted, skill: version, roles: kept_roles };
@@ -1172,10 +1288,11 @@ function main(argv, io) {
 if (!EARLY) load();
 
 module.exports = {
-  nothing_to_say, SEEN_SUFFIX, MAX_LISTED, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED, HOOKS, RELAY, SKILLS, SKILL_CHANGED,
+  nothing_to_say, SEEN_SUFFIX, MAX_LISTED, ACTIVE_MS, BUSY_WORDS, BUSY_ACTIVITIES, INACTIVE, SEE_ALL, SEE_ALL_TOOLS, IDLE_PART, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED,
+  HOOKS, RELAY, SKILLS, SKILL_CHANGED,
   SKILL_CHANGED_ELSEWHERE, WORKING_FILE, OTHERS_HINT, RELAYED, RELAYED_ELSEWHERE, ONLY_SENDS, NO_PROMPT, OBSERVED, TOLD_DIR, NO_LEAD,
   DECISIONS, FIRST_LINE, FIRST_LINE_KEY, TOLD_NOTE, JOINED, ROUTE_NEW, NO_OTHERS, NO_SUMMARY, MAX_SUMMARY, MAX_ROUTED, claude_dir, states,
-  background, plan_summary, managed_by, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
+  background, plan_summary, managed_by, plan_of, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
   managed_note, roles_of, model_words, lines_of, folder_of, summary_of, route_note, skill_version, lead, block, compacted_mark,
   turn_text, own_dir, main,
 };

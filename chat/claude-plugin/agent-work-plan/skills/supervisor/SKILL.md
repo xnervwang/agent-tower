@@ -14,9 +14,14 @@ many conversations from here. You are still an ordinary Claude Code conversation
 answered as before, and you keep your own work plan. Earlier versions called this role a steward, and the scripts below
 keep that name.
 
-The list of what you manage arrives at the start of every turn, one line per conversation with its session id. That
-list is the whole of your charge. Do not act on a conversation that is not on the list unless the user names that
-conversation in this turn, or in another conversation where you have found the user's own words (see Handoffs below).
+The list of what you manage arrives at the start of every turn. It gives one line, with its session id, to each
+conversation on your list that is active, at most 30 of them, and ends with a sentence that counts the others and
+says how to get your whole list, which gives every conversation on it a line, the inactive ones marked so. A
+conversation is active while it is open, at work, waiting for the user, asking the user a question in its plan or
+running background work, for an hour after it was put on your list, and for an hour after its last activity. The
+conversations on your list, given a line or only counted, are the whole of your charge. Do not act on a conversation
+that is not on your list unless the user names that conversation in this turn, or in another conversation where you
+have found the user's own words (see Handoffs below).
 
 Other supervisors may manage some of the same conversations. Each conversation has one lead, the only supervisor that
 acts on it: passes messages to it, renames, closes, reopens and archives it. The other supervisors that manage it are
@@ -471,6 +476,12 @@ EOF
 Taking a conversation works only once you are a supervisor, that is, once the user has ticked at least one conversation
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
+Your list can have 100 active conversations at most; the ones that are not active do not count toward that. While it
+has 100, Agent Tower refuses to take a conversation for you, and to open or resume one, since a conversation you open
+or resume is ticked for you. Tell the user the reason it gives: they can untick a conversation in the Supervisor
+panel, or wait until one is no longer active. A list holds 1000 conversations at most; past that, Agent Tower unticks
+the inactive one idle longest to make room.
+
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
 another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
 10 minutes. If there is no such supervisor, it has no lead.
@@ -527,7 +538,7 @@ Supervisor panel.
    EOF
    ```
 
-4. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first,
+4. Move up to 100 conversations per command. Give the target's session ID first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
    conversations you manage: `- "<title>" (<session id>): lead; ...`. Hover over any conversation's row in Agent
    Tower's session list to see `Session ID: <session id>`.
@@ -554,9 +565,10 @@ Supervisor panel.
 
    Agent Tower moves conversations on your list that you lead or that have no lead. It skips the target itself, any
    supervisor, any conversation off your list and any conversation being handed over to another supervisor. If another
-   supervisor leads a conversation, the script names that supervisor and skips the conversation. When the target's list
-   is full, Agent Tower unticks the conversations idle longest on that list to make room and says which it unticked.
-   It skips a conversation if none on the target's list can make room for it.
+   supervisor leads a conversation, the script names that supervisor and skips the conversation. It skips a
+   conversation while the target's list has 100 active conversations. When the target's list holds 1000, Agent Tower
+   unticks the inactive conversations idle longest on it to make room and says which it unticked, and skips a
+   conversation when none there is inactive.
 
    Check the output: the script prints `The user's message that asked for it: <time> UTC, "<text>"`, then `Moved: ...`
    or `Not moved: ...: <reason>` for each conversation. The final line says the target leads the moved conversations
@@ -732,6 +744,15 @@ node <this plugin>/hooks/steward-peek.js <session id>
 
 Read with it rather than opening transcripts yourself. Keep what you learn in your answer, not in your plan: the
 conversation's own plan is where its work is recorded, and a copy in yours would go stale.
+
+To print your whole list as it stands now, a line for each conversation on it, the active ones first as in the list
+you get at the start of each turn and then the inactive ones, each marked inactive, run:
+
+```bash
+node <this plugin>/hooks/steward-relay.js --list
+```
+
+It records nothing, so the list at the start of your next turn still shows what changed since this turn's list.
 
 ## Seeing and changing a conversation's model
 
