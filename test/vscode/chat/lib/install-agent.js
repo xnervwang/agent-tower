@@ -69,6 +69,17 @@ function standIns(dir, log) {
   fs.chmodSync(curl, 0o755);
 }
 
+/* On macOS a terminal's shell is a login shell, and /etc/zprofile (/etc/profile for bash) runs path_helper, which puts
+   the folders of /etc/paths ahead of the PATH it was given: the system's curl then comes before the stand-in. The
+   window's own `home` gets a .zprofile and a .bash_profile, read after those, that put folder `dir` first again; with
+   no ZDOTDIR in `env`, zsh reads its .zprofile from that home. */
+function loginFirst(home, dir, env) {
+  delete env.ZDOTDIR;
+  fs.mkdirSync(home, { recursive: true });
+  const line = `export PATH='${dir}':"$PATH"\n`;
+  for (const f of ['.zprofile', '.bash_profile']) fs.writeFileSync(path.join(home, f), line);
+}
+
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root, OUT }) */
 async function run(t) {
   const { check, shot, until, sleep, ownWindow, root } = t;
@@ -78,6 +89,7 @@ async function run(t) {
   const prof = ownWindow(NAME, {});
   const key = Object.keys(prof.env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
   prof.env[key] = `${tools}${path.delimiter}${prof.env[key] || ''}`;
+  if (process.platform === 'darwin') loginFirst(prof.env.HOME || prof.home, tools, prof.env);
   let w = null;
   try {
     w = await prof.start();
