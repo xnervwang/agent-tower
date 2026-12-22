@@ -275,7 +275,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     await withProc.dispose();
   }
 
-  /* ── the list is told only when a reading finds something new for a conversation not open here ── */
+  /* ── the list is told only when a reading changes what a row of a conversation not open here shows ── */
   const quiet = tmp('codex-bg-quiet');
   fs.writeFileSync(path.join(quiet, 'stat'), `cpu 0 0 0\nbtime ${BOOT}\n`);
   const told = [];
@@ -283,18 +283,33 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const elsewhere = '01a2eeee-0000-7000-8000-0000000000aa';
   const lone = bg.create({ ctx: { proc: quiet }, log: () => {}, ownServers: () => [], fireSessions: (ev) => told.push(ev),
     open: new Map([[here, { id: here, title: 'Here', on: () => () => {}, backgroundWork: () => [] }]]) });
+  /* A shell of `elsewhere` that left Codex, the leader of a session of its own. */
+  const leftShell = (n) => {
+    const d = path.join(quiet, String(FP(n)));
+    fs.mkdirSync(d);
+    fs.writeFileSync(path.join(d, 'stat'), `${FP(n)} (bash) S 1 ${FP(n)} ${FP(n)} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${10 * n} 0 0\n`);
+    fs.writeFileSync(path.join(d, 'cmdline'), '/bin/bash\0other.sh\0');
+    fs.writeFileSync(path.join(d, 'environ'), `PATH=/usr/bin\0CODEX_THREAD_ID=${elsewhere}\0`);
+    return d;
+  };
   try {
     await lone.engine.scanLeftRunning();
     eq(told, [], 'a first reading that finds nothing for conversations not open here tells the list nothing');
-    const d = path.join(quiet, String(FP(70)));
-    fs.mkdirSync(d);
-    fs.writeFileSync(path.join(d, 'stat'), `${FP(70)} (bash) S 1 ${FP(70)} ${FP(70)} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 700 0 0\n`);
-    fs.writeFileSync(path.join(d, 'cmdline'), '/bin/bash\0other.sh\0');
-    fs.writeFileSync(path.join(d, 'environ'), `PATH=/usr/bin\0CODEX_THREAD_ID=${elsewhere}\0`);
+    leftShell(70);
     await lone.engine.scanLeftRunning();
-    eq(told, [{}], 'a reading that finds a command of a conversation not open here tells it once');
+    eq(told, [], 'a reading that finds a command of a conversation the list has no row of tells it nothing: no row shows it');
+    const row = (n) => ({ hover: ['A command it detached is still running'], leftRunning: { detached: n, codexExec: 0, workers: 0, sessions: 0, commands: 0 } });
+    eq([lone.sessionInfo({ id: elsewhere }), told], [row(1), []], 'its row, once the list is given one, shows the command from that reading, which tells nothing more');
+    const second = leftShell(72);
+    await lone.engine.scanLeftRunning();
+    eq(told, [{}], 'a reading that finds one more command of a conversation the list has a row of tells it once');
     await lone.engine.scanLeftRunning();
     eq(told, [{}], 'and the same finding again tells nothing more');
+    fs.rmSync(second, { recursive: true, force: true });
+    leftShell(74);
+    await lone.engine.scanLeftRunning();
+    eq([told, lone.sessionInfo({ id: elsewhere })], [[{}], row(2)],
+      'nor does one that finds another process in place of one that ended: the row shows as many commands as before');
 
     /* A reading asked for while another is under way, as a stop asks for one, is made after that one ends: the one
        under way began before a command ended and may still list it. */
