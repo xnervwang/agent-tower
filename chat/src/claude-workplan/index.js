@@ -212,13 +212,16 @@ function filesUnder(dir, keep) {
    old-python.js keeps that copy's Python files. */
 const PYTHONS_REL = path.join(PLUGIN, 'hooks', pythons.DIR);
 
-/* A digest of every file under `dir` and its bytes, leaving out STAGED_BY, the Python files an earlier copy left and
-   the notes about them (old-python.js); '' when it cannot be read. */
-function digest(dir) {
+/* A digest of every file under `dir` and its bytes, leaving out Python's bytecode, STAGED_BY and the machines' Python
+   files; '' when it cannot be read. With `leftovers`, as for this plugin's own copy, it leaves out as well the Python
+   files an earlier copy left and the notes about them (old-python.js). The OpenCode plugin's copy (chat/src/workplan)
+   counts its .py files: they are its own until its registrations move to Node. */
+function digest(dir, { leftovers = false } = {}) {
   const h = crypto.createHash('sha256');
+  const kept = (r) => (leftovers ? !oldPython.isLeftover(r) && !oldPython.isNote(r) : !r.endsWith('.pyc'));
   try {
     for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' && r !== PYTHONS_REL
-      : r !== STAGED_BY && !oldPython.isLeftover(r) && !oldPython.isNote(r))).sort()) {
+      : r !== STAGED_BY && kept(r))).sort()) {
       h.update(rel).update('\0').update(fs.readFileSync(path.join(dir, rel)));
     }
   } catch (_) { return ''; }
@@ -350,7 +353,7 @@ function buildOf(root = path.join(__dirname, '..', '..', '..')) {
   let id = '';
   try { id = require('../../../src/build-id').id(root); } catch (_) { id = ''; }
   return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root), id, build,
-    plugin: digest(path.join(root, 'chat', 'claude-plugin')), root: path.resolve(root), machine: pythons.machineName() };
+    plugin: digest(path.join(root, 'chat', 'claude-plugin'), { leftovers: true }), root: path.resolve(root), machine: pythons.machineName() };
 }
 
 /*
@@ -457,8 +460,8 @@ function stage({ from = sourceDir(), home, build = buildOf(), platform = process
     const notes = Object.assign(choice.writer ? { resources: choice } : {}, sChoice.writer ? { schedules: sChoice } : {});
     fs.cpSync(from, next, { recursive: true, filter: (src) => !oldPython.isLeftover(path.relative(from, src)) });
     fitHooks(next, { platform, home, resources: choice.on, schedules: sChoice.on });
-    const want = digest(next);
-    if (want && digest(to) === want) {
+    const want = digest(next, { leftovers: true });
+    if (want && digest(to, { leftovers: true }) === want) {
       noteChoice(to, staged, notes, build);
       return own({ changed: false, ...said });
     }
@@ -472,7 +475,7 @@ function stage({ from = sourceDir(), home, build = buildOf(), platform = process
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, to); } catch (e) {
       if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
-      if (digest(to) !== want) throw e;
+      if (digest(to, { leftovers: true }) !== want) throw e;
     }
     /* After the rename: a conversation that started before this moment may have read the copy that registered Python. */
     if (hadPython && carried) { try { oldPython.noteSince(to, now()); } catch (_) { /* settle() notes it from its first pass */ } }

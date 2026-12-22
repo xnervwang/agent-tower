@@ -49,7 +49,9 @@ test('machines sharing the home folder stage one copy, whose hooks name only the
 test('the Python files an earlier copy left in the copy do not count as a change of it', () => {
   const home = tmp();
   stageAs(A, home);
-  const digest = cw.digest(cw.marketDir(home));
+  const mine = (dir) => cw.digest(dir, { leftovers: true });
+  const digest = mine(cw.marketDir(home));
+  const counted = cw.digest(cw.marketDir(home));
   fs.writeFileSync(path.join(hooksDir(home), 'inject-work-plan.py'), 'print(1)\n');
   fs.writeFileSync(path.join(hooksDir(home), 'run-python.sh'), '#!/bin/sh\n');
   fs.writeFileSync(path.join(hooksDir(home), 'launcher.json'), '{"row": ["py", "-3"]}\n');
@@ -57,9 +59,10 @@ test('the Python files an earlier copy left in the copy do not count as a change
   fs.mkdirSync(path.join(hooksDir(home), '__pycache__'), { recursive: true });
   fs.writeFileSync(path.join(hooksDir(home), '__pycache__', 'plan_common.cpython-312.pyc'), 'x');
   fs.writeFileSync(path.join(cw.marketDir(home), cw.PLUGIN, 'vendor', 'skillfind', 'skillfind', 'cli.py'), 'print(2)\n');
-  assert.equal(cw.digest(cw.marketDir(home)), digest);
+  assert.equal(mine(cw.marketDir(home)), digest);
+  assert.notEqual(cw.digest(cw.marketDir(home)), counted, 'without leftovers, as for the OpenCode plugin\'s copy, a .py file counts');
   fs.appendFileSync(path.join(hooksDir(home), 'plan_path.js'), '\n// edited\n');
-  assert.notEqual(cw.digest(cw.marketDir(home)), digest, 'a change of one of its own files counts');
+  assert.notEqual(mine(cw.marketDir(home)), digest, 'a change of one of its own files counts');
 });
 
 test('the machines\' Python files and run-python.sh agree on each machine\'s name', () => {
