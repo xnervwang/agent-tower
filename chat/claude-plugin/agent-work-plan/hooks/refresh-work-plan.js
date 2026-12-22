@@ -1337,7 +1337,7 @@ function selftest(io = DEFAULT_IO) {
   let c = said(run(171000));
   check('crossing 170k -> asks for the plan to be brought up to date', c.includes('170,000') && c.includes('work plan'));
   check('  naming the row command with its description option and this plan',
-    c.includes('plan-row.py') && c.includes('--detail') && c.includes(plan));
+    c.includes('plan-row.js') && c.includes('--detail') && c.includes(plan));
   check('  without saying a compaction is close', !c.includes('compaction is close'));
   check('  and asking for nothing but the plan', !drives_compaction(c));
   check('crossing the next mark asks again, naming it', said(run(181000)).includes('180,000'));

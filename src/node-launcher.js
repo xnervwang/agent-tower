@@ -17,7 +17,8 @@
  * needs ELECTRON_RUN_AS_NODE=1) into bin/nodes/<machine>, a file of this machine's: several machines can share one
  * home folder (a home on NFS), each with its own VS Code. <machine> is named as pythons.js names its files on Linux and
  * macOS (machineName() below, the same name run-python.sh computes), and win32-<COMPUTERNAME> on Windows, which the
- * .cmd can read. The file holds two lines: the program, then "electron" or "node".
+ * .cmd can read. The file holds two lines: the program, then "electron" or "node". Code outside this module reads it
+ * too, to start the same Node, so its path and its two lines are an interface: change them only with every reader.
  *
  * When the machine has no file, or the program it names is gone (VS Code updated and removed it, or this runs from a
  * detached session long after the window), the launcher looks for a Node itself: AGENT_TOWER_NODE when it is set, the
@@ -50,10 +51,13 @@ function machineName({ platform = process.platform, env = process.env } = {}) {
 }
 
 /* The folder of the launcher in home folder `home`. */
-const binDir = (home = os.homedir()) => path.join(home, DIR);
+/* The path module of `platform`: a path for Windows is written with \ wherever this runs, and one for elsewhere with /. */
+const pathOf = (platform) => (platform === 'win32' ? path.win32 : path.posix);
+const binDir = (home = os.homedir(), platform = process.platform) => pathOf(platform).join(home, '.agent-tower', 'bin');
 
 /* The launcher's path in `home` for `platform`. */
-const launcherPath = ({ home = os.homedir(), platform = process.platform } = {}) => path.join(binDir(home), platform === 'win32' ? CMD_NAME : SH_NAME);
+const launcherPath = ({ home = os.homedir(), platform = process.platform } = {}) =>
+  pathOf(platform).join(binDir(home, platform), platform === 'win32' ? CMD_NAME : SH_NAME);
 
 /* The words that run `script` with `args` through the launcher: [launcher, script, ...args]. */
 const commandWords = (script, args = [], opts = {}) => [launcherPath(opts), script, ...args];
@@ -214,9 +218,10 @@ function writeIfChanged(file, text, mode) {
  */
 function write({ home = os.homedir(), platform = process.platform, env = process.env, execPath = process.execPath,
   electron = !!process.versions.electron, machine = machineName({ platform, env }) } = {}) {
-  const dir = binDir(home);
+  /* Files on this machine, so its own path module, whichever platform's launcher is written. */
+  const dir = path.join(home, DIR);
   fs.mkdirSync(path.join(dir, NODES), { recursive: true });
-  const launcher = launcherPath({ home, platform });
+  const launcher = path.join(dir, platform === 'win32' ? CMD_NAME : SH_NAME);
   if (platform === 'win32') writeIfChanged(launcher, CMD);
   else writeIfChanged(launcher, SH, 0o755);
   writeIfChanged(path.join(dir, NODES, machine), recordOf(execPath, electron));

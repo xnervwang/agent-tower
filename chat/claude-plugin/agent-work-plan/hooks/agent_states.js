@@ -5,7 +5,7 @@
 
 'use strict';
 /*
- * What other agents' conversations are doing, as steward.py and steward-peek.py report it: the attention files every VS
+ * What other agents' conversations are doing, as steward.js and steward-peek.py report it: the attention files every VS
  * Code window with Agent Tower writes in the shared folder (Agent Tower's docs/protocol.md, "Notifications"), read the
  * same way as in the extension's src/agent-states.js.
  *
@@ -222,7 +222,8 @@ function* items(now, directory) {
     for (const raw of d.items.slice(0, MAX_ITEMS)) {
       if (!isDict(raw) || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string' || raw.sourceId === steward_table.CLAUDE) continue;
       const key = source_ids.canonical_key(`${raw.sourceId}:${raw.sessionId}`);
-      if (matchEnd(steward_table.KEY, key)) yield [key, raw];
+      // steward_table.KEY already ends like Python's $, so it is matched as it stands.
+      if (match(steward_table.KEY, key)) yield [key, raw];
     }
   }
 }

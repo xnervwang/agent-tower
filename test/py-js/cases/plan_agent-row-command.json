@@ -1,12 +1,8 @@
 {
  "module": "plan_agent",
- "about": "row_command() starts the row command differently on the two sides: Python as plan_common.py launcher() finds Python (python3 here) with plan-row.py, Node through Agent Tower's Node launcher ({ROOT}/home/.agent-tower/bin/run-node, as HOME is {ROOT}/home) with plan-row.js. The mask makes those two words one placeholder; the rest of each line is compared as it is.",
  "env": {
   "CLAUDE_CONFIG_DIR": "{ROOT}/cfg"
  },
- "mask": [
-  "(?:python3|\\{ROOT\\}/home/\\.agent-tower/bin/run-node) [^ \"']+/plan-row\\.(?:py|js)"
- ],
  "calls": [
   {
    "function": "settle_how",

@@ -1,5 +1,5 @@
 {
-  "note": "hosted() reads run/<this machine's name>/instances: this case exercises it only on a machine named testhost, e.g. unshare -r -u sh -c 'hostname testhost && node test/py-js/compare.js <case>'; elsewhere both sides find no host",
+  "note": "hosted() reads run/<this machine's name>/instances: this case exercises it only on a machine named {HOST}, e.g. unshare -r -u sh -c 'hostname {HOST} && node test/py-js/compare.js <case>'; elsewhere both sides find no host",
   "module": "agent_states",
   "env": {
     "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",

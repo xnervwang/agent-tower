@@ -14,9 +14,9 @@
  * steward's own title, and "newSince", "newSkip" and "newBefore" belong to its "New conversations" switch. "since" gives
  * when the steward started managing each conversation, and "allSince" when "All, including new ones" was turned on.
  * "allSkip" lists the conversations a steward with "all" on does not manage, because the user moved them to another
- * steward (steward-relay.py --transfer); it is written only with "all" on. "byNew" lists the conversations its "New
+ * steward (steward-relay.js --transfer); it is written only with "all" on. "byNew" lists the conversations its "New
  * conversations" switch added and that the user has not ticked, unticked or moved since. The steward may move only these
- * to another steward without the user's request (steward-relay.py --transfer --auto).
+ * to another steward without the user's request (steward-relay.js --transfer --auto).
  *
  * Of the stewards that manage a conversation, one is its lead, the only one that may act on it; the others observe it.
  * Version 4 keeps the leads beside the stewards: "leads" maps a key to { lead, term, at, why, was, pending, tell }, where
@@ -413,7 +413,7 @@ function allowed(key) {
   return Boolean(p) && OTHER_SOURCES.includes(p[0]);
 }
 
-/* The other agents whose supervisors ask with steward-relay.py from a shell tool, as Claude Code's do, and have no
+/* The other agents whose supervisors ask with steward-relay.js from a shell tool, as Claude Code's do, and have no
    supervise_* tools (src/supervisors/keys.js SCRIPT_SOURCES). */
 const SCRIPT_SOURCES = ['antigravity'];
 

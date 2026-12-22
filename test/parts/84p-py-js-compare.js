@@ -37,6 +37,22 @@ module.exports = async ({ eq, root, note }) => {
   if (has.error || has.status !== 0) { say(`no ${python} here: the Python and Node forms are not compared`); return; }
   const dir = path.join(root, 'test', 'py-js', 'cases');
   const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
-  const r = cp.spawnSync(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...cases], { encoding: 'utf8', env: { ...process.env, PYTHON: python } });
-  eq([r.status, r.stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []], `the Python and Node forms agree in every case of test/py-js/cases/ (${cases.length})${r.status ? `:\n${r.stdout}${r.stderr}` : ''}`);
+  /* The cases in four batches run side by side, each a process of its own that this one waits for without blocking, so
+     that the run's guard against a part that stops answering does not end it while the cases take minutes. */
+  const BATCHES = 4;
+  const run = (batch) => new Promise((resolve) => {
+    const child = cp.spawn(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...batch], { env: { ...process.env, PYTHON: python } });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('error', (e) => resolve({ status: -1, stdout, stderr: `${stderr}${e.message}` }));
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+  const batches = Array.from({ length: BATCHES }, (_, i) => cases.filter((_, j) => j % BATCHES === i)).filter((b) => b.length);
+  const results = await Promise.all(batches.map(run));
+  const status = results.some((x) => x.status !== 0) ? 1 : 0;
+  const stdout = results.map((x) => x.stdout).join('');
+  const stderr = results.map((x) => x.stderr).join('');
+  eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []], `the Python and Node forms agree in every case of test/py-js/cases/ (${cases.length})${status ? `:\n${stdout}${stderr}` : ''}`);
 };
