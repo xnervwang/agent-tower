@@ -1,0 +1,23 @@
+{
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true}"
+ },
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "5e000000-0000-0000-0000-0000000000a1",
+  "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+  "cwd": "/work/repo",
+  "permission_mode": "default",
+  "prompt": "show me a chart"
+ }
+}
