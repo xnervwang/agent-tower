@@ -15,9 +15,11 @@
  * to fit the view's width down to MIN_SCALE and scrolled past that, and drawn again only while the view shows and only
  * when what it shows changed.
  *
- * create({ middle, pick, answer, back, list }) puts the view in `middle` (#middle) and returns { el, update(data),
- * show(on), shown(), select(id), light(id), asks(n) }; `data` is { map, links, linksOff, me, lang, now, listable }, see
- * agent-map-graph.js build; `listable` shows the List button, which calls list().
+ * create({ middle, pick, answer, back, list, graph }) puts the view in `middle` (#middle) and returns { el,
+ * update(data), show(on), shown(), select(id), light(id), asks(n) }; `data` is { map, links, linksOff, me, lang, now,
+ * listable }, see agent-map-graph.js build; `listable` shows the List button, which calls list(). The Dependencies
+ * button beside it calls graph(), which opens the dependency graph on this conversation; it is not there with
+ * `linksOff`, in a window that gives no links and so has no dependency graph.
  */
 (function (root, factory) {
   const api = factory(root);
@@ -36,18 +38,20 @@
     en: Object.freeze({
       title: 'Agent map', back: 'Back to conversation', backTip: 'Show the conversation again (Esc)', ended: 'Show ended',
       list: 'List', listTip: 'Everything this conversation started, as a list, with its Stop buttons',
+      graph: 'Dependencies', graphTip: 'Open the dependency graph with this conversation selected in it',
       noLinks: 'Links to other conversations are not available in this window.', answer: 'Answer',
       asks: (n) => `${n} ${n === 1 ? 'request waits' : 'requests wait'} for your answer in the conversation.`,
     }),
     zh: Object.freeze({
       title: 'Agent map', back: '回到对话', backTip: '回到对话（Esc）', ended: '显示已结束', noLinks: '这个窗口拿不到和别的对话的关系。', answer: '去回答',
       list: '列表', listTip: '本对话起的全部东西，列成表，带停止按钮',
+      graph: '依赖图', graphTip: '打开依赖图，并选中这个对话',
       asks: (n) => `对话里有 ${n} 个请求在等你回答。`,
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
 
-  function create({ middle, pick, answer, back, list }) {
+  function create({ middle, pick, answer, back, list, graph }) {
     const doc = root.document;
     const G = root.ChatMapGraph;
     const GC = root.GraphCards;
@@ -74,7 +78,12 @@
     const listBtn = el('button', 'mv-back mv-list');
     listBtn.type = 'button';
     listBtn.hidden = true;
-    headEl.append(title, el('span', 'mv-spacer'), allBox, listBtn, backBtn);
+    /* The dependency graph, with this conversation's card selected in the middle of it. A button as List is
+       (agent-map-view.css), with a class of its own: `.mv-back` alone is Back to conversation. */
+    const graphBtn = el('button', 'mv-graph');
+    graphBtn.type = 'button';
+    graphBtn.hidden = true;
+    headEl.append(title, el('span', 'mv-spacer'), allBox, listBtn, graphBtn, backBtn);
     const asksEl = el('div', 'mv-asks');
     asksEl.hidden = true;
     asksEl.setAttribute('role', 'status');
@@ -109,6 +118,9 @@
       listBtn.textContent = W.list;
       listBtn.title = W.listTip;
       listBtn.hidden = !data.listable;
+      graphBtn.textContent = W.graph;
+      graphBtn.title = W.graphTip;
+      graphBtn.hidden = !!data.linksOff;
       answerBtn.textContent = W.answer;
       if (asksN) asksText.textContent = W.asks(asksN);
       note.textContent = data.linksOff ? W.noLinks : '';
@@ -252,6 +264,7 @@
     all.addEventListener('change', () => paint());
     backBtn.addEventListener('click', () => { if (typeof back === 'function') back(); });
     listBtn.addEventListener('click', (e) => { e.stopPropagation(); if (typeof list === 'function') list(); });
+    graphBtn.addEventListener('click', (e) => { e.stopPropagation(); if (typeof graph === 'function') graph(); });
     answerBtn.addEventListener('click', () => { if (typeof answer === 'function') answer(); });
     /* A new width sizes the picture again, and lays it out again when it crosses the width that takes two columns. */
     /* In the next frame, not in the observer's own call: sizing the picture can change the view's scroll bars and so its
@@ -278,6 +291,7 @@
       update(next) {
         data = Object.assign({}, data, next || {});
         listBtn.hidden = !data.listable;
+        graphBtn.hidden = !!data.linksOff;
         schedule();
       },
       show(next) {

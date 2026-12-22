@@ -34,7 +34,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -15650,6 +15650,8 @@
     answer: () => answerFromMap(),
     back: () => setMapView(false),
     list: () => { paneMode = false; bgEl.open = true; showDetail(''); },
+    /* The dependency graph, this conversation's card selected in it (chat-panel.js 'openDependencyGraph'). */
+    graph: () => api.postMessage({ type: 'openDependencyGraph' }),
   }) : null;
   const mapBtn = el('button', 'tool-btn toggle');
   mapBtn.id = 'mapBtn';
@@ -15661,6 +15663,12 @@
   mapBtn.append(icon('type-hierarchy'));
   focusBtn.after(mapBtn);
   mapBtn.addEventListener('click', () => setMapView(!mapOn));
+  /* The pill under the box turns the view on and off as the map button does, and says so as it does: a summary says
+     pressed only as a button. */
+  if (MV) {
+    bgSum.setAttribute('role', 'button');
+    bgSum.setAttribute('aria-pressed', 'false');
+  }
   /* The requests waiting in the conversation that are not over the message box: those docked there stay in sight. */
   function asksInLog() {
     let n = 0;
@@ -15707,6 +15715,7 @@
     mapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     mapBtn.title = on ? 'Show the conversation' : 'Show the agent map';
     mapBtn.setAttribute('aria-label', mapBtn.title);
+    bgSum.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (!on && bgEl.open) bgEl.open = false;
     clearInterval(asksTimer);
     asksTimer = null;

@@ -78,7 +78,8 @@ body.map-view #middle {
 #mapView .mv-all input {
   margin: 0;
 }
-#mapView .mv-back {
+/* The bar's buttons: List, Dependencies and Back to conversation. */
+#mapView :is(.mv-back, .mv-graph) {
   padding: 1px 8px;
   border: 1px solid var(--gc-border, #7f7f7f55);
   border-radius: 4px;
@@ -87,7 +88,7 @@ body.map-view #middle {
   font: inherit;
   cursor: pointer;
 }
-#mapView .mv-back:hover {
+#mapView :is(.mv-back, .mv-graph):hover {
   background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
 }
 /* The line that says requests wait in the conversation: a thin amber edge, not a block of colour. */
@@ -237,6 +238,27 @@ body.map-view.map-pane #mapView {
 body.cx-chrome #tools[data-cx-line] #mapBtn {
   order: 2;
 }
+/* The two ways into the view, pressed while it shows (chat.js setMapView). The map button looks as Focus view's button
+   beside it does pressed (chat-blocks.css #focusBtn, claude-composer-footer.css, codex-composer.css): lit in the grey of
+   a hovered button, and on a Claude Code or OpenCode page its mark, on a Codex page the button, at 0.6 opacity until
+   pressed. */
+#mapBtn[aria-pressed="true"] {
+  background: var(--pill);
+}
+body[data-look="panel"] #mapBtn:not([aria-pressed="true"]) > .codicon {
+  opacity: 0.6;
+}
 body[data-look="codex"] #mapBtn:not([aria-pressed="true"]) {
   opacity: 0.6;
+}
+/* The pill under the message box is lit as the subagent filter's pill is while it filters (chat-composer.css
+   #subBtn.filtered): in a wash of its page's own colour (palette.css --at-page-mark), and in a high contrast theme in
+   the theme's colour of an option that is on. */
+body[data-agent] #background.pill:has(> summary[aria-pressed="true"]) {
+  background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
+  color: var(--vscode-inputOption-activeForeground, inherit);
+}
+body[data-agent]:not(.vscode-high-contrast) #background.pill:has(> summary[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
 }

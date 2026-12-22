@@ -3741,6 +3741,14 @@ ${files.scripts}
       case 'setMapView':
         this.keepMapView(msg.on === true);
         break;
+      /* The view's Dependencies: the dependency graph tab, with this conversation's card selected, named as postLinks
+         names it to core.depGraph; a conversation with no id yet opens the graph alone. */
+      case 'openDependencyGraph': {
+        const sessionId = this.ownConversationId();
+        const args = sessionId ? [{ sourceId: this.ownSourceId(), sessionId }] : [];
+        Promise.resolve().then(() => this.vscode.commands.executeCommand('agentTower.openDependencyGraph', ...args)).catch((err) => this.showError(err));
+        break;
+      }
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';

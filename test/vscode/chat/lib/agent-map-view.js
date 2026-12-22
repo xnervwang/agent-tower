@@ -13,6 +13,10 @@
  *
  * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
  * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
+ * map button and the pill say they are pressed and look it: each looks otherwise than it does back on the conversation
+ * (the button's fill or its mark, the pill's colour), with the pointer off them. Dependencies in the bar at the view's
+ * top, right after List, opens the dependency graph's tab, with this conversation's card selected where the graph
+ * draws it; with that tab closed the conversation's tab shows the view again. While the view shows, the
  * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
  * conversation at the request, whose card takes an answer. A Codex page puts a waiting request in the message box's
  * place, with the box's buttons and the pill: there the view keeps Back to conversation and the line leading to the
@@ -23,7 +27,8 @@
  * page about as narrow as a side bar.
  *
  * On the OpenCode page also: the view kept for the conversation, shown again when its tab is closed and the
- * conversation opened again, and after a reload of the window. The theme, the editor layout and the tabs are put back.
+ * conversation opened again, and after a reload of the window, the map button and the pill pressed then too. The theme,
+ * the editor layout and the tabs are put back.
  */
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -34,6 +39,7 @@ const { widthTo } = require('./editor-room');
 const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+const DG_TAB = 'Conversation dependencies';
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
 /* About a side bar's width. */
 const NARROW = 420;
@@ -148,6 +154,32 @@ function readView() {
   };
 }
 
+/* In the page: the two ways into the view, whether each says it is pressed and how it looks: its fill, ink and
+   opacity, and the map button's mark's opacity. The pill's look is the pill's own (#background), its words and its
+   pressed state on the summary it holds. */
+function readEntries() {
+  const look = (n) => { const cs = getComputedStyle(n); const mark = n.querySelector('.codicon'); return { bg: cs.backgroundColor, color: cs.color, opacity: cs.opacity, mark: mark ? getComputedStyle(mark).opacity : '' }; };
+  const btn = document.getElementById('mapBtn');
+  const bg = document.getElementById('background');
+  const sum = bg && bg.querySelector(':scope > summary');
+  return {
+    map: btn ? Object.assign(look(btn), { pressed: btn.getAttribute('aria-pressed') }) : null,
+    pill: bg && sum ? Object.assign(look(bg), { pressed: sum.getAttribute('aria-pressed'), role: sum.getAttribute('role'), shown: !bg.hidden && bg.getClientRects().length > 0 }) : null,
+  };
+}
+/* Whether two readings of a way into the view look different. */
+const differs = (a, b) => !!a && !!b && (a.bg !== b.bg || a.color !== b.color || a.opacity !== b.opacity || a.mark !== b.mark);
+/* In the page: Dependencies in the bar at the view's top, and where it stands there. */
+function readGraphButton() {
+  const head = document.querySelector('#mapView .mv-head');
+  const b = head && head.querySelector('.mv-graph');
+  if (!b) return null;
+  const r = b.getBoundingClientRect(), h = head.getBoundingClientRect();
+  const list = head.querySelector('.mv-list');
+  return { text: b.textContent, tip: b.title, shown: !b.hidden && r.width > 0 && r.height > 0, inBar: r.top >= h.top - 0.5 && r.bottom <= h.bottom + 0.5,
+    afterList: !!list && b.previousElementSibling === list, beforeBack: !!b.nextElementSibling && b.nextElementSibling.matches('.mv-back:not(.mv-list)') };
+}
+
 /* What is wrong with how the view is laid out, as sentences; none when it is clean. */
 function faults(s) {
   const out = [];
@@ -209,6 +241,8 @@ async function onePage(t, p, theme) {
     return check(false, `agent map view, ${label}: with the turn ended the message box shows again`, await read());
   };
   const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
+  const entries = () => f.evaluate(readEntries).catch(() => null);
+  const entriesWhen = (ok, ms = 5000) => until(async () => { const e = await entries(); return e && ok(e) ? e : null; }, ms, 200);
   /* Clicks `sel` as a person would, after checking that it is shown and nothing covers it, which a click from the page
      itself would not need; one that is not reachable fails its own check and is clicked from the page all the same,
      so that the rest of the step still runs. */
@@ -255,12 +289,22 @@ async function onePage(t, p, theme) {
         `agent map view, ${label}: while a request stands in the message box's place, the view keeps its own way out and the line leading to the request`, gone);
       await calm();
     }
+    /* Both ways into the view pressed while it shows, read with the pointer off them, which lights a hovered button. */
+    await page.mouse.move(2, 2);
+    const pressedNow = await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.shown && e.pill.pressed === 'true' && e.pill.role === 'button');
+    check(!!pressedNow, `agent map view, ${label}: while the view shows, the map button and the pill under the box (a button) say they are pressed`, pressedNow || await entries());
     await press(f, '#mapBtn', `${label}: the map button`);
     check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the map button again shows the conversation`, await read());
+    await page.mouse.move(2, 2);
+    const released = pressedNow ? await entriesWhen((e) => !!e.map && e.map.pressed === 'false' && !!e.pill && e.pill.pressed === 'false'
+      && differs(e.map, pressedNow.map) && differs(e.pill, pressedNow.pill)) : null;
+    check(!!released, `agent map view, ${label}: back on the conversation neither says it is pressed, and each looked otherwise while it was (the map button's fill or mark, the pill's colour)`,
+      { pressed: pressedNow, now: released || await entries() });
 
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
     await press(f, '#background > summary', `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
+    check(!!(await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.pressed === 'true')), `agent map view, ${label}: the view shown by the pill has both ways into it pressed`, await entries());
     await press(f, '#mapView .mv-back:not(.mv-list)', `${label}: Back to conversation`);
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
     await press(f, '#background > summary', `${label}: the pill`);
@@ -310,6 +354,41 @@ async function onePage(t, p, theme) {
       }
     }
 
+    // Dependencies, right after List in the bar at the view's top: the dependency graph's tab, with this conversation's
+    // card selected where the graph draws it (a conversation the session list does not list yet has no card); with that
+    // tab closed, the conversation's tab shows the view again.
+    if (engine === 'codex') await calm();
+    if (!(await read()).on) await press(f, '#mapBtn', `${label}: the map button`);
+    const inBar = await until(async () => { const r = await read(); const b = r && r.on ? await f.evaluate(readGraphButton).catch(() => null) : null; return b && b.shown ? b : null; }, 10000, 200);
+    if (check(!!inBar && inBar.inBar && inBar.afterList && inBar.beforeBack && inBar.text === 'Dependencies' && /dependency graph/i.test(inBar.tip),
+      `agent map view, ${label}: Dependencies stands in the bar at the view's top, right after List and before Back to conversation, with a hover that says what it opens`, inBar || await f.evaluate(readGraphButton).catch(() => null))) {
+      const id = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+      const front = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t ? t.label : "";').catch(() => '');
+      await press(f, '#mapView .mv-graph', `${label}: Dependencies`);
+      const opened = await until(async () => ((await front()) === DG_TAB ? true : null), 15000, 300);
+      /* The graph's page once it has drawn a model, and its card of this conversation if it draws one: a conversation's
+         key ends with its id. */
+      const graphNow = async () => {
+        for (const fr of page.frames()) {
+          const g = await fr.evaluate((x) => {
+            if (!document.getElementById('graph') || !document.getElementById('reset') || !document.getElementById('updated').textContent) return null;
+            const mine = (k) => !!x && (k.toLowerCase() === x.toLowerCase() || k.endsWith(`:${x}`));
+            const cards = [...document.querySelectorAll('#graph .gc-card')].map((c) => c.dataset.key || '');
+            return { cards: cards.length, mine: cards.some(mine), selected: [...document.querySelectorAll('#graph .gc-card.gc-selected')].map((c) => mine(c.dataset.key || '')) };
+          }, id).catch(() => null);
+          if (g) return g;
+        }
+        return null;
+      };
+      const picked = (g) => !!g && (!g.mine || (g.selected.length === 1 && g.selected[0]));
+      const graph = opened ? await until(async () => { const g = await graphNow(); return picked(g) ? g : null; }, 15000, 300) : null;
+      check(!!opened && !!graph, `agent map view, ${label}: Dependencies opens the dependency graph's tab, with this conversation's card the one selected where the graph draws it`,
+        { front: await front(), graph: graph || await graphNow() });
+      await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', DG_TAB).catch(() => false);
+      check(!!(await when((r) => r.on && r.view, 10000)), `agent map view, ${label}: with the graph's tab closed, the conversation's tab shows the view again`, await read());
+    }
+    await off();
+
     // Each theme, at the page's width and about a side bar's width: laid out cleanly, and its pictures.
     for (const [name, tag] of THEMES) {
       await theme(name);
@@ -323,7 +402,7 @@ async function onePage(t, p, theme) {
       await pictureOf(shot, `agent-map-view-0${tag === 'dark' ? n[0] : n[1]}-${engine}-${tag}`, { features: ['agent-map-view'], part: EDITOR,
         expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, ${engine === 'codex'
           ? 'and at the bottom only the row under the message box (Work locally): a Codex page puts a waiting request in the box\'s place, at the foot of the conversation, which the view covers'
-          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map", Show ended, List and Back to conversation; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
+          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map", Show ended, List, Dependencies and Back to conversation, the three buttons alike; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
       if (tag === 'dark') {
         const laid = await widthTo(t, f, NARROW);
         const nr = await fed(f, engine, when);
@@ -335,7 +414,7 @@ async function onePage(t, p, theme) {
       await off();
     }
     await theme(THEMES[0][0]);
-    if (p.reopen) await p.reopen({ read, when });
+    if (p.reopen) await p.reopen({ read, when, unpressed: released });
   } finally {
     await layout(0).catch(() => {});
     await off().catch(() => {});
@@ -375,7 +454,7 @@ async function run(t) {
       };
       /* The view kept for the conversation: its tab closed and the conversation opened again, then the window reloaded.
          A conversation with no message yet is not kept, so one is sent first. */
-      const reopen = async () => {
+      const reopen = async ({ unpressed } = {}) => {
         let f = await pageOf();
         if (!f) return;
         /* The page still holds the view this step gave it, whose rows the conversation's own next ones would be drawn into
@@ -398,11 +477,24 @@ async function run(t) {
         f = await until(pageOf, 30000);
         const back = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 15000, 200) : null;
         check(!!back, 'agent map view, OpenCode: the view is kept for the conversation: its tab closed and the conversation opened again, the view shows', { id });
+        /* Pressed, and lit: the map button looks otherwise than it did back on the conversation in the same theme. */
+        const pressedOn = (fr) => until(async () => { const e = await fr.evaluate(readEntries).catch(() => null); return e && e.map && e.map.pressed === 'true' && e.pill && e.pill.pressed === 'true' ? e : null; }, 10000, 200);
+        const lit = (e) => !!e && !!unpressed && differs(e.map, unpressed.map);
+        if (f) {
+          await page.mouse.move(2, 2);
+          const e = await pressedOn(f);
+          check(!!e && lit(e), 'agent map view, OpenCode: opened again on the view, the map button and the pill say they are pressed, the button lit', e || await f.evaluate(readEntries).catch(() => null));
+        }
         if (typeof t.reload === 'function') {
           await t.reload();
           f = await until(pageOf, 90000);
           const after = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 20000, 200) : null;
           check(!!after, 'agent map view, OpenCode: after a reload of the window the view shows again', { id });
+          if (f) {
+            await page.mouse.move(2, 2);
+            const e = await pressedOn(f);
+            check(!!e && lit(e), 'agent map view, OpenCode: after the reload the map button and the pill say they are pressed, the button lit', e || await f.evaluate(readEntries).catch(() => null));
+          }
         }
         if (f) {
           await f.click('#mapBtn').catch(() => {});
@@ -419,4 +511,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: ownTabsClosed(run), readView, faults, feed, LINKS };
+module.exports = { run: ownTabsClosed(run), readView, readEntries, readGraphButton, faults, feed, LINKS };

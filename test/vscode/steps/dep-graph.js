@@ -133,6 +133,39 @@ module.exports = {
     const wanted = await until(() => { try { return JSON.parse(fs.readFileSync(wantFile, 'utf8')); } catch (_) { return null; } }, 5000, 200);
     check(!!await frontIs(T.sup) && !!wanted && wanted.key === DGK('dg-sup'), 'Show agent map opens the conversation and asks for its agent map', { front: await frontTab(), wanted });
 
+    /* Asked for a conversation, as a chat page's agent map view asks with its Dependencies: the tab, closed, opens with
+       that conversation's card alone selected, its popover beside it, and the card in the middle of the view; asked
+       again while it is open, for one folded into the more box, it shows all and selects that one. */
+    const focusOf = (fr, key) => fr.evaluate((k) => {
+      const s = document.getElementById('stage').getBoundingClientRect();
+      const g = document.querySelector(`#graph .gc-card[data-key="${CSS.escape(k)}"]`);
+      const pop = document.getElementById('pop');
+      const out = { selected: [...document.querySelectorAll('#graph .gc-card.gc-selected')].map((x) => x.dataset.key), all: document.getElementById('all').checked,
+        pop: pop && !pop.hidden ? ((pop.querySelector('.pop-title') || {}).textContent || '') : '' };
+      if (!g) return out;
+      const r = (g.querySelector('rect.gc-frame') || g).getBoundingClientRect();
+      return Object.assign(out, { dx: Math.round(r.left + r.width / 2 - (s.left + s.width / 2)), dy: Math.round(r.top + r.height / 2 - (s.top + s.height / 2)) });
+    }, key).catch(() => null);
+    const centredOn = (x, key) => !!x && x.selected.length === 1 && x.selected[0] === key && Math.abs(x.dx) <= 2 && Math.abs(x.dy) <= 2;
+    await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', DG_TAB);
+    await exec('agentTower.openDependencyGraph', { sourceId: 'codex', sessionId: 'dg-review' });
+    check(!!await frontIs(DG_TAB), 'asked for a conversation, the command opens the graph tab', await frontTab());
+    f = await dgFrame();
+    const onReview = f ? await until(async () => { const x = await focusOf(f, DGK('dg-review')); return centredOn(x, DGK('dg-review')) ? x : null; }, 15000, 300) : null;
+    check(!!onReview && onReview.pop === T.review, 'the tab opens with that conversation\'s card alone selected, its popover beside it, and the card in the middle of the view',
+      onReview || (f && await focusOf(f, DGK('dg-review'))));
+    const [foldedId, foldedTitle] = FOLDED[0];
+    await exec('agentTower.openDependencyGraph', { sourceId: 'codex', sessionId: foldedId });
+    const onFolded = f ? await until(async () => { const x = await focusOf(f, DGK(foldedId)); return x && x.all && centredOn(x, DGK(foldedId)) ? x : null; }, 15000, 300) : null;
+    check(!!onFolded && onFolded.pop === foldedTitle, 'asked again for a conversation folded into the more box, the open tab shows all and selects that one, in the middle of the view',
+      onFolded || (f && await focusOf(f, DGK(foldedId))));
+    /* As before: Show all off and no card selected. */
+    if (f) {
+      if (await f.locator('#all').isChecked()) await f.locator('#all').click();
+      await until(async () => { const s = await dgState(f); return !s.all && s.cards.others; }, 10000, 300);
+      await f.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    }
+
     /* A light theme and a narrow editor. */
     await exec('agentTower.openDependencyGraph');
     await frontIs(DG_TAB);

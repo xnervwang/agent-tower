@@ -1897,8 +1897,10 @@ function create(host, opts = {}) {
       return commands.openConversation({ sourceId: (c.source && c.source.id) || c.sourceId || '', sessionId: c.sessionId, cwd: c.cwd, title: c.title });
     },
     showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
-    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). */
-    openDependencyGraph: () => depView.show(),
+    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). A chat
+       page's agent map view gives { sourceId, sessionId }, the conversation whose card is selected there; a button in
+       an editor's title bar gives the editor's file, which is no conversation. */
+    openDependencyGraph: (target) => depView.show(target),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
        only one a window shows or the conversation host holds. */

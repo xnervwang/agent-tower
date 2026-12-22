@@ -1,6 +1,6 @@
 {
   "id": "dependency-graph",
-  "what": "The conversation dependency graph tab from the session list's title bar, one per window: the window's conversations and what they wait on, Fit, Show all, Supervisor links, a card's popover with Open conversation and Show agent map, cards dragged by hand and kept for the workspace, and Reset layout",
+  "what": "The conversation dependency graph tab from the session list's title bar, one per window: the window's conversations and what they wait on, Fit, Show all, Supervisor links, a card's popover with Open conversation and Show agent map, cards dragged by hand and kept for the workspace, and Reset layout; opened on a conversation, as an agent map view's Dependencies opens it, with its card selected in the middle of the view, the more box shown first when it holds that card",
   "steps": [
     "dep-graph",
     "dep-graph-drag"
