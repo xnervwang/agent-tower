@@ -44,7 +44,7 @@ The supervisor label takes focus when your conversation has a lead or is itself 
 
 ## Waiting rows in the hover lists
 
-Hover over the bubble with an arrow out of a box to list the rows that wait for another conversation, each with the conversation it needs.
+When you hover over the bubble with an arrow out of a box on the plan bar, you see each work plan row that waits for another conversation, alongside the name of that conversation.
 
 In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the part you hovered, the bar or the list, so you can reach a link. If the list has a link, it stays open as long as your pointer is over it.
 
