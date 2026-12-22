@@ -1,0 +1,11 @@
+{
+ "agent": "codex",
+ "script": "mark-waiting",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": "{",
+ "mask": [
+  "\"at\": \\d+"
+ ]
+}

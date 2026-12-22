@@ -74,7 +74,7 @@ test('Show Status gets the Codex engine of the chat pages\' backend', async () =
     'and say what the channel would start, since asking starts nothing');
   assert.strictEqual(part.engine('nothing'), null, 'an engine the backend has not loaded is null');
   const own = lines.filter((l) => /^Codex work plan[:,]|^Codex plans:/.test(l));
-  assert.deepStrictEqual(own.map((l) => l.split(':')[0]), ['Codex work plan', 'Codex work plan, to fix first', 'Codex work plan, Python for the hooks', 'Codex plans'],
-    'after the engine\'s lines, the window\'s lines of the Codex work plan: who looks after it, what to fix first, its Python and the plans folder');
+  assert.deepStrictEqual(own.map((l) => l.split(':')[0]), ['Codex work plan', 'Codex work plan, to fix first', 'Codex work plan, the hooks start', 'Codex plans'],
+    'after the engine\'s lines, the window\'s lines of the Codex work plan: who looks after it, what to fix first, the launcher its hooks start and the plans folder');
   assert.ok(own[3].includes(path.join('plugins', 'data', 'agent-work-plan-')), own[3]);
 });

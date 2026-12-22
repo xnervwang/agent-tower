@@ -6,7 +6,8 @@
 /*
  * The scheduled-task tools as the plugins ship them, against the conversation host's schedules module run in this
  * process: Claude Code's schedule-task.py, the Codex plugin's MCP server (schedule_* tools) and the OpenCode plugin's
- * schedule_* tools each write a request through the shared scheduling.py, which the module confirms from the calling
+ * schedule_* tools each write a request through the shared scheduling.py (the Codex server's Node form through
+ * scheduling.js), which the module confirms from the calling
  * conversation's events and carries out; the answer the model gets says the task waits for the user's approval. The
  * tools are there, and run, only while the plugin's config.json says scheduleTools is true; a request no host takes
  * is withdrawn.
@@ -25,8 +26,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const base = fs.realpathSync(tmp('schedule-tools'));
   const hostHome = path.join(base, 'host');
   const chatHome = path.join(base, 'chat-home');
-  const run = (args, { input = '', env = {} } = {}) => new Promise((resolve) => {
-    const child = cp.execFile(python, args, { cwd: base, env: { ...process.env, AGENT_TOWER_HOST_HOME: hostHome, AGENT_TOWER_CHAT_HOME: chatHome, PYTHONDONTWRITEBYTECODE: '1', ...env },
+  const run = (args, { input = '', env = {}, program = python } = {}) => new Promise((resolve) => {
+    const child = cp.execFile(program, args, { cwd: base, env: { ...process.env, AGENT_TOWER_HOST_HOME: hostHome, AGENT_TOWER_CHAT_HOME: chatHome, PYTHONDONTWRITEBYTECODE: '1', ...env },
       encoding: 'utf8', timeout: 90000 }, (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }));
     child.stdin.end(input);
   });
@@ -80,30 +81,32 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         'its list gives the task, waiting for approval');
     }
 
-    /* ── Codex ── */
-    {
-      const home = path.join(base, 'codex-home');
+    /* ── Codex: its server in Node, which Agent Tower's launcher starts, and in Python, kept for the conversations that
+       started it before ── */
+    for (const form of ['plan-mcp.js', 'plan-mcp.py']) {
+      const home = path.join(base, `codex-home-${form}`);
       const data = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower');
-      const server = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'plan-mcp.py');
+      const server = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', form);
       const ask = async (calls) => {
         const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} }, ...calls];
-        const r = await run([server], { input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n', env: { CODEX_HOME: home } });
+        const r = await run([server], { input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
+          env: { CODEX_HOME: home, ELECTRON_RUN_AS_NODE: '1' }, program: form.endsWith('.js') ? process.execPath : python });
         const answers = r.stdout.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
         const of = (id) => (answers.find((a) => a.id === id) || {}).result || {};
         return { names: (of(2).tools || []).map((x) => x.name), text: (id) => ((of(id).content || [])[0] || {}).text || '', error: (id) => of(id).isError === true };
       };
       const SCHEDULE = ['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'];
-      const params = { thread: THREAD, name: 'Codex check', prompt: 'Look at the queue.', every_minutes: 30, tz: 'UTC' };
+      const params = { thread: THREAD, name: `Codex check ${form}`, prompt: 'Look at the queue.', every_minutes: 30, tz: 'UTC' };
       const off = await ask([{ id: 3, method: 'tools/call', params: { name: 'schedule_create', arguments: params } }]);
       eq([SCHEDULE.filter((n) => off.names.includes(n)), off.error(3), /scheduled-task tools are off/.test(off.text(3))], [[], true, true],
-        'the Codex plugin\'s server lists no schedule tool while config.json does not switch them on, and refuses a call of one');
+        `the Codex plugin's server (${form}) lists no schedule tool while config.json does not switch them on, and refuses a call of one`);
       on(data);
       feed(THREAD, 'codex', 'work_plan_schedule_create', params);
       const r = await ask([{ id: 3, method: 'tools/call', params: { name: 'schedule_create', arguments: params } }]);
-      eq([SCHEDULE.filter((n) => r.names.includes(n)), r.error(3), /^Submitted: the task "Codex check"/.test(r.text(3))], [SCHEDULE, false, true],
-        'with them on it lists the four, and a create its conversation made is submitted');
-      const t = tasks().find((x) => x.name === 'Codex check');
-      eq(t && [t.target.key, t.approval.state], [`codex:${THREAD}`, 'pending'], 'for that thread, waiting for approval');
+      eq([SCHEDULE.filter((n) => r.names.includes(n)), r.error(3), /^Submitted: the task "Codex check/.test(r.text(3))], [SCHEDULE, false, true],
+        `with them on it (${form}) lists the four, and a create its conversation made is submitted`);
+      const t = tasks().find((x) => x.name === params.name);
+      eq(t && [t.target.key, t.approval.state], [`codex:${THREAD}`, 'pending'], `for that thread, waiting for approval (${form})`);
     }
 
     /* ── OpenCode ── */

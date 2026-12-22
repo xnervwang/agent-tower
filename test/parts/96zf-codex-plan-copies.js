@@ -21,6 +21,7 @@ function makeTree(dir) {
   w('agent-work-plan/.codex-plugin/plugin.json', JSON.stringify({ name: 'agent-work-plan', version: '1.0.0', hooks: './hooks/hooks.json' }));
   w('agent-work-plan/hooks/hooks.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'python3 "${PLUGIN_ROOT}/hooks/run-event.py"', timeout: 30 }] }] } }));
   w('agent-work-plan/hooks/run-event.py', 'import sys\n');
+  w('agent-work-plan/hooks/run-event.js', '\n');
   return dir;
 }
 

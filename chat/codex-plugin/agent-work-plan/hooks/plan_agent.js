@@ -392,16 +392,56 @@ const READ_HINT = 'Read it with a tool (cat is enough)';
 /* The characters PowerShell takes as a single quote; inside single quotes each is written twice. */
 const POWERSHELL_SINGLE = compiled("(['\u2018\u2019\u201a\u201b])");
 
+/* Agent Tower's Node launcher on Windows (its src/node-launcher.js), a batch file. */
+const LAUNCHER_CMD = 'run-node.cmd';
+
+/* What str.splitlines() splits a str at. */
+const LINE_BREAKS = /\r\n|[\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029]/;
+
+/* [program, electron]: the Node that Agent Tower's launcher at `launcher` would start on this machine, found as the
+   launcher finds it: AGENT_TOWER_NODE when it names a file that is there, else the record of this machine beside the
+   launcher, nodes/win32-<COMPUTERNAME in lower case> (two lines: the program, then "electron" for VS Code's own program,
+   run as Node with ELECTRON_RUN_AS_NODE=1, or "node"), when the program it names is there. null otherwise. */
+function recorded_node(...given) {
+  const [launcher] = bind('recorded_node', ['launcher'], 1, given);
+  const set = process.env.AGENT_TOWER_NODE;
+  if (set && fs.existsSync(set)) return [set, false];
+  const name = `win32-${(process.env.COMPUTERNAME || os.hostname()).toLowerCase()}`.replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
+  if (typeof launcher !== 'string') throw new PyError('AttributeError', `'${typeName(launcher)}' object has no attribute 'rfind'`);
+  const cut = Math.max(launcher.lastIndexOf('\\'), launcher.lastIndexOf('/'));
+  let lines;
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(fs.readFileSync(join(cut > 0 ? launcher.slice(0, cut) : launcher.slice(0, cut + 1), 'nodes', name)));
+    lines = text.split(LINE_BREAKS).filter((l) => l);
+  } catch (_) { return null; }
+  if (!lines.length || !fs.existsSync(lines[0])) return null;
+  return [lines[0], lines.length > 1 && lines[1].toLowerCase() === 'electron'];
+}
+
 /* `command`, words quoted for a POSIX shell as plan_common.row_command() gives them, as the line Windows PowerShell and
    PowerShell 7 run: each word in single quotes, with & in front, without which PowerShell reads a quoted first word as
    a string rather than a program. On Windows Codex runs the model's shell commands in PowerShell, and in cmd.exe only
-   where it finds no PowerShell. */
+   where it finds no PowerShell.
+
+   A command that starts Agent Tower's launcher starts the Node the launcher would start instead (recorded_node()), when
+   there is one: the launcher is a batch file, so the words after it would go through cmd.exe, which puts the value of a
+   variable in place of %NAME% and reads ", &, | and ^ in the model's own text. Where that Node is VS Code's program, the
+   line sets ELECTRON_RUN_AS_NODE first. */
 function powershell_line(...given) {
   const [command] = bind('powershell_line', ['command'], 1, given);
   if (command === null) throw valueError('s argument must not be None');
   if (typeof command !== 'string') throw new PyError('AttributeError', `'${typeName(command)}' object has no attribute 'read'`);
   const single = new RegExp(POWERSHELL_SINGLE.source, 'g');
-  return `& ${shlexSplit(command).map((w) => `'${w.replace(single, '$1$1')}'`).join(' ')}`;
+  const words = shlexSplit(command);
+  let prefix = '';
+  if (words.length && words[0].split(/[\\/]/).pop().toLowerCase() === LAUNCHER_CMD) {
+    const node = recorded_node(words[0]);
+    if (node) {
+      words[0] = node[0];
+      prefix = node[1] ? "$env:ELECTRON_RUN_AS_NODE='1'; " : '';
+    }
+  }
+  return `${prefix}& ${words.map((w) => `'${w.replace(single, '$1$1')}'`).join(' ')}`;
 }
 
 /* The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it and
@@ -712,7 +752,7 @@ module.exports = {
   AGENT, SETTING_PREFIX, SOURCE_ID, PLUGIN_DIR_NAME, DATA_ENV, codex_home, FALLBACK, EXTRA_DEFAULTS, SESSION_ID,
   EXAMPLE_SESSION_ID, TURN_FIELD, SELF_ENV, NO_GROUPING, WAKEUP_SUFFIX, WOKE_SUFFIX, MCP_SERVER, MCP_TOOLS, reply_text,
   token_count, usage_of, window_of, WAITING_ON_WORD, QUESTION_WORD, AWAITS_WORD, AWAITS_TITLE_WORD, SESSION_HINT,
-  READ_HINT, POWERSHELL_SINGLE, powershell_line, row_help, row_gist, fixture_reply, fixture_tool_call, CHANGING_TOOLS,
+  READ_HINT, POWERSHELL_SINGLE, LAUNCHER_CMD, recorded_node, powershell_line, row_help, row_gist, fixture_reply, fixture_tool_call, CHANGING_TOOLS,
   SHELL_TOOLS, TOLD_BY, CODEX_MARK, CODEX_ZONE, agent_told, fixture_usage, fixture_agent_told, fixture_compacted,
   MAYBE_CALL, MAYBE_USER, NOTE_WORD, AFTER_OFFER, MAINTAIN_SKILL, STOP_REENTERS, tool_calls, spoke, stop_output,
   offer_how, settle_how, ask_how, brief_how, BRIEF_AFTER_MOVES, status_ahead, REMIND_EVENT, event_calls, keeps_plan,
