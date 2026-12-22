@@ -132,11 +132,13 @@ async function run(t) {
     const narrowAt = await k.panelWidth(240);
     f = (await k.frame(10000)) || f;
     const narrow = narrowAt > 0 ? await k.until(f, (r) => toggled(r, true) && r.toggle.icon && !r.toggle.words, 30000) : null;
+    await k.toastsAway();
     await k.away();
     const tight = await k.look(f);
     check(narrowAt > 0 && narrowAt <= 300 && !!narrow && tight.length === 0,
       `${NAME}: in a view about 240 pixels wide the button shows its icon in place of its words, on the same row, its hover text as before; nothing is cut off or overlaps`,
       { width: narrowAt, view: narrow || await k.read(f), rough: tight });
+    await k.toastsAway();
     await shot('scheduled-entry-02-narrow', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The panel at the right of the window, about 240 pixels wide, on its Scheduled tasks tab: one top row with New Task (filled), Pause All and a small square button with a clock icon, '
         + 'drawn pressed (highlighted), no words on it; none of the three buttons is cut off or touches another. Under the row the task, its words wrapping inside the narrow view.' });

@@ -39,7 +39,6 @@ const PROMPT = `Look at the build.\nPlay: ${JSON.stringify([{ type: 'text', delt
 const PROMPT2 = `Look at the build again.\nPlay: ${JSON.stringify([{ type: 'text', delta: 'Still green.' }])}`;
 const ONCE = 'Once check';
 const ONCE_PROMPT = `Look at the release once.\nPlay: ${JSON.stringify([{ type: 'text', delta: 'Released.' }])}`;
-const DAYS_SETTING = 'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays';
 const DAY = 86400e3;
 
 /* In a chat page: the folded lines of the messages that did not come from the user. */
@@ -155,13 +154,13 @@ async function run(t) {
     const twoShown = await k.until(f, (r) => { const x = k.row(r, two); return !!x && !k.row(r, old) && x.removal === 'Removed automatically in 1 day'; }, 60000);
     check(!!swept && !!twoShown, `${NAME}: the host removes a one-time task past its 3 days, its files with it, and one that ended 2 days ago says it goes in 1 day`,
       { files: { task: store.task(old), state: store.state(old) }, view: twoShown || await k.read(f) });
-    await k.setting(DAYS_SETTING, 1);
+    await k.setting('agentTower.chat.scheduledTasksRemoveOneTimeAfterDays', 1);
     const written = await until(() => { const e = store.enabled(); return e && e.removeOneTimeAfterDays === 1 ? e : null; }, 15000);
     const sweptTwo = await until(() => (!store.task(two) ? true : null), 90000, 500);
     const oneDay = await k.until(f, (r) => !k.row(r, two) && (k.row(r, once.id) || {}).removal === 'Removed automatically in 1 day', 60000);
     check(!!written && !!sweptTwo && !!oneDay, `${NAME}: with the setting at 1 day, written to enabled.json, the one that ended 2 days ago goes, and the task run now says it goes in 1 day`,
       { enabled: store.enabled(), view: oneDay || await k.read(f) });
-    await k.setting(DAYS_SETTING, undefined);
+    await k.setting('agentTower.chat.scheduledTasksRemoveOneTimeAfterDays', undefined);
     await k.act(f, once.id, 'remove');
     const askedOnce = await until(() => k.dialog(), 10000);
     check(!!askedOnce && /Its conversation stays as it is\./.test(askedOnce.detail), `${NAME}: Delete on the one-time task asks first, its conversation staying as it is`, askedOnce);
