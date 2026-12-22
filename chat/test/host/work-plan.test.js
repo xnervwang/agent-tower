@@ -68,23 +68,24 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
   }
 });
 
-test('start copies the plugin and scripts, writes config.json with this storage as marker, and the Python launcher', async () => {
+test('start copies the plugin and its Node scripts, writes config.json with this storage as marker, and the Python launcher', async () => {
   const { home, plan, storage, read } = make({ find: async () => ({ launcher: ['py', '-3'], executable: 'C:/Py/python.exe', version: '3.12' }) });
   let fired = 0;
   plan.onDidChangeNotice(() => { fired++; });
   await plan.start();
   const dir = path.join(home, 'opencode-plugin', 'agent-work-plan');
   assert.ok(fs.existsSync(path.join(dir, 'index.js')));
-  for (const n of ['plan_common.py', 'plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'plan-row.py', 'resume-work-plan.py',
-    'skill-search.py', 'tell-skill-search.py']) {
+  for (const n of ['plan_common.js', 'plan_agent.js', 'pycompat.js', 'inject-work-plan.js', 'nudge-work-plan.js', 'plan-row.js', 'resume-work-plan.js',
+    'skill-search.js', 'tell-skill-search.js', 'run-hooks.js']) {
     assert.ok(fs.existsSync(path.join(dir, 'hooks', n)), n);
   }
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'hooks')).filter((n) => n.endsWith('.py')), [], 'the scripts run on Node: no Python script is copied');
   const vendored = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'vendor', 'skillfind');
-  for (const n of ['LICENSE.txt', 'skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py', 'skillfind/frontmatter.py',
-    'skillfind/reader.py', 'skillfind/store.py', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js', 'skillfind/core.js',
+  for (const n of ['LICENSE.txt', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js', 'skillfind/core.js',
     'skillfind/frontmatter.js', 'skillfind/pycompat.js', 'skillfind/reader.js', 'skillfind/store.js']) {
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'vendor', 'skillfind', 'skillfind')).filter((n) => n.endsWith('.py')), [], 'nor skillfind\'s Python');
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
   assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, scheduleTools: false, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');

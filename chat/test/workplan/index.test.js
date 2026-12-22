@@ -59,22 +59,130 @@ test('installPlugin copies the real plugin when no source is given', () => {
   assert.deepEqual(fs.readFileSync(r.file), fs.readFileSync(workplan.sourceFile()));
 });
 
-test('installScripts copies the *.py files that differ and keeps files that exist only in the copy', () => {
+test('installScripts copies the *.js files that differ, not the *.py ones, and keeps files that exist only in the copy', () => {
   const root = tmp();
   const source = tmp();
-  fs.writeFileSync(path.join(source, 'plan-row.py'), 'a');
-  fs.writeFileSync(path.join(source, 'plan_common.py'), 'b');
+  fs.writeFileSync(path.join(source, 'plan-row.js'), 'a');
+  fs.writeFileSync(path.join(source, 'plan_common.js'), 'b');
+  fs.writeFileSync(path.join(source, 'plan-row.py'), 'p');
   fs.writeFileSync(path.join(source, 'notes.txt'), 'c');
   fs.mkdirSync(path.join(source, '__pycache__'));
   const first = workplan.installScripts({ root, source });
   assert.equal(first.dir, workplan.scriptsDir(root));
-  assert.deepEqual(first.changed, ['plan-row.py', 'plan_common.py']);
-  fs.writeFileSync(path.join(first.dir, 'launcher.json'), '{"row":["py","-3"]}');
+  assert.deepEqual(first.changed, ['plan-row.js', 'plan_common.js']);
+  fs.writeFileSync(path.join(first.dir, 'kept.txt'), 'k');
   assert.deepEqual(workplan.installScripts({ root, source }).changed, []);
-  fs.writeFileSync(path.join(source, 'plan-row.py'), 'a2');
-  assert.deepEqual(workplan.installScripts({ root, source }).changed, ['plan-row.py']);
-  assert.deepEqual(fs.readdirSync(first.dir).sort(), ['launcher.json', 'plan-row.py', 'plan_common.py']);
-  assert.equal(fs.readFileSync(path.join(first.dir, 'plan-row.py'), 'utf8'), 'a2');
+  fs.writeFileSync(path.join(source, 'plan-row.js'), 'a2');
+  assert.deepEqual(workplan.installScripts({ root, source }).changed, ['plan-row.js']);
+  assert.deepEqual(fs.readdirSync(first.dir).sort(), ['kept.txt', 'plan-row.js', 'plan_common.js']);
+  assert.equal(fs.readFileSync(path.join(first.dir, 'plan-row.js'), 'utf8'), 'a2');
+});
+
+test('installVendor copies vendor/ but its Python: no *.py and no __pycache__', () => {
+  const root = tmp();
+  const source = tmp();
+  fs.mkdirSync(path.join(source, 'skillfind', 'skillfind', '__pycache__'), { recursive: true });
+  for (const [rel, text] of [['skillfind/LICENSE.txt', 'L'], ['skillfind/skillfind/core.js', 'j'], ['skillfind/skillfind/core.py', 'p'], ['skillfind/skillfind/__pycache__/core.pyc', 'c']]) {
+    fs.writeFileSync(path.join(source, ...rel.split('/')), text);
+  }
+  assert.deepEqual(workplan.installVendor({ root, source }).changed.sort(), ['skillfind/LICENSE.txt', 'skillfind/skillfind/core.js']);
+});
+
+/* ---------- the Python files of an earlier build's copy, kept while an OpenCode may still run them ---------- */
+
+const SHIPPED = path.join(__dirname, '..', '..', 'opencode-plugin');
+const NEW = Object.freeze({ version: '1.5.0', installed: 2000, build: 'b-new', root: '/ext/new', machine: 'm1' });
+const rel = (...p) => path.join('agent-work-plan', ...p);
+/* A copy as a build that ran the scripts on Python left it in `root`: this repository's opencode-plugin/ with every
+   *.py, a launcher.json and a plugin of its own. Returns its folder. */
+function pythonCopy(root) {
+  const to = workplan.groupDir(root);
+  fs.cpSync(SHIPPED, to, { recursive: true, filter: (p) => path.basename(p) !== '__pycache__' });
+  fs.appendFileSync(path.join(to, rel('index.js')), '\n// a build that ran the scripts on Python\n');
+  fs.writeFileSync(path.join(to, rel('hooks', 'launcher.json')), '{"row":["python3"]}\n');
+  return to;
+}
+/* Every file of the copy in `group`, relative, leaving out the note and the machines' Python records. */
+function filesOf(group) {
+  const out = [];
+  const walk = (r) => {
+    for (const e of fs.readdirSync(path.join(group, r), { withFileTypes: true })) {
+      const x = path.join(r, e.name);
+      if (e.isDirectory()) { if (x !== rel('hooks', 'pythons')) walk(x); } else if (x !== '.staged-by.json') out.push(x);
+    }
+  };
+  walk('');
+  return out.sort();
+}
+const records = (root) => { try { return fs.readdirSync(path.join(root, 'plans')).filter((n) => n.startsWith('python-')).sort(); } catch (_) { return []; } };
+const leftAt = (root) => JSON.parse(fs.readFileSync(path.join(root, 'plans', workplan.PYTHON_LEFT), 'utf8')).at;
+
+test('a copy put in place where there was none has no Python file and writes no record', () => {
+  const root = tmp();
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, true);
+  assert.deepEqual([workplan.pythonFiles(workplan.groupDir(root)), filesOf(workplan.groupDir(root)).filter((f) => f.endsWith('.py')), records(root)], [[], [], []]);
+});
+
+test('the first copy to replace one with Python files keeps them and notes when it was in place, and the next start replaces nothing', () => {
+  const root = tmp();
+  const to = pythonCopy(root);
+  const held = workplan.pythonFiles(to);
+  assert.ok(held.includes(rel('hooks', 'plan-row.py')) && held.includes(rel('hooks', 'launcher.json')) && held.includes(rel('vendor', 'skillfind', 'skillfind', 'core.py')),
+    'hooks/*.py, launcher.json and vendor/\'s *.py');
+  const before = Date.now();
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, true);
+  assert.equal(fs.readFileSync(path.join(to, rel('index.js')), 'utf8'), fs.readFileSync(path.join(SHIPPED, rel('index.js')), 'utf8'), 'this build\'s plugin');
+  assert.deepEqual(workplan.pythonFiles(to), held, 'and the Python files of the copy it replaced');
+  assert.deepEqual(records(root), [workplan.PYTHON_LEFT]);
+  assert.ok(leftAt(root) >= before, 'noted once in place');
+  const ino = fs.statSync(to).ino;
+  for (let i = 0; i < 3; i++) assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, false, `start ${i + 2}`);
+  assert.deepEqual([fs.statSync(to).ino, workplan.pythonFiles(to)], [ino, held], 'the same copy, its digest taken with them');
+});
+
+test('once every opencode program here started after that time, the next start leaves the Python files out and removes the records; while one is older, or the times cannot be read, they stay', async () => {
+  const root = tmp();
+  const to = pythonCopy(root);
+  workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' });
+  const at = leftAt(root);
+  const held = workplan.pythonFiles(to);
+  for (const starts of [async () => [at + 1000, at - 1], async () => [at], async () => null, async () => { throw new Error('no ps'); }]) {
+    assert.equal(await workplan.notePythonGone({ root, machine: 'm1', starts }), false, String(starts));
+  }
+  assert.deepEqual(records(root), [workplan.PYTHON_LEFT], 'nothing written down');
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, false);
+  assert.deepEqual(workplan.pythonFiles(to), held, 'and nothing removed');
+  assert.equal(await workplan.notePythonGone({ root, machine: 'm1', starts: async () => [at + 1, at + 60000] }), true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'plans', workplan.pythonClearFile('m1')), 'utf8')), { at });
+  assert.equal(await workplan.notePythonGone({ root, machine: 'm1', starts: async () => { throw new Error('not asked again'); } }), true);
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, true);
+  const fresh = tmp();
+  workplan.install({ root: fresh, from: SHIPPED, build: NEW, machine: 'm1' });
+  assert.deepEqual([workplan.pythonFiles(to), filesOf(to), records(root)], [[], filesOf(workplan.groupDir(fresh)), []],
+    'the copy is this build\'s alone and both records are gone');
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, false);
+  assert.equal(await workplan.notePythonGone({ root, machine: 'm1', starts: async () => [] }), false, 'nothing to wait for any more');
+  assert.deepEqual(records(root), []);
+});
+
+test('with a home folder machines share, the Python files stay until each machine with a Python record rewritten within its time to live wrote it down', async () => {
+  const root = tmp();
+  const to = pythonCopy(root);
+  workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' });
+  const at = leftAt(root);
+  const pythons = path.join(workplan.scriptsDir(root), 'pythons');
+  fs.mkdirSync(pythons, { recursive: true });
+  fs.writeFileSync(path.join(pythons, 'm2'), 'python3\npython3\n');
+  fs.writeFileSync(path.join(pythons, 'm3'), 'python3\npython3\n');
+  const old = new Date(Date.now() - 40 * 24 * 3600e3);
+  fs.utimesSync(path.join(pythons, 'm3'), old, old);
+  assert.equal(await workplan.notePythonGone({ root, machine: 'm1', starts: async () => [] }), true);
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, false, 'm2 has not written it down');
+  assert.ok(workplan.pythonFiles(to).length > 0);
+  assert.equal(await workplan.notePythonGone({ root, machine: 'm2', starts: async () => [at + 5] }), true);
+  assert.equal(workplan.install({ root, from: SHIPPED, build: NEW, machine: 'm1' }).changed, true, 'm3\'s record is too old to wait for');
+  assert.deepEqual([workplan.pythonFiles(to), records(root), fs.readdirSync(pythons).sort()], [[], [], ['m2', 'm3']],
+    'the Python files and the records go; the machines\' Python records stay, for an earlier build\'s windows');
 });
 
 test('configFor gives OpenCode 2 the plugin folder and the rules to read the plans folder, by its given path and its real path', () => {

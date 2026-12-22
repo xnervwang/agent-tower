@@ -29,11 +29,11 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   const oldSource = source('old', (d) => {
     fs.appendFileSync(path.join(d, 'agent-work-plan', 'index.js'), '\n// old build\n');
-    fs.writeFileSync(path.join(d, 'agent-work-plan', 'hooks', 'only-old.py'), 'print(1)\n');
+    fs.writeFileSync(path.join(d, 'agent-work-plan', 'hooks', 'only-old.js'), 'process.exit(1);\n');
   });
   const newSource = source('new', (d) => {
     fs.appendFileSync(path.join(d, 'agent-work-plan', 'index.js'), '\n// new build\n');
-    fs.appendFileSync(path.join(d, 'agent-work-plan', 'hooks', 'plan-row.py'), '\n# new build\n');
+    fs.appendFileSync(path.join(d, 'agent-work-plan', 'hooks', 'plan-row.js'), '\n// new build\n');
     fs.appendFileSync(path.join(d, 'skills', 'supervisor', 'SKILL.md'), '\nnew build\n');
   });
   /* What a window does at the start of its chat part. A build before install() made the four copies in place. */
@@ -46,8 +46,9 @@ module.exports = async ({ eq, tmp, root }) => {
     return { changed: p.changed || s.changed.length > 0 || k.changed.length > 0 || v.changed.length > 0 };
   };
   const group = (home) => path.join(home, 'opencode-plugin');
-  /* The files of the copy and their bytes, leaving out the note and the machines' Python records. */
-  const contentOf = (dir) => {
+  /* The files of the copy and their bytes, leaving out the note and the machines' Python records; for a build's source
+     (`source`), the files a copy of it holds, which leave out its *.py: the plugin runs the scripts on Node. */
+  const contentOf = (dir, { source = false } = {}) => {
     const h = crypto.createHash('sha256');
     const walk = (rel) => {
       let names = [];
@@ -55,13 +56,13 @@ module.exports = async ({ eq, tmp, root }) => {
       for (const e of names.sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const r = rel ? `${rel}/${e.name}` : e.name;
         if (e.isDirectory()) { if (e.name !== '__pycache__' && r !== 'agent-work-plan/hooks/pythons') walk(r); }
-        else if (r !== '.staged-by.json') h.update(r).update('\0').update(fs.readFileSync(path.join(dir, r)));
+        else if (r !== '.staged-by.json' && !(source && r.endsWith('.py'))) h.update(r).update('\0').update(fs.readFileSync(path.join(dir, r)));
       }
     };
     walk('');
     return h.digest('hex');
   };
-  const want = { old: contentOf(oldSource), new: contentOf(newSource) };
+  const want = { old: contentOf(oldSource, { source: true }), new: contentOf(newSource, { source: true }) };
   const noteOf = (home) => { try { return JSON.parse(fs.readFileSync(path.join(group(home), '.staged-by.json'), 'utf8')); } catch (_) { return null; } };
 
   /* ── An older build and a newer one, 20 starts each in turn ── */
@@ -89,7 +90,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(seen[seen.length - 1], want.new, 'and the copy in place is the newer build\'s');
     const note = noteOf(home);
     eq([note && note.version, note && note.build], ['1.5.0', 'b-new'], 'the copy is noted as the newer build\'s');
-    eq(fs.existsSync(path.join(workplan.scriptsDir(home), 'only-old.py')), false,
+    eq(fs.existsSync(path.join(workplan.scriptsDir(home), 'only-old.js')), false,
       'the newer build\'s copy holds only its own files: a script only the older build ships is gone with its copy');
     const left = copy(home, oldSource, OLD);
     eq([left.changed, left.newer && left.newer.build], [false, 'b-new'], 'the older build is told whose copy it left in place');
@@ -144,7 +145,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'a note whose plugin is no longer what the folder holds counts as none: an older build puts its own copy in place');
     const back = copy(home, newSource, NEW);
     eq([back.changed, contentOf(group(home))], [true, want.new], 'and the newer build then puts its own back');
-    fs.writeFileSync(path.join(workplan.scriptsDir(home), 'plan-row.py'), 'print(0)\n');
+    fs.writeFileSync(path.join(workplan.scriptsDir(home), 'plan-row.js'), 'process.exit(0);\n');
     eq([copy(home, newSource, NEW).changed, contentOf(group(home))], [true, want.new], 'a build mends its own copy when a file in it was changed');
   }
 
@@ -155,7 +156,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const note = noteOf(home);
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     eq([r.changed, note && note.version, typeof (note && note.plugin) === 'string' && note.plugin !== '', contentOf(group(home))],
-      [true, pkg.version, true, contentOf(shipped)], 'without a build given, the copy is this build\'s, noted with its version and the digest of what it put there');
+      [true, pkg.version, true, contentOf(shipped, { source: true })], 'without a build given, the copy is this build\'s, noted with its version and the digest of what it put there');
     eq(note && note.id, require(path.join(root, 'src', 'build-id.js')).id(root), 'and with its package\'s build id, none for a copy run from its source folder');
   }
 

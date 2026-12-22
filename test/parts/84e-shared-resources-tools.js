@@ -55,12 +55,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const hooks = path.join(base, 'opencode-hooks');
     fs.mkdirSync(hooks);
-    const shared = path.join(root, 'shared', 'plugin');
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(shared, 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
-    const keys = ['AGENT_TOWER_CHAT_HOME', 'AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_OPENCODE_ID'];
+    /* The scripts as the OpenCode plugin ships them: the shared ones, its plan_agent and the modules they load. */
+    const shipped = path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'hooks');
+    for (const f of fs.readdirSync(shipped)) if (fs.statSync(path.join(shipped, f)).isFile()) fs.copyFileSync(path.join(shipped, f), path.join(hooks, f));
+    /* The plugin starts resources.js with Agent Tower's Node launcher in the home folder, written here for this Node. */
+    const home = path.join(base, 'opencode-home');
+    const keys = ['AGENT_TOWER_CHAT_HOME', 'AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_OPENCODE_ID', 'HOME', 'USERPROFILE'];
     const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-    Object.assign(process.env, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_HOOKS_DIR: hooks, AGENT_TOWER_OPENCODE_ID: 'opencode' });
+    Object.assign(process.env, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_HOOKS_DIR: hooks, AGENT_TOWER_OPENCODE_ID: 'opencode', HOME: home, USERPROFILE: home });
+    require(path.join(root, 'src', 'node-launcher.js')).write({ home, execPath: process.execPath, electron: false });
     const file = path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'index.js');
     const start = async () => {
       delete require.cache[require.resolve(file)];
@@ -84,7 +87,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       await on.stop();
       eq([!!tool, said, reg && reg.resources.map((x) => [x.path, x.kind]), /absolute path/.test(relative)],
         [true, `registered ${made} (dir)`, [[made, 'dir']], true],
-        'the OpenCode plugin has a resources tool that runs resources.py for the session it is called in, and refuses a relative path');
+        'the OpenCode plugin has a resources tool that runs resources.js for the session it is called in, and refuses a relative path');
       fs.mkdirSync(path.join(chatHome, 'plans'), { recursive: true });
       fs.writeFileSync(path.join(chatHome, 'plans', 'config.json'), JSON.stringify({ resources: false }));
       const off = await start();

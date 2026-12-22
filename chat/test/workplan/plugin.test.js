@@ -4,27 +4,22 @@
 
 'use strict';
 /*
- * The OpenCode plugin against a fake OpenCode 2 context and a fake OpenCode 1 input. The shared scripts are stand-ins
- * written in JavaScript and started with this Node through launcher.json, so the plugin's own process handling runs
- * as it does with Python; each stand-in records its arguments, its input and, for the reminder, the turn record it was
- * handed. One test runs the real shared scripts instead, with the Python the extension would find.
+ * The OpenCode plugin against a fake OpenCode 2 context and a fake OpenCode 1 input. The shared scripts are stand-ins,
+ * started with this Node through Agent Tower's Node launcher in the test's home folder (launcher-home.js), so the
+ * plugin's own process handling runs as it does in use; each stand-in records its arguments, its input and, for the
+ * reminder, the turn record it was handed. Two tests run the real shared scripts instead.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const plugin = require('../../opencode-plugin/agent-work-plan/index.js');
-const { PYTHONS } = require('../../src/shared/python-runtime');
 const { supervisorsFolder } = require('../supervisors-folder');
+const { launcherHome } = require('./launcher-home');
 
 const REAL_HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks');
-const PYTHON = PYTHONS.find(([cmd, ...pre]) => {
-  const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && String(r.stdout).trim() === '3';
-}) || null;
 
 const SID = 'ses_df3c20000ffeFakeSession016';
 const OTHER = 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -37,20 +32,20 @@ process.stdin.on('end', () => {
   let payload = null;
   try { payload = JSON.parse(input); } catch (_) {}
   const name = require('path').basename(__filename);
-  const entry = { name, args: process.argv.slice(2), payload, tools: process.env.AGENT_TOWER_CHAT_PLAN_TOOLS };
+  const entry = { name, args: process.argv.slice(2), payload, tools: process.env.AGENT_TOWER_CHAT_PLAN_TOOLS, electron: process.env.ELECTRON_RUN_AS_NODE };
   if (payload && payload.transcript_path) entry.record = fs.readFileSync(payload.transcript_path, 'utf8');
   fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(entry) + '\\n');
   main(payload, process.argv.slice(2));
 });
 `;
 const SCRIPTS = {
-  'inject-work-plan.py': `${RECORDER}
+  'inject-work-plan.js': `${RECORDER}
 function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'PLAN ' + p.session_id + ' ' + p.turn_id } })); }`,
-  'resume-work-plan.py': `${RECORDER}
+  'resume-work-plan.js': `${RECORDER}
 function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'RESUME ' + p.session_id } })); }`,
-  'nudge-work-plan.py': `${RECORDER}
+  'nudge-work-plan.js': `${RECORDER}
 function main(p) { if (process.env.FAKE_QUIET) return; console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'Stop', additionalContext: 'NUDGE ' + p.turn_id } })); }`,
-  'plan-row.py': `${RECORDER}
+  'plan-row.js': `${RECORDER}
 function main(p, args) {
   if (args.includes('refuse')) { process.stderr.write('Refused: no.\\n'); process.exit(1); }
   if (args.includes('slow')) { setTimeout(() => {}, 60000); return; }
@@ -58,14 +53,15 @@ function main(p, args) {
 }`,
 };
 
-function makeEnv({ python = process.execPath } = {}) {
+/* `launcher` false: a home folder where no extension wrote Agent Tower's Node launcher. */
+function makeEnv({ launcher = true } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'na-plugin-'));
   const hooks = path.join(root, 'hooks');
   const home = path.join(root, 'home');
   fs.mkdirSync(hooks);
   fs.mkdirSync(path.join(home, 'plans'), { recursive: true });
   for (const [name, text] of Object.entries(SCRIPTS)) fs.writeFileSync(path.join(hooks, name), text);
-  fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [python] }));
+  launcherHome(home, { write: launcher });
   const log = path.join(root, 'scripts.jsonl');
   process.env.AGENT_TOWER_CHAT_HOOKS_DIR = hooks;
   process.env.AGENT_TOWER_CHAT_HOME = home;
@@ -191,7 +187,7 @@ test('setup registers the three session hooks, the four plan tools and set_title
   await stop();
 });
 
-test('prompt keeps inject-work-plan.py\'s text in the message metadata, wrapped as a harness block', async () => {
+test('prompt keeps inject-work-plan.js\'s text in the message metadata, wrapped as a harness block', async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -200,7 +196,7 @@ test('prompt keeps inject-work-plan.py\'s text in the message metadata, wrapped 
   assert.deepEqual(ev.metadata, { source: 'x', agentWorkPlan: `<system-update>\nPLAN ${SID} msg_1\n</system-update>` });
   assert.equal(ev.prompt.text, 'do the thing');
   const [run] = env.runs();
-  assert.equal(run.name, 'inject-work-plan.py');
+  assert.equal(run.name, 'inject-work-plan.js');
   assert.deepEqual(run.args, [env.plans]);
   const { transcript_path: record, ...given } = run.payload;
   assert.deepEqual(given, { hook_event_name: 'UserPromptSubmit', session_id: SID, turn_id: 'msg_1', prompt: 'do the thing', cwd: '/work/repo', in_panel: true });
@@ -267,7 +263,7 @@ test('compaction puts the kept texts back and adds the plan file, as it is, to t
   await stop();
 });
 
-test('the plan tools run plan-row.py on this session\'s plan with every value as --name=value before --', async () => {
+test('the plan tools run plan-row.js on this session\'s plan with every value as --name=value before --', async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -286,11 +282,11 @@ test('the plan tools run plan-row.py on this session\'s plan with every value as
     [plan, 'summary', '--', 'what this is for'],
     [plan, 'status', '--doing=a', '--progress=b', '--next=none'],
   ]);
-  assert.ok(env.runs().every((r) => r.name === 'plan-row.py'));
+  assert.ok(env.runs().every((r) => r.name === 'plan-row.js'));
   await stop();
 });
 
-test('awaits and awaits_title reach plan-row.py as --awaits and --awaits-title', async () => {
+test('awaits and awaits_title reach plan-row.js as --awaits and --awaits-title', async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -315,7 +311,7 @@ test('awaits and awaits_title reach plan-row.py as --awaits and --awaits-title',
   await stop();
 });
 
-test('no tool offers an empty value among its choices, which Gemini models refuse: waiting_on offers none, and none reaches plan-row.py as an empty --waiting-on', async () => {
+test('no tool offers an empty value among its choices, which Gemini models refuse: waiting_on offers none, and none reaches plan-row.js as an empty --waiting-on', async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -352,11 +348,10 @@ test('no tool offers an empty value among its choices, which Gemini models refus
   await stop();
 });
 
-test('with the shared plan-row.py, waiting_on none takes who a row waits on off it', { skip: !PYTHON && 'no Python 3' }, async (t) => {
+test('with the shared plan-row.js, waiting_on none takes who a row waits on off it', async (t) => {
   const env = makeEnv();
   env.config({ enabled: true, tellTimeZone: false, replyImages: false });
-  for (const name of fs.readdirSync(REAL_HOOKS)) if (name.endsWith('.py')) fs.copyFileSync(path.join(REAL_HOOKS, name), path.join(env.hooks, name));
-  fs.writeFileSync(path.join(env.hooks, 'launcher.json'), JSON.stringify({ row: PYTHON }));
+  for (const name of fs.readdirSync(REAL_HOOKS)) if (name.endsWith('.js')) fs.copyFileSync(path.join(REAL_HOOKS, name), path.join(env.hooks, name));
   const saved = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = path.join(env.root, 'claude');
   t.after(() => { if (saved === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = saved; });
@@ -373,11 +368,10 @@ test('with the shared plan-row.py, waiting_on none takes who a row waits on off 
   await stop();
 });
 
-test('with the shared plan-row.py, awaits set through the tools goes into the plan and into the next injection', { skip: !PYTHON && 'no Python 3' }, async (t) => {
+test('with the shared plan-row.js, awaits set through the tools goes into the plan and into the next injection', async (t) => {
   const env = makeEnv();
   env.config({ enabled: true, tellTimeZone: false, replyImages: false });
-  for (const name of fs.readdirSync(REAL_HOOKS)) if (name.endsWith('.py')) fs.copyFileSync(path.join(REAL_HOOKS, name), path.join(env.hooks, name));
-  fs.writeFileSync(path.join(env.hooks, 'launcher.json'), JSON.stringify({ row: PYTHON }));
+  for (const name of fs.readdirSync(REAL_HOOKS)) if (name.endsWith('.js')) fs.copyFileSync(path.join(REAL_HOOKS, name), path.join(env.hooks, name));
   const saved = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = path.join(env.root, 'claude');
   t.after(() => { if (saved === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = saved; });
@@ -420,7 +414,7 @@ test('with the shared plan-row.py, awaits set through the tools goes into the pl
   await stop();
 });
 
-test("a refused change returns plan-row.py's message; a session id not in OpenCode's shape is refused before anything runs", async () => {
+test("a refused change returns plan-row.js's message; a session id not in OpenCode's shape is refused before anything runs", async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -430,19 +424,139 @@ test("a refused change returns plan-row.py's message; a session id not in OpenCo
   await stop();
 });
 
-test('without Python, or without the scripts folder, nothing is injected and the tools say why', async () => {
-  makeEnv({ python: '/nonexistent/python3' });
+test('without Node, or without the scripts folder, nothing is injected and the tools say why', async () => {
+  makeEnv({ launcher: false });
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   const ev = prompt(SID, 'msg_1', 'x');
   await f.hooks.prompt(ev);
   assert.deepEqual(ev.metadata, { source: 'x' });
-  assert.match((await f.tool('add_row').execute({ state: 'todo', title: 't' }, { sessionID: SID })).content, /needs Python 3/);
+  assert.match((await f.tool('add_row').execute({ state: 'todo', title: 't' }, { sessionID: SID })).content, /found no Node\.js to run its scripts/);
   process.env.AGENT_TOWER_CHAT_HOOKS_DIR = '';
   const ev2 = prompt(SID, 'msg_2', 'x');
   await f.hooks.prompt(ev2);
   assert.deepEqual(ev2.metadata, { source: 'x' });
   assert.match((await f.tool('add_row').execute({ state: 'todo', title: 't' }, { sessionID: SID })).content, /scripts folder is missing/);
+  await stop();
+});
+
+/* ---------- how the scripts are started: Agent Tower's Node launcher, and on Windows the Node it records ---------- */
+
+const INDEX = require.resolve('../../opencode-plugin/agent-work-plan/index.js');
+const { nodeLauncher } = require('./launcher-home');
+const MISSING_NODE = 'The work plan found no Node.js to run its scripts on this machine, so nothing was written. '
+  + 'Open VS Code with Agent Tower on this machine once, or put node on PATH.';
+const WINDOWS = process.platform === 'win32';
+/* Words cmd.exe would change or cut, which the plan tools pass on as arguments. */
+const SPECIAL = 'a & b | c < d > e ^ f % g "h" !i (j)';
+const binOf = (env) => path.join(env.home, '.agent-tower', 'bin');
+
+/* This process plays Windows for machine TESTBOX (on another system through AGENT_TOWER_CHAT_PLAN_PLATFORM) until `t`
+   ends. */
+function asWindows(t) {
+  const keys = ['AGENT_TOWER_CHAT_PLAN_PLATFORM', 'COMPUTERNAME', 'AGENT_TOWER_NODE', 'ComSpec', 'ELECTRON_RUN_AS_NODE'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  t.after(() => { for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } });
+  if (!WINDOWS) process.env.AGENT_TOWER_CHAT_PLAN_PLATFORM = 'win32';
+  process.env.COMPUTERNAME = 'TESTBOX';
+  delete process.env.AGENT_TOWER_NODE;
+  delete process.env.ELECTRON_RUN_AS_NODE;
+}
+
+test('the plugin runs every script by its .js name, names no Python script, and knows the launcher by the words node-launcher.js has it say', () => {
+  const text = fs.readFileSync(INDEX, 'utf8');
+  assert.deepEqual([...text.matchAll(/[\w-]+\.py\b/g)].map((m) => m[0]), []);
+  assert.doesNotMatch(text, /launcher\.json|pythons|PYTHON/);
+  assert.ok(text.includes(`'${nodeLauncher.NOT_FOUND}'`), 'LAUNCHER_NOT_FOUND is node-launcher.js NOT_FOUND');
+  assert.ok(text.includes(`'${nodeLauncher.NODES}'`) && text.includes(`'${nodeLauncher.SH_NAME}'`) && text.includes(`'${nodeLauncher.CMD_NAME}'`));
+});
+
+test('on Windows a script starts with the Node this machine\'s record names, with no shell, so the characters cmd.exe acts on reach it as they are', async (t) => {
+  const env = makeEnv();
+  asWindows(t);
+  const bin = binOf(env);
+  fs.mkdirSync(path.join(bin, 'nodes'), { recursive: true });
+  /* No launcher to go through: the record alone starts the script. */
+  fs.rmSync(path.join(bin, nodeLauncher.CMD_NAME), { force: true });
+  const record = path.join(bin, 'nodes', 'win32-testbox');
+  fs.writeFileSync(record, nodeLauncher.recordOf(process.execPath, false));
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  const plan = path.join(env.plans, `${SID}.json`);
+  const call = async (name, input) => (await f.tool(name).execute(input, { sessionID: SID })).content;
+  assert.equal(await call('add_row', { state: 'todo', title: SPECIAL, note: '100% "done" ^& more' }), 'row 1 added: doing');
+  assert.deepEqual(env.runs().map((r) => [r.args, r.electron]), [[[plan, 'add', '--note=100% "done" ^& more', '--', 'todo', SPECIAL], undefined]]);
+  /* VS Code's program, recorded as electron, runs as Node; the record as the .cmd reads it, with \r\n. */
+  fs.writeFileSync(record, `${process.execPath}\r\nelectron\r\n`);
+  assert.equal(await call('set_row', { row: '1', note: SPECIAL }), 'row 1 added: doing');
+  assert.deepEqual(env.runs()[1].args, [plan, 'set', `--note=${SPECIAL}`, '--', '1']);
+  assert.equal(env.runs()[1].electron, '1');
+  /* AGENT_TOWER_NODE comes first, as in the launcher; a record naming a program that is gone counts as none. */
+  fs.writeFileSync(record, nodeLauncher.recordOf(path.join(env.root, 'gone', 'node.exe'), true));
+  process.env.AGENT_TOWER_NODE = process.execPath;
+  assert.equal(await call('set_row', { row: '1', state: 'done' }), 'row 1 added: doing');
+  assert.equal(env.runs()[2].electron, undefined);
+  await stop();
+});
+
+test('on Windows with no Node on record the launcher runs through cmd.exe, and only when no word holds a character cmd.exe acts on', async (t) => {
+  const env = makeEnv();
+  asWindows(t);
+  const bin = binOf(env);
+  fs.rmSync(path.join(bin, 'nodes'), { recursive: true, force: true });
+  fs.mkdirSync(bin, { recursive: true });
+  const launcher = path.join(bin, nodeLauncher.CMD_NAME);
+  const cmdLog = path.join(env.root, 'cmd.txt');
+  if (WINDOWS) fs.writeFileSync(launcher, `@"${process.execPath}" %*\r\n`);
+  else {
+    /* cmd.exe and the .cmd played by sh: what cmd.exe is given, then the launcher run with the rest. */
+    fs.writeFileSync(launcher, `#!/bin/sh\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
+    const cmd = path.join(env.root, 'cmd.sh');
+    fs.writeFileSync(cmd, `#!/bin/sh\nprintf '%s\\n' "$@" > "${cmdLog}"\nshift 4\nexec "$@"\n`, { mode: 0o755 });
+    process.env.ComSpec = cmd;
+  }
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  const plan = path.join(env.plans, `${SID}.json`);
+  const call = async (name, input) => (await f.tool(name).execute(input, { sessionID: SID })).content;
+  assert.equal(await call('add_row', { state: 'todo', title: 'plain words' }), 'row 1 added: doing');
+  assert.deepEqual(env.runs().map((r) => r.args), [[plan, 'add', '--', 'todo', 'plain words']]);
+  if (!WINDOWS) {
+    assert.deepEqual(fs.readFileSync(cmdLog, 'utf8').split('\n').slice(0, 6), ['/d', '/s', '/c', 'call', launcher, path.join(env.hooks, 'plan-row.js')]);
+  }
+  for (const title of [SPECIAL, 'a & b', '50%', 'line\nbreak', '(x)']) {
+    assert.match(await call('add_row', { state: 'todo', title }), /^Nothing was written: no Node\.js of this machine is on Agent Tower's record yet, and cmd\.exe/, title);
+  }
+  assert.equal(env.runs().length, 1, 'none of those started anything');
+  await stop();
+});
+
+test('with no Node to start the scripts, each tool says so and nothing runs: no launcher, one that is not a program, or one that finds no Node', async (t) => {
+  const env = makeEnv({ launcher: false });
+  fs.writeFileSync(path.join(env.hooks, 'schedule-tool.js'), `${RECORDER}\nfunction main() { console.log('scheduled'); }`);
+  env.config({ enabled: true, scheduleTools: true, tellTimeZone: false, replyImages: false });
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  const plan = path.join(env.plans, `${SID}.json`);
+  const call = async (name, input) => (await f.tool(name).execute(input, { sessionID: SID })).content;
+  const noNode = async () => [await call('add_row', { state: 'todo', title: 't' }), await call('schedule_list', {})];
+  const SCHEDULE_NO_NODE = 'Not done: the scheduled-task tools found no Node.js to run on this machine. Open VS Code with Agent Tower on this machine once, or put node on PATH.';
+  assert.deepEqual(await noNode(), [MISSING_NODE, SCHEDULE_NO_NODE], 'no launcher');
+  const ev = prompt(SID, 'msg_1', 'x');
+  await f.hooks.prompt(ev);
+  assert.deepEqual(ev.metadata, { source: 'x' });
+  if (!WINDOWS) {
+    const launcher = path.join(binOf(env), nodeLauncher.SH_NAME);
+    fs.mkdirSync(path.dirname(launcher), { recursive: true });
+    fs.writeFileSync(launcher, `#!/bin/sh\necho '${nodeLauncher.NOT_FOUND}' >&2\nexit 127\n`, { mode: 0o755 });
+    assert.deepEqual(await noNode(), [MISSING_NODE, SCHEDULE_NO_NODE], 'the launcher finds no Node');
+    fs.chmodSync(launcher, 0o644);
+    assert.deepEqual(await noNode(), [MISSING_NODE, SCHEDULE_NO_NODE], 'the launcher is not a program');
+    fs.writeFileSync(launcher, '#!/bin/sh\necho something else >&2\nexit 127\n');
+    fs.chmodSync(launcher, 0o755);
+    assert.equal(await call('add_row', { state: 'todo', title: 't' }), 'something else', 'exit 127 alone is the command\'s own failure');
+  }
+  assert.deepEqual([env.runs(), fs.existsSync(plan)], [[], false], 'nothing ran and no plan was written');
   await stop();
 });
 
@@ -492,12 +606,12 @@ test('turning the brief off in config.json removes only set_summary and set_stat
   assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'resources']);
   env.config({ enabled: true });
   await f.hooks.prompt(prompt(SID, 'msg_2', 'x'));
-  assert.equal(f.liveTools().length, 1, 'a config.json without brief keeps it on, as plan_common.py does');
+  assert.equal(f.liveTools().length, 1, 'a config.json without brief keeps it on, as plan_common.js does');
   assert.equal(f.toolRegs.length, 2);
   await stop();
 });
 
-test('after session.compaction.ended, resume-work-plan.py runs and the next prompt carries its text before the plan', async () => {
+test('after session.compaction.ended, resume-work-plan.js runs and the next prompt carries its text before the plan', async () => {
   const env = makeEnv();
   /* The plugin's log, whose 'compacted' line comes once the scripts a compaction runs have all answered. */
   const planLog = path.join(env.root, 'plugin.jsonl');
@@ -510,7 +624,7 @@ test('after session.compaction.ended, resume-work-plan.py runs and the next prom
     const stop = await plugin.setup(f.ctx);
     f.events.push({ type: 'session.compaction.ended', data: { sessionID: SID } });
     await until(compacted);
-    const run = env.runs().find((r) => r.name === 'resume-work-plan.py');
+    const run = env.runs().find((r) => r.name === 'resume-work-plan.js');
     const { transcript_path: record, ...given } = run.payload;
     assert.deepEqual(given, { hook_event_name: 'SessionStart', source: 'compact', session_id: SID, in_panel: true });
     assert.ok(path.isAbsolute(record));
@@ -536,14 +650,14 @@ test('session.usage.updated is recorded and handed on as the context in use and 
   f.events.push({ type: 'session.usage.updated', data: { sessionID: SID, cost: 0.01, tokens: { input: 1000, output: 50, reasoning: 0, cache: { read: 8000, write: 200 } } } });
   await new Promise((r) => setTimeout(r, 100));
   await f.hooks.prompt(prompt(SID, 'msg_2', 'y'));
-  const inject = env.runs().filter((r) => r.name === 'inject-work-plan.py');
+  const inject = env.runs().filter((r) => r.name === 'inject-work-plan.js');
   assert.equal(inject[1].payload.context_tokens, 9200);
   assert.equal(inject[1].payload.context_window, 256000);
   assert.ok(!('context_tokens' in inject[0].payload));
   await stop();
 });
 
-test('at the end of a turn nudge-work-plan.py reads a turn record, and what it says is kept as one synthetic message', async () => {
+test('at the end of a turn nudge-work-plan.js reads a turn record, and what it says is kept as one synthetic message', async () => {
   const env = makeEnv();
   const t0 = Date.parse('2026-11-24T06:00:00.250Z');
   const context = [
@@ -568,7 +682,7 @@ test('at the end of a turn nudge-work-plan.py reads a turn record, and what it s
   await until(() => f.synthetics.length === 1);
   assert.deepEqual(f.synthetics[0], { sessionID: SID, text: '<system-update>\nNUDGE msg_1\n</system-update>', description: 'Work plan reminder',
     metadata: { agentWorkPlan: 'reminder' }, resume: false });
-  const run = env.runs().find((r) => r.name === 'nudge-work-plan.py');
+  const run = env.runs().find((r) => r.name === 'nudge-work-plan.js');
   assert.equal(f.ctx.contextAsked, SID);
   assert.deepEqual(run.args, [env.plans]);
   assert.equal(run.payload.hook_event_name, 'Stop');
@@ -590,7 +704,7 @@ test('at the end of a turn nudge-work-plan.py reads a turn record, and what it s
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: OTHER } });
   await new Promise((r) => setTimeout(r, 300));
-  assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.py').length, 1, 'once per turn, and only for a turn this plugin saw begin');
+  assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.js').length, 1, 'once per turn, and only for a turn this plugin saw begin');
   assert.equal(f.synthetics.length, 1);
   await stop();
 });
@@ -614,7 +728,7 @@ test('the turn record keeps every user message but only the tool calls and repli
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
   await until(() => f.synthetics.length === 2);
   const record = (run) => run.record.trim().split('\n').map((l) => JSON.parse(l));
-  const [one, two] = env.runs().filter((r) => r.name === 'nudge-work-plan.py').map(record);
+  const [one, two] = env.runs().filter((r) => r.name === 'nudge-work-plan.js').map(record);
   assert.deepEqual(one.map((l) => l.input ? l.input.command : l.text), ['first', 'old1', 'Done first.', 'second', 'new1', 'Done second.'],
     'the first turn began with the oldest message here');
   assert.deepEqual(two.map((l) => [l.type, l.input ? l.input.command : l.text]),
@@ -638,8 +752,8 @@ test('a message typed while the turn runs joins it: the turn record still has th
   await f.hooks.prompt(prompt(SID, 'msg_1', 'start'));
   await f.hooks.prompt(prompt(SID, 'msg_1b', 'also this'));
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
-  await until(() => env.runs().some((r) => r.name === 'nudge-work-plan.py'));
-  const run = env.runs().find((r) => r.name === 'nudge-work-plan.py');
+  await until(() => env.runs().some((r) => r.name === 'nudge-work-plan.js'));
+  const run = env.runs().find((r) => r.name === 'nudge-work-plan.js');
   const lines = run.record.trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(lines.filter((l) => l.type === 'tool_call').map((l) => l.input.command), ['early', 'late']);
   assert.deepEqual(lines.filter((l) => l.type === 'user_message').map((l) => l.text), ['before', 'start', 'also this']);
@@ -654,7 +768,7 @@ test('nothing said at the end of a turn means no message; AGENT_TOWER_CHAT_PLAN_
   process.env.FAKE_QUIET = '1';
   await f.hooks.prompt(prompt(SID, 'msg_1', 'x'));
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
-  await until(() => env.runs().some((r) => r.name === 'nudge-work-plan.py'));
+  await until(() => env.runs().some((r) => r.name === 'nudge-work-plan.js'));
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(f.synthetics.length, 0);
   delete process.env.FAKE_QUIET;
@@ -667,7 +781,7 @@ test('nothing said at the end of a turn means no message; AGENT_TOWER_CHAT_PLAN_
   await f.hooks.prompt(prompt(SID, 'msg_3', 'x'));
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
   await new Promise((r) => setTimeout(r, 300));
-  assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.py').length, 2);
+  assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.js').length, 2);
   delete process.env.AGENT_TOWER_CHAT_PLAN_NUDGE;
   await stop();
 });
@@ -682,7 +796,7 @@ test('the cleanup setup returns disposes every hook and the tools, and ends the 
   assert.equal(f.liveTools().length, 0);
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
   await new Promise((r) => setTimeout(r, 200));
-  assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.py').length, 0);
+  assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.js').length, 0);
 });
 
 test('OpenCode 1: server() returns no hooks and logs one line saying the plan needs OpenCode 2', async () => {
@@ -705,16 +819,16 @@ test('the plugin is one CommonJS file that requires only Node\'s own modules', (
 
 /* Stand-ins for the time-zone and reply-image notes. */
 const NOTE_SCRIPTS = {
-  'tell-time-zone.py': `${RECORDER}
+  'tell-time-zone.js': `${RECORDER}
 function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: p.hook_event_name, additionalContext: 'ZONE ' + p.hook_event_name } })); }`,
-  'tell-reply-images.py': `${RECORDER}
+  'tell-reply-images.js': `${RECORDER}
 function main(p) { if (!p.in_panel) return; console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: p.hook_event_name, additionalContext: 'IMAGES' } })); }`,
 };
-/* run-hooks.py's stand-in: one process answers for every script named on its command line, in run-hooks.py's { texts } shape. */
+/* run-hooks.js's stand-in: one process answers for every script named on its command line, in run-hooks.js's { texts } shape. */
 const RUNNER_STANDIN = `${RECORDER}
 function main(p, args) {
   const texts = {};
-  for (const n of args.slice(1)) texts[n] = n === 'inject-work-plan.py' ? 'PLAN ' + p.turn_id : n === 'tell-time-zone.py' ? 'ZONE' : n === 'resume-work-plan.py' ? 'RESUME' : '';
+  for (const n of args.slice(1)) texts[n] = n === 'inject-work-plan.js' ? 'PLAN ' + p.turn_id : n === 'tell-time-zone.js' ? 'ZONE' : n === 'resume-work-plan.js' ? 'RESUME' : '';
   console.log(JSON.stringify({ texts }));
 }`;
 
@@ -733,21 +847,21 @@ test('the notes go with every user message, with the plan or without it, and rea
   const ev = prompt(SID, 'msg_1', 'go');
   await f.hooks.prompt(ev);
   assert.equal(ev.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_1\n\nZONE UserPromptSubmit\n\nIMAGES\n</system-update>`);
-  const zone = env.runs().filter((r) => r.name === 'tell-time-zone.py').pop();
+  const zone = env.runs().filter((r) => r.name === 'tell-time-zone.js').pop();
   assert.equal(zone.payload.in_panel, true);
   assert.match(zone.record, /"type":"usage"/);
   env.config({ enabled: false, tellTimeZone: true, replyImages: true });
   const off = prompt(SID, 'msg_2', 'again');
   await f.hooks.prompt(off);
   assert.equal(off.metadata.agentWorkPlan, '<system-update>\nZONE UserPromptSubmit\n\nIMAGES\n</system-update>', 'the plan off, the notes stay');
-  /* All three off, as in Interface: no Python is started. */
+  /* All three off, as in Interface: no script is started. */
   env.config({ enabled: false, tellTimeZone: false, replyImages: false });
   const runs = env.runs().length;
   const none = prompt(SID, 'msg_3', 'quiet');
   await f.hooks.prompt(none);
   assert.deepEqual(none.metadata, { source: 'x' });
   assert.equal(env.runs().length, runs);
-  /* With no config.json the time zone is on and the images off, as plan_common.py defaults them. */
+  /* With no config.json the time zone is on and the images off, as plan_common.js defaults them. */
   fs.rmSync(path.join(env.plans, 'config.json'));
   const bare = prompt(SID, 'msg_4', 'bare');
   await f.hooks.prompt(bare);
@@ -755,36 +869,36 @@ test('the notes go with every user message, with the plan or without it, and rea
   await stop();
 });
 
-test('with run-hooks.py there, one Python process answers for the plan and the notes', async () => {
+test('with run-hooks.js there, one Node process answers for the plan and the notes', async () => {
   const env = makeEnv();
   env.config({ enabled: true, tellTimeZone: true, replyImages: true });
-  fs.writeFileSync(path.join(env.hooks, 'run-hooks.py'), RUNNER_STANDIN);
+  fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), RUNNER_STANDIN);
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   const ev = prompt(SID, 'msg_1', 'go');
   await f.hooks.prompt(ev);
   assert.equal(ev.metadata.agentWorkPlan, '<system-update>\nPLAN msg_1\n\nZONE\n</system-update>');
   const runs = env.runs();
-  assert.deepEqual(runs.map((r) => r.name), ['run-hooks.py']);
-  assert.deepEqual(runs[0].args, [env.plans, 'inject-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py']);
+  assert.deepEqual(runs.map((r) => r.name), ['run-hooks.js']);
+  assert.deepEqual(runs[0].args, [env.plans, 'inject-work-plan.js', 'tell-time-zone.js', 'tell-reply-images.js', 'tell-message-from.js']);
   await stop();
 });
 
-test('when run-hooks.py runs out of time the scripts are not then run one at a time; when its output cannot be read they are', { timeout: 40000 }, async () => {
+test('when run-hooks.js runs out of time the scripts are not then run one at a time; when its output cannot be read they are', { timeout: 40000 }, async () => {
   const env = makeEnv();
   env.config({ enabled: true, tellTimeZone: false, replyImages: false });
-  fs.writeFileSync(path.join(env.hooks, 'run-hooks.py'), `${RECORDER}\nfunction main() { setTimeout(() => {}, 60000); }`);
+  fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), `${RECORDER}\nfunction main() { setTimeout(() => {}, 60000); }`);
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   const slow = prompt(SID, 'msg_1', 'go');
   await f.hooks.prompt(slow);
-  assert.deepEqual(env.runs().map((r) => r.name), ['run-hooks.py']);
+  assert.deepEqual(env.runs().map((r) => r.name), ['run-hooks.js']);
   assert.deepEqual(slow.metadata, { source: 'x' }, 'nothing to keep from a runner stopped at its time limit');
-  fs.writeFileSync(path.join(env.hooks, 'run-hooks.py'), `${RECORDER}\nfunction main() { console.log('not json'); }`);
+  fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), `${RECORDER}\nfunction main() { console.log('not json'); }`);
   const garbled = prompt(SID, 'msg_2', 'go');
   await f.hooks.prompt(garbled);
-  /* Of the scripts run on their own, only inject-work-plan.py has a stand-in here. */
-  assert.deepEqual(env.runs().map((r) => r.name).slice(1), ['run-hooks.py', 'inject-work-plan.py']);
+  /* Of the scripts run on their own, only inject-work-plan.js has a stand-in here. */
+  assert.deepEqual(env.runs().map((r) => r.name).slice(1), ['run-hooks.js', 'inject-work-plan.js']);
   assert.equal(garbled.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_2\n</system-update>`);
   await stop();
 });
@@ -1201,7 +1315,7 @@ test('unloaded in config.json (Interface features) removes every tool, addition 
   for (const [name, text] of Object.entries(NOTE_SCRIPTS)) fs.writeFileSync(path.join(env.hooks, name), text);
   /* Every addition that does not hang on the plan: the message tools, a supervisor's tools and skill, and the notes. */
   fs.mkdirSync(path.join(process.env.AGENT_WORK_PLAN_HOME, 'messages'), { recursive: true });
-  fs.writeFileSync(path.join(env.hooks, 'message-tool.py'), `${RECORDER}\nfunction main() { console.log('sent'); }`);
+  fs.writeFileSync(path.join(env.hooks, 'message-tool.js'), `${RECORDER}\nfunction main() { console.log('sent'); }`);
   const saved = process.env.AGENT_TOWER_SUPERVISORS;
   process.env.AGENT_TOWER_SUPERVISORS = supervisorsFolder(env.root);
   t.after(() => { if (saved === undefined) delete process.env.AGENT_TOWER_SUPERVISORS; else process.env.AGENT_TOWER_SUPERVISORS = saved; });
@@ -1283,7 +1397,7 @@ test('each user message saves the skills OpenCode shows the model that have a SK
 
 test('the skill-search skill is added, and its note sent, only while skillSearch is on', async () => {
   const env = makeEnv();
-  fs.writeFileSync(path.join(env.hooks, 'tell-skill-search.py'), `${RECORDER}
+  fs.writeFileSync(path.join(env.hooks, 'tell-skill-search.js'), `${RECORDER}
 function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: p.hook_event_name, additionalContext: 'SKILLS ' + p.hook_event_name } })); }`);
   env.config({ enabled: false, tellTimeZone: false, skillSearch: 'on' });
   const f = fakeCtx({ skills: [] });
@@ -1308,7 +1422,7 @@ function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventN
   }
   f.events.push({ type: 'session.compaction.ended', data: { sessionID: SID } });
   /* After a compaction the note script runs even while skill search is off, and records that the note is gone. */
-  await until(() => env.runs().some((r) => r.name === 'tell-skill-search.py' && r.payload && r.payload.hook_event_name === 'SessionStart'));
+  await until(() => env.runs().some((r) => r.name === 'tell-skill-search.js' && r.payload && r.payload.hook_event_name === 'SessionStart'));
   env.config({ enabled: false, brief: false, tellTimeZone: false, replyImages: false, skillSearch: 'on', unloaded: true });
   await f.hooks.prompt(prompt(OTHER, 'msg_9', 'interface'));
   assert.deepEqual([f.liveSkills().length, fs.existsSync(path.join(env.plans, `${OTHER}.skills`))], [0, false],

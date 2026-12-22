@@ -122,6 +122,10 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
       log(`${installProblem.step} failed: ${e.message}`);
     }
     noticed.fire();
+    /* Whether this machine still runs an OpenCode that loaded the plugin of a build that ran the scripts on Python, which
+       the copy keeps their Python files for until none is left (src/workplan install()). */
+    Promise.resolve().then(() => workplan.notePythonGone())
+      .catch((e) => log(`looking for OpenCode processes of an earlier build failed: ${(e && e.message) || e}`));
   }
 
   /* This machine's Python record (src/workplan writeLauncher), once Python was looked for: written when the answer
