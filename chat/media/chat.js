@@ -20425,8 +20425,9 @@
 
   /* ---------- a history shown while another program has the conversation ---------- */
 
-  /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
-     asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
+  /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Try again, which
+     asks the extension to open it here ('retry') and waits while `busy`: Retry on a Codex page, as Codex's own page
+     words it for a conversation open in another app, and on the red row of one Codex could not resume (`error`). The message box is out of use meanwhile; the
      extension builds the page anew once the conversation opens here. With `error` the banner is the red row Codex's
      own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). With
      `live` the conversation's turn runs on where it is open, which takes what the page sends (src/host/held-page.js):
@@ -20451,7 +20452,7 @@
       heldBar = el('div', 'held-bar');
       heldBar.id = 'heldBar';
       heldBar.setAttribute('role', 'status');
-      const retry = el('button', 'secondary held-retry', 'Retry');
+      const retry = el('button', 'secondary held-retry', 'Try again');
       retry.type = 'button';
       retry.title = 'Open this conversation here';
       retry.addEventListener('click', () => { retry.disabled = true; api.postMessage({ type: 'retry' }); });
@@ -20463,6 +20464,7 @@
     heldBar.classList.toggle('held-error', failed);
     heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
     const retry = heldBar.querySelector('.held-retry');
+    retry.textContent = LOOK === 'codex' || failed ? 'Retry' : 'Try again';
     retry.hidden = m.retry !== true;
     retry.disabled = m.busy === true;
     retry.classList.toggle('secondary', !failed);
