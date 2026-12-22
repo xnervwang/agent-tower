@@ -289,6 +289,32 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'plan_agent.py and plan_agent.js find Antigravity\'s folder alike: the one the plugin is installed in, also through a link, else ~/.gemini');
   }
 
+  /* On Windows the row command of plan_agent.js starts the Node the launcher recorded for the machine itself, not the
+     launcher's .cmd, through which cmd.exe would read &, |, ^, < and %NAME% in the model's arguments: recorded_node()
+     reads the record src/node-launcher.js writes, and electron_line() is the PowerShell line for VS Code's program. */
+  {
+    const L = require(path.join(root, 'src', 'node-launcher.js'));
+    const h = tmp('agy-recorded-node');
+    const program = path.join(h, 'Code.exe');
+    fs.writeFileSync(program, '');
+    const recorded = (env) => {
+      const r = cp.spawnSync(process.execPath, ['-e', 'const a = require(process.argv[1]); process.stdout.write(JSON.stringify(a.recorded_node()))',
+        path.join(root, ROOT, 'hooks', 'plan_agent.js')], { encoding: 'utf8', env: { ...baseEnv, HOME: h, USERPROFILE: h, COMPUTERNAME: 'Build-PC7', ...env } });
+      try { return JSON.parse(r.stdout); } catch (_) { return { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
+    };
+    const none = recorded();
+    L.write({ home: h, platform: 'win32', env: { COMPUTERNAME: 'Build-PC7' }, execPath: program, electron: true });
+    const electron = recorded();
+    const other = recorded({ COMPUTERNAME: 'other-pc' });
+    L.write({ home: h, platform: 'win32', env: { COMPUTERNAME: 'Build-PC7' }, execPath: path.join(h, 'gone', 'node.exe'), electron: false });
+    const gone = recorded();
+    const A = require(path.join(root, ROOT, 'hooks', 'plan_agent.js'));
+    eq([none, electron, other, gone, A.electron_line(['C:\\a b\\Code.exe', "C:\\o'b\u2019\\plan-row.js", 'C:\\d\\c.json'])],
+      [null, { program, electron: true }, null, null, "$env:ELECTRON_RUN_AS_NODE='1'; & 'C:\\a b\\Code.exe' 'C:\\o''b\u2019\u2019\\plan-row.js' 'C:\\d\\c.json'"],
+      'recorded_node() reads the program and its kind the launcher recorded for this machine, and nothing for another machine or a program that is gone; '
+      + 'electron_line() sets ELECTRON_RUN_AS_NODE and runs VS Code\'s program, each word in single quotes');
+  }
+
   /* The row command of the offer run as the model runs it, typed into the shell: on Windows into Windows PowerShell,
      PowerShell 7 and cmd.exe (with /s and without), each of which run_command may use there, and elsewhere into sh. The
      plugin is under a home folder with no space, one with a space, where on Windows Python is started by its path

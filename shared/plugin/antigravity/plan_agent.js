@@ -21,6 +21,8 @@
  * The model changes rows through the plugin's MCP server, whose tools take the plan file's path, and with the row
  * command from a shell where the server is not there.
  */
+const fs = require('fs');
+const os = require('os');
 const nodePath = require('path');
 const { json_dumps, json_loads, match, search } = require('./pycompat');
 const { truthy, get, or_empty, str, strip, join, user_home, realpath } = require('./pyextra');
@@ -179,11 +181,44 @@ function windows_line(words) {
   return (quoted[0] !== first ? '& ' : '') + quoted.join(' ');
 }
 
-/* The row command for the plan at `path`, starting Python as plan_common.launcher() finds it. plan_common is required
-   here and not at load, as Python imports it in the function: plan_common requires this module. */
+/*
+ * The Node that Agent Tower's launcher runs the scripts with on this machine, as the launcher records it
+ * (src/node-launcher.js): <home>\.agent-tower\bin\nodes\win32-<COMPUTERNAME in lower case>, two lines, the program and
+ * then "electron" for VS Code's own program run as Node, or "node". { program, electron }, or null when there is no
+ * record or its program is gone.
+ */
+function recorded_node() {
+  const name = `win32-${String(process.env.COMPUTERNAME || os.hostname() || '').toLowerCase()}`.replace(/:/g, '-').replace(/[^A-Za-z0-9._-]/g, '_');
+  let lines;
+  try {
+    lines = fs.readFileSync(join(user_home(), '.agent-tower', 'bin', 'nodes', name), 'utf8').split(/\r?\n/);
+  } catch (_) {
+    return null;
+  }
+  const program = lines[0] || '';
+  if (!program || !fs.existsSync(program)) return null;
+  return { program, electron: lines[1] === 'electron' };
+}
+
+/* `words` as a line for PowerShell alone that runs VS Code's program as Node: it does so only with ELECTRON_RUN_AS_NODE
+   set, and no way of setting it for one command reads alike in PowerShell and cmd.exe. The arguments a caller adds go
+   on at the end. */
+function electron_line(words) {
+  return `$env:ELECTRON_RUN_AS_NODE='1'; & ${words.map((w) => `'${w.replace(POWERSHELL_SINGLE_ALL, '$1$1')}'`).join(' ')}`;
+}
+
+/* The row command for the plan at `path`. On Windows it starts the Node the launcher recorded for this machine itself
+   (recorded_node()): the launcher is a .cmd, and cmd.exe would read &, |, <, >, ^ and %NAME% in the arguments the
+   model adds to the line, which PowerShell hands it unquoted. Without a record it starts what plan_common.launcher()
+   gives. plan_common is required here and not at load, as Python imports it in the function: plan_common requires this
+   module. */
 function rowCommand(path) {
   const { ROW_TOOL, launcher, row_command } = require('./plan_common');
-  if (WIN) return windows_line([...launcher(), ROW_TOOL, path]);
+  if (WIN) {
+    const node = recorded_node();
+    if (node) return node.electron ? electron_line([node.program, ROW_TOOL, path]) : windows_line([node.program, ROW_TOOL, path]);
+    return windows_line([...launcher(), ROW_TOOL, path]);
+  }
   return row_command(path);
 }
 
@@ -367,4 +402,6 @@ module.exports = {
   fixture_tool_call, agent_told, fixture_usage, fixture_agent_told, fixture_compacted, tool_calls, spoke, stop_output,
   offer_how, settle_how, ask_how, brief_how, status_ahead, event_calls, keeps_plan, remind_how, in_panel, scratch_dir,
   fixture_scratch_suffix, fixture_session_meta,
+  /* Node's own, with no Python form: the row command on Windows. */
+  recorded_node, electron_line,
 };
