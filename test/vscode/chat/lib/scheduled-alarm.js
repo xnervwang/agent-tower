@@ -240,8 +240,9 @@ async function run(t) {
     const clockBadge = (b) => typeof b === 'string' && b.startsWith(ALARM);
     const noClock = (b) => typeof b === 'string' && !b.includes(ALARM);
     const inPanel = await panelSays((b) => convs.every((c) => clockBadge(b[c.engine])) && noClock(b.plain));
-    check(!!inPanel && convs.every((c) => clockBadge(inPanel[c.engine])) && noClock(inPanel.plain),
-      `${NAME}: in the Conversations view of the bottom panel each of the four rows has the alarm clock as its badge, before any bell, and the other conversation's row has none`, inPanel);
+    const panelOk = !!inPanel && convs.every((c) => clockBadge(inPanel[c.engine])) && noClock(inPanel.plain);
+    check(panelOk, `${NAME}: in the Conversations view of the bottom panel each of the four rows has the alarm clock as its badge, before any bell, and the other conversation's row has none`,
+      panelOk ? inPanel : { badges: inPanel, rows: await panel.rows(), targets: await core('return a.scheduledTasks ? a.scheduledTasks.targets() : null;').catch((e) => String(e)) });
     await calm();
     await k.toastsAway();
     await k.away();

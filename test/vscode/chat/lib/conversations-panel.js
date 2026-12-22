@@ -8,9 +8,9 @@
  * steps of test/vscode/chat/run.js that read it, as test/vscode/ui.js treeRows reads it in the core window test.
  *
  *   show()    the view in front, through its focus command, which only ever shows it
- *   rows()    its rows: { title, description, badge }, `badge` what VS Code draws after the label for the row's file
- *             decoration (the label's ::after content, the bell or the alarm clock, '' for none); null while the panel
- *             is not there
+ *   rows()    its rows: { title, description, badge, classes, aria }, `badge` what VS Code draws after the label for the
+ *             row's file decoration (the label's ::after content, the bell or the alarm clock, '' for none); null while
+ *             the panel is not there
  *   row(title)   the row titled `title`, or null
  */
 function create({ page, call, sleep }) {
@@ -27,7 +27,10 @@ function create({ page, call, sleep }) {
       const label = el.querySelector('.monaco-icon-label');
       const after = label ? getComputedStyle(label, '::after').content : '';
       return { title: ((el.querySelector('.label-name') || {}).textContent || '').trim(), description: ((el.querySelector('.label-description') || {}).textContent || '').trim(),
-        badge: after && !/^(none|normal)$/.test(after) ? after.replace(/^"|"$/g, '') : '' };
+        badge: after && !/^(none|normal)$/.test(after) ? after.replace(/^"|"$/g, '') : '',
+        /* For a step's report when a badge is not what it expects: the label's classes, where VS Code puts a
+           decoration's, and the row's name for a screen reader. */
+        classes: label ? label.className : '', aria: el.getAttribute('aria-label') || '' };
     }).filter((r) => r.title);
   }).catch(() => null);
   const row = async (title) => ((await rows()) || []).find((r) => r.title === title) || null;
