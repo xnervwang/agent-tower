@@ -5,17 +5,19 @@
 /* The agent map as a view in the conversation's place (media/agent-map-view.js): while it shows, the log, the welcome
    page, the rail and the outline are hidden and the message box stays under it. A map item's details open beside the
    picture rather than over the page: the dialog the pill used to open stands at the right of the view, with no shade
-   over the rest, and the page's keys keep working. */
-body.map-view #log,
-body.map-view #welcome,
-body.map-view #rail,
-body.map-view #outline,
+   over the rest, and the page's keys keep working. The view covers the log, the welcome page, the rail and the
+   outline, which chat.js makes inert meanwhile, rather than taking them out of the layout: nothing the page lays out
+   from the log's size changes as the view comes and goes (its observers would lay the page out again, which the
+   browser reports as a loop of theirs), and the log comes back where it was scrolled to. Its z-index is above the
+   rail's (21); its bottom is the message box's top, so it covers nothing of the bottom bar. */
 body.map-view #toBottom {
-  display: none !important;
+  visibility: hidden !important;
 }
 #mapView {
   position: absolute;
   inset: 0;
+  z-index: 22;
+  background: var(--page-bg, var(--vscode-editor-background));
   display: flex;
   flex-direction: column;
   min-height: 0;

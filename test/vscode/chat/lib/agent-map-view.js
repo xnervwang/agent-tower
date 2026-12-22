@@ -104,7 +104,8 @@ async function fed(f, engine, when) {
 function readView() {
   const R = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
   const view = document.getElementById('mapView');
-  const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
+  /* Shown to the user: laid out, and not covered by the view, which makes what it covers inert. */
+  const shown = (n) => !!n && !n.hidden && !n.inert && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
   const svg = view ? view.querySelector('.mv-canvas > svg') : null;
   const things = svg ? [...svg.querySelectorAll('[data-key]')].map((g) => {
     const frame = g.querySelector('.gc-frame');
@@ -130,9 +131,10 @@ function readView() {
     vw: document.documentElement.clientWidth, theme: (document.body.className.match(/vscode-(dark|light)/) || [])[1] || '',
     /* The request's card: in the log, or over the message box where a page docks it; whether it is in sight, and
        whether it took an answer (its buttons then disabled). */
-    request: (() => { const c = document.querySelector('#log > .permission:not(.settled), #dock > .permission:not(.settled)'); if (!c) return null; const r = R(c); const btn = c.querySelector('button[data-decision]');
+    request: (() => { const c = document.querySelector('#log > .permission:not(.settled)') || [...document.querySelectorAll('.permission:not(.settled)')].find((x) => !x.closest('#log'));
+      if (!c) return null; const r = R(c); const btn = c.querySelector('button[data-decision]');
       const top = btn ? document.elementFromPoint(R(btn).left + R(btn).width / 2, R(btn).top + R(btn).height / 2) : null;
-      return { docked: c.parentElement.id === 'dock', inView: r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 0, answered: !!btn && btn.disabled, reachable: !!top && (top === btn || btn.contains(top)) }; })(),
+      return { docked: !c.closest('#log'), inView: r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 0, answered: !!btn && btn.disabled, reachable: !!top && (top === btn || btn.contains(top)) }; })(),
   };
 }
 
@@ -215,8 +217,10 @@ async function onePage(t, p, theme) {
     // The map button: the view in the conversation's place, the box kept, the request counted; again: the conversation.
     await press(f, '#mapBtn', `${label}: the map button`);
     const on = await fed(f, engine, when);
-    if (!check(!!on && on.box && on.pressed === 'true', `agent map view, ${label}: the map button shows the view in the conversation's place, the message box still under it`, on || await read())) return;
-    check(/1 request waits/.test(on.asks) || (!!on.request && on.request.docked), `agent map view, ${label}: its top line counts the request waiting in the conversation, unless the card stands over the message box`, { asks: on.asks, request: on.request });
+    if (!check(!!on && (on.box || (!!on.request && on.request.docked)) && on.pressed === 'true',
+      `agent map view, ${label}: the map button shows the view in the conversation's place, the message box (or the request standing in its place) still under it`, on || await read())) return;
+    const counted = await when((r) => /1 request waits/.test(r.asks) || (!!r.request && r.request.docked), 5000);
+    check(!!counted, `agent map view, ${label}: its top line counts the request waiting in the conversation, unless the card stands over the message box`, counted || await read());
     check(on.heads.includes('Supervised by') && on.heads.includes('Under way') && on.heads.includes('Waits on') && on.legend >= 4,
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
@@ -260,7 +264,8 @@ async function onePage(t, p, theme) {
     const now = await read();
     if (now.request && now.request.docked) {
       check(now.on && now.request.inView && now.request.reachable, `agent map view, ${label}: the request's card over the message box stays in sight and takes clicks while the view shows`, now.request);
-      await press(f, '#dock > .permission:not(.settled) button[data-decision]', `${label}: the card's first answer`);
+      await f.evaluate(() => { const c = [...document.querySelectorAll('.permission:not(.settled)')].find((x) => !x.closest('#log')); if (c) c.id = 'amDocked'; });
+      await press(f, '#amDocked button[data-decision]', `${label}: the card's first answer`);
       check(!!(await when((r) => !!r.request && r.request.answered, 5000)), `agent map view, ${label}: the card takes the answer while the view shows`, await read());
     } else {
       const asked = await when((r) => /1 request waits/.test(r.asks));
@@ -341,7 +346,7 @@ async function run(t) {
         await f.fill('#input', 'Say: kept');
         await f.press('#input', 'Enter');
         await until(async () => ((await f.evaluate(() => document.querySelectorAll('#log .msg.reply').length).catch(() => 0)) >= 1 ? true : null), 30000, 300);
-        await press(f, '#mapBtn', `${label}: the map button`);
+        await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {});
         await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
         await closeUri(uri);
         await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);

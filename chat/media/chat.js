@@ -15700,6 +15700,8 @@
     if (on === mapOn) { if (on) feedMapView(); return; }
     mapOn = on;
     document.body.classList.toggle('map-view', on);
+    /* What the view covers takes no keys and no pointer while it does (agent-map-view.css). */
+    for (const id of ['log', 'welcome', 'rail', 'outline']) { const n = $(id); if (n) n.inert = on; }
     mapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     mapBtn.title = on ? 'Show the conversation' : 'Show the agent map';
     mapBtn.setAttribute('aria-label', mapBtn.title);
