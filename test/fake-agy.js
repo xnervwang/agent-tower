@@ -17,8 +17,13 @@
  * path, skills, mcpServers, hooks }: FAKE_AGY_PLUGINS, a JSON list, or PLUGINS; FAKE_AGY_PLUGINS=fail makes it exit
  * 1 with an error on its standard error.
  *
+ * `login --status` answers as agy 1.6 does: signed in, it prints the made-up account (SIGNED_IN_AS) and exits 0;
+ * with FAKE_AGY_SIGNED_IN=0 it writes agy's "not signed in" error to its standard error and exits 1.
+ * FAKE_AGY_LOGIN=hang makes it print nothing and never exit.
+ *
  * Its environment picks what it plays:
- *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in
+ *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in,
+ *                         and `login --status` says it is not signed in
  *   FAKE_AGY_SESSIONS=<n>  n saved conversations, one turn each, in FAKE_AGY_CWD (/work/project when not set)
  *   FAKE_AGY_PAGE=<n>      session/list gives n rows a page, with a cursor to the next (50 when not set)
  *   FAKE_AGY_TURN=<kind>   what a prompt does when its first word names no kind (text when not set)
@@ -88,6 +93,9 @@ const PLUGINS = Object.freeze([
   { name: 'agent-work-plan', enabled: true, version: '1.0.0', path: '/home/tester/.gemini/config/plugins/agent-work-plan', skills: ['maintain', 'messages', 'supervisor'], mcpServers: ['work_plan'], hooks: ['agent-work-plan'] },
   { name: 'notes-kit', enabled: false, version: '0.2.0', path: '/home/tester/.gemini/config/plugins/notes-kit', skills: [], mcpServers: ['notes-index'], hooks: [] },
 ]);
+/* What `login --status` prints: a made-up account, signed in as agy 1.6 prints it, or agy's error before a sign-in. */
+const SIGNED_IN_AS = 'Signed in as tester@example.com (Google OAuth).';
+const NOT_SIGNED_IN = "Error: not signed in; run 'agy login' to sign in";
 /* The made-up conversations are dated a minute apart from here, the newest last. */
 const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
 
@@ -388,6 +396,10 @@ if (require.main === module) {
     if (process.env.FAKE_AGY_MCP === 'hang') setInterval(() => {}, 1 << 30);
     else if (process.env.FAKE_AGY_MCP === 'fail') { process.stderr.write('fake agy: mcp_config.json could not be read\n'); process.exit(1); }
     else process.stdout.write(`${MCP_SERVERS.join('\n')}\n`, () => process.exit(0));
+  } else if (args[0] === 'login' && args[1] === '--status') {
+    if (process.env.FAKE_AGY_LOGIN === 'hang') setInterval(() => {}, 1 << 30);
+    else if (process.env.FAKE_AGY_SIGNED_IN === '0') process.stderr.write(`${NOT_SIGNED_IN}\n`, () => process.exit(1));
+    else process.stdout.write(`${SIGNED_IN_AS}\n`, () => process.exit(0));
   } else if (args[0] === 'plugin' && args[1] === 'list' && args[2] === '--json') {
     if (process.env.FAKE_AGY_PLUGINS === 'fail') { process.stderr.write('fake agy: the plugins could not be read\n'); process.exit(1); }
     let list = PLUGINS;

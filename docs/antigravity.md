@@ -64,7 +64,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `. [Com
 | Command | What it does |
 | --- | --- |
 | **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
-| **Sign In to an Agent** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](antigravity-setup.md#sign-in) |
+| **Sign In to an Agent** | Choose Antigravity to run `agy acp --login` in a terminal for the channel you pick. If `agy` is already signed in on that channel, a notification tells you so and offers **Sign In Again**: [Sign in](antigravity-setup.md#sign-in) |
 | **Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](antigravity-setup.md#check-that-it-works) |
 | **Show MCP Servers** | A Model Context Protocol (MCP) server gives the agent tools. With an Antigravity conversation in front, Agent Tower runs `agy mcp list` in that conversation's working folder with the first channel's program, arguments and environment variables, and shows its output, which covers only `~/.gemini/config/mcp_config.json`. Below that output, Agent Tower names the MCP servers of plugins that `agy plugin list --json` reports as enabled, and those in the folder's `.agents/mcp_config.json`. If Agent Tower finds no `agy`, or a command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
 
