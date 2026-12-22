@@ -2051,9 +2051,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const depLines = (d) => {
     if (!d) return [];
     const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
-    return [d.user > 0 ? `${d.user}: ${rows(d.user)} of its plan wait on you, including any asked before you last wrote in it and not yet closed` : '',
-      d.others > 0 ? `\u2192${d.others}: ${rows(d.others)} of its plan wait on other conversations` : '',
-      d.waitedBy > 0 ? `\u2190${d.waitedBy}: ${rows(d.waitedBy)} of other conversations' plans wait on it` : ''];
+    const wait = (n) => (n === 1 ? 'waits' : 'wait');
+    return [d.user > 0 ? `${d.user}: ${rows(d.user)} of its plan ${wait(d.user)} on you, including any asked before you last wrote in it and not yet closed` : '',
+      d.others > 0 ? `\u2192${d.others}: ${rows(d.others)} of its plan ${wait(d.others)} on other conversations` : '',
+      d.waitedBy > 0 ? `\u2190${d.waitedBy}: ${rows(d.waitedBy)} of other conversations' plans ${wait(d.waitedBy)} on it` : ''];
   };
   function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;

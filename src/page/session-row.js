@@ -204,10 +204,11 @@
       if (row.deps) {
         const d = row.deps;
         const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+        const wait = (n) => (n === 1 ? 'waits' : 'wait');
         const dep = (cls, text, tip) => { const x = el('span', `sl-dep ${cls}`, text); x.title = tip; marks.push(x); };
-        if (d.user > 0) dep('sl-dep-you', String(d.user), `${rows(d.user)} of its plan wait on you`);
-        if (d.others > 0) dep('sl-dep-out', `\u2192${d.others}`, `${rows(d.others)} of its plan wait on other conversations`);
-        if (d.waitedBy > 0) dep('sl-dep-in', `\u2190${d.waitedBy}`, `${rows(d.waitedBy)} of other conversations' plans wait on it`);
+        if (d.user > 0) dep('sl-dep-you', String(d.user), `${rows(d.user)} of its plan ${wait(d.user)} on you`);
+        if (d.others > 0) dep('sl-dep-out', `\u2192${d.others}`, `${rows(d.others)} of its plan ${wait(d.others)} on other conversations`);
+        if (d.waitedBy > 0) dep('sl-dep-in', `\u2190${d.waitedBy}`, `${rows(d.waitedBy)} of other conversations' plans ${wait(d.waitedBy)} on it`);
       }
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
