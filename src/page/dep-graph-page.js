@@ -30,6 +30,8 @@
   const W = 216;
   const H = 44;
   const GAP = 22;
+  /* Between the window's own conversations, stacked in the middle: room for a line, its count and its arrow. */
+  const CENTER_GAP = 44;
   const OTHERS = 'others';
 
   /* Which side of the centre a ring node goes on: 0 top (supervisors), 1 right (waited on), 2 bottom (managed and the
@@ -102,10 +104,10 @@
     const rows = Math.max(1, Math.ceil(center.length / cols));
     center.forEach((n, i) => {
       const c = i % cols, r = Math.floor(i / cols);
-      at.set(n.key, { x: (c - (cols - 1) / 2) * (W + GAP), y: (r - (rows - 1) / 2) * (H + GAP) });
+      at.set(n.key, { x: (c - (cols - 1) / 2) * (W + GAP), y: (r - (rows - 1) / 2) * (H + CENTER_GAP) });
     });
     const centerKeys = new Set(center.map((n) => n.key));
-    const halfW = (cols * (W + GAP)) / 2, halfH = (rows * (H + GAP)) / 2;
+    const halfW = (cols * (W + GAP)) / 2, halfH = (rows * (H + CENTER_GAP)) / 2;
     const ring = (m.ring || []).map((n) => ({ key: n.key, side: sideOf(n.key, centerKeys, m.edges || []), title: n.title || '' }));
     ring.sort((a, b) => a.side - b.side || a.title.localeCompare(b.title));
     const inner = [...at.values()];
@@ -161,7 +163,7 @@
   /* How near, in screen pixels, an edge or centre line must come to another card's to line up with it. */
   const ALIGN_PX = 6;
   /* The room kept between two cards, in the graph's own pixels. */
-  const ROOM = 12;
+  const ROOM = 24;
   const snap = (v) => Math.round(v / GRID) * GRID;
   const sizeOf = (key) => ({ w: W, h: key === OTHERS ? 22 : H });
   /* Whether a card of `key` at `p` comes within ROOM of a card in `placed` (Map key -> { x, y }) other than itself. */
@@ -412,7 +414,7 @@
       const [there, back] = GC.pair(boxOf(x), boxOf(y), gaps.get(id) || 8, avoid, { from: spread.get(`${x}\u0000${id}`) || 0, to: spread.get(`${y}\u0000${id}`) || 0 });
       pairs.set(id, { [`${x}\u0000${y}`]: there, [`${y}\u0000${x}`]: back });
     }
-    return drawn.map((e) => {
+    const specs = drawn.map((e) => {
       const i = model.edges.indexOf(e);
       return { e, spec: { from: boxOf(e.from), to: boxOf(e.to), kind: e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait',
         label: e.kind === 'wait' ? e.count : '', geometry: e.mutual ? pairs.get([e.from, e.to].sort().join('\u0000'))[`${e.from}\u0000${e.to}`] : null,
@@ -420,6 +422,17 @@
         reach: { from: reach.get(`${e.from}\u0000${i}`) || 1, to: reach.get(`${e.to}\u0000${i}`) || 1 },
         labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid, tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') } };
     });
+    /* The waits are routed first; a supervisor's line then takes the way that crosses the fewest of them. */
+    for (const { spec } of specs) {
+      if (spec.geometry || spec.kind === 'manage' || spec.kind === 'observe') continue;
+      spec.geometry = GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach);
+    }
+    const waits = specs.filter(({ spec }) => spec.kind === 'wait' || spec.kind === 'mutual').map(({ spec }) => spec.geometry.c).filter(Boolean);
+    for (const { spec } of specs) {
+      if (spec.kind !== 'manage' && spec.kind !== 'observe') continue;
+      spec.geometry = GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach, waits);
+    }
+    return specs;
   }
   /* Draws the lines, or with `key` only those that meet that card, the others left as they are. */
   function drawEdges(key) {
@@ -628,7 +641,11 @@
     pop.style.left = `${best.p.x}px`;
     pop.style.top = `${best.p.y}px`;
   }
-  function open(n, type) { vscode.postMessage({ type, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title || '' }); }
+  /* Its buttons, and a double click, act for the card and close the popover. */
+  function open(n, type) {
+    vscode.postMessage({ type, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title || '' });
+    if (selected) select(selected);
+  }
 
   stage.addEventListener('click', (e) => { if (!pop.contains(e.target)) { if (selected) select(selected); } });
   doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) select(selected); });

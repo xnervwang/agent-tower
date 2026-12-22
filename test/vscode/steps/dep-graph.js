@@ -63,8 +63,10 @@ module.exports = {
     /* The flaky test's tab is closed again so that the centre is the two conversations above. */
     await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', T.flaky);
     f = await dgFrame();
-    const drawn = await until(async () => { const s = await dgState(f); return [DGK('dg-sup'), DGK('dg-csv'), DGK('dg-review')].every((k) => s.cards[k]) && s.cards.others && s; }, 20000, 400);
-    check(!!drawn, 'the window\'s two conversations are drawn with the review they wait on, and the rest folded into one box', drawn && Object.values(drawn.cards).map((c) => c.title));
+    const drawn = await until(async () => { const s = await dgState(f); return [DGK('dg-sup'), DGK('dg-csv'), DGK('dg-review')].every((k) => s.cards[k]) && s.cards.others
+      && (s.cards[DGK('dg-flaky')] || {}).place === 'none' && s; }, 20000, 400);
+    check(!!drawn, 'the window\'s two conversations are drawn with the review they wait on, the conversation the supervisor leads, its tab closed, as not open, and the rest folded into one box',
+      drawn && Object.values(drawn.cards).map((c) => [c.title, c.place]));
     if (!drawn) return;
     check(dgClean(drawn), 'no two cards overlap, no words run out of their card, no line passes under a card, no count sits on a card, and the legend fits its bar', dgProblems(drawn));
     const filled = (x) => !!x.fill && x.fill.inView && (x.fill.w >= 0.6 || x.fill.h >= 0.6 || x.k >= 1.59);
@@ -111,7 +113,7 @@ module.exports = {
       'a click on a card opens a popover with the conversation\'s title, Open conversation and Show agent map', popped && popped.pop);
     check(!!popped && (!popped.pop.covers.length || !popped.pop.room) && popped.pop.inView && !popped.pop.cut.length,
       'the popover covers no other card where the view has room for that, stays in the view and cuts none of its words', popped && popped.pop);
-    await look('dep-graph-popover', { expect: 'The graph with Add CSV export selected and a popover beside it: its title, where it is, its latest line, what it waits on with counts (you, Review: currency rounding, a conversation not named), its sub-agents, the rows under way, and two buttons, Open conversation and Show agent map, side by side and not cut. The popover covers no other card.' },
+    await look('dep-graph-popover', { expect: 'The graph with Add CSV export selected and a popover beside it: its title, where it is, its latest line, what it waits on with counts (you, Review: currency rounding, a conversation not named), its sub-agents, the rows under way, and two buttons, Open conversation and Show agent map, side by side and not cut. Where the view has free room the popover covers no other card; in a view too small for that it may cover the least of them.' },
       page.locator('#workbench\\.parts\\.editor'));
 
     /* Open conversation brings the conversation's tab to the front. */
@@ -142,6 +144,14 @@ module.exports = {
     await theme(THEMES.dark);
     await sleep(800);
     await showSessions('agentTower.sessions');
+    /* The session list's rows carry the same counts: waiting on you, on other conversations (→), waited on by them (←). */
+    const depsOf = () => sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-row')].map((r) => [r.querySelector('.sl-title').textContent,
+      [...r.querySelectorAll('.sl-dep')].filter((x) => x.offsetParent).map((x) => x.textContent)])));
+    const rowDeps = await until(async () => { const d = await depsOf(); return sameList(d[T.csv], ['1', '\u21923', '\u21902']) && d; }, 15000, 300);
+    check(!!rowDeps && sameList(rowDeps[T.sup], ['2', '\u21921']) && sameList(rowDeps[T.review], ['\u21921', '\u21902']) && sameList(rowDeps[T.flaky] || [], []),
+      'the session list\'s rows show the counts: Add CSV export 1 →3 ←2, the supervisor 2 →1, the review →1 ←2, the flaky test none', rowDeps || await depsOf());
+    await look('dep-graph-list', { expect: 'The Conversations list with this window\'s conversations. After the titles: Release supervisor with a yellow 2 and →1, Add CSV export with a yellow 1, →3 and ←2, Review: currency rounding with →1 and ←2, each count a small badge on the row\'s line, not over the title or the other marks; Fix flaky date test with none.' },
+      sidebarBox());
     await sideBarWidth(Math.max(300, Math.round((await page.evaluate(() => innerWidth)) - 560)));
     await sleep(600);
     f = await dgFrame();

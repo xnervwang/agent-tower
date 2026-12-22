@@ -89,7 +89,7 @@ const SESSION_TITLE_BUTTONS = (() => {
 })();
 /* How a look expectation names those buttons and the more menu after them. */
 const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a plus', 'new-folder': 'a folder with a plus',
-  'type-hierarchy': 'three small boxes joined by lines' };
+  'type-hierarchy': 'three small circles joined by lines' };
 const SESSION_TITLE_WORDS = `${SESSION_TITLE_BUTTONS.length + 1} buttons at the right: ${SESSION_TITLE_BUTTONS.map((b) => `${b.label.replace(/^Agent Tower: /, '')} (${ICON_WORDS[b.icon] || `the ${b.icon} icon`})`).join(', ')} and more (three dots)`;
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
@@ -1003,8 +1003,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     return null;
   }, 20000, 300);
   /*
-   * What the graph tab draws, in its page's pixels, and what is wrong in it: `cards` each card by key with its title and
-   * box (the box of more conversations, folded, under the key 'others'); `edges` how many lines of each kind; `overlap`
+   * What the graph tab draws, in its page's pixels, and what is wrong in it: `cards` each card by key with its title, box
+   * and place (here, window, background, none; the box of more conversations, folded, under the key 'others'); `edges` how many lines of each kind; `overlap`
    * pairs of cards that overlap; `textOut` words that run out of their card; `under` lines that pass under a card they do
    * not end at; `countsOn` counts on a line drawn over a card; `fill` the share of the view's width and height the cards
    * take, and whether they all lie in it; `k` how far the graph is zoomed (Fit stops at 1.6); `pop` the open popover's
@@ -1019,7 +1019,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const cards = [...document.querySelectorAll('#graph .gc-card, #graph .gc-chip')].map((g) => {
       const frame = g.querySelector('rect') || g;
       const t = g.querySelector('.gc-title') || g.querySelector('text');
-      return { key: g.dataset.key || 'others', title: t ? t.textContent : '', box: box(frame), g };
+      const at = [...g.classList].find((c) => c.startsWith('gc-at-'));
+      return { key: g.dataset.key || 'others', title: t ? t.textContent : '', box: box(frame), place: at ? at.slice(6) : '', g };
     });
     const overlap = [];
     for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) if (meets(cards[i].box, cards[j].box, 1)) overlap.push([cards[i].title, cards[j].title]);
@@ -1060,7 +1061,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     for (const p of lines) { const k = [...p.classList].find((c) => c !== 'gc-edge' && c.startsWith('gc-')); kinds[k] = (kinds[k] || 0) + 1; }
     const legend = document.getElementById('legend');
     const zoom = /scale\(([\d.]+)\)/.exec((document.getElementById('world') || { getAttribute: () => '' }).getAttribute('transform') || '');
-    return { cards: Object.fromEntries(cards.map((c) => [c.key, { title: c.title, box: c.box }])), edges: kinds, overlap, textOut, under, countsOn, fill, pop, k: zoom ? +zoom[1] : 0,
+    return { cards: Object.fromEntries(cards.map((c) => [c.key, { title: c.title, box: c.box, place: c.place }])), edges: kinds, overlap, textOut, under, countsOn, fill, pop, k: zoom ? +zoom[1] : 0,
       legendCut: !!legend && legend.scrollWidth > legend.clientWidth + 1, all: document.getElementById('all').checked, manage: document.getElementById('manage').checked };
   });
   /* The problems in a dgState: what a picture of the graph must not show. */

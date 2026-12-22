@@ -31,6 +31,7 @@
  *                                              them); `reach` { from, to } how far each end's handle reaches;
  *                                              `geometry` a path from GraphCards.pair instead; returns its <path>
  *   GraphCards.pair(a, b, gap, avoid, offset)          the two lines of a pair of boxes that wait on each other, as two
+ *   GraphCards.crossings(c, lines)             how many of the cubics `lines` cubic `c` crosses
  *   GraphCards.countSpot(p, w, boxes)          where a count `w` wide goes along path `p` so it lies on none of `boxes`
  *                                              parallel paths [there, back] for edge()'s `geometry`
  *   GraphCards.legend(el, items)               items [{ kind, text }], kind an edge kind, 'here' | 'window' |
@@ -154,6 +155,8 @@
      that side. */
   function anchor(a, b, offset = 0, side = 'auto') {
     const dx = b.x - a.x, dy = b.y - a.y;
+    /* 'l' and 'r': the left or the right side whichever way `b` lies, for a line that goes round. */
+    if (side === 'l' || side === 'r') return { x: a.x + (side === 'l' ? -1 : 1) * (a.w / 2 + 1), y: a.y + offset, side: 'x' };
     const s = side === 'auto' ? (Math.abs(dx) >= (a.w + b.w) / 2 * 0.75 ? 'x' : 'y') : side;
     if (s === 'x') return { x: a.x + Math.sign(dx || 1) * (a.w / 2 + 1), y: a.y + offset, side: 'x' };
     return { x: a.x + offset, y: a.y + Math.sign(dy || 1) * (a.h / 2 + 1), side: 'y' };
@@ -193,29 +196,52 @@
   }
   /* The candidates a line tries, in order: the sides it would take, then each pair of sides, then those bent more and
      more to either hand. */
-  const SIDES = [['auto', 'auto'], ['x', 'x'], ['y', 'y'], ['x', 'y'], ['y', 'x']];
+  const SIDES = [['auto', 'auto'], ['x', 'x'], ['y', 'y'], ['x', 'y'], ['y', 'x'], ['l', 'l'], ['r', 'r']];
   const BENDS = [0, 50, -50, 110, -110, 180, -180];
   /* A path from box `a` to box `b`: { d, mid } with the count's place `labelAt` along it. With `avoid` (boxes other
      than `a` and `b`), the first candidate that passes none of them, else the one that passes the fewest. */
-  function path(a, b, offset = 0, bend = 0, labelAt = 0.5, avoid = null, reach = null) {
-    const chosen = route(a, b, offset, bend, avoid, reach);
+  function path(a, b, offset = 0, bend = 0, labelAt = 0.5, avoid = null, reach = null, lines = null) {
+    const chosen = route(a, b, offset, bend, avoid, reach, lines);
     return draw(chosen, labelAt);
+  }
+  /* How many of `lines` (cubics) cubic `c` crosses, each counted once. */
+  const polyOf = (c) => Array.from({ length: 17 }, (_, i) => pointAt(c, i / 16));
+  const side = (a, b, p) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+  function crossings(c, lines) {
+    const P = polyOf(c);
+    let n = 0;
+    for (const l of lines || []) {
+      const Q = polyOf(l);
+      let hit = false;
+      for (let i = 1; i < P.length && !hit; i++) {
+        for (let j = 1; j < Q.length; j++) {
+          if (side(P[i - 1], P[i], Q[j - 1]) * side(P[i - 1], P[i], Q[j]) < 0 && side(Q[j - 1], Q[j], P[i - 1]) * side(Q[j - 1], Q[j], P[i]) < 0) { hit = true; break; }
+        }
+      }
+      if (hit) n++;
+    }
+    return n;
   }
   const fmt1 = (v) => v.toFixed(1);
   const draw = (c, labelAt = 0.5) => ({ d: `M${fmt1(c.p0.x)},${fmt1(c.p0.y)} C${fmt1(c.c1.x)},${fmt1(c.c1.y)} ${fmt1(c.c2.x)},${fmt1(c.c2.y)} ${fmt1(c.p3.x)},${fmt1(c.p3.y)}`, mid: pointAt(c, labelAt), c });
   /* The cubic from box `a` to box `b` that passes none of `avoid`, or the fewest of them. */
-  function route(a, b, offset = 0, bend = 0, avoid = null, reach = null) {
+  /* With `lines` (cubics already drawn), of the candidates that pass the fewest boxes the one that crosses the fewest of
+     those lines. */
+  function route(a, b, offset = 0, bend = 0, avoid = null, reach = null, lines = null) {
     let best = cubic(a, b, offset, bend, 'auto', 'auto', reach);
-    if (avoid && avoid.length) {
-      const others = avoid.filter((r) => !(Math.abs(r.x - a.x) < 0.5 && Math.abs(r.y - a.y) < 0.5) && !(Math.abs(r.x - b.x) < 0.5 && Math.abs(r.y - b.y) < 0.5));
-      let fewest = hits(best, others);
+    const others = (avoid || []).filter((r) => !(Math.abs(r.x - a.x) < 0.5 && Math.abs(r.y - a.y) < 0.5) && !(Math.abs(r.x - b.x) < 0.5 && Math.abs(r.y - b.y) < 0.5));
+    const crossed = (c) => (lines && lines.length ? crossings(c, lines) : 0);
+    if (others.length || (lines && lines.length)) {
+      let fewest = hits(best, others), fewestX = crossed(best);
       for (const bd of BENDS) {
-        if (!fewest) break;
+        if (!fewest && !fewestX) break;
         for (const [sa, sb] of SIDES) {
           const c = cubic(a, b, offset, bend + bd, sa, sb, reach);
           const n = hits(c, others);
-          if (n < fewest) { best = c; fewest = n; }
-          if (!fewest) break;
+          if (n > fewest) continue;
+          const x = crossed(c);
+          if (n < fewest || x < fewestX) { best = c; fewest = n; fewestX = x; }
+          if (!fewest && !fewestX) break;
         }
       }
     }
@@ -296,5 +322,5 @@
     }
   }
 
-  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, pair, hits, cubic, countSpot };
+  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, pair, hits, cubic, countSpot, crossings };
 }));

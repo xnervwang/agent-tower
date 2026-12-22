@@ -124,6 +124,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([left, right].every((r) => Math.abs(besideAt.x - r.x) >= r.w / 2 + 10 || Math.abs(besideAt.y - r.y) >= r.h / 2 + 7), true,
     'between two cards too close for a count on the line, it goes to a free place near the line\'s middle');
 
+  /* A supervisor's line takes a way that crosses no wait line when there is one. */
+  const boss = { x: 0, y: -100, w: 216, h: 44 }, led = { x: 0, y: 220, w: 216, h: 44 };
+  const waitLine = GC.path({ x: -40, y: 40, w: 20, h: 20 }, { x: 420, y: 40, w: 216, h: 44 }, 0, 0, 0.5).c;
+  const plain = GC.path(boss, led, 0, 0, 0.5, [boss, led], null);
+  const round = GC.path(boss, led, 0, 0, 0.5, [boss, led], null, [waitLine]);
+  eq([GC.crossings(plain.c, [waitLine]), GC.crossings(round.c, [waitLine])], [1, 0],
+    'a supervisor\'s line that would cross a wait line on one side goes the other way and crosses none');
+
   /* Dragging cards: kept places, free spots, alignment, the grid. */
   const sep = (m) => { const l = [...m]; return l.every(([ka, p], i) => l.every(([kb, q], j) => i === j || !page.clashes(ka, p, new Map([[kb, q]])))); };
   const autoAt = new Map([['a', { x: 0, y: 0 }], ['b', { x: 300, y: 0 }], ['c', { x: 0, y: 120 }]]);

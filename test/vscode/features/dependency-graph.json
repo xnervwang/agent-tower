@@ -11,6 +11,7 @@
     "dep-graph-popover",
     "dep-graph-light",
     "dep-graph-narrow",
+    "dep-graph-list",
     "dep-graph-guides",
     "dep-graph-dragged",
     "dep-graph-reset"
@@ -19,5 +20,7 @@
   "commands": [
     "agentTower.openDependencyGraph"
   ],
-  "views": []
+  "views": [
+    "agentTower.sessions"
+  ]
 }
