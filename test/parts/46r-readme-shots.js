@@ -14,7 +14,8 @@
  *   - the stand-in's models (chat/helper/stand-in-profiles/readme-shots.js) run auto mode, so that the mode menu of
  *     Claude Code's page lists Auto, and name no real model: its rows' lines give no model version, its Default
  *     resolves to the stand-in's own model, and the copied Claude Code records name that model in place of the one
- *     they ran on (standInModels());
+ *     they ran on (standInModels()); and OpenCode's too: the seed data, the model list and the files OpenCode Agent Plus
+ *     kept name stand-ins in place of the recording's models (shots/demo-opencode.js standIns());
  *   - which processes a run stops as it ends, and before it starts those an earlier run left (demoProcess()): the ones
  *     whose HOME is the demo HOME, as Agent Tower's background process (src/agent-host/main.js) that the demo window
  *     started in a session of its own, and the ones that carry the run's mark whatever their HOME, never one of another
@@ -100,6 +101,62 @@ module.exports = async ({ eq, ok, bad, root }) => {
       [own, own, own, own], 'whatever form a record names a Claude model in');
     eq(['claude-stand-in-2', 'codex/openai.gpt-6.1-sol', 'the claude-code source'].map((m) => S.standInModels(m, own)),
       ['claude-stand-in-2', 'codex/openai.gpt-6.1-sol', 'the claude-code source'], 'not a stand-in\'s model, another agent\'s or a word that only begins as one');
+  }
+
+  /* ---------- OpenCode's seed data and model list name the stand-in models, not the recording's ---------- */
+  {
+    const OC = require(path.join(root, 'test', 'vscode', 'shots', 'demo-opencode.js'));
+    const there = typeof OC.standIns === 'function';
+    is(there, 'shots/demo-opencode.js gives standIns()');
+    if (there) {
+      const fs = require('fs');
+      const os = require('os');
+      const cp = require('child_process');
+      /* A pack's model list and recording, with made-up models shaped as OpenCode names its own. */
+      const REAL = ['sample-flash-2.4-free', 'Sample Flash 2.4 Free', 'other-pickle', 'Other Pickle'];
+      const models = { current: 'opencode/other-pickle', major: 2, contextWindows: { 'opencode/sample-flash-2.4-free': 200000 },
+        option: { id: 'model', options: [{ value: 'opencode/other-pickle', name: 'opencode/Other Pickle' }, { value: 'opencode/sample-flash-2.4-free', name: 'opencode/Sample Flash 2.4 Free' }] } };
+      const stand = OC.standIns(models, 'opencode/sample-flash-2.4-free');
+      eq(stand.model, 'opencode/stand-in-1', 'the conversations\' model is the first stand-in');
+      const names = stand.models.option.options.map((o) => o.name);
+      eq(names.filter((n) => /\d/.test(n)), [], 'no stand-in is named with a version', names);
+      const named = (text) => REAL.filter((n) => text.includes(n));
+      eq(named(JSON.stringify(stand.models)), [], 'the model list names no model of the recording');
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readme-shots-46r-'));
+      try {
+        const db = path.join(dir, 'opencode.db');
+        const made = cp.spawnSync('python3', ['-I', '-c', `
+import json, sqlite3, sys
+d = sqlite3.connect(sys.argv[1])
+d.execute('create table session_v2 (id text, title text, model text, time_created int, time_updated int, cost real, tokens_input int, tokens_output int, parent_id text)')
+d.execute('create table session_message (id text, session_id text, type text, seq int, time_created int, data text)')
+d.execute('create table session_part (message_id text, session_id text, ordinal int, type text, time_created int, time_updated int, data text)')
+model = {'providerID': 'opencode', 'id': 'sample-flash-2.4-free'}
+d.execute('insert into session_v2 values (?, ?, ?, 1, 3, 0, 10, 5, null)', ('ses_a', 'Leave refunds out', json.dumps(model)))
+d.execute('insert into session_message values (?, ?, ?, ?, ?, ?)', ('m1', 'ses_a', 'user', 1, 1, json.dumps({'text': 'Run the tests.'})))
+d.execute('insert into session_message values (?, ?, ?, ?, ?, ?)', ('m2', 'ses_a', 'assistant', 2, 2, json.dumps({'modelID': 'sample-flash-2.4-free', 'providerID': 'opencode', 'cost': 0, 'tokens': {'input': 10, 'output': 5}})))
+d.execute('insert into session_part values (?, ?, ?, ?, ?, ?, ?)', ('m2', 'ses_a', 0, 'text', 2, 2, json.dumps({'text': 'Sample Flash 2.4 Free ran them.'})))
+d.commit()
+`, db], { encoding: 'utf8' });
+        is(made.status === 0, 'a recording\'s database to seed from', made.stderr);
+        const home = path.join(dir, 'chat');
+        OC.seed({ db, chatHome: home, folder: '/ws/demo', fix: (t) => t, shift: (t) => Number(t) || 0, models: stand.models, rewrite: stand.rewrite, version: '2.4.1', program: '/bin/opencode' });
+        const backend = fs.readFileSync(path.join(home, 'fake-backend.json'), 'utf8');
+        const list = fs.readFileSync(path.join(home, 'demo-opencode.json'), 'utf8');
+        eq([named(backend), named(list)], [[], []], 'the seed data and the model list it writes name no model of the recording');
+        eq(JSON.parse(backend).sessions.ses_a.model, 'opencode/stand-in-1', 'the session runs on the stand-in');
+        is(/"name":\s*"Standard"/.test(list), 'the model list names the stand-in plainly', list);
+        /* The files OpenCode Agent Plus kept, as shots/shared.js copies them. */
+        const kept = path.join(dir, 'kept');
+        fs.mkdirSync(kept, { recursive: true });
+        fs.writeFileSync(path.join(kept, 'opencode-models.json'), JSON.stringify(models));
+        const demoHome = path.join(dir, 'home');
+        require(path.join(root, 'test', 'vscode', 'shots', 'shared.js')).prepare({ root: dir, home: demoHome, opencodeKept: kept, fix: (t) => t, opencodeShift: (t) => t, opencodeModels: stand.rewrite });
+        eq(named(fs.readFileSync(path.join(demoHome, '.opencode-agent-plus', 'opencode-models.json'), 'utf8')), [], 'nor the model list it leaves where OpenCode Agent Plus kept it');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
   }
 
   /* ---------- Codex Settings' Hooks: the work plan plugin's hooks as Agent Tower installs them ---------- */

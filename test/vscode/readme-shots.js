@@ -670,12 +670,16 @@ function seed(pack, manifest, home, folder) {
     const last = Number(cp.spawnSync('python3', ['-I', '-c', 'import sqlite3,sys; d=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro&immutable=1", uri=True); print(d.execute("select max(time_updated) from session_v2").fetchone()[0])', db],
       { encoding: 'utf8' }).stdout.trim()) || now;
     const delta = now - AGO.opencode - last;
-    require(path.join(SHOTS_DIR, 'demo-opencode.js')).seed({ db, chatHome, folder, fix, shift: (t) => (Number(t) ? Number(t) + delta : 0),
-      models: fs.existsSync(modelsFile) ? JSON.parse(fs.readFileSync(modelsFile, 'utf8')) : null, version: oc.opencodeVersion || '', program: path.join(home, '.opencode', 'bin', 'opencode') });
-    opencode = { model: oc.model || '', delta, kept };
+    /* The pack's models and the conversations' model, as the stand-ins the pictures name in their place. */
+    const OC = require(path.join(SHOTS_DIR, 'demo-opencode.js'));
+    const stand = OC.standIns(fs.existsSync(modelsFile) ? JSON.parse(fs.readFileSync(modelsFile, 'utf8')) : null, oc.model || '');
+    OC.seed({ db, chatHome, folder, fix, shift: (t) => (Number(t) ? Number(t) + delta : 0), models: stand.models, rewrite: stand.rewrite,
+      version: oc.opencodeVersion || '', program: path.join(home, '.opencode', 'bin', 'opencode') });
+    opencode = { model: stand.model, delta, kept, rewrite: stand.rewrite };
   }
   const demo = { claude: ids.claude.map((x) => x[1]), codex: ids.codex.map((x) => x[1]), opencode: ids.opencode.map((x) => x[1]), fix,
-    opencodeShift: opencode ? (text) => shiftTimes(text, opencode.delta) : (text) => text };
+    opencodeShift: opencode ? (text) => shiftTimes(text, opencode.delta) : (text) => text,
+    opencodeModels: opencode ? opencode.rewrite : (text) => text };
   return { demo, opencode, question: newestQuestion(path.join(pack, 'claude', (manifest.claude || [])[0] || '', 'plan.json')) };
 }
 
