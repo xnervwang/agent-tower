@@ -95,12 +95,15 @@ async function feed(f, engine, ask = true) {
   await f.evaluate((l) => window.postMessage({ type: 'agentLinks', links: l, off: false, now: Date.now() }, '*'), LINKS);
 }
 
-/* Gives the page its view, map and links until the view draws them: the extension sends a page its own map and links
-   as they change, which can come after ours. Resolves to the view's reading, or null. */
+/* Gives the page its view, map and links until the view draws them, with the request counted at its top (or its card
+   over the message box) or, with `ask` false, none: the extension sends a page its own map and links as they change,
+   which can come after ours, and a reading taken as soon as they are posted may still be the page before them.
+   Resolves to the view's reading, or null. */
 async function fed(f, engine, when, ask = true) {
+  const asking = (x) => (ask ? /1 request waits/.test(x.asks) || (!!x.request && x.request.docked) : !x.request);
   for (let i = 0; i < 5; i++) {
     await feed(f, engine, ask);
-    const r = await when((x) => x.on && x.view && !x.log && x.things.length >= 10, 4000);
+    const r = await when((x) => x.on && x.view && !x.log && x.things.length >= 10 && asking(x), 4000);
     if (r) return r;
   }
   return null;
