@@ -110,6 +110,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(cross(ptsOf(there), ptsOf(back)), false, 'a pair that waits on each other is drawn as two lines that do not cross');
   const wide = page.layout(Object.assign({}, v), { aspect: 0.4 }), tall = page.layout(Object.assign({}, v), { aspect: 1 });
   eq(tall.bounds.h / tall.bounds.w > wide.bounds.h / wide.bounds.w, true, 'a taller view gets a taller ring');
+  /* Show all with many folded conversations: they fill the places nearest the ring, so that fitted to a wide view the
+     cards keep their own size, and none covers a card or a line of another card. */
+  const folded = Array.from({ length: 16 }, (_, i) => ({ key: `f${i}`, title: `folded ${String(i).padStart(2, '0')}` }));
+  const shown = { center: [{ key: A, title: 'a' }, { key: B, title: 'b' }], ring: [{ key: C, title: 'c' }, { key: D, title: 'd' }], outer: folded, others: { count: 0 },
+    edges: [{ kind: 'manage', from: A, to: B, count: 1 }, { kind: 'wait', from: B, to: C, count: 1 }, { kind: 'wait', from: C, to: B, count: 2 }, { kind: 'manage', from: A, to: D, count: 1 },
+      { kind: 'wait', from: 'f3', to: 'f9', count: 1 }] };
+  const all16 = page.layout(shown, { aspect: 640 / 1490 });
+  const cards16 = [...all16.at.entries()];
+  const clear16 = cards16.every(([, p], i) => cards16.every(([, q], j) => i === j || Math.abs(p.x - q.x) >= page.W || Math.abs(p.y - q.y) >= page.H));
+  const offLines = folded.every((f) => shown.edges.filter((e) => e.from !== f.key && e.to !== f.key && !/^f/.test(e.from))
+    .every((e) => !page.crossesBox(all16.at.get(e.from), all16.at.get(e.to), all16.at.get(f.key), 0)));
+  const scale16 = Math.min(1490 / all16.bounds.w, 640 / all16.bounds.h);
+  eq([clear16, offLines, scale16 >= 1], [true, true, true], `sixteen folded ones shown: no two cards overlap, none lies on a line between others, and fitted to 1490 by 640 the drawing keeps its size (${scale16.toFixed(2)})`);
+  const pair = [all16.at.get('f3'), all16.at.get('f9')];
+  eq(Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y) < 3 * (page.W + 22), true, 'two folded ones joined by a line are placed near each other');
 
   /* A line's count stays off every card: one at its own place on a card moves along the line to a free place. */
   const near = { x: 0, y: 0, w: 216, h: 44 }, far = { x: 0, y: 300, w: 216, h: 44 }, onIt = { x: 0, y: 225, w: 216, h: 44 };

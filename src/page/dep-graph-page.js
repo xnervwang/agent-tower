@@ -91,6 +91,79 @@
     return { at, rx, ry };
   }
 
+  /* Whether the straight line from `a` to `b` passes within `pad` of the box centred at `p`. */
+  function crossesBox(a, b, p, pad) {
+    const hx = W / 2 + pad, hy = H / 2 + pad;
+    let t0 = 0, t1 = 1;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    for (const [q, r] of [[-dx, a.x - (p.x - hx)], [dx, p.x + hx - a.x], [-dy, a.y - (p.y - hy)], [dy, p.y + hy - a.y]]) {
+      if (q === 0) { if (r < 0) return false; continue; }
+      const t = r / q;
+      if (q < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+      if (t0 > t1) return false;
+    }
+    return true;
+  }
+
+  /*
+   * Where the `count` folded cards go when they are shown: the free places of a grid of card-sized cells nearest the
+   * drawing, from the ring outwards. Near is measured in the view's proportions (`ratio`, the ring's height over its
+   * width), so a wide view takes them at its sides and a tall one above and below, and the whole keeps the view's
+   * shape when it is fitted. A cell is free when its card keeps clear of every card in `at` and of every line drawn
+   * between two of them, and it lies on or outside the ring `one` (its radii rx, ry), which stays the connected ones'.
+   * The places come in turn round the centre from the top.
+   */
+  function outerSpots(count, at, one, edges, ratio) {
+    const sx = W + GAP, sy = H + GAP;
+    const lines = edges.filter((e) => at.has(e.from) && at.has(e.to)).map((e) => [at.get(e.from), at.get(e.to)]);
+    const taken = [...at.values()];
+    const reach = Math.ceil(Math.sqrt(count)) + 2;
+    const nx = Math.ceil(one.rx / sx) + reach * 2, ny = Math.ceil(one.ry / sy) + reach * 2;
+    const cells = [];
+    for (let i = -nx; i <= nx; i++) {
+      for (let j = -ny; j <= ny; j++) {
+        const p = { x: i * sx, y: j * sy };
+        if ((p.x / one.rx) ** 2 + (p.y / one.ry) ** 2 < 1) continue;
+        cells.push({ p, d: Math.hypot(p.x, p.y / ratio) });
+      }
+    }
+    const turn = (p) => (Math.atan2(p.y, p.x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+    cells.sort((a, b) => a.d - b.d || turn(a.p) - turn(b.p));
+    const spots = [];
+    for (const { p } of cells) {
+      if (spots.length === count) break;
+      if (taken.some((q) => overlaps(p, q, GAP)) || lines.some(([a, b]) => crossesBox(a, b, p, 8))) continue;
+      spots.push(p);
+      taken.push(p);
+    }
+    /* Past the grid, in a row below everything, should lines have closed off every cell. */
+    const left = count - spots.length;
+    for (let i = 0; i < left; i++) spots.push({ x: (i - (left - 1) / 2) * sx, y: (ny + 1) * sy });
+    return spots.sort((a, b) => turn(a) - turn(b));
+  }
+
+  /* `list` (sorted by title) with the ones joined by a line among them one after another, each group where its first
+     one comes, so that cards next to each other round the centre are the ones whose lines are short. */
+  function grouped(list, edges) {
+    const keys = new Set(list.map((n) => n.key));
+    const near = new Map(list.map((n) => [n.key, []]));
+    for (const e of edges) if (keys.has(e.from) && keys.has(e.to) && e.from !== e.to) { near.get(e.from).push(e.to); near.get(e.to).push(e.from); }
+    const byKey = new Map(list.map((n) => [n.key, n]));
+    const out = [], seen = new Set();
+    for (const n of list) {
+      if (seen.has(n.key)) continue;
+      const group = [], queue = [n.key];
+      seen.add(n.key);
+      while (queue.length) {
+        const k = queue.shift();
+        group.push(byKey.get(k));
+        for (const j of near.get(k)) if (!seen.has(j)) { seen.add(j); queue.push(j); }
+      }
+      out.push(...group.sort((a, b) => a.title.localeCompare(b.title)));
+    }
+    return out;
+  }
+
   /*
    * Box centres for model `m`: { at: Map key -> { x, y }, bounds: { x, y, w, h } }. The key 'others' is the folded box
    * when it is drawn. `aspect`, the view's height over its width, makes the ring as tall as the view is: a wide view
@@ -120,29 +193,10 @@
     let outerR = { rx: one.rx, ry: one.ry };
     const outer = (m.outer || []).map((n) => ({ key: n.key, title: n.title || '' })).sort((a, b) => a.title.localeCompare(b.title));
     if (outer.length) {
-      /* The folded ones, when shown, go just outside the ring, each in the middle of the widest gap left between the
-         ring's boxes, so they stay near the centre and fill the room the ring leaves. */
-      const inAngles = [...anglesOf(ring).values()].map((a) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
-      const gaps = inAngles.length ? inAngles.map((a, i) => ({ from: a, size: ((inAngles[(i + 1) % inAngles.length] - a + 2 * Math.PI) % (2 * Math.PI)) || 2 * Math.PI }))
-        : [{ from: -Math.PI / 2, size: 2 * Math.PI }];
-      const spots = [];
-      for (let i = 0; i < outer.length; i++) {
-        gaps.sort((a, b) => b.size - a.size);
-        const g = gaps.shift();
-        spots.push(g.from + g.size / 2);
-        gaps.push({ from: g.from, size: g.size / 2 }, { from: g.from + g.size / 2, size: g.size / 2 });
-      }
-      spots.sort((a, b) => a - b);
-      /* As much further out across as down, in the ring's own proportions, so the whole keeps the view's shape. */
-      let orx = Math.max(one.rx + W * 0.55, one.rx * 1.22), ory = Math.max(one.ry + H * 0.9, one.ry * 1.3);
-      for (let tries = 0; tries < 30; tries++) {
-        const placed = outer.map((n, i) => [n.key, { x: Math.cos(spots[i]) * orx, y: Math.sin(spots[i]) * ory }]);
-        const others = [...at.values()];
-        const clash = placed.some(([, p], i) => others.some((q) => overlaps(p, q, GAP)) || placed.some(([, q], j) => j !== i && overlaps(p, q)));
-        if (!clash || tries === 29) { for (const [k, p] of placed) at.set(k, p); break; }
-        orx *= 1.08; ory *= 1.08;
-      }
-      outerR = { rx: orx, ry: ory };
+      const spots = outerSpots(outer.length, at, one, m.edges || [], Math.min(1.2, Math.max(0.35, aspect)));
+      const order = grouped(outer, m.edges || []);
+      order.forEach((n, i) => at.set(n.key, spots[i]));
+      outerR = { rx: Math.max(one.rx, ...spots.map((p) => Math.abs(p.x))), ry: Math.max(one.ry, ...spots.map((p) => Math.abs(p.y))) };
     }
     if (m.others && m.others.count > 0) {
       const ox = ring.length ? outerR.rx * 0.8 + W * 0.45 : halfW + W + 60;
@@ -242,7 +296,7 @@
     return { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 };
   }
 
-  const api = { layout, sideOf, anglesOf, settle, freeSpot, clashes, align, boundsOf, snap, W, H, OTHERS, GRID, DRAG_PX, ROOM };
+  const api = { layout, sideOf, anglesOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, W, H, OTHERS, GRID, DRAG_PX, ROOM };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
