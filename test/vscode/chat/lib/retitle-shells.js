@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation that renames itself by running the work plan plugin's retitle.py from a shell, the window reading the
+ * A conversation that renames itself by running the work plan plugin's retitle.js from a shell, the window reading the
  * command as that shell reads it, with no such shell on the machine needed; in a window of its own with
  * agentTower.chat.runInBackground on, as by default, for Claude Code (the stand-in claude program) and Codex (the
  * stand-in app-server):
@@ -19,12 +19,9 @@
  * hourglass off, since one that renamed itself takes no other rename of its own for a day. Codex's own New Conversation
  * command would open a page whose thread its first message starts, which a message the step sends cannot reach. Once the window has read the command and taken the request, the
  * conversation's tab reads the new title; a picture shows the three tabs, which are then closed. The stand-ins run
- * retitle.py themselves; on a machine with no Python (python on Windows, python3 elsewhere) they write the rename
- * request themselves, as retitle.py writes it (test/lib/retitle-request.js), from the same calls, said in a note.
+ * retitle.js themselves, with Node (test/lib/retitle-request.js).
  */
 const sessionList = require('./session-list');
-/* Whether this machine has the Python the stand-ins run retitle.py with, as they find it. */
-const { havePython } = require('../../../lib/retitle-request');
 
 const CORE_ID = 'xnervwang.agent-tower';
 
@@ -83,26 +80,22 @@ async function run(t) {
       await ext('return api.test.send(arg[0], arg[1]);', [id, text]).catch(() => null);
       return until(async () => { const s = await snap(id); return s && s.activity === 'stopped' && s.lastReplyAt > 0 ? s : null; }, ms, 200);
     };
-    const python = havePython();
     const opened = [];
     for (const C of CASES) {
       const id = await fromBar(C.label);
       check(!!id, `${C.label}: the New bar starts a conversation in a tab`, { id });
       if (!id) continue;
-      if (!python) {
-        console.log(`  note  retitle-shells: ${C.label} ${C.how}: this machine has no Python to run retitle.py with, so the stand-in writes the rename request itself, as retitle.py writes it`);
-      }
       const replied = await sendWait(id, C.say(C.title), 40000);
       const label = await until(async () => { const l = await labelOf(id); return typeof l === 'string' && l.includes(C.title) ? l : null; }, 20000, 200) || await labelOf(id);
       const s = await snap(id);
       console.log(`  note  retitle-shells: ${C.label} ${C.how}: ${JSON.stringify({ label, title: s && s.title, replied: !!replied })}`);
       check(typeof label === 'string' && label.includes(C.title),
-        `${C.label}: a conversation that runs retitle.py ${C.how} is renamed: its tab reads the new title`, { label, snap: s });
+        `${C.label}: a conversation that runs retitle.js ${C.how} is renamed: its tab reads the new title`, { label, snap: s });
       opened.push(id);
     }
     await h.away();
     await shot('rs1-renamed-tabs', { features: ['retitle-shells'], part: '#workbench\\.parts\\.editor',
-      expect: 'The editor area\'s tab bar holds three chat tabs titled "claude powershell title", "codex powershell title" and "codex bash title" (each may be cut short with an ellipsis), the last one in front showing its chat page, whose reply is what retitle.py printed: that the conversation was renamed.' });
+      expect: 'The editor area\'s tab bar holds three chat tabs titled "claude powershell title", "codex powershell title" and "codex bash title" (each may be cut short with an ellipsis), the last one in front showing its chat page, whose reply is what retitle.js printed: that the conversation was renamed.' });
     for (const id of opened) await h.close(id);
   } catch (e) {
     check(false, `the retitle-shells step ran to its end: ${String((e && e.stack) || e).slice(0, 600)}`);

@@ -8,7 +8,7 @@
    carries the request out or the host asks that window (src/agent-host/host-supervisors.js close), as the Claude Code
    and Codex sources close such a tab (chat/src/host/engine-source.js close). The supervisor is a Claude Code
    conversation of the stand-in claude program; a Claude Code supervisor closes a tab with the shared
-   steward-relay.py --close from its Bash tool, which the stand-in runs as Claude Code would
+   steward-relay.js --close from its Bash tool, which the stand-in runs with Node as Claude Code would
    (test/vscode/chat/helper/stand-in-turns/claude-steward-close.js), and the request is confirmed from that call. The
    supervisors' table names it the Codex conversation's lead, as the Supervisor panel writes it. Then, the host
    carrying the requests out, the supervisor closes a second Codex conversation the host still has after its tab was
@@ -21,11 +21,10 @@ module.exports = {
   run: (context) => { with (context) return (async () => { 'use strict';
     const host = await chatTest('return t.usesHost();').catch(() => null);
     if (!check(host === true, 'the chat pages run their conversations in the conversation host, as agentTower.chat.runInBackground has them by default', host)) return;
-    const cp = require('child_process');
-    const python = ['python3', 'python'].find((p) => { try { return cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)'], { env }).status === 0; } catch (_) { return false; } });
-    if (!python) { note('cx-close-restored: no Python 3.7 or later here, which steward-relay.py needs; not run'); return; }
+    /* The Node the stand-in runs steward-relay.js with: the one running these steps. */
+    const node = process.execPath;
     const STAND_IN = path.join(REPO, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js');
-    const SCRIPT = path.join(REPO, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.py');
+    const SCRIPT = path.join(REPO, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.js');
     const sup = path.join(profile.shared, 'supervisors');
     const said = path.join(cxRoot, 'cx-close-said.txt');
     const channelsWas = await userValue('agentTower.chat.claude.channels');
@@ -83,11 +82,11 @@ module.exports = {
       const lead = await cxPage('editor', leadId, 30000);
       if (!check(!!lead, 'clicked, the supervisor\'s tab shows its page', await cxTabs())) return;
       fs.rmSync(said, { force: true });
-      await cxType(lead, `[turn:claude-steward-close] ${JSON.stringify({ python, script: SCRIPT, key: cxKey, out: said,
+      await cxType(lead, `[turn:claude-steward-close] ${JSON.stringify({ node, script: SCRIPT, key: cxKey, out: said,
           env: { AGENT_TOWER_SUPERVISORS: sup, CLAUDE_CONFIG_DIR: path.join(profile.home, '.claude') } })}`);
       const words = await until(() => { try { return fs.readFileSync(said, 'utf8'); } catch (_) { return null; } }, 120000, 300);
-      note(`cx-close-restored: steward-relay.py --close said: ${JSON.stringify(words)}`);
-      check(!!words && /^Closed: the conversation's tab was closed/m.test(words), `the supervisor's steward-relay.py --close ${cxKey} says the tab was closed`, words);
+      note(`cx-close-restored: steward-relay.js --close said: ${JSON.stringify(words)}`);
+      check(!!words && /^Closed: the conversation's tab was closed/m.test(words), `the supervisor's steward-relay.js --close ${cxKey} says the tab was closed`, words);
       const gone = await until(async () => ((await cxTab(cx)) ? null : true), 20000, 300);
       check(!!gone, 'and the Codex conversation\'s tab, restored and never clicked, is closed', await cxTabs());
       /* The log follows its end, so the start of this turn is under the pinned message, as in the Claude Code panel.
@@ -98,14 +97,14 @@ module.exports = {
         'Asked Agent Tower to close that tab.').catch(() => null), 15000, 200);
       check(!!replied, 'and the supervisor replies Asked Agent Tower to close that tab.', null);
       const bashToTop = () => lead.evaluate(() => {
-        const b = [...document.querySelectorAll('#log .tool')].reverse().find((e) => /steward-relay\.py/.test(e.textContent));
+        const b = [...document.querySelectorAll('#log .tool')].reverse().find((e) => /steward-relay\.js/.test(e.textContent));
         if (b) b.scrollIntoView({ block: 'start' });
       }).catch(() => {});
       await bashToTop();
       await sleep(400);
       await bashToTop();
       await sleep(300);
-      await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a bright gold crown on it in place of the letter, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed; the Bash row\'s title and its first line of command are below the pinned message, none of them under it. The reply Asked Agent Tower to close that tab. comes after the output and may be below the part of the log the window shows. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
+      await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a bright gold crown on it in place of the letter, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.js with --close codex:…, its output starting Closed: the conversation\'s tab was closed; the Bash row\'s title and its first line of command are below the pinned message, none of them under it. The reply Asked Agent Tower to close that tab. comes after the output and may be below the part of the log the window shows. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
 
       /* The host carries the requests out once it has started again (src/agent-host/owner.js). */
       const hostCarries = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
@@ -152,12 +151,12 @@ module.exports = {
       const back = await cxPage('editor', leadId, 30000);
       if (!check(!!back, 'set up: the supervisor\'s tab is in front again', await cxTabs())) return;
       fs.rmSync(said, { force: true });
-      await cxType(back, `[turn:claude-steward-close] ${JSON.stringify({ python, script: SCRIPT, key: shutKey, out: said,
+      await cxType(back, `[turn:claude-steward-close] ${JSON.stringify({ node, script: SCRIPT, key: shutKey, out: said,
           env: { AGENT_TOWER_SUPERVISORS: sup, CLAUDE_CONFIG_DIR: path.join(profile.home, '.claude') } })}`);
       const told = await until(() => { try { return fs.readFileSync(said, 'utf8'); } catch (_) { return null; } }, 120000, 300);
-      note(`cx-close-restored: steward-relay.py --close of the conversation the host has with no tab said: ${JSON.stringify(told)}`);
+      note(`cx-close-restored: steward-relay.js --close of the conversation the host has with no tab said: ${JSON.stringify(told)}`);
       check(!!told && /^Not done: no VS Code window on this machine has a tab of it open/m.test(told) && !/^Closed:/m.test(told),
-        `the supervisor's steward-relay.py --close ${shutKey}, carried out by the host while no window has a tab of it, says no window has one open, not that its tab was closed`, told);
+        `the supervisor's steward-relay.js --close ${shutKey}, carried out by the host while no window has a tab of it, says no window has one open, not that its tab was closed`, told);
     } finally {
       writeThreads([COLOURED_THREAD]);
       fs.rmSync(path.join(sup, 'stewards.json'), { force: true });

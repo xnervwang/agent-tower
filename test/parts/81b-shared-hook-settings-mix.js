@@ -48,20 +48,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
     'each machine\'s zone is in a file of its own');
 
   /* ── The hook reads the zone of the machine it runs on ── */
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the time-zone hook was not run'); return; }
-  const probe = [
-    'import importlib.util, sys',
-    'sys.path.insert(0, sys.argv[1])',
-    'spec = importlib.util.spec_from_file_location("tell_time_zone", sys.argv[1] + "/tell-time-zone.py")',
-    'm = importlib.util.module_from_spec(spec)',
-    'spec.loader.exec_module(m)',
-    'print(m.reported_zone(sys.argv[2]))',
-  ].join('\n');
+  const probe = "process.stdout.write(require(require('path').join(process.argv[1], 'tell-time-zone.js')).reported_zone(process.argv[2]) + '\\n')";
   for (const agent of ['claude', 'codex', 'opencode']) {
     const hooks = path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan', 'hooks');
-    const read = (domain, data = dir) => cp.spawnSync(python, ['-B', '-c', probe, hooks, data],
-      { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', [pythons.DOMAIN_ENV]: domain } }).stdout.trim();
+    const read = (domain, data = dir) => cp.spawnSync(process.execPath, ['-e', probe, hooks, data],
+      { encoding: 'utf8', env: { ...process.env, [pythons.DOMAIN_ENV]: domain } }).stdout.trim();
     eq(DOMAINS.map((d) => read(d)), ZONES, `${agent}: the time-zone hook reads the zone of the machine it runs on`);
     const legacy = path.join(tmp(`zone-legacy-${agent}`), 'data');
     fs.mkdirSync(legacy, { recursive: true });

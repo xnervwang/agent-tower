@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* Tests for src/host/claude-data.js: the name it reads from the plugin's claude_data.py, and the folders it gives. */
+/* Tests for src/host/claude-data.js: the name it reads from the plugin's claude_data.js, and the folders it gives. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const cp = require('child_process');
@@ -11,14 +11,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const claudeData = require('../../src/host/claude-data');
-const { PYTHONS } = require('../../src/shared/python-runtime');
 
-const python = PYTHONS.find(([cmd, ...pre]) => cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7)'], { windowsHide: true }).status === 0) || null;
-
-test('the name is the one claude_data.py defines', { skip: !python && 'no Python 3.7 or later here' }, () => {
-  const [cmd, ...pre] = python;
-  const r = cp.spawnSync(cmd, [...pre, '-B', '-c', 'import json, sys\nsys.path.insert(0, sys.argv[1])\nimport claude_data as c\nprint(json.dumps([c.NAME]))',
-    path.dirname(claudeData.RULE)], { encoding: 'utf8', windowsHide: true });
+test('the name is the one claude_data.js defines', () => {
+  const r = cp.spawnSync(process.execPath, ['-e', 'process.stdout.write(JSON.stringify([require(process.argv[1]).NAME]))', claudeData.RULE],
+    { encoding: 'utf8', windowsHide: true });
   assert.deepEqual(JSON.parse(r.stdout), [claudeData.names().name]);
 });
 

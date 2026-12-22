@@ -6,7 +6,7 @@
 /*
  * The shared scripts a Claude Code conversation runs from its Bash or PowerShell tool, and an Antigravity one from agy's
  * run_command (shellCommand()), to send a message to another conversation (message.py send) or to act as a supervisor
- * (steward-relay.py), read back from the command it ran. src/host/messages.js
+ * (steward-relay.js), read back from the command it ran. src/host/messages.js
  * and src/host/supervise.js confirm such a conversation's requests (Agent Tower's docs/protocol.md, "Messages between
  * conversations" and "Supervisor request kinds") with what this finds: the request's fields as the script would have
  * written them, computed from the command line and its here-document the way the script reads its arguments and
@@ -404,7 +404,7 @@ function messageSends(command, dialect = 'posix') {
   return out;
 }
 
-/* steward-relay.py's flags (FLAGS there) and the modifiers that take no value. */
+/* steward-relay.js's flags (FLAGS there) and the modifiers that take no value. */
 const FLAGS = ['--rename', '--close', '--open', '--resume', '--handoff', '--take', '--drop', '--all', '--new', '--archive',
   '--take-lead', '--hand-over', '--transfer', '--draft', '--suggest-title', '--model'];
 const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp', '--tab', '--show'];
@@ -412,7 +412,7 @@ const SWITCHES = ['--all', '--new'];
 /* Python's str.strip() and " ".join(s.split()). */
 const pyStrip = (s) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
 const pyWords = (s) => s.split(/[\s\u0085]+/).filter(Boolean).join(' ');
-/* A plan row number, as steward-relay.py's ROW takes one. */
+/* A plan row number, as steward-relay.js's ROW takes one. */
 const ROW = /^[0-9]+(\.[0-9]+)*$/;
 /* steward_table.managed_id(): a Claude Code session id in lower case, another agent's key with OpenCode's id in use,
    or '' for anything else. */
@@ -427,7 +427,7 @@ function managedId(x) {
   return CLAUDE_ID.test(m[2]) ? m[2].toLowerCase() : '';
 }
 
-/* --archive, as archive() in steward-relay.py reads it: the conversations from the arguments, or else from standard
+/* --archive, as archive() in steward-relay.js reads it: the conversations from the arguments, or else from standard
    input, and a last argument that is a path names the plugin data directory. */
 function archiveRequest(args, stdin) {
   const rest = args.filter((a) => a !== '--archive');
@@ -447,7 +447,7 @@ function archiveRequest(args, stdin) {
   return ids.length ? { kind: 'archive', text: '', fields: { ids: ids.join(' ') } } : null;
 }
 
-/* --transfer, as transfer() in steward-relay.py reads it: the target, then the conversations from the arguments or else
+/* --transfer, as transfer() in steward-relay.js reads it: the target, then the conversations from the arguments or else
    from standard input, `--auto` with exactly one and its reason on standard input (cut to MAX_REASON there), and a
    last argument that is a path naming the plugin data directory. */
 const MAX_REASON = 500;
@@ -479,8 +479,8 @@ function transferRequest(args, stdin) {
 }
 
 /*
- * The supervisor request one run of steward-relay.py writes, as { kind, text, fields }, the way its main() and model()
- * read their arguments: one of the five kinds it writes through supervising.py, or close, open, resume, handoff, draft,
+ * The supervisor request one run of steward-relay.js writes, as { kind, text, fields }, the way its main() and model()
+ * read their arguments: one of the five kinds it writes through supervising.js, or close, open, resume, handoff, draft,
  * archive or transfer, which it writes itself with the fields its stamped() gives them. null for a run that writes none of these or that
  * the script would refuse as wrongly used. `text` is null when the script read standard input from something other than a
  * here-document on its line.

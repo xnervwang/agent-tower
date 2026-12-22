@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * shared/plugin/hooks/resources.py, the command a conversation registers what it made with: what it refuses (status 2,
- * the registration unchanged), a registration of a newer format read only, share and share --move, the switch that
- * turns registering off, and its lock, which is the plans' own plan_lock. A stat's dev and ino are written as text, and a
- * write turns those of an earlier entry that a JavaScript number holds exactly into text.
+ * shared/plugin/hooks/resources.js, the command a conversation registers what it made with, run in a copy of the Claude
+ * Code plugin (which node build/copies.js makes from shared/plugin/): what it refuses (status 2, the registration
+ * unchanged), a registration of a newer format read only, share and share --move, the switch that turns registering
+ * off, and its lock, which is the plans' own plan_lock. A stat's dev and ino are written as text, and a write turns
+ * those of an earlier entry that a JavaScript number holds exactly into text.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -17,14 +18,10 @@ const path = require('path');
 const ID = '5e000000-0000-0000-0000-0000000000a1';
 const OTHER = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: resources.py was not run'); return; }
-  const hooks = path.join(tmp('resources-hooks'), 'hooks');
-  fs.mkdirSync(hooks, { recursive: true });
-  const shared = path.join(root, 'shared', 'plugin');
-  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  fs.copyFileSync(path.join(shared, 'claude', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+module.exports = async ({ eq, tmp, root }) => {
+  const plugin = tmp('resources-plugin');
+  fs.cpSync(path.join(root, 'chat', 'claude-plugin', 'agent-work-plan'), plugin, { recursive: true });
+  const hooks = path.join(plugin, 'hooks');
   const base = fs.realpathSync(tmp('resources'));
   const chatHome = path.join(base, 'chat-home');
   const config = path.join(base, 'claude-config');
@@ -32,9 +29,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const plans = path.join(base, 'plans');
   for (const d of [work, plans, config]) fs.mkdirSync(d, { recursive: true });
   const plan = path.join(plans, `${ID}.json`);
-  const env = { ...process.env, AGENT_TOWER_CHAT_HOME: chatHome, CLAUDE_CONFIG_DIR: config, PYTHONDONTWRITEBYTECODE: '1' };
+  const env = { ...process.env, AGENT_TOWER_CHAT_HOME: chatHome, CLAUDE_CONFIG_DIR: config };
   const run = (...args) => {
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'resources.py'), plan, ...args], { cwd: work, env, encoding: 'utf8' });
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, 'resources.js'), plan, ...args], { cwd: work, env, encoding: 'utf8' });
     return { status: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
   };
   const own = path.join(chatHome, 'resources', 'claude-code', `${ID}.json`);
@@ -49,9 +46,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const reg = read(own);
   const st = fs.lstatSync(data, { bigint: true });
   const entry = reg && reg.resources[0];
-  /* On Windows Python from 3.12 gives the volume's 64-bit serial number, Node the 32-bit one, its low half. */
-  const devOf = (v) => (process.platform === 'win32' && typeof v === 'string' && /^[0-9]+$/.test(v) ? String(BigInt(v) & 0xffffffffn) : v);
-  eq([first.status, first.out, reg && reg.format, entry && [entry.path, entry.kind, entry.note, entry.machine, entry.stat && { dev: devOf(entry.stat.dev), ino: entry.stat.ino }]],
+  eq([first.status, first.out, reg && reg.format, entry && [entry.path, entry.kind, entry.note, entry.machine, entry.stat && { dev: entry.stat.dev, ino: entry.stat.ino }]],
     [0, `registered ${data} (dir)`, 1, [data, 'dir', 'data for the repro', os.hostname(), { dev: String(st.dev), ino: String(st.ino) }]],
     'add registers an existing folder in Agent Tower\'s own folder, with its kind guessed, its note on one line, the machine it is on and its lstat, dev and ino as text');
   eq(typeof (entry && entry.added) === 'string' && !Number.isNaN(Date.parse(entry.added)), true, 'and the time it was added');
@@ -165,25 +160,30 @@ module.exports = async ({ eq, note, tmp, root }) => {
   fs.unlinkSync(path.join(plans, 'config.json'));
 
   /* ── the lock ── */
+  /* LOCK_WAIT is a constant of plan_common.js: while the first add waits for the lock, the clock plan_lock reads goes
+     on a second at each reading, so that the wait is over in a few readings rather than in its seconds. */
   const script = `
-import json, os, sys, time
-sys.path.insert(0, ${JSON.stringify(hooks)})
-os.chdir(${JSON.stringify(work)})
-import plan_common as C
-import resources as R
-own = ${JSON.stringify(own)}
-os.makedirs(os.path.dirname(own), exist_ok=True)
-lock = own + C.LOCK_SUFFIX
-os.mkdir(lock)
-C.LOCK_WAIT = 0.3
-held = R.main([${JSON.stringify(plan)}, "add", ${JSON.stringify(real)}])
-there = os.path.exists(own)
-old = time.time() - C.LOCK_STALE - 5
-os.utime(lock, (old, old))
-stale = R.main([${JSON.stringify(plan)}, "add", ${JSON.stringify(real)}])
-print(json.dumps([R.plan_lock is C.plan_lock, held, there, stale, os.path.exists(lock), os.path.exists(own)]))
+const fs = require('fs');
+const path = require('path');
+process.chdir(${JSON.stringify(work)});
+const C = require(path.join(${JSON.stringify(hooks)}, 'plan_common.js'));
+const R = require(path.join(${JSON.stringify(hooks)}, 'resources.js'));
+const own = ${JSON.stringify(own)};
+fs.mkdirSync(path.dirname(own), { recursive: true });
+const lock = own + C.LOCK_SUFFIX;
+fs.mkdirSync(lock);
+const clock = process.hrtime.bigint;
+let t = clock();
+process.hrtime.bigint = () => (t += 1000000000n);
+const held = R.main([${JSON.stringify(plan)}, 'add', ${JSON.stringify(real)}]);
+process.hrtime.bigint = clock;
+const there = fs.existsSync(own);
+const old = Date.now() / 1000 - C.LOCK_STALE - 5;
+fs.utimesSync(lock, old, old);
+const stale = R.main([${JSON.stringify(plan)}, 'add', ${JSON.stringify(real)}]);
+process.stdout.write('\\n' + JSON.stringify([R.plan_lock === C.plan_lock, held, there, stale, fs.existsSync(lock), fs.existsSync(own)]) + '\\n');
 `;
-  const r = cp.spawnSync(python, ['-B', '-c', script], { encoding: 'utf8', env });
+  const r = cp.spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env });
   let lockGot;
   try { lockGot = JSON.parse(r.stdout.trim().split('\n').pop()); } catch (_) { lockGot = { status: r.status, err: (r.stderr || '').slice(-400) }; }
   eq(lockGot, [true, 1, false, 0, false, true],

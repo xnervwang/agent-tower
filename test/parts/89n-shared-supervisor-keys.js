@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Supervisors of any agent in the shared Python: steward_table.py reads a version 5 table, whose supervisors, leads and
+ * Supervisors of any agent in the shared scripts: steward_table.js reads a version 5 table, whose supervisors, leads and
  * tickets may name another agent's conversation, and a version 4 one as before. It also covers file_name(),
  * claude_data_dir() and the supervisor's first line, written and read by the same rules in
- * shared/plugin/hooks/supervisor_line.py and src/supervisor-line.js, for a Claude Code supervisor, a Codex one and an
+ * shared/plugin/hooks/supervisor_line.js and src/supervisor-line.js, for a Claude Code supervisor, a Codex one and an
  * OpenCode one.
  */
 const cp = require('child_process');
@@ -19,23 +19,25 @@ const LEAD = S(1), M = S(4), M2 = S(5);
 const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_SuperVisor01';
 const CXM = 'codex:Managed2', OCM = 'opencode-plus:ses_Managed03';
 
-module.exports = async ({ eq, note, tmp, root, claudeData }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the supervisor key checks were not run'); return; }
+module.exports = async ({ eq, tmp, root, claudeData }) => {
   const line = require(path.join(root, 'src', 'supervisor-line.js'));
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('keys-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
-  /* The same modules in OpenCode's plugin, whose plan_agent.py matches no Claude Code session id. */
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+  /* The same modules in OpenCode's plugin, whose plan_agent.js matches no Claude Code session id. */
   const opencode = path.join(tmp('keys-opencode'), 'hooks');
   fs.mkdirSync(opencode, { recursive: true });
   for (const f of fs.readdirSync(hooks)) fs.copyFileSync(path.join(hooks, f), path.join(opencode, f));
-  fs.copyFileSync(path.join(shared, 'opencode', 'plan_agent.py'), path.join(opencode, 'plan_agent.py'));
-  const py = (body, args = [], env = {}, dir = hooks) => {
-    const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\n${body}`, ...args],
-      { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...env } });
+  fs.copyFileSync(path.join(shared, 'opencode', 'plan_agent.js'), path.join(opencode, 'plan_agent.js'));
+  /* `body` run by Node with `args` after it (process.argv[1] on), need(name) giving the script `name` of `dir`; it
+     prints its answer as JSON with out(). */
+  const js = (body, args = [], env = {}, dir = hooks) => {
+    const r = cp.spawnSync(process.execPath, ['-e', `const need = (n) => require(require('path').join(${JSON.stringify(dir)}, n + '.js'));\n`
+      + `const out = (v) => process.stdout.write(JSON.stringify(v));\n${body}`, ...args],
+    { encoding: 'utf8', env: { ...process.env, ...env } });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-600) }; }
   };
 
@@ -58,13 +60,13 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
         [CXM]: { lead: OC, term: 2, at: 1, why: 'first', was: 'CODEX:Upper' },
       },
       tickets: { [`${OC} ${M}`]: { at: 40, term: 4 }, [`${CX} ${CXM}`]: { at: 50, term: 2 }, [`CODEX:Upper ${M}`]: { at: 1, term: 1 } } }));
-    const read = (dir) => py(`
-import steward_table as t
-table = t.read(sys.argv[1])
-print(json.dumps([sorted(table), t.lead_entry(table, "${M}"), t.lead_of(table, "${M}"), t.role_of(table, "${CX}", "${M}"),
-  t.role_of(table, "${LEAD}", "${M}"), t.lead_entry(table, "${M2}")["lead"], t.lead_of(table, "${CXM}"), t.lead_entry(table, "${CXM}")["was"],
+    const read = (dir) => js(`
+const t = need('steward_table');
+const table = t.read(process.argv[1]);
+out([Object.keys(table).sort(), t.lead_entry(table, "${M}"), t.lead_of(table, "${M}"), t.role_of(table, "${CX}", "${M}"),
+  t.role_of(table, "${LEAD}", "${M}"), t.lead_entry(table, "${M2}").lead, t.lead_of(table, "${CXM}"), t.lead_entry(table, "${CXM}").was,
   table.tickets, table.version, t.stewards_of(table, "${CXM}"), t.stewards_of(table, "${OCM}"), t.manages(table, "${CX}", "${OCM}"),
-  t.name_of(table, "${CX}"), table["${CX}"]["paths"], t.steward_key("${CX.toUpperCase()}"), t.steward_key("claude-code:${S(9).toUpperCase()}")]))`,
+  t.name_of(table, "${CX}"), table["${CX}"].paths, t.steward_key("${CX.toUpperCase()}"), t.steward_key("claude-code:${S(9).toUpperCase()}")]);`,
     [d], {}, dir);
     const want = [[LEAD, CX, OC].sort(),
       { lead: CX, term: 4, at: 10, why: 'takeover', was: LEAD, pending: { to: OC, at: 20, by: 'consent' },
@@ -81,11 +83,11 @@ print(json.dumps([sorted(table), t.lead_entry(table, "${M}"), t.lead_of(table, "
     const d = tmp('keys-table');
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 4,
       stewards: { [LEAD]: { manages: [M, CXM], at: 1, title: 'Release supervisor' } }, leads: { [M]: { lead: LEAD, term: 2, at: 1, why: 'first' } } }));
-    eq(py(`
-import steward_table as t
-table = t.read(sys.argv[1])
-print(json.dumps([sorted(table), t.lead_of(table, "${M}"), t.role_of(table, "${LEAD}", "${M}"), t.term_of(table, "${M}"), table.version,
-  t.stewards_of(table, "${CXM}"), t.allowed("${CXM}"), t.label_of("${CXM}"), list(t.OTHER_SOURCES)]))`, [d]),
+    eq(js(`
+const t = need('steward_table');
+const table = t.read(process.argv[1]);
+out([Object.keys(table).sort(), t.lead_of(table, "${M}"), t.role_of(table, "${LEAD}", "${M}"), t.term_of(table, "${M}"), table.version,
+  t.stewards_of(table, "${CXM}"), t.allowed("${CXM}"), t.label_of("${CXM}"), [...t.OTHER_SOURCES]]);`, [d]),
     [[LEAD], LEAD, 'lead', 2, 4, [LEAD], true, 'Codex', ['opencode', 'opencode-plus', 'codex', 'antigravity']],
     'a version 4 table reads as before, and a Codex conversation on its list is one a supervisor manages, labelled Codex');
   }
@@ -98,17 +100,16 @@ print(json.dumps([sorted(table), t.lead_of(table, "${M}"), t.role_of(table, "${L
     const stewards = { [LEAD]: { manages: [CXM], all: true, at: 1, title: 'Release supervisor' } };
     fs.writeFileSync(path.join(d4, 'stewards.json'), JSON.stringify({ version: 4, stewards }));
     fs.writeFileSync(path.join(d5, 'stewards.json'), JSON.stringify({ version: 5, stewards }));
-    const each = (d) => py(`
-import steward_table as t
-table = t.read(sys.argv[1])
-print(json.dumps([t.stewards_of(table, k) for k in ("${CX2}", "${CXM}", "${OCM}", "${M}")]))`, [d]);
+    const each = (d) => js(`
+const t = need('steward_table');
+const table = t.read(process.argv[1]);
+out(["${CX2}", "${CXM}", "${OCM}", "${M}"].map((k) => t.stewards_of(table, k)));`, [d]);
     eq([each(d4), each(d5)], [[[], [LEAD], [LEAD], [LEAD]], [[LEAD], [LEAD], [LEAD], [LEAD]]],
       'in a version 4 table "all" leaves out a Codex conversation that is not on the list; in version 5 it covers it');
   }
   {
-    const said = (prompt) => py(`
-import plan_common as c
-print(json.dumps(c.steward_notice(sys.argv[1])))`, [prompt]);
+    const said = (prompt) => js(`
+out(need('plan_common').steward_notice(process.argv[1]));`, [prompt]);
     eq([said('Handoff from "Parser fix" (codex:019a-Thread1): the user asked to rebase.'),
       said('Another Claude session sent a message while you were working:\n<cross-session-message from="x">Handoff from "Parser fix": rebase'),
       said('Please hand this off: Handoff from a friend')],
@@ -117,18 +118,18 @@ print(json.dumps(c.steward_notice(sys.argv[1])))`, [prompt]);
 
   /* ── File names and the data directory ── */
   {
-    /* os.path.join puts the system's separator after a folder given with forward slashes, and on Windows
-       os.path.expanduser reads USERPROFILE rather than HOME. */
+    /* The scripts' os.path.join puts the system's separator after a folder given with forward slashes, and on Windows
+       their home folder is USERPROFILE rather than HOME. */
     const pyJoin = (...parts) => parts.join(path.sep);
-    const got = py(`
-import os, steward_table as t
-names = [t.file_name(k) for k in json.loads(sys.argv[1])]
-os.environ.pop("AGENT_TOWER_SUPERVISORS", None)
-os.environ["AGENT_WORK_PLAN_HOME"] = sys.argv[2]
-mine = t.claude_data_dir()
-del os.environ["AGENT_WORK_PLAN_HOME"]
-os.environ["HOME"] = os.environ["USERPROFILE"] = sys.argv[3]
-print(json.dumps([names, mine, t.claude_data_dir()]))`,
+    const got = js(`
+const t = need('steward_table');
+const names = JSON.parse(process.argv[1]).map((k) => t.file_name(k));
+delete process.env.AGENT_TOWER_SUPERVISORS;
+process.env.AGENT_WORK_PLAN_HOME = process.argv[2];
+const mine = t.claude_data_dir();
+delete process.env.AGENT_WORK_PLAN_HOME;
+process.env.HOME = process.env.USERPROFILE = process.argv[3];
+out([names, mine, t.claude_data_dir()]);`,
     [JSON.stringify(['codex:abc', OC, LEAD.toUpperCase(), `claude-code:${LEAD}`, 'CODEX:abc', 'no key', '', 'codex:a:b']), '/shared/here', '/home/someone']);
     eq(got, [['codex__abc', 'opencode-plus__ses_SuperVisor01', LEAD, LEAD, '', '', '', ''],
       pyJoin('/shared/here', 'supervisors'), pyJoin('/home/someone', '.agent-work-plan', 'supervisors')],
@@ -158,7 +159,7 @@ print(json.dumps([names, mine, t.claude_data_dir()]))`,
     const texts = [`Sent by the supervisor "A" (${CX}) for the user:\nRun the tests.\nThen push.`, `\n \t Sent by the supervisor (${LEAD}) for the user:\r\nGo on.`,
       `Sent by the supervisor "A" (${CX}) for the user:`, `Please read:\nSent by the supervisor "A" (${CX}) for the user:\nNot this.`,
       `Sent by the supervisor "A" (${OC}) for the user: and more\nbody`, '', `　Sent by the supervisor "A" (${CX}) for the user:\nx`];
-    const js = {
+    const ext = {
       clean: titles.map((t) => line.cleanTitle(t)),
       key: keys.map((k) => line.keyOf(k)),
       first: titles.flatMap((t) => [LEAD, CX, OC].map((k) => line.firstLine({ title: t, key: k }))).concat(keys.map((k) => line.firstLine({ title: 'T', key: k }))),
@@ -166,35 +167,35 @@ print(json.dumps([names, mine, t.claude_data_dir()]))`,
       sender: texts.map((t) => line.senderOf(t)),
       body: texts.map((t) => line.bodyOf(t)),
     };
-    const got = py(`
-import supervisor_line as L, messaging as M
-d = json.loads(sys.argv[1])
-print(json.dumps({
-  "clean": [L.clean_title(t) for t in d["titles"]],
-  "key": [L.key_of(k) for k in d["keys"]],
-  "first": [L.first_line(t, k) for t in d["titles"] for k in d["three"]] + [L.first_line("T", k) for k in d["keys"]],
-  "parse": [L.parse_line(l) for l in d["lines"]],
-  "sender": [L.sender_of(t) for t in d["texts"]],
-  "body": [L.body_of(t) for t in d["texts"]],
-  "messaging": [M.clean_title(t) for t in d["titles"]],
-}))`, [JSON.stringify({ titles, keys, lines, texts, three: [LEAD, CX, OC] })]);
-    for (const k of Object.keys(js)) eq(got[k], js[k], `supervisor_line.py and src/supervisor-line.js agree on every example of ${k}`);
-    eq(got.messaging, js.clean, 'and a title is cleaned as messaging.py cleans the title of a message between conversations');
-    eq([js.parse.filter(Boolean).length, js.parse.length - js.parse.filter(Boolean).length], [12, 13], 'and the examples include lines that are first lines and lines that are not');
+    const got = js(`
+const L = need('supervisor_line'), M = need('messaging');
+const d = JSON.parse(process.argv[1]);
+out({
+  clean: d.titles.map((t) => L.clean_title(t)),
+  key: d.keys.map((k) => L.key_of(k)),
+  first: d.titles.flatMap((t) => d.three.map((k) => L.first_line(t, k))).concat(d.keys.map((k) => L.first_line("T", k))),
+  parse: d.lines.map((l) => L.parse_line(l)),
+  sender: d.texts.map((t) => L.sender_of(t)),
+  body: d.texts.map((t) => L.body_of(t)),
+  messaging: d.titles.map((t) => M.clean_title(t)),
+});`, [JSON.stringify({ titles, keys, lines, texts, three: [LEAD, CX, OC] })]);
+    for (const k of Object.keys(ext)) eq(got[k], ext[k], `supervisor_line.js and src/supervisor-line.js agree on every example of ${k}`);
+    eq(got.messaging, ext.clean, 'and a title is cleaned as messaging.js cleans the title of a message between conversations');
+    eq([ext.parse.filter(Boolean).length, ext.parse.length - ext.parse.filter(Boolean).length], [12, 13], 'and the examples include lines that are first lines and lines that are not');
     eq([line.firstLine({ title: 'Release supervisor', key: LEAD }), line.firstLine({ title: 'Codex "one"', key: CX }), line.firstLine({ title: OC, key: OC }),
       line.firstLine({ title: '', key: LEAD.toUpperCase() }), line.firstLine({ title: 'X', key: 'CODEX:x' })],
     [`Sent by the supervisor "Release supervisor" (${LEAD}) for the user:`, `Sent by the supervisor "Codex 'one'" (${CX}) for the user:`,
       `Sent by the supervisor (${OC}) for the user:`, `Sent by the supervisor (${LEAD}) for the user:`, ''],
     'the line names a Claude Code supervisor by its session id in lower case and another agent\'s by its key, leaves out a title that is empty or the key, '
       + 'and is not written for a key whose source id is not in lower case');
-    eq([js.parse[2], js.parse[4], js.parse[5], js.parse[8], js.parse[18]],
+    eq([ext.parse[2], ext.parse[4], ext.parse[5], ext.parse[8], ext.parse[18]],
       [{ key: LEAD, title: 'Release', sourceId: 'claude-code', sessionId: LEAD }, { key: CX, title: 'Codex one', sourceId: 'codex', sessionId: '019a-Thread1' },
         { key: OC, title: '', sourceId: 'opencode-plus', sessionId: 'ses_SuperVisor01' }, null, { key: LEAD, title: 'A', sourceId: 'claude-code', sessionId: LEAD }],
       'reading the line: letters outside the title and the key in any case, a UUID in lower case, a session id with its case, a source id only in lower case, '
         + 'and "claude-code:" before a UUID as the bare id');
-    eq(py(`
-import steward_table as t
-print(json.dumps([t.sender_of(x) for x in json.loads(sys.argv[1])]))`, [JSON.stringify(texts.slice(0, 3))]),
+    eq(js(`
+const t = need('steward_table');
+out(JSON.parse(process.argv[1]).map((x) => t.sender_of(x)));`, [JSON.stringify(texts.slice(0, 3))]),
     [[CX, 'A'], [LEAD, ''], [CX, 'A']], 'steward_table.sender_of() gives the supervisor\'s key and title by the same reading');
   }
 
@@ -203,7 +204,7 @@ print(json.dumps([t.sender_of(x) for x in json.loads(sys.argv[1])]))`, [JSON.str
     const d = tmp('keys-title');
     const plan = path.join(d, `${M}.json`);
     const rec = (steward) => { fs.writeFileSync(path.join(d, `${M}.title.json`), JSON.stringify({ format: 1, title: 'T', by: 'supervisor', at: 5, steward })); };
-    const steward = (s) => { rec(s); return py('import plan_common as C\nprint(json.dumps(C.read_title(sys.argv[1])["steward"]))', [plan]); };
+    const steward = (s) => { rec(s); return js("out(need('plan_common').read_title(process.argv[1]).steward);", [plan]); };
     eq([steward(LEAD.toUpperCase()), steward(OC), steward(CX), steward('')], [LEAD, OC, CX, ''],
       'read_title() takes a Claude Code supervisor\'s id in lower case and another agent\'s supervisor key with its case kept');
   }

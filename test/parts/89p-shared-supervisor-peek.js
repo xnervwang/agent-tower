@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * What a supervisor of any agent reads in the shared Python: peeking.peek() on a Claude Code conversation's transcript,
+ * What a supervisor of any agent reads in the shared scripts: peeking.js peek() on a Claude Code conversation's transcript,
  * with the messages the user typed while a turn ran in each shape Claude Code keeps them, and on another agent's
- * <plan>.reply.json, also before the plan exists. Then steward.py's list each turn for a Claude Code, a Codex and an
+ * <plan>.reply.json, also before the plan exists. Then steward.js's list each turn for a Claude Code, a Codex and an
  * OpenCode supervisor, with --key or as Claude Code's hook; the note a managed conversation gets about its lead,
  * whichever agents the two belong to; and the skill found where each agent's plugin keeps it.
  */
@@ -19,11 +19,9 @@ const LEAD = S(1), M = S(4);
 const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_SuperVisor01';
 const CXM = 'codex:Managed2', OCM = 'opencode-plus:ses_Managed03', OCM2 = 'opencode-plus:ses_Managed04';
 
-module.exports = async ({ eq, note, tmp, root, claudeData }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root, claudeData }) => {
+  /* A line break the scripts print on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here: the supervisor peek and list checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   /* `agent`'s plugin layout: its hooks folder and the path of its supervisor skill. */
   const plugin = (agent) => {
@@ -33,30 +31,32 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       : path.join(path.dirname(hooks), 'skills', 'supervisor', 'SKILL.md');
     fs.mkdirSync(hooks, { recursive: true });
     fs.mkdirSync(path.dirname(skill), { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+    fs.copyFileSync(path.join(shared, agent, 'plan_agent.js'), path.join(hooks, 'plan_agent.js'));
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
     fs.writeFileSync(skill, '---\nname: supervisor\n---\nFirst version.\n');
     return { hooks, skill };
   };
   const of = { claude: plugin('claude'), codex: plugin('codex'), opencode: plugin('opencode') };
   const config = tmp('peek-config'), home = tmp('peek-shared');
   const data = claudeData(config);
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: '',
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: '',
     PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '', AGENT_TOWER_SUPERVISORS: data };
   const run = (agent, script, args, input = '') => {
-    const r = cp.spawnSync(python, ['-B', path.join(of[agent].hooks, script), ...args], { input, encoding: 'utf8', env });
+    const r = cp.spawnSync(process.execPath, [path.join(of[agent].hooks, script), ...args], { input, encoding: 'utf8', env });
     return { code: r.status, out: lf(r.stdout || '').replace(/\n$/, ''), err: lf(r.stderr || '') };
   };
-  const py = (agent, body, args = []) => {
-    const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(of[agent].hooks)})\n${body}`, ...args],
-      { encoding: 'utf8', env });
+  /* Runs `body` with `need(name)` requiring the module `name` from `agent`'s hooks folder and `out(v)` printing v as JSON. */
+  const js = (agent, body, args = []) => {
+    const r = cp.spawnSync(process.execPath, ['-e', `const need = (n) => require(require('path').join(${JSON.stringify(of[agent].hooks)}, n + '.js'));\n`
+      + `const out = (v) => process.stdout.write(JSON.stringify(v));\n${body}`, ...args], { encoding: 'utf8', env });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || r.stdout || '').slice(-900) }; }
   };
 
   const plans = tmp('peek-plans');
   const cxPlan = path.join(plans, 'Managed2.json'), ocPlan = path.join(plans, 'ses_Managed03.json');
-  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js active_of). */
   const joined = Date.now();
   const table = (leads = {}) => ({ version: 5,
     stewards: {
@@ -93,11 +93,12 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
         { text: 'Message from "Other" (opencode-plus:ses_X1), not from the user:\nMerge now.', at: Date.parse('2026-12-01T11:01:00Z') },
         { text: `Sent by the supervisor (${LEAD}) for the user:\nAnd the writer.`, at: Date.parse('2026-12-01T11:02:00Z') }],
       reply: 'The reader is ported.' }));
-    const peeked = py('codex', `
-import peeking as P
-k = json.loads(sys.argv[1])
-print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["M"], said=True), P.peek("${CX}", k["CXM"]), P.peek("${CX}", k["CXM"], said=True),
-  P.peek("${OC}", k["OCM"]), P.peek("", "nothing here"), P.peek("", k["M"].upper(), said=True) == P.peek("", k["M"], said=True)]))`,
+    const peeked = js('codex', `
+const P = need('peeking');
+const k = JSON.parse(process.argv[1]);
+out([P.peek(${JSON.stringify(CX)}, k.M), P.peek(${JSON.stringify(CX)}, k.M, { said: true }), P.peek(${JSON.stringify(CX)}, k.CXM),
+  P.peek(${JSON.stringify(CX)}, k.CXM, { said: true }), P.peek(${JSON.stringify(OC)}, k.OCM), P.peek('', 'nothing here'),
+  P.peek('', k.M.toUpperCase(), { said: true }) === P.peek('', k.M, { said: true })]);`,
     [JSON.stringify({ M, CXM, OCM })]);
     eq(peeked[0].split('\n'), [`title: "Fix the build", set by the supervisor "Codex supervisor" (${CX}) at 2026-12-01 09:00 UTC.`, 'state: not running', 'plan:',
       '  1. [doing] Fix the test', '  2. [waiting] Merge?', '     question for the user: Merge it now?', 'latest reply:', 'Running it on Windows now.', '',
@@ -118,31 +119,30 @@ print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["M"], said=True), P
         'Not done: nothing here is neither a Claude Code session id nor a key "<source id>:<session id>".', true],
       'an OpenCode conversation with no reply file yet says so, a string that is not a key is refused, and a session id in upper case reads as in lower case');
     attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }, { sourceId: OCM.split(':')[0], sessionId: OCM.split(':')[1], activity: 'stopped', here: true }]);
-    const shownIdle = py('codex', `
-import peeking as P
-print(json.dumps(P.peek("${CX}", sys.argv[1]).split("\\n")[2]))`, [OCM]);
+    const shownIdle = js('codex', `
+out(need('peeking').peek(${JSON.stringify(CX)}, process.argv[1]).split('\\n')[2]);`, [OCM]);
     attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }, { sourceId: 'codex', sessionId: '019a-Thread1', activity: 'stopped', here: true }]);
     eq(shownIdle, 'state: idle', 'an OpenCode conversation a window shows, stopped with nothing unread, is idle rather than idle or not open');
-    const printed = [run('claude', 'steward-peek.py', [M, data]), run('claude', 'steward-peek.py', ['--said', M]), run('claude', 'steward-peek.py', [CXM, data]),
-      run('claude', 'steward-peek.py', ['--said', CXM, data])];
-    const direct = py('claude', `
-import peeking as P
-k = json.loads(sys.argv[1])
-print(json.dumps([P.peek("", k["M"], data=sys.argv[2]), P.peek("", k["M"], said=True), P.peek("", k["CXM"], data=sys.argv[2]), P.peek("", k["CXM"], said=True, data=sys.argv[2])]))`,
+    const printed = [run('claude', 'steward-peek.js', [M, data]), run('claude', 'steward-peek.js', ['--said', M]), run('claude', 'steward-peek.js', [CXM, data]),
+      run('claude', 'steward-peek.js', ['--said', CXM, data])];
+    const direct = js('claude', `
+const P = need('peeking');
+const k = JSON.parse(process.argv[1]), d = process.argv[2];
+out([P.peek('', k.M, { data: d }), P.peek('', k.M, { said: true }), P.peek('', k.CXM, { data: d }), P.peek('', k.CXM, { said: true, data: d })]);`,
     [JSON.stringify({ M, CXM }), data]);
     eq([printed.map((r) => r.code), printed.map((r) => r.out)], [[0, 0, 0, 0], direct],
-      'steward-peek.py prints what peek() gives, for a Claude Code conversation and another agent\'s, with and without --said');
-    eq([run('claude', 'steward-peek.py', []).code, run('claude', 'steward-peek.py', ['nothing']).code], [2, 2], 'and says how to use it when it is not given a key');
+      'steward-peek.js prints what peek() gives, for a Claude Code conversation and another agent\'s, with and without --said');
+    eq([run('claude', 'steward-peek.js', []).code, run('claude', 'steward-peek.js', ['nothing']).code], [2, 2], 'and says how to use it when it is not given a key');
     /* A plan with a brief: its summary and status come before the rows, a part not written is left out, and a part
        longer than the plugins write is cut. */
     const claudePlan = fs.readFileSync(path.join(data, `${M}.json`), 'utf8');
     fs.writeFileSync(path.join(data, `${M}.json`), JSON.stringify({ ...JSON.parse(claudePlan),
       brief: { summary: 'Fixing the flaky\nbuild test.', status: { doing: 'Running it on Windows', progress: '', next: 'n'.repeat(70) } } }));
     fs.writeFileSync(ocPlan, JSON.stringify({ nodes: [{ title: 'Write the docs', state: 'doing' }], brief: { status: { doing: 'Writing the docs' } } }));
-    const briefed = py('codex', `
-import peeking as P
-k = json.loads(sys.argv[1])
-print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["OCM"])]))`, [JSON.stringify({ M, OCM })]);
+    const briefed = js('codex', `
+const P = need('peeking');
+const k = JSON.parse(process.argv[1]);
+out([P.peek(${JSON.stringify(CX)}, k.M), P.peek(${JSON.stringify(CX)}, k.OCM)]);`, [JSON.stringify({ M, OCM })]);
     fs.writeFileSync(path.join(data, `${M}.json`), claudePlan);
     fs.rmSync(ocPlan, { force: true });
     const block = (text) => { const l = text.split('\n'); return l.slice(l.findIndex((x) => x.startsWith('brief:') || x === 'plan:'), l.indexOf('plan:') + 2); };
@@ -159,13 +159,14 @@ print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["OCM"])]))`, [JSON.
     const record = path.join(sessions, `${process.pid}.json`);
     const peekGlobs = (cwd) => {
       fs.writeFileSync(record, JSON.stringify({ pid: process.pid, sessionId: M, status: 'busy', cwd }));
-      return py('claude', `
-import glob, os
-import peeking as P
-seen, real = [], glob.glob
-glob.glob = lambda pattern, *a, **k: seen.append(pattern) or real(pattern, *a, **k)
-out = P.peek("", sys.argv[1]).split("\\n")
-print(json.dumps([out[1], out[-1], len([s for s in seen if os.path.join("projects", "*") in s])]))`, [M]);
+      /* Each folder peek() lists is recorded; listing the projects folder itself is searching every project. */
+      return js('claude', `
+const fs = require('fs'), path = require('path');
+const P = need('peeking');
+const seen = [], real = fs.opendirSync;
+fs.opendirSync = (dir, ...a) => { seen.push(String(dir)); return real(dir, ...a); };
+const lines = P.peek('', process.argv[1]).split('\\n');
+out([lines[1], lines[lines.length - 1], seen.filter((d) => path.basename(d) === 'projects').length]);`, [M]);
     };
     const near = peekGlobs('/work'), far = peekGlobs('/elsewhere');
     fs.unlinkSync(record);
@@ -189,14 +190,23 @@ print(json.dumps([out[1], out[-1], len([s for s in seen if os.path.join("project
       JSON.stringify({ type: 'assistant', timestamp: '2026-12-02T10:08:00Z', message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }),
     ];
     fs.writeFileSync(file, rows.join('\n') + '\n');
-    const read = py('claude', `
-import peeking as P
-path = sys.argv[1]
-def both():
-    return [P.latest_reply(path), P.user_said(path), P.user_said(path, limit=2), P.user_said(path, limit=1)]
-filtered = both()
-P.TOOL_RESULT = "\\0"
-print(json.dumps([filtered, both()]))`, [file]);
+    /* The module keeps the text it skips lines by in a constant of its own, so the run without the skip loads a copy of
+       it in which that text is one no line holds. */
+    const read = js('claude', `
+const fs = require('fs'), path = require('path'), Module = require('module');
+const P = need('peeking');
+const file = process.argv[1];
+const both = (m) => [m.latest_reply(file), m.user_said(file), m.user_said(file, { limit: 2 }), m.user_said(file, { limit: 1 })];
+const filtered = both(P);
+const source = require.resolve(path.join(${JSON.stringify(of.claude.hooks)}, 'peeking.js'));
+const skip = "const TOOL_RESULT = '\\"type\\":\\"tool_result\\"';";
+const text = fs.readFileSync(source, 'utf8');
+if (text.split(skip).length !== 2) throw new Error('peeking.js does not keep TOOL_RESULT as expected');
+const copy = new Module(source, module);
+copy.filename = source;
+copy.paths = Module._nodeModulePaths(path.dirname(source));
+copy._compile(text.replace(skip, "const TOOL_RESULT = '\\\\0';"), source);
+out([filtered, both(copy.exports)]);`, [file]);
     eq(Array.isArray(read) && read[0], Array.isArray(read) && read[1],
       'skipping tool result lines before parsing gives the same latest reply and user messages, with rows spaced out, tool results and messages typed while a turn ran');
     eq(Array.isArray(read) && read[0].slice(1), [
@@ -257,11 +267,11 @@ print(json.dumps([filtered, both()]))`, [file]);
       peer(9, 'Another conversation asks: merge now?'), answer(10, 'Four.', true), result(11),
       said(12, [image]), answer(13, 'Five.'),
     ]);
-    const got = py('claude', `
-import peeking as P
-k = json.loads(sys.argv[1])
-q, r = P.transcript(k["Q"]), P.transcript(k["R"])
-print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.latest_reply(r), P.peek("", k["Q"], said=True).split("\\n")]))`,
+    const got = js('claude', `
+const P = need('peeking');
+const k = JSON.parse(process.argv[1]);
+const q = P.transcript(k.Q), r = P.transcript(k.R);
+out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_reply(r), P.peek('', k.Q, { said: true }).split('\\n')]);`,
     [JSON.stringify({ Q, R })]);
     const T = (m) => `2026-12-03 09:${String(m).padStart(2, '0')}:00`;
     const listed = Array.isArray(got) ? got : [got, got, got, got, got];
@@ -277,14 +287,14 @@ print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.
       `${T(12)} UTC:`, '  And the temp folder.', `${T(13)} UTC (sent by the supervisor "Codex supervisor" (${CX}), not typed by the user there):`,
       `  Sent by the supervisor "Codex supervisor" (${CX}) for the user:`, '  Keep the logs.'],
     'peek() with said marks a supervisor\'s message that came while a turn ran as the supervisor\'s');
-    const printed = run('claude', 'steward-peek.py', ['--said', Q]);
-    eq([printed.code, printed.out.split('\n')], [0, listed[4]], 'steward-peek.py --said prints the same');
+    const printed = run('claude', 'steward-peek.js', ['--said', Q]);
+    eq([printed.code, printed.out.split('\n')], [0, listed[4]], 'steward-peek.js --said prints the same');
   }
 
-  /* ── steward.py for a supervisor of each agent ── */
+  /* ── steward.js for a supervisor of each agent ── */
   {
     const lines = (text) => text.split('\n').filter((l) => l.startsWith('- '));
-    const codex = run('codex', 'steward.py', ['--key', CX]);
+    const codex = run('codex', 'steward.js', ['--key', CX]);
     const cxWant = [
       `- "Fix the build" (${M}): observer (lead: "Release supervisor"); not running; doing: Fix the test; 1 question for the user`,
       `- "Port the parser" (${CXM}, Codex): lead; working`,
@@ -295,30 +305,30 @@ print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.
       + 'a conversation are left to supervisors in Claude Code or Antigravity. While one of these conversations outside Claude Code waits at a prompt'),
     /steward-relay|--close|--resume|hookSpecificOutput/.test(codex.out), fs.existsSync(path.join(data, 'codex__019a-Thread1.steward-seen'))],
     [0, true, cxWant, true, false, true],
-    'steward.py --key with a Codex supervisor\'s key prints its list as plain text, each conversation with its role and state, names the supervise tool '
+    'steward.js --key with a Codex supervisor\'s key prints its list as plain text, each conversation with its role and state, names the supervise tool '
       + 'and what only a Claude Code supervisor can do, and keeps what it saw under the key\'s file name');
-    const again = run('codex', 'steward.py', ['--key', CX]);
+    const again = run('codex', 'steward.js', ['--key', CX]);
     eq(again.out.endsWith('Nothing has changed since your previous turn.'), true, 'the next turn with nothing new says so in one sentence');
     const seen = path.join(data, 'codex__019a-Thread1.steward-seen');
     const seenBefore = fs.readFileSync(seen, 'utf8');
-    const listed = [run('codex', 'steward.py', ['--key', CX, '--list']), run('codex', 'steward.py', ['--key', CX, '--list'])];
+    const listed = [run('codex', 'steward.js', ['--key', CX, '--list']), run('codex', 'steward.js', ['--key', CX, '--list'])];
     eq([listed.map((r) => r.code), listed[0].out === listed[1].out, listed[0].out.includes('Where they stand now:'), lines(listed[0].out),
-      fs.readFileSync(seen, 'utf8') === seenBefore, run('codex', 'steward.py', ['--key', CX, '--list', 'not a folder']).code],
+      fs.readFileSync(seen, 'utf8') === seenBefore, run('codex', 'steward.js', ['--key', CX, '--list', 'not a folder']).code],
     [[0, 0], true, true, cxWant, true, 2],
     'with --list it gives the whole list each time and records nothing, so the next turn still reports what changed');
     const own = tmp('peek-codex-own');
     fs.writeFileSync(path.join(own, '019a-Thread1.compacted'), '2026-12-04T10:00:00.000Z\n');
-    const compacted = run('codex', 'steward.py', ['--key', CX, own]);
-    eq([compacted.out.includes('Where they stand now:'), run('codex', 'steward.py', ['--key', CX, own]).out.endsWith('Nothing has changed since your previous turn.')],
+    const compacted = run('codex', 'steward.js', ['--key', CX, own]);
+    eq([compacted.out.includes('Where they stand now:'), run('codex', 'steward.js', ['--key', CX, own]).out.endsWith('Nothing has changed since your previous turn.')],
       [true, true], 'after a compaction in the supervisor\'s own plan folder the whole list comes back once');
     fs.writeFileSync(of.codex.skill, '---\nname: supervisor\n---\nSecond version.\n');
-    const changed = run('codex', 'steward.py', ['--key', CX, own]);
+    const changed = run('codex', 'steward.js', ['--key', CX, own]);
     eq([/\nThe supervisor skill has changed since your previous turn \(it is now version [0-9a-f]{8}\): read it again before you act/.test(changed.out),
       /Skill tool/.test(changed.out)], [true, false], 'a skill changed in Codex\'s plugin is noticed and the model is told to read it again, with no Claude Code tool named');
 
-    const opencode = [run('opencode', 'steward.py', ['--key', OC])];
+    const opencode = [run('opencode', 'steward.js', ['--key', OC])];
     fs.writeFileSync(of.opencode.skill, '---\nname: supervisor\n---\nSecond version.\n');
-    opencode.push(run('opencode', 'steward.py', ['--key', OC]));
+    opencode.push(run('opencode', 'steward.js', ['--key', OC]));
     eq([opencode[0].code, opencode[0].out, /\nThe supervisor skill has changed since your previous turn \(it is now version [0-9a-f]{8}\): read it again/.test(opencode[1].out)],
       [0, 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode); follow the supervisor skill. '
         + 'A message you pass on with supervise_relay to a conversation you lead is the user\'s own message there, approvals included. Do not ask the user to say it there '
@@ -328,23 +338,23 @@ print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.
         + 'in that window; nobody else can.', true],
     'an OpenCode supervisor gets its list in full, and a changed skill is noticed where the OpenCode plugin keeps it, one folder above the hooks');
 
-    const keyed = run('claude', 'steward.py', ['--key', LEAD]);
+    const keyed = run('claude', 'steward.js', ['--key', LEAD]);
     fs.unlinkSync(path.join(data, `${LEAD}.steward-seen`));
-    const hook = run('claude', 'steward.py', [data], JSON.stringify({ session_id: LEAD, hook_event_name: 'UserPromptSubmit' }));
+    const hook = run('claude', 'steward.js', [data], JSON.stringify({ session_id: LEAD, hook_event_name: 'UserPromptSubmit' }));
     let wrapped = '';
     try { wrapped = JSON.parse(hook.out).hookSpecificOutput.additionalContext; } catch (_) { wrapped = hook.out; }
     eq([keyed.out.startsWith('You are the supervisor of 1 Claude Code conversation the user picked for you in the Supervisor panel; follow the supervisor skill. '
-      + 'A message you pass on with steward-relay.py'), lines(keyed.out), wrapped === keyed.out, JSON.parse(hook.out).hookSpecificOutput.hookEventName],
+      + 'A message you pass on with steward-relay.js'), lines(keyed.out), wrapped === keyed.out, JSON.parse(hook.out).hookSpecificOutput.hookEventName],
     [true, [`- "Fix the build" (${M}): lead; not running; doing: Fix the test; 1 question for the user`], true, 'UserPromptSubmit'],
-    'a Claude Code supervisor gets the same text with --key, printed plain, as from Claude Code\'s hook, wrapped as the hook\'s output, naming steward-relay.py');
-    eq([run('codex', 'steward.py', ['--key']).code, run('codex', 'steward.py', ['--key', 'CODEX:x']).code, run('codex', 'steward.py', ['--key', 'codex:Nobody']).out],
+    'a Claude Code supervisor gets the same text with --key, printed plain, as from Claude Code\'s hook, wrapped as the hook\'s output, naming steward-relay.js');
+    eq([run('codex', 'steward.js', ['--key']).code, run('codex', 'steward.js', ['--key', 'CODEX:x']).code, run('codex', 'steward.js', ['--key', 'codex:Nobody']).out],
       [2, 2, ''], '--key needs a key, and a conversation nobody manages and that manages nothing is told nothing');
   }
 
   /* ── A managed conversation's note about its lead ── */
   {
     writeTable({ [M]: { lead: CX, term: 4, at: 1, why: 'takeover' } });
-    const codexManaged = run('codex', 'steward.py', ['--key', CXM]);
+    const codexManaged = run('codex', 'steward.js', ['--key', CXM]);
     eq([codexManaged.out.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Agent Tower: `
       + 'it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user\'s own. Each such message starts with the line '
       + '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`.'),
@@ -353,7 +363,7 @@ print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.
     [true, true, true, false, CX],
     'a Codex conversation is told about its Codex lead, shown in a window by the attention files, with the first line\'s key form and no hand-off command; '
       + 'what it was told is kept under its key\'s file name');
-    const claudeManaged = run('claude', 'steward.py', [data], JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }));
+    const claudeManaged = run('claude', 'steward.js', [data], JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }));
     const said = JSON.parse(claudeManaged.out).hookSpecificOutput.additionalContext;
     eq([said.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Agent Tower: it reads your work plan and `
       + 'latest reply, and speaks for the user by sending messages here'), said.includes('(<source id>:<session id>)'), /--handoff/.test(said),
@@ -362,12 +372,12 @@ print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.
     'a Claude Code conversation led by a Codex supervisor is told so, with no hand-off, which only a Claude Code lead receives');
     attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }]);
     fs.unlinkSync(path.join(data, 'stewards-told', 'codex__Managed2.json'));
-    eq(run('codex', 'steward.py', ['--key', CXM]).out.includes('It is not open in a VS Code window now, so put questions for the user in your plan'), true,
+    eq(run('codex', 'steward.js', ['--key', CXM]).out.includes('It is not open in a VS Code window now, so put questions for the user in your plan'), true,
       'and when no window shows the lead, it is told to put its questions in its plan');
     writeTable({ [M]: { lead: LEAD, term: 5, at: 1, why: 'first' } });
     fs.mkdirSync(path.join(data, 'windows'), { recursive: true });
     fs.writeFileSync(path.join(data, 'windows', `${process.pid}.json`), JSON.stringify({ pid: process.pid, at: Date.now(), name: 'Main', folders: [], sessions: [LEAD] }));
-    const plain = JSON.parse(run('claude', 'steward.py', [data], JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' })).out).hookSpecificOutput.additionalContext;
+    const plain = JSON.parse(run('claude', 'steward.js', [data], JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' })).out).hookSpecificOutput.additionalContext;
     eq([plain.split('\n')[0], plain.includes('`Sent by the supervisor "<title>" (<session id>) for the user:`'), /--handoff with a here-document/.test(plain)],
       ['Your lead supervisor is now "Release supervisor" (was "Codex supervisor").', true, true],
       'a Claude Code conversation whose lead is a Claude Code supervisor again hears of the change and gets the hand-off as before');

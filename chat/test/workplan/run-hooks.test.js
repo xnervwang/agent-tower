@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * run-hooks.py, with this machine's Python and the real shared scripts: one process answers for several of them, each
- * as it would answer started on its own. It looks for Python as the extension does (python-runtime.js PYTHONS: `py -3`
- * first on Windows) and is skipped where none is Python 3.
+ * run-hooks.js, with the Node running this test and the real shared scripts: one process answers for several of them,
+ * each as it would answer started on its own. The scripts are named as the OpenCode plugin names them
+ * (inject-work-plan.py), which run-hooks.js runs as their .js beside it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,28 +15,23 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const workplan = require('../../src/workplan');
-const { PYTHONS } = require('../../src/shared/python-runtime');
 
 const HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks');
 const SID = 'ses_df3c20000ffeFakeSession016';
-const python = PYTHONS.find(([cmd, ...pre]) => {
-  const r = cp.spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && String(r.stdout).trim() === '3';
-}) || null;
-const py = (script, args, opts) => cp.spawnSync(python[0], [...python.slice(1), script, ...args], opts);
-/* tell-time-zone.py asks the C library for the time in the user's zone through TZ and time.tzset(), which Python has
-   only on Unix, so on Windows it says nothing. */
+const node = (script, args, opts) => cp.spawnSync(process.execPath, [script, ...args], opts);
+/* tell-time-zone.js gives the time in the user's zone as the C library's TZ and time.tzset() give it, which it does
+   only on Unix, as Python did, so on Windows it says nothing. */
 const TELLS_ZONE = process.platform !== 'win32';
 
 function run(plans, names, payload, env = {}) {
-  const r = py(path.join(HOOKS, 'run-hooks.py'), [plans, ...names], {
-    input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, TZ: 'UTC', PYTHONDONTWRITEBYTECODE: '1', ...env },
+  const r = node(path.join(HOOKS, 'run-hooks.js'), [plans, ...names], {
+    input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, TZ: 'UTC', ...env },
   });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout).texts;
 }
 
-test('one Python process answers for the plan, the time zone and the reply images', { skip: !python && 'no Python 3' }, (t) => {
+test('one Node process answers for the plan, the time zone and the reply images', (t) => {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-runhooks-'));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-runhooks-home-'));
   t.after(() => { fs.rmSync(plans, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); });
@@ -65,12 +60,12 @@ test('one Python process answers for the plan, the time zone and the reply image
   assert.equal(run(plans, ['tell-time-zone.py'], { ...payload, session_id: 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa' })['tell-time-zone.py'], '');
 });
 
-test('the same answers as each script started alone', { skip: !python && 'no Python 3' }, (t) => {
+test('the same answers as each script started alone', (t) => {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-runhooks-'));
   t.after(() => fs.rmSync(plans, { recursive: true, force: true }));
   fs.writeFileSync(path.join(plans, 'client-time-zone.json'), JSON.stringify({ timeZone: 'Asia/Kolkata' }));
   const payload = { hook_event_name: 'UserPromptSubmit', session_id: SID, turn_id: 'msg_1', prompt: 'hi', cwd: '/w' };
-  const alone = py(path.join(HOOKS, 'tell-time-zone.py'), [plans], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } });
+  const alone = node(path.join(HOOKS, 'tell-time-zone.js'), [plans], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } });
   assert.equal(alone.status, 0, alone.stderr);
   const said = alone.stdout.trim() ? JSON.parse(alone.stdout).hookSpecificOutput.additionalContext : '';
   assert.equal(!!said, TELLS_ZONE, said);
@@ -79,7 +74,7 @@ test('the same answers as each script started alone', { skip: !python && 'no Pyt
   assert.equal(texts['tell-time-zone.py'].replace(/\d\d:\d\d/, 'HH:MM'), said.replace(/\d\d:\d\d/, 'HH:MM'));
 });
 
-test('only a prompt that holds a message from another conversation gets the note that the user did not write it', { skip: !python && 'no Python 3' }, (t) => {
+test('only a prompt that holds a message from another conversation gets the note that the user did not write it', (t) => {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-runhooks-'));
   t.after(() => fs.rmSync(plans, { recursive: true, force: true }));
   const payload = { hook_event_name: 'UserPromptSubmit', session_id: SID, turn_id: 'msg_1', cwd: '/w', in_panel: true };
@@ -91,16 +86,16 @@ test('only a prompt that holds a message from another conversation gets the note
   assert.equal(run(plans, ['tell-message-from.py'], { hook_event_name: 'SessionStart', source: 'compact', session_id: SID })['tell-message-from.py'], '', 'nothing after a compaction');
 });
 
-test('the plan offer on OpenCode names no skill and points to add_row', { skip: !python && 'no Python 3' }, (t) => {
+test('the plan offer on OpenCode names no skill and points to add_row', (t) => {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-runhooks-'));
   t.after(() => fs.rmSync(plans, { recursive: true, force: true }));
   fs.writeFileSync(path.join(plans, 'config.json'), JSON.stringify({ offerMinToolCalls: 1, offerMinTurns: 1 }));
   const turn = path.join(plans, 'turn.jsonl');
   fs.writeFileSync(turn, [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'go on' },
     { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }].map((l) => JSON.stringify(l)).join('\n') + '\n');
-  const r = py(path.join(HOOKS, 'nudge-work-plan.py'), [plans], {
+  const r = node(path.join(HOOKS, 'nudge-work-plan.js'), [plans], {
     input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, turn_id: 't1', transcript_path: turn, last_assistant_message: 'Done.' }),
-    encoding: 'utf8', env: { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONDONTWRITEBYTECODE: '1' },
+    encoding: 'utf8', env: { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools' },
   });
   assert.equal(r.status, 0, r.stderr);
   const said = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
@@ -110,7 +105,7 @@ test('the plan offer on OpenCode names no skill and points to add_row', { skip: 
   assert.deepEqual(named.filter((n) => !shipped.includes(n.replace(/^agent-work-plan:/, ''))), [], said);
 });
 
-test('with skillSearch on, the note gives a command that searches the skills listed beside the plan', { skip: !python && 'no Python 3' }, (t) => {
+test('with skillSearch on, the note gives a command that searches the skills listed beside the plan', (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-skills-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const plans = path.join(home, 'plans');
@@ -126,18 +121,17 @@ test('with skillSearch on, the note gives a command that searches the skills lis
     skills: ['pdf-tools', 'log-rotate'].map((name) => ({ name, path: path.join(skills, name, 'SKILL.md') })) }));
   const payload = { hook_event_name: 'UserPromptSubmit', session_id: SID, turn_id: 'msg_1', prompt: 'hi', cwd: '/w', in_panel: true };
   const note = run(plans, ['tell-skill-search.py'], payload, { AGENT_TOWER_CHAT_HOME: home })['tell-skill-search.py'];
-  assert.ok(note.includes(path.join(HOOKS, 'skill-search.py')) && note.includes(SID), note);
-  /* On Windows, where the Python path is quoted, the note also says how to run the command in PowerShell. */
+  assert.ok(note.includes(path.join(HOOKS, 'skill-search.js')) && note.includes(SID), note);
+  /* On Windows, where the launcher's path is quoted, the note also says how to run the command in PowerShell. */
   assert.match(note, /with the shell tool: .* load it with the skill tool\.( In PowerShell, put & and a space in front of the command\.)? The skill-search skill says how to pick keywords\.$/);
   assert.equal(run(plans, ['tell-skill-search.py'], payload, { AGENT_TOWER_CHAT_HOME: home })['tell-skill-search.py'], '', 'once');
   const cache = path.join(home, 'cache');
-  const r = py(path.join(HOOKS, 'skill-search.py'), [SID, 'pdf', 'tables'], { encoding: 'utf8',
-    env: { ...process.env, AGENT_TOWER_CHAT_HOME: home, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '1', PYTHONDONTWRITEBYTECODE: '' } });
+  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'skill-search.js'), SID, 'pdf', 'tables'], { encoding: 'utf8',
+    env: { ...process.env, AGENT_TOWER_CHAT_HOME: home, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '1' } });
   assert.equal(r.status, 0, r.stderr);
-  /* Python writes \r\n for each line on Windows. */
   assert.deepEqual(r.stdout.split(/\r?\n/).slice(0, 4), ['Best matches for pdf tables among the 2 skills this conversation can use:', '1. pdf-tools',
     '   Extract text and tables from PDF files.', `   ${path.join(skills, 'pdf-tools', 'SKILL.md')}`]);
   const vendored = path.join(HOOKS, '..', 'vendor', 'skillfind');
-  assert.ok(fs.existsSync(path.join(vendored, 'skillfind', 'cli.py')) && !fs.existsSync(path.join(vendored, 'skillfind', '__pycache__')),
+  assert.ok(fs.existsSync(path.join(vendored, 'skillfind', 'cli.js')) && !fs.existsSync(path.join(vendored, 'skillfind', '__pycache__')),
     'the search wrote no __pycache__ into vendor/skillfind');
 });

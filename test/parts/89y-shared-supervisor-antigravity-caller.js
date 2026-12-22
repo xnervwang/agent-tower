@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * steward-relay.py and steward-peek.py run by a conversation of an agent other than Claude Code, which names itself in
+ * steward-relay.js and steward-peek.js run by a conversation of an agent other than Claude Code, which names itself in
  * plan_agent.SELF_ENV under plan_agent.SOURCE_ID: here a stand-in for Antigravity's plan_agent (Claude Code's with
  * AGENT, SOURCE_ID, SELF_ENV and FALLBACK of Antigravity's). Its requests carry its key, antigravity:<session id>, as
  * the supervisor (`steward`, `caller`) or as the conversation handing off (`from`); its own titling record is kept in
@@ -25,29 +25,28 @@ const AGMID = 'd4e5f6a7-1b2c-4d3e-9f4a-5b6c7d8e9f0a', AGM = `antigravity:${AGMID
 const AGENV = 'ANTIGRAVITY_CONVERSATION_ID';
 const UNSET = (name) => `Not done: ${name} is not set, so this was not run from the supervisor conversation.`;
 
-module.exports = async ({ eq, note, tmp, root, claudeData }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+module.exports = async ({ eq, tmp, root, claudeData }) => {
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here, so steward-relay.py and steward-peek.py run by an Antigravity conversation were not checked'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const agyData = tmp('agy-caller-agy-data');
-  /* A plugin's hooks folder with the shared scripts and Claude Code's, and `extra` added to its plan_agent.py. */
+  /* A plugin's hooks folder with the shared scripts and Claude Code's, and `extra` added to its plan_agent.js. */
   const plugin = (name, extra = '') => {
     const hooks = path.join(tmp(`agy-caller-${name}`), 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
-    if (extra) fs.appendFileSync(path.join(hooks, 'plan_agent.py'), extra);
+    for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+    if (extra) fs.appendFileSync(path.join(hooks, 'plan_agent.js'), extra);
     return hooks;
   };
   const of = {
     claude: plugin('claude'),
-    agy: plugin('agy', `\nAGENT = "Antigravity"\nSOURCE_ID = "antigravity"\nSELF_ENV = "${AGENV}"\nFALLBACK = ${JSON.stringify(agyData)}\n`),
+    agy: plugin('agy', `\nObject.assign(module.exports, { AGENT: 'Antigravity', SOURCE_ID: 'antigravity', SELF_ENV: '${AGENV}', FALLBACK: ${JSON.stringify(agyData)} });\n`),
   };
   const config = tmp('agy-caller-config');
   const plans = claudeData(config);
   const sup = tmp('agy-caller-supervisors');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_TOWER_SUPERVISORS: sup,
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_TOWER_SUPERVISORS: sup,
     CLAUDE_CODE_SESSION_ID: '', [AGENV]: '', CLAUDE_PLUGIN_DATA: '', PLUGIN_DATA: '' };
   fs.writeFileSync(path.join(sup, 'stewards.json'), JSON.stringify({ version: 5,
     stewards: {
@@ -69,7 +68,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     const f = path.join(tmp('agy-caller-input'), 'input.txt');
     fs.writeFileSync(f, input);
     const fd = fs.openSync(f, 'r');
-    const kid = cp.spawn(python, ['-B', path.join(of[agent], script), ...args], { env: { ...env, ...vars }, stdio: [fd, 'pipe', 'pipe'] });
+    const kid = cp.spawn(process.execPath, [path.join(of[agent], script), ...args], { env: { ...env, ...vars }, stdio: [fd, 'pipe', 'pipe'] });
     fs.closeSync(fd);
     let out = '', err = '';
     kid.stdout.on('data', (d) => { out += d; });
@@ -92,7 +91,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     clearInterval(timer);
     return { code, out: lf(out).trim(), err: lf(err), asked };
   };
-  const relay = (agent, args, o) => run(agent, 'steward-relay.py', args, o);
+  const relay = (agent, args, o) => run(agent, 'steward-relay.js', args, o);
   const asAgy = { [AGENV]: AGID };
   const submitted = () => ({ outcome: 'submitted', reason: '' });
   const who = (r) => { const q = r.asked[0] || {}; return [q.steward, q.caller, q.via]; };
@@ -110,7 +109,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     const q = closed.asked[0] || {};
     eq([closed.code, closed.out, q.action, q.source, ...who(closed), q.call],
       [0, 'Closed: the conversation\'s tab was closed; it is not deleted and can be opened again from the session list.', 'close', 'claude-code',
-        AG, AG, 'command', { tool: 'steward-relay.py', text: '', to: M, confirmed: false }],
+        AG, AG, 'command', { tool: 'steward-relay.js', text: '', to: M, confirmed: false }],
       'so does its close, with the call the window confirms');
   }
   {
@@ -141,7 +140,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     try { suggested = JSON.parse(fs.readFileSync(record, 'utf8')).suggested.map((s) => [s.key, s.to]); } catch (_) { suggested = null; }
     const elsewhere = [agyData, plans].flatMap((d) => fs.readdirSync(d).filter((n) => n.endsWith('.titling.json')));
     eq([given.code, suggested, elsewhere], [0, [[M, 'Fix the flaky build test']], []],
-      'its title suggestion goes into its own titling record where a rename through supervising.py keeps it, beside the supervisors\' table '
+      'its title suggestion goes into its own titling record where a rename through supervising.js keeps it, beside the supervisors\' table '
         + 'and named by its key, not into its plugin data directory or Claude Code\'s plans');
   }
 
@@ -161,9 +160,9 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     'without ANTIGRAVITY_CONVERSATION_ID each request is refused naming that variable, Claude Code\'s own not standing in for it');
   }
 
-  /* ── steward-peek.py ── */
+  /* ── steward-peek.js ── */
   {
-    const peek = (agent, args, vars) => run(agent, 'steward-peek.py', args, { vars });
+    const peek = (agent, args, vars) => run(agent, 'steward-peek.js', args, { vars });
     const fromClaude = await peek('claude', [M], { CLAUDE_CODE_SESSION_ID: LEAD });
     const fromAgy = await peek('agy', [M, agyData], asAgy);
     eq([fromAgy.code, fromAgy.out, fromClaude.out.includes('Fix the flaky test')], [0, fromClaude.out, true],

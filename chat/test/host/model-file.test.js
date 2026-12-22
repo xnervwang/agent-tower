@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The model file beside a conversation's plan (src/host/model-file.js): what it holds, when it is written, how long a
- * supervisor's change stays in it, and reading it back from Python.
+ * supervisor's change stays in it, and reading it back from the plugin's scripts.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +14,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createModelFiles, MAX_CHOICES } = require('../../src/host/model-file');
-const { PYTHONS } = require('../../src/shared/python-runtime');
 
 const ID = 'ses_0000000000MODELFILE01';
 const A = { id: 'amazon-bedrock/model-a', name: 'Model A', providerId: 'amazon-bedrock' };
@@ -180,12 +179,10 @@ test('a Codex conversation\'s file names the Codex source and its models as Code
     'an OpenCode conversation\'s file is as before');
 });
 
-test('the shared plan_common.read_model() reads the file back', { skip: !PYTHONS.length && 'no Python' }, (t) => {
-  const python = PYTHONS.find(([cmd, ...pre]) => cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { t.skip('no Python 3.7 or later here'); return; }
+test('the shared plan_common.read_model() reads the file back', (t) => {
   const s = setup(t);
   s.files.write(ID, conversation(A.id, 'low', ['low', 'high']), { by: 'codex:sup1', byTitle: 'Codex lead', at: 1765555100000, from: { model: B.id, effort: '' } });
-  const r = cp.spawnSync(python[0], [...python.slice(1), '-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_common as C; print(json.dumps(C.read_model(sys.argv[2])))',
+  const r = cp.spawnSync(process.execPath, ['-e', 'const C = require(require("path").join(process.argv[1], "plan_common.js")); process.stdout.write(JSON.stringify(C.read_model(process.argv[2])))',
     HOOKS, path.join(s.dir, `${ID}.json`)], { encoding: 'utf8' });
   const got = JSON.parse(r.stdout);
   assert.deepEqual([got.agent, got.model, got.label, got.effort, got.choices.length, got.change.byTitle], ['opencode', A.id, 'Model A', 'low', 2, 'Codex lead']);

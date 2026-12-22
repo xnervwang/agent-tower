@@ -7,8 +7,8 @@
  * The shared part of skill search. shared/vendor/skillfind/ holds skillfind at the commit shared/vendor/skillfind.json
  * names, each file matching the sha256 that the record gives, and sync-shared.js copies vendored files byte for byte.
  * The skill list and the other files kept beside a plan have suffixes of their own, and the plugin reads skillSearch
- * from config.json. The search command, shared/plugin/hooks/skill-search.py, is run on a few made-up skills with each
- * agent's plan_agent.py.
+ * from config.json, checked with the Node form of plan_common. The search command, shared/plugin/hooks/skill-search.js, is
+ * run on a few made-up skills with each agent's plan_agent.js.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -18,12 +18,11 @@ const path = require('path');
 const AGENTS = ['claude', 'codex', 'opencode'];
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
   opencode: 'ses_df3c20000ffeFakeSession016' };
-const VENDORED = ['LICENSE', 'skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py',
-  'skillfind/frontmatter.py', 'skillfind/reader.py', 'skillfind/store.py', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js',
-  'skillfind/core.js', 'skillfind/frontmatter.js', 'skillfind/pycompat.js', 'skillfind/reader.js', 'skillfind/store.js'];
+const VENDORED = ['LICENSE', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js', 'skillfind/core.js',
+  'skillfind/frontmatter.js', 'skillfind/pycompat.js', 'skillfind/reader.js', 'skillfind/store.js'];
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-module.exports = async ({ eq, note, tmp, root, claudeData }) => {
+module.exports = async ({ eq, tmp, root, claudeData }) => {
   const vendor = path.join(root, 'shared', 'vendor');
   const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
 
@@ -37,7 +36,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name)); else found.push(path.relative(path.join(vendor, 'skillfind'), path.join(d, e.name)).split(path.sep).join('/')); } };
     walk(path.join(vendor, 'skillfind'));
     eq([found.sort(), Object.keys(record.files || {}).sort()], [VENDORED.slice().sort(), VENDORED.slice().sort()],
-      'shared/vendor/skillfind/ holds the license and the files of the skillfind package in Python and in Node, and the record lists exactly those');
+      'shared/vendor/skillfind/ holds the license and the Node files of the skillfind package, and the record lists exactly those');
     eq(VENDORED.filter((f) => !fs.existsSync(path.join(vendor, 'skillfind', f)) || sha(path.join(vendor, 'skillfind', f)) !== record.files[f]), [],
       'and each is the file the record gives the sha256 of');
     eq(fs.readdirSync(vendor).sort(), ['skillfind', 'skillfind.json'], 'shared/vendor/ holds nothing else');
@@ -85,33 +84,33 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     eq(/shared\/vendor\/gone\.json is not in/.test(err), true, 'and a vendored entry whose record is missing stops the sync');
   }
 
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: skill-search.py was not run'); return; }
-  const run = (args, input, env) => cp.spawnSync(python, ['-B', ...args], { input, encoding: 'utf8', env: { ...process.env, ...env } });
+  /* `fn`, the source of a function, called in a Node process of its own with the arguments `args`, and with C the
+     plan_common.js of `hooks`; what it returns, or what that process wrote when it returned nothing to read. */
+  const planCommon = (hooks, fn, ...args) => {
+    const r = cp.spawnSync(process.execPath, ['-e', `const path = require('path'); const C = require(path.join(process.argv[1], 'plan_common.js'));
+process.stdout.write(JSON.stringify((${fn})(...process.argv.slice(2))));`, hooks, ...args], { encoding: 'utf8' });
+    try { return JSON.parse(r.stdout); } catch (_) { return r.stderr || r.stdout; }
+  };
 
   /* ── The files beside a plan ── */
   {
     const hooks = path.join(tmp('skill-suffixes'), 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', 'hooks'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(root, 'shared', 'plugin', 'claude', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
-    const r = run(['-c', `
-import json, os, sys
-sys.path.insert(0, sys.argv[1])
-import plan_common as C
-plan = os.path.join("/d", "${SIDS.claude}.json")
-names = [os.path.basename(C.side_file(plan, s)) for s in (C.SKILLS_SUFFIX, C.SKILLS_SEEN_SUFFIX, C.SKILL_SEARCH_TOLD_SUFFIX)]
-suffixes = [v for k, v in vars(C).items() if k.endswith("_SUFFIX")]
-print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffixes) == len(set(suffixes))]))`, hooks]);
-    let got = null;
-    try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
+    fs.copyFileSync(path.join(root, 'shared', 'plugin', 'claude', 'plan_agent.js'), path.join(hooks, 'plan_agent.js'));
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+    const got = planCommon(hooks, `() => {
+      const plan = path.join('/d', '${SIDS.claude}.json');
+      const names = [C.SKILLS_SUFFIX, C.SKILLS_SEEN_SUFFIX, C.SKILL_SEARCH_TOLD_SUFFIX].map((s) => path.basename(C.side_file(plan, s)));
+      const suffixes = Object.keys(C).filter((k) => k.endsWith('_SUFFIX')).map((k) => C[k]);
+      return [names, names.map((n) => C.PLAN_NAME.test(n)), suffixes.length === new Set(suffixes).size];
+    }`);
     eq(got, [[`${SIDS.claude}.skills`, `${SIDS.claude}.skills-seen`, `${SIDS.claude}.skill-search-told`], [false, false, false], true],
       'the skill list, how far the extension has read to write it, and whether the model was told about skill search each sit beside the plan under a suffix of its own, none taken for a plan');
     const settingsOf = (config) => {
       const d = tmp('skill-settings');
       if (config) fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify(config));
-      const s = run(['-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_common as C; print(json.dumps(C.settings(sys.argv[2])["skillSearch"]))', hooks, d]);
-      try { return JSON.parse(s.stdout); } catch (_) { return s.stderr; }
+      return planCommon(hooks, '(dir) => C.settings(dir).skillSearch', d);
     };
     eq([settingsOf(null), settingsOf({ skillSearch: 'on' }), settingsOf({ skillSearch: 'off' }), settingsOf({ skillSearch: 'always' }),
       settingsOf({ skillSearch: true }), settingsOf({ skillSearch: 'on', extensionMarkers: [path.join(tmp('gone'), 'x')] })],
@@ -134,7 +133,9 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     const hooks = path.join(base, 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', 'hooks'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(root, 'shared', 'plugin', agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    fs.copyFileSync(path.join(root, 'shared', 'plugin', agent, 'plan_agent.js'), path.join(hooks, 'plan_agent.js'));
+    /* build/copies.js puts it beside the plugin's scripts from shared/host/. */
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
     for (const f of VENDORED) {
       const to = path.join(base, 'vendor', 'skillfind', f);
       fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -149,9 +150,9 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     fs.mkdirSync(data, { recursive: true });
     const cache = tmp(`skill-search-cache-${agent}`);
     const SID = SIDS[agent];
-    /* Python writes \r\n for each line on Windows. */
     const search = (words, more = {}) => {
-      const r = run([path.join(hooks, 'skill-search.py'), ...words], '', { ...env, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '', SKILLFIND_CONFIG: path.join(cache, 'none.json'), ...more });
+      const r = cp.spawnSync(process.execPath, [path.join(hooks, 'skill-search.js'), ...words], { input: '', encoding: 'utf8',
+        env: { ...process.env, ...env, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '', SKILLFIND_CONFIG: path.join(cache, 'none.json'), ...more } });
       return { status: r.status, out: String(r.stdout).replace(/\r\n/g, '\n'), err: r.stderr };
     };
     const none = search([SID, 'pdf']);

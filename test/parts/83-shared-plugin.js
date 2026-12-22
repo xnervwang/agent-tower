@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The work plan plugin's shared Python (shared/plugin/hooks/) with each agent's plan_agent.py, laid out as each
- * extension ships them. Each name a shared hook imports from plan_path must exist for every agent. The self-tests run
- * with each agent's input shapes, the other hooks must answer in their agent's output shape, and each agent that ships
- * the skill has it rendered from the template with every block used.
+ * The work plan plugin's shared scripts (shared/plugin/hooks/) with each agent's plan_agent.js, laid out as each
+ * extension ships them: a copy of each agent's plugin (which node build/copies.js makes from shared/plugin/), with every
+ * shared hook beside them. Each name a shared hook takes from plan_path or plan_agent must exist for every agent. The
+ * self-tests run with each agent's input shapes, the other hooks must answer in their agent's output shape, and each
+ * agent that ships the skill has it rendered from the template with every block used.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -15,7 +16,7 @@ const path = require('path');
 
 const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
 /* Hooks not every agent's part ships: file name -> the agents whose part has it. */
-const ONLY = { 'skill-search.py': ['claude', 'codex', 'opencode'], 'tell-skill-search.py': ['claude', 'codex', 'opencode'] };
+const ONLY = { 'skill-search.js': ['claude', 'codex', 'opencode'], 'tell-skill-search.js': ['claude', 'codex', 'opencode'] };
 /* A session id in each agent's format. */
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
   opencode: 'ses_df3c20000ffeFakeSession016', antigravity: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' };
@@ -24,18 +25,15 @@ const BLOCKS = ['codex', 'antigravity'];
 /* Agents whose plugin writes its own short turn record, in OpenCode's line shapes, for a hook to read as the transcript. */
 const RECORDS = ['opencode', 'antigravity'];
 
-module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
+module.exports = async ({ ok, bad, eq, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
-  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   const hooksOf = {};
   for (const agent of AGENTS) {
-    const dir = path.join(tmp(`hooks-${agent}`), 'hooks');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
-    hooksOf[agent] = dir;
+    const dir = tmp(`plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), dir, { recursive: true });
+    const hooks = path.join(dir, 'hooks');
+    for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+    hooksOf[agent] = hooks;
   }
 
   {
@@ -99,14 +97,16 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     [[], []], 'Claude Code\'s supervisor skill tells it to move conversations itself with --transfer, with --said-at and with --auto, '
       + 'and nowhere tells it not to run --transfer or that only the user can move them');
     {
-      const doc = fs.readFileSync(path.join(shared, 'claude', 'steward-relay.py'), 'utf8').split('"'.repeat(3))[1] || '';
+      /* The script's own account of itself: the comment at its head, without the " * " each of its lines starts with. */
+      const head = (/^\/\*\n([\s\S]*?)\n \*\//m.exec(fs.readFileSync(path.join(shared, 'claude', 'steward-relay.js'), 'utf8')) || [])[1] || '';
+      const doc = head.split('\n').map((l) => l.replace(/^ \*(?: |$)/, '')).join('\n');
       const para = (doc.split('\n\n').find((p) => p.startsWith('--transfer <target session id> <session id or key>')) || '').replace(/\s+/g, ' ');
       eq([!!para, /refuses both|does not move conversations from one supervisor/.test(doc), missing(para, ['asks Agent Tower to move up to 100 conversations',
         'The script exits 0 only if all were moved'])], [true, false, []],
-      'steward-relay.py says --transfer asks Agent Tower to move the conversations, not that Agent Tower refuses it');
+      'steward-relay.js says --transfer asks Agent Tower to move the conversations, not that Agent Tower refuses it');
     }
     /* The Claude Code plugin the chat pages install is made from these files (shared/copies.json, build/copies.js):
-       every made file, this skill and steward-relay.py among them, is what the build would write. */
+       every made file, this skill and steward-relay.js among them, is what the build would write. */
     eq(require(path.join(root, 'build', 'copies.js')).check(root).filter((p) => p.startsWith('chat/claude-plugin/')), [],
       'every file of the Claude Code plugin that shared/copies.json lists is what node build/copies.js makes from the shared files');
     /* What each says has to be open for a request to be carried out, and the extensions it must not name. */
@@ -213,84 +213,107 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     }
   }
 
-  if (!python) { note('no Python 3.7 or later here: the shared hooks were not run'); return; }
-  const run = (args, input, env) => cp.spawnSync(python, ['-B', ...args], { input, encoding: 'utf8', env: { ...process.env, ...env } });
+  const run = (args, input, env) => cp.spawnSync(process.execPath, args, { input, encoding: 'utf8', env: { ...process.env, ...env } });
+  /* Runs `code` with node -e, after a start that gives it m(name), that module of the copy in `hooks`; argv, what follows
+     the script; and out(v), which prints v as JSON. */
+  const probe = (hooks, code, args = [], env = {}) => run(['-e', `const path = require('path');
+const HOOKS = ${JSON.stringify(hooks)};
+const m = (name) => require(path.join(HOOKS, name + '.js'));
+const argv = process.argv.slice(1);
+const out = (v) => process.stdout.write(JSON.stringify(v));
+${code}`, ...args], '', env);
 
+  /* The names each shared hook takes from plan_path or plan_agent: what it unpacks from either module, or from a name
+     it gave one, and what it lists for imported() or importFrom() to check. */
   {
-    const r = run(['-c', `
-import ast, json, os, sys
-hooks = sys.argv[1]
-def defined(f):
-    names = set()
-    for n in ast.parse(open(f).read()).body:
-        if isinstance(n, (ast.FunctionDef, ast.ClassDef)): names.add(n.name)
-        elif isinstance(n, ast.Assign): names |= {t.id for t in n.targets if isinstance(t, ast.Name)}
-        elif isinstance(n, (ast.Import, ast.ImportFrom)): names |= {(a.asname or a.name).split('.')[0] for a in n.names}
-    return names
-common = defined(os.path.join(hooks, 'plan_common.py'))
-agents = {a: defined(os.path.join(sys.argv[2], a, 'plan_agent.py')) for a in json.loads(sys.argv[4])}
-only = json.loads(sys.argv[3])
-missing = {}
-for f in sorted(os.listdir(hooks)):
-    if not f.endswith('.py'): continue
-    for n in ast.walk(ast.parse(open(os.path.join(hooks, f)).read())):
-        if isinstance(n, ast.ImportFrom) and n.module in ('plan_path', 'plan_agent'):
-            for a in n.names:
-                if a.name == '*': continue
-                lacking = [ag for ag, names in agents.items() if ag in only.get(f, agents) and a.name not in common and a.name not in names]
-                if lacking: missing.setdefault(f, []).append('%s (%s)' % (a.name, ', '.join(lacking)))
-print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(ONLY), JSON.stringify(AGENTS)]);
-    eq([r.status, r.status === 0 ? JSON.parse(r.stdout) : r.stderr.slice(-300)], [0, {}],
-      'every name a shared hook imports is in plan_common.py or in every agent\'s plan_agent.py');
+    const r = probe(hooksOf.claude, `
+const fs = require('fs');
+const hooksOf = JSON.parse(argv[0]);
+const res = {};
+for (const [a, h] of Object.entries(hooksOf)) {
+  res[a] = { common: Object.keys(require(path.join(h, 'plan_common.js'))), agent: Object.keys(require(path.join(h, 'plan_agent.js'))) };
+}
+out(res);`, [JSON.stringify(hooksOf)]);
+    let names = {};
+    try { names = JSON.parse(r.stdout); } catch (_) { names = {}; }
+    const takes = (src) => {
+      const got = [];
+      const bound = {};
+      for (const m of src.matchAll(/(?:const|let|var)\s+(\w+)\s*=\s*require\('\.\/(plan_path|plan_agent)'\)/g)) bound[m[1]] = m[2];
+      const unpacked = (list, from) => {
+        for (const part of list.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').split(',')) {
+          const name = part.trim().split(/\s*[:=]\s*/)[0];
+          if (/^[A-Za-z_$][\w$]*$/.test(name)) got.push([from, name]);
+        }
+      };
+      for (const m of src.matchAll(/(?:const|let|var)\s*\{([^{}]*)\}\s*=\s*(?:require\('\.\/(plan_path|plan_agent)'\)|(\w+))\s*(?=[;,\n])/g)) {
+        const from = m[2] || bound[m[3]];
+        if (from) unpacked(m[1], from);
+      }
+      for (const m of src.matchAll(/(?:imported|importFrom)\(\s*(?:require\('\.\/(?:plan_path|plan_agent)'\)|\w+)\s*,\s*'(plan_path|plan_agent)'\s*,\s*\[([^\]]*)\]/g)) {
+        for (const q of m[2].matchAll(/'([^']+)'/g)) got.push([m[1], q[1]]);
+      }
+      return got;
+    };
+    const missing = {};
+    for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js')).sort()) {
+      const seen = new Set();
+      for (const [from, name] of takes(fs.readFileSync(path.join(shared, 'hooks', f), 'utf8'))) {
+        if (seen.has(`${from}:${name}`)) continue;
+        seen.add(`${from}:${name}`);
+        const lacking = AGENTS.filter((ag) => (!ONLY[f] || ONLY[f].includes(ag)) && !(names[ag] && (from === 'plan_agent'
+          ? names[ag].agent.includes(name)
+          : !name.startsWith('_') && (names[ag].common.includes(name) || names[ag].agent.includes(name)))));
+        if (lacking.length) (missing[f] = missing[f] || []).push(`${name} (${lacking.join(', ')})`);
+      }
+    }
+    eq([r.status, r.status === 0 ? missing : r.stderr.slice(-300)], [0, {}],
+      'every name a shared hook takes from plan_path is in plan_common.js or in every agent\'s plan_agent.js, and every one it takes from plan_agent is in every agent\'s plan_agent.js');
   }
 
   const imageTests = {};
   for (const agent of AGENTS) {
-    for (const hook of ['changes.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py', 'tell-skill-search.py',
-      'hook_runner.py']
+    for (const hook of ['changes.js', 'resume-work-plan.js', 'tell-time-zone.js', 'tell-reply-images.js', 'tell-message-from.js', 'tell-skill-search.js',
+      'hook_runner.js']
       .filter((h) => !ONLY[h] || ONLY[h].includes(agent))) {
       const r = run([path.join(hooksOf[agent], hook), '--selftest'], '', { TZ: 'UTC' });
-      if (hook === 'tell-reply-images.py') imageTests[agent] = lf(r.stdout).split('\n');
+      if (hook === 'tell-reply-images.js') imageTests[agent] = r.stdout.split('\n');
       if (r.status === 0 && /all checks pass/.test(r.stdout)) ok(`${hook} passes its self-test with ${agent}'s input shapes`);
       else bad(`${hook} --selftest with ${agent}: ${(r.stdout + r.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).slice(0, 3).join(' | ') || r.status}`);
     }
   }
-  /* build/plan-injection-stats.js ports changes.py: it counts Claude Code's PowerShell calls and PowerShell's cmdlets as
-     changes.py does, and a plan-row.py command run from PowerShell as a row written. */
+  /* build/plan-injection-stats.js ports changes.js: it counts Claude Code's PowerShell calls and PowerShell's cmdlets as
+     changes.js does, and a plan-row.py command run from PowerShell, as transcripts hold them, as a row written. */
   {
     const stats = require(path.join(root, 'build', 'plan-injection-stats.js'));
     const plan = "& 'C:\\Python\\python.exe' 'C:\\u\\plan-row.py' 'C:\\Users\\u\\.claude\\plugins\\data\\agent-work-plan-agent-tower\\c1a0d000-2222-4333-8444-5555666677aa.json' set 3 done";
     eq([stats.changes('PowerShell', { command: 'Remove-Item -Recurse build' }), stats.changes('PowerShell', { command: 'Get-Content a.txt' }),
       stats.changes('exec_command', JSON.stringify({ cmd: "Set-Content notes.txt 'x'" })), stats.changes('Bash', { command: "Select-String -Pattern 'Remove-Item' x.ps1" }),
       stats.planCall('PowerShell', { command: plan })],
-    [true, false, true, false, 'row'], 'the injection statistics read PowerShell calls and cmdlets as changes.py does');
+    [true, false, true, false, 'row'], 'the injection statistics read PowerShell calls and cmdlets as changes.js does');
     eq([stats.changes('shell_command', JSON.stringify({ command: 'git commit -m x', workdir: '/w' })), stats.changes('shell_command', JSON.stringify({ command: 'git status --short' }))],
-      [true, false], 'and Codex\'s shell_command calls, as changes.py reads them for Codex');
+      [true, false], 'and Codex\'s shell_command calls, as changes.js reads them for Codex');
   }
   for (const agent of AGENTS) {
     const lines = imageTests[agent] || [];
     eq(['PASS with the setting on, in the panel, the first message is told', "PASS   naming the conversation's own folder"]
       .map((l) => lines.includes(l)), [true, true],
-    `with ${agent}'s plan_agent.py the image note is said in the panel and names the conversation's own folder`);
+    `with ${agent}'s plan_agent.js the image note is said in the panel and names the conversation's own folder`);
   }
 
   /* A Claude Code conversation a chat page starts is in the panel when the page names it in AGENT_WORK_PLAN_PANEL_SESSION:
      that conversation only, not a `claude -p` it runs, which inherits the variable. */
   {
-    const probe = `
-import json, os, sys
-sys.path.insert(0, sys.argv[1])
-import plan_agent as A
-os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
-out = [A.in_panel({"session_id": "s-1"})]
-os.environ["AGENT_WORK_PLAN_PANEL_SESSION"] = "s-1"
-out += [A.in_panel({"session_id": "s-1"}), A.in_panel({"session_id": "s-2"}), A.in_panel({})]
-os.environ.pop("AGENT_WORK_PLAN_PANEL_SESSION")
-os.environ["CLAUDE_CODE_ENTRYPOINT"] = "claude-vscode"
-out.append(A.in_panel({"session_id": "s-2"}))
-print(json.dumps(out))
-`;
-    const r = run(['-c', probe, hooksOf.claude], '', {});
+    const r = probe(hooksOf.claude, `
+const A = m('plan_agent');
+delete process.env.CLAUDE_CODE_ENTRYPOINT;
+const res = [A.in_panel({ session_id: 's-1' })];
+process.env.AGENT_WORK_PLAN_PANEL_SESSION = 's-1';
+res.push(A.in_panel({ session_id: 's-1' }), A.in_panel({ session_id: 's-2' }), A.in_panel({}));
+delete process.env.AGENT_WORK_PLAN_PANEL_SESSION;
+process.env.CLAUDE_CODE_ENTRYPOINT = 'claude-vscode';
+res.push(A.in_panel({ session_id: 's-2' }));
+out(res);`);
     eq(r.status === 0 ? JSON.parse(r.stdout) : r.stderr.slice(-300), [false, true, false, false, true],
       "Claude Code's in_panel() takes the conversation a chat page names, and only that one, as well as the VS Code panel's");
   }
@@ -298,16 +321,13 @@ print(json.dumps(out))
   /* OpenCode's folder: <AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat>/scratch/<session id>, and none for an id of another
      shape, such as one with ../ in it. */
   {
-    const probe = `
-import json, sys
-sys.path.insert(0, sys.argv[1])
-import plan_agent as A
-print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for s in json.loads(sys.argv[2])]))
-`;
+    const code = `
+const A = m('plan_agent');
+out(JSON.parse(argv[0]).map((s) => A.scratch_dir(s !== null ? { session_id: s } : {})));`;
     const SES = SIDS.opencode;
     const ids = [SES, `${SES}/../x`, 'ses_../../x', SIDS.claude, '', null];
     const where = (env) => {
-      const r = run(['-c', probe, hooksOf.opencode, JSON.stringify(ids)], '', env);
+      const r = probe(hooksOf.opencode, code, [JSON.stringify(ids)], env);
       try { return JSON.parse(r.stdout); } catch (_) { return r.stderr || r.stdout; }
     };
     const home = tmp('agent-tower-chat-home');
@@ -322,28 +342,25 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
      installed in (<folder>/config/plugins/<plugin>/hooks/), else ~/.gemini. Its own folder for a conversation is
      AGENT_TOWER_CHAT_HOME/scratch/<conversation id>, and none for an id not of a conversation's shape. */
   {
-    const probe = `
-import json, os, sys
-sys.path.insert(0, sys.argv[1])
-import plan_agent as A
-print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD, A.STOP_REENTERS, A.BRIEF_AFTER_MOVES,
-                  A.stop_output({}, "R"), [A.scratch_dir({"session_id": s}) for s in json.loads(sys.argv[2])]]))
-`;
+    const code = `
+const A = m('plan_agent');
+out([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD, A.STOP_REENTERS, A.BRIEF_AFTER_MOVES,
+  A.stop_output({}, 'R'), JSON.parse(argv[0]).map((s) => A.scratch_dir({ session_id: s }))]);`;
     const user = tmp('antigravity-user');
     const installed = path.join(tmp('antigravity-installed'), '.gemini');
     const hooks = path.join(installed, 'config', 'plugins', 'agent-work-plan', 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
-    fs.copyFileSync(path.join(shared, 'antigravity', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    fs.cpSync(hooksOf.antigravity, hooks, { recursive: true });
     const chat = tmp('antigravity-chat-home');
     const ids = [SIDS.antigravity, `${SIDS.antigravity}/../x`, 'ses_df3c20000ffeFakeSession016'];
     const where = (dir) => {
-      const r = run(['-c', probe, dir, JSON.stringify(ids)], '', { HOME: user, USERPROFILE: user, AGENT_TOWER_CHAT_HOME: chat });
+      const r = probe(dir, code, [JSON.stringify(ids)], { HOME: user, USERPROFILE: user, AGENT_TOWER_CHAT_HOME: chat });
       try { return JSON.parse(r.stdout); } catch (_) { return r.stderr || r.stdout; }
     };
     const loose = where(hooksOf.antigravity);
     eq(loose, [path.join(user, '.gemini', 'plugins', 'data', 'agent-work-plan-agent-tower'), [], 'antigravity', 'ANTIGRAVITY_CONVERSATION_ID', 'turn_id',
       true, true, { decision: 'block', reason: 'R' }, [path.join(chat, 'scratch', SIDS.antigravity), null, null]],
-    "antigravity's plan_agent.py keeps the plans in ~/.gemini/plugins/data/agent-work-plan-agent-tower, names its sender by ANTIGRAVITY_CONVERSATION_ID, "
+    "antigravity's plan_agent.js keeps the plans in ~/.gemini/plugins/data/agent-work-plan-agent-tower, names its sender by ANTIGRAVITY_CONVERSATION_ID, "
       + 'stops with a block, and gives a conversation its own folder under AGENT_TOWER_CHAT_HOME/scratch only for an id of a conversation\'s shape');
     eq(where(hooks)[0], path.join(installed, 'plugins', 'data', 'agent-work-plan-agent-tower'),
       'and a copy installed in <folder>/config/plugins/<plugin>/hooks/ keeps them in that folder\'s plugins/data/');
@@ -370,9 +387,9 @@ print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD,
       const r = run([path.join(hooksOf[agent], hook), data], JSON.stringify({ session_id: SID, [fields.turn]: 't1', ...payload }));
       try { return r.status === 0 && r.stdout.trim() ? JSON.parse(r.stdout) : { status: r.status, err: r.stderr.slice(-200) }; } catch (e) { return { out: r.stdout }; }
     };
-    const injected = say('inject-work-plan.py', { hook_event_name: 'UserPromptSubmit' });
-    const reminded = say('remind-work-plan.py', fields.remind);
-    const stopped = say('nudge-work-plan.py', { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'Should I merge it?' });
+    const injected = say('inject-work-plan.js', { hook_event_name: 'UserPromptSubmit' });
+    const reminded = say('remind-work-plan.js', fields.remind);
+    const stopped = say('nudge-work-plan.js', { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'Should I merge it?' });
     const said = (o) => (o.hookSpecificOutput ? o.hookSpecificOutput.additionalContext : o.reason) || '';
     eq([/work plan \(1 todo\)/.test(said(injected)), /no row of the work plan is `doing`/.test(said(reminded)),
       BLOCKS.includes(agent) ? stopped.decision : stopped.hookSpecificOutput && stopped.hookSpecificOutput.hookEventName,
@@ -382,7 +399,7 @@ print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD,
     const NOTE = 'write it in the language you have been using with them, even though this note is in English.';
     const asks = (nodes) => {
       fs.writeFileSync(plan, JSON.stringify({ nodes }));
-      return /asking the user something/.test(said(say('nudge-work-plan.py', { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'Should I merge it?' })));
+      return /asking the user something/.test(said(say('nudge-work-plan.js', { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'Should I merge it?' })));
     };
     eq([said(stopped).endsWith(NOTE), asks([{ title: 'A', state: 'todo' }, { title: 'Pick', state: 'waiting', waitingOn: 'user', question: 'Main or hotfix?' }]),
       asks([{ title: 'A', state: 'todo', children: [{ title: 'Pick', state: 'discussing', waitingOn: 'user' }] }]),
@@ -403,7 +420,7 @@ print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD,
       opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'merge it' },
         { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
     })[RECORDS.includes(agent) ? 'opencode' : agent].map((l) => JSON.stringify(l)).join('\n') + '\n');
-    const r = run([path.join(hooksOf[agent], 'nudge-work-plan.py'), bare],
+    const r = run([path.join(hooksOf[agent], 'nudge-work-plan.js'), bare],
       JSON.stringify({ session_id: SID, [fields.turn]: 't1', hook_event_name: 'Stop', transcript_path: worked, last_assistant_message: 'Done.' }));
     let offer = '';
     try { offer = said(JSON.parse(r.stdout)); } catch (_) { offer = r.stdout || r.stderr; }
@@ -427,33 +444,26 @@ print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD,
       /* Each case lists the tool calls after each user message, oldest first. */
       const shapes = [[3, 3, 1], [0, 0, 0, 4], [2, 2, 2, 2, 2], [5], [1, 1], [0, 2, 0, 3], [4, 0, 0, 0, 0, 0, 0, 2]];
       const cases = shapes.map((turns) => turns.flatMap((n) => [userLine, ...Array(n).fill(toolLine)]));
-      const probe = `
-import importlib.util, json, os, sys
-sys.path.insert(0, sys.argv[1])
-spec = importlib.util.spec_from_file_location("nudge", os.path.join(sys.argv[1], "nudge-work-plan.py"))
-N = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(N)
-
-class Lines:
-    def __init__(self, lines):
-        self.all, self.read = lines, 0
-
-    def lines(self, limit=0):
-        for line in reversed(self.all):
-            self.read += 1
-            yield line
-
-need_tools, need_turns = int(sys.argv[3]), int(sys.argv[4])
-offered = lambda s: s[0] is not None and s[1] >= need_tools and s[3] >= need_turns
-out = []
-for lines in json.loads(sys.argv[2]):
-    quick = Lines(lines)
-    out.append([offered(N.turn_shape(Lines(lines))), offered(N.turn_shape(quick, enough=(need_tools, need_turns))), quick.read])
-print(json.dumps(out))
-`;
-      const r = run(['-c', probe, hooksOf[agent], JSON.stringify(cases), '2', '3'], '');
+      const walk = probe(hooksOf[agent], `
+const N = m('nudge-work-plan');
+/* The tail of a transcript, newest line first, counting the lines read. */
+class Lines {
+  constructor(all) { this.all = all; this.read = 0; }
+  *lines() {
+    for (let i = this.all.length - 1; i >= 0; i -= 1) {
+      this.read += 1;
+      yield this.all[i];
+    }
+  }
+}
+const needTools = Number(argv[1]), needTurns = Number(argv[2]);
+const offered = (s) => s[0] !== null && s[1] >= needTools && s[3] >= needTurns;
+out(JSON.parse(argv[0]).map((lines) => {
+  const quick = new Lines(lines);
+  return [offered(N.turn_shape(new Lines(lines))), offered(N.turn_shape(quick, { enough: [needTools, needTurns] })), quick.read];
+}));`, [JSON.stringify(cases), '2', '3']);
       let got = [];
-      try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
+      try { got = JSON.parse(walk.stdout); } catch (_) { got = walk.stderr || walk.stdout; }
       eq(Array.isArray(got) && got.map(([full, quick]) => full === quick), shapes.map(() => true),
         `${agent}: the offer's walk stops early and gives the same result as a walk through the whole tail`);
       eq(Array.isArray(got) && [got[0][2], got[4][2], got[2][2]], [2, 2, 9],
@@ -463,31 +473,28 @@ print(json.dumps(out))
 
   /* plan_agent.SESSION_ID has to stay narrow enough that no other file in the data directory passes for a plan. */
   {
-    const probe = `
-import json, sys
-sys.path.insert(0, sys.argv[1])
-import plan_common as C
-ids = json.loads(sys.argv[2])
-print(json.dumps([bool(C.SESSION_NAME.match(i)) for i in ids] + [bool(C.PLAN_NAME.match('client-time-zone.json'))]
-                 + [C.plan_file({'session_id': ids[0]}, '/d') is not None]))
-`;
+    const code = `
+const C = m('plan_common');
+const P = m('pycompat');
+const ids = JSON.parse(argv[0]);
+out(ids.map((i) => !!P.match(C.SESSION_NAME, i)).concat([!!P.match(C.PLAN_NAME, 'client-time-zone.json')],
+  [C.plan_file({ session_id: ids[0] }, '/d') !== null]));`;
     const UUID = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61', SES = 'ses_df3c20000ffeFakeSession016';
     for (const agent of AGENTS) {
       const [own, other] = agent === 'opencode' ? [SES, UUID] : [UUID, SES];
-      const r = run(['-c', probe, hooksOf[agent], JSON.stringify([own, other, 'client-time-zone'])]);
+      const r = probe(hooksOf[agent], code, [JSON.stringify([own, other, 'client-time-zone'])]);
       let got = null;
       try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
       eq(got, [true, false, false, false, true], agent === 'opencode'
-        ? `${agent}'s plan_agent.py gives the session id shape: an OpenCode id names a plan, a UUID and the time-zone file do not`
-        : `${agent}'s plan_agent.py gives the session id shape: a UUID names a plan, an OpenCode id and the time-zone file do not`);
+        ? `${agent}'s plan_agent.js gives the session id shape: an OpenCode id names a plan, a UUID and the time-zone file do not`
+        : `${agent}'s plan_agent.js gives the session id shape: a UUID names a plan, an OpenCode id and the time-zone file do not`);
     }
     const dir = path.join(tmp('hooks-ses'), 'hooks');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(hooksOf.codex)) fs.copyFileSync(path.join(hooksOf.codex, f), path.join(dir, f));
-    const agentFile = path.join(dir, 'plan_agent.py');
+    fs.cpSync(hooksOf.codex, dir, { recursive: true });
+    const agentFile = path.join(dir, 'plan_agent.js');
     const text = fs.readFileSync(agentFile, 'utf8');
-    fs.writeFileSync(agentFile, text.replace(/^SESSION_ID = .*$/m, 'SESSION_ID = r"ses_[0-9A-Za-z]{26}"'));
-    const r = run(['-c', probe, dir, JSON.stringify([SES, UUID, 'client-time-zone'])]);
+    fs.writeFileSync(agentFile, text.replace(/^const SESSION_ID = .*$/m, "const SESSION_ID = 'ses_[0-9A-Za-z]{26}';"));
+    const r = probe(dir, code, [JSON.stringify([SES, UUID, 'client-time-zone'])]);
     let got = null;
     try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
     eq(got, [true, false, false, false, true], 'an agent that gives ses_ ids as its shape has them name plans, and only them');

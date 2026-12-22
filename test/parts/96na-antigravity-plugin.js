@@ -5,15 +5,15 @@
 'use strict';
 /*
  * The work plan plugin Agent Tower puts into Antigravity, chat/antigravity-plugin/agent-work-plan: a plugin folder that
- * Antigravity loads from ~/.gemini/config/plugins/. Its shared Python is copied from shared/ (shared/copies.json, node
+ * Antigravity loads from ~/.gemini/config/plugins/. Its shared scripts are copied from shared/ (shared/copies.json, node
  * build/copies.js), its skills are the shared templates filled from shared/plugin/antigravity/, and the files in OWN
  * are its own: the manifest, hooks.json, mcp_config.json, and the scripts that translate between Antigravity's hooks
- * and the shared ones (hooks/run-event), serve the row tools (hooks/plan-mcp) and add the supervisor note
- * (hooks/tell-supervisor), each as a .py and a .js of the same name.
+ * and the shared ones (hooks/run-event.js), serve the row tools (hooks/plan-mcp.js) and add the supervisor note
+ * (hooks/tell-supervisor.js).
  *
- * run-event.py is run here as Antigravity runs it: from the plugin's folder, laid out as installed under a .gemini
- * folder, with an event in Antigravity's own fields on standard input. What it prints has only keys Antigravity reads
- * for that event: injectSteps, overwriteResult, decision and reason.
+ * run-event.js is run here as Antigravity runs it: with node from the plugin's folder, laid out as installed under a
+ * .gemini folder, with an event in Antigravity's own fields on standard input. What it prints has only keys Antigravity
+ * reads for that event: injectSteps, overwriteResult, decision and reason.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -24,9 +24,6 @@ const OWN = Object.freeze([
   `${ROOT}/plugin.json`,
   `${ROOT}/hooks.json`,
   `${ROOT}/mcp_config.json`,
-  `${ROOT}/hooks/run-event.py`,
-  `${ROOT}/hooks/plan-mcp.py`,
-  `${ROOT}/hooks/tell-supervisor.py`,
   `${ROOT}/hooks/run-event.js`,
   `${ROOT}/hooks/plan-mcp.js`,
   `${ROOT}/hooks/tell-supervisor.js`,
@@ -63,15 +60,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'the Claude Code, Codex and OpenCode plugins still carry the skill-search skill');
   }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
-  eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'steward.py',
-    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'plan_agent.js', 'pyextra.js']
+  eq(['plan_agent.js', 'inject-work-plan.js', 'nudge-work-plan.js', 'remind-work-plan.js', 'plan-row.js', 'message.js', 'steward.js',
+    'steward-relay.js', 'steward-peek.js', 'steward_table.js', 'agent_states.js', 'proc_alive.js', 'supervising.js', 'peeking.js', 'pyextra.js']
     .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import');
   eq([plain('run-python.sh'), fs.existsSync(path.join(root, ROOT, 'hooks', 'run-python.sh'))], [false, false],
     'it does not carry run-python.sh: its scripts run with the Node launcher');
   /* Nor the rename command: nothing in the plugin tells the model to run it, and it could only answer that Antigravity
      conversations are not renamed. */
-  eq([plain('retitle.py'), fs.existsSync(path.join(root, ROOT, 'hooks', 'retitle.py'))], [false, false],
-    'it does not carry retitle.py, neither as a listed copy nor as a file left in the plugin');
+  eq([plain('retitle.js'), fs.existsSync(path.join(root, ROOT, 'hooks', 'retitle.js'))], [false, false],
+    'it does not carry retitle.js, neither as a listed copy nor as a file left in the plugin');
 
   const all = [];
   const walk = (rel) => {
@@ -113,9 +110,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [['work_plan'], 'node', ['${PLUGIN_ROOT}/hooks/plan-mcp.js']], 'mcp_config.json runs one server, work_plan, as plan-mcp.js in the plugin\'s folder with node');
   }
 
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the Antigravity plugin\'s scripts were not run'); return; }
-
   /* The plugin as Antigravity holds it: <home>/.gemini/config/plugins/agent-work-plan, its plans in
      <home>/.gemini/plugins/data/agent-work-plan-agent-tower. */
   const home = tmp('agy-plugin-home');
@@ -130,7 +124,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const event = (name, more = {}) => ({ hookEventName: name, conversationId: CONV, rootConversationId: CONV, cwd: '/work/repo', workspacePaths: ['/work/repo'],
     transcriptPath: path.join(home, 'transcript.jsonl'), modelName: 'gemini-test', lastUserInput: 'fix the parser', ...more });
   const hook = (input, env = {}) => {
-    const r = cp.spawnSync(python, ['-B', path.join('hooks', 'run-event.py')], { cwd: plugin, input: typeof input === 'string' ? input : JSON.stringify(input),
+    const r = cp.spawnSync(process.execPath, [path.join('hooks', 'run-event.js')], { cwd: plugin, input: typeof input === 'string' ? input : JSON.stringify(input),
       encoding: 'utf8', env: { ...baseEnv, ...env }, timeout: 60000 });
     let out = null;
     try { out = JSON.parse(r.stdout); } catch (_) { out = { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
@@ -166,16 +160,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   /* Skill search: no note on it, even with config.json's skillSearch on, at a session start or on a turn's first model
-     call, and run-event.py runs no tell-skill-search.py for any event. */
+     call, and run-event.js runs no tell-skill-search.js for any event. */
   {
     const conv = 'c0ffee00-0000-4000-8000-0000000000e5';
     const at = (more) => event(more.hookEventName, { conversationId: conv, rootConversationId: conv, ...more });
     writeConfig({ skillSearch: 'on' });
     const said = [hook(at({ hookEventName: 'SessionStart' }), { AGENT_TOWER_ANTIGRAVITY_PANEL: '1' }), hook(at({ hookEventName: 'PreInvocation', invocationNum: 0 }))]
       .map((r) => JSON.stringify(r.out));
-    const table = fs.readFileSync(path.join(root, ROOT, 'hooks', 'run-event.py'), 'utf8');
-    eq([said.filter((t) => /To find a skill|skill-search\.py/.test(t)), /tell-skill-search\.py/.test(table.slice(table.indexOf('TABLE = {'), table.indexOf('TIMEOUTS =')))], [[], false],
-      'an Antigravity conversation is never told to run skill-search.py, even with skillSearch on, and run-event.py runs no tell-skill-search.py');
+    const table = fs.readFileSync(path.join(root, ROOT, 'hooks', 'run-event.js'), 'utf8');
+    const listed = table.slice(table.indexOf('const TABLE = {'), table.indexOf('const TIMEOUTS ='));
+    eq([said.filter((t) => /To find a skill|skill-search\.(py|js)/.test(t)), /\['inject-work-plan\.js', \d+\]/.test(listed), /tell-skill-search/.test(listed)], [[], true, false],
+      'an Antigravity conversation is never told to run skill-search.js, even with skillSearch on, and run-event.js runs no tell-skill-search.js');
     writeConfig({ remindMinCalls: 1, offerMinToolCalls: 1, offerMinTurns: 1 });
   }
 
@@ -212,29 +207,25 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   /* Before the first row there is no injected block, so the offer of a plan carries the row command for when the MCP
-     server is unavailable, starting Python as the extension found it here (plan_common.launcher(): launcher.json beside
-     the hooks), and the maintain skill sends the model to that command rather than to a python3 of its own. */
+     server is unavailable, starting Agent Tower's Node launcher in the home folder (plan_common.launcher()) where this
+     machine has no record of its Node, and the maintain skill sends the model to that command rather than to a python3
+     of its own. */
   {
     const conv = 'c0ffee00-0000-4000-8000-0000000000d4';
     const at = (more) => event(more.hookEventName, { conversationId: conv, rootConversationId: conv, ...more });
-    const launcherFile = path.join(plugin, 'hooks', 'launcher.json');
-    fs.writeFileSync(launcherFile, JSON.stringify({ row: ['py', '-3'] }));
-    try {
-      hook(at({ hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: 'sort out the release notes' }));
-      hook(at({ hookEventName: 'PostToolUse', toolCall: { id: 'd1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' }));
-      const stop = hook(at({ hookEventName: 'Stop', executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
-      const reason = String(stop.out.reason || '');
-      /* Each path is one word, quoted for the shell: elsewhere as shlex.quote() quotes it, bare when it holds only
-         characters that need no quoting, as under a Linux or macOS temporary folder, and otherwise in single quotes; on
-         Windows, where run_command may use Windows PowerShell, PowerShell 7 or cmd.exe, bare or in double quotes, which
-         all three read alike (plan_agent.windows_line(), run in each of them below). */
-      const word = process.platform === 'win32' ? (tail) => `(?:[^\\s'"$\`]*${tail}|"[^"$\`]*${tail}")` : (tail) => `(?:[^\\s']*${tail}|'[^']*${tail}')`;
-      const fallback = new RegExp(`unavailable, use run_command with py -3 ${word('/hooks/plan-row\\.py')} ${word(`${conv}\\.json`)} add <state> TITLE`);
-      eq([/keeping no work plan/.test(reason), reason.includes(`plan=${path.join(data, `${conv}.json`)}`), fallback.test(reason.split(path.sep).join('/'))],
-        [true, true, true], 'the offer of a plan names the row tools with the plan file, and for an unavailable server the row command with the Python found here');
-    } finally {
-      fs.rmSync(launcherFile, { force: true });
-    }
+    hook(at({ hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: 'sort out the release notes' }));
+    hook(at({ hookEventName: 'PostToolUse', toolCall: { id: 'd1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' }));
+    const stop = hook(at({ hookEventName: 'Stop', executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
+    const reason = String(stop.out.reason || '');
+    /* Each path is one word, quoted for the shell: elsewhere as shlex.quote() quotes it, bare when it holds only
+       characters that need no quoting, as under a Linux or macOS temporary folder, and otherwise in single quotes; on
+       Windows, where run_command may use Windows PowerShell, PowerShell 7 or cmd.exe, bare or in double quotes, which
+       all three read alike (plan_agent.windows_line(), run in each of them below). */
+    const word = process.platform === 'win32' ? (tail) => `(?:[^\\s'"$\`]*${tail}|"[^"$\`]*${tail}")` : (tail) => `(?:[^\\s']*${tail}|'[^']*${tail}')`;
+    const launcher = process.platform === 'win32' ? '/\\.agent-tower/bin/run-node\\.cmd' : '/\\.agent-tower/bin/run-node';
+    const fallback = new RegExp(`unavailable, use run_command with ${word(launcher)} ${word('/hooks/plan-row\\.js')} ${word(`${conv}\\.json`)} add <state> TITLE`);
+    eq([/keeping no work plan/.test(reason), reason.includes(`plan=${path.join(data, `${conv}.json`)}`), fallback.test(reason.split(path.sep).join('/'))],
+      [true, true, true], 'the offer of a plan names the row tools with the plan file, and for an unavailable server the row command with the Node launcher');
     const skill = fs.readFileSync(path.join(root, ROOT, 'skills', 'maintain', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     eq([skill.includes('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/plan-row.py'), /the first row.{0,200}note the plugin added once[^.]*to offer one/.test(skill)],
       [false, true], 'the maintain skill gives no python3 command of its own for the first row, and points to the command in the offer of a plan');
@@ -254,18 +245,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [['python', 'C:\\O\u2019B \u201cx\u201d\\plan-row.py', 'C:\\d\\c.json'], "python 'C:\\O\u2019\u2019B \u201cx\u201d\\plan-row.py' C:\\d\\c.json"],
       [['//srv/a b/python.exe', 'C:\\d\\plan-row.py', 'C:\\d\\c.json'], "& '//srv/a b/python.exe' C:\\d\\plan-row.py C:\\d\\c.json"],
     ];
-    const r = cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_agent; '
-      + 'sys.stdout.write(json.dumps([plan_agent.windows_line(w) for w in json.load(sys.stdin)]))', path.join(root, ROOT, 'hooks')],
-    { input: JSON.stringify(cases.map(([w]) => w)), encoding: 'utf8', env: { ...baseEnv, PYTHONIOENCODING: 'utf-8' } });
+    const r = cp.spawnSync(process.execPath, ['-e', 'const a = require(require("path").join(process.argv[1], "plan_agent.js")); '
+      + 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0, "utf8")).map((w) => a.windows_line(w))))', path.join(root, ROOT, 'hooks')],
+    { input: JSON.stringify(cases.map(([w]) => w)), encoding: 'utf8', env: baseEnv });
     let lines = null;
     try { lines = JSON.parse(r.stdout); } catch (_) { lines = { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
     eq(lines, cases.map(([, line]) => line),
       'on Windows the row command is one line Windows PowerShell, PowerShell 7 and cmd.exe read alike, and for a path with $ or a backquote the line for PowerShell');
   }
 
-  /* plan_agent's Node form finds Antigravity's folder as its Python form does: the one the plugin is installed in
-     (<folder>/config/plugins/<plugin>/hooks/), also when it is reached through a link, and else ~/.gemini.
-     test/py-js/compare.js loads the module from this repository, which is not laid out so. */
+  /* plan_agent finds Antigravity's folder: the one the plugin is installed in (<folder>/config/plugins/<plugin>/hooks/),
+     also when it is reached through a link, and else ~/.gemini. test/py-js/compare.js loads the module from this
+     repository, which is not laid out so. */
   {
     const h = tmp('agy-plan-agent-home');
     const g = path.join(h, 'g dir');
@@ -273,25 +264,21 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const loose = path.join(h, 'loose', 'agent-work-plan');
     for (const dir of [installed, loose]) {
       fs.mkdirSync(path.join(dir, 'hooks'), { recursive: true });
-      for (const f of ['plan_agent.py', 'plan_agent.js', 'pycompat.js', 'pyextra.js']) fs.copyFileSync(path.join(root, ROOT, 'hooks', f), path.join(dir, 'hooks', f));
+      for (const f of ['plan_agent.js', 'pycompat.js', 'pyextra.js']) fs.copyFileSync(path.join(root, ROOT, 'hooks', f), path.join(dir, 'hooks', f));
     }
     const link = path.join(h, 'link');
     fs.symlinkSync(installed, link, 'junction');
     const env = { ...baseEnv, HOME: h, USERPROFILE: h };
     const ask = (hooks) => {
-      const py = cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_agent as a; '
-        + 'sys.stdout.write(json.dumps([a.gemini_home(), a.FALLBACK]))', hooks], { encoding: 'utf8', env });
       const js = cp.spawnSync(process.execPath, ['-e', 'const a = require(require("path").join(process.argv[1], "plan_agent.js")); '
         + 'process.stdout.write(JSON.stringify([a.gemini_home(), a.FALLBACK]))', hooks], { encoding: 'utf8', env });
-      const read = (r) => { try { return JSON.parse(r.stdout); } catch (_) { return { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; } };
-      return [read(py), read(js)];
+      try { return JSON.parse(js.stdout); } catch (_) { return { unparsed: js.stdout, err: (js.stderr || '').slice(-300) }; }
     };
     const data = (dir) => path.join(dir, 'plugins', 'data', 'agent-work-plan-agent-tower');
     const real = fs.realpathSync.native(g);
     eq([ask(path.join(installed, 'hooks')), ask(path.join(link, 'hooks')), ask(path.join(loose, 'hooks'))],
-      [[[real, data(real)], [real, data(real)]], [[real, data(real)], [real, data(real)]],
-        [[path.join(h, '.gemini'), data(path.join(h, '.gemini'))], [path.join(h, '.gemini'), data(path.join(h, '.gemini'))]]],
-      'plan_agent.py and plan_agent.js find Antigravity\'s folder alike: the one the plugin is installed in, also through a link, else ~/.gemini');
+      [[real, data(real)], [real, data(real)], [path.join(h, '.gemini'), data(path.join(h, '.gemini'))]],
+      'plan_agent.js finds Antigravity\'s folder: the one the plugin is installed in, also through a link, else ~/.gemini');
   }
 
   /* On Windows the row command of plan_agent.js starts the Node the launcher recorded for the machine itself, not the
@@ -321,11 +308,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   /* The row command of the offer run as the model runs it, typed into the shell: on Windows into Windows PowerShell,
-     PowerShell 7 and cmd.exe (with /s and without), each of which run_command may use there, and elsewhere into sh. The
-     plugin is under a home folder with no space, one with a space, where on Windows Python is started by its path
+     PowerShell 7 and cmd.exe (with /s and without), each of which run_command may use there, and elsewhere into sh. It
+     starts Agent Tower's Node launcher in the home folder, which src/node-launcher.js writes there with this machine's
+     record of the Node running this check; on Windows the row command starts that recorded Node itself. The plugin is
+     under a home folder with no space, one with a space, where on Windows the recorded Node is started by its path
      there, one with characters those shells read outside quotes, and one with a $, which on Windows only PowerShell
      takes. Each run adds a row, which must then be in the plan file. */
   {
+    const L = require(path.join(root, 'src', 'node-launcher.js'));
+    const { shlex_quote: shlexQuote } = require(path.join(root, ROOT, 'hooks', 'pycompat.js'));
     const win = process.platform === 'win32';
     const ps = (exe) => (line, env) => cp.spawnSync(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')],
       { encoding: 'utf8', env, windowsHide: true, timeout: 60000 });
@@ -340,7 +331,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     } else {
       shells.push(['sh', (line, env) => cp.spawnSync('/bin/sh', ['-c', line], { encoding: 'utf8', env, timeout: 60000 }), true]);
     }
-    const exe = cp.spawnSync(python, ['-c', 'import os, sys; b = os.path.join(sys.base_prefix, "python.exe"); print(b if os.path.isfile(b) else sys.executable)'], { encoding: 'utf8' }).stdout.trim();
+    const exe = process.execPath;
     const homes = [['agy-row-home', false, false], ['agy row home', true, false], ["agy o'b & 100% (x86) ^!", false, false], ['agy a$b', false, true]];
     const got = [];
     const forms = [];
@@ -354,17 +345,19 @@ module.exports = async ({ eq, note, tmp, root }) => {
         const d = path.join(g, 'plugins', 'data', 'agent-work-plan-agent-tower');
         fs.mkdirSync(d, { recursive: true });
         fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ remindMinCalls: 1, offerMinToolCalls: 1, offerMinTurns: 1 }));
-        let program = python;
+        let node = exe;
         if (win && byPath) {
-          /* The Python Agent Tower fetches is started by its path in the home folder, which then holds a space. */
-          const link = path.join(h, 'py dir');
+          /* The Node recorded for this machine is started by its path in the home folder, which then holds a space. */
+          const link = path.join(h, 'node dir');
           fs.symlinkSync(path.dirname(exe), link, 'junction');
           links.push(link);
-          program = path.join(link, path.basename(exe)).split(path.sep).join('/');
+          node = path.join(link, path.basename(exe));
         }
-        fs.writeFileSync(path.join(pl, 'hooks', 'launcher.json'), JSON.stringify({ row: [program] }));
+        L.write({ home: h, execPath: node, electron: false });
+        /* The first word of the row command: the launcher elsewhere, the recorded Node on Windows. */
+        const program = win ? node : shlexQuote(L.launcherPath({ home: h }));
         const conv = 'c0ffee00-0000-4000-8000-0000000000f' + homes.findIndex(([n]) => n === name);
-        const run = (ev, more) => cp.spawnSync(python, ['-B', path.join('hooks', 'run-event.py')], { cwd: pl, encoding: 'utf8', timeout: 60000,
+        const run = (ev, more) => cp.spawnSync(process.execPath, [path.join('hooks', 'run-event.js')], { cwd: pl, encoding: 'utf8', timeout: 60000,
           input: JSON.stringify({ ...event(ev, { conversationId: conv, rootConversationId: conv, transcriptPath: path.join(h, 'transcript.jsonl'), ...more }) }),
           env: { ...baseEnv, HOME: h, USERPROFILE: h } });
         run('PreInvocation', { invocationNum: 0, lastUserInput: 'sort out the release notes' });
@@ -407,7 +400,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'PostInvocation, a subagent\'s event, input that is not JSON and an id not of a conversation\'s shape each get {} and exit 0');
   }
 
-  /* plan-mcp.py: the four row tools change the plan file of the data folder it belongs to, and nothing elsewhere. */
+  /* plan-mcp.js: the four row tools change the plan file of the data folder it belongs to, and nothing elsewhere. */
   {
     const mine = path.join(data, `${OTHER}.json`);
     fs.writeFileSync(mine, JSON.stringify({ nodes: [{ title: 'A', state: 'todo' }] }));
@@ -423,7 +416,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'set_row', arguments: { plan: outside, row: '1', state: 'done' } } },
       { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'set_title', arguments: { plan: mine, title: 'x' } } },
     ];
-    const r = cp.spawnSync(python, ['-B', path.join(plugin, 'hooks', 'plan-mcp.py')], { cwd: plugin, input: msgs.map((m) => JSON.stringify(m)).join('\n') + '\n',
+    const r = cp.spawnSync(process.execPath, [path.join(plugin, 'hooks', 'plan-mcp.js')], { cwd: plugin, input: msgs.map((m) => JSON.stringify(m)).join('\n') + '\n',
       encoding: 'utf8', env: { ...baseEnv, PLUGIN_ROOT: plugin }, timeout: 60000 });
     const replies = new Map();
     for (const line of String(r.stdout || '').split('\n').filter(Boolean)) { try { const v = JSON.parse(line); replies.set(v.id, v); } catch (_) { /* skipped */ } }
@@ -434,35 +427,27 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const top = (saved.nodes || [])[0] || {};
     eq([r.status, tools.map((t) => t.name), tools.every((t) => t._meta && t._meta['antigravity/alwaysLoad'] === true), [3, 4, 5, 6].map(errorOf), errorOf(7), errorOf(8)],
       [0, ['set_row', 'add_row', 'set_summary', 'set_status'], true, [false, false, false, false], true, true],
-      'plan-mcp.py offers set_row, add_row, set_summary and set_status, asks Antigravity to list them with the other tools, carries out each on a plan in its data folder, '
+      'plan-mcp.js offers set_row, add_row, set_summary and set_status, asks Antigravity to list them with the other tools, carries out each on a plan in its data folder, '
         + 'and refuses a plan elsewhere and a tool it does not have');
     eq([top.state, ((top.children || [])[0] || {}).title, JSON.parse(fs.readFileSync(outside, 'utf8')).nodes[0].state],
       ['doing', 'B', 'todo'], 'the plan in the data folder has the changes, and the file outside it is as it was');
   }
 
-  /* A SessionStart clears the turn records nothing wrote for SWEEP_DAYS, but those of the conversation it is for, the
-     same in run-event.py and run-event.js: each sweeps a folder of its own, laid out alike, with files 31 days old and
-     new ones. test/py-js/compare.js cannot give a file an old time. */
+  /* A SessionStart clears the turn records nothing wrote for SWEEP_DAYS, but those of the conversation it is for:
+     run-event.js sweeps a folder laid out with files 31 days old and new ones. test/py-js/compare.js cannot give a file
+     an old time. */
   {
     const old = (Date.now() - 31 * 86400 * 1000) / 1000;
-    const lay = (name) => {
-      const folder = tmp(name);
-      const files = [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'];
-      for (const f of files) fs.writeFileSync(path.join(folder, f), '{}\n');
-      fs.mkdirSync(path.join(folder, 'a folder'));
-      for (const f of [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'a folder']) fs.utimesSync(path.join(folder, f), old, old);
-      return folder;
-    };
-    const left = (folder) => fs.readdirSync(folder).sort();
-    const pyFolder = lay('agy-sweep-py');
-    const jsFolder = lay('agy-sweep-js');
+    const folder = tmp('agy-sweep-js');
+    const files = [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'];
+    for (const f of files) fs.writeFileSync(path.join(folder, f), '{}\n');
+    fs.mkdirSync(path.join(folder, 'a folder'));
+    for (const f of [`${CONV}.jsonl`, `${CONV}.turn.json`, `${OTHER}.jsonl`, `${OTHER}.turn.json`, 'a folder']) fs.utimesSync(path.join(folder, f), old, old);
     const hooks = path.join(root, ROOT, 'hooks');
-    const py = cp.spawnSync(python, ['-B', '-c', 'import importlib, sys; sys.path.insert(0, sys.argv[1]); importlib.import_module("run-event").sweep(sys.argv[2], sys.argv[3])',
-      hooks, pyFolder, CONV], { encoding: 'utf8', env: baseEnv });
     const js = cp.spawnSync(process.execPath, ['-e', 'require(require("path").join(process.argv[1], "run-event.js")).sweep(process.argv[2], process.argv[3])',
-      hooks, jsFolder, CONV], { encoding: 'utf8', env: baseEnv });
+      hooks, folder, CONV], { encoding: 'utf8', env: baseEnv });
     const want = [`${CONV}.jsonl`, `${CONV}.turn.json`, 'a folder', 'c0ffee00-0000-4000-8000-0000000000c3.jsonl'].sort();
-    eq([py.status, js.status, left(pyFolder), left(jsFolder)], [0, 0, want, want],
-      'run-event.py and run-event.js each sweep away the turn records of other conversations 31 days old, and keep this conversation\'s, the new ones and a folder');
+    eq([js.status, fs.readdirSync(folder).sort()], [0, want],
+      'run-event.js sweeps away the turn records of other conversations 31 days old, and keeps this conversation\'s, the new ones and a folder');
   }
 };

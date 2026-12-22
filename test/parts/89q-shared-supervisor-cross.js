@@ -9,7 +9,7 @@
  * OpenCode, OpenCode and Codex, OpenCode and Claude Code, and Claude Code and Codex. Three stand-ins register as the
  * agents' extensions do, each listing
  * 'supervise' and keeping a record of its conversations' supervise_* tool calls, which its madeRequest looks up field
- * by field. The shared Python runs as each agent's plugin carries it (shared/plugin/hooks/supervising.py, peeking.py),
+ * by field. The shared scripts run as each agent's plugin carries them (shared/plugin/hooks/supervising.js, peeking.js),
  * and Agent Tower's supervisors service (src/supervisors/service.js, relay.js) takes each request from the relay folder,
  * with the core's own confirmRequest(), which asks the supervisor's agent, a Claude Code supervisor's too, and deliver().
  * The test runs the service's refresh() and take() only, so that it sends no notices of its own.
@@ -77,9 +77,7 @@ const agent = (id, label, sessions) => {
   return { source, typed, asked, called, forget: () => { calls.length = 0; } };
 };
 
-module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the supervisors across agents were not run'); return; }
+module.exports = async ({ eq, tmp, root, wait, claudeData }) => {
   const line = require(path.join(root, 'src', 'supervisor-line.js'));
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const shared = path.join(root, 'shared', 'plugin');
@@ -87,10 +85,11 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   for (const name of ['claude', 'codex', 'opencode']) {
     const dir = path.join(tmp(`cross-${name}`), 'hooks');
     fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
-    /* Every agent's plugin has the table reader its supervisor tools need, and its own plan_agent.py. */
-    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
-    fs.copyFileSync(path.join(shared, name, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
+    for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
+    /* Every agent's plugin has the table reader its supervisor tools need, and its own plan_agent.js. */
+    for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(dir, f));
+    fs.copyFileSync(path.join(shared, name, 'plan_agent.js'), path.join(dir, 'plan_agent.js'));
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(dir, 'text-width.js'));
     hooksOf[name] = dir;
   }
 
@@ -161,27 +160,32 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   /* What the relay passed confirmRequest(): the caller's ids, the kind and the text, and the details less `at`. */
   const asConfirmed = (c) => c && [...c.to, Object.fromEntries(Object.entries(c.details || {}).filter(([k]) => k !== 'at')), c.yes];
 
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home, AGENT_TOWER_SUPERVISORS: dir };
-  /* The shared Python in `name`'s plugin, run without blocking the service above. */
-  const pyLater = (name, code, args = []) => new Promise((resolve) => {
-    const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[name])})\n${code}`, ...args], { env });
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home, AGENT_TOWER_SUPERVISORS: dir };
+  /* The shared scripts in `name`'s plugin, run without blocking the service above: `code` with `need(n)` requiring the
+     module n from that plugin's hooks folder and `out(v)` printing v as JSON. */
+  const jsLater = (name, code, args = []) => new Promise((resolve) => {
+    const c = cp.spawn(process.execPath, ['-e', `const need = (n) => require(require('path').join(${JSON.stringify(hooksOf[name])}, n + '.js'));\n`
+      + `const out = (v) => process.stdout.write(JSON.stringify(v));\n${code}`, ...args], { env });
     let out = '', err = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { err += d; });
     c.on('close', (status) => { try { resolve(JSON.parse(out)); } catch (_) { resolve({ status, err: (err || out).slice(-900) }); } });
   });
-  /* Runs each [kind, args, keywords] through its request function in the supervisor's plugin, one after another. */
+  /* Runs each [kind, args, options] through its request function in the supervisor's plugin, one after another, the
+     options given last. */
   const REQUESTS = `
-import supervising as S
-FN = {"relay": S.request_relay, "manage": S.request_manage, "take-lead": S.request_take_lead, "hand-over": S.request_hand_over}
-out = []
-for kind, args, kw in json.loads(sys.argv[1]):
-    got = FN[kind](*args, **kw)
-    out.append({"outcome": got.get("outcome"), "reason": got.get("reason"), "said": S.describe(got, kind), "ok": S.succeeded(got, kind)})
-print(json.dumps(out))`;
+const S = need('supervising');
+const FN = { relay: S.request_relay, manage: S.request_manage, 'take-lead': S.request_take_lead, 'hand-over': S.request_hand_over };
+const res = [];
+for (const [kind, args, kw] of JSON.parse(process.argv[1])) {
+  const got = FN[kind](...args, kw);
+  const v = (k) => (got && got[k] !== undefined ? got[k] : null);
+  res.push({ outcome: v('outcome'), reason: v('reason'), said: S.describe(got, kind), ok: S.succeeded(got, kind) });
+}
+out(res);`;
   const ask = async (sup, steps) => {
     const from = confirmed.length;
-    const got = await pyLater(plugin(sup), REQUESTS, [JSON.stringify(steps)]);
+    const got = await jsLater(plugin(sup), REQUESTS, [JSON.stringify(steps)]);
     return { got, confirmed: confirmed.slice(from).map(asConfirmed) };
   };
   const leftover = () => { try { return fs.readdirSync(relayDir).filter((n) => /\.v4\.json$|\.taken-|\.doing-/.test(n)); } catch (_) { return []; } };
@@ -265,8 +269,8 @@ print(json.dumps(out))`;
 
     /* ── peek() ── */
     {
-      const PEEK = 'import peeking as P\nprint(json.dumps(P.peek(sys.argv[1], sys.argv[2])))';
-      const each = await Promise.all(CELLS.map((c) => pyLater(plugin(c.sup), PEEK, [c.sup, c.key])));
+      const PEEK = "out(need('peeking').peek(process.argv[1], process.argv[2]));";
+      const each = await Promise.all(CELLS.map((c) => jsLater(plugin(c.sup), PEEK, [c.sup, c.key])));
       CELLS.forEach((c, i) => {
         const text = typeof each[i] === 'string' ? each[i] : JSON.stringify(each[i]);
         const lines = text.split('\n');
