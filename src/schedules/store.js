@@ -39,7 +39,7 @@
  * it has ended (any outcome but dispatched): one still under way may yet change, so it keeps its file, and the oldest
  * ended ones go in its place. A line is the record cut to what the history shows (historyLine): `k` "<slot>-<n>", the
  * record's own name, first, then `f` (FORMAT) and the record's fields but `seen`, `format` and `writer` (a writer stamp
- * on each line would make the file twice as long), with `engine` the agent of the conversation it started; it is written
+ * is some 180 bytes, a line 250 to 600), with `engine` the agent of the conversation it started; it is written
  * whole by one write() to the end of the file (appendLine). Two lines name one record only where a host stopped between
  * writing the line and removing the record's file, or two hosts pushed out the same record at once: each record is read
  * once, by `k`, from its file while that is there, else from the first of its lines. A record keeps its number when its
