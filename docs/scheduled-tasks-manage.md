@@ -95,7 +95,7 @@ The tab keeps your page and scroll position while you look at another tab.
 
 ## Conversations with an alarm clock
 
-An alarm clock (⏰) appears before a conversation's title in the **Conversations** sidebar and at the start of its chat tab title while at least one scheduled task will send its prompt there. You see one clock even if several tasks send to the same conversation. This applies to Claude Code, Codex, Antigravity and OpenCode conversations.
+An alarm clock (⏰) appears before a conversation's title in the **Conversations** sidebar, at the start of its chat tab title and at the end of its row in the **Conversations** view of the bottom panel while at least one scheduled task will send its prompt there. You see one clock even if several tasks send to the same conversation. This applies to Claude Code, Codex, Antigravity and OpenCode conversations.
 
 Point at the clock in the sidebar to see `A scheduled task sends its prompt to this conversation`. To list only conversations with a clock, tick **Scheduled** in the sidebar's filter menu. See [Narrow the list](conversations.md#narrow-the-list).
 
@@ -122,7 +122,7 @@ On a temporary conversation's chat tab, the clock follows the hourglass, as in `
 
 The clock is separate from the title, so the rename box shows just the title. When you type a title or the agent gives the conversation one, Agent Tower removes ⏰, ⏳ and 🔔 wherever they appear before saving it.
 
-In the **Conversations** view of the bottom panel, the clock is at the end of the row instead, before the bell of an unread reply. Point at it there to see the same words.
+In the **Conversations** view of the bottom panel, the clock comes before the bell of an unread reply. Point at it there to see the same words.
 
 The sidebar draws the clock as an icon. The chat tab and the **Conversations** view use the ⏰ character, which needs an emoji font on Linux. See [Marks drawn as text](known-limits.md#marks-drawn-as-text).
 
