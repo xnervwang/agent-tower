@@ -55,6 +55,15 @@
  * task paused so is given its slot again when the user resumes it (the state's `retrySlot`): it runs at its time, or,
  * that time gone, is caught up or discarded as a slot missed while no host ran; one whose run went already is done.
  *
+ * A one-time task done or missed (REMOVED_AFTER) keeps the time it became so (the state's `endedAt`; one an earlier
+ * build left without it is given its last run's time, else its last change's) and is removed as many days after that
+ * as the windows write to enabled.json (removeOneTimeAfterDays, agentTower.chat.scheduledTasksRemoveOneTimeAfterDays; 0
+ * keeps them): by remove(), as the user's Delete is, so its state and its run records go and the windows are told, but
+ * with the conversations it started left as they are rather than archived. Only while the switch is on, and not while a run
+ * of it waits or is under way; a pass runs when the soonest of them is due. A task paused, waiting for approval,
+ * expired or cancelled is not removed so, nor a repeating one. schedules.list gives each such task's `removeAt`, and the
+ * days, while the switch is on.
+ *
  * A task that starts a new conversation each time: its run is told (run.previousKey) the conversation the task's
  * latest run started, for it to be skipped while that one still runs, and hands the conversation it starts as soon as
  * it has one (run.onConversation(key)), which goes into the run's record while it is still dispatched, so that a host
@@ -141,6 +150,9 @@ const MODEL_LIMITS = Object.freeze({ minMinutes: 5, perConversation: 5, horizonD
 const USERS_ONLY = Object.freeze(['permission', 'trust', 'whenClosed']);
 /* The states of a task that runs no more. */
 const ENDED = Object.freeze(['done', 'expired', 'missed', 'cancelled']);
+/* The states of a one-time task after which the scheduler removes it, and how long a day is. */
+const REMOVED_AFTER = Object.freeze(['done', 'missed']);
+const DAY_MS = 24 * 3600e3;
 /* A conversation's key in the host: <engine>:<session id>. */
 const HOST_KEY = /^[a-z][a-z0-9-]{0,39}:[^\s:]{1,200}$/;
 const NAME_MAX = 200;
@@ -216,6 +228,8 @@ function createScheduler(deps = {}) {
   let holding = false;
   let wanting = false;
   let soonest = 0;
+  /* When the soonest one-time task is to be removed, 0 for none. */
+  let removeSoonest = 0;
   let beatAt = 0;
 
   const oneShot = (task) => !!(task && task.schedule && task.schedule.type === 'at');
@@ -246,8 +260,21 @@ function createScheduler(deps = {}) {
     return false;
   }
   const slotOfRun = (runId, id) => { const s = String(runId || ''); return s.startsWith(`${id}-`) ? Number(s.slice(id.length + 1)) || 0 : 0; };
+  /* When a one-time task in state `s` was done or missed, as a state an earlier build wrote can tell it: its last run's
+     time, else the task's last change; 0 when neither is known. */
+  const endedOf = (task, s) => (Number(s.endedAt) > 0 ? Number(s.endedAt) : Number(s.lastRun && s.lastRun.at) > 0 ? Number(s.lastRun.at) : Number(task && task.updatedAt) || 0);
+  /* When one-time task `task` in state `s` is removed, with `days` from enabled.json; 0 when it is not. */
+  const removeAtOf = (task, s, days) => {
+    if (!(days > 0) || !oneShot(task) || !REMOVED_AFTER.includes(s && s.status)) return 0;
+    const at = endedOf(task, s);
+    return at > 0 ? at + days * DAY_MS : 0;
+  };
 
-  const writeState = (id, s) => store.putState(id, plainState(s));
+  /* Every write of a state keeps when a one-time task became done or missed, the first write that finds it so. */
+  const writeState = (id, s) => {
+    if (REMOVED_AFTER.includes(s.status)) { if (!(Number(s.endedAt) > 0)) s.endedAt = now(); } else delete s.endedAt;
+    return store.putState(id, plainState(s));
+  };
   /* Reads task `id`'s state, lets fn change it, and writes it; null for a task this host leaves alone. */
   function patchState(id, fn) {
     const task = store.task(id);
@@ -440,8 +467,10 @@ function createScheduler(deps = {}) {
     try { blockedWhy = typeof deps.blocked === 'function' ? String(deps.blocked() || '') : ''; } catch (_) { blockedWhy = ''; }
     on = sw.enabled && sw.runInBackground && !blockedWhy;
     newOn = on && sw.newConversations === true;
+    const days = Number(sw.removeOneTimeAfterDays);
     beat();
     expireQueue();
+    removeSoonest = 0;
     for (const id of store.ids()) {
       if (deleted.has(id)) continue;
       const task = store.task(id);
@@ -451,7 +480,16 @@ function createScheduler(deps = {}) {
       const s = plainState(stored || blankState(id, approvedNow(task) ? 'active' : 'pending', approvedNow(task) ? null : 'approval-needed'));
       let changed = !stored;
       try { changed = advance(task, s, startsNew(task.target) ? newOn : on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
+      /* A state an earlier build left done or missed is given the time it ended, once. */
+      if (stored && REMOVED_AFTER.includes(stored.status) && REMOVED_AFTER.includes(s.status) && !(Number(s.endedAt) > 0)) { s.endedAt = endedOf(task, s) || now(); changed = true; }
       if (changed) { writeState(id, s); emit(id); }
+      const at = on ? removeAtOf(task, s, days) : 0;
+      if (!at || inFlight(id)) continue;
+      if (now() >= at) {
+        remove({ id }, { kind: 'user' }, { archive: false, why: `removed, ${days} day${days === 1 ? '' : 's'} after it ${s.status === 'done' ? 'ran' : 'was missed'}` });
+        continue;
+      }
+      if (!removeSoonest || at < removeSoonest) removeSoonest = at;
     }
     reckon();
     pump();
@@ -476,6 +514,7 @@ function createScheduler(deps = {}) {
     if (timer) timers.clearTimeout(timer);
     let wait = limits.tickMs;
     if (on && soonest) wait = Math.min(wait, soonest - now());
+    if (on && removeSoonest) wait = Math.min(wait, removeSoonest - now());
     timer = timers.setTimeout(() => { timer = null; tick(); }, Math.max(50, wait));
     if (timer && typeof timer.unref === 'function') timer.unref();
   }
@@ -754,6 +793,8 @@ function createScheduler(deps = {}) {
     const model = byModel(by);
     if (model && callerFault(by)) return refuse(callerFault(by));
     const tasks = [];
+    /* The days a one-time task stays, while tasks are removed after them. */
+    const days = on ? store.enabled().removeOneTimeAfterDays : 0;
     for (const id of store.ids()) {
       const task = store.task(id);
       if (!task || (model && !ownBy(task, by.key))) continue;
@@ -766,9 +807,10 @@ function createScheduler(deps = {}) {
       const lastRuns = runs.slice(-5).reverse().map((r) => r.doc);
       const unseen = runs.filter((r) => r.doc.seen !== true && r.doc.outcome !== 'dispatched').length;
       const next = !readOnly && executable(task) && state.status === 'active' ? time.upcoming(task, now(), 3) : [];
-      tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id) });
+      const removeAt = readOnly ? 0 : removeAtOf(task, state, days);
+      tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}) });
     }
-    return { tasks, on, newConversations: newOn, machine, ...(blockedWhy ? { blocked: blockedWhy } : {}) };
+    return { tasks, on, newConversations: newOn, machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
   }
 
   function create(args, by = { kind: 'user' }) {
@@ -886,7 +928,9 @@ function createScheduler(deps = {}) {
     return r.state ? { stopped: true, state: r.state } : r;
   }
 
-  function remove(args, by = { kind: 'user' }) {
+  /* The user's delete, and the one that removes a one-time task some days after it ended, which passes `archive` false
+     and `why` for the log. */
+  function remove(args, by = { kind: 'user' }, { archive = true, why = 'removed' } = {}) {
     const id = String((args && args.id) || '');
     if (byModel(by)) {
       if (callerFault(by)) return refuse(callerFault(by));
@@ -898,10 +942,10 @@ function createScheduler(deps = {}) {
     if (ro) return refuse(`${ro}: the task cannot be removed here`);
     dropQueued(id);
     /* The conversations it started are archived, once none of them runs (src/agent-host/schedules.js). */
-    if (startsNew(task.target)) retire(id, true);
+    if (archive && startsNew(task.target)) retire(id, true);
     if (running.has(id)) deleted.add(id);
     store.remove(id);
-    say(`task ${id} removed`);
+    say(`task ${id} ${why}`);
     emit(id);
     reckon();
     return { deleted: true };

@@ -95,6 +95,19 @@ test('a task\'s card in the agent map: its name, its next run in both zones, its
   assert.deepEqual([entry.tagName, entry.type, entry.className, entry.textContent], ['BUTTON', 'button', 'map-act map-new-task', 'Schedule a task for this conversation']);
 });
 
+test('a task\'s card says how often it runs, on a line of its own under its name, and its hover text gives the whole schedule and zone', () => {
+  const freq = { text: 'Weekdays at 09:03 · 3 9 * * 1-5', title: 'Cron: 3 9 * * 1-5 · Time zone: America/New_York' };
+  const card = ST.mapItems([row({ freq })], { el, metaParts, acting: new Set() })[0].find(has('map-card'));
+  const lines = card.all(has('map-meta'));
+  assert.deepEqual(lines.map((m) => [m.className, m.textContent]), [['map-meta map-sched-freq', 'Weekdays at 09:03 · 3 9 * * 1-5'],
+    ['map-meta', 'next Mon, Dec 21, 09:03 EST · your time Mon, Dec 21, 06:03 PST'], ['map-meta map-sched-last', 'last Failed · the agent could not sign in · 2h ago']],
+  'how often first, then its next run and its last');
+  assert.match(card.title, /^Morning triage\nCron: 3 9 \* \* 1-5 · Time zone: America\/New_York\nNext run: /);
+  const zh = ST.mapItems([row({ freq: { text: '工作日 09:03 · 3 9 * * 1-5', title: 'cron：3 9 * * 1-5 · 时区：America/New_York' } })], { el, metaParts, acting: new Set() })[0];
+  assert.equal(zh.find(has('map-sched-freq')).textContent, '工作日 09:03 · 3 9 * * 1-5', 'in the words the host gave, VS Code\'s language');
+  assert.equal(ST.mapItems([row({ freq: { text: 42 } })], { el, metaParts, acting: new Set() })[0].find(has('map-sched-freq')), null, 'no line for words that are not a string');
+});
+
 test('a card over the message box for each task that waits for approval, answered with its revision, and gone once it no longer waits', () => {
   const dock = el('div', 'dock');
   const form = el('form', 'form');
