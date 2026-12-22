@@ -61,7 +61,7 @@ function anchorsOf(file) {
 }
 
 test('every tip has its words in English, Simplified and Traditional Chinese, each one line of at most about 70 characters', () => {
-  assert.equal(TT.TIPS.length, 24);
+  assert.equal(TT.TIPS.length, 33);
   assert.equal(new Set(TT.TIPS.map((t) => t.id)).size, TT.TIPS.length, 'ids are unique');
   for (const t of TT.TIPS) {
     for (const lang of TT.LANGS) {
@@ -154,7 +154,7 @@ test('paint draws the day\'s tip with its key caps and its link, and gives the l
   const p = new Node('P', FIRST);
   const opened = [];
   const info = { on: true, lang: 'en', docs: BASE, skip: [], sent: true };
-  const day = (id) => { const d = new Date(2026, 0, 1); const want = TT.TIPS.findIndex((t) => t.id === id); d.setDate(d.getDate() + ((want - TT.dayOf(d)) % 24 + 24) % 24); return d; };
+  const day = (id) => { const d = new Date(2026, 0, 1); const want = TT.TIPS.findIndex((t) => t.id === id); const n = TT.TIPS.length; d.setDate(d.getDate() + ((want - TT.dayOf(d)) % n + n) % n); return d; };
   assert.equal(TT.paint({ p, doc, info: { ...info, sent: false }, now: day('find') }), false, 'before a message has been sent the page keeps its line');
   assert.equal(p.textContent, FIRST);
   assert.equal(TT.paint({ p, doc, info: { ...info, on: false }, now: day('find') }), false, 'the setting off');

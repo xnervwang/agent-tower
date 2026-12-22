@@ -144,6 +144,42 @@
       en: ['The Conversations sidebar\'s Account & usage shows your limits.'],
       zh: ['Conversations 侧栏的 Account & usage 列出各家的用量和额度。'],
       'zh-tw': ['Conversations 側欄的 Account & usage 列出各家的用量與額度。'] }),
+    tip('dependencies', 'conversations.md#see-who-waits-on-whom', ['workPlan'], {
+      en: ['The Conversations sidebar\'s dependencies button maps who waits on whom.'],
+      zh: ['Conversations 侧栏的依赖图按钮，画出对话之间谁在等谁。'],
+      'zh-tw': ['Conversations 側欄的依賴圖按鈕，畫出對話之間誰在等誰。'] }),
+    tip('agent-map', 'chat.md#agent-map', [], {
+      en: ['The button right after Focus opens this conversation\'s Agent map.'],
+      zh: ['点 Focus 后面的按钮，打开这个对话的 Agent map。'],
+      'zh-tw': ['點 Focus 後面的按鈕，開啟這個對話的 Agent map。'] }),
+    tip('antigravity', 'antigravity.md#start-an-antigravity-conversation', ['antigravityOffered'], {
+      en: ['Pick Antigravity on the New bar to chat with Google\'s agent.'],
+      zh: ['在 New 栏选 Antigravity，就能和 Google 的 agent 对话。'],
+      'zh-tw': ['在 New 列選 Antigravity，就能和 Google 的 agent 對話。'] }),
+    tip('all-runs', 'scheduled-tasks-manage.md#see-all-of-a-tasks-runs', ['scheduledTasks'], {
+      en: ['Show All Runs on a scheduled task lists every run it has made.'],
+      zh: ['定时任务那一行的 Show All Runs 列出它的每一次运行。'],
+      'zh-tw': ['排程任務那一列的 Show All Runs 列出它的每一次執行。'] }),
+    tip('temporary-runs', 'scheduled-tasks-new-conversations.md#temporary-conversations', ['scheduledTasks', 'scheduledNewConversations'], {
+      en: ['A scheduled task can run each time in a new temporary conversation.'],
+      zh: ['定时任务可以每次都开一个临时对话来跑，跑完自动删。'],
+      'zh-tw': ['排程任務可以每次都開一個臨時對話來執行，結束後自動刪除。'] }),
+    tip('run-closed', 'scheduled-tasks-closed.md#the-run-while-closed-button', ['scheduledTasks'], {
+      en: ['Turn on Run While Closed and scheduled tasks run with VS Code closed.'],
+      zh: ['打开定时任务视图顶上的「关闭时也运行」，VS Code 关着也照跑。'],
+      'zh-tw': ['開啟排程任務頂端的 Run While Closed，VS Code 關著也照常執行。'] }),
+    tip('install-agent', 'install-agents.md#let-agent-tower-install-it', [], {
+      en: ['Missing an agent? Run Agent Tower: Install an Agent\u2026 to install it.'],
+      zh: ['缺哪个 agent，就运行 Agent Tower: Install an Agent\u2026 直接装上。'],
+      'zh-tw': ['缺哪個 agent，就執行 Agent Tower: Install an Agent\u2026 直接安裝。'] }),
+    tip('offered-agents', 'conversations.md#choose-which-agents-are-offered', [], {
+      en: ['Turn agents off in Settings to keep them out of the New bar\'s menu.'],
+      zh: ['在设置里取消勾选不用的 agent，New 的菜单就不再列出它。'],
+      'zh-tw': ['在設定裡取消勾選不用的 agent，New 的選單就不再列出它。'] }),
+    tip('handed-rows', 'plan-bar.md#waiting-rows-in-the-hover-lists', ['workPlan', 'planBar'], {
+      en: ['Hover the plan bar\'s arrow-out-of-a-box bubble for rows handed off.'],
+      zh: ['鼠标停在计划栏带箭头的气泡上，看哪些行在等别的对话。'],
+      'zh-tw': ['滑鼠停在計畫列帶箭頭的泡泡上，看哪些行在等別的對話。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
