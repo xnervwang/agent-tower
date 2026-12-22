@@ -1,0 +1,600 @@
+{
+ "calls": [
+  {
+   "value": {
+    "antigravity:ag00000001": {
+     "activity": "working",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000003": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000004": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "antigravity:ag00000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:01a20000-0000-7000-8000-00000000c0d1": {
+     "activity": "waiting",
+     "unseen": true,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Bash"
+     }
+    },
+    "codex:codex0000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    "codex:edge0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:expat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:first200": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:fmttrue1": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:infat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:nl000001\n": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:tie00001": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Second"
+     }
+    },
+    "codex:unseen0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode-plus:ses_000000000001Abc": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    }
+   }
+  },
+  {
+   "value": {
+    "antigravity:ag00000001": {
+     "activity": "working",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000003": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000004": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "antigravity:ag00000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:01a20000-0000-7000-8000-00000000c0d1": {
+     "activity": "waiting",
+     "unseen": true,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Bash"
+     }
+    },
+    "codex:codex0000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    "codex:edge0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:expat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:first200": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:fmttrue1": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:infat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:nl000001\n": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:tie00001": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Second"
+     }
+    },
+    "codex:unseen0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode-plus:ses_000000000001Abc": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    }
+   }
+  },
+  {
+   "value": {
+    "antigravity:ag00000001": {
+     "activity": "working",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000003": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000004": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "antigravity:ag00000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:01a20000-0000-7000-8000-00000000c0d1": {
+     "activity": "waiting",
+     "unseen": true,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Bash"
+     }
+    },
+    "codex:codex0000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    "codex:edge0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:expat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:first200": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:fmttrue1": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:infat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:nl000001\n": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:tie00001": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Second"
+     }
+    },
+    "codex:unseen0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode-plus:ses_000000000001Abc": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    }
+   }
+  },
+  {
+   "value": {
+    "antigravity:ag00000001": {
+     "activity": "working",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000003": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000004": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "antigravity:ag00000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:01a20000-0000-7000-8000-00000000c0d1": {
+     "activity": "waiting",
+     "unseen": true,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Bash"
+     }
+    },
+    "codex:codex0000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    "codex:edge0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:expat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:first200": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:fmttrue1": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:infat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:nl000001\n": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:tie00001": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Second"
+     }
+    },
+    "codex:unseen0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode-plus:ses_000000000001Abc": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    }
+   }
+  },
+  {
+   "value": {
+    "antigravity:ag00000001": {
+     "activity": "working",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000003": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000004": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "antigravity:ag00000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:01a20000-0000-7000-8000-00000000c0d1": {
+     "activity": "waiting",
+     "unseen": true,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Bash"
+     }
+    },
+    "codex:codex0000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    "codex:edge0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:expat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:first200": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:fmttrue1": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:infat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:nl000001\n": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:stale0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:tie00001": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Second"
+     }
+    },
+    "codex:unseen0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode-plus:ses_000000000001Abc": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    }
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {
+    "antigravity:ag00000001": {
+     "activity": "working",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000003": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    },
+    "antigravity:ag00000004": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "antigravity:ag00000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:01a20000-0000-7000-8000-00000000c0d1": {
+     "activity": "waiting",
+     "unseen": true,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Bash"
+     }
+    },
+    "codex:codex0000005": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    "codex:edge0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:expat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:first200": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:fmttrue1": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:infat001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:nl000001\n": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "codex:tie00001": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "permission",
+      "tool": "Second"
+     }
+    },
+    "codex:unseen0001": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode-plus:ses_000000000001Abc": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "question"
+     }
+    }
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": "{ROOT}/shared"
+  },
+  {
+   "value": "{ROOT}/host"
+  }
+ ]
+}

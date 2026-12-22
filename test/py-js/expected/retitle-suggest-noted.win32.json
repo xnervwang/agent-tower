@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\n \"format\": 1,\n \"title\": \"Fix the build\",\n \"by\": \"user\",\n <masked>\n}\n",
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json": "{\"format\": 1, \"last\": null, \"suggested\": [{\"key\": \"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\", \"from\": \"Fix the build\", \"to\": \"Port the parser\", \"why\": \"The work moved from the build to the parser.\", <masked>}]}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "Not renamed: \"Port the parser\" is kept as a suggestion. Put it to the user in your reply with the reason. If they agree, run retitle.<script> --asked with it.\n"
+}

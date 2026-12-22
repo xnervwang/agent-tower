@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"Dup\",\n      \"state\": \"doing\",\n      \"n\": 1.0,\n      \"x\": NaN,\n      \"y\": -0.0,\n      \"z\": 100000.0,\n      \"w\": 12.5,\n      \"v\": -Infinity,\n      \"u\": 2.5e-07,\n      \"__proto__\": {\n        \"k\": \"v\"\n      },\n      \"t\": \"é 😀   \\u0007  \\\" \\\\\",\n      \"since\": \"<masked>\"\n    }\n  ],\n  \"extra\": [\n    true,\n    false,\n    null\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "row 1: 5 -> doing\n"
+}

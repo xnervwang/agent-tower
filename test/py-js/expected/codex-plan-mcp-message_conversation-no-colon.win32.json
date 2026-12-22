@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"Not sent: give the conversation to send to as <source id>:<session id>, the key the list gives.\"}], \"isError\": true}}\n"
+}

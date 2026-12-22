@@ -1,0 +1,136 @@
+{
+ "calls": [
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "a'b c d e "
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "😀'😀"
+  },
+  {
+   "value": "a' "
+  },
+  {
+   "value": "'b"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

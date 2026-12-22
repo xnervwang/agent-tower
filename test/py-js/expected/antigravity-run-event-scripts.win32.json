@@ -1,0 +1,112 @@
+{
+ "calls": [
+  {
+   "value": {
+    "PostToolUse": [
+     [
+      "remind-work-plan.<script>",
+      15
+     ]
+    ],
+    "SessionStart": [
+     [
+      "tell-time-zone.<script>",
+      5
+     ],
+     [
+      "tell-reply-images.<script>",
+      5
+     ]
+    ],
+    "Stop": [
+     [
+      "nudge-work-plan.<script>",
+      30
+     ]
+    ],
+    "UserPromptSubmit": [
+     [
+      "inject-work-plan.<script>",
+      10
+     ],
+     [
+      "tell-supervisor.<script>",
+      10
+     ],
+     [
+      "tell-time-zone.<script>",
+      5
+     ],
+     [
+      "tell-reply-images.<script>",
+      5
+     ],
+     [
+      "tell-message-from.<script>",
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "value": [
+    "tell-message-from.<script>"
+   ]
+  },
+  {
+   "value": [
+    [
+     "inject-work-plan.<script>",
+     10
+    ],
+    [
+     "tell-supervisor.<script>",
+     10
+    ],
+    [
+     "tell-time-zone.<script>",
+     5
+    ],
+    [
+     "tell-reply-images.<script>",
+     5
+    ],
+    [
+     "tell-message-from.<script>",
+     5
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "inject-work-plan.<script>",
+     10
+    ],
+    [
+     "tell-supervisor.<script>",
+     10
+    ],
+    [
+     "tell-time-zone.<script>",
+     5
+    ],
+    [
+     "tell-reply-images.<script>",
+     5
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "nudge-work-plan.<script>",
+     30
+    ]
+   ]
+  },
+  {
+   "value": []
+  }
+ ]
+}

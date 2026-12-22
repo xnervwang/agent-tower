@@ -1,0 +1,327 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "value": "{ROOT}/data/5E000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/data/12345678.json"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/elsewhere/5e000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "value": "{REPO}/chat/claude-plugin/agent-work-plan/hooks/5e000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{ROOT}/data/5e000000-0000-0000-0000-000000000001.turn"
+  },
+  {
+   "value": "{ROOT}/data/x.turn"
+  },
+  {
+   "value": "{ROOT}/data.d/x.lock"
+  },
+  {
+   "value": "{ROOT}/a/.json.x"
+  },
+  {
+   "value": "{ROOT}/a/b..y"
+  },
+  {
+   "value": "{ROOT}/data/closed/5e000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "value": "closed/plan.json"
+  },
+  {
+   "value": "/x/closed/"
+  },
+  {
+   "value": "closed/x"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": 2
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 2
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    1,
+    2
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": "{ROOT}/data/5e000000-0000-0000-0000-000000000001.turn"
+  },
+  {
+   "value": {
+    "began": 1768469400,
+    "changes": 3,
+    "notice": true,
+    "peer": false,
+    "prompt": "p1"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "began": 1768469400,
+    "changes": 3,
+    "notice": true,
+    "peer": false,
+    "prompt": "p1"
+   }
+  },
+  {
+   "value": 1768469400
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "began": 3,
+    "notice": true,
+    "prompt": "p1"
+   }
+  },
+  {
+   "value": 3
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 1768469400.25
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "peer": true,
+    "prompt": "p1"
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "agent": "claude-code",
+    "fits": false,
+    "format": 1,
+    "skills": [
+     {
+      "name": "a",
+      "path": "/x/SKILL.md"
+     }
+    ]
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

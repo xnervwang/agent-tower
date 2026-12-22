@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "usage: resources.<script> [-h] plan {add,drop,list,share} ...\n\nRegister files, folders and worktrees this conversation made on this machine, so that Agent Tower can offer to remove them with the conversation.\n\npositional arguments:\n  plan                  this conversation's plan file, as given at the top of the injected block\n  {add,drop,list,share}\n    add                 register a path that exists now\n    drop                stop registering a path; it stays on disk\n    list                the paths this conversation has registered\n    share               register paths for another conversation too\n\n<masked>\n  -h, --help            show this help message and exit\n"
+}

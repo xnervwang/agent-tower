@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000000.json": "﻿{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"Edited row\",\n      \"state\": \"doing\",\n      \"detail\": \"short\"\n    },\n    {\n      \"title\": \"Other row\",\n      \"state\": \"todo\",\n      \"detail\": \"short\"\n    }\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"These rows break the work plan's limits:\\n  - (a row in this edit)  (901 characters)\\n\\nA description is limited to 12 lines and 900 characters, and the view cuts it there. It is what the next person needs in order to pick the task up - the user's own words, what is already settled, the trap to avoid - not how the task got here. The reasoning belongs in the commit message, a rule that came out of it in that rule, a measurement where the measurement lives. Then write again.\"}}\n"
+}

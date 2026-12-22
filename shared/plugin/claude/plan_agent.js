@@ -22,14 +22,19 @@ const os = require('os');
 const nodePath = require('path');
 
 const claude_data = require('./claude_data');
-const { PyFloat, json_dumps, match, os_path, shlex_quote } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError, hex, repr_str: strRepr,
+  float_repr: floatStr, home } = require('./pycompat');
+const { dirname, basename } = os_path;
 
 /* Python's view of JSON values. */
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/* Any object but a list or a PyFloat is a dict here (a Set, an Error too), where pycompat's is_dict takes only a
+   plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PyFloat);
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint, a
+   function or a symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'boolean') return 'bool';
@@ -40,7 +45,8 @@ function typeName(v) {
   return 'dict';
 }
 
-/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. */
+/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. Unlike pycompat's truthy, an
+   object other than a list or a PyFloat counts by its own keys (an empty Set or an Error is false). */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'boolean') return v;
@@ -49,12 +55,6 @@ function truthy(v) {
   if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
   if (typeof v === 'object') return Object.keys(v).length > 0;
   return Boolean(v);
-}
-
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
 }
 
 /* o.get(key, fallback), raising Python's AttributeError when `o` is not a dict. */
@@ -89,46 +89,8 @@ function items(v) {
   throw new TypeError(`'${typeName(v)}' object is not iterable`);
 }
 
-/* repr() of float `n`: the shortest form that reads back as `n`, in exponent form below 1e-4 and from 1e16. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* Characters str.isprintable() refuses: Unicode's Other and Separator categories, the ASCII space excepted. */
-const UNPRINTABLE = /[\p{C}\p{Z}]/u;
-const hex = (c, width) => c.toString(16).padStart(width, '0');
-
-/* repr() of str `s`: in single quotes unless it holds one and no double quote, with the escapes Python writes. */
-function strRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
-
-/* repr(v). A whole number past 2**53 has already lost digits on its way into JavaScript. */
+/* repr(v). A whole number past 2**53 has already lost digits on its way into JavaScript. Unlike pycompat's py_repr,
+   any object but a list (a Set, an Error) is written as a dict of its own keys. */
 function repr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -141,19 +103,19 @@ function repr(v) {
   return String(v);
 }
 
-/* str(v). */
+/* str(v): a str as it is, anything else as repr() above writes it. */
 const str = (v) => (typeof v === 'string' ? v : repr(v));
 /* str(v or ""). */
 const strOr = (v) => (truthy(v) ? str(v) : '');
 
 /* What str.strip() takes off: the characters str.isspace() accepts, which include \x1c-\x1f and \x85 and leave out
-   \ufeff. */
+   \ufeff. It takes the number of a UTF-16 unit, where pycompat's is_space takes a one-character string. */
 function isSpace(c) {
   return (c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) || c === 0x85 || c === 0xa0 || c === 0x1680
     || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000;
 }
 
-/* s.strip(), or s.lstrip() with { right: false }. */
+/* s.strip(), or s.lstrip() with { right: false }, which pycompat's strip() has no form of. */
 function strip(s, { right = true } = {}) {
   let i = 0;
   let j = s.length;
@@ -175,6 +137,8 @@ const ESCAPES = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: 
 const CONSTANTS = [['null', () => null], ['true', () => true], ['false', () => false], ['NaN', () => new PyFloat(NaN)],
   ['Infinity', () => new PyFloat(Infinity)], ['-Infinity', () => new PyFloat(-Infinity)]];
 
+/* Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+   dict and a refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   if (s.startsWith('\ufeff')) throw new Refused('Unexpected UTF-8 BOM (decode using utf-8-sig)');
@@ -267,28 +231,6 @@ const WINDOWS = process.platform === 'win32';
 
 /* os.path.join(a, ...parts) for strings. */
 const join = os_path.join;
-
-/* os.path.split(p): [head, tail]. */
-const split = os_path.split;
-const dirname = (p) => split(p)[0];
-const basename = (p) => split(p)[1];
-
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
-}
 
 /* What plugin-host.json beside this file says: the extension that installed the plugin. Agent Tower ships the file
    with its copy of the plugin. {} when it is missing or does not parse: read as Python reads it, so a file that is not

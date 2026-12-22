@@ -1,0 +1,61 @@
+{
+  "module": "proc_alive",
+  "env": {
+    "AGENT_WORK_PLAN_PID_DOMAIN": "10000000000000000"
+  },
+  "calls": [
+    {
+      "function": "here",
+      "args": [
+        10000000000000000
+      ]
+    },
+    {
+      "function": "claude_record_elsewhere",
+      "args": [
+        10000000000000000
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        10000000000000000
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        123456789012345680000
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        -10000000000000000
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        1e+21
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        [
+          10000000000000000,
+          2.5e-7
+        ]
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        {
+          "n": 100000000000000000000
+        }
+      ]
+    }
+  ]
+}

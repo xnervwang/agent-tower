@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan"
+  },
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan\\messages"
+  },
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan\\messages\\pairs.json"
+  },
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan\\host-modules\\linux-0123456789abcdef0123456789abcdef-4026531836.json"
+  },
+  {
+   "value": "{ROOT}\\home\\.agent-work-plan\\host-modules\\linux-0123456789abcdef0123456789abcdef-4026531836.json"
+  }
+ ]
+}

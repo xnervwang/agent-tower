@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\"format\": 1, \"by\": \"user\""
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the title has \"(done)\", a progress word, which goes stale; name the work instead.\n"
+}

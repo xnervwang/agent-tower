@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\"format\": 1, \"title\": \"Old\", \"by\": \"supervisor\", \"at\": 9999999999999.0, \"steward\": \"X\"}\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: a supervisor renamed it at 2286-11-20 17:46 UTC; unless the user asks for a new title, it can be renamed again after 2286-11-21 17:46 UTC.\n"
+}

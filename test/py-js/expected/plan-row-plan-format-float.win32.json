@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"format\": 2.0,\n  \"nodes\": [\n    {\n      \"title\": \"x\",\n      \"state\": \"todo\",\n      \"opened\": \"<masked>\",\n      \"since\": \"<masked>\",\n      \"children\": []\n    }\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "row 1 added: todo\n"
+}

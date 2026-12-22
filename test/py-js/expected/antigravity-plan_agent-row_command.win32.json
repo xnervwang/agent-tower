@@ -1,0 +1,31 @@
+{
+ "calls": [
+  {
+   "value": [
+    "To change a row, use the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server with plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves. Call set_row and add_row through call_mcp_tool when they are missing from your tools. If the server is unavailable, use run_command with <run plan-row> {ROOT}/data/a9000000-0000-4000-8000-000000000000.json set|add ... and pass options as flags such as --waiting-on.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server with plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves. Call set_row and add_row through call_mcp_tool when they are missing from your tools. If the server is unavailable, use run_command with <run plan-row> {ROOT}/data/a9000000-0000-4000-8000-000000000000.json set|add ... and pass options as flags such as --waiting-on.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server with plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves. Call set_row and add_row through call_mcp_tool when they are missing from your tools. If the server is unavailable, use run_command with <run plan-row> {ROOT}/data/a9000000-0000-4000-8000-000000000000.json set|add ... and pass options as flags such as --waiting-on.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server with plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves. Call set_row and add_row through call_mcp_tool when they are missing from your tools. If the server is unavailable, use run_command with <run plan-row> {ROOT}/data/a9000000-0000-4000-8000-000000000000.json set|add ... and pass options as flags such as --waiting-on.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": "start one now with the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server, plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json; if the server is unavailable, use run_command with <run plan-row> {ROOT}/data/a9000000-0000-4000-8000-000000000000.json add <state> TITLE"
+  }
+ ]
+}

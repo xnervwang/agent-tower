@@ -1,0 +1,128 @@
+{
+ "calls": [
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "agentTower.chat"
+  },
+  {
+   "value": "opencode-plus"
+  },
+  {
+   "value": []
+  },
+  {
+   "value": "{ROOT}/chat\\plans"
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": "ses_[0-9A-Za-z]{8,64}"
+  },
+  {
+   "value": "ses_df3c20000ffeFakeSession016"
+  },
+  {
+   "value": "turn_id"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "OpenCode keeps its sessions in a database, so there is no transcript path to group by"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": [
+    "set_row",
+    "add_row",
+    "set_summary",
+    "set_status"
+   ]
+  },
+  {
+   "value": "waiting_on"
+  },
+  {
+   "value": "question"
+  },
+  {
+   "value": "awaits"
+  },
+  {
+   "value": "awaits_title"
+  },
+  {
+   "value": "note"
+  },
+  {
+   "value": "If a subagent you started is working on it, set the row to doing."
+  },
+  {
+   "value": "Read it with a tool"
+  },
+  {
+   "value": [
+    "edit",
+    "write",
+    "patch",
+    "apply_patch",
+    "multiedit"
+   ]
+  },
+  {
+   "value": [
+    "Bash",
+    "bash",
+    "shell"
+   ]
+  },
+  {
+   "value": "opencode"
+  },
+  {
+   "value": [
+    "\"tool_call\""
+   ]
+  },
+  {
+   "value": [
+    "\"user_message\""
+   ]
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "PostToolUse"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "with the shell tool"
+  },
+  {
+   "value": "load it with the skill tool"
+  },
+  {
+   "value": "skill-search"
+  },
+  {
+   "value": "{ROOT}/chat"
+  }
+ ]
+}

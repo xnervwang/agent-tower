@@ -1,0 +1,29 @@
+{
+  "script": "../../../../test/py-js/cases/hook_runner-run/entry",
+  "files": "hook_runner-run/scripts",
+  "env": {
+    "HR_HOST": "claude",
+    "HR_FOLDER": "{ROOT}",
+    "HR_TABLE": "{\"Stop\":[[\"act\",5],[\"act\",5],[\"act\",5]]}"
+  },
+  "args": [
+    "data"
+  ],
+  "stdin": {
+    "hook_event_name": "Stop",
+    "steps": [
+      {
+        "out": "{\"decision\": 1e999}\n"
+      },
+      {
+        "out": "{\"decision\": [-1e999, 2.5, 1e-05]}\n"
+      },
+      {
+        "out": "{\"decision\": {\"d\": 1e999}}\n"
+      }
+    ]
+  },
+  "mask": [
+    "\\.(?:py|js)\\b"
+  ]
+}

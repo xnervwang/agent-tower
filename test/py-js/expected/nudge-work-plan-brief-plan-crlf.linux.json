@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.briefed": "{\"summaryAt\": \"2025-12-31T23:00:00+00:00\", \"top\": 2, \"statusTurn\": 4102444800.25}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\r\n  \"nodes\": [\r\n    {\r\n      \"title\": \"A\",\r\n      \"state\": \"todo\",\r\n      \"opened\": \"2025-12-31T22:00:00+00:00\"\r\n    },\r\n    {\r\n      \"title\": \"Z\",\r\n      \"state\": \"done\",\r\n      \"opened\": \"2025-12-31T22:00:00+00:00\",\r\n      \"since\": \"2100-01-01T00:00:02+00:00\"\r\n    }\r\n  ],\r\n  \"brief\": {\r\n    \"summary\": \"S\",\r\n    \"summaryAt\": \"2025-12-31T23:00:00+00:00\",\r\n    \"status\": {\r\n      \"doing\": \"d\",\r\n      \"progress\": \"p\",\r\n      \"next\": \"n\"\r\n    },\r\n    \"statusAt\": \"2025-12-31T23:00:00+00:00\"\r\n  }\r\n}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"ls\"}}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"This turn did work, and the status was last written before the turn began. It says in three parts what you are doing (at most 80 wide), the latest progress (100), and who it waits on or the next step (60); write none in a part with nothing to say. Write for someone who stepped away and has to pick up the moment they are back: in the language this conversation is held in, with no names coined during it, the gist and not the details. A width counts a CJK character as 2 and any other as 1. Write the status with <run plan-row> {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json status --doing TEXT --progress TEXT --next TEXT. The user reads anything you write after this note, so write it in the language you have been using with them, even though this note is in English.\"}}\n"
+}

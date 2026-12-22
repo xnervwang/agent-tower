@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.images-told": "{\"told\": false}",
+  "data/config.json": "{\"replyImages\":false}",
+  "rollout-5e000000-0000-0000-0000-0000000000a1.jsonl": "{\"timestamp\": \"2026-01-01T00:00:00Z\", \"type\": \"session_meta\", \"payload\": {\"id\": \"5e000000-0000-0000-0000-0000000000a1\", \"cwd\": \"/work/repo\", \"originator\": \"codex_vscode\", \"base_instructions\": {\"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}}\n{\"timestamp\": \"2026-01-01T00:00:00Z\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"assistant\", \"content\": [{\"type\": \"output_text\", \"text\": \"Done.\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"Images in replies are no longer shown; give the file's path instead.\"}}\n"
+}

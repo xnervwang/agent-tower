@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"todo\"}]}\n",
+  "data/5e000000-0000-0000-0000-000000000001.watermark": "# Water-mark state\n\n- fired: 170000\n- <masked>\n- context: 170000\n",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"an ordinary reply\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 171998, \"cache_creation_input_tokens\": 0}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

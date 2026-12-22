@@ -40,7 +40,8 @@ const PROCESS_IO = {
 const has = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 /* dict.get(k, fallback). */
 const get = (o, k, fallback = null) => (has(o, k) ? o[k] : fallback);
-/* isinstance(v, dict) for a value json.loads gave. */
+/* isinstance(v, dict) for a value json.loads gave: any object but a list or a PyFloat (a Set, an Error too), where
+   pycompat's is_dict takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PyFloat);
 
 function note(found) {

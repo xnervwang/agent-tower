@@ -1,0 +1,58 @@
+{
+ "calls": [
+  {
+   "value": {
+    "count": 2,
+    "format": 1,
+    "key": "k",
+    "max": 5,
+    "outcome": "submitted",
+    "reason": "",
+    "title": "Alpha",
+    "to": "codex:a"
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "5"
+   }
+  },
+  {
+   "value": {
+    "outcome": "7",
+    "reason": "['a', 1.5]"
+   }
+  },
+  {
+   "value": {
+    "extra": {
+     "x": true
+    },
+    "outcome": "failed",
+    "reason": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

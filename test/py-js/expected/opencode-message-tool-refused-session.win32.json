@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "Not sent: 'not-a-session' is not a OpenCode conversation id.\n"
+}

@@ -1,0 +1,60 @@
+{
+ "calls": [
+  {
+   "value": [
+    "opencode",
+    "opencode-plus"
+   ]
+  },
+  {
+   "value": "source-ids.json"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": "AGENT_TOWER_OPENCODE_ID"
+  },
+  {
+   "value": "{ROOT}/shared"
+  },
+  {
+   "value": "opencode-plus"
+  },
+  {
+   "value": "opencode-plus"
+  },
+  {
+   "value": "codex"
+  },
+  {
+   "value": "opencode-plus:ses_AbC"
+  },
+  {
+   "value": "claude-code:1234"
+  },
+  {
+   "value": 42
+  },
+  {
+   "value": [
+    "opencode__ses_x.json",
+    "opencode-plus__ses_x.json"
+   ]
+  },
+  {
+   "value": [
+    "opencode-plus__ses_x.json",
+    "opencode__ses_x.json"
+   ]
+  },
+  {
+   "value": [
+    "codex__x.json"
+   ]
+  },
+  {
+   "value": "{ROOT}/missing-a"
+  }
+ ]
+}

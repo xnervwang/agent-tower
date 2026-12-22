@@ -1,0 +1,428 @@
+{
+ "calls": [
+  {
+   "value": "note one\nNot sent: \"Port the parser\" is led by X; you observe it."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: the title is empty."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: why"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "You already lead \"Port the parser\"; act on it as the user asked."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Unclear whether it was done: a window took the request but gave no answer in time."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: nothing took the request within 15 seconds."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: the request could not be written ([Errno 20] Not a directory: '/x')."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Sent: it reached the conversation as the user's message. It is now ticked for you in the Supervisor panel.\nThis message replaces your earlier one, which the panel had not taken yet: \"Run the tests.\", \"Go on.\"."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Your last rename or title suggestion was 3 minutes ago. Within 30 minutes of one, rename or suggest another title only after the user agrees.\nThe user's message that asked for it: 2025-11-30 08:00:00 UTC, \"Call it Parser port\"\nYour titling record could not be written ([Errno 13] Permission denied: '/x/y.titling.json').\nRenamed."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "The user's message that asked for it: 1970-01-01 00:00:01 UTC, \"42\"\nRenamed."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "The user's message that asked for it: 1969-12-31 23:59:59 UTC, \"x\"\nRenamed."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Not sent: the text was left in the conversation's message input as a draft."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: drafted"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Queued, not sent yet: held behind the turn."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Queued, not sent yet: queued."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Unclear whether it was sent: the page closed"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Unclear whether it was sent: the page closed"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: it was not open."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: not confirmed"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: constructor"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: 7"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Sent: it reached the conversation as the user's message."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Done: Ticked."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Done: Ticked."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Not done: refused."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: there is no op 'x'."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Ask the user this, word for word, and end your turn without acting on the conversation:\n\nShould I take over \"Fix the build\"?\n\nOnly a clear yes in the user's next message counts. Then call supervise_take_lead with key cccccccc-0000-0000-0000-000000000004 and ask false. Otherwise take nothing over, and say so in one line."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Ask the user this, word for word, and end your turn without acting on the conversation:\n\nTake it?\n\nOnly a clear yes in the user's next message counts. Then run steward-relay.<script> --take-lead cccccccc-0000-0000-0000-000000000004, without --ask. Otherwise take nothing over, and say so in one line."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Not done: ask."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: ask."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Agreed: \"Release supervisor\" (aaaaaaaa-0000-0000-0000-000000000001) is asked to hand \"Port the parser\" over to you, and leads it until then, at most 10 minutes. A notice tells you when you lead it; send it nothing before that."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Agreed: its lead is asked to hand \"Port the parser\" over to you, and leads it until then, at most 10 minutes. A notice tells you when you lead it; send it nothing before that."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "You lead \"codex:Managed2\" now. A notice asks you to tell the conversation so; do that before you go on with what the user asked."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Not done: stale ticket?"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: no answer."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Handed over: the note was sent to \"Port the parser\", and \"OpenCode supervisor\" (opencode-plus:ses_SuperVisor01) leads it now; you observe it."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Handed over: the note did not reach \"Port the parser\" now, so it is shown the note at its next turn; the other supervisor leads it now and you observe it."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Unclear whether it was handed over: the note may not have arrived."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: no."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: no answer."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Already: \"Port the parser\" uses GPT 5, effort high."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Already: \"Port the parser\" uses the agent's default model."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Set: \"Port the parser\" uses GPT-5, effort low, from its next message (it used GPT 4, effort high). A turn running now keeps the old one."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Set: \"Port the parser\" uses gpt-5 from its next message (it used gpt-4). A turn running now keeps the old one."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Set: \"Port the parser\" uses the agent's default model from its next message (it used the agent's default model). A turn running now keeps the old one."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Set: \"Port the parser\" uses the agent's default model from its next message (it used m). A turn running now keeps the old one."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Not done: not on its list."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: no answer."
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: "
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "weird: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: "
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: "
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: "
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "a\nb\nNot done: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "first\nsecond\nNot done: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Sent: it reached the conversation as the user's message.\nThis message replaces your earlier one, which the panel had not taken yet: \"x\", \"y\"."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Sent: it reached the conversation as the user's message.\nThis message replaces your earlier one, which the panel had not taken yet: \"k\"."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Sent: it reached the conversation as the user's message."
+  },
+  {
+   "value": true
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "The user's message that asked for it: 1970-01-01 00:00:00 UTC, \"x\"\nRenamed."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "You lead \"cccccccc-0000-0000-0000-000000000004\" now. A notice asks you to tell the conversation so; do that before you go on with what the user asked."
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "Not done: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not done: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "Not sent: r"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "r"
+    ],
+    true
+   ]
+  },
+  {
+   "value": [
+    [
+     "Set: \"Docs\" uses m2 from its next message (it used M one). A turn running now keeps the old one."
+    ],
+    true
+   ]
+  }
+ ]
+}

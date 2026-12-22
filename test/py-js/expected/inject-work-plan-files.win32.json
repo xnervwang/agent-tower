@@ -1,0 +1,72 @@
+{
+ "calls": [
+  {
+   "value": "2026-01-01"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "a\nb\nc"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": {
+    "compacted": 2,
+    "digest": "abc",
+    "tops": 3
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  }
+ ]
+}

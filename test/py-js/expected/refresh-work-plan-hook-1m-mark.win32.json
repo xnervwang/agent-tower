@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "data/5e000000-0000-0000-0000-000000000001.watermark": "# Water-mark state\n\nWritten by the hook that watches this conversation's context size. `fired` are the marks that have already\nasked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it\nhas said again at the end of a turn or will not, `context` the last context it measured, `window` what the\ntranscript said about the model's window and at what size, and `last-checked` when it last changed any of these\n- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once\nthe configured model names are counted too. The marks reset when a compaction brings the context back below one.\nSafe to delete.\n\n- fired: 960000\n- <masked>\n- context: 960000\n- last-checked: <masked> ctx=961000 pending=0 window=1M-by-size event=Stop\n",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"an ordinary reply\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 960998, \"cache_creation_input_tokens\": 0}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"The context has passed 960,000 tokens (now about 961,000). An automatic compaction is close, so bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\\n  <run plan-row> '{ROOT}/data\\\\5e000000-0000-0000-0000-000000000001.json' set <row> --detail TEXT\\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question.\"}}\n"
+}

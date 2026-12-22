@@ -1,0 +1,42 @@
+{
+ "calls": [
+  {
+   "value": 3
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": -2
+  },
+  {
+   "value": 1000000
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  }
+ ]
+}

@@ -1,0 +1,256 @@
+{
+ "calls": [
+  {
+   "value": "<run steward-relay> --handoff"
+  },
+  {
+   "value": "<run steward-relay> --handoff"
+  },
+  {
+   "value": "<run steward-relay> --handoff"
+  },
+  {
+   "value": "Your lead supervisor is \"Release supervisor\" (11111111-0000-4000-8000-111111111111). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \"<title>\" (<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a message of its asked, send it one message between conversations through Agent Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands the work back. Send it no other progress. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run <run steward-relay> --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
+  },
+  {
+   "value": "Your lead supervisor is \"Release supervisor\" (11111111-0000-4000-8000-111111111111). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \"<title>\" (<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run <run steward-relay> --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
+  },
+  {
+   "value": "Your lead supervisor is \"Codex supervisor\" (codex:019a-Thread1). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \"<title>\" (<source id>:<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a message of its asked, send it one message between conversations through Agent Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands the work back. Send it no other progress. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: say in your reply where it seems to belong, so the user decides."
+  },
+  {
+   "value": "Your lead supervisor is \"Release supervisor\" (11111111-0000-4000-8000-111111111111). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \"<title>\" (<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run <run steward-relay> --handoff with a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; the closing '@ in column 1) holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
+  },
+  {
+   "value": "Your lead supervisor is antigravity:88888888-0000-4000-8000-888888888888. It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \"<title>\" (<source id>:<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a message of its asked, send it one message between conversations through Agent Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands the work back. Send it no other progress. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run <run steward-relay> --handoff with a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; the closing '@ in column 1) holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
+  },
+  {
+   "value": "Your lead supervisor is still \"Release supervisor\" (11111111-0000-4000-8000-111111111111). Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement."
+  },
+  {
+   "value": "Your lead supervisor is still 22222222-0000-4000-8000-222222222222; it is not open in a VS Code window now, so put questions for the user in your plan. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement."
+  },
+  {
+   "value": "Your lead supervisor is still \"Codex supervisor\" (codex:019a-Thread1); it is not open in a VS Code window now, so put questions for the user in your plan. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement."
+  },
+  {
+   "value": "1700000000000:11f6ad8e"
+  },
+  {
+   "value": "1.5:ae276ab9"
+  },
+  {
+   "message": "'at'",
+   "raised": "KeyError"
+  },
+  {
+   "value": "Opus 4 high max"
+  },
+  {
+   "value": "the agent's default model"
+  },
+  {
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx e"
+  },
+  {
+   "value": "You are the supervisor of 2 Claude Code conversations the user picked for you in the Supervisor panel; follow the supervisor skill. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves."
+  },
+  {
+   "value": "You are the supervisor of 1 Claude Code conversation the user picked for you in the Supervisor panel; follow the supervisor skill. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves."
+  },
+  {
+   "value": "You are the supervisor of 5 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Antigravity, 1 Codex, 2 OpenCode); follow the supervisor skill. A message you pass on with supervise_relay to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves."
+  },
+  {
+   "value": "You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 Codex); follow the supervisor skill. You observe it. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Read and report on a conversation you observe; do not act on it until the user agrees that you take it over, as the skill says."
+  },
+  {
+   "value": "You are the supervisor of 2 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Codex); follow the supervisor skill. You lead 1 of them and observe 1. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Read and report on a conversation you observe; do not act on it until the user agrees that you take it over, as the skill says."
+  },
+  {
+   "value": "You are the supervisor of 2 Claude Code conversations the user picked for you in the Supervisor panel; follow the supervisor skill. You observe all of them. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Read and report on a conversation you observe; do not act on it until the user agrees that you take it over, as the skill says."
+  },
+  {
+   "value": "You are the supervisor of 2 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Codex); follow the supervisor skill. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Where they stand now:\n- a\n- b\nWhile one of the conversations of other agents above waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.\nChanged since your previous turn: \"Fix\": idle -> working; \"codex:Managed2\": working -> not running."
+  },
+  {
+   "value": "You are the supervisor of 2 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Codex); follow the supervisor skill. A message you pass on with supervise_relay to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Where they stand now:\n\nFrom here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in Claude Code or Antigravity. While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can."
+  },
+  {
+   "value": "You are the supervisor of 1 Claude Code conversation the user picked for you in the Supervisor panel; follow the supervisor skill. A message you pass on with supervise_relay to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Where they stand now:\n\nFrom here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in Claude Code or Antigravity."
+  },
+  {
+   "value": "You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 Codex); follow the supervisor skill. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Where they stand now:\n\nWhile one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can."
+  },
+  {
+   "value": "You are the supervisor of 2 Claude Code conversations the user picked for you in the Supervisor panel; follow the supervisor skill. You lead 1 of them and observe 1. A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves. Read and report on a conversation you observe; do not act on it until the user agrees that you take it over, as the skill says. Where they stand now:\n- x\nChanged since your previous turn: \"44444444-0000-4000-8000-444444444444\": model A c -> A b.\nLead changes since your previous turn: you now lead \"44444444-0000-4000-8000-444444444444\"; you no longer lead \"Two\" and observe it now."
+  },
+  {
+   "value": {
+    "44444444-0000-4000-8000-444444444444": [
+     "observer",
+     "observer (no lead now)"
+    ],
+    "codex:Managed2": [
+     "observer",
+     "observer (no lead now)"
+    ]
+   }
+  },
+  {
+   "value": [
+    [
+     "44444444-0000-4000-8000-444444444444",
+     "codex:Managed2",
+     "77777777-0000-4000-8000-777777777777"
+    ],
+    {
+     "44444444-0000-4000-8000-444444444444": "Fix the build",
+     "77777777-0000-4000-8000-777777777777": "New",
+     "codex:Managed2": "Port"
+    },
+    {
+     "codex:Managed2": "{ROOT}/plans/Managed2.json"
+    }
+   ]
+  },
+  {
+   "value": [
+    [],
+    {},
+    {}
+   ]
+  },
+  {
+   "value": "{ROOT}/config"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "{ROOT}/a"
+  },
+  {
+   "value": "{ROOT}/data"
+  },
+  {
+   "value": "{ROOT}/data"
+  },
+  {
+   "value": ".steward-seen"
+  },
+  {
+   "value": 30
+  },
+  {
+   "value": 2
+  },
+  {
+   "value": 80
+  },
+  {
+   "value": {
+    "busy": "working",
+    "idle": "idle",
+    "shell": "running a command",
+    "waiting": "waiting for the user"
+   }
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "value": "{REPO}\\chat\\claude-plugin\\agent-work-plan\\hooks"
+  },
+  {
+   "value": "{REPO}\\chat\\claude-plugin\\agent-work-plan\\hooks\\steward-relay.<script>"
+  },
+  {
+   "value": [
+    "{REPO}\\chat\\claude-plugin\\agent-work-plan\\skills\\supervisor\\SKILL.md",
+    "{REPO}\\chat\\claude-plugin\\agent-work-plan\\skills\\steward\\SKILL.md",
+    "{REPO}\\chat\\claude-plugin\\skills\\supervisor\\SKILL.md"
+   ]
+  },
+  {
+   "value": "The supervisor skill has changed since your previous turn (it is now version %s): load it again with the Skill tool before you act, and follow the new one where the two differ."
+  },
+  {
+   "value": "The supervisor skill has changed since your previous turn (it is now version %s): read it again before you act, and follow the new one where the two differ."
+  },
+  {
+   "value": "working.json"
+  },
+  {
+   "value": "While one of the conversations of other agents above waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can."
+  },
+  {
+   "value": "A message you pass on with steward-relay.<script> to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves."
+  },
+  {
+   "value": "A message you pass on with supervise_relay to a conversation you lead is the user's own message there, approvals included. Do not ask the user to say it there themselves."
+  },
+  {
+   "value": "From here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in Claude Code or Antigravity."
+  },
+  {
+   "value": "While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can."
+  },
+  {
+   "value": "Read and report on a conversation you observe; do not act on it until the user agrees that you take it over, as the skill says."
+  },
+  {
+   "value": "stewards-told"
+  },
+  {
+   "value": "No supervisor watches this conversation now; put questions for the user in your plan."
+  },
+  {
+   "value": "Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement."
+  },
+  {
+   "value": "`Sent by the supervisor \"<title>\" (<session id>) for the user:`"
+  },
+  {
+   "value": "`Sent by the supervisor \"<title>\" (<source id>:<session id>) for the user:`"
+  },
+  {
+   "value": "This note was left for you while no window had this conversation open:"
+  },
+  {
+   "value": "joined through New conversations"
+  },
+  {
+   "value": "The New conversations switch added these to your list since your previous turn: %s. Check whether each belongs to one of the other supervisors below, as the supervisor skill's \"Conversations added by the New conversations switch\" says."
+  },
+  {
+   "value": "No other supervisor is in the Supervisor panel, so these stay with you."
+  },
+  {
+   "value": "its plan has no summary"
+  },
+  {
+   "value": 400
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": {
+    "pattern": "(['‘’‚‛])"
+   }
+  }
+ ]
+}

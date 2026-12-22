@@ -1,0 +1,128 @@
+{
+ "calls": [
+  {
+   "message": "'utf-8' codec can't decode byte 0xff in position 27: invalid start byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode bytes in position 10-11: invalid continuation byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode byte 0xe4 in position 10: invalid continuation byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode bytes in position 11-13: unexpected end of data",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode byte 0xed in position 11: invalid continuation byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode byte 0xc0 in position 11: invalid start byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode byte 0xf4 in position 11: invalid continuation byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode byte 0xe0 in position 11: invalid continuation byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "message": "'utf-8' codec can't decode bytes in position 11-12: invalid continuation byte",
+   "raised": "UnicodeDecodeError"
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [
+     5
+    ],
+    "nagged": [],
+    "window": null
+   }
+  },
+  {
+   "value": [
+    "- fired: 170000",
+    "- context: �5",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5�A",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "�"
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "���",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "��",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "����",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "��"
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "�AA",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "�"
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    ""
+   ]
+  },
+  {
+   "value": [
+    ""
+   ]
+  },
+  {
+   "value": [
+    "- fired: 5",
+    "中",
+    ""
+   ]
+  }
+ ]
+}

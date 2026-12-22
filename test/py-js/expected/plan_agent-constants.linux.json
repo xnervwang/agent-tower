@@ -1,0 +1,285 @@
+{
+ "calls": [
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "agentTower.chat"
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": [
+    "CLAUDE_PLUGIN_DATA"
+   ]
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": {
+    "unloaded": false
+   }
+  },
+  {
+   "value": "[0-9A-Fa-f][0-9A-Fa-f-]{7,}"
+  },
+  {
+   "value": "5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "prompt_id"
+  },
+  {
+   "value": "CLAUDE_CODE_SESSION_ID"
+  },
+  {
+   "value": "the project part there is the starting directory with every character other than a letter or digit replaced, and that substitution cannot be reversed"
+  },
+  {
+   "value": [
+    "input_tokens",
+    "cache_read_input_tokens",
+    "cache_creation_input_tokens"
+   ]
+  },
+  {
+   "value": "--waiting-on"
+  },
+  {
+   "value": "--question"
+  },
+  {
+   "value": "--awaits"
+  },
+  {
+   "value": "--awaits-title"
+  },
+  {
+   "value": "If an agent you started with claude --bg or claude -p --resume is working on it, set the row to doing."
+  },
+  {
+   "value": "Read it with a tool"
+  },
+  {
+   "value": [
+    "Write",
+    "Edit",
+    "NotebookEdit"
+   ]
+  },
+  {
+   "value": [
+    "Bash",
+    "PowerShell"
+   ]
+  },
+  {
+   "value": "claude"
+  },
+  {
+   "value": [
+    "\"tool_use\""
+   ]
+  },
+  {
+   "value": [
+    "\"user\""
+   ]
+  },
+  {
+   "value": "--note"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "agent-work-plan:maintain"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "PostToolBatch"
+  },
+  {
+   "value": "claude-vscode"
+  },
+  {
+   "value": "AGENT_WORK_PLAN_PANEL_SESSION"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "with the Bash tool"
+  },
+  {
+   "value": "load it with the Skill tool"
+  },
+  {
+   "value": "agent-work-plan:skill-search"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "/scratch/-work-repo/5e000000-0000-0000-0000-000000000001"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Done.\\nNext: \\\"tests\\\" \\u00e9 \\ud83d\\ude00 \\u0007 \\\\ /\"}]}}"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": null}]}}"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": [1, 2.5, \"x\"]}]}}"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {}}]}}"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"usage\": {\"input_tokens\": 120000}}}"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"usage\": {\"input_tokens\": 0.25}}}"
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"usage\": {\"input_tokens\": null}}}"
+  },
+  {
+   "value": [
+    "To change a row: <run plan-row> /p/5e.json set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: <run plan-row> /p/5e.json add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves. In PowerShell, put & and a space in front of either command line."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: 'C:\\Program Files\\py.exe' row /p/5e.json set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: 'C:\\Program Files\\py.exe' row /p/5e.json add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves. In PowerShell, put & and a space in front of either command line."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves. In PowerShell, put & and a space in front of either command line."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: cmd set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: cmd add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves."
+   ]
+  },
+  {
+   "value": [
+    "To change a row: None set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. To add one: None add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both read the clock themselves. In PowerShell, put & and a space in front of either command line."
+   ]
+  },
+  {
+   "value": "<run plan-row> /p/5e.json set <row> <state>, or add <state> TITLE"
+  },
+  {
+   "value": "['a', 1, None, True, 2.5] set <row> <state>, or add <state> TITLE"
+  },
+  {
+   "value": "start one at /data/5e000000-0000-0000-0000-000000000001.json now"
+  },
+  {
+   "value": "start one at {\"it's\": '\"q\"', 'n': -3} now"
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "Write the brief.",
+     "hookEventName": "SubagentStop"
+    }
+   }
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "Write the brief.",
+     "hookEventName": "Stop"
+    }
+   }
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "t",
+     "hookEventName": null
+    }
+   }
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  }
+ ]
+}

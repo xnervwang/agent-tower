@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"doing\", \"since\": \"2025-12-31T23:59:00+00:00\"}]}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Write\", \"input\": {\"file_path\": \"/w/x\", \"content\": \"y\"}}]}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:03Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"echo a > b\"}}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

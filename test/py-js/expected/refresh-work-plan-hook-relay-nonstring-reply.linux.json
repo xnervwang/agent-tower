@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "data/5e000000-0000-0000-0000-000000000001.watermark": "# Water-mark state\n\nWritten by the hook that watches this conversation's context size. `fired` are the marks that have already\nasked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it\nhas said again at the end of a turn or will not, `context` the last context it measured, `window` what the\ntranscript said about the model's window and at what size, and `last-checked` when it last changed any of these\n- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once\nthe configured model names are counted too. The marks reset when a compaction brings the context back below one.\nSafe to delete.\n\n- fired: 170000\n- nagged: 170000\n- context: 170000\n- last-checked: <masked> ctx=171000 pending=0 window=unknown event=Stop\n",
+  "data/config.json": "{\"quietWhenReplyMatches\": \"^\\\\(relay [0-9]+\\\\)\"}",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"(relay 2) hi\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 170998, \"cache_creation_input_tokens\": 0}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

@@ -1,0 +1,62 @@
+{
+ "calls": [
+  {
+   "value": {
+    "asked": "2020-01-03T00:00:00+00:00",
+    "children": [],
+    "question": "Which one?",
+    "since": "2020-01-03T00:00:00+00:00",
+    "state": "waiting",
+    "title": "Second child",
+    "waitingOn": "user"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "children": [],
+    "since": "2020-01-04T00:00:00+00:00",
+    "state": "discussing",
+    "title": "Third"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "asked": "2020-01-03T00:00:00+00:00",
+    "children": [],
+    "question": "Which one?",
+    "since": "2020-01-03T00:00:00+00:00",
+    "state": "waiting",
+    "title": "Second child",
+    "waitingOn": "user"
+   }
+  },
+  {
+   "message": "invalid literal for int() with base 10: '①'",
+   "raised": "ValueError"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

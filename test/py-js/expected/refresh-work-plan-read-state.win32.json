@@ -1,0 +1,142 @@
+{
+ "calls": [
+  {
+   "value": {
+    "asked_at": 1734567890.125,
+    "context": 175000,
+    "fired": [
+     170000,
+     180000
+    ],
+    "nagged": [
+     170000
+    ],
+    "window": [
+     false,
+     "claude-opus-5",
+     12345
+    ]
+   }
+  },
+  {
+   "value": {
+    "asked_at": 12.5,
+    "context": 7,
+    "fired": [
+     170000
+    ],
+    "nagged": [],
+    "window": [
+     true,
+     "m",
+     5
+    ]
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": 5,
+    "fired": [
+     170000
+    ],
+    "nagged": [
+     180000
+    ],
+    "window": null
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [],
+    "nagged": [
+     180000
+    ],
+    "window": null
+   }
+  },
+  {
+   "value": {
+    "asked_at": 12.5,
+    "context": null,
+    "fired": [],
+    "nagged": [],
+    "window": null
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [
+     170000
+    ],
+    "nagged": [],
+    "window": null
+   }
+  },
+  {
+   "value": {
+    "asked_at": 3,
+    "context": 4,
+    "fired": [],
+    "nagged": [],
+    "window": null
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [],
+    "nagged": [],
+    "window": [
+     false,
+     "xé",
+     7
+    ]
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [],
+    "nagged": [],
+    "window": [
+     null,
+     "m",
+     9
+    ]
+   }
+  },
+  {
+   "message": "invalid literal for int() with base 10: '²'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: '\\x1c5'",
+   "raised": "ValueError"
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [],
+    "nagged": [],
+    "window": null
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [],
+    "nagged": [],
+    "window": null
+   }
+  }
+ ]
+}

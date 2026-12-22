@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/11111111-2222-4333-8444-555555555555.skills": "{\"format\":1,\"agent\":\"claude-code\",\"writtenAt\":\"2026-01-01T00:00:00Z\",\"fits\":true,\"why\":\"test\",\"skills\":[]}",
+  "data/config.json": "{\"skillSearch\":\"auto\"}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

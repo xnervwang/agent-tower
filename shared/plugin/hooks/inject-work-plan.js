@@ -60,7 +60,8 @@
 const fs = require('fs');
 const nodePath = require('path');
 const zlib = require('zlib');
-const { PyFloat, py_float, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, strip, str_split: split,
+  cp_length: cpLength, cp_head: cpHead, repr_str: reprStr, float_repr: floatRepr } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -87,14 +88,8 @@ const {
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
 
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
+   int, as loads() here gives an int too large for a number. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -107,8 +102,6 @@ function typeName(v) {
   return typeof v;
 }
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, fallback) on a dict, raising what Python raised when `d` is not one. */
 function get(d, key, fallback = null) {
@@ -120,7 +113,8 @@ function put(d, key, value) {
   Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });
 }
 
-/* The value of a number Python compares as one (int, float, bool), or undefined for anything else. */
+/* The value of a number Python compares as one (int, float, bool), or undefined for anything else. Unlike pycompat's
+   numeric(), a BigInt is a number and anything else is undefined rather than null. */
 function numeric(v) {
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (typeof v === 'number' || typeof v === 'bigint') return v;
@@ -129,19 +123,9 @@ function numeric(v) {
 }
 const num = (v) => (v instanceof PyFloat ? v.value : v);
 
-/* Whether Python takes `v` as true. */
-function truthy(v) {
-  if (v === null || v === undefined || v === false) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (typeof v === 'bigint') return v !== 0n;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return true;
-}
-
-/* a == b as Python compares two values json.load gave: an int, a float and a bool by value, a list and a dict item by
-   item; a value is equal to itself first, as Python's containers compare it, so the same NaN is equal to itself. */
+/* a == b as Python compares two values json.load gave: an int, a float and a bool by value, a list and a dict item
+   by item; a value is equal to itself first, as Python's containers compare it, so the same NaN is equal to itself.
+   Not shared through pycompat: each module's pyEq compares a bool, a BigInt, a Set, a Map or a dict its own way. */
 function pyEq(a, b) {
   if (a === b) return true;
   const x = numeric(a);
@@ -178,83 +162,8 @@ function hashKey(v) {
 /* `v in seq` for a tuple of strings: only a str equals a str. */
 const among = (v, seq) => typeof v === 'string' && seq.includes(v);
 
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s[i])) i += 1;
-  while (j > i && isSpace(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
-/* s.split(). */
-function split(s) {
-  const out = [];
-  let word = '';
-  for (const c of s) {
-    if (isSpace(c)) {
-      if (word) out.push(word);
-      word = '';
-    } else word += c;
-  }
-  if (word) out.push(word);
-  return out;
-}
-
-/* len(s), in code points. */
-const cpLength = (s) => [...s].length;
-
-/* s[:end], in code points; a negative `end` counts from the end, as Python's does. */
-function cpHead(s, end) {
-  const points = [...s];
-  const n = end < 0 ? Math.max(0, points.length + end) : Math.min(end, points.length);
-  return points.slice(0, n).join('');
-}
-
-const NOT_PRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-
-/* repr(s) of a str. */
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const cp = ch.codePointAt(0);
-    const hex = (w) => cp.toString(16).padStart(w, '0');
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (cp < 0x20 || cp === 0x7f) out += `\\x${hex(2)}`;
-    else if (cp < 0x7f || !NOT_PRINTABLE.test(ch)) out += ch;
-    else if (cp <= 0xff) out += `\\x${hex(2)}`;
-    else if (cp <= 0xffff) out += `\\u${hex(4)}`;
-    else out += `\\U${hex(8)}`;
-  }
-  return out + quote;
-}
-
-/* repr() of float `n`: the shortest form that reads back as `n`, in exponent form below 1e-4 and from 1e16. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* repr(v) and str(v) of a value loads() gave, or one a caller gave. */
+/* repr(v) and str(v) of a value loads() gave, or one a caller gave. Unlike pycompat's py_repr and py_str, any object
+   but a list (a Set, an Error) is written as a dict of its own keys. */
 function pyRepr(v) {
   return typeof v === 'string' ? reprStr(v) : pyStr(v);
 }
@@ -274,7 +183,8 @@ function pyStr(v) {
   return String(v);
 }
 
-/* "%d" % n. */
+/* "%d" % n. Not shared through pycompat: each module's pyD writes a BigInt, a number past 1e21 or its errors its own
+   way. */
 function pyD(n) {
   if (typeof n === 'boolean') return n ? '1' : '0';
   if (typeof n === 'bigint') return String(n);
@@ -286,7 +196,7 @@ function pyD(n) {
   return Math.abs(t) < 1e21 ? String(t === 0 ? 0 : t) : BigInt(t).toString();
 }
 
-/* int(x) of a number. */
+/* int(x) of a number. Not shared through pycompat: each module's pyInt takes a str, a bool or a BigInt its own way. */
 function pyInt(x) {
   const n = num(x);
   if (typeof n === 'bigint') return n;
@@ -297,7 +207,8 @@ function pyInt(x) {
 }
 
 /* An options object given last for the parameters `names`: a plain object with at least one key, all of them names.
-   A Python keyword argument is a key of it, as pycompat.js says. */
+   A Python keyword argument is a key of it, as pycompat.js says. Unlike pycompat's kw(), it takes no count of required
+   parameters and raises only for too many arguments ("takes at most n positional arguments"). */
 function kw(names, impl) {
   const fn = (...given) => {
     let opts = {};
@@ -341,7 +252,8 @@ const CONSTANTS = [['null', null], ['true', true], ['false', false], ['NaN', NAN
 
 /* json.loads(s): the document `s` holds, or a JSONDecodeError where Python's decoder refuses it. A number with a fraction
    or an exponent comes back as PyFloat, a whole one as a number, or as a BigInt past 2**53 so that str() of it keeps
-   every digit. */
+   every digit. Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a
+   large int, a dict and a refusal its own way. */
 function loads(s) {
   if (typeof s !== 'string') throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${typeName(s)}`);
   const refuse = (what) => { throw pyError('JSONDecodeError', what); };

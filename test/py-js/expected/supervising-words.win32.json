@@ -1,0 +1,517 @@
+{
+ "calls": [
+  {
+   "value": "done."
+  },
+  {
+   "value": "done."
+  },
+  {
+   "value": "Why?"
+  },
+  {
+   "value": "Stop!"
+  },
+  {
+   "value": "x."
+  },
+  {
+   "value": "x."
+  },
+  {
+   "value": "x."
+  },
+  {
+   "value": "x﻿."
+  },
+  {
+   "value": "."
+  },
+  {
+   "value": "."
+  },
+  {
+   "value": "5."
+  },
+  {
+   "value": "None."
+  },
+  {
+   "value": "['a']."
+  },
+  {
+   "value": "True."
+  },
+  {
+   "value": "1.5."
+  },
+  {
+   "value": "1 second"
+  },
+  {
+   "value": "1 second"
+  },
+  {
+   "value": "2 seconds"
+  },
+  {
+   "value": "2 seconds"
+  },
+  {
+   "value": "4 seconds"
+  },
+  {
+   "value": "15 seconds"
+  },
+  {
+   "value": "50 seconds"
+  },
+  {
+   "value": "1 second"
+  },
+  {
+   "value": "1 second"
+  },
+  {
+   "value": "1 second"
+  },
+  {
+   "value": "under a minute"
+  },
+  {
+   "value": "under a minute"
+  },
+  {
+   "value": "1 minute"
+  },
+  {
+   "value": "2 minutes"
+  },
+  {
+   "value": "29 minutes"
+  },
+  {
+   "value": "1 minute"
+  },
+  {
+   "value": "under a minute"
+  },
+  {
+   "value": "2 minutes"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "call supervise_take_lead with key codex:Managed2 and ask true"
+  },
+  {
+   "value": "run steward-relay.<script> --take-lead cccccccc-0000-0000-0000-000000000004 --ask and ask the user"
+  },
+  {
+   "value": "run steward-relay.<script> --take-lead cccccccc-0000-0000-0000-000000000004 --ask and ask the user"
+  },
+  {
+   "value": "the model is not a string."
+  },
+  {
+   "value": "the effort is not a string."
+  },
+  {
+   "value": "the model is not a string."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the model is longer than 200 characters."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the effort is longer than 200 characters."
+  },
+  {
+   "value": "the model has a control character in it."
+  },
+  {
+   "value": "the effort has a control character in it."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ", effort high"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "The user's message that asked for it: 2025-11-30 08:00:00 UTC, \"Rename it to Parser\""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "The user's message that asked for it: 1970-01-01 00:00:00 UTC, \"x\""
+  },
+  {
+   "value": "The user's message that asked for it: 1970-01-01 00:00:01 UTC, \"42\""
+  },
+  {
+   "value": "The user's message that asked for it: 1969-12-31 23:59:59 UTC, \"x\""
+  },
+  {
+   "value": "The user's message that asked for it: 1970-01-01 00:00:00 UTC, \"x\""
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "The user's message that asked for it: 2025-11-30 08:00:00 UTC, \"['a']\""
+  },
+  {
+   "value": {
+    "local": {
+     "kind": "relay"
+    },
+    "outcome": "refused",
+    "reason": "why"
+   }
+  },
+  {
+   "value": {
+    "extra": 2,
+    "local": {
+     "a": 1
+    },
+    "outcome": "untaken",
+    "reason": "r",
+    "ticked": true
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "lead",
+     "kind": "relay"
+    },
+    "outcome": "refused",
+    "reason": "why"
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "'' is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "'' is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "None is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "None is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "5 is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "5 is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "['x'] is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "['x'] is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "{'a': \"it's\"} is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "{'a': \"it's\"} is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "abc is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "abc is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "it's \"q\" is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "it's \"q\" is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "it's is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "it's is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "tab\there   is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "tab\there   is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "True is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "True is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "1.5 is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "1.5 is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "café 😀 is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "café 😀 is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "­​ is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "­​ is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "back\\slash is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "back\\slash is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "key"
+    },
+    "outcome": "refused",
+    "reason": "[\"it's\", 'a\"b', 'a\\'b\"c', 'tab\\t\\n\\r\\\\', '\\x01\\x7f\\x85\\xa0\\xad\\u2028\\u200b\\ue000\\u3000', '😀\\U000e0001', '\\ud800x', 'é中'] is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "check": "caller",
+     "notes": []
+    },
+    "outcome": "refused",
+    "reason": "[\"it's\", 'a\"b', 'a\\'b\"c', 'tab\\t\\n\\r\\\\', '\\x01\\x7f\\x85\\xa0\\xad\\u2028\\u200b\\ue000\\u3000', '😀\\U000e0001', '\\ud800x', 'é中'] is not a conversation's key, so the request cannot name the supervisor making it."
+   }
+  }
+ ]
+}

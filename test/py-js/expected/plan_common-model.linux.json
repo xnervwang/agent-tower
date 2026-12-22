@@ -1,0 +1,264 @@
+{
+ "calls": [
+  {
+   "value": {
+    "agent": "claude-code",
+    "change": {
+     "at": 1768469400000,
+     "by": "codex:abc",
+     "byTitle": "Sup",
+     "from": {
+      "effort": "",
+      "model": "sonnet"
+     }
+    },
+    "choices": [
+     {
+      "efforts": [
+       "low",
+       "high"
+      ],
+      "label": "Opus",
+      "model": "opus"
+     },
+     {
+      "efforts": [
+       "e",
+       "e",
+       "e",
+       "e",
+       "e",
+       "e",
+       "e",
+       "e",
+       "e",
+       "e"
+      ],
+      "label": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+      "model": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+     },
+     {
+      "efforts": [],
+      "label": "sonnet",
+      "model": "sonnet"
+     }
+    ],
+    "effort": "high",
+    "format": 1,
+    "label": "opus",
+    "model": "opus",
+    "writtenAt": 1768469400000
+   }
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": null,
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "m",
+    "model": "m",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": null,
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "",
+    "model": "",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": null,
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "",
+    "model": "",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": {
+     "at": 0,
+     "by": "k",
+     "byTitle": "",
+     "from": {
+      "effort": "",
+      "model": ""
+     }
+    },
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "",
+    "model": "",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": null,
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "",
+    "model": "",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": null,
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "model": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "agent": "",
+    "change": null,
+    "choices": null,
+    "effort": "",
+    "format": 1,
+    "label": "L",
+    "model": "m",
+    "writtenAt": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Opus"
+  },
+  {
+   "value": "opus"
+  },
+  {
+   "value": "the agent's default model"
+  },
+  {
+   "value": "A b"
+  },
+  {
+   "value": "5"
+  },
+  {
+   "value": "x"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Opus (opus; low/high)"
+  },
+  {
+   "value": "m (m)"
+  },
+  {
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "value": "dflt"
+  },
+  {
+   "value": "d"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 0
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 1e+300
+  }
+ ]
+}

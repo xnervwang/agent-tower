@@ -1,0 +1,108 @@
+{
+ "calls": [
+  {
+   "value": [
+    170000,
+    180000
+   ]
+  },
+  {
+   "value": [
+    170000
+   ]
+  },
+  {
+   "value": [
+    111,
+    222,
+    333
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    7
+   ]
+  },
+  {
+   "value": [
+    170000
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    170
+   ]
+  },
+  {
+   "value": [
+    170
+   ]
+  },
+  {
+   "message": "invalid literal for int() with base 10: '²'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: ' ①'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: '\\x1c5'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: '5\\x1f'",
+   "raised": "ValueError"
+  },
+  {
+   "value": [
+    5
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": {
+    "asked_at": 1.5,
+    "context": 5000,
+    "fired": [
+     5,
+     6
+    ],
+    "nagged": [],
+    "window": [
+     true,
+     "m",
+     7
+    ]
+   }
+  },
+  {
+   "value": {
+    "asked_at": null,
+    "context": null,
+    "fired": [],
+    "nagged": [
+     9
+    ],
+    "window": null
+   }
+  }
+ ]
+}

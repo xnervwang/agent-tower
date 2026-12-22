@@ -1,0 +1,9 @@
+{
+ "files": {
+  "cache/searches.jsonl": "{<masked>, \"keywords\": [\"pdf\"], \"results\": []}\n",
+  "data/5e1f0000-0000-4000-8000-00000000aa01.skills": "{\"format\": 1, \"skills\": 5}\n"
+ },
+ "status": 0,
+ "stderr": "skill-search: {ROOT}/data/5e1f0000-0000-4000-8000-00000000aa01.skills: expected a JSON list, or an object with a 'skills' list\n",
+ "stdout": "No skill matched pdf among the 0 skills this conversation can use. Carry on without one, or search once more with other words.\n"
+}

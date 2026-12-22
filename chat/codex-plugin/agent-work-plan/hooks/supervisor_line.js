@@ -55,7 +55,8 @@ function fold(s) {
   return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 }
 
-/* `s` without the characters of `chars` at its start and its end (str.strip(chars)). */
+/* `s` without the characters of `chars` at its start and its end (str.strip(chars)); pycompat's strip() takes no
+   `chars`. */
 function strip(s, chars) {
   let i = 0;
   let j = s.length;

@@ -41,7 +41,8 @@
 const crypto = require('crypto');
 const fs = require('fs');
 
-const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep } = require('./pycompat');
+const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict, strip,
+  repr_str } = require('./pycompat');
 const { check_title, listed, model_choice, model_name, note_renamed, read_model, read_title, recent_titling,
   refused_write, title_fault, title_rule, write_atomic, TITLING_SUFFIX } = require('./plan_common');
 const steward_table = require('./steward_table');
@@ -90,13 +91,6 @@ const OLD_BUILD = ' The VS Code window "%s" shows it but took no request; it may
 const WIN = process.platform === 'win32';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-function is_dict(v) {
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-}
-
 /* dict.get(key): the value, or null (None) when `o` has no such key. A Map is read as a dict too. */
 function get(o, key) {
   if (o instanceof Map) return o.has(key) ? o.get(key) : null;
@@ -108,7 +102,8 @@ function attr(o, name, dflt) {
   return o !== null && o !== undefined && o[name] !== undefined ? o[name] : dflt;
 }
 
-/* Python's truth of `v`: an empty string, list or dict is false, any other object true. */
+/* Python's truth of `v`: an empty string, list or dict is false, any other object true. Unlike pycompat's truthy, a
+   Set or a Map counts by its size, NaN is false and a PyFloat is true. */
 function truthy(v) {
   if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
   if (v instanceof Map || v instanceof Set) return v.size > 0;
@@ -136,30 +131,6 @@ function iter_of(v) {
   if (typeof v === 'string') return [...v];
   if (is_dict(v)) return Object.keys(v);
   throw new TypeError(`'${type_name(v)}' object is not iterable`);
-}
-
-// The characters str.isprintable() refuses, other than the ones repr() escapes by name.
-const NOT_PRINTABLE = /^[\p{C}\p{Z}]$/u;
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-
-/* repr() of string `s`: in single quotes, or double ones when it holds a single quote and no double one; a backslash,
-   the quote and characters that are not printable escaped. */
-function repr_str(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !NOT_PRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
 }
 
 /* repr() of a value json.load can give. */
@@ -196,10 +167,8 @@ function pct(fmt, ...args) {
 
 // The characters str.strip() takes for white space.
 const SPACE = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
-const LEADING = new RegExp(`^[${SPACE}]+`);
 const TRAILING = new RegExp(`[${SPACE}]+$`);
 const rstrip = (s) => s.replace(TRAILING, '');
-const strip = (s) => rstrip(s.replace(LEADING, ''));
 
 /* s[start:end] counted in characters, as Python counts them. */
 const cut = (s, start, end) => [...s].slice(start, end).join('');
@@ -241,15 +210,7 @@ function params(rest, defaults) {
 /* ---- os and os.path as Python has them ---- */
 
 /* os.path.split(p), os.path.basename(p), os.path.dirname(p) and os.path.join(a, ...names). */
-const { split, basename, dirname, join } = os_path;
-
-function exists(p) {
-  try { fs.statSync(p); return true; } catch (_) { return false; }
-}
-
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
-}
+const { split, basename, dirname, join, exists, isdir } = os_path;
 
 /* str() of the OSError Python raises where Node's file call failed with `e`, as pycompat words it on this system:
    "[Errno 13] Permission denied: 'file'", "[WinError 3] ...: 'file'", with " -> 'other'" for a call on two files. */
@@ -259,7 +220,8 @@ function os_error_str(e) {
 }
 
 /* os.makedirs(name, exist_ok=True): each folder made in turn from the top, so that an error names the folder that could
-   not be made. */
+   not be made. Kept here rather than pycompat's makedirs: no folder already there is an error here, and it takes no
+   exist_ok. */
 function makedirs(name) {
   let [head, tail] = split(name);
   if (!tail) [head, tail] = split(head);
@@ -278,7 +240,8 @@ function makedirs(name) {
 // kept, which json.load then refuses.
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-/* json.load() of file `file`; throws where Python raises OSError or ValueError. */
+/* json.load() of file `file`; throws where Python raises OSError or ValueError. Kept here: the other modules' load_json
+   take the text, or give null for a file they cannot read. */
 const load_json = (file) => JSON.parse(UTF8.decode(fs.readFileSync(file)));
 
 /* ---- the module ---- */

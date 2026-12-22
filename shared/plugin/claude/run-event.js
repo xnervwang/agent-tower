@@ -29,7 +29,8 @@ const TABLE = {
 // the settings that mode turns off themselves.
 const UNLOADED_SKIPS = ['tell-message-from.js'];
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a str, a list or
+   a dict is named by its typeof (string, object): asList() names only a value that is none of them. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'boolean') return 'bool';

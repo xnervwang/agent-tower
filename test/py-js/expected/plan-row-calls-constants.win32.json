@@ -1,0 +1,20 @@
+{
+ "calls": [
+  {
+   "value": "Nothing was written: %s is in format %d, newer than format %d, the one this copy of the work plan plugin writes. A newer version of Agent Tower wrote it, and changing it here would lose what that format holds. Track what is left in your reply until this editor runs that version."
+  },
+  {
+   "value": [
+    "add",
+    "summary",
+    "status"
+   ]
+  },
+  {
+   "value": "When you know which conversation it waits for, name it with --awaits and its key, so that the row shows it; do not guess a key."
+  },
+  {
+   "value": null
+  }
+ ]
+}

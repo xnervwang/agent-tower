@@ -1,0 +1,141 @@
+{
+ "calls": [
+  {
+   "value": [
+    {
+     "format": 1,
+     "resources": [
+      {
+       "added": "<masked>",
+       "kind": "dir",
+       "machine": "{HOSTNAME}",
+       "path": "{ROOT}/data",
+       "stat": {
+        "dev": "<masked>",
+        "ino": "<masked>"
+       }
+      }
+     ]
+    },
+    true
+   ]
+  },
+  {
+   "value": [
+    {
+     "format": 3,
+     "resources": []
+    },
+    false
+   ]
+  },
+  {
+   "value": [
+    {
+     "format": -4,
+     "resources": []
+    },
+    true
+   ]
+  },
+  {
+   "message": "{ROOT}/r/bad.json could not be read (Expecting value: line 1 column 29 (char 28)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/empty.json could not be read (Expecting value: line 1 column 1 (char 0)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/space.json could not be read (Expecting value: line 2 column 1 (char 3)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/str.json is not a registration of resources; nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/fmt-str.json is not a registration of resources; nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/dir.json could not be read (Is a directory); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/esc.json could not be read (Invalid \\escape: line 1 column 30 (char 29)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/u.json could not be read (Invalid \\uXXXX escape: line 1 column 31 (char 30)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/ctl.json could not be read (Invalid control character at: line 1 column 31 (char 30)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/open.json could not be read (Unterminated string starting at: line 1 column 29 (char 28)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/extra.json could not be read (Extra data: line 1 column 32 (char 31)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/colon.json could not be read (Expecting ':' delimiter: line 1 column 11 (char 10)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "{ROOT}/r/key.json could not be read (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)); nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "value": [
+    {
+     "format": 1,
+     "resources": [
+      "é😀"
+     ]
+    },
+    true
+   ]
+  },
+  {
+   "value": [
+    {
+     "format": 1,
+     "resources": []
+    },
+    true
+   ]
+  },
+  {
+   "value": {
+    "format": 1,
+    "resources": [
+     {
+      "added": "<masked>",
+      "kind": "dir",
+      "machine": "{HOSTNAME}",
+      "path": "{ROOT}/data",
+      "stat": {
+       "dev": "<masked>",
+       "ino": "<masked>"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "message": "{ROOT}/r/newer.json was written by a newer Agent Tower (format 3), so this one only reads it; nothing was changed.",
+   "raised": "Refused"
+  },
+  {
+   "value": {
+    "format": 1,
+    "resources": []
+   }
+  }
+ ]
+}

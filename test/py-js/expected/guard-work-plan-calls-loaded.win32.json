@@ -1,0 +1,317 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": 900
+  },
+  {
+   "value": 12
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f][0-9A-Fa-f-]{7,}\\.json$"
+   }
+  },
+  {
+   "value": "agentTower.chat"
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "2 questions in one"
+  },
+  {
+   "value": "3 questions in one"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'NoneType' object has no attribute 'append'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'dict' object has no attribute 'append'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    [
+     "A",
+     "901 characters"
+    ],
+    [
+     "A",
+     "2 questions in one"
+    ],
+    [
+     "(untitled)",
+     "13 lines"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "Depth 0",
+     "901 characters"
+    ],
+    [
+     "Depth 1",
+     "901 characters"
+    ],
+    [
+     "Depth 2",
+     "901 characters"
+    ],
+    [
+     "Depth 3",
+     "901 characters"
+    ],
+    [
+     "Depth 4",
+     "901 characters"
+    ],
+    [
+     "Depth 5",
+     "901 characters"
+    ],
+    [
+     "Depth 6",
+     "901 characters"
+    ],
+    [
+     "Depth 7",
+     "901 characters"
+    ],
+    [
+     "Depth 8",
+     "901 characters"
+    ],
+    [
+     "Depth 9",
+     "901 characters"
+    ],
+    [
+     "Depth 10",
+     "901 characters"
+    ],
+    [
+     "Depth 11",
+     "901 characters"
+    ],
+    [
+     "Depth 12",
+     "901 characters"
+    ],
+    [
+     "Depth 13",
+     "901 characters"
+    ],
+    [
+     "Depth 14",
+     "901 characters"
+    ],
+    [
+     "Depth 15",
+     "901 characters"
+    ],
+    [
+     "Depth 16",
+     "901 characters"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "12",
+     "1500 characters"
+    ]
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    [
+     "(a row in this edit)",
+     "901 characters"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "(a row in this edit)",
+     "13 lines"
+    ],
+    [
+     "(a row in this edit)",
+     "2 questions in one"
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"Edited row\",\n      \"state\": \"doing\",\n      \"detail\": \"short\"\n    },\n    {\n      \"title\": \"Third row\",\n      \"state\": \"todo\",\n      \"detail\": \"short\"\n    }\n  ]\n}\n"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{\n  \"version\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"Edited row\",\n      \"state\": \"doing\",\n      \"detail\": \"long\"\n    },\n    {\n      \"title\": \"Other row\",\n      \"state\": \"todo\",\n      \"detail\": \"long\"\n    }\n  ]\n}\n"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "ok\n"
+  },
+  {
+   "value": "-a-\n-b-\n-c-\n-"
+  },
+  {
+   "value": "bom"
+  },
+  {
+   "value": "|a|😀|b|😀|"
+  },
+  {
+   "value": "a😀b😀"
+  },
+  {
+   "value": "a!😀"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": 0
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "files": {
+  "file.txt": "x"
+ },
+ "status": 1,
+ "stderr": "Could not create {ROOT}\\file.txt\\data for the plan (The system cannot find the path specified).\n",
+ "stdout": ""
+}

@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "usage: resources.<script> [-h] plan {add,drop,list,share} ...\nresources.<script>: error: unrecognized arguments: extra\n",
+ "stdout": ""
+}

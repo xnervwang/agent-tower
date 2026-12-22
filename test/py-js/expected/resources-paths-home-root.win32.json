@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}\\home\\.agent-tower-chat"
+  },
+  {
+   "value": "{ROOT}\\home\\x"
+  }
+ ]
+}

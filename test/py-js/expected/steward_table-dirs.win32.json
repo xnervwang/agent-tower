@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/shared\\supervisors"
+  },
+  {
+   "value": "{ROOT}/shared\\supervisors"
+  },
+  {
+   "value": "{ROOT}/shared\\supervisors"
+  },
+  {
+   "value": "{ROOT}/shared\\supervisors"
+  },
+  {
+   "value": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/data"
+  },
+  {
+   "value": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/config\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/shared\\supervisors"
+  },
+  {
+   "value": "{ROOT}/data"
+  }
+ ]
+}
