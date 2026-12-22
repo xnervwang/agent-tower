@@ -83,9 +83,10 @@ If VS Code closes with a temporary conversation still open, its tab comes back w
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | Minutes, 1 to 1440, to keep a closed temporary conversation before it is deleted, unless you choose **Keep** |
+| `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | Minutes, 1 to 1440, to keep a closed temporary conversation before it is deleted, unless you choose **Keep**. For one a [scheduled task](scheduled-tasks-new-conversations.md#temporary-conversations) started, the minutes after its turn ends |
 
 ## See also
 
 - [Conversations sidebar](conversations.md)
+- [Temporary conversations that a scheduled task starts](scheduled-tasks-new-conversations.md#temporary-conversations)
 - [Settings and commands](settings.md)

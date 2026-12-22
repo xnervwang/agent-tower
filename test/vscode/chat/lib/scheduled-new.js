@@ -5,11 +5,12 @@
 'use strict';
 /*
  * Step scheduled-new of test/vscode/chat/run.js: a scheduled task that starts a new conversation each time, in a window
- * of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks and agentTower.chat.scheduledNewConversations
- * on, on the run's fake backend, whose agent is OpenCode.
+ * of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks on and agentTower.chat.scheduledNewConversations
+ * not set, as it is on by default, on the run's fake backend, whose agent is OpenCode.
  *
  * - The window tells the host the second setting (enabled.json newConversations).
- * - New Scheduled Task's list of conversations ends with Start a new conversation; choosing it shows the new
+ * - New Scheduled Task's list of conversations ends with Start a new conversation and Start a new temporary
+ *   conversation (lib/scheduled-temp.js has the second); choosing the first shows the new
  *   conversation's fields: the folder, this window's first and chosen, the agent, and its model, effort and mode, blank
  *   for the agent's defaults. Create makes a task that starts a new OpenCode conversation in this window's folder.
  * - Run now: the conversation host starts a conversation in the folder and sends it the prompt, whose fake backend
@@ -31,7 +32,7 @@ const PROMPT = `Look at the build with fresh eyes.\nPlay: ${JSON.stringify([{ ty
 async function run(t) {
   const T = { ...t, name: NAME };
   const { check, shot, until, sleep } = T;
-  const prof = windowFor(T, 'sched-new', { settings: { 'agentTower.chat.scheduledNewConversations': true } });
+  const prof = windowFor(T, 'sched-new', { settings: { 'agentTower.chat.scheduledNewConversations': undefined } });
   const store = storeOf(prof.base);
   let w = null;
   try {
@@ -42,14 +43,15 @@ async function run(t) {
     if (!c) return;
     const folder = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const sw = await until(() => { const e = store.enabled(); return e && e.newConversations === true ? e : null; }, 15000);
-    check(!!sw && sw.enabled === true, `${NAME}: the window tells the host that tasks may start a new conversation`, store.enabled());
+    check(!!sw && sw.enabled === true, `${NAME}: with the setting not set, the window tells the host that tasks may start a new conversation`, store.enabled());
 
     // N1. The form.
     await k.exec('agentTower.newScheduledTask');
     const f = await k.form('New Scheduled Task');
     if (!check(!!f, `${NAME}: New Scheduled Task opens its form`, await k.tabs())) return;
     const offered = await f.evaluate(() => [...document.querySelectorAll('#target optgroup')].map((g) => ({ label: g.label, values: [...g.querySelectorAll('option')].map((o) => o.value) }))).catch(() => []);
-    check(offered.some((g) => g.label === 'Each time' && g.values.includes('new')), `${NAME}: the form's list of conversations ends with Start a new conversation`, offered);
+    check(offered.some((g) => g.label === 'Each time' && g.values.join() === 'new,new-temp'),
+      `${NAME}: the form's list of conversations ends with Start a new conversation and Start a new temporary conversation`, offered);
     await f.evaluate(() => { const s = document.getElementById('target'); s.value = 'new'; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await f.selectOption('#engine', 'opencode').catch(() => {});
     await k.fill(f, { name: TASK, prompt: PROMPT, preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });

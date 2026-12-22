@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Where the work plan plugin keeps Claude Code's plans, and where the supervisors' table is. The plugin's data folder is
- * NAME in <config>/plugins/data; the work plan plugin defines it in opencode-plugin/agent-work-plan/hooks/claude_data.py,
+ * NAME in <config>/plugins/data; the work plan plugin defines it in opencode-plugin/agent-work-plan/hooks/claude_data.js,
  * a copy of the file from Agent Tower, and the name is read from that copy, so it is written only there. `names()`
  * caches it after the first read that finds it, because the file is in the extension's own folder and does not change
  * while the extension runs. The work plan plugin's index.js runs inside OpenCode as a single file and so names the
@@ -18,16 +18,16 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 
-const RULE = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks', 'claude_data.py');
+const RULE = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks', 'claude_data.js');
 
-/** { name } from the text of claude_data.py, or null when it is missing. */
+/** { name } from the text of claude_data.js, or null when it is missing. */
 function namesIn(text) {
-  const m = /^NAME = "([^"/\\]+)"\r?$/m.exec(String(text || ''));
+  const m = /^const NAME = '([^'/\\]+)';\r?$/m.exec(String(text || ''));
   return m ? { name: m[1] } : null;
 }
 
 let kept = null;
-/** The names in the shipped claude_data.py, or null when it cannot be read. */
+/** The names in the shipped claude_data.js, or null when it cannot be read. */
 function names() {
   if (kept) return kept;
   let text;

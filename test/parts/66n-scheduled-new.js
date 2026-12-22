@@ -54,8 +54,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     choices: [], missing: null, zones: [], preview: null, error: '', newOn, folders });
   eq([/<option value="new"/.test(htmlOf(false)), /id="folder"/.test(htmlOf(false))], [false, false], 'with the setting off the form offers no new conversation');
   const on = htmlOf(true);
-  eq([/<optgroup label="Each time"><option value="new">Start a new conversation<\/option><\/optgroup>/.test(on), /<option value="\/w\/budget" selected>budget \(this window\) — \/w\/budget<\/option>/.test(on),
-    /<option value="\/w\/notes">notes — \/w\/notes<\/option>/.test(on), /<select name="engine" id="engine"><option value="claude" selected>Claude Code<\/option><option value="codex">Codex<\/option><option value="antigravity" data-closed-why="[^"]+">Antigravity<\/option><option value="opencode">OpenCode<\/option><\/select>/.test(on),
+  eq([/<optgroup label="Each time"><option value="new">Start a new conversation<\/option><option value="new-temp">Start a new temporary conversation<\/option><\/optgroup>/.test(on), /<option value="\/w\/budget" selected>budget \(this window\) — \/w\/budget<\/option>/.test(on),
+    /<option value="\/w\/notes">notes — \/w\/notes<\/option>/.test(on), /<select name="engine" id="engine"><option value="claude" selected>Claude Code<\/option><option value="codex">Codex<\/option><option value="antigravity" data-closed-why="[^"]+" data-temp-why="[^"]+">Antigravity<\/option><option value="opencode">OpenCode<\/option><\/select>/.test(on),
     /<input id="mode" name="mode" type="text" list="modes" value="" placeholder="The agent's default"/.test(on)],
   [true, true, true, true, true], 'with it on, it does: this window\'s folder first and chosen, then the trusted ones, the agents, and blank run settings for the agent\'s defaults');
   const kept = { id: 'aaaaaaaaaab1', revision: 3, name: 'Fresh start', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: true,

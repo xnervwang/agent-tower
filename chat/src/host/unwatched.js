@@ -109,7 +109,7 @@ const HEAD = `Supervisor notice from ${brand.displayName}, not a message from th
 const ASK = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command'
   + ' that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.';
 /* The ending a supervisor notice from Agent Tower's core has for the same lead (src/supervisors/table.js): a Claude Code
-   supervisor peeks with steward-peek.py and may answer [[quiet]]; a Codex or OpenCode one peeks with supervise_peek and
+   supervisor peeks with steward-peek.js and may answer [[quiet]]; a Codex or OpenCode one peeks with supervise_peek and
    answers with a dash. `lead` is the lead ({ sourceId }), or true for one that is not Claude Code's. */
 const noticeText = (lines, lead = null) => withEnd(HEAD + lines.join('\n') + ASK
   + (lead === true || (lead && lead.sourceId && lead.sourceId !== 'claude-code') ? PEEK_TOOLS : PEEK_SKILL));

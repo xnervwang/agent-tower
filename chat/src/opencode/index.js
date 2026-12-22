@@ -2337,6 +2337,21 @@ function createOpenCode(opts = {}) {
     /* Whether OpenCode runs this session for a subagent of another one, as far as this window has learned. */
     isChild(id) { return isChild(id); },
 
+    /* The session ids of `id`'s subagents and theirs, which OpenCode deletes with it: those this window learned while
+       their turns ran, and on OpenCode 2 those whose parent the rows of /api session.list name (lookUpParents). */
+    async subagentsOf(id) {
+      const p = await ensure();
+      if (((p.found.version && p.found.version.major) || 1) >= 2) await lookUpParents(p, []);
+      noteKinds([]);
+      const out = [];
+      const seen = new Set([String(id || '')]);
+      for (let i = -1; i < out.length; i++) {
+        const parent = i < 0 ? String(id || '') : out[i];
+        for (const [child, of] of parents) if (of === parent && !seen.has(child)) { seen.add(child); out.push(child); }
+      }
+      return out;
+    },
+
     onDidChangeSessions: changed.event,
 
     async createSession(cwd, { model } = {}) {

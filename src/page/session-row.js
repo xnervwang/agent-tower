@@ -199,6 +199,16 @@
       }
       for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
       if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
+      /* The plan's waits (src/dep-graph.js countsOf): rows waiting on the user, on other conversations, and rows of other
+         conversations waiting on this one; the dependency graph tab draws the same. */
+      if (row.deps) {
+        const d = row.deps;
+        const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+        const dep = (cls, text, tip) => { const x = el('span', `sl-dep ${cls}`, text); x.title = tip; marks.push(x); };
+        if (d.user > 0) dep('sl-dep-you', String(d.user), `${rows(d.user)} of its plan wait on you`);
+        if (d.others > 0) dep('sl-dep-out', `\u2192${d.others}`, `${rows(d.others)} of its plan wait on other conversations`);
+        if (d.waitedBy > 0) dep('sl-dep-in', `\u2190${d.waitedBy}`, `${rows(d.waitedBy)} of other conversations' plans wait on it`);
+      }
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {

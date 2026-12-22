@@ -21,9 +21,11 @@
  * Folders are put together as Python's os.path does (posixpath, or ntpath on Windows): the parts are joined as they are
  * given, without the clean-up Node's path.join does, and ~ is the home folder os.path.expanduser finds.
  *
- * Only Node's os module is required, so that a hook can ask this before it decides whether it has anything to do.
+ * Only Node's os module and pycompat (which needs Node's fs and os alone) are required, so that a hook can ask this
+ * before it decides whether it has anything to do.
  */
 const os = require('os');
+const { os_path } = require('./pycompat');
 
 /* The data folder of the plugin as Agent Tower registers it. */
 const NAME = 'agent-work-plan-agent-tower';
@@ -34,7 +36,6 @@ const SUPERVISORS_ENV = 'AGENT_TOWER_SUPERVISORS';
 const SUPERVISORS = 'supervisors';
 
 const WINDOWS = process.platform === 'win32';
-const SEPS = WINDOWS ? '\\/' : '/';
 
 /* Python's name for the type of `v`, as its messages give it. */
 function typeName(v) {
@@ -56,68 +57,11 @@ function fspath(v) {
 /* Whether Python takes `v` as true: an empty list or dict is false, as are None, False, 0 and ''. */
 const truthy = (v) => (Array.isArray(v) ? v.length > 0 : v && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v));
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. Indexed by code point, as
-   Python indexes a str. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
 /* os.path.join(a, ...parts) for `parts` that are strings. */
-function join(a, ...parts) {
-  const first = fspath(a);
-  if (!WINDOWS) {
-    let out = first;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  let [drive, rest] = splitdrive(first);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
-}
+const join = (a, ...parts) => os_path.join(fspath(a), ...parts);
 
 /* os.path.isabs(s). */
-function isabs(s) {
-  const t = fspath(s);
-  if (!WINDOWS) return t.startsWith('/');
-  if (t.replace(/\//g, '\\').startsWith('\\\\?\\')) return true;
-  const rest = splitdrive(t)[1];
-  return rest.length > 0 && SEPS.includes(rest[0]);
-}
+const isabs = (s) => os_path.isabs(fspath(s));
 
 /* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
    of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */

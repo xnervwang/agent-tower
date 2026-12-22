@@ -24,7 +24,7 @@ The command matches your keywords against each skill's name, its description, an
 
 ## Run the search
 
-The note gives the exact command in the form `<Python> <path>/skill-search.py <session id> <keywords>`. Run it as given, with your keywords added at the end. If no note in this conversation gives the command, skill search is off here. Do not look for the script.
+The note gives the exact command in the form `<launcher> <path>/skill-search.js <session id> <keywords>`, `<launcher>` being the program that starts the plugin's scripts on this machine. Run it as given, with your keywords added at the end. If no note in this conversation gives the command, skill search is off here. Do not look for the script.
 
 Run it as a shell command. In PowerShell, prefix the command with `&` and a space when the note calls for it.
 

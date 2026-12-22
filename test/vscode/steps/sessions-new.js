@@ -106,7 +106,7 @@ module.exports = {
     }, 8000, 300);
     check(!!icons && /\bcodicon-add\b/.test(icons[0]) && /\bcodicon-new-folder\b/.test(icons[1]),
       'the title bar has New Session with the plus icon and New Group with the folder icon, named so when hovered', icons);
-    await look('sessions-title-bar', { expect: 'The top of the Conversations sidebar: after the view\'s name, the search and filter icons, then a plus icon and a folder icon with a small plus, then the "..." icon; the New bar below.' },
+    await look('sessions-title-bar', { expect: 'The top of the Conversations sidebar: after the view\'s name, the search and filter icons, then a plus icon, a folder icon with a small plus and three small circles joined by lines, then the "..." icon; the New bar below.' },
       sidebarBox());
     const made = (await calls('codex')).filter((c) => c[0] === 'create').length;
     await viaUi('agentTower.newSession', () => titleButton('New Session').click({ timeout: 10000 }));

@@ -6,7 +6,7 @@
  "env": {
   "CLAUDE_PLUGIN_DATA": "",
   "CLAUDE_CONFIG_DIR": "{ROOT}/config",
-  "RE_ARGV": "[\"run-event\", \"{ROOT}/other\"]"
+  "RE_ARGV": "[\"run-event\", \"{ROOT/}/other\"]"
  },
  "files": {
   "data/config.json": "{\"unloaded\": true}\n",

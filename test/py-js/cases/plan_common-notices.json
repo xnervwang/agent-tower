@@ -645,7 +645,8 @@
     null,
     "\\N{EM DASH}",
     "—"
-   ]
+   ],
+   "python_below": "3.8"
   },
   {
    "function": "latest_reply_matches",

@@ -8,18 +8,28 @@
  * of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks on, on a task made through the form for an
  * OpenCode conversation on the run's fake backend.
  *
- * - The row's buttons show while the pointer is over it.
+ * - The row says how often the task runs, "Every day at 06:00 · 0 6 * * *", its hover text the whole cron line and the
+ *   zone; its buttons (Run now, Pause, Show All Runs, Edit, Delete) show while the pointer is over it.
  * - Run now: the conversation host sends the prompt to the conversation, whose fake backend answers (the prompt's last
  *   line has it play a reply). Its record ends done with the reply as its summary; the row says Done with a count of one
- *   result not seen, and its arrow shows the run, which marks it seen. On the conversation's page the message is folded
- *   to its `Scheduled task "<its name>"` line, whose hover names the task, and the reply follows it.
+ *   result not seen, and its arrow shows the run, which marks it seen. The task's next time is the one it had. On the
+ *   conversation's page the message is folded to its `Scheduled task "<its name>"` line, whose hover names the task,
+ *   and the reply follows it.
+ * - A one-time task for tomorrow, run now: that run is its one run. The task is done ("Ran once; finished"), its time
+ *   starts no run, and its row says "Once · <its time>" and that it is removed automatically in 3 days.
+ * - One-time tasks that ended some days ago (written into the host's files with the time they ended, in place of a
+ *   clock set ahead): one past its 3 days is removed by the host, its files with it; one ended 2 days ago says it goes in
+ *   1 day, and goes once agentTower.chat.scheduledTasksRemoveOneTimeAfterDays is set to 1, which the window writes to
+ *   enabled.json. The task run now is deleted from its row's Delete.
  * - Pause pauses it (Paused, Resume in Pause's place) and Resume makes it active again.
  * - Edit opens the form with the task's fields; Save with a new name and prompt keeps them, the prompt as a new
  *   revision.
  * - Pause All Scheduled Tasks pauses every active task and says how many.
  * - Delete asks first, in a modal dialog, and then takes the task out of the list and the host's files.
  */
-const { windowFor, storeOf, kit, PANEL } = require('./scheduled-kit');
+const path = require('path');
+const crypto = require('crypto');
+const { windowFor, storeOf, kit, PANEL, ROOT } = require('./scheduled-kit');
 
 const NAME = 'scheduled-run';
 const TASK = 'Run check';
@@ -27,6 +37,9 @@ const EDITED = 'Run check, edited';
 const REPLY = 'The build is green.';
 const PROMPT = `Look at the build.\nPlay: ${JSON.stringify([{ type: 'text', delta: REPLY }])}`;
 const PROMPT2 = `Look at the build again.\nPlay: ${JSON.stringify([{ type: 'text', delta: 'Still green.' }])}`;
+const ONCE = 'Once check';
+const ONCE_PROMPT = `Look at the release once.\nPlay: ${JSON.stringify([{ type: 'text', delta: 'Released.' }])}`;
+const DAY = 86400e3;
 
 /* In a chat page: the folded lines of the messages that did not come from the user. */
 function linesOnPage() {
@@ -51,15 +64,20 @@ async function run(t) {
     let f = await k.view();
     const listed = f ? await k.until(f, (r) => !!k.row(r, task.id), 30000) : null;
     if (!check(!!listed, `${NAME}: the view lists the task the form made`, listed)) return;
+    const first = k.row(listed, task.id);
+    check(first.freq === 'Every day at 06:00 · 0 6 * * *' && first.freqTitle === 'Cron: 0 6 * * * · Time zone: UTC',
+      `${NAME}: the row says how often the task runs, the words then the cron line, its hover text the whole cron line and the zone`, first);
 
     // R1. The buttons show while the pointer is over the row.
     await k.away();
     const still = k.row(await k.read(f), task.id);
     const over = await k.hovered(f, task.id);
-    check(!!still && !still.actsShown && !!over && over.actsShown && over.acts.map((b) => b.act).join() === 'run,pause,edit,remove' && over.acts.every((b) => !b.disabled),
-      `${NAME}: Run now, Pause, Edit and Delete show while the pointer is over the task's row, and not otherwise`, { still, over });
+    check(!!still && !still.actsShown && !!over && over.actsShown && over.acts.map((b) => b.act).join() === 'run,pause,history,edit,remove' && over.acts.every((b) => !b.disabled),
+      `${NAME}: Run now, Pause, Show All Runs, Edit and Delete show while the pointer is over the task's row, and not otherwise`, { still, over });
 
     // R2. Run now.
+    const dueBefore = (store.state(task.id) || {}).nextDueAt;
+    const nextBefore = first.next;
     await k.act(f, task.id, 'run');
     const ran = await until(() => { const r = store.runs(task.id).find((x) => x.outcome !== 'dispatched'); return r || null; }, 90000, 500);
     check(!!ran && ran.outcome === 'done' && ran.summary === REPLY && ran.conversationKey === `opencode:${c.id}` && ran.dispatchedAt > 0,
@@ -72,6 +90,9 @@ async function run(t) {
     check(!!run1 && run1.what === 'Done' && run1.summary === REPLY, `${NAME}: its arrow shows the run, Done, with the reply's first words`, opened && k.row(opened, task.id));
     const seen = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !x.unseen; }, 30000);
     check(!!seen && store.runs(task.id).every((x) => x.seen === true), `${NAME}: shown, the run is marked seen, and the count goes`, seen ? k.row(seen, task.id) : store.runs(task.id));
+    const afterRun = store.state(task.id) || {};
+    check(afterRun.status === 'active' && afterRun.nextDueAt === dueBefore && !!seen && k.row(seen, task.id).next === nextBefore,
+      `${NAME}: Run now on a repeating task leaves its next time as it was`, { before: dueBefore, after: afterRun, row: seen && k.row(seen, task.id) });
     await k.toastsAway();
     await k.away();
     const rough = await k.look(f);
@@ -88,6 +109,64 @@ async function run(t) {
     check(!!line && line.tip === `Sent by the scheduled task "${TASK}", not by you` && line.preview.startsWith('Look at the build.'),
       `${NAME}: on the conversation's page the message is folded to its Scheduled task line, whose hover names the task`, lines);
     check(!!await c.ended(REPLY, 15000), `${NAME}: and the conversation's reply follows it`, await c.state().catch(() => null));
+
+    // R2b. A one-time task run now: its one run.
+    f = (await k.view()) || f;
+    const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+    const once = await k.makeTask({ name: ONCE, target: c.id, prompt: ONCE_PROMPT, preset: 'once', at: `${tomorrow}T23:00`, tz: 'UTC', whenClosed: false });
+    if (!once) return;
+    const onceListed = await k.until(f, (r) => { const x = k.row(r, once.id); return !!x && !!x.next; }, 30000);
+    check(!!onceListed && /^Once · [A-Z][a-z]{2} \d{1,2}, 23:00$/.test(k.row(onceListed, once.id).freq) && k.row(onceListed, once.id).freqTitle === `Once at ${tomorrow} 23:00 · Time zone: UTC`,
+      `${NAME}: a one-time task's row says it runs once, and when`, onceListed && k.row(onceListed, once.id));
+    await k.act(f, once.id, 'run');
+    const onceRan = await until(() => { const r = store.runs(once.id).find((x) => x.outcome !== 'dispatched'); return r || null; }, 90000, 500);
+    const finished = await k.until(f, (r) => { const x = k.row(r, once.id); return !!x && x.status === 'Ran once; finished' && x.removal === 'Removed automatically in 3 days' && !x.next; }, 45000);
+    const onceState = store.state(once.id) || {};
+    check(!!onceRan && onceRan.outcome === 'done' && onceState.status === 'done' && onceState.endedAt > 0 && onceState.runNowSlot > 0 && store.runs(once.id).length === 1 && !!finished,
+      `${NAME}: Run now on a one-time task is its one run: the task is done, its time starts nothing, and its row says Ran once; finished and that it is removed automatically in 3 days`,
+      { run: onceRan, state: onceState, row: finished ? k.row(finished, once.id) : k.row(await k.read(f), once.id) });
+    check(!!finished && /^Removed around .+: one-time tasks are removed 3 days after they ran or were missed \(agentTower\.chat\.scheduledTasksRemoveOneTimeAfterDays\)\.$/.test(k.row(finished, once.id).removalTitle),
+      `${NAME}: its hover text says when and why, naming the setting`, finished && k.row(finished, once.id));
+    await k.toastsAway();
+    await k.away();
+    const onceRough = await k.look(f);
+    check(onceRough.length === 0, `${NAME}: nothing of the two rows is cut off, overlaps or reaches past its edge`, onceRough);
+    await shot('scheduled-run-01-once', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: `The bottom panel on its Scheduled tasks tab: under "ws" two tasks. "${TASK}": its conversation and next run, then a line "Every day at 06:00 · 0 6 * * *", then "Done". `
+        + `"${ONCE}": its conversation, then a line "Once · <a date>, 23:00", then "Ran once; finished" in green, "· Done", "just now" and "· Removed automatically in 3 days". Nothing cut off or overlapping.` });
+
+    // R2c. One-time tasks that ended days ago go after their days; the days follow the setting.
+    const { machineId, machineLabel } = require(path.join(ROOT, 'src', 'schedules', 'machine.js'));
+    const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
+    const ended = (name, endedAt) => {
+      const id = crypto.randomBytes(6).toString('hex');
+      const at = Date.now();
+      store.put({ id, revision: 1, name, machine: machineId(), machineLabel: machineLabel(), target: { kind: 'conversation', key: `opencode:${c.id}`, engine: 'opencode', sessionId: c.id, cwd },
+        prompt: 'Look once.', schedule: { type: 'at', at: new Date(endedAt - 60e3).toISOString().slice(0, 16) }, tz: 'UTC', catchUp: true, expiresAt: null, whenClosed: false,
+        permission: { recorded: '' }, maxRunMinutes: 120, createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at }, trust: null, createdAt: at, updatedAt: at },
+      { status: 'done', pausedReason: null, nextDueAt: 0, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 }, endedAt });
+      return id;
+    };
+    const old = ended('Ended four days ago', Date.now() - 3 * DAY - 10 * 60e3);
+    const two = ended('Ended two days ago', Date.now() - 2 * DAY);
+    f = (await k.again()) || f;
+    const swept = await until(() => (!store.task(old) && store.runs(old).length === 0 && !store.state(old) ? true : null), 90000, 500);
+    const twoShown = await k.until(f, (r) => { const x = k.row(r, two); return !!x && !k.row(r, old) && x.removal === 'Removed automatically in 1 day'; }, 60000);
+    check(!!swept && !!twoShown, `${NAME}: the host removes a one-time task past its 3 days, its files with it, and one that ended 2 days ago says it goes in 1 day`,
+      { files: { task: store.task(old), state: store.state(old) }, view: twoShown || await k.read(f) });
+    await k.setting('agentTower.chat.scheduledTasksRemoveOneTimeAfterDays', 1);
+    const written = await until(() => { const e = store.enabled(); return e && e.removeOneTimeAfterDays === 1 ? e : null; }, 15000);
+    const sweptTwo = await until(() => (!store.task(two) ? true : null), 90000, 500);
+    const oneDay = await k.until(f, (r) => !k.row(r, two) && (k.row(r, once.id) || {}).removal === 'Removed automatically in 1 day', 60000);
+    check(!!written && !!sweptTwo && !!oneDay, `${NAME}: with the setting at 1 day, written to enabled.json, the one that ended 2 days ago goes, and the task run now says it goes in 1 day`,
+      { enabled: store.enabled(), view: oneDay || await k.read(f) });
+    await k.setting('agentTower.chat.scheduledTasksRemoveOneTimeAfterDays', undefined);
+    await k.act(f, once.id, 'remove');
+    const askedOnce = await until(() => k.dialog(), 10000);
+    check(!!askedOnce && /Its conversation stays as it is\./.test(askedOnce.detail), `${NAME}: Delete on the one-time task asks first, its conversation staying as it is`, askedOnce);
+    if (askedOnce) await k.pressDialog('Delete');
+    const onceGone = await k.until(f, (r) => !k.row(r, once.id), 30000);
+    check(!!onceGone && !store.task(once.id), `${NAME}: and takes it out of the list and the host's files`, onceGone || await k.read(f));
 
     // R3. Pause and Resume.
     f = (await k.view()) || f;

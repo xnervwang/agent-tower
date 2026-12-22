@@ -202,7 +202,7 @@ function emitter() {
  *                      VS Code restored and has not shown since (deps.restored)
  *   planPath(id)       optional: src/workplan planPath
  *   brief()            optional: whether the conversations keep a brief in their plans now
- *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
+ *   planNotice()       optional: null or the row Agent Tower shows above the plan (the plugin not in place, say)
  *   logo()             { light, dark } Uris, or null
  *   rowIcons()         optional: { stopped, working, waiting, background } of { light, dark } Uris, the session list's
  *                      row icons, with `missing` while OpenCode is not found (src/host/logo.js missingIconSets), or null

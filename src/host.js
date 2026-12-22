@@ -61,7 +61,7 @@ const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', '
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
   'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'newScheduledTask', 'showScheduledTasks',
-  'pauseAllScheduledTasks', 'nextConversation', 'previousConversation'];
+  'pauseAllScheduledTasks', 'openDependencyGraph', 'nextConversation', 'previousConversation'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
@@ -96,6 +96,19 @@ function start(context, log, opts = {}) {
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); try { fn(); } catch (e) { say(`${(e && e.stack) || e}`); } }, ms); timers.add(t); return t; };
   let closing = false;
   let views = null;
+  /* The chat pages' listeners of the dependency graph (core.depGraph), kept here because a page restored at start-up asks
+     before the views are built; hookDep() joins them to the graph once it is there. */
+  const depChanged = new Set();
+  const depWanted = new Set();
+  let depHooked = null;
+  const hookDep = () => {
+    const g = views && views.depGraph;
+    if (!g || depHooked === g) return;
+    depHooked = g;
+    g.onDidChange(() => { for (const fn of [...depChanged]) { try { fn(); } catch (_) { /* a failing listener is ignored */ } } });
+    g.onDidWantMap((a, b) => { for (const fn of [...depWanted]) { try { fn(a, b); } catch (_) { /* a failing listener is ignored */ } } });
+    for (const fn of [...depChanged]) { try { fn(); } catch (_) { /* ignored */ } }
+  };
   const host = {
     vscode, context, say, registry, core, later,
     trusted: () => vscode.workspace.isTrusted !== false,
@@ -463,6 +476,7 @@ function start(context, log, opts = {}) {
     Promise.resolve(vscode.commands.executeCommand('setContext', ALONE_KEY, !on)).catch(() => {});
     if (on && !views && typeof opts.views === 'function' && !closing) {
       try { views = opts.views(host, Object.assign({ home: opts.home, limit }, opts.viewOptions)); } catch (e) { say(`the views could not be built: ${(e && e.stack) || e}`); views = null; }
+      hookDep();
       if (views) for (const entry of registry.list()) attachSafely(entry);
       if (views && typeof views.scheduledPages === 'function') {
         try { const pages = views.scheduledPages(); if (pages) pages.onDidChange(() => { if (!closing) scheduleChanges.fire(); }); } catch (_) { /* none told */ }
@@ -820,6 +834,17 @@ function start(context, log, opts = {}) {
         const d = scheduleChanges.event(() => { try { fn(); } catch (_) { /* a failing listener is ignored */ } });
         return disposable(() => d.dispose());
       },
+    }),
+    /* For Agent Tower's own chat pages: who waits on whom around one conversation, for its agent map view
+       (src/dep-graph.js linksOf). of(sourceId, sessionId) takes a source id or an engine id and gives the links, or null;
+       onDidChange(fn) fires when they may differ; takeMapWanted(sourceId, sessionId) says once whether the dependency
+       graph asked for that conversation to open in its agent map view, in any window, in the last minute; onDidWantMap(fn)
+       calls fn(sourceId, sessionId) when it asks. None throws. */
+    depGraph: Object.freeze({
+      of: (sourceId, sessionId) => { hookDep(); try { return views && views.depGraph ? views.depGraph.of(sourceId, sessionId) : null; } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); return null; } },
+      onDidChange: (fn) => { if (typeof fn !== 'function') return Object.freeze({ dispose() {} }); depChanged.add(fn); hookDep(); return disposable(() => depChanged.delete(fn)); },
+      takeMapWanted: (sourceId, sessionId) => { hookDep(); try { return !!views && !!views.depGraph && views.depGraph.takeMapWanted(sourceId, sessionId) === true; } catch (_) { return false; } },
+      onDidWantMap: (fn) => { if (typeof fn !== 'function') return Object.freeze({ dispose() {} }); depWanted.add(fn); hookDep(); return disposable(() => depWanted.delete(fn)); },
     }),
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),

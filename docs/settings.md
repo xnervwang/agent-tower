@@ -113,7 +113,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.scheduledTasks` | `true` | User | [Scheduled tasks](scheduled-tasks.md#where-scheduled-tasks-appear) |
-| `agentTower.chat.scheduledNewConversations` | `false` | User | [Scheduled tasks](scheduled-tasks-new-conversations.md) |
+| `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | User | [Manage scheduled tasks](scheduled-tasks-manage.md#what-a-row-shows) |
+| `agentTower.chat.scheduledNewConversations` | `true` | User | [Scheduled tasks](scheduled-tasks-new-conversations.md) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
@@ -159,6 +160,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Group** | yes, as **Agent Tower: New Group**, in a trusted workspace | The folder button in the Conversations sidebar's title bar | [Organize conversations](organize-conversations.md#group-conversations) |
 | **Agent Tower: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | **Agent Tower: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
+| **Agent Tower: Show Conversation Dependencies** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#see-who-waits-on-whom) |
 | **Agent Tower: Next Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: Previous Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes |  | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |

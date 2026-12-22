@@ -95,6 +95,10 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-steward-img { width: 16px; height: 16px; }
 .sl-badge { font-size: .8em; padding: 0 5px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
 .sl-badge.sl-dim { opacity: .6; }
+/* The plan's waits on a row: on the user (yellow, as the dependency graph tab draws them), on others, by others. */
+.sl-dep { font-size: .75em; line-height: 1.4; padding: 0 4px; border-radius: 7px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--vscode-descriptionForeground) 22%, transparent); color: var(--vscode-foreground); }
+.sl-dep.sl-dep-you { background: #ffd966; color: #1f1f1f; font-weight: 600; }
 .sl-procs {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85em;
   color: var(--vscode-errorForeground, #f14c4c);

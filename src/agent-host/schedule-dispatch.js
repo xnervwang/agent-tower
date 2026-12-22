@@ -78,7 +78,18 @@
  *   6. Names the conversation the task's name and the day of the run in the task's zone ("Morning triage
  *      2026-12-21"), once the turn has ended, so that its agent's own title for a first message does not come after.
  *
- * opts: api (the module API), settleMs, pollMs (how often a wait looks again at what no event tells), now(), trustOf,
+ * One whose new conversations are temporary (target `temporary`) runs so with three more steps, with opts.temps, the
+ * host's keeper of those conversations (schedule-temps.js):
+ *   0. Fails, temporary-unsupported, for an agent that cannot delete its conversations (registry.js deletes), before
+ *      starting anything.
+ *   2. Is held back by the conversation the task's latest run started as the keeper says (temps.blocks(): while its
+ *      turn runs or it waits for the user, or it is the user's and still runs; never once it is counted down, deleted
+ *      or kept), not by its record alone.
+ *   3. Hands the conversation to the keeper as soon as it is started (temps.add(): it is registered as temporary then),
+ *      and, once the run is over here, tells it whether the prompt went (temps.settled()): one sent nothing is deleted
+ *      at once; one sent to is counted down from the end of its turn.
+ *
+ * opts: api (the module API), temps (schedule-temps.js), settleMs, pollMs (how often a wait looks again at what no event tells), now(), trustOf,
  * archived(engine, sessionId), closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log,
  * platform and home (the system and the user's home folder, which say whether macOS asks about a folder),
  * onlyWhileOpen() (true once the user chose to run the tasks only while VS Code is open).
@@ -255,8 +266,8 @@ function create(opts = {}) {
     try { opts.onRecorded(task, rec.permission.mode); } catch (err) { say(`keeping the permission mode of task ${task.id}: ${said(err)}`); }
   }
 
-  /* 5 and 6. `desc` the engine's description. */
-  async function send(task, run, rec, desc) {
+  /* 5 and 6. `desc` the engine's description; hooks.submitted() once the conversation has taken the message. */
+  async function send(task, run, rec, desc, hooks = {}) {
     const key = rec.key;
     /* A turn begun since the wait ended: the message would go into it, or wait behind it. */
     const now = api.record(key);
@@ -302,6 +313,7 @@ function create(opts = {}) {
       return out('failed', `not-received: ${r.reason || r.outcome || 'the conversation did not take the message'}`, base);
     }
     say(`task ${task.id}: sent its prompt to ${key}`);
+    if (typeof hooks.submitted === 'function') { try { hooks.submitted(); } catch (_) { /* told already */ } }
     const end = await ended;
     const reply = parts.join('');
     if (!end) return out('unknown', 'host-let-go: the conversation host let go of the conversation before its turn ended', { ...base, summary: reply });
@@ -358,6 +370,9 @@ function create(opts = {}) {
   async function startNew(task, run, desc) {
     const t = task.target;
     if (!desc.startsWithoutWindow && windowsNow() === 0) return out('skipped', `no-window: ${desc.label} cannot start a conversation while no VS Code window is open`);
+    const temp = t.temporary === true;
+    if (temp && !desc.deletes) return out('failed', `temporary-unsupported: ${desc.label} cannot start temporary conversations`);
+    const temps = temp && opts.temps ? opts.temps : null;
     const e = await engines(t.engine);
     if (e.why) return e.why;
     let dir = false;
@@ -367,7 +382,10 @@ function create(opts = {}) {
     if (fw) return fw;
     const prev = String(run.previousKey || '');
     const before = prev ? api.record(prev) : null;
-    if (before && STILL_RUNS.includes(before.state)) return out('skipped', `previous-running: the conversation its latest run started (${prev}) still runs`);
+    /* The keeper's word on a temporary one, else its record's. */
+    let held = null;
+    try { held = prev && opts.temps && typeof opts.temps.blocks === 'function' ? opts.temps.blocks(prev) : null; } catch (_) { held = null; }
+    if (held === true || (held !== false && before && STILL_RUNS.includes(before.state))) return out('skipped', `previous-running: the conversation its latest run started (${prev}) still runs`);
     const st = t.settings || {};
     let made;
     try {
@@ -377,8 +395,17 @@ function create(opts = {}) {
       return out('failed', `start-failed: ${said(err)}`);
     }
     const key = made.key;
+    if (temps) { try { temps.add(task, run, { key, id: String(made.id || key.slice(key.indexOf(':') + 1)), engine: String(made.engine || t.engine), cwd: t.cwd }); } catch (err) { say(`task ${task.id}: keeping ${key} as temporary: ${said(err)}`); } }
     if (typeof run.onConversation === 'function') { try { run.onConversation(key); } catch (_) { /* the core's own */ } }
-    say(`task ${task.id}: started ${key} in ${t.cwd}`);
+    say(`task ${task.id}: started ${key} in ${t.cwd}${temps ? ', a temporary conversation' : ''}`);
+    let sent = false;
+    try { return await sendNew(task, run, desc, e, t, key, () => { sent = true; }); } finally {
+      if (temps) { try { temps.settled(key, { sent }); } catch (err) { say(`task ${task.id}: settling ${key}: ${said(err)}`); } }
+    }
+  }
+  /* The rest of a run that started conversation `key`, from its settings on. */
+  async function sendNew(task, run, desc, e, t, key, submitted) {
+    const st = t.settings || {};
     const lacking = (e.channels || []).find((x) => x.channel && x.channel === ((api.record(key) || {}).channel || ''));
     if (lacking) { letGo(key); return out('failed', `env-incomplete: ${lackOf(lacking)}`, { conversationKey: key }); }
     for (const [id, value] of [['mode', String(st.permissionMode || '')], ['effort', String(st.effort || '')]]) {
@@ -391,7 +418,7 @@ function create(opts = {}) {
     const pw = newPermissionWhy(task, rec);
     if (pw) { letGo(key); return Object.assign(pw, { conversationKey: key }); }
     keep(task, rec);
-    const r = await send(task, run, rec, Object.assign({}, desc, { midTurnMessage: 'queue' }));
+    const r = await send(task, run, rec, Object.assign({}, desc, { midTurnMessage: 'queue' }), { submitted });
     if (r === AGAIN) return out('failed', 'not-received: its new conversation began a turn of its own', { conversationKey: key });
     if (!NOT_TAKEN.includes(String(r.reason || '').split(':')[0].trim())) {
       try {

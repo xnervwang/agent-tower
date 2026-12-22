@@ -7,11 +7,12 @@
  * src/host/install-terminal.js: the terminal an agent's install command runs in. With shell integration the command
  * line is run as its makers write it, pipe and all, and its end gives the exit code; with none it is typed after a while
  * and the program is looked for until it is there, or for at most a set time; a terminal closed first, or Cancel on the
- * notification, ends the wait. A command only PowerShell runs gets Windows PowerShell on Windows.
+ * notification, ends the wait. A command only PowerShell runs gets Windows PowerShell on Windows. On Windows the
+ * terminal's PATH starts with System32, ahead of a Git Bash's Unix tools.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createInstallTerminal, terminalName } = require('../../src/host/install-terminal');
+const { createInstallTerminal, terminalName, systemFirst } = require('../../src/host/install-terminal');
 
 const CMD = 'curl -fsSL https://example.invalid/install.sh | bash';
 
@@ -112,4 +113,24 @@ test('a command only PowerShell runs gets Windows PowerShell on Windows, and a s
   f.fire('close', f.made[1]);
   f.fire('close', f.made[2]);
   await Promise.all([codex, posix]);
+});
+
+test("on Windows the terminal's PATH starts with System32, so that an install script's tar is Windows's own", async () => {
+  const f = fakeVscode();
+  /* A VS Code started from Git Bash: Git's Unix tools, GNU tar among them, ahead of Windows's. */
+  const gitBash = { SystemRoot: 'C:\\Windows', Path: 'C:\\Program Files\\Git\\mingw64\\bin;C:\\Program Files\\Git\\usr\\bin;C:\\Windows\\System32;C:\\Windows' };
+  const codex = createInstallTerminal({ vscode: f.vscode, platform: 'win32', env: gitBash, sendAfterMs: 1000 })
+    .run({ name: 'Codex', command: 'powershell -ExecutionPolicy ByPass -c "irm https://example.invalid/install.ps1 | iex"' });
+  assert.deepEqual(f.made[0].opts.env, { PATH: `C:\\Windows\\System32;${gitBash.Path}` });
+  const claude = createInstallTerminal({ vscode: f.vscode, platform: 'win32', env: gitBash, sendAfterMs: 1000 })
+    .run({ name: 'Claude Code', command: 'irm https://example.invalid/install.ps1 | iex', shell: 'powershell' });
+  assert.equal(f.made[1].opts.env.PATH.split(';')[0], 'C:\\Windows\\System32', 'in PowerShell too');
+  const already = createInstallTerminal({ vscode: f.vscode, platform: 'win32', env: { SystemRoot: 'C:\\WINDOWS', PATH: 'c:\\windows\\system32\\;C:\\Tools' }, sendAfterMs: 1000 })
+    .run({ name: 'Codex', command: CMD });
+  assert.equal(f.made[2].opts.env, undefined, 'a PATH that starts with System32 is left as it is, in any case');
+  const posix = createInstallTerminal({ vscode: f.vscode, platform: 'linux', env: { PATH: '/usr/bin:/bin' }, sendAfterMs: 1000 }).run({ name: 'Codex', command: CMD });
+  assert.equal(f.made[3].opts.env, undefined, 'only on Windows');
+  assert.equal(systemFirst({ windir: 'D:\\Win\\' }), 'D:\\Win\\System32', 'with no PATH, System32 alone, from windir where SystemRoot is not set');
+  for (const t of f.made) f.fire('close', t);
+  await Promise.all([codex, claude, already, posix]);
 });

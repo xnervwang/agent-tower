@@ -9,7 +9,7 @@
  * process here plays another machine's process. Covered: the window entries and the chat's window states keep a file
  * per machine and read the other machine's by its time; each machine keeps its own conversation host record; the
  * supervisors' file lock leaves another machine's holder alone until it is stale; OpenCode's work plan keeps each
- * machine's Python and the plugin and the scripts read their own; a message request names its sender's machine and
+ * machine's Python record and the Python scripts read their own; a message request names its sender's machine and
  * another machine takes it only late; a supervisor request claimed on another machine is not handed back while it is
  * fresh.
  */
@@ -122,14 +122,10 @@ console.log(JSON.stringify(L.withLock(${JSON.stringify(file)}, () => { L.writeLo
     /* What findPython gives: python3 on one machine, only another Python on the second, none on the third. */
     const PY3 = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.12' };
     const ONLY_PYTHON = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.11' };
-    const C = 'linux:cccccccccccccccccccccccccccccccc:pid:[4026531836]', D = 'linux:dddddddddddddddddddddddddddddddd:pid:[4026531836]';
+    const C = 'linux:cccccccccccccccccccccccccccccccc:pid:[4026531836]';
     /* A window's pass on one machine: the record written, or marked as rewritten when it is the same. */
     const pass = (domain, python) => node(domain, `const workplan = R('chat', 'src', 'workplan', 'index.js');
 console.log(JSON.stringify(workplan.writeLauncher(${JSON.stringify(python)}, ${JSON.stringify(scripts)})));`);
-    /* The plugin is one file OpenCode loads; its launcher() is read here with a line added that hands it out. */
-    const plugin = path.join(tmp('core-machines-plugin'), 'index.js');
-    fs.writeFileSync(plugin, `${fs.readFileSync(path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'index.js'), 'utf8')}\nmodule.exports.launcherFor = launcher;\n`);
-    const started = (domain) => node(domain, `console.log(JSON.stringify(require(${JSON.stringify(plugin)}).launcherFor(${JSON.stringify(scripts)})));`);
     const first = [pass(HERE, PY3), pass(THERE, ONLY_PYTHON), pass(C, null)];
     const mine = path.join(scripts, 'pythons', nameOf(HERE));
     const old = new Date(Date.now() - 40 * 86400e3);
@@ -138,11 +134,6 @@ console.log(JSON.stringify(workplan.writeLauncher(${JSON.stringify(python)}, ${J
     eq([first, again, fs.readdirSync(path.join(scripts, 'pythons')).sort(), Date.now() - fs.statSync(mine).mtimeMs < 60e3],
       [[true, true, true], [false, false, false], [HERE, THERE, C].map(nameOf).sort(), true],
       'each machine keeps its own record, written once and then marked as rewritten on a pass once it is an hour old, so another machine never takes it for one nobody uses');
-    eq([started(HERE), started(THERE), started(C), started(D)], [['python3'], ['/opt/py/bin/python'], null, ['python3']],
-      'the plugin on each machine starts the first line of that machine\'s record, none on a machine whose record is empty, and python3 on one '
-        + 'with no record');
-    fs.writeFileSync(path.join(scripts, 'launcher.json'), JSON.stringify({ row: ['/old/build/python'] }));
-    eq([started(HERE), started(D)], [['python3'], ['/old/build/python']], 'launcher.json, as earlier builds wrote it, counts only for a machine with no record');
     const python = ['python3', 'python'].find((x) => cp.spawnSync(x, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
     if (!python) note('no Python 3.7 or later here: plan_common.launcher() on each machine was not checked');
     else {

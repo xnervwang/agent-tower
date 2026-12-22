@@ -17,7 +17,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 /* The plan offer and the reminders' quiet pattern at their defaults (src/host/plan-offer.js). */
 const OFFER = { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' };
 
-function make({ trusted = true, find, config = {}, build, download, logs } = {}) {
+function make({ trusted = true, find, config = {}, build, download, logs, extensionPath = ROOT } = {}) {
   const home = tmp();
   process.env.AGENT_TOWER_CHAT_HOME = home;
   const { vscode, control } = fake.create();
@@ -25,7 +25,7 @@ function make({ trusted = true, find, config = {}, build, download, logs } = {})
   Object.assign(control.state.config, config);
   const said = [];
   const storage = path.join(home, 'storage');
-  const plan = createWorkPlan({ vscode, extensionPath: ROOT, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
+  const plan = createWorkPlan({ vscode, extensionPath, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
     ...(build ? { build } : {}), ...(download ? { download } : {}), ...(logs ? { log: (l) => logs.push(l) } : {}) });
   const settingsFile = path.join(home, 'plans', 'config.json');
   const read = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
@@ -68,23 +68,24 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
   }
 });
 
-test('start copies the plugin and scripts, writes config.json with this storage as marker, and the Python launcher', async () => {
+test('start copies the plugin and its Node scripts, writes config.json with this storage as marker, and the Python launcher', async () => {
   const { home, plan, storage, read } = make({ find: async () => ({ launcher: ['py', '-3'], executable: 'C:/Py/python.exe', version: '3.12' }) });
   let fired = 0;
   plan.onDidChangeNotice(() => { fired++; });
   await plan.start();
   const dir = path.join(home, 'opencode-plugin', 'agent-work-plan');
   assert.ok(fs.existsSync(path.join(dir, 'index.js')));
-  for (const n of ['plan_common.py', 'plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'plan-row.py', 'resume-work-plan.py',
-    'skill-search.py', 'tell-skill-search.py']) {
+  for (const n of ['plan_common.js', 'plan_agent.js', 'pycompat.js', 'inject-work-plan.js', 'nudge-work-plan.js', 'plan-row.js', 'resume-work-plan.js',
+    'skill-search.js', 'tell-skill-search.js', 'run-hooks.js']) {
     assert.ok(fs.existsSync(path.join(dir, 'hooks', n)), n);
   }
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'hooks')).filter((n) => n.endsWith('.py')), [], 'the scripts run on Node: no Python script is copied');
   const vendored = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'vendor', 'skillfind');
-  for (const n of ['LICENSE.txt', 'skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py', 'skillfind/frontmatter.py',
-    'skillfind/reader.py', 'skillfind/store.py', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js', 'skillfind/core.js',
+  for (const n of ['LICENSE.txt', 'skillfind/__init__.js', 'skillfind/__main__.js', 'skillfind/cli.js', 'skillfind/core.js',
     'skillfind/frontmatter.js', 'skillfind/pycompat.js', 'skillfind/reader.js', 'skillfind/store.js']) {
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'vendor', 'skillfind', 'skillfind')).filter((n) => n.endsWith('.py')), [], 'nor skillfind\'s Python');
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
   assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, scheduleTools: false, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
@@ -149,22 +150,38 @@ test('our switch changed outside Custom says it has no effect, once, with Switch
   plan.dispose();
 });
 
-test('with no Python the plan shows a row saying so, and looking again clears it', async () => {
+test('with no Python the plan has no row above it, as the plugin runs its scripts on Node; the record says so, and the commands to download Python and to look again stay', async () => {
   let python = null;
   const { home, control, plan } = make({ find: async () => python });
   await plan.start();
-  const n = plan.planNotice();
-  assert.equal(n.title, 'Work plans need Python 3');
+  assert.equal(plan.planNotice(), null, 'no row above the plan');
+  const n = plan.pythonNotice();
+  assert.equal(n.title, 'Work plans need Python 3', 'pythonNotice() still gives the row offering Python');
   assert.equal(n.command, process.platform === 'win32' ? DOWNLOAD : RETRY);
-  assert.match(n.detail, /plugin adds nothing/);
-  assert.equal(fs.readFileSync(path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
-    '', "this machine's record says it has no Python");
+  const record = path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName());
+  assert.equal(fs.readFileSync(record, 'utf8'), '', "this machine's record says it has no Python");
   assert.ok(control.state.registered.includes(DOWNLOAD) && control.state.registered.includes(RETRY));
   python = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.9' };
   await control.state.handlers[RETRY]();
   assert.equal(plan.planNotice(), null);
+  assert.equal(plan.pythonNotice(), null);
   assert.equal(plan.python.executable, '/opt/py/bin/python');
+  assert.equal(fs.readFileSync(record, 'utf8'), '/opt/py/bin/python\npython\n', 'looking again writes the Python found into the record');
   plan.dispose();
+});
+
+test('no Python is no row above the plan, and a plugin that could not be copied still has its row', async () => {
+  const none = make({ find: async () => null });
+  await none.plan.start();
+  assert.equal(none.plan.planNotice(), null, 'no Python');
+  none.plan.dispose();
+  const broken = make({ find: async () => null, extensionPath: tmp() });
+  await broken.plan.start();
+  const row = broken.plan.planNotice();
+  assert.equal(row && row.title, 'The work plan plugin is not in place', 'no plugin to copy, and no Python either');
+  assert.deepEqual([row.description, row.command, row.arguments], ['reload the window to try again', 'workbench.action.reloadWindow', []]);
+  assert.match(row.detail, /^Copying the work plan plugin failed: [\s\S]+ Until then the plugin adds nothing to the conversations\.$/);
+  broken.plan.dispose();
 });
 
 test('on OpenCode 1 the notice that the work plan needs OpenCode 2 shows once per workspace and version, and a row above the plan keeps it; on OpenCode 2 neither shows', () => {

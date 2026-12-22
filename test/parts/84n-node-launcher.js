@@ -26,6 +26,18 @@ module.exports = async ({ eq, tmp, root, note }) => {
   eq(L.launcherPath({ home: 'C:\\Users\\u', platform: 'win32' }), 'C:\\Users\\u\\.agent-tower\\bin\\run-node.cmd',
     'on Windows the launcher is run-node.cmd, its path written with \\ wherever the path is made');
 
+  /* Off Linux the sh launcher names the machine in one pipeline; run that line with a stand-in uname and compare. */
+  {
+    const line = (L.SH.split('\n').find((l) => /name=\$\(uname -sn/.test(l)) || '').trim();
+    const bin = tmp('launcher-uname');
+    fs.writeFileSync(path.join(bin, 'uname'), '#!/bin/sh\nprintf \'%s\\n\' "$UNAME_SN"\n', { mode: 0o755 });
+    const named = (sn) => cp.spawnSync('/bin/sh', ['-c', `${line}\nprintf '%s' "$name"`], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, UNAME_SN: sn } }).stdout;
+    const hosts = ['Darwin MacBook-Pro.local', 'FreeBSD Box:1', 'Darwin build_7'];
+    if (process.platform === 'win32') say('the sh launcher is not run on Windows');
+    else eq(hosts.map(named), hosts.map((h) => L.nameOf(`${h.split(' ')[0].toLowerCase()}:${h.split(' ')[1].toLowerCase()}`)),
+      'off Linux the sh launcher names the machine as machineName() does, from the platform and the host name in one pipeline');
+  }
+
   const cmd = L.CMD;
   eq([cmd.includes('\r\n'), cmd.split('\r\n').filter((l) => l.includes('(') && !/^(rem|for \/f) /.test(l)).length],
     [true, 0], 'the .cmd has CRLF line ends and no ( ) block, which a path with a parenthesis would end where it is expanded (a for /f set quotes what it reads)');

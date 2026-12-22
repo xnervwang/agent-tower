@@ -76,7 +76,7 @@ For other ways to sign in, see [Sign in](claude.md#sign-in). A new conversation 
 
 ### Install Codex
 
-**Install Codex** in the [install dialog](#let-agent-tower-install-it) runs OpenAI's install script for your system in a VS Code terminal. To install Codex yourself, use a terminal on the machine where Agent Tower runs (the remote machine in a Remote-SSH window). Choose one command for your system:
+**Install Codex** in the [install dialog](#let-agent-tower-install-it) runs OpenAI's install script for your system in a VS Code terminal. At the end, the script asks `Start Codex now? [y/N]`: press Enter in that terminal, and Agent Tower goes on with your conversation. To install Codex yourself, use a terminal on the machine where Agent Tower runs (the remote machine in a Remote-SSH window). Choose one command for your system:
 
 | System | Way | Command |
 | --- | --- | --- |

@@ -51,7 +51,7 @@
  */
 const fs = require('fs');
 const nodePath = require('path');
-const { PyFloat, SystemExit, json_dumps, match, py_float, run_cli } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
 const plan_path = require('./plan_path');
 
 const {
@@ -129,8 +129,12 @@ const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u20
   + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
 const isSpace = (c) => c.length === 1 && SPACE.includes(c);
 
+/* Python's AttributeError for method `name` of str called on `v`, which is not a str (a value the MCP server passed). */
+const notStr = (v, name) => pyError('AttributeError', `'${typeName(v)}' object has no attribute '${name}'`);
+
 /* s.strip(), and s.strip(chars) for a set of characters. */
 function strip(s, chars = null) {
+  if (typeof s !== 'string') throw notStr(s, 'strip');
   const out = (c) => (chars === null ? isSpace(c) : chars.includes(c));
   let i = 0;
   let j = s.length;
@@ -141,6 +145,7 @@ function strip(s, chars = null) {
 
 /* " ".join(s.split()). */
 function collapse(s) {
+  if (typeof s !== 'string') throw notStr(s, 'split');
   const words = [];
   let word = '';
   for (const c of s) {
@@ -248,42 +253,8 @@ function fspath(v) {
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
 
-const SEPS = WINDOWS ? '\\/' : '/';
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.split(p). */
-function splitPath(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => splitPath(fspath(p))[0];
-const basename = (p) => splitPath(fspath(p))[1];
+const dirname = (p) => os_path.dirname(fspath(p));
+const basename = (p) => os_path.basename(fspath(p));
 
 /* posixpath.normpath(p): one or two leading slashes kept (three or more are one), "." and ".." resolved. */
 function normpath(p) {
@@ -310,35 +281,8 @@ function abspath(p) {
 
 /* ── Errors of the file system ── */
 
-/* The C library's words for an error code, which Python gives as OSError.strerror. */
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', EIO: 'Input/output error',
-  ENXIO: 'No such device or address', EBADF: 'Bad file descriptor', EAGAIN: 'Resource temporarily unavailable',
-  ENOMEM: 'Cannot allocate memory', EACCES: 'Permission denied', EFAULT: 'Bad address',
-  EBUSY: 'Device or resource busy', EEXIST: 'File exists', EXDEV: 'Invalid cross-device link', ENODEV: 'No such device',
-  ENOTDIR: 'Not a directory', EISDIR: 'Is a directory', EINVAL: 'Invalid argument',
-  ENFILE: 'Too many open files in system', EMFILE: 'Too many open files', ETXTBSY: 'Text file busy',
-  EFBIG: 'File too large', ENOSPC: 'No space left on device', EROFS: 'Read-only file system', EMLINK: 'Too many links',
-  ENAMETOOLONG: 'File name too long', ENOTEMPTY: 'Directory not empty', ELOOP: 'Too many levels of symbolic links',
-  EOVERFLOW: 'Value too large for defined data type', ESTALE: 'Stale file handle', EDQUOT: 'Disk quota exceeded',
-  ENOTSUP: 'Operation not supported', EOPNOTSUPP: 'Operation not supported',
-};
-/* Where macOS's C library words them differently. */
-const STRERROR_DARWIN = {
-  ENXIO: 'Device not configured', EBUSY: 'Resource busy', EXDEV: 'Cross-device link',
-  ENODEV: 'Operation not supported by device', EOVERFLOW: 'Value too large to be stored in data type',
-  ESTALE: 'Stale NFS file handle', EDQUOT: 'Disc quota exceeded', EOPNOTSUPP: 'Operation not supported on socket',
-};
-
 /* Whether `e` is an error of the file system that Node's fs raised. */
-const isOSError = (e) => !!e && typeof e.code === 'string' && typeof e.errno === 'number';
-
-/* OSError.strerror of an error Node's fs raised. */
-function strerror(e) {
-  const darwin = process.platform === 'darwin' ? STRERROR_DARWIN[e.code] : undefined;
-  const said = /^[A-Z0-9_]+: ([^,]*)/.exec(String(e.message));
-  return darwin || STRERROR[e.code] || (said ? said[1].charAt(0).toUpperCase() + said[1].slice(1) : e.code);
-}
+const isOSError = is_os_error;
 
 function isdir(p) {
   try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
@@ -347,10 +291,11 @@ function exists(p) {
   try { fs.statSync(p); return true; } catch (_) { return false; }
 }
 
-/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised. */
+/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised,
+   naming the folder as it was given. */
 function makedirs(name, exist_ok = false) {
-  let [head, tail] = splitPath(fspath(name));
-  if (!tail) [head, tail] = splitPath(head);
+  let [head, tail] = os_path.split(fspath(name));
+  if (!tail) [head, tail] = os_path.split(head);
   if (head && tail && !exists(head)) {
     try {
       makedirs(head, exist_ok);
@@ -362,7 +307,7 @@ function makedirs(name, exist_ok = false) {
   try {
     fs.mkdirSync(name);
   } catch (e) {
-    if (!exist_ok || !isdir(name)) throw e;
+    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
   }
 }
 
@@ -1533,7 +1478,8 @@ function run(args) {
       makedirs(dirname(path), true);
     } catch (e) {
       if (!isOSError(e)) throw e;
-      throw new Refused(`Could not create ${dirname(path)} for the plan (${strerror(e) || e.message}).${refused_write(e)}`);
+      const err = oserror(e);
+      throw new Refused(`Could not create ${dirname(path)} for the plan (${err.strerror || err.message}).${refused_write(e)}`);
     }
   }
   const missed = [];
