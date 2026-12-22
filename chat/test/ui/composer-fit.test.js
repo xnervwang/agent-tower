@@ -362,3 +362,15 @@ test("the mode's words count as cut short once they overflow the select by any p
   assert.match(SCRIPT, /modeShown = select\.getBoundingClientRect\(\)\.width - px\(c\.paddingLeft\) - px\(c\.paddingRight\) - px\(c\.borderLeftWidth\) - px\(c\.borderRightWidth\);\n\s*modeCut = F\.cutOf\(need, modeShown\);/);
   assert.doesNotMatch(SCRIPT, /select\.clientWidth/);
 });
+
+test("the narrow side bar's window step names the page's own buttons, in the row's order and by their names in the … button's menu, as this script does", () => {
+  /* test/vscode/chat/lib/narrow-sidebar.js checks the order of the buttons that went up and that the menu lists each
+     button folded into it by its name: with a list of its own that left one out, that check fails on every page. */
+  const STEP = fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'narrow-sidebar.js'), 'utf8');
+  const literal = (text, re) => { const m = text.match(re); return m ? Function(`'use strict'; return (${m[1]});`)() : null; };
+  const own = literal(SCRIPT, /const OWN = Object\.freeze\((\[[^\]]*\])\);/);
+  const names = literal(SCRIPT, /const NAMES = Object\.freeze\((\{[^}]*\})\);/);
+  assert.ok(Array.isArray(own) && own.length > 0 && names && typeof names === 'object', 'the script\'s own buttons and their menu names are found');
+  assert.deepEqual(literal(STEP, /const OWN_BUTTONS = (\[[^\]]*\]);/), own, 'the step\'s own buttons are the script\'s, in its order');
+  assert.deepEqual(literal(STEP, /const MENU_NAMES = (\{[^}]*\});/), names, 'the step\'s menu names are the script\'s');
+});

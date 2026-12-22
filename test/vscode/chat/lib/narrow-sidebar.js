@@ -11,9 +11,9 @@
  * buttons' line at the bottom with the mode and the send button at its end, the model's name above it, followed by
  * whatever went up, and above that the selection's pill where it had no room there. On a Claude Code or OpenCode page
  * the mode keeps its words whole at every width: where the panel's own steps leave it cut, the page's own buttons
- * (history, information, Focus view, sound) go up one at a time, the leftmost first, each where the model's line has
- * room for it, and the rest into the … button's menu, so that + and / stay first on the buttons' line and the buttons
- * keep their order; the … button's menu, opened, lists the buttons in it by name, and Esc closes it. At 289 pixels wide
+ * (history, information, Focus view, Agent map, sound) go up one at a time, the leftmost first, each where the model's
+ * line has room for it, and the rest into the … button's menu, so that + and / stay first on the buttons' line and the
+ * buttons keep their order; the … button's menu, opened, lists the buttons in it by name, and Esc closes it. At 289 pixels wide
  * the row has two lines: with the cache warm, the ring after the model's name, the / button left on the buttons' line
  * beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, its words whole, or, where the
  * model's line has no room for it, whole on a line of its own above that line; with the cache cold the watch after the
@@ -55,13 +55,17 @@
  * which is set for the step and put back as it was when the step ends. The step does not pick Manual on the page: a
  * mode picked on a page is kept as the one used last (claude.lastPermissionMode), and the Claude Code conversations of
  * later steps would start in it.
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
+ * New bar moves to an agent whose program is found, and the empty side bar shows that agent's page rather than Claude
+ * Code's. The step sends no message from the Claude Code page, so the stand-in never starts.
  */
 const fs = require('fs');
 const path = require('path');
 const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
 const FR = require('./frame-rows');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -270,7 +274,7 @@ async function run(t) {
   const after = (r, line, a, b) => r.lines[line].indexOf(a) >= 0 && r.lines[line].indexOf(a) < r.lines[line].indexOf(b);
   /* + first on the buttons' line, with / right after it while / is there; and the page's own buttons that went up are
      the leftmost ones: no button left on the buttons' line comes before one that went up. */
-  const OWN_BUTTONS = ['historyBtn', 'infoBtn', 'focusBtn', 'sound'];
+  const OWN_BUTTONS = ['historyBtn', 'infoBtn', 'focusBtn', 'mapBtn', 'sound'];
   const plusSlash = (r) => !!r && r.buttons >= 0 && r.lines[r.buttons][0] === 'attach' && (r.slashLine !== r.buttons || r.lines[r.buttons][1] === 'slashBtn');
   const ownOrdered = (r) => {
     if (!r || r.buttons < 0) return false;
@@ -509,7 +513,8 @@ async function run(t) {
     await new Promise((d) => requestAnimationFrame(d));
     return { shown: true, rows, above, closed: !!menu && menu.hidden, folded: [...document.querySelectorAll('#tools > [data-folded]')].map((e) => e.id) };
   });
-  const MENU_NAMES = { historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
+  /* The names composer-fit.js gives the page's own buttons in the … button's menu. */
+  const MENU_NAMES = { historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', mapBtn: 'Agent map', sound: 'Chime when done' };
   const menuRight = (x) => !!x && (!x.shown || (!!x.rows && x.above && x.closed && x.folded.every((id) => x.rows.includes(MENU_NAMES[id]))));
   await select();
   const r5 = (await rowRough((r) => smooth(r, true))) || await readRough();
@@ -722,4 +727,4 @@ async function keepingStartMode(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(keepingStartMode) };
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => keepingStartMode(t))) };
