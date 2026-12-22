@@ -12,7 +12,9 @@
  *   and Answer, and Resources too while some conversation on the machine has registered something (src/resources-view.js;
  *   nothing has in this window's home, so it is not there); the Agent Tower - Conversations container in the side bar
  *   has the session list alone; the command palette lists New Scheduled Task, Show Scheduled Tasks and Pause All
- *   Scheduled Tasks; and the window writes schedules/enabled.json with enabled and runInBackground true.
+ *   Scheduled Tasks; and the window writes schedules/enabled.json with enabled and runInBackground true, with
+ *   newConversations true as agentTower.chat.scheduledNewConversations is on by default, and deleteAfterMinutes 10,
+ *   agentTower.temporaryConversations.deleteAfterMinutes's default.
  * - Off: the tab goes, the palette lists none of the three, enabled.json says enabled false, and Show Scheduled Tasks
  *   run through the API says the tasks are off.
  * - On: the tab and the three commands come back, and enabled.json says enabled true.
@@ -79,6 +81,8 @@ async function run(t) {
     const first = await until(() => { const e = store.enabled(); return e && e.enabled === true ? e : null; }, 10000);
     check(!!first && first.runInBackground === true && Number.isInteger(first.format) && !!first.writer,
       `${NAME}: and the window writes schedules/enabled.json with enabled and runInBackground true, its format and its writer`, store.enabled());
+    check(!!first && first.newConversations === true && first.deleteAfterMinutes === 10,
+      `${NAME}: with newConversations true, agentTower.chat.scheduledNewConversations being on by default, and deleteAfterMinutes 10`, store.enabled());
 
     // V1. Off.
     await k.setting(SETTING, false);

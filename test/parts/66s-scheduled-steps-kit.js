@@ -72,6 +72,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const fresh = { machine: 'm-here', newConversations: true, tasks: [{ task: task('f00000000007', { target: { kind: 'new', engine: 'opencode', cwd: '/w/ws', settings: {} } }),
       state: { status: 'active' }, unseen: 0, lastRuns: [{ runId: 'f-1', outcome: 'done', summary: 'Fresh.', seen: true, dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3, conversationKey: 'opencode:s9' }] }] };
     pages.push(V.body(V.model(fresh, { ...ctx, open: new Set(['f00000000007']) })));
+    /* One whose new conversations are temporary, with a run whose conversation counts down and one whose was deleted. */
+    const temp = { machine: 'm-here', newConversations: true, tasks: [{ task: task('f00000000008', { target: { kind: 'new', engine: 'opencode', cwd: '/w/ws', settings: {}, temporary: true } }),
+      state: { status: 'active' }, unseen: 0, lastRuns: [
+        { runId: 'g-2', outcome: 'done', summary: 'Quick.', seen: true, dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3, conversationKey: 'opencode:s11', temporary: { state: 'counting', deleteAt: NOW + 30e3 } },
+        { runId: 'g-1', outcome: 'done', summary: 'Older.', seen: true, dispatchedAt: NOW - 9e6, endedAt: NOW - 8e6, conversationKey: 'opencode:s10', temporary: { state: 'deleted', deleteAt: 0 } }] }] };
+    pages.push(V.body(V.model(temp, { ...ctx, open: new Set(['f00000000008']) })));
     pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start: { ...start, target: F.NEW, folder: '/w/ws', engine: 'opencode' }, choices: [choice], missing: null,
       zones: ['UTC'], preview, error: '', newOn: true, folders: [{ path: '/w/ws', here: true }] }), 'nonce', 'csp'));
     const html = pages.join('\n');

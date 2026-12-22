@@ -10,7 +10,8 @@
     "chat/scheduled-entry",
     "chat/scheduled-summary",
     "chat/scheduled-new",
-    "chat/scheduled-antigravity"
+    "chat/scheduled-antigravity",
+    "chat/scheduled-temp"
   ],
   "looks": [
     "scheduled-view-00-no-host",
@@ -28,7 +29,10 @@
     "scheduled-new-00-form",
     "scheduled-new-01-run",
     "scheduled-antigravity-00-form",
-    "scheduled-antigravity-01-page"
+    "scheduled-antigravity-01-page",
+    "scheduled-temp-00-form",
+    "scheduled-temp-01-countdown",
+    "scheduled-temp-02-deleted"
   ],
   "settings": [],
   "commands": [

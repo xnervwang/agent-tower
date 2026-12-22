@@ -259,7 +259,7 @@ function row(m, r) {
     .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
   const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
     + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
-    + `${x.temporary ? `<span class="temp${x.gone ? ' gone' : ''}">${esc(x.temporary)}</span>` : ''}`
+    + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
     + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(r.id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
     + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
   return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
