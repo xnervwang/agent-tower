@@ -1,0 +1,382 @@
+{
+ "module": "inject-work-plan",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Plain",
+     "state": "todo",
+     "note": "hidden"
+    },
+    "1",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-31T23:59:30+00:00",
+     "note": "n"
+    },
+    "2",
+    1,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-31T23:00:01+00:00"
+    },
+    "2",
+    2,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-31T23:00:00+00:00"
+    },
+    "2",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-30T00:00:01+00:00"
+    },
+    "2",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-30T00:00:00+00:00"
+    },
+    "2",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2026-01-01T00:01:00+00:00"
+    },
+    "2",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "yesterday"
+    },
+    "2",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-31T23:50:00+00:00"
+    },
+    "2",
+    0,
+    null
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Asks",
+     "state": "waiting",
+     "waitingOn": "user",
+     "question": "  Which\none?  ",
+     "since": "2025-12-31T22:00:00+00:00"
+    },
+    "3.1",
+    1,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Asks nothing",
+     "state": "waiting",
+     "waitingOn": "user",
+     "question": "   "
+    },
+    "3",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Discussing",
+     "state": "discussing",
+     "waitingOn": "user",
+     "question": "Q?",
+     "since": "2025-12-31T22:00:00+00:00"
+    },
+    "4",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Odd wait",
+     "state": "waiting",
+     "waitingOn": "later",
+     "question": "Q?"
+    },
+    "4",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Row wait",
+     "state": "waiting",
+     "waitingOn": "other",
+     "awaits": {
+      "row": "1"
+     }
+    },
+    "5",
+    0,
+    1767225600,
+    {
+     "1": {
+      "title": "Target row with a title long enough to be cut at sixty characters for sure",
+      "state": "todo"
+     },
+     "2": {},
+     "2.1": {
+      "title": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Row wait",
+     "state": "waiting",
+     "waitingOn": "other",
+     "awaits": {
+      "row": "2"
+     }
+    },
+    "5",
+    0,
+    1767225600,
+    {
+     "1": {
+      "title": "Target row with a title long enough to be cut at sixty characters for sure",
+      "state": "todo"
+     },
+     "2": {},
+     "2.1": {
+      "title": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Row wait",
+     "state": "waiting",
+     "waitingOn": "other",
+     "awaits": {
+      "row": "7"
+     }
+    },
+    "5",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Row wait",
+     "state": "waiting",
+     "awaits": {
+      "row": "2.1"
+     }
+    },
+    "5",
+    0,
+    1767225600
+   ],
+   "kwargs": {
+    "index": {
+     "1": {
+      "title": "Target row with a title long enough to be cut at sixty characters for sure",
+      "state": "todo"
+     },
+     "2": {},
+     "2.1": {
+      "title": "x"
+     }
+    }
+   }
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Long",
+     "state": "doing",
+     "note": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    "6",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+     "state": "todo"
+    },
+    "7",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "state": null,
+     "waitingOn": "user",
+     "question": "q"
+    },
+    "8",
+    -1,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "Unknown",
+     "state": "blocked"
+    },
+    "9",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    [],
+    "9",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "line",
+   "args": [
+    {
+     "title": "x",
+     "state": [
+      "a"
+     ]
+    },
+    "9",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "entry",
+   "args": [
+    {
+     "title": "Doing",
+     "state": "doing",
+     "since": "2025-12-31T23:58:00+00:00"
+    },
+    "1",
+    0,
+    1767225600
+   ]
+  },
+  {
+   "function": "entry",
+   "args": [
+    {
+     "title": "Done",
+     "state": "done"
+    },
+    "2",
+    1,
+    1767225600,
+    {}
+   ]
+  }
+ ]
+}
