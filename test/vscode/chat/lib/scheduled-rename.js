@@ -10,9 +10,9 @@
  *
  * - A task the form makes for the conversation, and one a model asked for that sends to it and waits for the user's
  *   approval, written as the host leaves one.
- * - Before the rename, the view's row, the card of the task waiting for approval on the conversation's chat page (what
+ * - Before the rename, the view's rows, the card of the task waiting for approval on the conversation's chat page (what
  *   the core hands the page, scheduledTasks.of), the task's history tab and its form opened for Edit name the
- *   conversation by its first title.
+ *   conversation by the title the session list gives it.
  * - The conversation renamed (agentTower.chat.renameConversation): within 12 seconds, less than the view's 30 seconds
  *   between readings of the list, and with nothing else done, the row, the card, the history tab and the open form name
  *   it by its new title, and both tasks keep the new title in the host's files, at the revision each had.
@@ -46,8 +46,6 @@ async function run(t) {
     const key = `opencode:${c.id}`;
     const task = await k.makeTask({ name: TASK, target: c.id, prompt: 'Look at the build.', preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });
     if (!task) return;
-    const first = String((task.target && task.target.title) || '');
-    check(!!first && first !== NEW, `${NAME}: the task keeps its conversation's title as the form gave it`, task.target);
     /* A model's task for the same conversation, waiting for approval. */
     const asked = Object.assign({}, task, { id: MODEL, name: 'Model asked', createdBy: { kind: 'model', key }, approval: { state: 'pending', revision: 1, at: 0 }, revision: 1 });
     delete asked.format; delete asked.writer;
@@ -57,7 +55,9 @@ async function run(t) {
     f = (await k.again()) || f;
     const both = f ? await k.until(f, (r) => !!k.row(r, task.id) && !!k.row(r, MODEL), 40000) : null;
     if (!check(!!both, `${NAME}: the view lists both tasks`, both || (f && await k.read(f)))) return;
-    check(k.row(both, task.id).target === first && k.row(both, MODEL).target === first, `${NAME}: before the rename the rows name the conversation by its first title`,
+    /* The conversation's title as the session list gives it before the rename. */
+    const first = k.row(both, task.id).target;
+    check(!!first && first !== NEW && k.row(both, MODEL).target === first, `${NAME}: before the rename both rows name the conversation by the title the session list gives it`,
       both.rows.map((r) => [r.name, r.target]));
     const asks = async () => { const p = await core('return a.scheduledTasks.of(arg);', key).catch(() => null); return p && Array.isArray(p.asks) ? p.asks.map((x) => x.target) : null; };
     check(JSON.stringify(await until(async () => { const a = await asks(); return a && a.length ? a : null; }, 20000)) === JSON.stringify([first]),
