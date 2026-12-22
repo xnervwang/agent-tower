@@ -287,6 +287,8 @@ Bring the chat sidebar forward or click into it to put its conversation in front
 
 **Agent Tower: Show Conversation Dependencies** (the hierarchy button in the list's title bar) opens the dependency graph in an editor tab. Each window has one graph tab, and the command brings it to the front.
 
+![The Conversation dependencies tab: this window's conversations in the middle, the conversations they wait on and that wait on them around them, with yellow badges for rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
+
 - In the middle: the conversations this window shows. Around them: the conversations directly connected to them. The rest: one `N more` box; a click on it shows them too.
 - A line: rows of one conversation's plan in state `waiting` that wait on another conversation, with their count. Red: two conversations wait on each other. Thin and dashed: a supervisor and a conversation it manages.
 - A yellow badge: rows that wait on you (`waits on you n`). `?: n`: rows that wait on a conversation they do not name.

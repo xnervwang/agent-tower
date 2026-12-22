@@ -478,6 +478,8 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
 
+![A Claude Code conversation's Agent map in place of the conversation: its supervisor and a conversation waiting on it on the left, the conversation and its plan rows in the middle, what its rows wait on on the right, the message box still below](../images/shots/chat-agent-map-view.png)
+
 To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:

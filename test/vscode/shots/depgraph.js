@@ -116,7 +116,8 @@ const closeGraph = (t) => t.call(`for (const g of vscode.window.tabGroups.all) f
 const shots = [
   {
     /* The demo conversations open in this window, then the graph tab. */
-    name: 'depgraph-tab',
+    /* The handbook's picture of the tab (docs/conversations.md). */
+    name: 'conversations-dependencies',
     async arrange(t) {
       await t.sideTo(380);
       await t.open('claude');
@@ -177,7 +178,8 @@ const shots = [
 /* The agent map view of each kind of chat page, by the toggle beside Focus view. */
 for (const kind of ['claude', 'codex', 'opencode']) {
   shots.push({
-    name: `depgraph-map-${kind}`,
+    /* The Claude Code page's is the handbook's picture of the view (docs/chat.md). */
+    name: kind === 'claude' ? 'chat-agent-map-view' : `depgraph-map-${kind}`,
     async arrange(t) {
       await closeGraph(t);
       const f = await t.open(kind, 0);
