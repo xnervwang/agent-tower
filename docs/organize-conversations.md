@@ -92,7 +92,7 @@ To take conversations out of their group, drag them onto **Ungrouped** or choose
 
 ### The group header's menu
 
-To start a conversation in a group, right-click its header, choose **New Conversation in This Group** and pick an agent. The list leaves out the agents you turn off in `agentTower.sessions.newConversationAgents` and those whose program Agent Tower can't find (see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered)). The conversation opens in a tab or the sidebar, depending on which half of the **New** bar you last used. It joins the group once it appears in the list.
+To start a conversation in a group, right-click its header, choose **New Conversation in This Group** and pick an agent. The list leaves out the agents you turn off in `agentTower.sessions.newConversationAgents` and those whose program Agent Tower can't find (see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered)). The conversation opens in a tab or the sidebar, depending on which half of the **New** bar (**New in tab** or **New in sidebar**) you last used. It joins the group once it appears in the **Conversations** list.
 
 Use **Rename Group** in the header's menu to change the name. **Move Up** and **Move Down** move the group up or down the list.
 

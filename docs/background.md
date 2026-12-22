@@ -54,7 +54,7 @@ Once the earlier process ends, the new process takes over the earlier process's 
 
 ## Scheduled tasks
 
-[Scheduled tasks](scheduled-tasks.md) run only in the background process, so none run while `agentTower.chat.runInBackground` is off. An active task set to run with VS Code closed keeps the background process running, even when the process is idle. If you've allowed Agent Tower to add a system entry, the system restarts the background process when it isn't running. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
+[Scheduled tasks](scheduled-tasks.md) run only in the background process, so none run while `agentTower.chat.runInBackground` is off. An active, approved task set to run with VS Code closed keeps the background process running, even when that process is idle. If you've allowed Agent Tower to add a system entry, the system restarts the background process when it isn't running. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 
 **Agent Tower: Stop Background Conversations** also stops scheduled tasks. To resume scheduled tasks, open a conversation so the background process starts again.
 

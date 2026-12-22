@@ -297,7 +297,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const row = (lang) => V.model(list, ctx(lang)).groups[0].rows[0];
     eq([row('en').status.text, row('en').removal.text, row('zh-cn').removal.text], ['Ran once; finished', 'Removed automatically in 3 days', '3 天后自动移除'],
       'the view\'s row of a one-time task that ran says how long it stays');
-    eq(/one-time tasks are removed 3 days after they ran or were missed/.test(row('en').removal.title) && /agentTower\.chat\.scheduledTasksRemoveOneTimeAfterDays/.test(row('en').removal.title), true,
+    eq(/One-time tasks stay 3 days after they ran or were missed/.test(row('en').removal.title) && /agentTower\.chat\.scheduledTasksRemoveOneTimeAfterDays/.test(row('en').removal.title), true,
       'and its hover text says why, naming the setting');
     eq(/<span class="removal" title="[^"]+">Removed automatically in 3 days<\/span>/.test(V.body(V.model(list, ctx('en')))), true, 'the row draws it');
     const old = V.model({ ...list, tasks: list.tasks.map((x) => ({ ...x, removeAt: undefined })) }, ctx('en')).groups[0].rows[0];

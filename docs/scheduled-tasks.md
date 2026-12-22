@@ -7,10 +7,10 @@ Agent Tower's background process runs your tasks (see [Conversations in the back
 ## More about scheduled tasks
 
 - [Manage scheduled tasks](scheduled-tasks-manage.md): the **Scheduled tasks** view, a task's runs, and the tasks on a conversation's chat page
-- [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and the message a conversation gets
-- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
-- [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
-- [Tasks a model asks for](scheduled-tasks-models.md): what a model can ask for, and approving or rejecting it
+- [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and the message each run sends
+- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): how the background process runs with no window open and how each system starts it (two crontab lines on Linux, a LaunchAgent on macOS, or a scheduled task on Windows)
+- [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation on each run, ordinary or temporary, in the folder you choose for the task
+- [Tasks a model asks for](scheduled-tasks-models.md): tools a model can use to request a task for its own conversation, limits on those tasks, and how to approve or reject a request
 
 ## Where scheduled tasks appear
 
@@ -52,7 +52,7 @@ Choose a schedule under **When**. A new task starts with **Weekdays** at 09:00 i
 | **Every week** | The day and the time | `30 17 * * 5` for Friday at 17:30 |
 | **Once** | The date and the time | One run, then the task is finished; it is deleted 3 days later: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
 | **Custom (cron)** | A cron line | Any five-field line, such as `0 8,13 * * *` |
-| **Every N minutes** | The number of minutes | Shown only when you edit a task that runs every so many minutes, as a model can ask for: [Tasks a model asks for](scheduled-tasks-models.md) |
+| **Every N minutes** | The number of minutes | Available only when you edit a task that already uses this schedule. A model can request this schedule. See [Tasks a model asks for](scheduled-tasks-models.md). |
 
 For **Custom (cron)**, enter five fields in order: minute, hour, day of the month, month and day of the week. The fields accept lists, ranges, steps and month and day names. Use `0` or `7` for Sunday. As in Vixie cron, if neither day field starts with `*`, the task runs on a day that matches either field. You can also enter `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly` in place of the five fields.
 
@@ -65,7 +65,7 @@ Check **Next runs** below the fields. It shows the next three run times in the t
 Both run options are on by default. You can change either one:
 
 - **Catch up on a missed time**: see [Missed times](scheduled-tasks-runs.md#missed-times).
-- **Run while VS Code is closed**: see [Run tasks while VS Code is closed](scheduled-tasks-closed.md). For agents that need an open window, the option is off and greyed out. The form says `<agent> cannot continue a conversation while no VS Code window is open, so this task runs only while VS Code is open.`
+- **Run while VS Code is closed** lets the task run when no VS Code window is open (see [Run tasks while VS Code is closed](scheduled-tasks-closed.md)). For agents that need an open window, the option is off and greyed out. The form says `<agent> cannot continue a conversation while no VS Code window is open, so this task runs only while VS Code is open.`
 
 Tasks created in the form have no end date. Each run times out after two hours (see [When a task runs](scheduled-tasks-runs.md#when-a-task-runs)).
 
@@ -79,7 +79,7 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 | `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | Deletes a one-time task and its run history this many days after it ran or was missed; `0` keeps them: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
 | `agentTower.chat.scheduledNewConversations` | `true` | Lets a task start a new conversation, ordinary or temporary, each time it runs: [Tasks that start a new conversation](scheduled-tasks-new-conversations.md) |
 | `agentTower.chat.runInBackground` | `true` | Runs conversations in the background process, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
-| `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](scheduled-tasks-models.md) |
+| `agentTower.chat.scheduleTools` | `true` | In the **Custom** [token mode](token-costs.md#choose-a-token-mode), gives models the tools to ask for a task: [Tasks a model asks for](scheduled-tasks-models.md) |
 
 ## Commands
 
@@ -91,13 +91,13 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 
 ## Limits
 
-- If a run fails or a task pauses while VS Code is closed, you get the notice in the next window you open. See [When a window opens again](scheduled-tasks-closed.md#when-a-window-opens-again).
+- If a run fails or a task pauses while VS Code is closed, the next window you open tells you. See [When a window opens again](scheduled-tasks-closed.md#when-a-window-opens-again).
 - [With no window open](scheduled-tasks-closed.md#with-no-window-open), runs cannot use keys or tokens from Agent Tower's channel settings or OpenCode's Amazon Bedrock API key.
-- On macOS and Windows, tasks run only after you log in: [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
+- On macOS and Windows, tasks run only after you log in. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 - VS Code windows tell Agent Tower whether a folder is trusted when they start and when you grant trust. If you revoke trust while no window has the folder open, its tasks keep running until you open the folder in a window again.
 - The background process reads your login shell's environment once, when it loads the agents with no window open. Changes to your shell's startup files reach your tasks only after the background process restarts.
 - Agent Tower checks the permission mode before it sends the prompt. A wider mode chosen during a run applies from the next run.
-- If a task starts a new conversation each time, a VS Code window must have the folder containing its older conversations open to archive them. See [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations).
+- If a task starts a new conversation each time, its older conversations are archived only while a VS Code window has their folder open. See [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations).
 - If several machines share your home folder, a task runs only on the machine where you created it. On the other machines, you can see the task but cannot change or delete it.
 
 ## See also

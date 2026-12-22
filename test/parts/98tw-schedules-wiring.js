@@ -285,7 +285,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq(x.sch.asked.filter((n) => n === 'schedules.entry').length > before, true, 'and the host is asked to make its own reading of it again');
       eq(fs.readFileSync(launcher.dirsFileOf(dirs(x.base)), 'utf8').split('\n').filter(Boolean), ['/x/exts'], 'the launcher\'s list of extensions folders has the window\'s');
       eq([x.w.model().entry, x.w.model().closed.pressed, x.w.model().closed.act, x.w.model().closed.title],
-        [null, true, 'onlyOpen', 'Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. On now.'],
+        [null, true, 'onlyOpen', 'Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that. On now.'],
         'the button is pressed, its hover text saying when the system starts the host, and a click goes back to running tasks only while VS Code is open');
       await x.w.act({ type: 'act', act: 'onlyOpen' });
       await settle();

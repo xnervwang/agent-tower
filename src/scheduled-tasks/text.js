@@ -51,13 +51,13 @@ const EN = Object.freeze({
   /* How long a one-time task that has run stays, and why. */
   removesIn: { days: (n) => `Removed automatically in ${plural(n, 'day', 'days')}`, hours: (n) => `Removed automatically in ${plural(n, 'hour', 'hours')}`,
     minutes: (n) => `Removed automatically in ${plural(n, 'minute', 'minutes')}`, soon: 'Removed automatically within a minute' },
-  removalTitle: (when, days, setting) => `${when ? `Removed around ${when}: ` : ''}one-time tasks are removed ${plural(days, 'day', 'days')} after they ran or were missed (${setting}).`,
+  removalTitle: (when, days, setting) => `${when ? `Removed around ${when}. ` : ''}One-time tasks stay ${plural(days, 'day', 'days')} after they ran or were missed (${setting}).`,
   /* The button that runs the tasks while VS Code is closed. */
   closedLabel: 'Run While Closed',
   closedStarts: {
-    linux: 'Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute.',
-    darwin: 'Runs scheduled tasks while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute.',
-    win32: 'Runs scheduled tasks while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes.',
+    linux: 'Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that.',
+    darwin: 'Runs scheduled tasks even while VS Code is closed: the system starts the background process when you log in and every minute after that.',
+    win32: 'Runs scheduled tasks even while VS Code is closed: Windows starts the background process when you sign in and every 5 minutes after that.',
   },
   closedOn: 'On now.',
   closedOff: 'Off now: tasks run only while VS Code is open.',

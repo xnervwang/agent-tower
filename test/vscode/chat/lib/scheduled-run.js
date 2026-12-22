@@ -125,7 +125,7 @@ async function run(t) {
     check(!!onceRan && onceRan.outcome === 'done' && onceState.status === 'done' && onceState.endedAt > 0 && onceState.runNowSlot > 0 && store.runs(once.id).length === 1 && !!finished,
       `${NAME}: Run now on a one-time task is its one run: the task is done, its time starts nothing, and its row says Ran once; finished and that it is removed automatically in 3 days`,
       { run: onceRan, state: onceState, row: finished ? k.row(finished, once.id) : k.row(await k.read(f), once.id) });
-    check(!!finished && /^Removed around .+: one-time tasks are removed 3 days after they ran or were missed \(agentTower\.chat\.scheduledTasksRemoveOneTimeAfterDays\)\.$/.test(k.row(finished, once.id).removalTitle),
+    check(!!finished && /^Removed around .+\. One-time tasks stay 3 days after they ran or were missed \(agentTower\.chat\.scheduledTasksRemoveOneTimeAfterDays\)\.$/.test(k.row(finished, once.id).removalTitle),
       `${NAME}: its hover text says when and why, naming the setting`, finished && k.row(finished, once.id));
     await k.toastsAway();
     await k.away();

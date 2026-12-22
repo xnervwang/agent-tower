@@ -96,8 +96,8 @@ const NEW_SETTING = 'agentTower.chat.scheduledNewConversations';
    turn has ended. */
 const TEMP_SETTING = 'agentTower.temporaryConversations.deleteAfterMinutes';
 /* What Delete says of a task whose new conversations are temporary (src/agent-host/schedule-temps.js taskDeleted). */
-const TEMP_DELETE_TEXT = 'It stops running. Its temporary conversations are deleted: those counting down at once, one still in its turn once that turn ends. '
-  + 'One you opened from a run is deleted as any temporary conversation, once you close it, unless you keep it.';
+const TEMP_DELETE_TEXT = 'It stops running. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. '
+  + 'One you opened from a run is deleted after you close it, like any other temporary conversation, unless you keep it.';
 /* The days a one-time task stays once it has run or was missed; 0 keeps them. */
 const REMOVE_SETTING = viewPart.REMOVE_SETTING;
 const REMOVE_DAYS = 3;
@@ -458,7 +458,7 @@ function create(deps) {
       const starts = item.task.target && item.task.target.kind === 'new';
       const temp = starts && item.task.target.temporary === true;
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task "${name}"?`, { modal: true,
-        detail: temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. The conversations it started are archived, each once it is no longer running; archived conversations can be found under Archived in the Conversations list.'
+        detail: temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.'
           : 'It stops running. Its conversation stays as it is.' }, yes);
       if (pick !== yes) return;
       r = await ask().remove(item.task.id);

@@ -49,7 +49,7 @@ function pageModel(answer, { now = Date.now(), name = '', sendsTo = '' } = {}) {
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });
-    if (a.refused) return Object.assign(base, { state: 'refused', text: 'This task is not there any more: it was deleted.' });
+    if (a.refused) return Object.assign(base, { state: 'refused', text: 'This task was deleted.' });
     const why = a.unsupported ? 'the background process runs an earlier build of Agent Tower, which keeps no history' : String(a.failed || 'no answer');
     return Object.assign(base, { state: 'failed', text: `The runs could not be read: ${why}.` });
   }

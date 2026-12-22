@@ -8,16 +8,16 @@ Open an existing Codex conversation from the [Conversations sidebar](conversatio
 
 ## The Codex program
 
-Agent Tower runs a `codex` program on your machine. If it finds none, it offers to install one (see [Install Codex](install-agents.md#codex)). A channel is one way of starting Codex (see [Channels](#channels)). When your channel does not name a program, Agent Tower runs the first `codex` it finds in this order:
+Agent Tower runs a `codex` program on the machine where Agent Tower is installed (in a Remote-SSH window, the remote machine). If it finds none, it offers to install one (see [Install Codex](install-agents.md#codex)). A channel is one way of starting Codex (see [Channels](#channels)). When your channel does not name a program, Agent Tower runs the first `codex` it finds in this order:
 
 1. The `codex` in the Codex extension that VS Code reports for this window.
 2. The `codex` in the newest Codex extension installed in your home folder for VS Code, VS Code Server, VS Code Insiders or Cursor. Agent Tower checks the `extensions` folders under `.vscode`, `.vscode-server`, `.vscode-insiders`, `.vscode-server-insiders`, `.cursor` and `.cursor-server`.
 3. The first `codex` on `PATH`.
-4. Where Codex's installers put it: `CODEX_INSTALL_DIR` or `~/.local/bin` (on Windows, `CODEX_INSTALL_DIR` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`), npm's global folder (the prefix you set, `~/.npm-global/bin`, or `%APPDATA%\npm` on Windows), `/opt/homebrew/bin` and `/usr/local/bin`. Agent Tower finds a `codex` that OpenAI's install script just put there without a restart of VS Code.
+4. Where Codex's installers put it: the folder in `CODEX_INSTALL_DIR`, else `~/.local/bin` (on Windows, else `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`), npm's global folder (the `prefix` you set for npm, `~/.npm-global/bin`, or `%APPDATA%\npm` on Windows), `/opt/homebrew/bin` and `/usr/local/bin`. After OpenAI's install script puts `codex` in one of these folders, Agent Tower finds it without a restart of VS Code.
 
 With the Codex extension installed, this search gives you the same `codex` that the Codex extension's own page runs, unless you set that extension's `chatgpt.cliExecutable`. To run a different program, set `program` in your channel. Agent Tower does not read the Codex extension's `chatgpt.cliExecutable` setting.
 
-If Agent Tower finds no program, the conversation says Codex is not installed and shows **Install Codex**. It runs OpenAI's install script in a VS Code terminal; see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it). You can also install the Codex extension, or set `program` in a channel of `agentTower.chat.codex.channels` to the path of the `codex` program.
+The install offer appears in the conversation as **Install Codex**, alongside a message that says Codex is not installed. It runs OpenAI's install script in a VS Code terminal; see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it). You can also install the Codex extension, or set `program` in a channel of `agentTower.chat.codex.channels` to the path of the `codex` program.
 
 If the program your channel names does not exist, is a folder, is not executable or, given as a bare name, is not on `PATH`, the conversation names the program, explains what is wrong and tells you which setting to change.
 

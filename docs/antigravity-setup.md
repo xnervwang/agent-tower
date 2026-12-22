@@ -4,7 +4,7 @@ Install Antigravity CLI (`agy`) on the machine where Agent Tower runs and [sign 
 
 ## Install Antigravity CLI
 
-If Agent Tower can't find `agy`, it offers to install it. **Install Antigravity CLI** runs Google's install script in a VS Code terminal, then runs **Sign In to an Agent** for Antigravity; see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it). In a Remote-SSH window, `agy` goes on the remote machine, where Agent Tower runs. To install it yourself, follow the steps below or [Install Antigravity CLI](install-agents.md#antigravity).
+If Agent Tower can't find `agy`, it offers to install it. **Install Antigravity CLI** runs Google's install script in a VS Code terminal, then runs **Sign In to an Agent** for Antigravity; see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it). In a Remote-SSH window, `agy` goes on the remote machine, where Agent Tower runs.
 
 Google's install commands for macOS, Linux and Windows, and the folders they put `agy` in, are in [Install Antigravity CLI](install-agents.md#install-antigravity-cli) in Install the agents.
 
@@ -27,7 +27,7 @@ You'll see this in the conversation if Agent Tower can't find `agy`:
 
 `Antigravity is not installed: no agy program on PATH, in ~/.local/bin or in ~/.gemini/bin. Install the Antigravity CLI (agy) with Agent Tower: Install an Agent, or set "program" in a channel of the agentTower.chat.antigravity.channels setting to the path of the agy program.`
 
-Under that message, **Install Antigravity CLI** offers to install it. If you've started or opened an Antigravity conversation in this window, or `agentTower.chat.engine` is `antigravity`, a note above the **Conversations** list says the same, with **Install Antigravity CLI** and **Open Settings**.
+Under that message is **Install Antigravity CLI**. If you've started or opened an Antigravity conversation in this window, or the `agentTower.chat.engine` setting is `antigravity`, a note above the **Conversations** list says the same, with **Install Antigravity CLI** and **Open Settings**.
 
 On Windows, the message also names `%LOCALAPPDATA%\agy\bin`.
 

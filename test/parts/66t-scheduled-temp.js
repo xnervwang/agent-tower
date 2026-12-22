@@ -221,7 +221,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     control.answer('Delete the scheduled task', 'Delete');
     await w.act({ type: 'act', act: 'remove', id: 'aaaaaaaaaac3' });
     const del = warned.find((x) => /Delete the scheduled task/.test(x.msg));
-    eq([/^It stops running\. Its temporary conversations are deleted: those counting down at once, one still in its turn once that turn ends\./.test((del && del.detail) || ''),
+    eq([/^It stops running\. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends\./.test((del && del.detail) || ''),
       /archived/.test((del && del.detail) || ''), asked.some((a) => a[0] === 'delete')], [true, false, true],
     'Delete says the temporary conversations go, at once or once a turn ends, and none is archived; then deletes');
     control.state.config['agentTower.temporaryConversations.deleteAfterMinutes'] = 3;

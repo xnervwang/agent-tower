@@ -30,18 +30,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([unasked.pressed, unasked.act], [false, 'allowClosed'], 'not answered yet, it is not pressed either, and is there with no task that wants it');
   eq(V.model(list, ctx({ consent: true, lang: 'zh-cn' })).closed.label, '关闭时也运行', 'in Simplified Chinese its words are Chinese');
   eq(['linux', 'darwin', 'win32'].map((platform) => V.model(list, ctx({ consent: true, platform })).closed.title),
-    ['Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. On now.',
-      'Runs scheduled tasks while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute. On now.',
-      'Runs scheduled tasks while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes. On now.'],
+    ['Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that. On now.',
+      'Runs scheduled tasks even while VS Code is closed: the system starts the background process when you log in and every minute after that. On now.',
+      'Runs scheduled tasks even while VS Code is closed: Windows starts the background process when you sign in and every 5 minutes after that. On now.'],
     'its hover text says how the system starts the background process, on each system, and that it is on');
   eq([V.model(list, ctx({ consent: false })).closed.title, V.model(list, ctx({ consent: null })).closed.title],
-    ['Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. Off now: tasks run only while VS Code is open.',
-      'Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. Off now: tasks run only while VS Code is open.'],
+    ['Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that. Off now: tasks run only while VS Code is open.',
+      'Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that. Off now: tasks run only while VS Code is open.'],
     'and, off, that tasks run only while VS Code is open');
   eq(['linux', 'darwin', 'win32'].map((platform) => V.model(list, ctx({ consent: true, platform, lang: 'zh-cn' })).closed.title),
     ['VS Code 关着时也运行定时任务：系统在开机时启动后台进程，之后每分钟再拉起一次。现在开着。',
-      'VS Code 关着时也运行定时任务，要在你登录以后：系统在你登录时启动后台进程，之后每分钟再拉起一次。现在开着。',
-      'VS Code 关着时也运行定时任务，要在你登录以后：Windows 在你登录时启动后台进程，之后每 5 分钟再拉起一次。现在开着。'],
+      'VS Code 关着时也运行定时任务：系统在你登录时启动后台进程，之后每分钟再拉起一次。现在开着。',
+      'VS Code 关着时也运行定时任务：Windows 在你登录时启动后台进程，之后每 5 分钟再拉起一次。现在开着。'],
     'in Simplified Chinese the hover text is Chinese too');
   eq(V.model(list, ctx({ consent: false, lang: 'zh-cn' })).closed.title, 'VS Code 关着时也运行定时任务：系统在开机时启动后台进程，之后每分钟再拉起一次。现在关着：定时任务只在 VS Code 开着时运行。',
     'and says when it is off');
@@ -52,7 +52,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const buttons = [...pressed.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => ({ attrs: m[1], inner: m[2] }));
   eq(buttons.map((b) => (/data-act="([^"]+)"/.exec(b.attrs) || [])[1]), ['new', 'pauseAll', 'onlyOpen'], 'the button is in the top row, after New Task and Pause All');
   const t = buttons[2] || { attrs: '', inner: '' };
-  eq([/aria-pressed="true"/.test(t.attrs), /class="toggle"/.test(t.attrs), /aria-label="Run While Closed"/.test(t.attrs), /title="Runs scheduled tasks while VS Code is closed too/.test(t.attrs)],
+  eq([/aria-pressed="true"/.test(t.attrs), /class="toggle"/.test(t.attrs), /aria-label="Run While Closed"/.test(t.attrs), /title="Runs scheduled tasks even while VS Code is closed/.test(t.attrs)],
     [true, true, true, true], 'pressed, with its words as its accessible name and its hover text');
   eq([/<svg[^>]*class="ico"/.test(t.inner), /<span class="label">Run While Closed<\/span>/.test(t.inner)], [true, true], 'it holds an icon and its words, one of them shown at a time');
   eq(/aria-pressed="false"/.test(top(V.body(V.model(list, ctx({ consent: false }))))), true, 'not pressed while refused');

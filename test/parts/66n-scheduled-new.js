@@ -281,7 +281,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     control.answer('Delete the scheduled task', 'Delete');
     await w.act({ type: 'act', act: 'remove', id: 'aaaaaaaaaab3' });
     const del = warned.find((x) => /Delete the scheduled task/.test(x.msg));
-    eq([/The conversations it started are archived, each once it is no longer running/.test((del && del.detail) || ''), asked.some((a) => a[0] === 'delete')], [true, true],
+    eq([/Each conversation it started is archived once nothing is running in it/.test((del && del.detail) || ''), asked.some((a) => a[0] === 'delete')], [true, true],
       'Delete says the conversations it started are archived, then deletes');
     eq([/under Archived in the Conversations list\.$/.test((del && del.detail) || ''), /session list/i.test((del && del.detail) || '')], [true, false],
       'and says where they are found by the list\'s name in the interface, the Conversations list');
