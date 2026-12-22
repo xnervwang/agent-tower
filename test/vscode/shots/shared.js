@@ -266,6 +266,9 @@ const shots = [
       if (fb && pb && b && end) await t.panelTo(Math.min(b.height - 300, Math.ceil(fb.y - pb.y + end + 14)));
       await t.sleep(1500);
       await top();
+      /* The page, as short as the panel leaves it, with no line half under the pinned copy of your message. */
+      const page = await t.chat(t.demo.claude[0]);
+      if (page) await t.unpin(page, true, LOOSE);
       await t.quiet();
       await t.away();
       await t.sleep(500);
@@ -273,6 +276,7 @@ const shots = [
     area: async (t) => { await t.quiet(); return t.body(); },
     async restore(t) {
       clearInterval(t.batchBeat);
+      await t.unpin(await t.chat(t.demo.claude[0]), false);
       const f = await t.frame(`!!document.querySelector('${BOXES}')`, 5000);
       for (const [kind, title] of f ? BATCH : []) {
         const box = f.locator(`${BOXES}[data-key$="${batchId(kind, title)}"]:checked`);
@@ -570,12 +574,17 @@ const shots = [
       const got = await t.until(() => g.evaluate((words) => document.getElementById('log').textContent.includes(words.slice(0, 40)), MESSAGE), 30000, 500);
       if (!got) t.log(`messages: ${from} sent nothing that came`);
       await idle(t, g);
+      /* The reply's line of figures above it, and the message's under it, leave the test run's output above the
+         message half under the pinned copy of your message at the log's end, with room for no move under the page's
+         end line; the page without the tab bar and the status bar is tall enough for it to show whole. */
+      await t.tabBar(false);
+      await t.statusBar(false);
       await t.sleep(1000);
       await t.unpin(g, true, LOOSE);
       await t.away();
     },
     area: (t) => t.editor(),
-    async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); },
+    async restore(t) { await t.unpin(await t.chat(t.demo.opencode[0]), false); await t.statusBar(true); await t.tabBar(true); await t.sleep(800); },
   },
   {
     /* A conversation whose tab is closed while its turn goes on in the background, in the list. */

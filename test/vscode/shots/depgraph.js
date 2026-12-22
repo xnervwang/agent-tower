@@ -10,7 +10,9 @@
  * prepare() leaves made-up conversations beside the demo ones: plans of Claude Code conversations that have no
  * transcript, a supervisor that manages the demo conversations, and the window entry of another VS Code window that
  * shows two of the made-up ones. The demo Claude Code and Codex conversations get rows that wait on them, on the user
- * and on each other; the OpenCode one gets its rows once the window has copied OpenCode's plans over.
+ * and on each other; the OpenCode one gets its rows once the window has copied OpenCode's plans over. The other modules'
+ * pictures must show none of it (the supervisor leads the conversation the README's first picture makes a supervisor),
+ * so the module is `alone`: its shots are taken in a run of their own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -209,4 +211,4 @@ shots.push({
   async restore(t) { await theme(t, DARK); await t.exec('workbench.action.closeActiveEditor').catch(() => {}); },
 });
 
-module.exports = { shots, prepare, keys: () => demoKeys };
+module.exports = { shots, prepare, alone: true, keys: () => demoKeys };

@@ -12,13 +12,19 @@
  *     faces their text is drawn in, regular and bold, each at its own weight, or the pages are drawn thin and without
  *     bold;
  *   - the stand-in's models (chat/helper/stand-in-profiles/readme-shots.js) run auto mode, so that the mode menu of
- *     Claude Code's page lists Auto;
+ *     Claude Code's page lists Auto, and name no real model: its rows' lines give no model version, its Default
+ *     resolves to the stand-in's own model, and the copied Claude Code records name that model in place of the one
+ *     they ran on (standInModels());
  *   - which processes a run stops as it ends, and before it starts those an earlier run left (demoProcess()): the ones
  *     whose HOME is the demo HOME, as Agent Tower's background process (src/agent-host/main.js) that the demo window
  *     started in a session of its own, and the ones that carry the run's mark whatever their HOME, never one of another
  *     HOME, such as the user's own background process; how they are stopped (stopDemo()): asked, then killed, and one
  *     that turns up as the others end stopped in the next round, with what will not stop named by pid and command line
- *     (leftReport()); and the lock that keeps two runs off one demo folder (lockHolder(), statStart()).
+ *     (leftReport()); and the lock that keeps two runs off one demo folder (lockHolder(), statStart());
+ *   - which shots a run takes and whose prepare() it runs (runPlan()): an `alone` module's, such as depgraph.js, whose
+ *     supervisor of the demo conversations no other picture may show, only in a run of their own;
+ *   - the hooks Codex Settings lists (shots/codex.js hooksOf()): the work plan plugin's, as Agent Tower installs them,
+ *     each starting its script's Node form through Agent Tower's launcher.
  */
 const path = require('path');
 
@@ -78,6 +84,37 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const D = require(path.join(root, 'src', 'engines', 'claude', 'program-dialogs.js'));
     const of = (model) => D.autoModeOf({ models: MODELS }, { model }).available;
     eq([of('default'), of('sonnet')], ['available', 'available'], 'Default and Sonnet run auto mode, so the mode menu lists Auto');
+  }
+
+  /* ---------- no picture names a real model: the stand-in's models, and the copied records' ---------- */
+  if (has('standInModels')) {
+    const { MODELS } = require(path.join(root, 'test', 'vscode', 'chat', 'helper', 'stand-in-profiles', 'readme-shots.js'));
+    const own = S.STAND_IN_MODEL;
+    eq([MODELS[0].value, MODELS[0].resolvedModel], ['default', own], 'Default resolves to the model the copied records are given');
+    const versioned = /\b(?:opus|sonnet|haiku|fable)[\s-]*\d/i;
+    eq(MODELS.filter((m) => versioned.test(`${m.displayName} ${m.description}`)).map((m) => m.value), [], 'no row\'s name or line names a model by its version');
+    eq(MODELS.filter((m) => S.standInModels(m.resolvedModel, '?') !== m.resolvedModel).map((m) => m.value), [], 'no row resolves to a Claude model of a known family');
+    const record = JSON.stringify({ message: { model: 'claude-opus-5-5' }, requestedModel: 'claude-opus-5-5' });
+    eq(JSON.parse(S.standInModels(record, own)), { message: { model: own }, requestedModel: own }, 'a record\'s models are the stand-in\'s');
+    eq(['global.anthropic.claude-sonnet-5-5[1m]', 'us.anthropic.claude-haiku-5-5', 'claude-3-5-haiku-20241022', 'claude-fable-5-2'].map((m) => S.standInModels(m, own)),
+      [own, own, own, own], 'whatever form a record names a Claude model in');
+    eq(['claude-stand-in-2', 'codex/openai.gpt-6.1-sol', 'the claude-code source'].map((m) => S.standInModels(m, own)),
+      ['claude-stand-in-2', 'codex/openai.gpt-6.1-sol', 'the claude-code source'], 'not a stand-in\'s model, another agent\'s or a word that only begins as one');
+  }
+
+  /* ---------- Codex Settings' Hooks: the work plan plugin's hooks as Agent Tower installs them ---------- */
+  {
+    const C = require(path.join(root, 'test', 'vscode', 'shots', 'codex.js'));
+    const there = typeof C.hooksOf === 'function';
+    is(there, 'shots/codex.js gives hooksOf()');
+    if (there) {
+      const home = '/tmp/agent-tower-demo-shots/home';
+      const hooks = C.hooksOf({ home, folder: '/tmp/agent-tower-demo-shots/ws/demo' });
+      const launcher = require(path.join(root, 'src', 'engines', 'codex', 'plugin.js')).launcherFor({ agentTowerHome: `${home}/.agent-tower` });
+      is(hooks.length > 0 && hooks.every((h) => h.command.startsWith(`${launcher} "\${PLUGIN_ROOT}/hooks/`) && /\.js"( "[^"]*")*$/.test(h.command)),
+        'each hook starts its script\'s Node form through the launcher in the demo HOME', hooks.map((h) => h.command));
+      eq(hooks.filter((h) => /python/.test(h.command)).length, 0, 'none starts python3, as the plugin ships it before staging');
+    }
   }
 
   /* ---------- demoProcess(): the processes a run stops ---------- */
@@ -167,5 +204,31 @@ module.exports = async ({ eq, ok, bad, root }) => {
     eq(S.lockHolder(JSON.stringify({ pid: 8, start: '100' }), alive), null, 'not a run that ended');
     eq(S.lockHolder('{"pid":', alive), null, 'nor a lock half written');
     eq(S.lockHolder('', alive), null, 'nor an empty one');
+  }
+
+  /* ---------- runPlan(): an alone module's prepare() and shots stay out of the other pictures' runs ---------- */
+  if (has('runPlan')) {
+    const prep = () => {};
+    const modules = [{ name: 'shared', mod: { prepare: prep } }, { name: 'claude', mod: { prepare: prep } }, { name: 'depgraph', mod: { prepare: prep, alone: true } }];
+    const shots = [['overview', 'shared'], ['panel', 'shared'], ['claude-chat-page', 'claude'], ['conversations-dependencies', 'depgraph'], ['depgraph-card', 'depgraph']]
+      .map(([name, module]) => ({ name, module }));
+    const plan = (only) => {
+      const p = S.runPlan(modules, shots, only);
+      return { todo: p.todo.map((s) => s.name), left: p.left.map((s) => s.name), refused: !!p.refused, prepared: p.prepared.map((m) => m.name) };
+    };
+    eq(plan([]), { todo: ['overview', 'panel', 'claude-chat-page'], left: ['conversations-dependencies', 'depgraph-card'], refused: false, prepared: ['shared', 'claude'] },
+      'no names: every shot but the alone module\'s, which it names, and its prepare() not run');
+    eq(plan(['overview', 'claude-*']), { todo: ['overview', 'claude-chat-page'], left: [], refused: false, prepared: ['shared', 'claude'] },
+      'names of the other modules\' shots: the alone module\'s prepare() not run');
+    eq(plan(['conversations-dependencies', 'depgraph-*']), { todo: ['conversations-dependencies', 'depgraph-card'], left: [], refused: false, prepared: ['shared', 'claude', 'depgraph'] },
+      'the alone module\'s shots by themselves: its prepare() runs, after the others\', which its pictures use');
+    const mixed = S.runPlan(modules, shots, ['overview', 'depgraph-card']);
+    is(!!mixed.refused && /depgraph/.test(mixed.refused) && /depgraph-card/.test(mixed.refused), 'names that take the alone module\'s shots with another module\'s: refused, naming them', mixed.refused);
+    const real = S.loadShots();
+    const realPlan = S.runPlan(real.modules, real.shots, []);
+    is(realPlan.left.some((s) => s.name === 'conversations-dependencies') && !realPlan.todo.some((s) => s.module === 'depgraph'),
+      'depgraph.js is alone: a run without names leaves its shots out', realPlan.left.map((s) => s.name));
+    is(realPlan.todo.some((s) => s.name === 'overview') && !realPlan.prepared.some((m) => m.name === 'depgraph'),
+      'and takes the README\'s first picture without depgraph.js\'s supervisor', realPlan.prepared.map((m) => m.name));
   }
 };
