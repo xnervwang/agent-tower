@@ -23,15 +23,24 @@ const ALREADY = `Antigravity is already signed in on the "${CHANNEL}" channel.`;
 const AGAIN = 'Sign In Again';
 const TOAST = '.notifications-toasts .notification-toast';
 
-/* t: { page, call, check, shot, until, sleep, root } */
+/* t: { page, call, check, shot, until, root } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep } = t;
+  const { page, call, check, shot, until } = t;
   const k = agy.kit(t);
   const was = await k.was();
   const login = [agy.FAKE_AGY, 'acp', '--login'];
   const terminals = () => call(`return vscode.window.terminals.filter((x) => x.name === arg).map((x) => { const o = x.creationOptions || {};
     return { shellPath: o.shellPath || "", shellArgs: Array.isArray(o.shellArgs) ? o.shellArgs : [] }; });`, TERMINAL).catch(() => []);
-  const closeTerminals = () => call('const ts = vscode.window.terminals.filter((x) => x.name === arg); for (const x of ts) x.dispose(); return ts.length;', TERMINAL).catch(() => 0);
+  /* Disposes of the sign-in terminals and resolves, with how many there were, when VS Code has said each one closed
+     (onDidCloseTerminal); -1 when the window did not answer within call's own limit. */
+  const closeTerminals = () => call(`const ts = vscode.window.terminals.filter((x) => x.name === arg);
+    if (!ts.length) return 0;
+    const left = new Set(ts);
+    await new Promise((resolve) => {
+      const sub = vscode.window.onDidCloseTerminal((x) => { left.delete(x); if (!left.size) { sub.dispose(); resolve(); } });
+      for (const x of ts) x.dispose();
+    });
+    return ts.length;`, TERMINAL).catch(() => -1);
   const clear = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   const toasts = () => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()), TOAST).catch(() => []);
   const signIn = () => call('return vscode.commands.executeCommand("agentTower.chat.signIn", "antigravity", arg);', CHANNEL).catch((e) => `threw: ${(e && e.message) || e}`);
@@ -44,9 +53,9 @@ async function run(t) {
     await k.channel({});
     const answered = await signIn();
     const told = await until(async () => (await toasts()).find((x) => x.includes(ALREADY)) || null, 20000);
-    await sleep(1000);
+    /* The command resolves after Sign In has decided: false, with no terminal created, when it only told. */
     const opened = await terminals();
-    check(!!told && opened.length === 0, `signed in on "${CHANNEL}": Sign In to an Agent for Antigravity opens no terminal and says "${ALREADY}"`,
+    check(answered === false && !!told && opened.length === 0, `signed in on "${CHANNEL}": Sign In to an Agent for Antigravity opens no terminal and says "${ALREADY}"`,
       { answered, told, toasts: await toasts(), terminals: opened });
     if (told) {
       check(told.includes(AGAIN), `and the notification has ${AGAIN}`, told);
@@ -58,9 +67,9 @@ async function run(t) {
       const again = await until(async () => { const x = await terminals(); return x.length === 1 ? x[0] : null; }, 15000);
       check(runs(again), `${AGAIN} opens VS Code's terminal "${TERMINAL}" running the channel's program with acp --login`, { again, all: await terminals() });
     }
-    await closeTerminals();
+    const closed = await closeTerminals();
     await clear();
-    check(!!await until(async () => (await terminals()).length === 0 || null, 20000), 'and its terminal closes', await terminals());
+    check(closed === 1 && (await terminals()).length === 0, 'and its terminal closes', { closed, left: await terminals() });
 
     // AS3. Not signed in on the channel: the terminal opens at once, and nothing is said.
     await k.channel({ FAKE_AGY_SIGNED_IN: '0' });
