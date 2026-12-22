@@ -22,7 +22,7 @@ const os = require('os');
 const nodePath = require('path');
 
 const claude_data = require('./claude_data');
-const { PyFloat, json_dumps, match } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
@@ -264,71 +264,12 @@ function loads(s) {
 /* os.path, as posixpath or, on Windows, ntpath has it. */
 
 const WINDOWS = process.platform === 'win32';
-const SEPS = WINDOWS ? '\\/' : '/';
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. Indexed by code point, as
-   Python indexes a str. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const at = n.indexOf('\\', 2);
-      if (at === -1) return ['', p];
-      let end = n.indexOf('\\', at + 1);
-      if (end === at + 1) return ['', p];
-      if (end === -1) end = c.length;
-      return [c.slice(0, end).join(''), c.slice(end).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
 
 /* os.path.join(a, ...parts) for strings. */
-function join(a, ...parts) {
-  if (!WINDOWS) {
-    let out = a;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  let [drive, rest] = splitdrive(a);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
-}
+const join = os_path.join;
 
-/* os.path.split(p): [head, tail]. posixpath keeps a head made only of slashes as it is; ntpath does the same. */
-function split(p) {
-  const [drive, rest] = WINDOWS ? splitdrive(p) : ['', p];
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  let trimmed = head;
-  while (trimmed && SEPS.includes(trimmed[trimmed.length - 1])) trimmed = trimmed.slice(0, -1);
-  return [drive + (trimmed || head), rest.slice(i)];
-}
+/* os.path.split(p): [head, tail]. */
+const split = os_path.split;
 const dirname = (p) => split(p)[0];
 const basename = (p) => split(p)[1];
 

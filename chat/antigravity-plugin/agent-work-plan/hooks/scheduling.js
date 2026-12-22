@@ -39,7 +39,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { json_dumps, json_loads, sleep } = require('./pycompat');
+const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep } = require('./pycompat');
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -169,27 +169,10 @@ function pyIter(v) {
   throw new TypeError(`'${typeName(v)}' object is not iterable`);
 }
 
-/* ── Paths as os.path gives them (posixpath, or Node's own on Windows, where os.path is ntpath) ── */
+/* ── Paths as os.path gives them (posixpath, or ntpath on Windows) ── */
 
-/* os.path.join(a, *parts). */
-function pjoin(a, ...parts) {
-  if (WIN) return path.join(a, ...parts);
-  let out = a;
-  for (const b of parts) {
-    if (b.startsWith('/')) out = b;
-    else if (!out || out.endsWith('/')) out += b;
-    else out += `/${b}`;
-  }
-  return out;
-}
-
-/* os.path.dirname(p). */
-function pdirname(p) {
-  if (WIN) return path.dirname(p);
-  let head = p.slice(0, p.lastIndexOf('/') + 1);
-  if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-  return head;
-}
+/* os.path.join(a, *parts) and os.path.dirname(p). */
+const { join: pjoin, dirname: pdirname } = os_path;
 
 /* os.path.normpath(p): POSIX keeps two leading slashes, but not one or three. */
 function normpath(p) {
@@ -218,7 +201,7 @@ function homeDir() {
   if (WIN) {
     if (env.USERPROFILE !== undefined) return env.USERPROFILE;
     if (env.HOMEPATH === undefined) return '~';
-    return path.join(env.HOMEDRIVE || '', env.HOMEPATH);
+    return pjoin(env.HOMEDRIVE || '', env.HOMEPATH);
   }
   const home = env.HOME !== undefined ? env.HOME : os.userInfo().homedir;
   return home.replace(/\/+$/, '') || '/';
@@ -232,30 +215,12 @@ function isdir(p) {
 }
 
 /* An error of the file system, which Python raised as OSError. */
-const isOSError = (e) => !!e && typeof e.code === 'string' && typeof e.errno === 'number';
+const isOSError = is_os_error;
 
-/* The C library's words for an error code, which Python gives as OSError.strerror. */
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', EINTR: 'Interrupted system call',
-  EIO: 'Input/output error', ENXIO: 'No such device or address', EBADF: 'Bad file descriptor',
-  EAGAIN: 'Resource temporarily unavailable', ENOMEM: 'Cannot allocate memory', EACCES: 'Permission denied',
-  EFAULT: 'Bad address', EBUSY: 'Device or resource busy', EEXIST: 'File exists', EXDEV: 'Invalid cross-device link',
-  ENODEV: 'No such device', ENOTDIR: 'Not a directory', EISDIR: 'Is a directory', EINVAL: 'Invalid argument',
-  ENFILE: 'Too many open files in system', EMFILE: 'Too many open files', ETXTBSY: 'Text file busy',
-  EFBIG: 'File too large', ENOSPC: 'No space left on device', EROFS: 'Read-only file system', EMLINK: 'Too many links',
-  ENAMETOOLONG: 'File name too long', ENOTEMPTY: 'Directory not empty', ELOOP: 'Too many levels of symbolic links',
-  EOVERFLOW: 'Value too large for defined data type', ESTALE: 'Stale file handle', EDQUOT: 'Disk quota exceeded',
-  ENOTSUP: 'Operation not supported', EOPNOTSUPP: 'Operation not supported',
-};
-/* Where macOS's C library words them differently. */
-const STRERROR_DARWIN = {
-  ENXIO: 'Device not configured', EBUSY: 'Resource busy', EXDEV: 'Cross-device link', ENODEV: 'Operation not supported by device',
-  EOVERFLOW: 'Value too large to be stored in data type', ESTALE: 'Stale NFS file handle', EDQUOT: 'Disc quota exceeded',
-  EOPNOTSUPP: 'Operation not supported on socket',
-};
+/* OSError.strerror of the error Python raised for `e`, or its str() when it has none. */
 function strerror(e) {
-  const darwin = process.platform === 'darwin' ? STRERROR_DARWIN[e.code] : undefined;
-  return darwin || STRERROR[e.code] || e.code;
+  const got = oserror(e);
+  return got.strerror || got.message;
 }
 
 /* ── The module ── */

@@ -21,8 +21,8 @@
  *     JSON as json.load reads it, NaN and Infinity included. A file is written with os.linesep for each \n, and text that
  *     holds a lone surrogate is refused as Python's UTF-8 codec refuses it.
  *   - An error of the file system is raised, and handed to plan_lock()'s on_error, as Node's own error (its code, errno,
- *     path and dest), which a caller words as Python did; where this module words one itself, it gives Python's words
- *     (OSError below).
+ *     path and dest, the paths as the caller gave them), which a caller words as Python did on this system; where this
+ *     module words one itself, it gives Python's words (pycompat's oserror()).
  *   - A pattern in Python's syntax that uses \s, \d, \w or \b, or comes from a setting, is compiled by py_compile(),
  *     which gives those their Unicode meaning and $ its meaning before a final newline. A pattern of ASCII classes only
  *     keeps Python's source; one that ends in $ is applied through match_end() wherever the text can end in a newline.
@@ -31,7 +31,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
-const { PyFloat, py_float, json_dumps, match, search, shlex_quote, isoformat, sleep } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, match, search, shlex_quote, os_path, is_os_error, given_paths, oserror, isoformat,
+  sleep } = require('./pycompat');
 const claude_data = require('./claude_data');
 const A = require('./plan_agent');
 const source_ids = require('./source_ids');
@@ -274,83 +275,22 @@ const argv = () => (require.main ? process.argv.slice(2) : process.argv.slice(1)
 
 /* ── os.path ── */
 
-const SEPS = WINDOWS ? '\\/' : '/';
-
 /* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
 /* os.path.join(a, ...parts). */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
-  if (!WINDOWS) {
-    let out = a;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  let [drive, rest] = splitdrive(a);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
+  return os_path.join(a, ...parts);
 }
 
-/* os.path.split(p). */
-function splitPath(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => splitPath(fspath(p))[0];
-const basename = (p) => splitPath(fspath(p))[1];
+/* os.path.split(p), dirname(p), basename(p). */
+const splitPath = (p) => os_path.split(p);
+const dirname = (p) => os_path.dirname(fspath(p));
+const basename = (p) => os_path.basename(fspath(p));
 
 /* os.path.splitext(p): [root, ext], ext from the last dot of the last part when that part is not all dots before it. */
 function splitext(p) {
@@ -364,13 +304,7 @@ function splitext(p) {
 }
 
 /* os.path.isabs(s). */
-function isabs(s) {
-  const t = fspath(s);
-  if (!WINDOWS) return t.startsWith('/');
-  if (t.replace(/\//g, '\\').startsWith('\\\\?\\')) return true;
-  const rest = splitdrive(t)[1];
-  return rest.length > 0 && SEPS.includes(rest[0]);
-}
+const isabs = (s) => os_path.isabs(fspath(s));
 
 /* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
    of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
@@ -396,71 +330,9 @@ const exists = (p) => statOf(p) !== null;
 const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
 const isfile = (p) => { const st = statOf(p); return Boolean(st && st.isFile()); };
 
-/* ── OSError ── */
+/* ── OSError: pycompat's, which words an error of Node's fs as Python did on this system ── */
 
-/* The C library's words for an error code, which Python gives as OSError.strerror. */
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', ESRCH: 'No such process',
-  EINTR: 'Interrupted system call', EIO: 'Input/output error', ENXIO: 'No such device or address',
-  EBADF: 'Bad file descriptor', EAGAIN: 'Resource temporarily unavailable', ENOMEM: 'Cannot allocate memory',
-  EACCES: 'Permission denied', EFAULT: 'Bad address', EBUSY: 'Device or resource busy', EEXIST: 'File exists',
-  EXDEV: 'Invalid cross-device link', ENODEV: 'No such device', ENOTDIR: 'Not a directory', EISDIR: 'Is a directory',
-  EINVAL: 'Invalid argument', ENFILE: 'Too many open files in system', EMFILE: 'Too many open files',
-  ETXTBSY: 'Text file busy', EFBIG: 'File too large', ENOSPC: 'No space left on device', EROFS: 'Read-only file system',
-  EMLINK: 'Too many links', EPIPE: 'Broken pipe', ENAMETOOLONG: 'File name too long', ENOTEMPTY: 'Directory not empty',
-  ELOOP: 'Too many levels of symbolic links', EOVERFLOW: 'Value too large for defined data type',
-  ESTALE: 'Stale file handle', EDQUOT: 'Disk quota exceeded', ENOTSUP: 'Operation not supported',
-  EOPNOTSUPP: 'Operation not supported',
-};
-/* Where macOS's C library words them differently. */
-const STRERROR_DARWIN = {
-  ENXIO: 'Device not configured', EBUSY: 'Resource busy', EXDEV: 'Cross-device link',
-  ENODEV: 'Operation not supported by device', EOVERFLOW: 'Value too large to be stored in data type',
-  ESTALE: 'Stale NFS file handle', EDQUOT: 'Disc quota exceeded', EOPNOTSUPP: 'Operation not supported on socket',
-};
-/* The subclass of OSError Python raises for an error code. */
-const OS_CLASSES = {
-  EAGAIN: 'BlockingIOError', EALREADY: 'BlockingIOError', EWOULDBLOCK: 'BlockingIOError', EINPROGRESS: 'BlockingIOError',
-  ECHILD: 'ChildProcessError', EPIPE: 'BrokenPipeError', ESHUTDOWN: 'BrokenPipeError',
-  ECONNABORTED: 'ConnectionAbortedError', ECONNREFUSED: 'ConnectionRefusedError', ECONNRESET: 'ConnectionResetError',
-  EEXIST: 'FileExistsError', ENOENT: 'FileNotFoundError', EISDIR: 'IsADirectoryError', ENOTDIR: 'NotADirectoryError',
-  EINTR: 'InterruptedError', EACCES: 'PermissionError', EPERM: 'PermissionError', ESRCH: 'ProcessLookupError',
-  ETIMEDOUT: 'TimeoutError',
-};
-
-/* An error of the file system as Python words it: `name` the subclass of OSError (FileNotFoundError, PermissionError,
-   ...), `errno` and `strerror` the C library's, `filename` and `filename2` the paths, and the message str() gives:
-   "[Errno 2] No such file or directory: 'path'". `code` is Node's name for the error. */
-class OSError extends Error {
-  constructor(code, errno, strerror, filename = null, filename2 = null) {
-    let text = `[Errno ${errno}] ${strerror}`;
-    if (filename !== null && filename2 !== null) text += `: ${pyRepr(filename)} -> ${pyRepr(filename2)}`;
-    else if (filename !== null) text += `: ${pyRepr(filename)}`;
-    super(text);
-    this.name = OS_CLASSES[code] || 'OSError';
-    this.code = code;
-    this.errno = errno;
-    this.strerror = strerror;
-    this.filename = filename;
-    this.filename2 = filename2;
-  }
-}
-
-/* Whether `e` is an error of the file system, Node's or OSError. */
-const isOSError = (e) => e instanceof OSError || (!!e && typeof e.code === 'string' && typeof e.errno === 'number'
-  && Object.prototype.hasOwnProperty.call(os.constants.errno, e.code));
-
-/* Python's words for `e`, an error Node's fs raised, as OSError; anything else unchanged. */
-function oserror(e) {
-  if (e instanceof OSError || !isOSError(e)) return e;
-  const darwin = process.platform === 'darwin' ? STRERROR_DARWIN[e.code] : undefined;
-  const said = /^[A-Z0-9_]+: ([^,]*)/.exec(String(e.message));
-  const words = darwin || STRERROR[e.code] || (said ? said[1].charAt(0).toUpperCase() + said[1].slice(1) : e.code);
-  const out = new OSError(e.code, os.constants.errno[e.code], words, typeof e.path === 'string' ? e.path : null,
-    typeof e.dest === 'string' ? e.dest : null);
-  out.syscall = e.syscall;
-  return out;
-}
+const isOSError = is_os_error;
 
 /* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised. */
 function makedirs(name, exist_ok = false) {
@@ -477,7 +349,7 @@ function makedirs(name, exist_ok = false) {
   try {
     fs.mkdirSync(name);
   } catch (e) {
-    if (!exist_ok || !isdir(name)) throw e;
+    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
   }
 }
 
@@ -1470,13 +1342,14 @@ function refused_write(error) {
 function write_atomic(path, text) {
   const tmp = `${pyStr(path)}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
   try {
-    const fd = fs.openSync(tmp, 'w');
+    let fd;
+    try { fd = fs.openSync(tmp, 'w'); } catch (e) { throw given_paths(e, tmp); }
     try {
       fs.writeFileSync(fd, encodeText(text));
     } finally {
       fs.closeSync(fd);
     }
-    fs.renameSync(tmp, path);
+    try { fs.renameSync(tmp, path); } catch (e) { throw given_paths(e, tmp, path); }
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_) { /* never made, or gone */ }
     throw e;

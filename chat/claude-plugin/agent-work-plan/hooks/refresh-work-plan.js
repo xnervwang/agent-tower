@@ -60,7 +60,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, json_loads, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, json_loads, os_path, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -97,7 +97,6 @@ class UnicodeDecodeError extends ValueError {
 }
 
 const ON_WINDOWS = process.platform === 'win32';
-const SEPS = ON_WINDOWS ? '\\/' : '/';
 
 /* Python's name for the type of `v`, as its messages give it. */
 function typeName(v) {
@@ -383,29 +382,10 @@ function searchLines(re, text) {
 }
 
 /* Whether `e` is what Python raised as an OSError: an error of the system, which carries its number. */
-const isOSError = (e) => Boolean(e) && typeof e.errno === 'number' && typeof e.code === 'string';
-/* The OSError subclass, number and words Python gave for the errors of the system a file's open or read meets. */
-const OS_ERRORS = {
-  EPERM: [1, 'PermissionError', 'Operation not permitted'],
-  ENOENT: [2, 'FileNotFoundError', 'No such file or directory'],
-  EACCES: [13, 'PermissionError', 'Permission denied'],
-  ENOTDIR: [20, 'NotADirectoryError', 'Not a directory'],
-  EISDIR: [21, 'IsADirectoryError', 'Is a directory'],
-  ENAMETOOLONG: [36, 'OSError', 'File name too long'],
-  ELOOP: [40, 'OSError', 'Too many levels of symbolic links'],
-};
-/* Error `e` of the system, met on `filename`, as the OSError Python raised for it: its class name and its
-   "[Errno n] words: 'filename'". An error not in OS_ERRORS is left as it is. */
-function osError(e, filename) {
-  const known = isOSError(e) && OS_ERRORS[e.code];
-  if (!known) return e;
-  const number = ON_WINDOWS ? known[0] : Math.abs(e.errno);
-  const err = new Error(`[Errno ${number}] ${known[2]}: ${reprStr(filename)}`);
-  err.name = known[1];
-  err.errno = e.errno;
-  err.code = e.code;
-  return err;
-}
+const isOSError = is_os_error;
+/* Error `e` of the system, met on `filename`, as the OSError Python raised for it: its class name and its message,
+   "[Errno n] words: 'filename'" (or Windows' "[WinError n] ..." where Python had that). */
+const osError = (e, filename) => oserror(given_paths(e, filename));
 /* Whether `e` is what opening a path with a NUL in it raises, a ValueError in Python. */
 const isNulPath = (e) => Boolean(e) && e.code === 'ERR_INVALID_ARG_VALUE';
 
@@ -463,52 +443,7 @@ function readText(p) {
 /* os.path.join(a, ...parts), which joins the parts as they are given. */
 function osJoin(a, ...parts) {
   if (typeof a !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(a)}`);
-  if (!ON_WINDOWS) {
-    let out = a;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  const splitdrive = (p) => {
-    const c = [...p];
-    if (c.length >= 2) {
-      const n = c.map((x) => (x === '/' ? '\\' : x));
-      if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-        const i = n.indexOf('\\', 2);
-        if (i === -1) return ['', p];
-        let j = n.indexOf('\\', i + 1);
-        if (j === i + 1) return ['', p];
-        if (j === -1) j = c.length;
-        return [c.slice(0, j).join(''), c.slice(j).join('')];
-      }
-      if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-    }
-    return ['', p];
-  };
-  let [drive, rest] = splitdrive(a);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
+  return os_path.join(a, ...parts);
 }
 
 /* os.path.expanduser("~"). */

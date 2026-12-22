@@ -13,7 +13,7 @@
 const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
-const { json_dumps } = require('./pycompat');
+const { json_dumps, os_path } = require('./pycompat');
 
 const WIN = process.platform === 'win32';
 
@@ -75,16 +75,8 @@ const STRIP = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, 'g');
 /* str.strip() with no argument. */
 const strip = (s) => s.replace(STRIP, '');
 
-/* os.path.join(first, *parts) for parts that are names, not paths: a separator between two unless the first ends with
-   one (or, on Windows, is a drive such as C:), and nothing normalised, as Python joins. */
-function join(first, ...parts) {
-  let out = String(first);
-  for (const p of parts) {
-    const ends = WIN ? (out === '' || /[\\/]$/.test(out) || /^[A-Za-z]:$/.test(out)) : (out === '' || out.endsWith('/'));
-    out += `${ends ? '' : (WIN ? '\\' : '/')}${p}`;
-  }
-  return out;
-}
+/* os.path.join(first, *parts): nothing normalised, as Python joins. */
+const join = os_path.join;
 
 /* os.path.expanduser("~"): USERPROFILE on Windows (else HOMEDRIVE and HOMEPATH), elsewhere HOME without a trailing
    slash (else the user's entry in the password file). */

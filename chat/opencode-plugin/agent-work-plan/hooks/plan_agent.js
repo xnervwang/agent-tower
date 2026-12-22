@@ -33,7 +33,7 @@
 const os = require('os');
 
 const source_ids = require('./source_ids');
-const { PyFloat, json_dumps, match } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
@@ -198,61 +198,13 @@ function loads(s) {
 /* Python's os.path. */
 
 const WINDOWS = process.platform === 'win32';
-const SEPS = WINDOWS ? '\\/' : '/';
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
 
 /* os.path.join(a, ...parts) for strings. */
 function join(a, ...parts) {
   for (const p of [a, ...parts]) {
     if (typeof p !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(p)}`);
   }
-  if (!WINDOWS) {
-    let out = a;
-    for (const b of parts) {
-      if (b.startsWith('/')) out = b;
-      else if (!out || out.endsWith('/')) out += b;
-      else out += `/${b}`;
-    }
-    return out;
-  }
-  let [drive, rest] = splitdrive(a);
-  for (const b of parts) {
-    const [bDrive, bRest] = splitdrive(b);
-    if (bRest && SEPS.includes(bRest[0])) {
-      if (bDrive || !drive) drive = bDrive;
-      rest = bRest;
-      continue;
-    }
-    if (bDrive && bDrive !== drive) {
-      if (bDrive.toLowerCase() !== drive.toLowerCase()) {
-        drive = bDrive;
-        rest = bRest;
-        continue;
-      }
-      drive = bDrive;
-    }
-    if (rest && !SEPS.includes(rest[rest.length - 1])) rest += '\\';
-    rest += bRest;
-  }
-  if (rest && !SEPS.includes(rest[0]) && drive && drive.slice(-1) !== ':') return `${drive}\\${rest}`;
-  return drive + rest;
+  return os_path.join(a, ...parts);
 }
 
 /* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home

@@ -40,10 +40,8 @@
  */
 const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
-const path = require('path');
 
-const { json_dumps, sleep } = require('./pycompat');
+const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep } = require('./pycompat');
 const { check_title, listed, model_choice, model_name, note_renamed, read_model, read_title, recent_titling,
   refused_write, title_fault, title_rule, write_atomic, TITLING_SUFFIX } = require('./plan_common');
 const steward_table = require('./steward_table');
@@ -242,29 +240,8 @@ function params(rest, defaults) {
 
 /* ---- os and os.path as Python has them ---- */
 
-/* os.path.split(p). On Windows the path module's own reading, which agrees with ntpath's for a path without a trailing
-   separator. */
-function split(p) {
-  if (WIN) return [path.win32.dirname(p), path.win32.basename(p)];
-  const i = p.lastIndexOf('/') + 1;
-  let head = p.slice(0, i);
-  if (head && !/^\/+$/.test(head)) head = head.replace(/\/+$/, '');
-  return [head, p.slice(i)];
-}
-const basename = (p) => split(p)[1];
-const dirname = (p) => split(p)[0];
-
-/* os.path.join(a, ...names): a separator added only where `a` does not end in one, and the rest kept as given; a name
-   that starts at the root replaces what is before it. */
-function join(a, ...names) {
-  let out = a;
-  for (const n of names) {
-    if (n.startsWith('/') || (WIN && /^([\\/]|[A-Za-z]:)/.test(n))) { out = n; continue; }
-    if (out && !(WIN ? /[\\/]$/ : /\/$/).test(out) && !(WIN && /^[A-Za-z]:$/.test(out))) out += WIN ? '\\' : '/';
-    out += n;
-  }
-  return out;
-}
+/* os.path.split(p), os.path.basename(p), os.path.dirname(p) and os.path.join(a, ...names). */
+const { split, basename, dirname, join } = os_path;
 
 function exists(p) {
   try { fs.statSync(p); return true; } catch (_) { return false; }
@@ -274,35 +251,11 @@ function isdir(p) {
   try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
 }
 
-/* Whether `e` is an error of the system, as Python raises OSError: one of Node's file calls with its code. */
-const is_os_error = (e) => e instanceof Error && typeof e.code === 'string' && typeof e.errno === 'number';
-
-// The C library's strerror() for each code, as Python puts it in an OSError's message.
-const STRERROR = {
-  EPERM: 'Operation not permitted', ENOENT: 'No such file or directory', EIO: 'Input/output error',
-  EBADF: 'Bad file descriptor', EAGAIN: 'Resource temporarily unavailable', ENOMEM: 'Cannot allocate memory',
-  EACCES: 'Permission denied', EBUSY: 'Device or resource busy', EEXIST: 'File exists', EXDEV: 'Invalid cross-device link',
-  ENOTDIR: 'Not a directory', EISDIR: 'Is a directory', EINVAL: 'Invalid argument', ENFILE: 'Too many open files in system',
-  EMFILE: 'Too many open files', ETXTBSY: 'Text file busy', EFBIG: 'File too large', ENOSPC: 'No space left on device',
-  EROFS: 'Read-only file system', EMLINK: 'Too many links', ENAMETOOLONG: 'File name too long',
-  ENOTEMPTY: 'Directory not empty', ELOOP: 'Too many levels of symbolic links', EDQUOT: 'Disk quota exceeded',
-  ESTALE: 'Stale file handle',
-};
-// Where macOS's C library words them otherwise.
-const STRERROR_DARWIN = { EBUSY: 'Resource busy', EXDEV: 'Cross-device link', EDQUOT: 'Disc quota exceeded',
-  ESTALE: 'Stale NFS file handle' };
-
-/* str() of the OSError Python raises where Node's file call failed with `e`: "[Errno 13] Permission denied: 'file'",
-   with " -> 'other'" for a call on two files. */
+/* str() of the OSError Python raises where Node's file call failed with `e`, as pycompat words it on this system:
+   "[Errno 13] Permission denied: 'file'", "[WinError 3] ...: 'file'", with " -> 'other'" for a call on two files. */
 function os_error_str(e) {
   if (!is_os_error(e)) return String(e && e.message !== undefined ? e.message : e);
-  const number = own(os.constants.errno, e.code) ? os.constants.errno[e.code] : Math.abs(e.errno);
-  const words = (process.platform === 'darwin' && own(STRERROR_DARWIN, e.code) && STRERROR_DARWIN[e.code])
-    || (own(STRERROR, e.code) && STRERROR[e.code]) || e.code;
-  let out = `[Errno ${number}] ${words}`;
-  if (typeof e.path === 'string') out += `: ${repr_str(e.path)}`;
-  if (typeof e.dest === 'string') out += ` -> ${repr_str(e.dest)}`;
-  return out;
+  return oserror(e).message;
 }
 
 /* os.makedirs(name, exist_ok=True): each folder made in turn from the top, so that an error names the folder that could
@@ -317,7 +270,7 @@ function makedirs(name) {
   try {
     fs.mkdirSync(name);
   } catch (e) {
-    if (!is_os_error(e) || !isdir(name)) throw e;
+    if (!is_os_error(e) || !isdir(name)) throw given_paths(e, name);
   }
 }
 
