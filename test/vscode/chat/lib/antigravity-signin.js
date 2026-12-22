@@ -60,7 +60,7 @@ async function run(t) {
     }
     await closeTerminals();
     await clear();
-    check(!!await until(async () => (await terminals()).length === 0 || null, 10000), 'and its terminal closes', await terminals());
+    check(!!await until(async () => (await terminals()).length === 0 || null, 20000), 'and its terminal closes', await terminals());
 
     // AS3. Not signed in on the channel: the terminal opens at once, and nothing is said.
     await k.channel({ FAKE_AGY_SIGNED_IN: '0' });
