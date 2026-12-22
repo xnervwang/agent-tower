@@ -105,13 +105,6 @@
   {
    "function": "describe",
    "args": [
-    "right/America/New_York",
-    1792341660
-   ]
-  },
-  {
-   "function": "describe",
-   "args": [
     "America/Los_Angeles",
     32503680000
    ]

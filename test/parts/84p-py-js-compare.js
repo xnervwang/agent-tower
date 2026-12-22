@@ -119,7 +119,8 @@ module.exports = async ({ eq, root, note, tmp }) => {
 
       /* A call marked "unordered" returns its list in the order the file system lists a folder in. Its expected value
          is kept once with call 1's two records in one order and once in the other: with the mark both agree, and
-         without it exactly one does, whichever order this file system lists them in. */
+         with it taken off call 1 alone exactly one does, whichever order this file system lists them in. The case's
+         other calls keep their marks: call 4 reads two records of the same folder. */
       const listed = path.join(caseDir, 'peeking-records.json');
       const orders = [tmp('unordered-a'), tmp('unordered-b')];
       const cases = tmp('unordered-cases');
@@ -136,7 +137,8 @@ module.exports = async ({ eq, root, note, tmp }) => {
         fs.writeFileSync(file, `${JSON.stringify(c, null, 2)}\n`);
         return orders.filter((t) => sync(['--expected', '--expected-dir', t, file]).status === 0).length;
       };
-      const unmarked = { ...marked, calls: marked.calls.map(({ unordered, ...call }) => call) };
+      const { unordered, ...first } = marked.calls[0];
+      const unmarked = { ...marked, calls: [first, ...marked.calls.slice(1)] };
       eq([pair.length, marked.calls[0].unordered, agreeing(marked), agreeing(unmarked)], [2, true, 2, 1],
         'a call marked unordered is compared whatever order its list comes in, and one not marked in the order it comes in');
     }
@@ -147,6 +149,17 @@ module.exports = async ({ eq, root, note, tmp }) => {
     const refused = sync(['--write-expected', '--expected-dir', tmp('darwin-written'), one], ['-r', darwin]);
     eq([skipped.status, skipped.stdout.trim(), refused.status], [0, `skip  ${one} (no expected values are kept for darwin)`, 2],
       'where no expected values are kept, a case compared with them is skipped, not taken to agree, and none is written');
+
+    /* A case that needs a file this machine does not have is skipped, compared with its expected value or, where they
+       are kept, when its expected value is being written, and none is written for it. */
+    const needing = path.join(tmp('needs'), 'needs-missing.json');
+    const absent = path.join(tmp('needs-absent'), 'no-such-zone');
+    fs.writeFileSync(needing, `${JSON.stringify({ module: 'tell-time-zone', needs: [absent], calls: [{ get: 'ZONE_DIRS' }] }, null, 1)}\n`);
+    const written = tmp('needs-written');
+    const needed = (here ? ['--expected', '--write-expected'] : ['--expected']).map((m) => sync([m, '--expected-dir', written, needing]));
+    eq([needed.map((r) => [r.status, r.stdout.split('\n')[0]]), fs.readdirSync(written)],
+      [needed.map(() => [0, `skip  ${needing} (this machine has no ${absent})`]), []],
+      'a case that needs a file this machine does not have is skipped, and no expected value is written for it');
 
     /* Every case compared with its expected value, while the Python forms are still here too, so that an expected
        value the Node form no longer gives is found before they go; in four batches side by side, as below. */
@@ -166,8 +179,12 @@ module.exports = async ({ eq, root, note, tmp }) => {
       const stderr = results.map((x) => x.stderr).join('');
       const skips = stdout.split('\n').filter((l) => l.startsWith('skip'));
       if (skips.length) say(`${skips.length} of the ${caseFiles.length} cases are not compared with an expected value here:\n${skips.join('\n')}`);
-      eq([status, stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []],
-        `the Node forms give their expected values in every case of test/py-js/cases/ (${caseFiles.length})${status ? `:\n${stdout}${stderr}` : ''}`);
+      /* The cases that differ go on the message's first line: the annotations of a CI run hold that line alone. */
+      const failing = stdout.split('\n').filter((l) => l.startsWith('FAIL'));
+      const named = failing.map((l) => path.basename(l.replace(/^FAIL\s+/, '').replace(/ \(expected value\)$/, ''), '.json'));
+      eq([status, failing], [0, []],
+        `the Node forms give their expected values in every case of test/py-js/cases/ (${caseFiles.length})${status
+          ? `, not in ${named.length ? named.join(', ') : 'any case it named'}:\n${stdout}${stderr}` : ''}`);
     } else say(`no expected values are kept for ${process.platform}: the Node forms are not compared with them`);
   }
 

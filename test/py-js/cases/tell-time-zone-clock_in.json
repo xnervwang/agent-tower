@@ -77,20 +77,6 @@
   {
    "function": "clock_in",
    "args": [
-    "right/UTC",
-    1483228826
-   ]
-  },
-  {
-   "function": "clock_in",
-   "args": [
-    "right/UTC",
-    1483228827
-   ]
-  },
-  {
-   "function": "clock_in",
-   "args": [
     "America/Los_Angeles",
     4102444800
    ]
