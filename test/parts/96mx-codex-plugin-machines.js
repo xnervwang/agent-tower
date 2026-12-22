@@ -190,8 +190,11 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
 
         const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
         if (!python) { note('the scripts\' launcher was not read: no Python 3.7 or later here'); return; }
+        /* The scripts' Python form as this extension carries it: Codex's copy holds Python files only where the copy it
+           replaced had them (plugin-python.js carry), and this one replaced none. */
+        const pyHooks = path.join(plugin.SOURCE, names.PLUGIN, 'hooks');
         const launcherOn = (domain) => {
-          const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(path.join(root, 'hooks'))})\nimport plan_common\nprint(json.dumps(plan_common.launcher()))`, data],
+          const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(pyHooks)})\nimport plan_common\nprint(json.dumps(plan_common.launcher()))`, data],
             { encoding: 'utf8', env: { ...process.env, [pythons.DOMAIN_ENV]: domain, PYTHONDONTWRITEBYTECODE: '1', CODEX_HOME: home.codexHome } });
           try { return JSON.parse(r.stdout); } catch (_) { return r.stderr.slice(-400); }
         };
