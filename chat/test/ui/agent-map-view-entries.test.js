@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * The agent map view's way to the dependency graph and the two ways into the view (media/agent-map-view.js, its wiring
- * in media/chat.js, media/agent-map-view.css): the bar at the view's top has Dependencies beside List, which opens the
- * dependency graph on this conversation, and is not there while the window gives no links; the map button beside Focus
- * view and the pill under the message box are pressed while the view shows, both turned in setMapView, which the page
- * goes through when it is loaded again on the view too ('mapView', 'view'). The window step agent-map-view clicks them
- * on each agent's page and reads how they look.
+ * The agent map view's own buttons, its way to the dependency graph and the two ways into the view
+ * (media/agent-map-view.js, its wiring in media/chat.js, media/agent-map-view.css): the view's buttons are a column at
+ * the right of the picture, beside the canvas, halfway down it: Back to conversation, List, and Dependencies, which
+ * opens the dependency graph on this conversation and is not there while the window gives no links; the bar at the top
+ * keeps the title and Show ended. The map button beside Focus view and the pill under the message box are pressed while
+ * the view shows, both turned in setMapView, which the page goes through when it is loaded again on the view too
+ * ('mapView', 'view'). The window step agent-map-view clicks them on each agent's page and reads where they stand and
+ * how they look.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,7 +38,13 @@ function fakeRoot() {
         remove: (c) => { this.className = names().filter((x) => x !== c).join(' '); },
         toggle: (c, on) => { const want = on === undefined ? !names().includes(c) : !!on; if (want) this.classList.add(c); else this.classList.remove(c); return want; } };
     }
-    append(...nodes) { for (const n of nodes) { n.parentNode = this; this.children.push(n); } }
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n.parentNode) n.parentNode.children = n.parentNode.children.filter((c) => c !== n);
+        n.parentNode = this;
+        this.children.push(n);
+      }
+    }
     replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
     setAttribute(k, v) { this.attrs[k] = String(v); }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
@@ -47,7 +55,7 @@ function fakeRoot() {
     click() { const ev = { type: 'click', target: this, stopPropagation() {}, preventDefault() {} }; for (const fn of this.listeners.click || []) fn(ev); }
     querySelector() { return null; }
     querySelectorAll() { return []; }
-    get clientWidth() { return 800; }
+    get clientWidth() { return this.width === undefined ? 800 : this.width; }
   }
   const document = { visibilityState: 'visible', createElement: (t) => new El(t), createElementNS: (ns, t) => new El(t), addEventListener() {}, body: new El('body') };
   return { document, El, getComputedStyle: () => ({ fontFamily: 'sans-serif' }) };
@@ -60,35 +68,76 @@ function loadView(root) {
   try { return require(file); } finally { if (had) Object.defineProperty(globalThis, 'self', had); else delete globalThis.self; }
 }
 
-test('the bar at the view\'s top has Dependencies beside List, worded in both languages, which opens the dependency graph', () => {
+test('the view\'s buttons are a column at the picture\'s right: Back to conversation, List and Dependencies, worded in both languages', () => {
   const root = fakeRoot();
   const MV = loadView(root);
   for (const lang of ['en', 'zh']) {
-    assert.ok(MV.WORDS[lang].graph && MV.WORDS[lang].graphTip, `${lang}: the button has its words and its hover`);
+    for (const k of ['back', 'list', 'listTip', 'graph', 'graphTip']) assert.ok(MV.WORDS[lang][k], `${lang}: ${k}`);
   }
   assert.equal(MV.WORDS.en.graph, 'Dependencies');
   assert.equal(MV.WORDS.zh.graph, '依赖图');
+  assert.equal(MV.WORDS.zh.back, '回到对话');
   const middle = new root.El('div');
-  let asked = 0;
-  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, list() {}, graph: () => { asked++; } });
-  const head = middle.children[0].children[0];
-  assert.equal(head.className, 'mv-head');
-  const names = head.children.map((n) => n.className);
-  const at = names.indexOf('mv-graph');
-  assert.ok(at > 0, `the bar has the button: ${names.join(' | ')}`);
-  assert.equal(names[at - 1], 'mv-back mv-list', 'right after List');
-  assert.equal(names[at + 1], 'mv-back', 'and before Back to conversation');
-  const btn = head.children[at];
-  assert.equal(btn.tagName, 'BUTTON');
-  assert.equal(btn.type, 'button');
-  assert.equal(btn.textContent, MV.WORDS.en.graph);
-  assert.equal(btn.title, MV.WORDS.en.graphTip);
-  view.update({ linksOff: false });
-  assert.equal(btn.hidden, false, 'shown while the window gives the links, as it does with the dependency graph');
-  btn.click();
-  assert.equal(asked, 1, 'a click opens the dependency graph');
-  view.update({ linksOff: true });
-  assert.equal(btn.hidden, true, 'not there in a window that gives no links, which has no dependency graph to open');
+  const called = [];
+  const view = MV.create({ middle, pick() {}, answer() {}, back: () => called.push('back'), list: () => called.push('list'), graph: () => called.push('graph') });
+  const parts = middle.children[0].children.map((n) => n.className);
+  assert.deepEqual(parts, ['mv-head', 'mv-asks', 'mv-note', 'mv-body', 'mv-legend']);
+  const [head, , , body] = middle.children[0].children;
+  assert.deepEqual(head.children.map((n) => n.className), ['mv-title', 'mv-spacer', 'mv-all'], 'the bar at the top has the title and Show ended alone');
+  assert.deepEqual(body.children.map((n) => n.className), ['mv-canvas', 'mv-side'], 'the column stands beside the canvas, not over it');
+  const side = body.children[1];
+  const [back, list, graph] = side.children;
+  assert.deepEqual(side.children.map((n) => n.className), ['mv-side-btn mv-back', 'mv-side-btn mv-list', 'mv-side-btn mv-graph']);
+  for (const [b, mark, name, tip] of [[back, 'arrow-left', 'Back to conversation', 'Back to conversation'], [list, 'list-unordered', 'List', MV.WORDS.en.listTip],
+    [graph, 'type-hierarchy', 'Dependencies', MV.WORDS.en.graphTip]]) {
+    assert.equal(b.tagName, 'BUTTON');
+    assert.equal(b.type, 'button');
+    assert.equal(b.children[0].className, `codicon codicon-${mark}`, `${name}: its mark`);
+    assert.equal(b.getAttribute('aria-label'), name);
+    assert.equal(b.title, tip, `${name}: its hover`);
+  }
+  view.update({ linksOff: false, listable: true });
+  assert.deepEqual([back.hidden, list.hidden, graph.hidden], [false, false, false]);
+  for (const b of [back, list, graph]) b.click();
+  assert.deepEqual(called, ['back', 'list', 'graph'], 'each calls what it is for');
+  view.update({ linksOff: true, listable: false });
+  assert.deepEqual([back.hidden, list.hidden, graph.hidden], [false, true, true], 'List only while the map lists something, Dependencies only in a window that gives the links');
+});
+
+test('the column takes its room beside the canvas, the width the picture is laid out without, its buttons halfway down it', () => {
+  const MV = loadView(fakeRoot());
+  assert.match(rule(VIEW_CSS, '#mapView .mv-body') || '', /display: flex;/, 'the canvas and the column side by side');
+  const col = rule(VIEW_CSS, '#mapView .mv-side') || '';
+  assert.match(col, /flex: none;/);
+  assert.match(col, new RegExp(`width: ${MV.SIDE_ROOM}px;`), `the column is SIDE_ROOM (${MV.SIDE_ROOM}px) wide`);
+  assert.match(col, /flex-direction: column;[\s\S]*justify-content: center;/, 'its buttons halfway down it');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-side-btn') || '', /width: 32px;\n\s*height: 32px;[\s\S]*color: var\(--at-page-mark, var\(--vscode-foreground\)\);/,
+    'medium buttons, their marks in the page\'s own colour');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-canvas') || '', /flex: 1;\n\s*min-width: 0;/, 'the canvas takes what the column leaves');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-side.mv-side-up') || '', /flex-direction: row;[\s\S]*margin-left: auto;/, 'up in the bar, in a row at its right end');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-side-up .mv-side-btn') || '', /width: 26px;\n\s*height: 26px;/, 'as the page\'s smaller buttons');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-head') || '', /flex-wrap: wrap;/, 'the bar takes them onto a line of their own where they do not fit');
+});
+
+test('in a view narrower than SIDE_MIN the buttons go to the right end of the bar at the top, and back beside the canvas in a wider one', () => {
+  const root = fakeRoot();
+  const MV = loadView(root);
+  const middle = new root.El('div');
+  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, list() {}, graph() {} });
+  const el = middle.children[0];
+  const [head, , , body] = el.children;
+  const side = () => [...head.children, ...body.children].find((n) => /\bmv-side\b/.test(n.className));
+  el.width = MV.SIDE_MIN - 1;
+  view.show(true);
+  assert.equal(side().parentNode, head, 'narrower: in the bar at the top');
+  assert.equal(head.children[head.children.length - 1], side(), 'at its end');
+  assert.match(side().className, /\bmv-side-up\b/);
+  assert.deepEqual(body.children.map((n) => n.className), ['mv-canvas'], 'the canvas alone in the view\'s width');
+  view.show(false);
+  el.width = MV.SIDE_MIN;
+  view.show(true);
+  assert.equal(side().parentNode, body, 'as wide as SIDE_MIN: beside the canvas');
+  assert.doesNotMatch(side().className, /\bmv-side-up\b/);
 });
 
 test('the page sends the button\'s click to the extension, which opens the graph on this conversation', () => {

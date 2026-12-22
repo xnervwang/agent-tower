@@ -115,7 +115,7 @@ async function run(t) {
     check(!!red && red.dot.cls.includes('dot-waiting') && red.dot.fill === red.red,
       `then the map's own row's dot is the red of a request waiting on you, ${red ? red.red : '?'}, like the tab's, and not the running mark`, red || await now());
     await shot('opencode-map-me-dot-01-waiting', { features: ['opencode-map-me-dot'], part: oc.EDITOR,
-      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a red dot, and under it the subagent \"Wait for a go\" that needs input. Behind it, dimmed, the agent map view in the conversation's place: its top bar (Agent map, Show ended, List, Back to conversation) and under it the amber line \"1 request waits for your answer in the conversation.\" with Answer, for the subagent's permission request for sleep 1, which waits in the conversation the view covers. No error is shown." });
+      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a red dot, and under it the subagent \"Wait for a go\" that needs input. Behind it, dimmed, the agent map view in the conversation's place: its top bar (Agent map, Show ended), the column of its buttons at the right (a back arrow, a list, the dependency graph's mark) and under the bar the amber line \"1 request waits for your answer in the conversation.\" with Answer, for the subagent's permission request for sleep 1, which waits in the conversation the view covers. No error is shown." });
     await shutMap();
     await c.f.evaluate(() => { const b = [...document.querySelectorAll('#log .permission button[data-decision="allowOnce"]')].find((x) => x.offsetParent !== null); if (b) b.click(); });
     const ended = await c.ended(DONE);

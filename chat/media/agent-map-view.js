@@ -15,11 +15,18 @@
  * to fit the view's width down to MIN_SCALE and scrolled past that, and drawn again only while the view shows and only
  * when what it shows changed.
  *
+ * The view's own buttons are a column at the right of the picture, halfway down it: Back to conversation, which calls
+ * back(); List, which calls list(); and Dependencies, which calls graph() and opens the dependency graph on this
+ * conversation. The column is beside the canvas rather than over it, so the picture is laid out in the width left
+ * (widthFor of the canvas's width) and no card, line or scroll bar runs under a button; SIDE_ROOM is its width. In a
+ * view narrower than SIDE_MIN, where that room would leave the picture's two columns too little, the three go to the
+ * right end of the bar at the top, as the page's smaller buttons, onto a line of their own in the bar where it has no
+ * room for them beside the title and Show ended; the canvas then has the view's whole width.
+ *
  * create({ middle, pick, answer, back, list, graph }) puts the view in `middle` (#middle) and returns { el,
  * update(data), show(on), shown(), select(id), light(id), asks(n) }; `data` is { map, links, linksOff, me, lang, now,
- * listable }, see agent-map-graph.js build; `listable` shows the List button, which calls list(). The Dependencies
- * button beside it calls graph(), which opens the dependency graph on this conversation; it is not there with
- * `linksOff`, in a window that gives no links and so has no dependency graph.
+ * listable }, see agent-map-graph.js build; `listable` shows List, and `linksOff`, in a window that gives no links and
+ * so has no dependency graph, hides Dependencies.
  */
 (function (root, factory) {
   const api = factory(root);
@@ -28,6 +35,10 @@
 }(typeof self !== 'undefined' ? self : this, (root) => {
   const PAINT_MS = 150;
   const MIN_SCALE = 0.75;
+  /* The width of the column of the view's buttons beside the canvas (agent-map-view.css .mv-side), and the narrowest
+     view that has it: the picture's two columns made smaller to MIN_SCALE take about 405px. */
+  const SIDE_ROOM = 44;
+  const SIDE_MIN = 480;
   /* The room kept for the canvas's scroll bar down its side, which a picture taller than the view brings. */
   const SCROLL_ROOM = 10;
   /* The widest picture that fits a canvas `clientWidth` wide made smaller down to MIN_SCALE, with room for that scroll
@@ -36,14 +47,14 @@
   const NS = 'http://www.w3.org/2000/svg';
   const WORDS = Object.freeze({
     en: Object.freeze({
-      title: 'Agent map', back: 'Back to conversation', backTip: 'Show the conversation again (Esc)', ended: 'Show ended',
+      title: 'Agent map', back: 'Back to conversation', ended: 'Show ended',
       list: 'List', listTip: 'Everything this conversation started, as a list, with its Stop buttons',
       graph: 'Dependencies', graphTip: 'Open the dependency graph with this conversation selected in it',
       noLinks: 'Links to other conversations are not available in this window.', answer: 'Answer',
       asks: (n) => `${n} ${n === 1 ? 'request waits' : 'requests wait'} for your answer in the conversation.`,
     }),
     zh: Object.freeze({
-      title: 'Agent map', back: '回到对话', backTip: '回到对话（Esc）', ended: '显示已结束', noLinks: '这个窗口拿不到和别的对话的关系。', answer: '去回答',
+      title: 'Agent map', back: '回到对话', ended: '显示已结束', noLinks: '这个窗口拿不到和别的对话的关系。', answer: '去回答',
       list: '列表', listTip: '本对话起的全部东西，列成表，带停止按钮',
       graph: '依赖图', graphTip: '打开依赖图，并选中这个对话',
       asks: (n) => `对话里有 ${n} 个请求在等你回答。`,
@@ -72,18 +83,27 @@
     all.type = 'checkbox';
     const allWords = el('span');
     allBox.append(all, allWords);
-    const backBtn = el('button', 'mv-back');
-    backBtn.type = 'button';
+    headEl.append(title, el('span', 'mv-spacer'), allBox);
+    /* The column of the view's buttons, each a mark with its words as its name and its hover. */
+    const sideBtn = (cls, mark) => {
+      const b = el('button', `mv-side-btn ${cls}`);
+      b.type = 'button';
+      const i = el('i', `codicon codicon-${mark}`);
+      i.setAttribute('aria-hidden', 'true');
+      b.append(i);
+      return b;
+    };
+    const side = el('div', 'mv-side');
+    side.setAttribute('role', 'group');
+    const backBtn = sideBtn('mv-back', 'arrow-left');
     /* The map's list, as the dialog the pill opened before the view: everything started here, each with its buttons. */
-    const listBtn = el('button', 'mv-back mv-list');
-    listBtn.type = 'button';
+    const listBtn = sideBtn('mv-list', 'list-unordered');
     listBtn.hidden = true;
-    /* The dependency graph, with this conversation's card selected in the middle of it. A button as List is
-       (agent-map-view.css), with a class of its own: `.mv-back` alone is Back to conversation. */
-    const graphBtn = el('button', 'mv-graph');
-    graphBtn.type = 'button';
+    /* The dependency graph, with this conversation's card selected in the middle of it, in the mark of the graph's
+       button in the editor's title bar. */
+    const graphBtn = sideBtn('mv-graph', 'type-hierarchy');
     graphBtn.hidden = true;
-    headEl.append(title, el('span', 'mv-spacer'), allBox, listBtn, graphBtn, backBtn);
+    side.append(backBtn, listBtn, graphBtn);
     const asksEl = el('div', 'mv-asks');
     asksEl.hidden = true;
     asksEl.setAttribute('role', 'status');
@@ -96,7 +116,9 @@
     const canvas = el('div', 'mv-canvas');
     canvas.tabIndex = -1;
     const legend = el('div', 'mv-legend');
-    view.append(headEl, asksEl, note, canvas, legend);
+    const body = el('div', 'mv-body');
+    body.append(canvas, side);
+    view.append(headEl, asksEl, note, body, legend);
     middle.append(view);
 
     let data = { map: null, links: null, linksOff: false, me: {}, lang: 'en', now: 0 };
@@ -113,13 +135,12 @@
       view.setAttribute('aria-label', W.title);
       title.textContent = W.title;
       allWords.textContent = W.ended;
-      backBtn.textContent = W.back;
-      backBtn.title = W.backTip;
-      listBtn.textContent = W.list;
-      listBtn.title = W.listTip;
+      side.setAttribute('aria-label', W.title);
+      for (const [b, name, tip] of [[backBtn, W.back, W.back], [listBtn, W.list, W.listTip], [graphBtn, W.graph, W.graphTip]]) {
+        b.setAttribute('aria-label', name);
+        b.title = tip;
+      }
       listBtn.hidden = !data.listable;
-      graphBtn.textContent = W.graph;
-      graphBtn.title = W.graphTip;
       graphBtn.hidden = !!data.linksOff;
       answerBtn.textContent = W.answer;
       if (asksN) asksText.textContent = W.asks(asksN);
@@ -272,9 +293,16 @@
     let sizing = 0;
     if (typeof root.ResizeObserver === 'function') {
       new root.ResizeObserver(() => {
-        if (!on || !built || sizing) return;
-        sizing = root.requestAnimationFrame(() => { sizing = 0; resized(); });
+        if (!on || sizing) return;
+        sizing = root.requestAnimationFrame(() => { sizing = 0; placeSide(); resized(); });
       }).observe(canvas);
+    }
+    /* The view's buttons beside the canvas in a view SIDE_MIN wide or wider, else at the right end of the bar at the top. */
+    function placeSide() {
+      const up = view.clientWidth > 0 && view.clientWidth < SIDE_MIN;
+      const into = up ? headEl : body;
+      if (side.parentNode !== into) into.append(side);
+      side.classList.toggle('mv-side-up', up);
     }
     function resized() {
       if (!on || !built) return;
@@ -298,6 +326,7 @@
         on = !!next;
         view.hidden = !on;
         if (!on) { clearTimeout(timer); timer = 0; return; }
+        placeSide();
         paint();
       },
       shown: () => on,
@@ -320,5 +349,5 @@
     };
   }
 
-  return { create, WORDS, PAINT_MS, MIN_SCALE, SCROLL_ROOM, widthFor };
+  return { create, WORDS, PAINT_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, widthFor };
 }));
