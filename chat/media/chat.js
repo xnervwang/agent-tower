@@ -993,7 +993,7 @@
   const CARD_HEAD = /^\s*(?:(?:Supervisor|Steward) notice from [^,.:\n]+|Agent Tower notice|Codex Plus notice)\s*[,.:]?\s*(?:(?:it is )?not a message from the user[.:]?\s*)?/i;
   const CARD_END = '[End of this Agent Tower notice.';
   const CARD_LIST = /^Conversations you (?:manage|lead) changed:$/;
-  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.py) only if you need its latest reply\./,
+  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.(?:py|js)) only if you need its latest reply\./,
     /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
   /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
      "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */

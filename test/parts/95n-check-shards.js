@@ -47,7 +47,7 @@ function splitRun({ eq, tmp, root }) {
   for (const f of fs.readdirSync(path.join(root, 'test', 'lib'))) {
     if (f.endsWith('.js')) fs.copyFileSync(path.join(root, 'test', 'lib', f), path.join(repo, 'test', 'lib', f));
   }
-  fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.py'), path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.py'));
+  fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.js'), path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.js'));
   const parts = {
     'a-fast': "module.exports = ({ ok }) => { ok('a is fine'); };",
     'b-slow': "module.exports = async ({ ok, wait }) => { await wait(150); ok('b is fine'); };",

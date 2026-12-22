@@ -58,50 +58,34 @@ process.exit(3);
   return { file, calls: () => (read(log) || '').split('\n').filter(Boolean) };
 }
 
-test('the staged plugin is fitted to the platform: on Linux and macOS every hook runs run-python.sh; on Windows as it ships for python3, else every hook as the executable and its arguments', () => {
-  const py3 = { launcher: ['python3'], executable: '/usr/bin/python3' };
+test('the staged plugin starts every hook as the Node launcher with its .js, on Linux, macOS and Windows alike, with no Python file in the copy', () => {
   const hooks = (h) => Object.values(json(path.join(cw.marketDir(h), cw.PLUGIN, 'hooks', 'hooks.json')).hooks).flat().flatMap((g) => g.hooks);
-  const posix = tmp();
-  const plain = cw.stage({ home: posix, python: py3, platform: 'linux' });
-  const again = cw.stage({ home: posix, python: py3, platform: 'linux' });
-  const launched = hooks(posix);
-  assert.deepEqual([plain.changed, again.changed], [true, false]);
-  assert.ok(launched.length > 5 && launched.every((h) => /^\/bin\/sh "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/run-python\.sh" "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[\w-]+\.py" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)),
-    'every hook is run-python.sh with its script and the plugin data folder');
-  assert.ok(fs.existsSync(path.join(cw.marketDir(posix), cw.PLUGIN, 'hooks', cw.RUN_PYTHON)) && !fs.existsSync(path.join(cw.marketDir(posix), cw.PLUGIN, 'hooks', 'launcher.json')));
-  assert.match(read(path.join(cw.marketDir(posix), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md')), /run with `python3`\./);
-  const bare = tmp();
-  cw.stage({ home: bare, python: null, platform: 'linux' });
-  assert.deepEqual([json(path.join(cw.marketDir(bare), cw.PLUGIN, 'hooks', 'hooks.json')), fs.existsSync(path.join(cw.marketDir(bare), cw.PLUGIN, 'skills'))],
-    [{ hooks: {} }, false], 'with no Python here and none on record for another machine, no hooks and no skills');
-
-  const home = tmp();
-  cw.stage({ home, python: py3, platform: 'win32' });
-  const shipped = hooks(home);
-  assert.ok(shipped.length > 5 && shipped.every((h) => /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[\w-]+\.py" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)),
-    'on Windows with python3, every hook is python3 with its script and the plugin data folder');
-  const other = cw.stage({ home, python: { launcher: ['py', '-3'], executable: 'C:/Py/python.exe' }, platform: 'win32' });
-  const fitted = hooks(home);
-  assert.equal(other.changed, true);
-  assert.ok(fitted.every((h) => h.command === 'C:/Py/python.exe' && h.args.length === 2 && /\/hooks\/[\w-]+\.py$/.test(h.args[0])));
-  assert.deepEqual(json(path.join(cw.marketDir(home), cw.PLUGIN, 'hooks', 'launcher.json')), { row: ['py', '-3'] });
-  assert.match(read(path.join(cw.marketDir(home), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md')), /run with `py -3`\./);
-  cw.stage({ home, python: null, platform: 'win32' });
-  assert.deepEqual([json(path.join(cw.marketDir(home), cw.PLUGIN, 'hooks', 'hooks.json')), fs.existsSync(path.join(cw.marketDir(home), cw.PLUGIN, 'skills'))],
-    [{ hooks: {} }, false], 'with no Python, no hooks and no skills');
-  assert.deepEqual(json(path.join(cw.marketDir(home), '.claude-plugin', 'marketplace.json')).name, cw.MARKETPLACE);
+  const pyFiles = (dir) => { const out = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.py$|^run-python\.sh$|^launcher\.json$/.test(e.name)) out.push(p); } }; walk(dir); return out; };
+  for (const platform of ['linux', 'darwin', 'win32']) {
+    const home = tmp();
+    const plain = cw.stage({ home, platform, configs: [] });
+    const again = cw.stage({ home, platform, configs: [] });
+    assert.deepEqual([plain.changed, again.changed], [true, false], `${platform}: staged once, then left as it is`);
+    const word = cw.programWord(cw.launcherFor({ home, platform }), platform);
+    const launched = hooks(home);
+    assert.ok(launched.length > 5 && launched.every((h) => h.args === undefined && h.command.startsWith(`${word} "\${CLAUDE_PLUGIN_ROOT}/hooks/`)
+      && /\/hooks\/[\w-]+\.js" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)), `${platform}: every hook is the launcher with its .js and the plugin data folder`);
+    assert.deepEqual(pyFiles(cw.marketDir(home)), [], `${platform}: the copy holds no Python file`);
+    const skill = read(path.join(cw.marketDir(home), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md'));
+    assert.ok(!skill.includes(cw.SKILL_RUN) && skill.includes(cw.skillRun(cw.launcherFor({ home, platform }), platform)), `${platform}: the maintain skill says how the row command starts`);
+    assert.deepEqual(json(path.join(cw.marketDir(home), '.claude-plugin', 'marketplace.json')).name, cw.MARKETPLACE);
+  }
 });
 
 test('register stages the plugin and registers it with Claude Code once; a plugin Claude Code lists already is not registered again', async () => {
   const config = tmp(), home = tmp(), bin = tmp();
   const claude = fakeClaude(bin, config);
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
-  const python = { launcher: ['python3'], executable: '/usr/bin/python3' };
-  const first = await cw.register({ claude: claude.file, env, config, home, python });
+  const first = await cw.register({ claude: claude.file, env, config, home, configs: [] });
   assert.deepEqual([first.ok, first.changed, claude.calls()], [true, true, [`plugin marketplace add ${cw.marketDir(home)}`, `plugin install ${cw.REF}`]]);
-  const again = await cw.register({ claude: claude.file, env, config, home, python });
+  const again = await cw.register({ claude: claude.file, env, config, home, configs: [] });
   assert.deepEqual([again.ok, again.said, again.changed, claude.calls().length], [true, 'registered already', false, 2]);
-  const none = await cw.register({ claude: '', env, config: tmp(), home: tmp(), python: null });
+  const none = await cw.register({ claude: '', env, config: tmp(), home: tmp(), configs: [] });
   assert.deepEqual([none.ok, none.step], [false, 'finding the claude program']);
 });
 
@@ -213,17 +197,16 @@ test('sweepOrphans deletes the files of a conversation whose transcript is gone 
 test('stopLoading disables the plugin and drops the token mode\'s mark; load enables and registers it again', async () => {
   const config = tmp(), home = tmp(), bin = tmp();
   const claude = fakeRemover(bin, config);
-  const python = { launcher: ['python3'], executable: '/usr/bin/python3' };
-  assert.equal((await cw.register({ claude: claude.file, config, home, python })).ok, true);
+  assert.equal((await cw.register({ claude: claude.file, config, home, configs: [] })).ok, true);
   write(path.join(cw.planDir(config), cw.UNLOADED_MARKER), 'x');
   const stopped = await cw.stopLoading({ claude: claude.file, config });
   assert.equal(stopped.ok, true);
   assert.equal(cw.enabledIn(config, cw.REF), false);
   assert.equal(fs.existsSync(path.join(cw.planDir(config), cw.UNLOADED_MARKER)), false);
   assert.equal((await cw.stopLoading({ claude: claude.file, config })).ok, true, 'stopping it again is not a failure');
-  const loaded = await cw.load({ claude: claude.file, config, home, python });
+  const loaded = await cw.load({ claude: claude.file, config, home, configs: [] });
   assert.equal(loaded.ok, true);
   assert.equal(loaded.enabled, true);
   assert.equal(cw.enabledIn(config, cw.REF), true);
-  assert.equal((await cw.load({ claude: claude.file, config, home, python })).enabled, false, 'a plugin already loaded is left as it is');
+  assert.equal((await cw.load({ claude: claude.file, config, home, configs: [] })).enabled, false, 'a plugin already loaded is left as it is');
 });

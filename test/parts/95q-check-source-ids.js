@@ -19,7 +19,7 @@ module.exports = ({ eq, tmp, root }) => {
   for (const f of fs.readdirSync(path.join(root, 'test', 'lib'))) {
     if (f.endsWith('.js')) fs.copyFileSync(path.join(root, 'test', 'lib', f), path.join(repo, 'test', 'lib', f));
   }
-  fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.py'), path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.py'));
+  fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.js'), path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.js'));
   const file = "require('path').join(process.env.AGENT_WORK_PLAN_HOME, 'source-ids.json')";
   const write = `require('fs').mkdirSync(process.env.AGENT_WORK_PLAN_HOME, { recursive: true }); require('fs').writeFileSync(${file}, '{"format":1,"opencode":"opencode"}');`;
   const parts = {

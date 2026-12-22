@@ -259,5 +259,5 @@ test('the PowerShell form the Claude Code plugin\'s rename skill teaches is one 
   const blocks = [...skill.matchAll(/^```powershell\n([\s\S]*?)^```$/gm)].map((m) => m[1].replace(/<plugin folder>/g, plugin));
   assert.equal(blocks.length, 1);
   assert.deepEqual(commandCalls(blocks[0], PS), title('New title'));
-  assert.deepEqual(commandCalls(blocks[0].replace('retitle.py"', 'retitle.py" --asked'), PS), title('New title', true), '--asked after the script path');
+  assert.deepEqual(commandCalls(blocks[0].replace('retitle.js"', 'retitle.js" --asked'), PS), title('New title', true), '--asked after the script path');
 });

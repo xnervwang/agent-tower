@@ -14,7 +14,7 @@ Send a message when the work needs another conversation to know or do something.
 
 ## Find the conversation
 
-Find the plugin folder two levels above the base directory this skill was loaded from. From the plugin folder, run `hooks/message.py list` with the Python interpreter from the row command in the injected work plan block.
+Find the plugin folder two levels above the base directory this skill was loaded from. From the plugin folder, run `hooks/message.js list` with Node as the row command in the injected work plan block starts it: everything in front of the path of `plan-row.js` there.
 
 The list gives the title, agent and key for every other conversation on this machine that is running or shown in a VS Code window. For each conversation, it tells you how to send a message or why you cannot. When it gives Agent Tower as the way to send, it also says whether a VS Code window shows the conversation. Use the full key, `<source id>:<session id>`, for example `codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61`. The source IDs are `claude-code`, `codex`, `antigravity` and `opencode`; a key with `opencode-plus`, OpenCode's earlier ID, names the same conversation.
 
@@ -26,10 +26,10 @@ If a conversation's tab is closed and its agent is still running in Agent Tower'
 
 Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower can take your request if the extension your conversation runs in is registered there. The window asks that extension (Agent Tower for its own chat page) to confirm you made the call with that text. Agent Tower's conversation host can also take the request. It checks your conversation's events. Both refuse requests they cannot confirm.
 
-Use the same interpreter and script. Replace `python3` with that interpreter, use the script path under the plugin folder, and put the message in a here-document in the command itself:
+Start the same script the same way. Replace `node` with those words, use the script path under the plugin folder, and put the message in a here-document in the command itself:
 
 ```sh
-python3 <plugin folder>/hooks/message.py send --to <key> <<'EOF'
+node <plugin folder>/hooks/message.js send --to <key> <<'EOF'
 <the message>
 EOF
 ```
