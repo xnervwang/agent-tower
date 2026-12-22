@@ -29,7 +29,8 @@ const fs = require('fs');
 const nodePath = require('path');
 
 const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, cp_length: cpLength, cp_head: cpHead,
-  repr_str: reprStr, float_repr: floatRepr } = require('./pycompat');
+  repr_str: reprStr, float_repr: floatRepr, os_path } = require('./pycompat');
+const { split, dirname, basename } = os_path;
 
 const WINDOWS = process.platform === 'win32';
 
@@ -193,43 +194,6 @@ function loads(s) {
 
 /* ── os.path ── */
 
-const SEPS = WINDOWS ? '\\/' : '/';
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.split(p). */
-function split(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => split(p)[0];
-const basename = (p) => split(p)[1];
-
 /* posixpath.join(a, ...parts). */
 function joinPosix(a, ...parts) {
   let out = a;
@@ -241,7 +205,8 @@ function joinPosix(a, ...parts) {
   return out;
 }
 
-/* posixpath.normpath(p). */
+/* posixpath.normpath(p). Kept here rather than pycompat's os_path.normpath, which is ntpath's on Windows: abspath()
+   below takes the POSIX form there too. */
 function normpath(p) {
   if (p === '') return '.';
   let initial = p.startsWith('/') ? 1 : 0;
@@ -255,11 +220,13 @@ function normpath(p) {
   return '/'.repeat(initial) + comps.join('/') || '.';
 }
 
-/* posixpath.abspath(p). */
+/* posixpath.abspath(p). Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value
+   that is not a str its own way. */
 const abspath = (p) => normpath(p.startsWith('/') ? p : joinPosix(process.cwd(), p));
 
 /* os.path.islink(p) as the realpath below asks it: a path Node refuses outright (one holding a NUL) raises, as Python's
-   lstat raises ValueError for it; any other failure is not a link. */
+   lstat raises ValueError for it; any other failure is not a link. Unlike pycompat's os_path.islink, it raises for such
+   a path. */
 function islink(p) {
   try {
     return fs.lstatSync(p).isSymbolicLink();
@@ -313,7 +280,8 @@ function joinRealpath(path, rest, seen) {
 }
 
 /* os.path.realpath(p). On Windows: the longest part of the absolute path that exists, resolved by the file system, with
-   the rest as it is written. */
+   the rest as it is written. Not shared through pycompat: each module's realpath() resolves a path on Windows, and
+   words its errors, its own way. */
 function realpath(p) {
   if (typeof p !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(p)}`);
   if (!WINDOWS) return abspath(joinRealpath('', p, new Map())[0]);

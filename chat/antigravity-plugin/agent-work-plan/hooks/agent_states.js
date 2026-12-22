@@ -20,6 +20,7 @@ const os = require('os');
 const path = require('path');
 
 const { PyFloat, py_float, match, os_path } = require('./pycompat');
+const { normpath } = os_path;
 const { alive } = require('./proc_alive');
 const source_ids = require('./source_ids');
 const steward_table = require('./steward_table');
@@ -125,21 +126,8 @@ function argsOf(rest, names) {
 /* os.path.join. */
 const pjoin = os_path.join;
 
-/* posixpath.normpath: one or two leading slashes kept (three or more are one), "." and ".." resolved. */
-function normpath(p) {
-  if (!p) return '.';
-  let lead = p.startsWith('/') ? 1 : 0;
-  if (lead && p.startsWith('//') && !p.startsWith('///')) lead = 2;
-  const comps = [];
-  for (const c of p.split('/')) {
-    if (c === '' || c === '.') continue;
-    if (c !== '..' || (!lead && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(c);
-    else if (comps.length) comps.pop();
-  }
-  return `${'/'.repeat(lead)}${comps.join('/')}` || '.';
-}
-
-/* os.path.abspath. */
+/* os.path.abspath. Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value that
+   is not a str its own way. */
 function abspath(p) {
   if (process.platform === 'win32') return path.resolve(p);
   return normpath(p.startsWith('/') ? p : pjoin(process.cwd(), p));
@@ -168,7 +156,8 @@ function listdir(dir) {
   return names;
 }
 
-/* An error of the system, Python's OSError. */
+/* An error of the system, Python's OSError. Unlike pycompat's is_os_error, an error counts by having a system call
+   named, and an OSError made here does not. */
 const isOSError = (e) => Boolean(e) && typeof e.syscall === 'string';
 
 /* json.load of the file `file`. A number written with a fraction or an exponent, a float in Python, comes back as a

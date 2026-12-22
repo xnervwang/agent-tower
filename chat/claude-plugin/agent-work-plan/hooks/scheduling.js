@@ -41,6 +41,7 @@ const os = require('os');
 const path = require('path');
 const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict, hex,
   repr_str: strRepr } = require('./pycompat');
+const { isdir, islink, normpath } = os_path;
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -156,21 +157,8 @@ function pyIter(v) {
 /* os.path.join(a, *parts) and os.path.dirname(p). */
 const { join: pjoin, dirname: pdirname } = os_path;
 
-/* os.path.normpath(p): POSIX keeps two leading slashes, but not one or three. */
-function normpath(p) {
-  if (p === '') return '.';
-  let initial = p.startsWith('/') ? 1 : 0;
-  if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
-  const comps = [];
-  for (const comp of p.split('/')) {
-    if (comp === '' || comp === '.') continue;
-    if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
-    else if (comps.length) comps.pop();
-  }
-  return '/'.repeat(initial) + comps.join('/') || '.';
-}
-
-/* os.path.abspath(p). */
+/* os.path.abspath(p). Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value
+   that is not a str its own way. */
 function abspath(p) {
   if (WIN) return path.resolve(p);
   return normpath(p.startsWith('/') ? p : pjoin(process.cwd(), p));
@@ -187,13 +175,6 @@ function homeDir() {
   }
   const home = env.HOME !== undefined ? env.HOME : os.userInfo().homedir;
   return home.replace(/\/+$/, '') || '/';
-}
-
-function islink(p) {
-  try { return fs.lstatSync(p).isSymbolicLink(); } catch (_) { return false; }
-}
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
 }
 
 /* An error of the file system, which Python raised as OSError. */

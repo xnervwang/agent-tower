@@ -25,7 +25,7 @@
  * before it decides whether it has anything to do.
  */
 const os = require('os');
-const { os_path } = require('./pycompat');
+const { os_path, home } = require('./pycompat');
 
 /* The data folder of the plugin as Agent Tower registers it. */
 const NAME = 'agent-work-plan-agent-tower';
@@ -34,8 +34,6 @@ const NAME = 'agent-work-plan-agent-tower';
 const SUPERVISORS_ENV = 'AGENT_TOWER_SUPERVISORS';
 /* The folder Agent Tower keeps the supervisors' table in, under its shared folder. */
 const SUPERVISORS = 'supervisors';
-
-const WINDOWS = process.platform === 'win32';
 
 /* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat is a
    dict here. */
@@ -49,7 +47,8 @@ function typeName(v) {
   return typeof v;
 }
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a PyFloat a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
@@ -59,28 +58,13 @@ function fspath(v) {
    truthy, NaN is false, and any object (a PyFloat, a Set, an Error) counts by its own keys. */
 const truthy = (v) => (Array.isArray(v) ? v.length > 0 : v && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v));
 
-/* os.path.join(a, ...parts) for `parts` that are strings. */
+/* os.path.join(a, ...parts) for `parts` that are strings. Kept here for the TypeError Python raised for a first part
+   that is not a str, which pycompat's os_path.join does not raise. */
 const join = (a, ...parts) => os_path.join(fspath(a), ...parts);
 
-/* os.path.isabs(s). */
+/* os.path.isabs(s). Kept here for the TypeError Python raised for a value that is not a str, which pycompat's
+   os_path.isabs does not raise. */
 const isabs = (s) => os_path.isabs(fspath(s));
-
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
-}
 
 /* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
    bound to the parameters as Python binds them: in order, then by name from a last options object. Unlike pycompat's

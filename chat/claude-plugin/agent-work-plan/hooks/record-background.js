@@ -156,6 +156,7 @@ function intText(s) {
  * os.makedirs(dir, exist_ok=True). Node's recursive mkdir walks up the given text as os.makedirs does, without
  * normalizing it, and raises where os.makedirs raised: on a path that is there but is not a folder (EEXIST), and on a
  * parent that is a file (ENOTDIR).
+ * Kept here rather than pycompat's makedirs, which makes each folder itself and takes exist_ok.
  */
 function makedirs(dir) {
   fs.mkdirSync(dir, { recursive: true });

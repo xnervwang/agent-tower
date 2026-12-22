@@ -58,6 +58,7 @@ const fs = require('fs');
 
 const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict, py_error: pyError, strip,
   cp_head: cpHead, repr_str: reprStr, py_repr: pyRepr, py_str: pyStr, is_int: isInt } = require('./pycompat');
+const { exists } = os_path;
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -360,7 +361,8 @@ function readText(path) {
   return text.replace(/\r\n?/g, '\n');
 }
 
-/* Whether `e` is an error of the file system, as Python's OSError. */
+/* Whether `e` is an error of the file system, as Python's OSError. Unlike pycompat's is_os_error, any error with a
+   string code and a number errno counts, whether or not the code is one of os.constants.errno. */
 const isOSError = (e) => Boolean(e) && typeof e.code === 'string' && typeof e.errno === 'number';
 
 /* os.stat(path).st_mtime, a float: the seconds plus the nanoseconds times 1e-9, the two added as doubles as Python adds
@@ -377,20 +379,11 @@ function st_mtime(path) {
   return py_float(Number(sec) + Number(nsec) * 1e-9);
 }
 
-/* os.path.exists(path). */
-function exists(path) {
-  try {
-    fs.statSync(path);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
 /* os.path.dirname(p): posixpath's, or ntpath's on Windows. */
 const dirname = os_path.dirname;
 
-/* os.makedirs(name, exist_ok=True): raises when `name` is not a folder afterwards. */
+/* os.makedirs(name, exist_ok=True): raises when `name` is not a folder afterwards. Kept here rather than pycompat's
+   makedirs, which makes each folder itself and takes exist_ok. */
 function makedirs(name) {
   if (!name) throw pyError('FileNotFoundError', "[Errno 2] No such file or directory: ''");
   fs.mkdirSync(name, { recursive: true });

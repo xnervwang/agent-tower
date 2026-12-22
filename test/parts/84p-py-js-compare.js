@@ -11,7 +11,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, root, note }) => {
+module.exports = async ({ eq, root, note, tmp }) => {
   const say = typeof note === 'function' ? note : () => {};
   const P = require(path.join(root, 'shared', 'plugin', 'hooks', 'pycompat.js'));
   eq(P.json_dumps({ a: '中文é', b: [1, 2.5, {}], c: [], d: null, e: true, 'f"': 'x\\y\n\u007f' }),
@@ -59,6 +59,23 @@ module.exports = async ({ eq, root, note }) => {
     [[1, 2], [1, 3], ['TypeError', "f() missing 1 required positional argument: 'a'"],
       ['TypeError', 'f() takes from 1 to 2 positional arguments but 3 were given'], ['TypeError', "f() got multiple values for argument 'a'"]],
     'kw binds arguments as def f(a, b=2) binds them, with the TypeErrors Python raises');
+  const windows = process.platform === 'win32';
+  eq(['a//b/./c/../d', '', windows ? 'C:/x/../y' : '//x/../y'].map(P.os_path.normpath), windows ? ['a\\b\\d', '.', 'C:\\y'] : ['a/b/d', '.', '//y'],
+    'os_path.normpath as os.path.normpath (ntpath on Windows)');
+  const pkg = path.join(root, 'package.json');
+  eq([P.os_path.exists(pkg), P.os_path.isdir(pkg), P.os_path.isdir(root), P.os_path.exists(path.join(root, 'no such file')), P.os_path.islink(root)],
+    [true, false, true, false, false], 'os_path.exists, isdir and islink as os.path gives them');
+  eq([P.fspath('a'), raised(() => P.fspath(null))], ['a', ['TypeError', 'expected str, bytes or os.PathLike object, not NoneType']], 'fspath as os.fspath');
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  if (windows) process.env.USERPROFILE = 'C:\\Users\\u'; else process.env.HOME = '/h/u/';
+  const home = P.home();
+  for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  eq(home, windows ? 'C:\\Users\\u' : '/h/u', "home as os.path.expanduser('~'), from USERPROFILE on Windows and HOME elsewhere");
+  const made = path.join(tmp('makedirs'), 'x', 'y');
+  P.makedirs(made);
+  const code = (() => { try { P.makedirs(made); return null; } catch (err) { return err.code; } })();
+  P.makedirs(made, true);
+  eq([P.os_path.isdir(made), code], [true, 'EEXIST'], 'makedirs makes each folder; one already there is FileExistsError (EEXIST) unless exist_ok');
 
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });

@@ -79,7 +79,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, run_cli, is_int: isInt, numeric } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_int: isInt, numeric, os_path } = require('./pycompat');
+const { splitdrive, dirname, basename, normpath, exists, isdir } = os_path;
 
 const planPath = require('./plan_path');
 
@@ -372,25 +373,8 @@ const readText = (p) => UTF8.decode(fs.readFileSync(p)).replace(/\r\n?/g, '\n');
 
 /* --- os.path ------------------------------------------------------------------------------------------------------- */
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.join(a, ...parts): a part that is absolute starts the path anew. */
+/* os.path.join(a, ...parts): a part that is absolute starts the path anew. Kept here for the TypeError Python raised
+   for a part that is not a str, which pycompat's os_path.join does not raise. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) {
     if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
@@ -427,44 +411,8 @@ function join(a, ...parts) {
   return drive + rest;
 }
 
-/* os.path.normpath(p): "." and ".." resolved and repeated separators made one; on POSIX two leading slashes are kept
-   and three or more become one, on Windows the separators become backslashes. */
-function normpath(p) {
-  if (!WINDOWS) {
-    if (!p) return '.';
-    let lead = p.startsWith('/') ? 1 : 0;
-    if (lead && p.startsWith('//') && !p.startsWith('///')) lead = 2;
-    const comps = [];
-    for (const c of p.split('/')) {
-      if (c === '' || c === '.') continue;
-      if (c !== '..' || (!lead && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(c);
-      else if (comps.length) comps.pop();
-    }
-    return `${'/'.repeat(lead)}${comps.join('/')}` || '.';
-  }
-  if (p.startsWith('\\\\.\\') || p.startsWith('\\\\?\\')) return p;
-  let [prefix, rest] = splitdrive(p.replace(/\//g, '\\'));
-  if (rest.startsWith('\\')) {
-    prefix += '\\';
-    rest = rest.replace(/^\\+/, '');
-  }
-  const comps = rest.split('\\');
-  let i = 0;
-  while (i < comps.length) {
-    if (!comps[i] || comps[i] === '.') comps.splice(i, 1);
-    else if (comps[i] === '..') {
-      if (i > 0 && comps[i - 1] !== '..') {
-        comps.splice(i - 1, 2);
-        i -= 1;
-      } else if (i === 0 && prefix.endsWith('\\')) comps.splice(i, 1);
-      else i += 1;
-    } else i += 1;
-  }
-  if (!prefix && !comps.length) comps.push('.');
-  return prefix + comps.join('\\');
-}
-
-/* os.path.isabs(s). */
+/* os.path.isabs(s). Kept here for the TypeError Python raised for a value that is not a str, which pycompat's
+   os_path.isabs does not raise. */
 function isabs(s) {
   if (typeof s !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(s)}`);
   if (!WINDOWS) return s.startsWith('/');
@@ -473,28 +421,12 @@ function isabs(s) {
   return rest.length > 0 && SEPS.includes(rest[0]);
 }
 
-/* os.path.abspath(p): `p` against the current folder, normalised. */
+/* os.path.abspath(p): `p` against the current folder, normalised. Not shared through pycompat: each module's abspath()
+   takes a relative path, Windows or a value that is not a str its own way. */
 function abspath(p) {
   if (WINDOWS) return normpath(path.resolve(p));
   return normpath(isabs(p) ? p : join(process.cwd(), p));
 }
-
-/* os.path.split(p). */
-function splitPath(p) {
-  if (!WINDOWS) {
-    const i = p.lastIndexOf('/') + 1;
-    let head = p.slice(0, i);
-    if (head && head !== '/'.repeat(head.length)) head = head.replace(/\/+$/, '');
-    return [head, p.slice(i)];
-  }
-  const [d, rest] = splitdrive(p);
-  let i = rest.length;
-  while (i && !SEPS.includes(rest[i - 1])) i -= 1;
-  const head = rest.slice(0, i);
-  return [d + (head.replace(/[\\/]+$/, '') || head), rest.slice(i)];
-}
-const dirname = (p) => splitPath(p)[0];
-const basename = (p) => splitPath(p)[1];
 
 /* os.path.normcase(s): on Windows lower case with backslashes, elsewhere `s` itself. */
 const normcase = (s) => (WINDOWS ? s.replace(/\//g, '\\').toLowerCase() : s);
@@ -518,8 +450,6 @@ function userHome() {
 function statOf(p) {
   try { return fs.statSync(p); } catch (_) { return null; }
 }
-const exists = (p) => statOf(p) !== null;
-const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
 const isfile = (p) => { const st = statOf(p); return Boolean(st && st.isFile()); };
 
 /* --- The hook ------------------------------------------------------------------------------------------------------ */

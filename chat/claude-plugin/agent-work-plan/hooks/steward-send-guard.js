@@ -313,7 +313,8 @@ function listdir(folder) {
 /* os.path.join(). */
 const join = P.os_path.join;
 
-/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one. */
+/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one.
+   Unlike pycompat's home(), Windows' is os.homedir(). */
 function home() {
   if (process.platform === 'win32' || process.env.HOME === undefined) return os.homedir();
   return process.env.HOME.replace(/\/+$/, '') || '/';

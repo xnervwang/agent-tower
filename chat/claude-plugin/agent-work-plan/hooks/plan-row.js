@@ -51,9 +51,10 @@
  */
 const fs = require('fs');
 const nodePath = require('path');
-const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, given_paths, oserror, run_cli,
-  is_dict: isDict, truthy, py_error: pyError, is_space: isSpace, cp_length: cpLength, cp_head: cpHead, isdigit, hex,
-  repr_str: reprStr, py_repr: pyRepr, py_str: pyStr } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, oserror, run_cli, is_dict: isDict,
+  truthy, py_error: pyError, is_space: isSpace, cp_length: cpLength, cp_head: cpHead, isdigit, hex, repr_str: reprStr,
+  py_repr: pyRepr, py_str: pyStr, makedirs } = require('./pycompat');
+const { exists, normpath } = os_path;
 const plan_path = require('./plan_path');
 
 const {
@@ -167,30 +168,20 @@ const pyInt = (s) => Number(pyIntStr(s));
 
 /* ── Paths, as os.path gives them (posixpath, or ntpath on Windows) ── */
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a bigint, a function or a symbol a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
 
+/* os.path.dirname(p) and basename(p), with the TypeError Python raised for a value that is not a str, which pycompat's
+   os_path ones do not raise. */
 const dirname = (p) => os_path.dirname(fspath(p));
 const basename = (p) => os_path.basename(fspath(p));
 
-/* posixpath.normpath(p): one or two leading slashes kept (three or more are one), "." and ".." resolved. */
-function normpath(p) {
-  if (p === '') return '.';
-  let initial = p.startsWith('/') ? 1 : 0;
-  if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
-  const comps = [];
-  for (const comp of p.split('/')) {
-    if (comp === '' || comp === '.') continue;
-    if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
-    else if (comps.length) comps.pop();
-  }
-  return '/'.repeat(initial) + comps.join('/') || '.';
-}
-
-/* os.path.abspath(p). */
+/* os.path.abspath(p). Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value
+   that is not a str its own way. */
 function abspath(p) {
   const s = fspath(p);
   if (WINDOWS) return nodePath.resolve(s);
@@ -203,33 +194,6 @@ function abspath(p) {
 
 /* Whether `e` is an error of the file system that Node's fs raised. */
 const isOSError = is_os_error;
-
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
-}
-function exists(p) {
-  try { fs.statSync(p); return true; } catch (_) { return false; }
-}
-
-/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised,
-   naming the folder as it was given. */
-function makedirs(name, exist_ok = false) {
-  let [head, tail] = os_path.split(fspath(name));
-  if (!tail) [head, tail] = os_path.split(head);
-  if (head && tail && !exists(head)) {
-    try {
-      makedirs(head, exist_ok);
-    } catch (e) {
-      if (!(isOSError(e) && e.code === 'EEXIST')) throw e;
-    }
-    if (tail === '.') return;
-  }
-  try {
-    fs.mkdirSync(name);
-  } catch (e) {
-    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
-  }
-}
 
 /* ── Reading files ── */
 

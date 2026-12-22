@@ -210,15 +210,7 @@ function params(rest, defaults) {
 /* ---- os and os.path as Python has them ---- */
 
 /* os.path.split(p), os.path.basename(p), os.path.dirname(p) and os.path.join(a, ...names). */
-const { split, basename, dirname, join } = os_path;
-
-function exists(p) {
-  try { fs.statSync(p); return true; } catch (_) { return false; }
-}
-
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
-}
+const { split, basename, dirname, join, exists, isdir } = os_path;
 
 /* str() of the OSError Python raises where Node's file call failed with `e`, as pycompat words it on this system:
    "[Errno 13] Permission denied: 'file'", "[WinError 3] ...: 'file'", with " -> 'other'" for a call on two files. */
@@ -228,7 +220,8 @@ function os_error_str(e) {
 }
 
 /* os.makedirs(name, exist_ok=True): each folder made in turn from the top, so that an error names the folder that could
-   not be made. */
+   not be made. Kept here rather than pycompat's makedirs: no folder already there is an error here, and it takes no
+   exist_ok. */
 function makedirs(name) {
   let [head, tail] = split(name);
   if (!tail) [head, tail] = split(head);

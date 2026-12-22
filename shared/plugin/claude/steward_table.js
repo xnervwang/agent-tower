@@ -49,6 +49,7 @@
 const fs = require('fs');
 const { match, os_path, sleep, is_object: isDict, repr_str: reprString,
   float_repr: floatRepr } = require('./pycompat');
+const { exists, isdir } = os_path;
 const claude_data = require('./claude_data');
 const { LOCK_SUFFIX, listed } = require('./plan_path');
 const { alive, here } = require('./proc_alive');
@@ -200,7 +201,8 @@ const read_text = (file) => DECODER.decode(fs.readFileSync(file));
 /* Whether `e` is what Python's OSError or ValueError would have been for a read of a file as JSON. */
 const readFailed = (e) => Boolean(e) && (typeof e.syscall === 'string' || e instanceof SyntaxError
   || e.code === 'ERR_ENCODING_INVALID_ENCODED_DATA' || e.code === 'ERR_INVALID_ARG_VALUE');
-/* Whether `e` is what Python's OSError would have been. */
+/* Whether `e` is what Python's OSError would have been. Unlike pycompat's is_os_error, an error counts by having a
+   system call named, and an OSError made here does not. */
 const isOSError = (e) => Boolean(e) && typeof e.syscall === 'string';
 
 /* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat is a
@@ -236,34 +238,19 @@ function pyRepr(v, float = false) {
 /* str(v) of a value read from JSON: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v, float = false) => (typeof v === 'string' ? v : pyRepr(v, float));
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a PyFloat a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
-/* os.path.join(a, ...parts), which unlike path.join leaves "..", "." and doubled separators as they are. */
+/* os.path.join(a, ...parts), which unlike path.join leaves "..", "." and doubled separators as they are. Kept here for
+   the TypeError Python raised for a first part that is not a str, which pycompat's os_path.join does not raise. */
 const join = (a, ...parts) => os_path.join(fspath(a), ...parts);
 /* os.path.isabs(s). */
 const isabs = os_path.isabs;
 /* os.path.basename(p): what follows the last separator, '' when the path ends in one (path.basename drops it). */
 const basename = os_path.basename;
-/* os.path.exists(p). */
-function exists(p) {
-  try {
-    fs.statSync(p);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-/* os.path.isdir(p). */
-function isdir(p) {
-  try {
-    return fs.statSync(p).isDirectory();
-  } catch (_) {
-    return false;
-  }
-}
 /* time.monotonic(). */
 const monotonic = () => Number(process.hrtime.bigint()) / 1e9;
 

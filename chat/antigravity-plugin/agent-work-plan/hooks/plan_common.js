@@ -33,8 +33,9 @@ const os = require('os');
 const nodePath = require('path');
 const { PyFloat, py_float, json_dumps, match, search, shlex_quote, os_path, is_os_error, given_paths, oserror,
   isoformat, sleep, is_dict: isDict, truthy, type_name: typeName, py_error: pyError, strip, str_split: split,
-  cp_length: cpLength, cp_head: cpHead, hex, repr_str: reprStr, float_repr: floatStr, bind,
-  kw } = require('./pycompat');
+  cp_length: cpLength, cp_head: cpHead, hex, repr_str: reprStr, float_repr: floatStr, bind, kw, fspath, home,
+  makedirs } = require('./pycompat');
+const { isdir } = os_path;
 const claude_data = require('./claude_data');
 const A = require('./plan_agent');
 const source_ids = require('./source_ids');
@@ -131,20 +132,15 @@ const argv = () => (require.main ? process.argv.slice(2) : process.argv.slice(1)
 
 /* ── os.path ── */
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
-function fspath(v) {
-  if (typeof v === 'string') return v;
-  throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
-}
-
-/* os.path.join(a, ...parts). */
+/* os.path.join(a, ...parts). Kept here for the TypeError Python raised for a part that is not a str, which pycompat's
+   os_path.join does not raise. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
   return os_path.join(a, ...parts);
 }
 
-/* os.path.split(p), dirname(p), basename(p). */
-const splitPath = (p) => os_path.split(p);
+/* os.path.dirname(p) and basename(p), with the TypeError Python raised for a value that is not a str, which pycompat's
+   os_path ones do not raise. */
 const dirname = (p) => os_path.dirname(fspath(p));
 const basename = (p) => os_path.basename(fspath(p));
 
@@ -159,55 +155,18 @@ function splitext(p) {
   return [s, ''];
 }
 
-/* os.path.isabs(s). */
+/* os.path.isabs(s). Kept here for the TypeError Python raised for a value that is not a str, which pycompat's
+   os_path.isabs does not raise. */
 const isabs = (s) => os_path.isabs(fspath(s));
-
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
-}
 
 function statOf(p) {
   try { return fs.statSync(p); } catch (_) { return null; }
 }
-const exists = (p) => statOf(p) !== null;
-const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
 const isfile = (p) => { const st = statOf(p); return Boolean(st && st.isFile()); };
 
 /* ── OSError: pycompat's, which words an error of Node's fs as Python did on this system ── */
 
 const isOSError = is_os_error;
-
-/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised. */
-function makedirs(name, exist_ok = false) {
-  let [head, tail] = splitPath(fspath(name));
-  if (!tail) [head, tail] = splitPath(head);
-  if (head && tail && !exists(head)) {
-    try {
-      makedirs(head, exist_ok);
-    } catch (e) {
-      if (!(isOSError(e) && e.code === 'EEXIST')) throw e;
-    }
-    if (tail === '.') return;
-  }
-  try {
-    fs.mkdirSync(name);
-  } catch (e) {
-    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
-  }
-}
 
 /* ── Reading and writing files ── */
 

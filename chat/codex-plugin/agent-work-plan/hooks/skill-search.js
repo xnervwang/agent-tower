@@ -20,7 +20,8 @@ const fs = require('fs');
 const nodePath = require('path');
 
 const { PyFloat, run_cli, is_dict: isDict, truthy, py_error: pyError, is_space: isSpace, repr_str: reprStr,
-  py_repr: pyRepr, py_str: pyStr, is_int: isInt, numeric, bind } = require('./pycompat');
+  py_repr: pyRepr, py_str: pyStr, is_int: isInt, numeric, bind, os_path } = require('./pycompat');
+const { isdir, islink } = os_path;
 const { SKILLS_SUFFIX, plan_file, read_skills, side_file } = require('./plan_path');
 
 const WINDOWS = process.platform === 'win32';
@@ -129,7 +130,8 @@ function split(s) {
 
 /* ── os.path ── */
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a bigint or a symbol a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
@@ -172,11 +174,6 @@ function posixNormpath(p) {
 /* posixpath.abspath(p): against the working directory, normalised. */
 const posixAbspath = (p) => posixNormpath(p.startsWith('/') ? p : posixJoin(process.cwd(), p));
 
-/* os.path.islink(p): false for a path that cannot be read. */
-function islink(p) {
-  try { return fs.lstatSync(p).isSymbolicLink(); } catch (_) { return false; }
-}
-
 /* posixpath._joinrealpath: `rest` joined to the resolved `path` a part at a time, each link followed; [path, ok], ok
    false when a loop of links stopped it. */
 function joinRealpath(path, rest, seen) {
@@ -216,7 +213,8 @@ function joinRealpath(path, rest, seen) {
 }
 
 /* os.path.realpath(p): the links in `p` resolved as far as it exists, the parts that do not exist kept as written, made
-   absolute against the working directory. On Windows the system resolves what exists, as Python's ntpath does. */
+   absolute against the working directory. On Windows the system resolves what exists, as Python's ntpath does. Not
+   shared through pycompat: each module's realpath() resolves a path on Windows, and words its errors, its own way. */
 function realpath(p) {
   const given = fspath(p);
   if (!WINDOWS) return posixAbspath(joinRealpath('', given, new Map())[0]);
@@ -237,11 +235,6 @@ function realpath(p) {
       cur = head;
     }
   }
-}
-
-/* os.path.isdir(p). */
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
 }
 
 /* ── Arguments ── */

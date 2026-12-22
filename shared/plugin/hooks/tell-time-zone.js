@@ -32,7 +32,8 @@ const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, match, run_cli, kw } = require('./pycompat');
+const { PyFloat, json_dumps, match, run_cli, kw, os_path } = require('./pycompat');
+const { splitdrive } = os_path;
 
 const planPath = require('./plan_path');
 
@@ -166,25 +167,8 @@ function attr(t, name) {
 /* getattr(t, name, fallback). */
 const attrOr = (t, name, fallback) => (hasAttr(t, name) ? t[name] : fallback);
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.join(a, *parts). */
+/* os.path.join(a, *parts). Kept here for the TypeError Python raised for a part that is not a str, which pycompat's
+   os_path.join does not raise. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
   if (!WINDOWS) {

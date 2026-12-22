@@ -446,7 +446,7 @@ function os_error_text(e) {
   return String(got && got.message !== undefined ? got.message : got);
 }
 
-/* os.path.isabs(). */
+/* os.path.isabs(). Unlike pycompat's os_path.isabs, a value that is not a str is not absolute rather than an error. */
 const isabs = (p) => typeof p === 'string' && os_path.isabs(p);
 /* os.path.join(directory, name). */
 const join_path = os_path.join;

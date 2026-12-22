@@ -23,7 +23,8 @@ const nodePath = require('path');
 
 const claude_data = require('./claude_data');
 const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError, hex, repr_str: strRepr,
-  float_repr: floatStr } = require('./pycompat');
+  float_repr: floatStr, home } = require('./pycompat');
+const { dirname, basename } = os_path;
 
 /* Python's view of JSON values. */
 
@@ -230,28 +231,6 @@ const WINDOWS = process.platform === 'win32';
 
 /* os.path.join(a, ...parts) for strings. */
 const join = os_path.join;
-
-/* os.path.split(p): [head, tail]. */
-const split = os_path.split;
-const dirname = (p) => split(p)[0];
-const basename = (p) => split(p)[1];
-
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
-}
 
 /* What plugin-host.json beside this file says: the extension that installed the plugin. Agent Tower ships the file
    with its copy of the plugin. {} when it is missing or does not parse: read as Python reads it, so a file that is not

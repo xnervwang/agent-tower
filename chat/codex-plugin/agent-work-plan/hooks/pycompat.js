@@ -27,7 +27,9 @@
  *   - Paths are put together with os_path below (posixpath's, or ntpath's on Windows), not with Node's path module,
  *     which changes the separators and resolves "..". An error of Node's fs is worded as Python's OSError by
  *     oserror() below, which on Windows is "[WinError n] ..." for the os functions Python ran through Windows itself;
- *     where Python names the file, the fs call's error carries the path as the caller gave it (given_paths()).
+ *     where Python names the file, the fs call's error carries the path as the caller gave it (given_paths()). os_path
+ *     also tells whether a path exists, is a folder or is a link (exists, isdir, islink) and normalises one (normpath);
+ *     os.fspath(), os.makedirs() and os.path.expanduser('~') are fspath(), makedirs() and home().
  *   - JSON goes out through json_dumps() below, never JSON.stringify, so that a file written by the Node script has the
  *     bytes the Python one wrote. JavaScript has one number type, so a value Python kept as a float is given as
  *     py_float(n) wherever it can be whole (json_dumps writes py_float(2) as 2.0, as Python wrote 2.0). An object whose
@@ -451,7 +453,95 @@ function isabs(p) {
   return rest.length > 0 && SEPS.includes(rest[0]);
 }
 
-const os_path = { sep: WINDOWS ? '\\' : '/', splitdrive, join, split, dirname, basename, isabs };
+/* os.path.normpath(p): "." and empty parts dropped and ".." taken back where it can be; on Windows with \ for the
+   separators, and a \\.\ or \\?\ path left as it is. */
+function normpath(p) {
+  if (!WINDOWS) {
+    if (!p) return '.';
+    let initial = p.startsWith('/') ? 1 : 0;
+    if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
+    const comps = [];
+    for (const comp of p.split('/')) {
+      if (comp === '' || comp === '.') continue;
+      if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
+      else if (comps.length) comps.pop();
+    }
+    return ('/'.repeat(initial) + comps.join('/')) || '.';
+  }
+  if (p.startsWith('\\\\.\\') || p.startsWith('\\\\?\\')) return p;
+  let [prefix, rest] = splitdrive(p.replace(/\//g, '\\'));
+  if (rest.startsWith('\\')) {
+    prefix += '\\';
+    rest = rest.replace(/^\\+/, '');
+  }
+  const comps = rest.split('\\');
+  let i = 0;
+  while (i < comps.length) {
+    if (!comps[i] || comps[i] === '.') comps.splice(i, 1);
+    else if (comps[i] === '..') {
+      if (i > 0 && comps[i - 1] !== '..') {
+        comps.splice(i - 1, 2);
+        i -= 1;
+      } else if (i === 0 && prefix.endsWith('\\')) comps.splice(i, 1);
+      else i += 1;
+    } else i += 1;
+  }
+  if (!prefix && !comps.length) comps.push('.');
+  return prefix + comps.join('\\');
+}
+
+/* os.path.exists(p), os.path.isdir(p) and os.path.islink(p): false, as Python's, where the file system cannot tell. */
+const exists = (p) => statOf(p) !== null;
+const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
+function islink(p) {
+  try { return fs.lstatSync(p).isSymbolicLink(); } catch (_) { return false; }
+}
+
+const os_path = { sep: WINDOWS ? '\\' : '/', splitdrive, join, split, dirname, basename, isabs, normpath, exists, isdir,
+  islink };
+
+/* os.fspath(v) for a str: `v`, or the TypeError Python raises for anything else. */
+function fspath(v) {
+  if (typeof v === 'string') return v;
+  throw new TypeError(`expected str, bytes or os.PathLike object, not ${type_name(v)}`);
+}
+
+/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
+   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
+function home() {
+  const env = process.env;
+  if (WINDOWS) {
+    if ('USERPROFILE' in env) return env.USERPROFILE;
+    if (!('HOMEPATH' in env)) return '~';
+    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
+  }
+  let userhome;
+  if ('HOME' in env) userhome = env.HOME;
+  else {
+    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
+  }
+  return userhome.replace(/\/+$/, '') || '/';
+}
+
+/* os.makedirs(name, exist_ok=exist_ok): each missing folder made in turn, the error the first one that fails raised,
+   named as the caller wrote the path (given_paths()); with `exist_ok` a folder already there is no error. */
+function makedirs(name, exist_ok = false) {
+  let [head, tail] = split(fspath(name));
+  if (!tail) [head, tail] = split(head);
+  if (head && tail && !exists(head)) {
+    try {
+      makedirs(head, exist_ok);
+    } catch (e) {
+      if (!(is_os_error(e) && e.code === 'EEXIST')) throw e;
+    }
+    if (tail === '.') return;
+  }
+  try {
+    fs.mkdirSync(name);
+  } catch (e) {
+    if (!exist_ok || !isdir(name)) throw given_paths(e, name);
+  }
+}
 
 /* ── OSError ──
    An error of one of Node's fs calls (its code, errno, syscall, path and dest) as the OSError Python raised for the same
@@ -680,6 +770,6 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
 module.exports = {
   SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, is_int, numeric, bind, kw, json_dumps,
   json_loads, match, fullmatch, search, shlex_quote, SPACE, is_space, strip, str_split, cp_length, cp_head, isdigit,
-  hex, repr_str, float_repr, py_repr, py_str, os_path, OSError, is_os_error, given_paths, oserror, STRERROR,
-  STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
+  hex, repr_str, float_repr, py_repr, py_str, os_path, fspath, home, makedirs, OSError, is_os_error, given_paths,
+  oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
 };

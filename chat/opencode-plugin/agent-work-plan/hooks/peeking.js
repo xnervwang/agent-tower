@@ -40,8 +40,9 @@ const { is_message } = require('./messaging');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const agent_states = require('./agent_states');
 const steward_table = require('./steward_table');
-const { is_object: isDict, strip, cp_head: cpHead, repr_str: reprString, float_repr: floatRepr,
-  kw } = require('./pycompat');
+const { is_object: isDict, strip, cp_head: cpHead, repr_str: reprString, float_repr: floatRepr, kw, os_path,
+  home } = require('./pycompat');
+const { splitdrive } = os_path;
 
 const TAIL_BYTES = 4 * 1024 * 1024;
 const MAX_REPLY_CHARS = 6000;
@@ -271,29 +272,14 @@ function osError(e, file) {
   return err;
 }
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a PyFloat a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
-/* os.path.join(a, ...parts). */
+/* os.path.join(a, ...parts). Kept here for the TypeError Python raised for a part that is not a str, which pycompat's
+   os_path.join does not raise. */
 function join(a, ...parts) {
   const first = fspath(a);
   parts.forEach(fspath);
@@ -339,22 +325,6 @@ function splitextRoot(p) {
     for (let i = sep + 1; i < dot; i += 1) if (s[i] !== '.') return s.slice(0, dot);
   }
   return s;
-}
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
 }
 /* os.path.getmtime(file): the st_mtime float Python makes of the seconds and nanoseconds. */
 function getmtime(file) {

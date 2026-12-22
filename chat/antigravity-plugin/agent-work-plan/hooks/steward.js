@@ -551,7 +551,8 @@ const sorted_strings = (list) => [...list].sort((a, b) => (a < b ? -1 : a > b ? 
 
 /* ── The supervisor's list ── */
 
-/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one. */
+/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one.
+   Unlike pycompat's home(), Windows' is os.homedir(). */
 function home() {
   if (process.platform === 'win32' || process.env.HOME === undefined) return os.homedir();
   return process.env.HOME.replace(/\/+$/, '') || '/';

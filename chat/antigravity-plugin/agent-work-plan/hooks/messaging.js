@@ -38,7 +38,8 @@ const fs = require('fs');
 const os = require('os');
 const { PyFloat, py_float, json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict: isDict, truthy,
   type_name: typeName, py_error: pyError, cp_length: cpLength, cp_head: cpHead, hex, SPACE, repr_str: reprStr,
-  float_repr: floatStr, kw } = require('./pycompat');
+  float_repr: floatStr, kw, fspath } = require('./pycompat');
+const { exists, isdir } = os_path;
 const A = require('./plan_agent');
 const { LOCK_SUFFIX, SESSION_NAME, refused_write, write_atomic, match_end } = require('./plan_common');
 
@@ -306,17 +307,14 @@ function pyPercent(fmt, arg) {
 
 /* ---- os.path ---- */
 
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
-function fspath(v) {
-  if (typeof v === 'string') return v;
-  throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
-}
-
-/* os.path.join(a, ...parts), with the TypeError Python raised for a part that is not a string. */
+/* os.path.join(a, ...parts), with the TypeError Python raised for a part that is not a string. pycompat's os_path.join
+   raises none. */
 function join(a, ...parts) {
   for (const b of [a, ...parts]) if (typeof b !== 'string') throw new TypeError(`join() argument must be str or bytes, not '${typeName(b)}'`);
   return os_path.join(a, ...parts);
 }
+/* os.path.dirname(p), with the TypeError Python raised for a value that is not a str; pycompat's os_path.dirname raises
+   none. */
 const dirname = (p) => os_path.dirname(fspath(p));
 
 /* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
@@ -336,19 +334,14 @@ function userHome() {
   return found.replace(/\/+$/, '') || '/';
 }
 
-function statOf(p) {
-  try { return fs.statSync(p); } catch (_) { return null; }
-}
-const exists = (p) => statOf(p) !== null;
-const isdir = (p) => { const st = statOf(p); return Boolean(st && st.isDirectory()); };
-
 /* ---- OSError ---- */
 
 /* Whether `e` is an error of the file system, as Node's fs raises it: what Python raised as OSError. */
 const isOSError = is_os_error;
 
 /* os.makedirs(name, mode=mode, exist_ok=exist_ok): each missing folder made in turn, `mode` for the last one only, the
-   error the first one that fails raised, naming the folder as it was given. */
+   error the first one that fails raised, naming the folder as it was given. Kept here rather than pycompat's makedirs
+   for its mode. */
 function makedirs(name, mode = 0o777, exist_ok = false) {
   let [head, tail] = os_path.split(fspath(name));
   if (!tail) [head, tail] = os_path.split(head);
