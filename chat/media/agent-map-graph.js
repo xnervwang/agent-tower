@@ -19,14 +19,15 @@
  *           supervises), Waits on (what its waiting rows wait on: another conversation, You, ?, or what is no
  *           conversation, a line from each row)
  * A conversation is drawn once, in the first of Supervised by, Manages, Waits on, Waiting on this and Messages that has
- * it; each of those shows at most MAX_PER_SECTION of them and a chip for the rest. A column with no section is left out.
+ * it; each of those shows every one it has, as this conversation's column shows every row under way and Started here
+ * all the work and timers that run, the picture as tall and wide as that takes. A column with no section is left out.
  *
  * With `narrow`, for a page too narrow for three columns, the left column's sections go in the right one, above its own.
  *
  * build({ map, links, me, showAll, lang, now, narrow, maxWidth }) returns { width, height, headings, cards, chips, edges, curves, legend,
  * nodes }: positions are centres in the picture's own pixels; `nodes` maps each card's and chip's id ('n0'…) to what it
  * stands for, { kind, title, tip, key?, sourceId?, sessionId?, detail?, row? }, `kind` being 'me', 'conv', 'sub',
- * 'work', 'timer', 'row', 'you', 'unknown', 'outside', 'ended' or 'more'; `detail` is the agent map key of the item whose
+ * 'work', 'timer', 'row', 'you', 'unknown', 'outside' or 'ended'; `detail` is the agent map key of the item whose
  * details a click shows. Nothing here reads the page: the tests load it directly.
  */
 (function (root, factory) {
@@ -45,10 +46,8 @@
   /* A heading's line, and the room under it before its first card. */
   const HEAD_H = 20;
   const SECTION_GAP = 18;
-  const MAX_PER_SECTION = 6;
-  /* At most this many items of the work started here are drawn, the rest folded with what ended. */
-  const MAX_WORK = 10;
-  const MAX_ROWS = 12;
+  /* At most this many of what ended are drawn with `showAll`. */
+  const MAX_ENDED = 20;
 
   const WORDS = Object.freeze({
     en: Object.freeze({
@@ -57,8 +56,8 @@
       here: 'this window', window: 'another window', background: 'Agent Tower background', none: 'not open',
       activity: { working: 'working', needs: 'waiting', background: 'work in the background', idle: 'idle' },
       lead: 'lead', observer: 'observer', you: 'You', waitsYou: 'waits on you', doing: 'doing', unnamed: '?', unnamedTip: 'Waits on a conversation the plan does not name',
-      done: 'done', dropped: 'dropped', missing: 'not in the plan', moreRunning: (n) => `${n} more running; the List shows them all`,
-      ended: (n) => `${n} ended`, hideEnded: 'Hide ended', endedTip: 'Show what ended', hideTip: 'Fold what ended', more: (n) => `${n} more`,
+      done: 'done', dropped: 'dropped', missing: 'not in the plan',
+      ended: (n) => `${n} ended`, hideEnded: 'Hide ended', endedTip: 'Show what ended', hideTip: 'Fold what ended',
       sub: 'sub-agent', bgTask: 'background task', detached: 'left running', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: 'scheduled prompt', wakeup: 'wake-up', goal: 'goal', task: 'scheduled task', waits: 'waits', failed: 'failed',
       endedWord: 'ended', every: (m) => `every ${m}m`, build: 'CI or a build', someone: 'someone', other: 'something else', messagesCount: (n) => `${n} messages`,
@@ -72,8 +71,8 @@
       here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开',
       activity: { working: '在做', needs: '在等', background: '后台在跑', idle: '空闲' },
       lead: '主管', observer: '旁观', you: '你', waitsYou: '等你', doing: '在做', unnamed: '?', unnamedTip: '在等别的对话，计划没写是哪个',
-      done: '已完成', dropped: '已放弃', missing: '计划里没有', moreRunning: (n) => `另有 ${n} 个在跑，列表里都有`,
-      ended: (n) => `已结束 ${n} 个`, hideEnded: '收起已结束', endedTip: '展开已结束的', hideTip: '收起已结束的', more: (n) => `其他 ${n} 个`,
+      done: '已完成', dropped: '已放弃', missing: '计划里没有',
+      ended: (n) => `已结束 ${n} 个`, hideEnded: '收起已结束', endedTip: '展开已结束的', hideTip: '收起已结束的',
       sub: '子 agent', bgTask: '后台任务', detached: '遗留进程', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: '定时提示', wakeup: '唤醒', goal: '目标', task: '定时任务', waits: '在等', failed: '失败',
       endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '某个人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
@@ -122,6 +121,8 @@
   const LANE_MARGIN = 12;
   const LANE_STEP = 8;
   const MAX_EXACT = 14;
+  /* The most rounds of moves past MAX_EXACT lines; each round that moves nothing ends them sooner. */
+  const MAX_ROUNDS = 40;
   /* Two level parts closer than this run along one another. */
   const NEAR = 3;
   const SHARED = 1000;
@@ -191,18 +192,23 @@
       }
       return best;
     }
-    for (let improved = true; improved;) {
-      improved = false;
+    /* Beyond that, one line moved at a time to where it lowers the cost most, until no move lowers it: moving a line
+       past others changes only its pairs with them, so each move is weighed as it goes, a round in n² steps. */
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      let moved = false;
       for (let i = 0; i < n; i++) {
-        for (let j = 0; j < n; j++) {
-          if (i === j) continue;
-          const order = best.slice();
-          const [x] = order.splice(i, 1);
-          order.splice(j, 0, x);
-          const k = costOf(order);
-          if (k < bestCost) { best = order; bestCost = k; improved = true; }
-        }
+        const x = best[i];
+        let gain = 0, to = i, d = 0;
+        for (let j = i + 1; j < n; j++) { const y = best[j]; d += c[y][x] - c[x][y]; if (d < gain) { gain = d; to = j; } }
+        d = 0;
+        for (let j = i - 1; j >= 0; j--) { const y = best[j]; d += c[x][y] - c[y][x]; if (d < gain) { gain = d; to = j; } }
+        if (to === i) continue;
+        best.splice(i, 1);
+        best.splice(to, 0, x);
+        bestCost += gain;
+        moved = true;
       }
+      if (!moved || !bestCost) break;
     }
     return best;
   }
@@ -367,14 +373,10 @@
 
     /* Other conversations: one card each, in the first section that has it. */
     const placed = new Map();
-    const counts = new Map();
     const convCard = (col, key, text, c, metaWords = '') => {
       const k = str(c.key) || `${str(c.sourceId)}:${str(c.sessionId)}`;
       if (placed.has(k)) return placed.get(k);
       const s = sectionOf(col, key, text);
-      const n = counts.get(key) || 0;
-      counts.set(key, n + 1);
-      if (n >= MAX_PER_SECTION) { s.more = (s.more || 0) + 1; return ''; }
       const nid = id();
       const place = placeOf(c.where);
       places.add(place);
@@ -407,7 +409,7 @@
     const rowIds = new Map();
     if (rows.length) {
       const s = sectionOf('mid', 'rows', W.underWay);
-      for (const r of rows.slice(0, MAX_ROWS)) {
+      for (const r of rows) {
         const nid = id();
         const asks = r.state === 'waiting' && r.waitingOn === 'user';
         nodes[nid] = { kind: 'row', row: str(r.number), title: str(r.title),
@@ -415,13 +417,12 @@
         s.items.push({ id: nid, type: 'chip', spec: { kind: 'row', text: `${str(r.number)}. ${str(r.title)}`, w: CARD_W, cls: r.state === 'doing' ? 'am-doing' : asks ? 'am-asks' : 'am-waits' } });
         rowIds.set(str(r.number), nid);
       }
-      if (rows.length > MAX_ROWS) s.more = rows.length - MAX_ROWS;
     }
 
     /* What its waiting rows wait on. */
     let youId = '', unknownId = '';
     const outside = new Map();
-    for (const r of rows.slice(0, MAX_ROWS)) {
+    for (const r of rows) {
       if (r.state !== 'waiting') continue;
       const from = rowIds.get(str(r.number));
       const a = r.awaits && typeof r.awaits === 'object' ? r.awaits : null;
@@ -526,10 +527,7 @@
 
     /* The work it started, and its timers. */
     const done = [];
-    /* Running work past MAX_WORK: counted on a chip of its own, not with what ended. */
-    let overflow = 0;
     const started = sectionOf('right', 'started', W.startedHere);
-    let shown = 0;
     const workCard = (spec, info, toMe = false) => {
       const nid = id();
       nodes[nid] = info;
@@ -546,7 +544,6 @@
       groups.get(k).push(s);
     }
     for (const [title, same] of groups) {
-      if (shown++ >= MAX_WORK) { overflow += same.length; continue; }
       const first = same[0];
       const waits = same.some((s) => s.dot === 'waiting' || s.waiting === true);
       const dot = waits ? 'needs' : DOTS[str(first.dot)] || 'working';
@@ -560,7 +557,6 @@
     for (const [field, mark, kindWords] of WORK) {
       for (const e of list(m[field])) {
         if (ended(e)) { done.push(e); continue; }
-        if (shown++ >= MAX_WORK) { overflow++; continue; }
         const title = str(e.title || e.task || e.command || e.name || e.sessionId) || kindWords;
         workCard({ title, meta: [kindWords, e.state && field === 'sessions' ? str(e.state) : age(e.startMs, now)].filter(Boolean).join(' · '), engine: { mark, tone: 'work' },
           dot: e.state === 'blocked' ? 'needs' : 'working' },
@@ -573,18 +569,13 @@
       ...list(m.schedules).map((e) => ({ e, title: str(e.name) || W.task, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
       ...(m.goal && typeof m.goal === 'object' ? [{ e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),
     ];
-    for (const t of timers.slice(0, MAX_WORK)) {
+    for (const t of timers) {
       workCard({ title: t.title.replace(/\s+/g, ' '), meta: t.meta, engine: { mark: 'T', tone: 'timer' }, dot: '' },
         { kind: 'timer', title: t.title, tip: str(t.e.prompt || t.e.objective || t.e.name || ''), detail: str(t.e.key) }, true);
     }
-    if (overflow) {
-      const nid = id();
-      nodes[nid] = { kind: 'more', title: '', tip: W.moreRunning(overflow) };
-      started.items.push({ id: nid, type: 'chip', spec: { kind: 'more', text: W.more(overflow), w: 100, tip: W.moreRunning(overflow) } });
-    }
     if (done.length) {
       if (showAll) {
-        for (const e of done.slice(0, MAX_WORK * 2)) {
+        for (const e of done.slice(0, MAX_ENDED)) {
           const title = str(e.title || e.task || e.command) || W.endedWord;
           const failed = e.status === 'failed' || e.state === 'failed';
           workCard({ title, meta: [e.kind === 'subagent' ? W.sub : W.bgTask, failed ? W.failed : W.endedWord].join(' · '),
@@ -596,16 +587,6 @@
       const nid = id();
       nodes[nid] = { kind: 'ended', title: '', tip: showAll ? W.hideTip : W.endedTip };
       started.items.push({ id: nid, type: 'chip', spec: { kind: 'more', text: showAll ? W.hideEnded : W.ended(done.length), w: 120, tip: nodes[nid].tip } });
-    }
-
-    /* The chips that stand for the conversations past a section's limit. */
-    for (const col of Object.values(cols)) {
-      for (const s of col) {
-        if (!(s.more > 0)) continue;
-        const nid = id();
-        nodes[nid] = { kind: 'more', title: '', tip: W.more(s.more) };
-        s.items.push({ id: nid, type: 'chip', spec: { kind: 'more', text: W.more(s.more), w: 100 } });
-      }
     }
 
     /* Positions: the columns that have something, left to right; in each, its sections top to bottom. */
@@ -733,5 +714,5 @@
       legend, nodes, boxes, meId };
   }
 
-  return { build, routeAll, crossLeft, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_PER_SECTION, LANE_STEP, COUNT_H, COUNT_CLEAR, countW };
+  return { build, routeAll, crossLeft, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_ENDED, LANE_STEP, COUNT_H, COUNT_CLEAR, countW };
 }));
