@@ -112,7 +112,7 @@
     const modes = el('div', 'mv-mode');
     modes.setAttribute('role', 'group');
     const modeCell = (cls, mark) => { const b = sideBtn(`mv-mode-cell ${cls}`, mark); b.classList.remove('mv-side-btn'); b.setAttribute('aria-pressed', 'false'); return b; };
-    const graphCell = modeCell('mv-mode-graph', 'type-hierarchy-sub');
+    const graphCell = modeCell('mv-mode-graph', 'circuit-board');
     const tableCell = modeCell('mv-mode-table', 'list-unordered');
     modes.append(graphCell, tableCell);
     /* The dependency graph, with this conversation's card selected in the middle of it, in the mark of the graph's
