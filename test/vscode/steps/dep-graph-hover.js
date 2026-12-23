@@ -3,14 +3,13 @@
 // All rights reserved.
 
 /* ── the dependency graph stays still under the pointer ── */
-const steady = require('../lib/hover-steady');
-
 module.exports = {
   order: 987,
   window: 'main',
   needs: ['dep-graph'],
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('dep-graph');
+    const steady = require('../lib/hover-steady');
     await exec('workbench.action.closePanel');
     await exec('workbench.action.closeSidebar');
     await exec('agentTower.openDependencyGraph');
