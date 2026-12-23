@@ -45,7 +45,21 @@ async function run(t) {
     }
     if (!check(!!r, 'agent map hover: the view shows the map and links given', await read())) return;
     await steady.install(f, '#mapView');
-    await page.mouse.move(2, 2);
+    /* The pointer comes into the view by its bar at the top, not across the window's own parts, whose hovers would
+       stay on screen over the view. */
+    const into = async () => {
+      const bar = await f.locator('#mapView .mv-title').boundingBox().catch(() => null);
+      if (bar) await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+      await sleep(600);
+    };
+    /* With the pointer off the view, no line is left faded for a card it has left. */
+    const faded = async (at) => {
+      await page.mouse.move(2, 2);
+      await sleep(400);
+      const n = await f.evaluate(() => document.querySelectorAll('#mapView .am-lines .gc-edge.gc-dim').length).catch(() => -1);
+      check(n === 0, `agent map hover, ${at}: with the pointer off the view, no line is left faded`, n);
+    };
+    await into();
 
     // The picture: cards, chips, lines, counts and the view's buttons.
     const graph = [
@@ -63,9 +77,11 @@ async function run(t) {
     await shot('agent-map-hover-01-graph-tip', { features: ['agent-map-view'], part: EDITOR,
       expect: 'A Claude Code chat tab showing the agent map view, the pointer on the last of the square buttons in the column at the right (the dependency graph\'s mark) and its tip beside or under it, on the raised surface with a thin edge, reading "Open the dependency graph with this conversation selected in it". The picture as it is drawn without the pointer: no card, line or button moved, no line missing or faded more than the others.' });
 
+    await faded('Graph');
+
     // The tables: their cells, column headers and buttons, and the view's buttons.
-    await page.mouse.move(2, 2);
     await f.evaluate(() => document.querySelector('#mapView .mv-side .mv-mode-table').click());
+    await into();
     const tabled = await until(async () => { const x = await read(); return x && x.tables && x.tables.length >= 4 ? x : null; }, 10000, 200);
     if (!check(!!tabled, 'agent map hover: Table shows the tables', await read())) return;
     const table = [

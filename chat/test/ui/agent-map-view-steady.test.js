@@ -97,7 +97,8 @@ function viewOn() {
   view.show(true);
   return { ...p, view, clock, canvas: view.el.querySelector('.mv-canvas'), tables: view.tables };
 }
-const over = (p, el) => el.dispatchEvent(p.doc.event('pointerover', { clientX: 10, clientY: 10 }));
+/* The pointer onto `el`, which is then what :hover matches. */
+const over = (p, el) => { p.doc.hovered = el; el.dispatchEvent(p.doc.event('pointerover', { clientX: 10, clientY: 10 })); };
 const nodesChanged = (doc) => doc.records.filter((r) => r.kind !== 'attribute');
 
 test('the pointer passing over cards, chips and the gaps between them adds or takes out no node, and fades each line at most once, to the lines of the item it rests on', async () => {
@@ -127,10 +128,30 @@ test('the pointer passing over cards, chips and the gaps between them adds or ta
   }
   /* Off the canvas, the lines light again, all of them, once. */
   p.doc.records = [];
+  p.doc.hovered = null;
   p.canvas.dispatchEvent(p.doc.event('pointerleave', { bubbles: false }));
   await sleep(p.MV.HOVER_MS + 60);
   assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'off the canvas no line is faded');
   assert.deepEqual(nodesChanged(p.doc), []);
+});
+
+test('no line stays faded once the pointer is off the picture: gone with its leaving not told, the next map lights them all; the view hidden and shown again lights them all', async () => {
+  const p = viewOn();
+  const svg = p.canvas.querySelector('svg');
+  const lines = [...svg.querySelectorAll('.am-lines .gc-edge[data-from]')];
+  const card = svg.querySelector('.gc-card.gc-me');
+  const lit = async () => { over(p, card.querySelector('.gc-frame')); await sleep(p.MV.HOVER_MS + 60); assert.ok(lines.some((l) => l.classList.contains('gc-dim')), 'the lines of the card under the pointer lit, the others faded'); };
+  await lit();
+  /* The pointer is elsewhere now, and no pointerleave came. */
+  p.doc.hovered = null;
+  p.view.update({ map: mapAt(NOW + 1000), now: NOW + 1000 });
+  await sleep(p.MV.PAINT_MS + 60);
+  assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'the next map lights every line again');
+  await lit();
+  p.doc.hovered = null;
+  p.view.show(false);
+  p.view.show(true);
+  assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'hidden and shown again, no line is faded');
 });
 
 test('a map that says what the picture shows draws nothing again; one where a card\'s words changed draws that card again and nothing else, the lines still lit for the item the pointer is on', async () => {

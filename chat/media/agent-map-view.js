@@ -257,6 +257,8 @@
       const drawn = canvas.querySelector('svg');
       if (drawn && layout === drawnLayout) {
         built = next;
+        /* A light left on with the pointer gone (its leaving not told, as when the view was hidden under it) goes. */
+        if (hovered && !pointerOver()) { clearTimeout(hoverTimer); hoverTimer = 0; pointer = null; lightLines(''); }
         const holder = svgEl('g', {});
         for (const [c, chip] of [...next.cards.map((x) => [x, false]), ...next.chips.map((x) => [x, true])]) {
           const sig = itemSigOf(next, c);
@@ -321,8 +323,9 @@
       /* The new picture's lines lit for the item the pointer is on, at once, as the old picture's were. */
       clearTimeout(hoverTimer);
       hoverTimer = 0;
-      const under = pointer && typeof doc.elementFromPoint === 'function' ? itemOf(doc.elementFromPoint(pointer.x, pointer.y)) : undefined;
-      lightLines(under === undefined ? (hovered && next.nodes[hovered] ? hovered : '') : under && canvas.contains(under) ? under.dataset.key : '');
+      const over = pointerOver();
+      const under = over && pointer && typeof doc.elementFromPoint === 'function' ? itemOf(doc.elementFromPoint(pointer.x, pointer.y)) : undefined;
+      lightLines(!over ? '' : under === undefined ? (hovered && next.nodes[hovered] ? hovered : '') : under && canvas.contains(under) ? under.dataset.key : '');
       paintLegend(next);
     }
     /* The tables of the map as it is (agent-map-tables.js), in the picture's place, the item lit (select, light) kept
@@ -476,11 +479,15 @@
         p.classList.toggle('gc-dim', !!hovered && p.dataset.from !== hovered && p.dataset.to !== hovered);
       }
     }
+    /* Whether the pointer is over the canvas now: the light is the item's under the pointer, never one it has left. */
+    const pointerOver = () => {
+      try { return typeof canvas.matches !== 'function' || canvas.matches(':hover'); } catch (_) { return true; }
+    };
     function hoverTo(key) {
       clearTimeout(hoverTimer);
       hoverTimer = 0;
       if (key === hovered) return;
-      hoverTimer = setTimeout(() => { hoverTimer = 0; lightLines(key); }, HOVER_MS);
+      hoverTimer = setTimeout(() => { hoverTimer = 0; lightLines(key && pointerOver() ? key : ''); }, HOVER_MS);
     }
     canvas.addEventListener('pointerover', (e) => {
       pointer = { x: e.clientX, y: e.clientY };
@@ -545,7 +552,8 @@
       show(next) {
         on = !!next;
         view.hidden = !on;
-        if (!on) { clearTimeout(timer); timer = 0; return; }
+        /* Hidden, it lights nothing: shown again, the pointer may be anywhere. */
+        if (!on) { clearTimeout(timer); timer = 0; clearTimeout(hoverTimer); hoverTimer = 0; pointer = null; lightLines(''); return; }
         placeSide();
         paint();
       },
