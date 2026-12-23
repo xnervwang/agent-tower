@@ -128,10 +128,12 @@ async function run(t) {
 
     /* Opens the menu by a right click on `what` at `position`, waits for `item` in it, and gives its groups; the menu
        stays open. */
-    /* Retry a right click once when it opens no menu at all while the window lacks the focus (which closes a menu as
-       it opens) or while VS Code still has the previous menu's layer over the window (which takes the click). "No
-       menu" means none even in the snapshot taken after the wait, not a menu that only came late. Any other result is
-       taken as it is. The window's state is written to the log. */
+    /* Retry a right click once, with the page's editor focused again, when it opens no menu at all: a menu closes as it
+       opens when the window or the page loses the focus meanwhile (another part of the window took it, seen in macOS's
+       virtual machines, the window having the focus again by the time this looks), and a click can land on the layer
+       VS Code still has over the window for the previous menu. "No menu" means none even in the snapshot taken after
+       the wait, not a menu that only came late; a menu that never opens fails on the second click as well. Any other
+       result is taken as it is. The window's state is written to the log. */
     const menuOn = async (what, position, item) => {
       for (let i = 0; i < 2; i++) {
         await f.evaluate(() => { const s = window.getSelection(); if (s) s.removeAllRanges(); });
@@ -139,10 +141,11 @@ async function run(t) {
         const shown = await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
         if (shown || i) break;
         const at = await page.evaluate(() => ({ focused: document.hasFocus(), layer: [...document.querySelectorAll('.context-view-block')].some((e) => e.getClientRects().length > 0),
-          menus: document.querySelectorAll('.context-view .monaco-menu').length, theme: document.querySelector('.monaco-workbench').className.split(/\s+/).filter((c) => /^(vs|vs-dark|hc-black|hc-light)$/.test(c)).join(' ') }));
+          menus: document.querySelectorAll('.context-view .monaco-menu').length, theme: document.querySelector('.monaco-workbench').className.split(/\s+/).filter((c) => /^(vs|vs-dark|hc-black|hc-light)$/.test(c)).join(' '),
+          active: document.activeElement ? `${document.activeElement.tagName.toLowerCase()}.${String(document.activeElement.className || '').trim().split(/\s+/).slice(0, 3).join('.')}` : '' }));
         console.log(`  note  claude-page-menu: a right click for "${item}" opened no menu; the window then: ${JSON.stringify(at)}`);
-        if (at.focused && !at.layer) break;
         await closeMenu();
+        await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
       }
       return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf);
     };
