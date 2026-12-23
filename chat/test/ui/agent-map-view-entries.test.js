@@ -189,7 +189,7 @@ test('both ways into the view are pressed while it shows, turned where the view 
   assert.match(PAGE, /bgSum\.setAttribute\('role', 'button'\);\s*bgSum\.setAttribute\('aria-pressed', 'false'\);/, 'the pill is a button that is not pressed until the view shows');
   /* The two messages a page loaded again gets go through setMapView. */
   assert.match(PAGE, /m\.type === 'mapView'\) \{\s*setMapView\(m\.on === true, \{ tell: false \}\);/);
-  assert.match(PAGE, /if \(typeof m\.map === 'boolean' && m\.map !== mapOn\) setMapView\(m\.map, \{ tell: false \}\);/);
+  assert.match(PAGE, /if \(!behind && typeof m\.map === 'boolean' && m\.map !== mapOn\) setMapView\(m\.map, \{ tell: false \}\);/);
 });
 
 /* The declarations of the top-level rule whose selector list is `sel`, or null. */
