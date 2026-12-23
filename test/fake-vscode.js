@@ -135,8 +135,13 @@ function create({ version = '1.145.0', trusted = true } = {}) {
         onDidChangeTabGroups: groupsChanged.event,
       },
       createTreeView: (id, opts) => {
+        const selected = new EventEmitter();
+        /* select(elements) is the user's click on rows, or a click that clears the selection: the view's selection
+           changes and its listeners hear of it, as VS Code's TreeView does. */
         const view = { id, provider: opts.treeDataProvider, badge: undefined, description: undefined, title: undefined, message: undefined,
           visible: true, revealed: [], reveal: async (element, how) => { view.revealed.push([element, how]); },
+          selection: [], onDidChangeSelection: selected.event,
+          select: (elements) => { view.selection = elements.slice(); selected.fire({ selection: view.selection }); },
           dispose() { view.disposed = true; } };
         state.views[id] = view;
         return view;

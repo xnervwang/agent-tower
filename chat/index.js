@@ -652,6 +652,14 @@ function start(context, log, gate, channel, core) {
   const temporaries = temporary.createTemporaries({ sources: { opencode: ap.ID, ...Object.fromEntries(engineAgents.AGENTS.map((a) => [a.engine, a.id])) },
     engineOf: (id) => backend.engineOf(id), log });
   subs.push(temporaries);
+  /* Which conversations a scheduled task will send to, as Agent Tower's core has them: their tabs have the alarm clock
+     before the title, after the hourglass of a temporary one (dressTitle). */
+  const alarms = scheduledPage.alarms(core && core.scheduledTasks, { engineOf: (id) => engineOfId(id) || hostEngine(id) });
+  subs.push(alarms);
+  const dressTitle = (id, t) => {
+    const a = alarms.is(id) ? marks.withAlarm(t) : t;
+    return temporaries.is(id) ? marks.withTemporary(a) : a;
+  };
   /* Whether this window has conversation `id` open with no message and no reply yet, and no earlier turns on a page of
      it. false when it has neither its record nor a page of it here: Codex's own answer to the rename then decides. */
   const noMessageYet = (id) => {
@@ -3208,7 +3216,7 @@ function start(context, log, gate, channel, core) {
     },
     label: (s) => {
       const t = marks.withMarks(s.title, { unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
-      return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
+      return dressTitle(s.sessionId, t);
     },
     /* As a restored tab is named (restoredTitleOf): a list or record read before the conversation's own title says
        New conversation, which is not put on the tab. */
@@ -3217,18 +3225,19 @@ function start(context, log, gate, channel, core) {
       /* Without the marks a title kept by an earlier build may carry, such as the crown it put after a supervisor's. */
       const t = tabTitle(marks.withoutMarks(restoredTitleOf(id)));
       if (!t) return t;
-      return temporaries.is(id) ? marks.withTemporary(t) : t;
+      return dressTitle(id, t);
     },
     iconFor,
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
        summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), steward = supervisorMarks.onDidChange(() => fn());
+      const alarm = alarms.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
       /* Its program starting or stopping (programRunsHere), which its engine tells as a change of its sessions. */
       const program = backend.onDidChangeSessions((e) => { if (!id || !e || !e.sessionId || e.sessionId === id) fn(); });
-      return { dispose: () => { theme.dispose(); temp.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); program.dispose(); } };
+      return { dispose: () => { theme.dispose(); temp.dispose(); alarm.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); program.dispose(); } };
     },
     log,
   });
@@ -3530,11 +3539,12 @@ function start(context, log, gate, channel, core) {
   };
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
      is clicked, as the Claude Code panel's does; a restored tab of a temporary conversation carries the hourglass
-     before its title, as its page draws it. Once its page is built, the page names it. */
+     before its title, and one a scheduled task will send to the alarm clock, as its page draws them. Once its page is
+     built, the page names it. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
   const restoredName = (id, t) => {
     const n = ap.tabName(t);
-    const dressed = n && temporaries.is(id) ? marks.withTemporary(n) : n;
+    const dressed = n ? dressTitle(id, n) : n;
     return dressed && unseenHere(id) ? marks.withEnvelope(dressed, true, envelope.envelope(vscode)) : dressed;
   };
   const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
@@ -3573,6 +3583,7 @@ function start(context, log, gate, channel, core) {
   /* A tab restored behind others gets or loses the hourglass as its conversation's temporary state changes, which Agent
      Tower may report only once this window has started. */
   subs.push(temporaries.onDidChange(() => nameRestoredSoon()));
+  subs.push(alarms.onDidChange(() => nameRestoredSoon()));
   const nameRestored = () => { namesStarted = true; return restoredNames.run().catch((e) => log(`naming the restored chat tabs failed: ${(e && e.message) || e}`)); };
   /* Settles once the dropped tabs were opened again, or were not to be, and the restored ones named, for the window
      tests (startTabs below). */

@@ -69,6 +69,8 @@ For all four agents, a dot on the top right corner of the square shows the conve
 
 A [supervisor](supervisor.md)'s tab shows a gold crown in place of the letter. The square's fill or outline and the status dots work as they do on other chat tabs. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
 
+As long as at least one scheduled task will send its prompt to a conversation, you see an alarm clock (⏰) before its title in the **Conversations** sidebar. The clock also appears at the start of the chat tab's title and at the end of the conversation's row in the **Conversations** view of the bottom panel. An hourglass (⏳) at the start of a chat tab's title marks a [temporary conversation](temporary-conversations.md). The clock follows it, as in `⏳ ⏰ Fix the parser`, and the bell (🔔) for an unread reply stays after the title. See [Conversations with an alarm clock](scheduled-tasks-manage.md#conversations-with-an-alarm-clock).
+
 ### While a conversation opens
 
 As soon as the chat tab opens, you see the agent logo in the middle of the page. It stays there until your conversation appears. The buttons are under the message box. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.
@@ -475,25 +477,27 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
+The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation. Both controls look pressed while the map is open.
 
-![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for.](../images/shots/chat-agent-map-view.png)
+![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
-To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+About halfway down the map's right edge, you'll see three buttons stacked vertically: **Back to conversation** (a back arrow), **List** and **Dependencies**. To return, click **Back to conversation**, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
-- Left: **Supervised by** shows the conversations that supervise this one. **Waiting on this** shows conversations with work plan rows waiting on this one. **Messages** shows relayed messages and messages between conversations.
+- Left: **Supervised by** shows the conversations that supervise this one. **Waiting on this** shows conversations with work plan rows waiting on this one. A supervisor sends messages on your behalf to conversations it manages. If a supervisor sent this conversation such a message in the last hour, **Messages** shows that supervisor. If this conversation sent such messages as a supervisor in the last hour, **Messages** shows the conversations that received them. **Messages** also shows conversations that sent this conversation a message or received one from it in the last 10 minutes. Each conversation gets one card. If it sent or received more than one message, its line shows the count.
 - Middle: The conversation's own card sits above its work plan rows that are doing work or waiting.
-- Right: **Started here** shows the conversation's subagents, background work, and scheduled prompts or timers. **Manages** shows conversations it supervises. **Waits on** shows who each waiting row is waiting for: another conversation, you, or `?` if the row does not name the conversation.
+- Right: **Started here** shows the conversation's subagents, background work, and scheduled prompts or timers. **Manages** shows conversations it supervises. **Waits on** shows who each waiting row is waiting for: another conversation, you, or `?` if the row doesn't say which conversation it waits for.
 
-The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. **Supervised by**, **Waiting on this**, **Messages**, **Manages**, and **Waits on** each show up to 6 conversations; **Started here** shows up to 10 pieces of running work; and up to 12 work plan rows appear under the conversation's card. A chip shows how many more there are. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
+The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. **Supervised by**, **Waiting on this**, **Messages**, **Manages**, and **Waits on** each show up to 6 conversations. A conversation appears only once, in the first section where it belongs. In **Messages**, a conversation takes one of the 6 places even if it sent or received several messages. In **Waits on**, **You** and `?` do not count toward the 6. **Started here** shows up to 10 pieces of running work. Up to 12 work plan rows appear under the conversation's card. When a section has more items than it can show, a chip at the end counts the hidden items. The work plan rows under the conversation's card have a separate chip for hidden rows. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
 
 Click another conversation's card to open that conversation. Click a subagent or a piece of background work to see its details beside the drawing. Click a work plan row to highlight its lines. At the top of the map, a line shows how many requests in this conversation are waiting for your answer. Click **Answer** to open the conversation at the first request.
 
-If the window cannot read the links to other conversations, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
+If Agent Tower cannot show how this conversation connects to others in this window through supervision, waiting rows, or messages, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
 
-Click **List** at the top of the map to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+Click **Dependencies** to open the [dependency graph](conversations.md#see-who-waits-on-whom) with this conversation's card selected in the middle of it.
+
+Click **List** to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
 
 In Claude Code and OpenCode conversations, the list shows these items in order:
 
@@ -510,13 +514,13 @@ In Codex conversations, the list shows the conversation's own card, a **Sub-agen
 
 On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
 
-Each card for work left running has a dot, a title, and a line showing the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
+In the list, each card for work left running starts with a dot followed by the item's title. The dot is green while the item runs. A line below the title shows the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
 
-| Agent | Besides subagents, the map lists | More |
+| Agent | Besides a turn's subagents, the map lists | More |
 | --- | --- | --- |
-| Claude Code | Background commands and Monitors, background subagents, `claude -p` workers, `claude --bg` sessions, scheduled prompts, and commands that left Claude Code | [Background work](claude.md#background-work) |
+| Claude Code | Background commands and Monitors, subagents still running after the turn, `claude -p` workers, `claude --bg` sessions, scheduled prompts, and detached commands | [Background work](claude.md#background-work) |
 | Codex | Background terminals, commands it detached, `codex exec` runs, `claude -p` workers, `claude --bg` sessions, its wake-up and its goal | [Wake-ups](codex.md#wake-ups), [Goals](codex.md#goals) |
-| OpenCode | Commands OpenCode moved to the background, commands that left OpenCode, `opencode run`s, and its wake-up | [OpenCode](opencode.md), [Wake-ups](opencode.md#wake-ups) |
+| OpenCode | Commands OpenCode moved to the background, detached commands, `opencode run`s, and its wake-up | [OpenCode](opencode.md), [Wake-ups](opencode.md#wake-ups) |
 
 #### Selections, links, images and the page menu
 
@@ -601,7 +605,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
-| `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too |
+| `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too, and `off` also leaves out the dependency graph's button beside it |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons. In Claude Code and OpenCode, rows for completed operations such as tool calls show their start and end times, as in `08:41:47→08:42:48`. A question the agent asks you shows both times after you answer or dismiss it. Other reply rows show how many seconds after your message they appeared |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, duration and context share; hover over the figures to see the cost and model |

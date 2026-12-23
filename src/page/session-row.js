@@ -7,7 +7,8 @@
  * list (chat/media/history-list.js) draw it: the stripe at its start, solid for a row open in this window and an
  * outline for one open somewhere else, none for the others (barOf), the agent's logo with the status dot at its top
  * right, or its icon for its state, filled while its program runs and a frame otherwise, a supervisor's gold one for
- * a supervisor, the title with its marks, and at its end a window or
+ * a supervisor, the alarm clock of a conversation a scheduled task will send to (`alarm`), in an element of its own so
+ * that the title, its search match and its rename in place never hold it, the title with its marks, and at its end a window or
  * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
@@ -33,11 +34,17 @@
     restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
     /* A bell, the mark of a reply not read. */
     mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
+    /* An alarm clock, the mark of a conversation a scheduled task will send to. */
+    alarm: ['M8 4a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9z', 'M8 6.5v2l1.5 1', 'M2.5 5l2.5-2.5', 'M13.5 5L11 2.5', 'M5 12l-1.5 1.5', 'M11 12l1.5 1.5'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
   };
   /* The hover of a supervisor's icon. */
   const STEWARD_WORDS = 'A supervisor: it looks after other conversations';
+  /* The hover of the alarm clock before the title of a conversation a scheduled task will send to. The row draws it
+     (ICONS.alarm), as it draws the bell, so that it shows without an emoji font; a chat tab's title, which is text,
+     has the character instead (src/title-marks.js ALARM). */
+  const ALARM_WORDS = 'A scheduled task sends its prompt to this conversation';
   /* The row's buttons, in their order, with their names. */
   const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
   /* The stripe drawn at a row's start, from where the row is (src/session-rules.js stripeOf): only where a tab of it is
@@ -134,9 +141,14 @@
       const dot = el('span', 'sl-dot');
       logo.append(img, dot);
       const name = el('span', 'sl-name');
+      const alarm = el('span', 'sl-alarm');
+      alarm.appendChild(icon('alarm'));
+      alarm.hidden = true;
+      alarm.title = ALARM_WORDS;
+      alarm.setAttribute('aria-hidden', 'true');
       const title = el('span', 'sl-title');
       const marks = el('span', 'sl-marks');
-      name.append(title, marks);
+      name.append(alarm, title, marks);
       const procs = el('span', 'sl-procs sl-hidden');
       const pinned = el('span', 'sl-pinned');
       pinned.appendChild(icon('pin'));
@@ -149,7 +161,7 @@
       const needs = el('span', 'sl-needs', 'Needs input');
       const mail = el('span', 'sl-mail');
       const box = el('span', 'sl-actions');
-      const parts = { stripe, img, dot, title, marks, procs, pinned, away, time, needs, mail };
+      const parts = { stripe, img, dot, alarm, title, marks, procs, pinned, away, time, needs, mail };
       for (const [act, label, drawing] of acts) {
         const b = button('sl-act', label, icon(drawing));
         b.dataset.act = act;
@@ -187,6 +199,7 @@
       r.classList.toggle('sl-elsewhere', !!row.elsewhere);
       r.classList.toggle('sl-needs-input', !!row.needs);
       r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
+      if (r._p.alarm.hidden !== !row.alarm) r._p.alarm.hidden = !row.alarm;
       if (!r._editing) markTitle(r);
       r._p.title.style.color = o.themeColor(row.color);
       r._p.title.classList.toggle('sl-tinted', !!row.color);
@@ -204,10 +217,11 @@
       if (row.deps) {
         const d = row.deps;
         const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+        const wait = (n) => (n === 1 ? 'waits' : 'wait');
         const dep = (cls, text, tip) => { const x = el('span', `sl-dep ${cls}`, text); x.title = tip; marks.push(x); };
-        if (d.user > 0) dep('sl-dep-you', String(d.user), `${rows(d.user)} of its plan wait on you`);
-        if (d.others > 0) dep('sl-dep-out', `\u2192${d.others}`, `${rows(d.others)} of its plan wait on other conversations`);
-        if (d.waitedBy > 0) dep('sl-dep-in', `\u2190${d.waitedBy}`, `${rows(d.waitedBy)} of other conversations' plans wait on it`);
+        if (d.user > 0) dep('sl-dep-you', String(d.user), `${rows(d.user)} of its plan ${wait(d.user)} on you`);
+        if (d.others > 0) dep('sl-dep-out', `\u2192${d.others}`, `${rows(d.others)} of its plan ${wait(d.others)} on other conversations`);
+        if (d.waitedBy > 0) dep('sl-dep-in', `\u2190${d.waitedBy}`, `${rows(d.waitedBy)} of other conversations' plans ${wait(d.waitedBy)} on it`);
       }
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);

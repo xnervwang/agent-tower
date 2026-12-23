@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The Resources view in the Conversations panel (agentTowerPanel): what the conversation in front registered as its own
- * (src/resources.js), the conversation the Work plan view shows. It is in the panel only while some conversation on
+ * The Resources view in the Conversations panel (agentTowerPanel): what a conversation registered as its own
+ * (src/resources.js). That is the conversation of the row selected in the Conversations view beside it, and while no
+ * conversation's row is selected there, the one in front, which the Work plan view shows. It is in the panel only while some conversation on
  * this machine has registered something (the context key SHOWN, which the view's `when` in package.json reads): VS Code
  * gives each view of a panel at least 200 pixels, so a third view would take that room from the Conversations and Answer
  * views even with nothing to list, and in a panel too narrow for the three it is cut off at the panel's right edge. The
- * view is read again when the conversation in front changes, on each pass of the window's tick (a conversation registers
+ * view is read again when the conversation it lists changes, on each pass of the window's tick (a conversation registers
  * from its own process), and at once after this extension takes something out of a registration (resources.js
  * onDidChange): a deletion of a conversation in the session list, Remove Now, Unregister. Each item is named by the last part of its path and
  * described by its kind and size, or `missing`; its hover gives the whole path, when it was registered, its note and the
@@ -32,7 +33,8 @@ const UNREGISTER = 'agentTower.resources.unregister';
 const MINE = 'agentTowerResource.mine';
 const THEIRS = 'agentTowerResource.other';
 const EMPTY = 'No resources registered by the conversation in front.';
-const NONE = 'No conversation is in front.';
+const EMPTY_SELECTED = 'No resources registered by the conversation selected in Conversations.';
+const NONE = 'No conversation is selected in Conversations or in front.';
 const RESTRICTED = 'Agent Tower changes nothing in Restricted Mode.';
 const SHOWN = 'agentTower.resourcesShown';
 
@@ -50,6 +52,9 @@ class ResourcesProvider {
     this.changed = new vscode.EventEmitter();
     this.onDidChangeTreeData = this.changed.event;
     this.front = { sourceId: '', sessionId: '' };
+    this.chosen = { sourceId: '', sessionId: '' };
+    /* The conversation the items drawn belong to, which the two buttons act for, and whether it is the selected one. */
+    this.listed = { sourceId: '', sessionId: '', selected: false };
     this.items = [];
     this.readOnly = false;
     this.sizes = new Map();
@@ -58,11 +63,21 @@ class ResourcesProvider {
     this.shown = undefined;
   }
 
-  /* The conversation in front; the view is read again when it changes. */
-  setFront(sourceId, sessionId) {
+  /* The conversation the view lists: the one selected in the Conversations view, or while none is, the one in front. */
+  target() { return this.chosen.sessionId ? this.chosen : this.front; }
+
+  /* The conversation in front, and the one selected in the Conversations view (none: empty ids). Each returns whether
+     the view is read again, which it is when the conversation it lists changes. */
+  setFront(sourceId, sessionId) { return this.set('front', sourceId, sessionId); }
+  setChosen(sourceId, sessionId) { return this.set('chosen', sourceId, sessionId); }
+
+  set(which, sourceId, sessionId) {
     const s = String(sourceId || ''), id = String(sessionId || '');
-    if (s === this.front.sourceId && id === this.front.sessionId) return false;
-    this.front = { sourceId: s, sessionId: id };
+    if (s === this[which].sourceId && id === this[which].sessionId) return false;
+    const before = this.target();
+    this[which] = { sourceId: s, sessionId: id };
+    const now = this.target();
+    if (now.sourceId === before.sourceId && now.sessionId === before.sessionId) return false;
     this.sizes = new Map();
     this.refresh();
     return true;
@@ -71,7 +86,8 @@ class ResourcesProvider {
   /* Reads the registration again, then counts the sizes; resolves once the items are drawn. */
   async refresh() {
     const n = ++this.reading;
-    const { sourceId, sessionId } = this.front;
+    const selected = !!this.chosen.sessionId;
+    const { sourceId, sessionId } = this.target();
     let items = [], readOnly = false;
     if (sourceId && sessionId) {
       try {
@@ -81,6 +97,7 @@ class ResourcesProvider {
       } catch (_) { items = []; }
     }
     if (n !== this.reading) return;
+    this.listed = { sourceId, sessionId, selected };
     this.items = items;
     this.readOnly = readOnly;
     this.showIn(typeof this.resources.anyRegistered === 'function' ? this.resources.anyRegistered() : true);
@@ -102,7 +119,7 @@ class ResourcesProvider {
 
   paintMessage() {
     if (!this.view) return;
-    this.view.message = !this.front.sessionId ? NONE : this.items.length ? undefined : EMPTY;
+    this.view.message = !this.listed.sessionId ? NONE : this.items.length ? undefined : this.listed.selected ? EMPTY_SELECTED : EMPTY;
   }
 
   getChildren(element) { return element ? [] : this.items; }
@@ -152,7 +169,7 @@ function createResourcesView(host) {
   async function removeNow(arg) {
     if (!trusted()) { info(RESTRICTED); return 'restricted'; }
     const it = itemOf(arg);
-    const { sourceId, sessionId } = provider.front;
+    const { sourceId, sessionId } = provider.listed;
     if (!it || !sessionId) return 'gone';
     if (provider.readOnly) { warn('A newer Agent Tower wrote this registration, so this one only reads it.'); return 'readOnly'; }
     if (it.missing) {
@@ -186,7 +203,7 @@ function createResourcesView(host) {
   async function unregister(arg) {
     if (!trusted()) { info(RESTRICTED); return 'restricted'; }
     const it = itemOf(arg);
-    const { sourceId, sessionId } = provider.front;
+    const { sourceId, sessionId } = provider.listed;
     if (!it || !sessionId) return 'gone';
     try { await resources.unregister(sourceId, sessionId, [it.path]); } catch (e) {
       warn(`Couldn’t unregister ${it.path}: ${(e && e.message) || e}`);
@@ -204,4 +221,4 @@ function createResourcesView(host) {
   return { provider, view, removeNow, unregister, dispose: () => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } } };
 }
 
-module.exports = { ResourcesProvider, createResourcesView, VIEW_ID, REMOVE_NOW, UNREGISTER, MINE, THEIRS, EMPTY, NONE, SHOWN };
+module.exports = { ResourcesProvider, createResourcesView, VIEW_ID, REMOVE_NOW, UNREGISTER, MINE, THEIRS, EMPTY, EMPTY_SELECTED, NONE, SHOWN };

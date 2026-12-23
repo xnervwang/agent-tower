@@ -31,9 +31,11 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-logo { position: relative; flex: none; width: 16px; height: 16px; }
 /* A dot's ring, which parts it from its logo, and a hollow dot's inside take the colour of what lies under the dot:
    the row's own background over its section's, over the list's. Otherwise a row under the pointer, in front,
-   selected or in a lit group would show a ring of the list's own colour. */
+   selected or in a lit group would show a ring of the list's own colour.
+   The dot sits on the logo's top right corner. With its ring it reaches 5.5px above the logo and past its right edge,
+   which leaves it inside a 28px row and short of the title 6px after the logo. */
 .sl-dot {
-  position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box;
+  position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box;
   --sl-ring: 0 0 0 1.5px var(--sl-row-bg, transparent), 0 0 0 1.5px var(--sl-drop-bg, transparent), 0 0 0 1.5px var(--vscode-sideBar-background);
   --sl-under: linear-gradient(var(--sl-row-bg, transparent), var(--sl-row-bg, transparent)),
     linear-gradient(var(--sl-drop-bg, transparent), var(--sl-drop-bg, transparent)), var(--vscode-sideBar-background);
@@ -55,10 +57,19 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
   overflow: visible clip; white-space: nowrap;
 }
 .sl-name::before { content: ''; height: 100%; }
+/* The alarm clock of a conversation a scheduled task will send to, before the title, kept whole while the title is cut:
+   in the colour of the text, the size of the bell at the row's end. */
+.sl-alarm { flex: none; display: inline-flex; margin-right: 4px; line-height: 1; }
+.sl-alarm[hidden] { display: none; }
+.sl-alarm svg.sl-icon { width: 14px; height: 14px; color: var(--vscode-foreground); }
 .sl-title { flex: 1 1 2.5em; min-width: 2.5em; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
 /* A fork's title is cut before the end its agent added, which stays whole after the ellipsis; at its narrowest the
    title keeps room for an end as long as " (fork #99)" and a letter or two before it. */
 .sl-name:has(> .sl-split) { min-width: 6.5em; }
+/* With the alarm clock before it, the box keeps room for the clock beside the shortest title, so that the title never
+   wraps out of view under it. */
+.sl-name:has(> .sl-alarm:not([hidden])) { min-width: 4em; }
+.sl-name:has(> .sl-alarm:not([hidden])):has(> .sl-split) { min-width: 8em; }
 .sl-title.sl-split { display: flex; flex-basis: 6.5em; min-width: 6.5em; }
 .sl-title-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-title-end { flex: none; white-space: pre; }

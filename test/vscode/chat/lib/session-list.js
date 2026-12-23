@@ -54,7 +54,10 @@ function create({ page, call, until, sleep }) {
     return { source: key[0] || '', id: key[1] || '', title: r.querySelector('.sl-title').textContent, section: sec ? sec.dataset.key : '',
       dot: r.dataset.dot, stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!r.offsetParent && !r.closest('.sl-hidden'),
       marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '',
-      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden') };
+      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden'),
+      /* The alarm clock before the title of a conversation a scheduled task will send to (src/page/session-row.js). */
+      alarm: !!r.querySelector('.sl-alarm') && !r.querySelector('.sl-alarm').hidden && !!r.querySelector('.sl-alarm svg'),
+      alarmTip: (r.querySelector('.sl-alarm') || {}).title || '' };
   }));
   h.wait = (fn, ms = 15000) => until(async () => { const r = await h.rows().catch(() => null); return r && fn(r) ? r : null; }, ms);
   h.find = (rs, id, section) => (rs || []).find((r) => r.id === id && (!section || r.section === section));
@@ -68,8 +71,9 @@ function create({ page, call, until, sleep }) {
   }), 5000);
   h.item = (label, sub = false) => h.sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   /* The filter button's menu: choose() opens it unless it is open and ticks or unticks each choice named ('active',
-     'needs', 'working', 'completed', 'open', 'closed', 'pinned'); count() reads a choice's count while it is open;
-     done() closes it. */
+     'needs', 'working', 'completed', 'open', 'closed', 'pinned', 'scheduled'); count() reads a choice's count while it is
+     open, and ticked() whether it is ticked; done() closes it. */
+  h.ticked = (k) => h.sl.evaluate((k) => { const b = document.querySelector(`.sl-ctx-filter [data-filter="${k}"]`); return b ? b.getAttribute('aria-checked') === 'true' : null; }, k).catch(() => null);
   h.choose = async (...ks) => {
     if (!await h.sl.evaluate(() => !!document.querySelector('.sl-ctx-filter'))) await h.sl.locator('.sl-tools .sl-tool').click();
     for (const k of ks) await h.sl.locator(`.sl-ctx-filter [data-filter="${k}"]`).click();
@@ -120,6 +124,33 @@ function create({ page, call, until, sleep }) {
     return null;
   }, 30000);
   h.closeLoaded = async (id) => { await h.loaded(id); return h.close(id); };
+  /* The agent the New bar starts conversations in now, by the label of its button. */
+  h.newAgent = () => h.sl.evaluate(() => {
+    const b = document.querySelector('.sl-new-agent');
+    const m = /start in (.+?)\. Click/.exec((b && (b.getAttribute('aria-label') || b.title)) || '');
+    return m ? m[1] : '';
+  }).catch(() => '');
+  /* A new conversation of agent `label` (as the New bar's menu names it) from New in tab, the bar's hourglass left as it
+     is: the session id of the tab it opens in front, once its page has loaded, or '' when none came. A step can send it
+     its first message with api.test.send under that id, as lib/temp-mark.js does; a Codex page opened by New Codex
+     Conversation waits for its first message instead, which starts another conversation in its tab (lib/cx-firstsend.js). */
+  h.newIn = async (label) => {
+    if (!await h.show()) return '';
+    if ((await h.newAgent()) !== label) {
+      await h.sl.locator('.sl-new-agent').click();
+      const agents = await h.menu();
+      if (!agents || !agents.includes(label)) { await page.keyboard.press('Escape'); return ''; }
+      await h.item(label).click();
+      if (!await until(async () => ((await h.newAgent()) === label ? true : null), 5000)) return '';
+    }
+    const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom).map((t) => t.input.uri.path.split("/")[1]);').catch(() => []);
+    const before = await tabs();
+    const was = await h.frontId().catch(() => '');
+    await h.sl.locator('.sl-new-half[data-where="tab"]').click();
+    const id = await until(async () => { const f = await h.frontId().catch(() => ''); return f && f !== was && !before.includes(f) ? f : null; }, 30000);
+    if (id) await h.loaded(id).catch(() => null);
+    return id || '';
+  };
   /* The side bar's width, dragged by its edge. */
   h.width = async (want) => {
     const edge = await page.evaluate(() => {

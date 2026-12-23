@@ -19,7 +19,12 @@
  * it, with Open conversation and Show agent map; a double click opens it. The wheel zooms, a drag moves the picture.
  * Nothing is drawn while the tab is hidden; the model that came meanwhile is drawn when it shows again.
  *
- * layout() is plain arithmetic and is exported for the tests.
+ * A model that names a conversation in `focus` (a chat page's agent map view asked for it, src/dep-graph-view.js
+ * show) has its card selected, as a click selects it, and moved to the middle of the view: at the zoom Fit gives a tab
+ * drawn for the first time, at the zoom the view has in a tab already open. It stays in the middle as a new size of the
+ * view fits the graph again, until the user moves the view, zooms, picks a card, presses Fit or changes what is shown.
+ *
+ * layout() and centred() are plain arithmetic and are exported for the tests.
  */
 (function (root, factory) {
   const api = factory(root);
@@ -296,7 +301,11 @@
     return { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 };
   }
 
-  const api = { layout, sideOf, anglesOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, W, H, OTHERS, GRID, DRAG_PX, ROOM };
+  /* The view `view` ({ x, y, k }) moved so that the graph's point `p` is at the middle of a stage `w` by `h`, its zoom
+     kept. */
+  const centred = (view, p, w, h) => ({ k: view.k, x: w / 2 - p.x * view.k, y: h / 2 - p.y * view.k });
+
+  const api = { layout, sideOf, anglesOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
@@ -349,6 +358,10 @@
   let view = { x: 0, y: 0, k: 1 };
   let fitted = false;
   let selected = '';
+  /* The card the extension asked to select (a model's `focus`), until a model with it is drawn; and that card once
+     drawn, kept in the middle of the view as it is fitted again, until the user moves the view. */
+  let wanted = '';
+  let keep = '';
   const state = vscode.getState() || {};
   $('all').checked = state.all === true;
   $('manage').checked = state.manage !== false;
@@ -357,16 +370,18 @@
   let asked = null;
   const tellOptions = () => {
     fitted = false;
+    keep = '';
     asked = { all: $('all').checked, manage: $('manage').checked };
     vscode.setState({ all: $('all').checked, manage: $('manage').checked });
     vscode.postMessage({ type: 'options', all: $('all').checked, manage: $('manage').checked });
   };
   $('all').addEventListener('change', tellOptions);
   $('manage').addEventListener('change', tellOptions);
-  $('fit').addEventListener('click', () => { fitted = false; apply(); });
+  $('fit').addEventListener('click', () => { fitted = false; keep = ''; apply(); });
   /* Reset layout: every card back to the automatic layout, the positions kept for this workspace forgotten. */
   $('reset').textContent = words.resetLayout || 'Reset layout';
   $('reset').addEventListener('click', () => {
+    keep = '';
     pinned = new Map();
     placed = new Map();
     vscode.postMessage({ type: 'resetPositions' });
@@ -512,6 +527,10 @@
     /* A refresh during a drag redraws the card being dragged with its new words where the pointer has it. */
     const held = dragging && dragging.moved ? new Map([...pinned, [dragging.key, dragging.at]]) : pinned;
     placed = settle([...auto.keys()], auto, placed, held);
+    /* The card asked for is selected before the cards are drawn, so that it is drawn so. */
+    const focused = wanted && !(dragging && dragging.moved) && byKey.has(wanted) && placed.has(wanted) ? wanted : '';
+    if (wanted && !(dragging && dragging.moved)) wanted = '';
+    if (focused) selected = focused;
     svg.replaceChildren();
     GC.defs(svg);
     const world = el('g', { id: 'world' }, svg);
@@ -547,9 +566,12 @@
       apply();
       return;
     }
+    if (focused) keep = focused;
     if (!fitted) fit(bounds);
+    else if (focused) { const r = stage.getBoundingClientRect(); view = centred(view, placed.get(focused), r.width, r.height); }
     apply();
-    if (selected && byKey.has(selected)) showPop(selected); else hidePop();
+    if (focused) light();
+    else if (selected && byKey.has(selected)) showPop(selected); else hidePop();
   }
 
   /* ---------- dragging a card ---------- */
@@ -587,6 +609,7 @@
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_PX) return true;
     if (!d.moved) {
       d.moved = true;
+      keep = '';
       try { svg.setPointerCapture(d.id); } catch (_) { /* the pointer is gone */ }
       hidePop();
       const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(d.key)}"]`);
@@ -628,6 +651,7 @@
     if (r.width < 40 || r.height < 40) return;
     const k = Math.min(MAX_ZOOM, Math.max(0.35, Math.min(r.width / bounds.w, r.height / bounds.h)));
     view = { k, x: r.width / 2 - (bounds.x + bounds.w / 2) * k, y: r.height / 2 - (bounds.y + bounds.h / 2) * k };
+    if (keep && placed.has(keep)) view = centred(view, placed.get(keep), r.width, r.height);
     fitted = true;
   }
   function apply() {
@@ -637,8 +661,14 @@
     if (selected) showPop(selected);
   }
 
+  /* A click selects a card, or with a second click no card. */
   function select(key) {
     selected = selected === key ? '' : key;
+    keep = '';
+    light();
+  }
+  /* The selected card outlined, the lines that do not meet it faded, and its popover beside it. */
+  function light() {
     for (const b of svg.querySelectorAll('.gc-card')) b.classList.toggle('gc-selected', b.dataset.key === selected);
     for (const p of svg.querySelectorAll('.gc-edge')) p.classList.toggle('gc-dim', !!selected && p.dataset.from !== selected && p.dataset.to !== selected);
     if (selected) showPop(selected); else hidePop();
@@ -722,6 +752,7 @@
     if (card && card.dataset.key) { dragStart(e, card.dataset.key); return; }
     if (e.target.closest && e.target.closest('.gc-chip')) return;
     drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    keep = '';
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener('pointermove', (e) => {
@@ -733,6 +764,7 @@
   svg.addEventListener('pointercancel', (e) => { if (dragging && e.pointerId === dragging.id) { placed.set(dragging.key, dragging.from); dragging = null; drawGuides([]); paint(); } drag = null; });
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
+    keep = '';
     const s = stage.getBoundingClientRect();
     const mx = e.clientX - s.left, my = e.clientY - s.top;
     const k = Math.min(2.5, Math.max(0.2, view.k * Math.exp(-e.deltaY * 0.0015)));
@@ -760,6 +792,7 @@
       if (asked && asked.all === all && asked.manage === manage) { asked = null; fitted = false; }
       if (!asked) { $('all').checked = all; $('manage').checked = manage; }
     }
+    if (typeof msg.focus === 'string' && msg.focus) wanted = msg.focus;
     const t = new Date(msg.at || Date.now());
     $('updated').textContent = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     if (first) fitted = false;

@@ -868,8 +868,13 @@ function create(host, opts = {}) {
   /* Who waits on whom across conversations (src/dep-graph-host.js), made once the session list is there; the list asks it
      for each row's small counts. */
   let depGraph = null;
+  /* The scheduled tasks' alarm clocks (src/scheduled-tasks/window.js alarms), made with the scheduled tasks below; a
+     row of a conversation a task will send to carries the clock, which the row draws and the filter Scheduled keeps, and
+     so does its row in the Conversations view (refreshConversations). */
+  let alarms = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
+    alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
@@ -883,7 +888,8 @@ function create(host, opts = {}) {
   keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
   const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
     open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
-  /* The Resources view: what the conversation in front registered (src/resources-view.js). */
+  /* The Resources view: what the conversation selected in the Conversations view registered, or while none is, the one
+     in front (src/resources-view.js). */
   const resourceTitle = (sourceId, sessionId) => {
     const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
     const t = String((r && r.title) || sessionId).replace(/\s+/g, ' ').trim();
@@ -892,6 +898,19 @@ function create(host, opts = {}) {
   const resourcesView = keep(createResourcesView({ vscode, resources, trusted, say, titleOf: resourceTitle,
     workspace: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath) }));
   resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
+  /* The conversation of the row selected in the Conversations view: a conversation's row, or a question or doing row
+     under it. None for no selection, the Stopped group or the problem row, and none for a conversation the list no
+     longer has, as after it was deleted, so the Resources view goes back to the one in front. */
+  const chosenRow = () => {
+    const el = (conversationsView.selection || [])[0];
+    const c = el && el.c;
+    const sourceId = c ? (c.source && c.source.id) || c.sourceId || '' : '';
+    const known = !!c && conversationsTree.data.running.concat(conversationsTree.data.stopped)
+      .some((x) => x.sessionId === c.sessionId && ((x.source && x.source.id) || x.sourceId || '') === sourceId);
+    return known ? { sourceId, sessionId: c.sessionId } : { sourceId: '', sessionId: '' };
+  };
+  const followChosen = () => { const t = chosenRow(); resourcesView.provider.setChosen(t.sourceId, t.sessionId); };
+  keep(conversationsView.onDidChangeSelection(followChosen));
   let attentionLists = [];
   /* The background work the conversations of this window's chat pages started that ended without finishing, from their
      events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
@@ -1126,6 +1145,7 @@ function create(host, opts = {}) {
     try {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
+        followChosen();
         paintConversations();
         /* With the view off, the notifications and the session list read plans, so this is a pass too: plans read in
            neither it nor the one before are let go. */
@@ -1158,6 +1178,8 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
+        /* A conversation a scheduled task will send to has the alarm clock at its row's end (src/conversations-view.js). */
+        if (alarms && alarms.has(c.sourceId, c.sessionId) === true) c.alarm = true;
         /* A row has its source's icon of its state, the letter icon its tab and its session list row have
            (src/conversations-view.js rowIcon): a supervisor's always, with its supervisor's icon, any other with more
            than one source registered. With more than one source, a row of a source that gives no such icons has its
@@ -1168,6 +1190,7 @@ function create(host, opts = {}) {
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());
+      followChosen();
       answerView.setLanguage(conversationsLang());
       /* The question on screen is only as good as the last pass: the row it is on may have been reworded, finished, or
          its conversation stopped. */
@@ -1897,8 +1920,10 @@ function create(host, opts = {}) {
       return commands.openConversation({ sourceId: (c.source && c.source.id) || c.sourceId || '', sessionId: c.sessionId, cwd: c.cwd, title: c.title });
     },
     showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
-    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). */
-    openDependencyGraph: () => depView.show(),
+    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). A chat
+       page's agent map view gives { sourceId, sessionId }, the conversation whose card is selected there; a button in
+       an editor's title bar gives the editor's file, which is no conversation. */
+    openDependencyGraph: (target) => depView.show(target),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
        only one a window shows or the conversation host holds. */
@@ -2036,12 +2061,15 @@ function create(host, opts = {}) {
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   /* The scheduled tasks (src/scheduled-tasks/window.js): their view, their form and commands, while
-     agentTower.chat.scheduledTasks is on; `scheduledTasks: false`, for tests, leaves them out of this window. */
+     agentTower.chat.scheduledTasks is on; `scheduledTasks: false`, for tests, leaves them out of this window, and an
+     object of window.js's test seams (link, machine, now, pollMs, autostart) is passed on to it. The session list is
+     drawn again each time the alarm clocks change. */
   let scheduledHere = null;
   if (opts.scheduledTasks !== false) {
     try {
       const scheduled = require('./scheduled-tasks/window');
-      scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
+      const seams = opts.scheduledTasks && typeof opts.scheduledTasks === 'object' ? opts.scheduledTasks : {};
+      scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders, ...seams,
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
         onRowsChange: (fn) => sessionList.list.onDidChange(fn),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
@@ -2050,6 +2078,14 @@ function create(host, opts = {}) {
         missingAgents: () => sessionList.list.missingAgents(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
+      if (scheduledHere && scheduledHere.alarms) {
+        alarms = scheduledHere.alarms;
+        keep(alarms.onDidChange(() => {
+          sessionList.list.schedule(0);
+          /* The Conversations view's rows, from the lists the sources gave last. */
+          Promise.resolve().then(() => refreshConversations(false, true)).catch((e) => say(`conversations: ${(e && e.message) || e}`));
+        }));
+      }
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
   }
   commands.newScheduledTask = () => (scheduledHere ? scheduledHere.newTask() : undefined);

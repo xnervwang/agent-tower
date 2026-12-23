@@ -133,6 +133,39 @@ module.exports = {
     const wanted = await until(() => { try { return JSON.parse(fs.readFileSync(wantFile, 'utf8')); } catch (_) { return null; } }, 5000, 200);
     check(!!await frontIs(T.sup) && !!wanted && wanted.key === DGK('dg-sup'), 'Show agent map opens the conversation and asks for its agent map', { front: await frontTab(), wanted });
 
+    /* Asked for a conversation, as a chat page's agent map view asks with its Dependencies: the tab, closed, opens with
+       that conversation's card alone selected, its popover beside it, and the card in the middle of the view; asked
+       again while it is open, for one folded into the more box, it shows all and selects that one. */
+    const focusOf = (fr, key) => fr.evaluate((k) => {
+      const s = document.getElementById('stage').getBoundingClientRect();
+      const g = [...document.querySelectorAll('#graph .gc-card')].find((x) => x.dataset.key === k);
+      const pop = document.getElementById('pop');
+      const out = { selected: [...document.querySelectorAll('#graph .gc-card.gc-selected')].map((x) => x.dataset.key), all: document.getElementById('all').checked,
+        pop: pop && !pop.hidden ? ((pop.querySelector('.pop-title') || {}).textContent || '') : '' };
+      if (!g) return out;
+      const r = (g.querySelector('rect.gc-frame') || g).getBoundingClientRect();
+      return Object.assign(out, { dx: Math.round(r.left + r.width / 2 - (s.left + s.width / 2)), dy: Math.round(r.top + r.height / 2 - (s.top + s.height / 2)) });
+    }, key).catch(() => null);
+    const centredOn = (x, key) => !!x && x.selected.length === 1 && x.selected[0] === key && Math.abs(x.dx) <= 2 && Math.abs(x.dy) <= 2;
+    await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', DG_TAB);
+    await exec('agentTower.openDependencyGraph', { sourceId: 'codex', sessionId: 'dg-review' });
+    check(!!await frontIs(DG_TAB), 'asked for a conversation, the command opens the graph tab', await frontTab());
+    f = await dgFrame();
+    const onReview = f ? await until(async () => { const x = await focusOf(f, DGK('dg-review')); return centredOn(x, DGK('dg-review')) ? x : null; }, 15000, 300) : null;
+    check(!!onReview && onReview.pop === T.review, 'the tab opens with that conversation\'s card alone selected, its popover beside it, and the card in the middle of the view',
+      onReview || (f && await focusOf(f, DGK('dg-review'))));
+    const [foldedId, foldedTitle] = FOLDED[0];
+    await exec('agentTower.openDependencyGraph', { sourceId: 'codex', sessionId: foldedId });
+    const onFolded = f ? await until(async () => { const x = await focusOf(f, DGK(foldedId)); return x && x.all && centredOn(x, DGK(foldedId)) ? x : null; }, 15000, 300) : null;
+    check(!!onFolded && onFolded.pop === foldedTitle, 'asked again for a conversation folded into the more box, the open tab shows all and selects that one, in the middle of the view',
+      onFolded || (f && await focusOf(f, DGK(foldedId))));
+    /* As before: no card selected (a second click on the selected one) and Show all off. */
+    if (f) {
+      if (onFolded) await f.locator(`#graph .gc-card[data-key="${DGK(foldedId)}"]`).click();
+      if (await f.locator('#all').isChecked()) await f.locator('#all').click();
+      await until(async () => { const s = await dgState(f); return !s.all && s.cards.others && !s.pop; }, 10000, 300);
+    }
+
     /* A light theme and a narrow editor. */
     await exec('agentTower.openDependencyGraph');
     await frontIs(DG_TAB);
@@ -154,6 +187,12 @@ module.exports = {
       'the session list\'s rows show the counts: Add CSV export 1 →3 ←2, the supervisor 2 →1, the review →1 ←2, the flaky test none', rowDeps || await depsOf());
     await look('dep-graph-list', { expect: 'The Conversations list with this window\'s conversations. After the titles: Release supervisor with a yellow 2 and →1, Add CSV export with a yellow 1, →3 and ←2, Review: currency rounding with →1 and ←2, each count a small badge on the row\'s line, not over the title or the other marks; Fix flaky date test with none.' },
       sidebarBox());
+    /* Hovered, a row's box says what each count it shows counts, in the words of the count's own tooltip. */
+    await slRowLoc(T.csv).hover();
+    const csvLines = ['1: 1 row of its plan waits on you, including any asked before you last wrote in it and not yet closed','\u21923: 3 rows of its plan wait on other conversations', '\u21902: 2 rows of other conversations\' plans wait on it'];
+    const csvHover = await until(async () => { const t = await slHover(); return csvLines.every((l) => t.split('\n').includes(l)) && t; }, 5000, 200);
+    check(!!csvHover, 'hovered, Add CSV export\'s row has a line in its hover box for each of its counts, 1, →3 and ←2', csvHover || await slHover());
+    await page.mouse.move(5, 5);
     await sideBarWidth(Math.max(300, Math.round((await page.evaluate(() => innerWidth)) - 560)));
     await sleep(600);
     f = await dgFrame();

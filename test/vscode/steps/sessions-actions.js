@@ -123,11 +123,11 @@ module.exports = {
     await slChoose('pinned');
     const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
     const pinChoice = await slChoices();
-    const pinLast = await sl.evaluate(() => { const b = [...document.querySelectorAll('.sl-ctx-filter [data-filter]')]; return b.length > 0 && b[b.length - 1].dataset.filter === 'pinned'; });
+    const pinLast = await sl.evaluate(() => { const b = [...document.querySelectorAll('.sl-ctx-filter [data-filter]')]; return b.length > 1 && b[b.length - 2].dataset.filter === 'pinned' && b[b.length - 1].dataset.filter === 'scheduled'; });
     check(!!pinnedOnly && pinLast && !!pinChoice && pinChoice.pinned.n === 3 && pinChoice.pinned.on && Object.entries(pinChoice).every(([k, c]) => c.on === (k === 'pinned')),
-      'Pinned, the last choice of the filter menu, keeps only the pinned conversations and counts 3', { pinChoice, pinLast, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
+      'Pinned, the last choice but Scheduled in the filter menu, keeps only the pinned conversations and counts 3', { pinChoice, pinLast, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
     await slAway();
-    await look('sessions-pinned-filter', { expect: 'The filter menu open at the top right of the list, under the filter button: Active, a line, the heading Status over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned. Each choice has a square box at its start and its count at its end. Only Pinned is ticked: its box is filled in the button colour with a light tick, and its count reads 3. Beside the menu, which covers their ends, the list holds only these three rows, in any order: Quiet for three weeks, Quiet for a month and Nothing going on.' }, sidebarBox());
+    await look('sessions-pinned-filter', { expect: 'The filter menu open at the top right of the list, under the filter button: Active, a line, the heading Status over Needs input, Working and Completed, a line, the heading Tabs over Open and Closed, a line, then Pinned and Scheduled. Each choice has a square box at its start and its count at its end. Only Pinned is ticked: its box is filled in the button colour with a light tick, and its count reads 3. Beside the menu, which covers their ends, the list holds only these three rows, in any order: Quiet for three weeks, Quiet for a month and Nothing going on.' }, sidebarBox());
     await slUnfilter();
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });

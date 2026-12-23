@@ -1,0 +1,17 @@
+{
+  "id": "scheduled-alarm",
+  "what": "The alarm clock of a conversation a scheduled task will send to: before the title of its row in the Conversations list, drawn there as an icon with its hover, at the start of its chat tab's title, after the hourglass of a temporary conversation, and as the badge at the end of its row in the Conversations view of the bottom panel, before the bell, on OpenCode, Claude Code, Codex and Antigravity; the filter menu's Scheduled, which keeps and counts exactly those rows; and Pause, Resume and Delete of a task changing the clock and the filtered list at once. Which tasks give the clock and which do not (waiting for approval, rejected, one-time tasks that ran, a run now, the settings off), the title never keeping it and the supervisors' titles and width check without it are in test/parts/66x-scheduled-alarms.js, 43-title-marks.js, 93-session-list-view.js and chat/test/host/extension-alarm.test.js",
+  "steps": [
+    "scheduled-alarm"
+  ],
+  "looks": [
+    "scheduled-alarm-00-temporary",
+    "scheduled-alarm-01-list",
+    "scheduled-alarm-02-tabs",
+    "scheduled-alarm-03-filter",
+    "scheduled-alarm-04-panel"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

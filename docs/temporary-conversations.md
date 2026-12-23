@@ -4,6 +4,8 @@ Use a temporary conversation in Claude Code, Codex or OpenCode for work you don'
 
 While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. This applies in every VS Code window on this machine, even if you opened the same folder as a different project through a workspace file or in a multi-root workspace.
 
+If a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will also send its prompt to a temporary conversation, an alarm clock follows the hourglass in its tab's title: `⏳ ⏰ Fix the parser`.
+
 It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. **Agent Tower: Find Conversation by Title or ID...** leaves it out, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
 
 ## Start a temporary conversation

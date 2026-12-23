@@ -33,7 +33,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row says how often its task runs, and a task's **Show All Runs** opens its whole run history. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row says how often its task runs, and a task's **Show All Runs** opens its whole run history. An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that will receive a prompt from a scheduled task. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
 ### Status bar
 
@@ -50,7 +50,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 ### Editor area
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
-- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, centred on the conversations that window shows in its tabs or sidebar; drag its cards to arrange them.
+- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, centred on the conversations that window shows in its tabs or sidebar; drag its cards to arrange them. A chat page can show its [Agent map](docs/chat.md#agent-map) in place of the conversation. Click **Dependencies** on the right side of the map to open the graph with that conversation's card selected.
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**

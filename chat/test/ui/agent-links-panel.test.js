@@ -89,6 +89,45 @@ test('the dependency graph asks for the map view: at once for this conversation,
   second.chat.dispose();
 });
 
+test('the view\'s Dependencies opens the dependency graph on this conversation, named as the graph keys it, on each agent\'s page', async () => {
+  const keys = require('../../../src/supervisors/keys');
+  const { sourceOf } = require('../../../src/dep-graph-host');
+  const ids = { claude: ID, codex: '01a2b3c4-0000-7000-8000-00000000c0de', opencode: 'ses_graphbtn01' };
+  /* OpenCode's key carries whichever of its two source ids is in use (src/source-ids.js canonical). */
+  const want = { claude: ID, codex: `codex:${ids.codex}`, opencode: keys.keyOf('opencode', ids.opencode) };
+  assert.match(want.opencode, /^opencode(-plus)?:ses_graphbtn01$/);
+  for (const engine of Object.keys(ids)) {
+    const vscode = createFakeVscode();
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = engine;
+    conversation.id = ids[engine];
+    const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {}, depGraph: graph(null) });
+    panel.fromPage({ type: 'ready', tz: 'UTC' });
+    await settle();
+    vscode.rec.commands.length = 0;
+    panel.fromPage({ type: 'openDependencyGraph' });
+    await settle();
+    const calls = vscode.rec.commands.filter((c) => c[0] === 'agentTower.openDependencyGraph');
+    assert.equal(calls.length, 1, `${engine}: the command runs once`);
+    const target = calls[0][1] || {};
+    assert.equal(target.sessionId, ids[engine], `${engine}: with the conversation's id`);
+    assert.equal(keys.keyOf(sourceOf(target.sourceId), target.sessionId), want[engine], `${engine}: and a source id that keys it as the graph does`);
+    chat.dispose();
+  }
+  /* A conversation with no id yet opens the graph on nothing in particular. */
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  conversation.id = '';
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {}, depGraph: graph(null) });
+  panel.fromPage({ type: 'openDependencyGraph' });
+  await settle();
+  assert.deepEqual(vscode.rec.commands.filter((c) => c[0] === 'agentTower.openDependencyGraph'), [['agentTower.openDependencyGraph']]);
+  chat.dispose();
+});
+
 test('a page that showed the map view shows it again when it is loaded again', async () => {
   const { chat, panel } = open(graph(null));
   panel.fromPage({ type: 'ready', tz: 'UTC' });

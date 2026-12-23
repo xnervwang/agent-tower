@@ -146,6 +146,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Stripe at the start | Where it is open. Solid blue: in a tab or the sidebar of this window. Blue outline: somewhere else: another VS Code window, a terminal or another program. No stripe: no tab or window shows it. A conversation its agent still runs in the background has no stripe either, but it counts as open and stays out of `Recently closed`; clicking it opens it in this window again |
 | Agent icon | The agent the conversation runs in. For Claude Code, Codex, Antigravity and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon). The icon is filled while the conversation's own program runs, including when a tab or window shows the conversation and when the agent runs it in the background. Once nothing runs the conversation, the icon is an outline even if the tab is still open. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold crown in place of the letter. An agent from another extension shows its own logo |
 | Dot on the icon | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you, or only background work is running. Another extension's logo shows a green ring for background work alone. No dot: none of these |
+| Alarm clock, before the title | A [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to it. Point at it to see `A scheduled task sends its prompt to this conversation` |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Badges | Up to two labels from its agent, followed by the worktree name. If the conversation belongs to another project, the project name comes last |
 | `· 3 processes`, in red | More than one process has it open |
@@ -254,10 +255,11 @@ Point at the funnel to see `Filter by status`, or `Filter by status, <n> selecte
 | `Open` (under `Tabs`) | Conversations open in this window |
 | `Closed` (under `Tabs`) | Conversations not open in this window |
 | `Pinned` | Conversations with a purple pin |
+| `Scheduled` | Conversations with an [alarm clock](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) before the title: a scheduled task will send its prompt to them |
 
-Tick as many choices as you need. The menu stays open until you click outside it or press Escape. Ticking a choice hides archived conversations. The funnel button stays filled and looks pressed as long as a choice is ticked. Each choice has a checkbox and a count. A nonzero count has a red dot before it for **Needs input** and a green dot for **Working**.
+Tick as many choices as you need. With **Scheduled** ticked, the list changes as soon as a scheduled task is made, paused, resumed or deleted. The menu stays open until you click outside it or press Escape. Ticking a choice hides archived conversations. The funnel button stays filled and looks pressed as long as a choice is ticked. Each choice has a checkbox and a count. A nonzero count has a red dot before it for **Needs input** and a green dot for **Working**.
 
-Under `Status`, a conversation can match any of the choices you tick. The same applies under `Tabs`. You can filter by `Status` or `Tabs` alone. If you use both, a conversation must match a selected status and a selected tab choice to appear. Tick **Pinned** to require a pin as well. **Active** adds its conversations whatever else you've ticked.
+Under `Status`, a conversation can match any of the choices you tick. The same applies under `Tabs`. You can filter by `Status` or `Tabs` alone. If you use both, a conversation must match a selected status and a selected tab choice to appear. Tick **Pinned** to require a pin as well, and **Scheduled** to require the alarm clock. **Active** adds its conversations whatever else you've ticked.
 
 The counts include all conversations that aren't archived for the agents you show. A conversation that appears in two sections counts once. Searching doesn't change the counts.
 
@@ -301,16 +303,16 @@ Bring the chat sidebar forward or click into it to put its conversation in front
 
 ## See who waits on whom
 
-**Agent Tower: Show Conversation Dependencies** (the hierarchy button in the list's title bar) opens the dependency graph in an editor tab. Each window has one graph tab, and the command brings it to the front.
+You can open the dependency graph in an editor tab with **Agent Tower: Show Conversation Dependencies**, the hierarchy icon in the title bars of the Conversations list and every editor. Each window has one graph tab, and the command brings it to the front. **Dependencies** at the right of a conversation's [Agent map](chat.md#agent-map) opens the graph too, with that conversation's card selected in the middle of the view.
 
 ![The Conversation dependencies tab: this window's conversations in the middle, surrounded by the conversations they wait on or that wait on them, with yellow badges for plan rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
 
-- In the middle: the conversations this window shows. Around them: the conversations directly connected to them. The rest: one `N more` box; a click on it shows them too.
-- A line: rows of one conversation's plan in state `waiting` that wait on another conversation, with their count. Red: two conversations wait on each other. Thin and dashed: a supervisor and a conversation it manages.
+- In the middle: the conversations this window shows. Around them: the conversations directly connected to them. The `N more` box counts the other conversations on this machine that have work plan rows in progress or waiting, or that another conversation waits on. Click the box to show them as cards.
+- A line: an arrow from a conversation with plan rows in state `waiting` to the conversation they wait on. Number on the arrow: how many rows wait. Red: two conversations wait on each other. Thin and dashed: a supervisor and a conversation it manages.
 - A yellow badge: rows that wait on you (`waits on you n`). `?: n`: rows that wait on a conversation they do not name.
 - Card borders: solid, this window; grey, another window; dashed, Agent Tower's background process; dotted, not open.
-- Click a card to see the conversation's latest line, what it waits on and its sub-agents, along with **Open conversation** and **Show agent map** (see [Agent map](chat.md#agent-map)). Double-click the card to open the conversation.
-- Select **Fit** to bring the whole graph into view in the tab. **Show all** draws the conversations of the `N more` box as cards. **Supervisor links** shows or hides the supervisors' lines. Drag the background to move the whole graph, and scroll to zoom.
+- Click a card to see the first line of the conversation's latest reply, what the conversation waits on and its sub-agents, along with **Open conversation** and **Show agent map** (see [Agent map](chat.md#agent-map)). Double-click the card to open the conversation.
+- Select **Fit** to bring the whole graph into view in the tab. **Show all** draws the conversations of the `N more` box as cards. When **Dependencies** on an Agent map opens the graph for a conversation in that box, **Show all** turns on by itself. **Supervisor links** shows or hides the supervisors' lines. Drag the background to move the whole graph, and scroll to zoom.
 - Drag a card to move it. It snaps to an 8-pixel grid and, near another card's edge or middle, lines up with it while a guide line shows. A card dropped on another card moves to the nearest free spot.
 - Cards you moved keep their places in this workspace, even after you close the tab or reload the window. When the graph refreshes, cards already in it stay where they are and new cards take free spots. **Reset layout** puts every card back in the automatic layout.
 - A row of the list shows the same counts: yellow, rows waiting on you; `→n`, rows waiting on other conversations; `←n`, rows of other conversations waiting on it.

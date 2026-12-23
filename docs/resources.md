@@ -86,7 +86,7 @@ No list appears when a [temporary conversation](temporary-conversations.md#what-
 
 ## The Resources view
 
-**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. It shows what the conversation in front has registered, and the **Work plan** view follows the same conversation. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view is hidden while no conversation has a registration file.
+**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. When you select a conversation in the **Conversations** view, **Resources** lists the files, folders and worktrees that conversation has registered. Under each conversation, the **Conversations** view also shows rows for its plan questions and for the plan rows it is working on. Selecting one of those rows counts as selecting the conversation it belongs to. While no conversation is selected there, it shows the conversation in front, the one the **Work plan** view follows. To clear the selection, press Escape in the **Conversations** view. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view is hidden while no conversation has a registration file.
 
 ### Read an item
 
@@ -94,7 +94,7 @@ Each item's name is the last part of its path. Its description shows the kind an
 
 Hover over an item to see its full path, `Registered <time>` and any note. For a shared item, `From “<title>”` names the conversation it came from. `Also held by` lists the titles of other conversations with a registration for the item. `Made on <machine>` identifies the machine when it differs from the one you're using.
 
-The empty view shows one of two messages: `No conversation is in front.` or `No resources registered by the conversation in front.`
+The empty view shows one of three messages: `No conversation is selected in Conversations or in front.`, `No resources registered by the conversation selected in Conversations.` or `No resources registered by the conversation in front.`
 
 ### Remove or unregister an item
 

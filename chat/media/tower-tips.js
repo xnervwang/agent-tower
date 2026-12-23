@@ -184,6 +184,10 @@
       en: ['Stuck on Opening\u2026? Try again reopens it, no trip back to the list.'],
       zh: ['标签页卡在 Opening\u2026 时点 Try again，就地重新打开，不用回列表。'],
       'zh-tw': ['分頁卡在 Opening\u2026 時點 Try again，就地重新開啟，不用回清單。'] }),
+    tip('editor-graph', 'conversations.md#see-who-waits-on-whom', ['workPlan', 'tabBarButton'], {
+      en: ['The hierarchy button atop every editor opens the dependency graph.'],
+      zh: ['每个编辑器右上角也有依赖图按钮，点开就看谁在等谁。'],
+      'zh-tw': ['每個編輯器右上角也有依賴圖按鈕，點開就看誰在等誰。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

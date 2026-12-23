@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * The Resources view (src/resources-view.js): it follows the conversation in front, names each item by its path's last
+ * The Resources view (src/resources-view.js): it follows the conversation selected in the Conversations view, or with
+ * none selected, the one in front; it names each item by its path's last
  * part with its kind and size, or `missing`, and says when nothing is registered. Remove Now asks first, naming the other
  * conversations that hold the item, removes it and takes it out of each registration; it is not offered for an item
  * another machine made. Unregister changes only this conversation's registration. In Restricted Mode neither does
@@ -87,8 +88,28 @@ module.exports = async ({ eq, tmp, root }) => {
   await p.refresh();
   eq([p.getChildren().length, view.message], [0, V.EMPTY], 'one with nothing registered says No resources registered by the conversation in front.');
 
-  /* ── Remove Now and Unregister ── */
-  p.setFront('claude-code', A);
+  /* ── following the row selected in the Conversations view ── */
+  p.setFront('codex', B);
+  await p.refresh();
+  eq(p.setChosen('claude-code', A), true, 'selecting another conversation reads the view again');
+  await p.refresh();
+  eq([drawn().map((d) => d[0]), p.listed], [['big', 'note.txt', 'shared', 'far', 'gone'], { sourceId: 'claude-code', sessionId: A, selected: true }],
+    'with a conversation selected in Conversations it lists that one\'s registration, not the one in front');
+  eq([p.setFront('codex', '5e000000-0000-0000-0000-0000000000ef'), drawn().length], [false, 5], 'and another conversation coming to the front leaves it as it is');
+  p.setChosen('codex', '5e000000-0000-0000-0000-0000000000ee');
+  await p.refresh();
+  eq([p.getChildren().length, view.message], [0, V.EMPTY_SELECTED], 'a selected one with nothing registered says so of the selected one');
+  p.setFront('codex', B);
+  p.setChosen('', '');
+  await p.refresh();
+  eq([drawn().map((d) => d[0]), p.listed.selected], [['shared'], false], 'with no conversation selected it lists the one in front again');
+  p.setFront('', '');
+  await p.refresh();
+  eq(view.message, V.NONE, 'and with neither it says no conversation is selected or in front');
+
+  /* ── Remove Now and Unregister, for the conversation the view lists: here the selected one, another in front ── */
+  p.setFront('codex', '5e000000-0000-0000-0000-0000000000ef');
+  p.setChosen('claude-code', A);
   await p.refresh();
   const item = (name) => p.getChildren().find((it) => path.basename(it.path) === name);
   const questions = [];
