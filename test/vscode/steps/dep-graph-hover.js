@@ -9,7 +9,7 @@ module.exports = {
   needs: ['dep-graph'],
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('dep-graph');
-    const steady = require('../lib/hover-steady');
+    const steady = require(path.join(__dirname, 'lib', 'hover-steady.js'));
     await exec('workbench.action.closePanel');
     await exec('workbench.action.closeSidebar');
     await exec('agentTower.openDependencyGraph');
