@@ -95,10 +95,11 @@ function readRail(words) {
 }
 
 /* Whether rail `r` has the narration's dot on the line in the middle of its words' first line, its words right of the
-   dot, and the line drawn through its row on to the row after it. */
-const onLine = (r) => !!r && r.dot.display === 'block' && r.dot.width === 7 && r.dot.height === 7 && Math.abs(r.middle.x - r.lineX) <= 1
+   dot, and the line drawn through its row on to the row after it. Sizes are taken to half a pixel: a window drawn at
+   another scale measures the 7 px dot a little under 7. */
+const onLine = (r) => !!r && r.dot.display === 'block' && Math.abs(r.dot.width - 7) <= 0.5 && Math.abs(r.dot.height - 7) <= 0.5 && Math.abs(r.middle.x - r.lineX) <= 1
   && !!r.words && r.middle.y > r.words.top && r.middle.y < r.words.bottom && Math.abs(r.middle.y - (r.words.top + r.words.bottom) / 2) <= 2
-  && r.words.left >= r.middle.x + 3.5 && r.line.display === 'block' && r.line.top === 0 && Math.abs(r.line.height - r.line.rowHeight) <= 1
+  && r.words.left >= r.middle.x + 3.5 && r.line.display === 'block' && Math.abs(r.line.top) <= 0.5 && Math.abs(r.line.height - r.line.rowHeight) <= 1
   && !!r.next && r.next.display === 'block' && r.next.height > 0;
 
 async function run(t) {
