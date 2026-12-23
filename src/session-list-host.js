@@ -232,7 +232,7 @@ function startSessionList(host, opts = {}) {
   return {
     list, view, commands,
     attach: () => list.schedule(),
-    detach: () => list.schedule(),
+    detach: (entry) => list.detach(entry),
     statusLines: () => {
       const p = list.project();
       return [`Session list: project ${p.label} (${p.key}), ${list.rows().length} conversations, ${list.manages() ? 'archives and deletes on its own here' : 'read only here'}`];
