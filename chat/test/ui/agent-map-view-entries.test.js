@@ -6,7 +6,7 @@
 /*
  * The agent map view's own buttons, its way to the dependency graph and the two ways into the view
  * (media/agent-map-view.js, its wiring in media/chat.js, media/agent-map-view.css): the view's buttons are a column at
- * the right of the picture, beside the canvas, halfway down it: Back to conversation, the switch between the picture
+ * the right of the picture, beside the canvas, at its top: Back to conversation, the switch between the picture
  * and the tables, and Dependencies, which
  * opens the dependency graph on this conversation and is not there while the window gives no links; the bar at the top
  * keeps the title and Show ended. The map button beside Focus view and the pill under the message box are pressed while
@@ -129,13 +129,18 @@ test('the switch shows the picture or the tables, the one showing pressed; a cli
   assert.equal(view.mode(), 'graph');
 });
 
-test('the column takes its room beside the canvas, the width the picture is laid out without, its buttons halfway down it', () => {
+test('the column takes its room beside the canvas, the width the picture is laid out without, its buttons at its top where the tables start', () => {
   const MV = loadView(fakeRoot());
   assert.match(rule(VIEW_CSS, '#mapView .mv-body') || '', /display: flex;/, 'the canvas and the column side by side');
   const col = rule(VIEW_CSS, '#mapView .mv-side') || '';
   assert.match(col, /flex: none;/);
   assert.match(col, new RegExp(`width: ${MV.SIDE_ROOM}px;`), `the column is SIDE_ROOM (${MV.SIDE_ROOM}px) wide`);
-  assert.match(col, /flex-direction: column;[\s\S]*justify-content: center;/, 'its buttons halfway down it');
+  assert.match(col, /flex-direction: column;[\s\S]*justify-content: flex-start;/,
+    'its buttons from its top, not halfway down a body whose height follows the legend under the picture');
+  const top = /padding-top: (\d+)px;/.exec(col);
+  const tables = /padding: (\d+)px /.exec(rule(VIEW_CSS, '#mapView .mv-tables') || '');
+  assert.ok(top && tables && top[1] === tables[1], 'the column starts where the tables\' first heading does');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-side.mv-side-up') || '', /padding-top: 0;/, 'in the bar at the top, no room above the row');
   assert.match(rule(VIEW_CSS, '#mapView .mv-side-btn') || '', /width: 32px;\n\s*height: 32px;[\s\S]*color: var\(--at-page-mark, var\(--vscode-foreground\)\);/,
     'medium buttons, their marks in the page\'s own colour');
   assert.match(rule(VIEW_CSS, '#mapView .mv-canvas') || '', /flex: 1;\n\s*min-width: 0;/, 'the canvas takes what the column leaves');
@@ -163,6 +168,33 @@ test('in a view narrower than SIDE_MIN the buttons go to the right end of the ba
   view.show(true);
   assert.equal(side().parentNode, body, 'as wide as SIDE_MIN: beside the canvas');
   assert.doesNotMatch(side().className, /\bmv-side-up\b/);
+});
+
+test('the buttons go up and come back as the view\'s own width changes, the tables showing or the picture', () => {
+  const root = fakeRoot();
+  const watched = [];
+  let frame = null;
+  root.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(n) { watched.push([n, this.fn]); } };
+  root.requestAnimationFrame = (fn) => { frame = fn; return 1; };
+  const MV = loadView(root);
+  const middle = new root.El('div');
+  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, graph() {} });
+  const el = middle.children[0];
+  const [head, , , body] = el.children;
+  const side = () => [...head.children, ...body.children].find((n) => /\bmv-side\b/.test(n.className));
+  assert.ok(watched.some(([n]) => n === el), 'the view itself is watched, not only the canvas, which is out of sight while the tables show');
+  view.show(true);
+  view.setMode('table');
+  el.width = MV.SIDE_MIN - 1;
+  for (const [n, fn] of watched) if (n === el) fn();
+  assert.ok(frame, 'sized again in the next frame');
+  frame();
+  assert.equal(side().parentNode, head, 'the tables showing, narrower: in the bar at the top');
+  frame = null;
+  el.width = MV.SIDE_MIN;
+  for (const [n, fn] of watched) if (n === el) fn();
+  frame();
+  assert.equal(side().parentNode, body, 'and beside the tables again in a wider one');
 });
 
 test('the page sends the button\'s click to the extension, which opens the graph on this conversation', () => {

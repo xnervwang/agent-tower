@@ -20,7 +20,7 @@
  * Open of the view's own for another conversation). A click on a row, or Enter or Space on it, does what a click on
  * its card does (`pick`). Show ended works on both.
  *
- * The view's own buttons are a column at the right of the picture, halfway down it: Back to conversation, which calls
+ * The view's own buttons are a column at the right of the picture, at its top: Back to conversation, which calls
  * back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
  * one showing pressed in the map button's colour, which calls mode(m) with 'graph' or 'table' as it changes; and
  * Dependencies, which calls graph() and opens the dependency graph on this conversation. The column is beside the
@@ -28,7 +28,8 @@
  * card, line or scroll bar runs under a button; SIDE_ROOM is its width. In a view narrower than SIDE_MIN, where that
  * room would leave the picture's two columns too little, they go to the right end of the bar at the top, as the
  * page's smaller buttons, the switch's cells side by side, onto a line of their own in the bar where it has no room
- * for them beside the title and Show ended; the canvas then has the view's whole width.
+ * for them beside the title and Show ended; the canvas then has the view's whole width. Where the buttons go follows the
+ * view's width, whether it shows the picture or the tables.
  *
  * create({ middle, pick, answer, back, graph, mode, actions, numbers, facts }) puts the view in `middle` (#middle) and returns
  * { el, update(data), show(on), shown(), select(id), light(id), asks(n), mode(), setMode(m) }; `data` is { map, links,
@@ -410,10 +411,13 @@
        size, which in the same call the browser reports as a loop it could not finish. */
     let sizing = 0;
     if (typeof root.ResizeObserver === 'function') {
-      new root.ResizeObserver(() => {
+      const sizes = new root.ResizeObserver(() => {
         if (!on || sizing) return;
         sizing = root.requestAnimationFrame(() => { sizing = 0; placeSide(); resized(); });
-      }).observe(canvas);
+      });
+      /* The view's own width too: the canvas is out of sight while the tables show, and its size then tells nothing. */
+      sizes.observe(canvas);
+      sizes.observe(view);
     }
     /* The view's buttons beside the canvas in a view SIDE_MIN wide or wider, else at the right end of the bar at the top. */
     function placeSide() {
