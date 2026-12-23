@@ -16,7 +16,8 @@
     "dep-graph-list",
     "dep-graph-guides",
     "dep-graph-dragged",
-    "dep-graph-reset"
+    "dep-graph-reset",
+    "dep-graph-hover-card"
   ],
   "settings": [],
   "commands": [

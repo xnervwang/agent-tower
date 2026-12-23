@@ -51,6 +51,16 @@ const WORDS = Object.freeze({
     doingN: (n) => `${n} doing`, windowNamed: (n) => `window ${n}`, backgroundShort: 'background',
     legendItems: { here: 'this window', window: 'another window', background: 'Tower background', none: 'not open', you: 'waits on you',
       wait: 'waits on', mutual: 'wait on each other', manage: 'leads', observe: 'observes', unknown: '?: waits on an unnamed conversation' },
+    /* The hovers, one fact a line. */
+    dots: { working: 'working', waiting: 'waiting', background: 'work in the background', stopped: 'idle', idle: 'idle' },
+    rowsTip: (n, y) => `Rows: ${n} doing, ${y} waiting`, waitsYouTip: (n) => `${n} rows wait on your answer`,
+    unknownTip: (n) => `${n} rows wait on a conversation the plan does not name`, waitedByTip: (n) => `${n} rows of other conversations wait on it`,
+    subagentsTip: (n) => `${n} subagents running`, supervisorTip: 'Supervises other conversations', latestTip: (n, y) => `Latest, ${n}: ${y}`,
+    foldedTip: 'Folded into this box:', othersClick: 'A click draws them all',
+    waitTip: (n, y) => `${n} waits on ${y}`, mutualTip: (n, y) => `${n} and ${y} wait on each other`, leadsTip: (n, y) => `${n} leads ${y}`,
+    observesTip: (n, y) => `${n} observes ${y}`, rowsWaitTip: (n) => `${n} rows wait`,
+    allTip: 'Also draw the conversations folded into the more box', manageTip: 'Draw the lines from supervisors to what they manage',
+    fitTip: 'Fit the whole graph to the view', resetTip: 'Put every card you moved back where the layout puts it', updatedTip: (n) => `The graph as read at ${n}`,
   }),
   zh: Object.freeze({
     tabTitle: '对话依赖图', title: '谁在等谁', updated: '更新于', showAll: '显示全部', onlyNear: '只看相连',
@@ -63,6 +73,15 @@ const WORDS = Object.freeze({
     doingN: (n) => `在做 ${n}`, windowNamed: (n) => `窗口 ${n}`, backgroundShort: '后台',
     legendItems: { here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开', you: '等你', wait: '在等', mutual: '互相等',
       manage: '主管', observe: '旁观', unknown: '?：在等没写名字的对话' },
+    dots: { working: '在做', waiting: '在等', background: '后台在跑', stopped: '空闲', idle: '空闲' },
+    rowsTip: (n, y) => `行：在做 ${n}，在等 ${y}`, waitsYouTip: (n) => `${n} 行在等你回答`,
+    unknownTip: (n) => `${n} 行在等计划没写名字的对话`, waitedByTip: (n) => `别的对话有 ${n} 行在等它`,
+    subagentsTip: (n) => `${n} 个子 agent 在跑`, supervisorTip: '主管别的对话', latestTip: (n, y) => `最近一句（${n}）：${y}`,
+    foldedTip: '收在这个框里的：', othersClick: '点一下全部画出来',
+    waitTip: (n, y) => `${n} 在等 ${y}`, mutualTip: (n, y) => `${n} 和 ${y} 互相等`, leadsTip: (n, y) => `${n} 主管 ${y}`,
+    observesTip: (n, y) => `${n} 旁观 ${y}`, rowsWaitTip: (n) => `${n} 行在等`,
+    allTip: '把收进“其他”框的对话也画出来', manageTip: '画出主管到被管对话的线',
+    fitTip: '把整张图缩放到窗口里', resetTip: '把挪过的卡片都放回自动排列的位置', updatedTip: (n) => `这张图读于 ${n}`,
   }),
 });
 
@@ -200,6 +219,7 @@ function createDepGraphView(host) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${palette}">
 <link rel="stylesheet" href="${media('graph-cards.css')}">
+<link rel="stylesheet" href="${media('claude-page-tip.css')}">
 <link rel="stylesheet" href="${css}">
 </head>
 <body data-look="panel">
@@ -207,6 +227,7 @@ function createDepGraphView(host) {
 <main id="stage"><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg><div id="pop" role="dialog" hidden></div><div id="empty" hidden></div></main>
 <footer id="legend"></footer>
 <script nonce="${nonce}" id="words" type="application/json">${words}</script>
+<script nonce="${nonce}" src="${media('claude-page-tip.js')}"></script>
 <script nonce="${nonce}" src="${media('graph-cards.js')}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body>

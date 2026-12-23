@@ -11,7 +11,7 @@
  * supervisor that relays, an observer, a conversation that waits on this one and one it waits on in turn, three rows
  * waiting on the user, one on a conversation the plan does not name, one on another row, one on someone else and one on
  * CI, each of the last two with a note). On the Claude Code page the chips of those two waits list on hover the row that
- * waits on each, with its note; the picture of that hover draws the browser's hover box from the chip's title.
+ * waits on each, with its note, in the page's own tip, which the picture of that hover shows.
  *
  * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
  * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
@@ -559,33 +559,32 @@ async function onePage(t, p, theme) {
     // A wait on no conversation: its chip's hover lists the rows that wait on it, each with its note.
     if (engine === 'claude') {
       const CHIPS = '#mapView .gc-chip';
+      /* Its hover is the page's own tip: the chip's title, in data-tip while the pointer is on it (claude-page-tip.js). */
       const chips = await f.evaluate((s) => [...document.querySelectorAll(s)].map((g) => ({
-        text: (g.querySelector('.gc-chip-text') || {}).textContent || '', tip: (g.querySelector(':scope > title') || {}).textContent || '' })), CHIPS).catch(() => []);
+        text: (g.querySelector('.gc-chip-text') || {}).textContent || '', tip: g.getAttribute('data-tip') || g.getAttribute('title') || '' })), CHIPS).catch(() => []);
       const someone = chips.find((x) => x.text === 'someone else');
       const build = chips.find((x) => x.text === 'CI or a build');
       check(!!someone && someone.tip === WAIT_SOMEONE && !!build && build.tip === WAIT_BUILD,
         `agent map view, ${label}: a wait on someone else and one on CI each have a chip whose hover lists the row that waits on it, with its note`, { someone, build });
-      const handle = await f.evaluateHandle((s) => [...document.querySelectorAll(s)].find((g) => ((g.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else') || null, CHIPS)
-        .catch(() => null);
-      const chip = handle && handle.asElement();
-      const box = chip ? await chip.boundingBox().catch(() => null) : null;
+      /* Where the chip is once the picture has settled: the details beside it just closed, and the view, wider, lays the
+         picture out again a moment later. */
+      const chipNow = async () => {
+        const h = await f.evaluateHandle((s) => [...document.querySelectorAll(s)].find((g) => ((g.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else') || null, CHIPS)
+          .catch(() => null);
+        const el = h && h.asElement();
+        return el ? el.boundingBox().catch(() => null) : null;
+      };
+      let box = null;
+      await until(async () => { const a = await chipNow(); await sleep(250); const b = await chipNow(); box = b; return a && b && a.x === b.x && a.y === b.y ? b : null; }, 5000, 100);
       if (check(!!box, `agent map view, ${label}: the chip of the wait on someone else is shown`, { chips })) {
+        await page.mouse.move(box.x + box.width / 2 - 4, box.y + box.height / 2);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        /* The hover's own box is the browser's, drawn outside the page, so the picture has it drawn from the chip's title. */
-        await f.evaluate((s) => {
-          const g = [...document.querySelectorAll(s)].find((x) => ((x.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else');
-          const r = g.getBoundingClientRect();
-          const d = document.createElement('div');
-          d.id = 'test-hover-box';
-          d.textContent = (g.querySelector(':scope > title') || {}).textContent || '';
-          Object.assign(d.style, { position: 'fixed', right: `${Math.max(4, window.innerWidth - r.left + 8)}px`, top: `${r.top}px`, zIndex: 9999, whiteSpace: 'pre', padding: '4px 8px',
-            font: '12px var(--vscode-font-family)', color: 'var(--vscode-editorHoverWidget-foreground)', background: 'var(--vscode-editorHoverWidget-background)',
-            border: '1px solid var(--vscode-editorHoverWidget-border)', borderRadius: '3px' });
-          document.body.append(d);
-        }, CHIPS);
+        /* The page draws the tip itself, half a second after the pointer stops, later on a Windows machine. */
+        const tipped = await until(async () => { const w = await f.evaluate(() => { const t = document.querySelector('.cc-page-tip'); return t && !t.hidden ? t.textContent : ''; }).catch(() => '');
+          return w || null; }, 4000, 150);
+        check(tipped === WAIT_SOMEONE, `agent map view, ${label}: the pointer on the chip of the wait on someone else shows the page's tip with the row that waits on it`, tipped);
         await shot('agent-map-view-11-claude-waits-hover', { features: ['agent-map-view'], part: EDITOR,
-          expect: 'A Claude Code chat tab showing the agent map view, the pointer on the chip "someone else" under Waits on at the right, and at its left a hover box reading "8. Review the docs · the docs owner"; the chip "CI or a build" under it. Nothing else of the view changed by the hover.' });
-        await f.evaluate(() => { const d = document.getElementById('test-hover-box'); if (d) d.remove(); }).catch(() => {});
+          expect: 'A Claude Code chat tab showing the agent map view, the pointer on the chip "someone else" under Waits on at the right, and next to it the page\'s own tip, on the raised surface with a thin edge, reading "8. Review the docs · the docs owner"; the chip "CI or a build" under it. Nothing else of the view changed by the hover.' });
         await page.mouse.move(2, 2);
       }
     }

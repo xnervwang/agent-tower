@@ -32,6 +32,8 @@ const MAX_LINE = 200;
 const MAX_EDGE_ROWS = 8;
 /* How many neighbours the graph tab draws around the centre before it folds the rest into "N more". */
 const MAX_RING = 40;
+/* How many of the titles folded into "N more" its hover lists. */
+const MAX_FOLDED_TITLES = 20;
 
 const clean = (s, max = MAX_TITLE) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -175,9 +177,10 @@ const lively = (n) => n.active || n.waitsUser > 0 || n.waitedBy > 0 || n.waitsOt
 /*
  * What the graph tab draws for a window that shows the conversations `here` (a Set of keys): those in the centre, the
  * conversations directly connected to them in a ring around it, the rest folded into one box unless `all`. Returns
- * { center, ring, others: { count, waitsUser }, outer, edges, more } where `edges` join drawn nodes (an edge from or to a
- * folded node goes to the key 'others' with the counts added up), `outer` is the folded nodes when `all` is on, and
- * `more` how many neighbours past MAX_RING were folded too.
+ * { center, ring, others: { count, waitsUser, titles }, outer, edges, more } where `edges` join drawn nodes (an edge from
+ * or to a folded node goes to the key 'others' with the counts added up), `titles` are the folded conversations' titles
+ * in order, at most MAX_FOLDED_TITLES, for the box's hover, `outer` is the folded nodes when `all` is on, and `more` how
+ * many neighbours past MAX_RING were folded too.
  */
 function viewOf(graph, here, { all = false, manage = true } = {}) {
   const nodes = graph.nodes;
@@ -215,7 +218,8 @@ function viewOf(graph, here, { all = false, manage = true } = {}) {
   }
   return {
     center: center.map(shown), ring: kept.map(shown), outer: outer.map(shown),
-    others: { count: all ? 0 : folded.length, waitsUser: all ? 0 : folded.reduce((s, n) => s + n.waitsUser, 0) },
+    others: { count: all ? 0 : folded.length, waitsUser: all ? 0 : folded.reduce((s, n) => s + n.waitsUser, 0),
+      titles: all ? [] : folded.map((n) => n.title || n.sessionId).filter(Boolean).sort((a, b) => a.localeCompare(b)).slice(0, MAX_FOLDED_TITLES) },
     more: Math.max(0, ring.length - kept.length), edges: [...out.values()],
   };
 }
@@ -234,16 +238,21 @@ function countsOf(graph, key) {
  * The links of one conversation for its chat page's agent map view (core.depGraph.of): its supervisors, the
  * conversations it manages, its own rows under way with what each waits on, the conversations whose rows wait on it,
  * and the relays and messages between it and others. `relays` is [{ from, to, at }] and `talks` [{ a, b, count }],
- * both keyed as the graph is. null for a conversation the graph does not know.
+ * both keyed as the graph is. null for a conversation the graph does not know. Each other conversation in them is
+ * { key, sourceId, sessionId, title, where, dot, last, lastAt, doing, subagents }: its state, its latest line and
+ * when, its rows doing and its subagents (null where not known), for its hover on the map.
  */
 function linksOf(graph, key, { relays = [], talks = [], at = Date.now() } = {}) {
   const n = graph && graph.nodes.get(key);
   if (!n) return null;
   const nodes = graph.nodes;
+  /* Another conversation as the agent map view's card and its hover say it: who and where it is, its state, its latest
+     line and when, how many rows it has doing and how many subagents run in it. */
   const who = (k) => {
     const o = nodes.get(k);
     const ids = keys.parse(k) || { sourceId: '', sessionId: k };
-    return { key: k, sourceId: o ? o.sourceId : ids.sourceId, sessionId: o ? o.sessionId : ids.sessionId, title: (o && o.title) || '', where: (o && o.where) || { kind: 'none', label: '' } };
+    return { key: k, sourceId: o ? o.sourceId : ids.sourceId, sessionId: o ? o.sessionId : ids.sessionId, title: (o && o.title) || '', where: (o && o.where) || { kind: 'none', label: '' },
+      dot: (o && o.dot) || '', last: (o && o.last) || '', lastAt: (o && o.lastAt) || 0, doing: o ? o.doing : 0, subagents: o && Number.isInteger(o.subagents) ? o.subagents : null };
   };
   const waitsBack = new Set(graph.edges.filter((e) => e.kind === WAIT && e.to === key).map((e) => e.from));
   const rows = n.rows.map((r) => {

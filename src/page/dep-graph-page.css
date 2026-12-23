@@ -57,6 +57,32 @@ body {
 .pop-buttons { display: flex; gap: 8px; margin-top: 10px; }
 .pop-buttons button { white-space: nowrap; }
 
+/* The page's tip (chat/media/claude-page-tip.js and .css) on the surface, edge, shadow and ink it has on the chat pages,
+   worked out from the theme as chat/media/chat.css (--at-raised) and claude-look.css (the inks) work them out there. */
+body[data-look="panel"] {
+  --at-raised: oklab(from var(--vscode-editor-background) max(calc(l + 0.05), 0.195) a b);
+  --cc-primary: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
+  --cc-faded: color-mix(in oklab, var(--cc-primary) 80%, var(--vscode-editor-background));
+  --cc-lift: oklch(from var(--vscode-editor-background) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
+  --cc-quiet: rgb(from color-mix(in srgb, oklab(from var(--cc-faded) min(l, .72) a b / 1) 67%, var(--cc-lift)) r g b / 1);
+  --cc-ink-read: oklab(from var(--cc-primary) max(l, min(l + .07, .9)) a b / 1);
+  --cc-menu-shadow: 0 1px 3px #0003, 0 8px 24px #00000052;
+  --cc-control-border: color-mix(in srgb, var(--cc-quiet) 75%, transparent);
+}
+body.vscode-light[data-look="panel"] {
+  --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background));
+  --cc-primary: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
+  --cc-quiet: oklab(from var(--cc-faded) clamp(.49, l, .51) a b / 1);
+  --cc-ink-read: oklab(from var(--cc-primary) min(l, max(l - .04, .24)) a b / 1);
+  --cc-menu-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;
+}
+body.vscode-high-contrast[data-look="panel"], body.vscode-high-contrast-light[data-look="panel"] {
+  --at-raised: var(--vscode-editor-background);
+  --cc-ink-read: var(--vscode-foreground);
+  --cc-menu-shadow: none;
+  --cc-control-border: var(--vscode-contrastBorder);
+}
+
 /* Dragging a card: it lifts, and the lines it lines up with show as thin accent lines. */
 .gc-card.gc-dragging { cursor: grabbing; }
 .gc-card.gc-dragging .gc-frame { stroke: var(--gc-accent); stroke-width: 1.6; }

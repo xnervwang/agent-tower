@@ -25,7 +25,11 @@
  * drawn for the first time, at the zoom the view has in a tab already open. It stays in the middle as a new size of the
  * view fits the graph again, until the user moves the view, zooms, picks a card, presses Fit or changes what is shown.
  *
- * layout() and centred() are plain arithmetic and are exported for the tests.
+ * Every hover is the page's own tip (chat/media/claude-page-tip.js, which src/dep-graph-view.js loads): a card's says
+ * all the model has of it (cardTip), the "N more" box's the titles folded into it (othersTip), a line's who waits on or
+ * leads whom and the rows it stands for (edgeTips), and the bar's what each control does.
+ *
+ * layout(), centred() and the hovers' words are plain functions and are exported for the tests.
  */
 (function (root, factory) {
   const api = factory(root);
@@ -369,7 +373,58 @@
      kept. */
   const centred = (view, p, w, h) => ({ k: view.k, x: w / 2 - p.x * view.k, y: h / 2 - p.y * view.k });
 
-  const api = { layout, levelRoute, sideBySide, lengthOf, DETOUR, sideOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM, MAX_ZOOM, PAIR_ROW };
+  /* ---------- the hovers ---------- */
+  /* `t` with {n} and {y} filled in: the page's words (src/dep-graph-view.js wordsFor) are templates so. */
+  const fill = (t, n, y) => String(t || '').replace('{n}', String(n)).replace('{y}', String(y));
+  const tipLines = (...parts) => parts.flat().filter(Boolean).join('\n');
+  const p2 = (n) => (n < 10 ? '0' : '') + n;
+  /* The time of `ms`: HH:MM, a day other than `now`'s with its MM/DD in front, another year's with the year too. */
+  function clockOf(ms, now = Date.now()) {
+    if (!(ms > 0)) return '';
+    const d = new Date(ms), n = new Date(now);
+    const t = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    if (d.toDateString() === n.toDateString()) return t;
+    const md = `${p2(d.getMonth() + 1)}/${p2(d.getDate())}`;
+    return `${d.getFullYear() === n.getFullYear() ? md : `${d.getFullYear()}/${md}`} ${t}`;
+  }
+  /* Where conversation `n` is, in the page's words `w`. */
+  function placeOf(n, w) {
+    const at = n.where || {};
+    if (at.kind === 'here') return w.here;
+    if (at.kind === 'window') return at.label ? fill(w.windowNamed, at.label) : w.window;
+    if (at.kind === 'background') return w.background;
+    return w.none;
+  }
+  /* A card's hover: its whole title, where it is, its state, its rows doing and waiting with the doing ones' titles,
+     what each badge counts, how many rows of others wait on it, its subagents, whether it supervises, and its latest
+     line with its time. */
+  function cardTip(n, w, now = Date.now()) {
+    const rows = n.rows || [];
+    const doing = rows.filter((r) => r.state === 'doing');
+    const waiting = rows.filter((r) => r.state === 'waiting').length;
+    const nDoing = n.doing > 0 ? n.doing : doing.length;
+    return tipLines(n.title || n.sessionId, placeOf(n, w), (w.dots || {})[n.dot] || '', nDoing || waiting ? fill(w.rowsTip, nDoing, waiting) : '',
+      doing.slice(0, 3).map((r) => `${r.number}. ${r.title}`), n.waitsUser > 0 ? fill(w.waitsYouTip, n.waitsUser) : '',
+      n.waitsUnknown > 0 ? fill(w.unknownTip, n.waitsUnknown) : '', n.waitedBy > 0 ? fill(w.waitedByTip, n.waitedBy) : '',
+      Number.isInteger(n.subagents) && n.subagents > 0 ? fill(w.subagentsTip, n.subagents) : '', n.supervisor ? w.supervisorTip : '',
+      n.last ? (n.lastAt > 0 ? fill(w.latestTip, clockOf(n.lastAt, now), n.last) : `${w.last}: ${n.last}`) : '');
+  }
+  /* The "N more" box's words, and its hover: those words whole, what a click does, and the titles folded into it. */
+  const othersText = (others, w) => fill(others.waitsUser ? w.others : w.othersNoYou, others.count, others.waitsUser);
+  function othersTip(others, w) {
+    const titles = others.titles || [];
+    return tipLines(othersText(others, w), w.othersClick, titles.length ? [w.foldedTip, ...titles] : [], others.count > titles.length && titles.length ? '\u2026' : '');
+  }
+  /* A line's hover and its count's: who waits on whom or leads whom, by name (`titleOf(key)`), and the rows it stands for. */
+  function edgeTips(e, titleOf, w) {
+    const rows = (e.rows || []).map((r) => `${r.number}. ${r.title}`);
+    if (e.kind === 'manage') return { tip: fill(e.lead ? w.leadsTip : w.observesTip, titleOf(e.from), titleOf(e.to)), countTip: '' };
+    const tip = tipLines(fill(e.mutual ? w.mutualTip : w.waitTip, titleOf(e.from), titleOf(e.to)), rows);
+    return { tip, countTip: tipLines(fill(w.rowsWaitTip, e.count), rows) };
+  }
+
+  const api = { layout, levelRoute, sideBySide, lengthOf, DETOUR, sideOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM, MAX_ZOOM, PAIR_ROW,
+    clockOf, cardTip, othersTip, othersText, edgeTips };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
@@ -396,6 +451,12 @@
   $('allWords').textContent = words.showAll || '';
   $('manageWords').textContent = words.supervisors || '';
   $('fit').textContent = words.fit || 'Fit';
+  /* The bar's hovers, which the page's tip (claude-page-tip.js) draws: what each does; the heading's own words, shown
+     while a narrow tab cuts them. */
+  $('heading').title = words.title || '';
+  for (const [id, tip] of [['all', words.allTip], ['manage', words.manageTip]]) { const label = $(id).closest('label'); if (label && tip) label.title = tip; }
+  if (words.fitTip) $('fit').title = words.fitTip;
+  if (words.resetTip) $('reset').title = words.resetTip;
   const legendBox = $('legend');
   const legendItems = (m) => {
     const kinds = new Set((m.edges || []).map((e) => (e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait')));
@@ -453,13 +514,7 @@
     paint();
   });
 
-  const placeWords = (n) => {
-    const w = n.where || {};
-    if (w.kind === 'here') return words.here;
-    if (w.kind === 'window') return w.label ? fmt(words.windowNamed, w.label) : words.window;
-    if (w.kind === 'background') return words.background;
-    return words.none;
-  };
+  const placeWords = (n) => placeOf(n, words);
   /* A card's second line: where it is and how many rows are under way; for this window's own, whose border says where
      it is, the rows alone. */
   const shortPlace = (n) => {
@@ -482,16 +537,14 @@
     if (n.waitsUnknown > 0) badges.push({ kind: 'unknown', text: `?: ${n.waitsUnknown}` });
     const card = GC.card(g, { x: p.x, y: p.y, w: W, h: H, title: n.title || n.sessionId.slice(0, 8), meta: metaOf(n), engine: n.sourceId,
       dot: n.dot || '', badges, place: (n.where && n.where.kind) || 'none', steward: !!n.supervisor, key: n.key,
-      cls: selected === n.key ? 'gc-selected' : '',
-      tip: [n.title, placeWords(n), n.last ? `${words.last}: ${n.last}` : ''].filter(Boolean).join('\n') });
+      cls: selected === n.key ? 'gc-selected' : '', tip: cardTip(n, words) });
     card.addEventListener('click', (e) => { e.stopPropagation(); if (justDragged) return; select(n.key); });
     card.addEventListener('dblclick', (e) => { e.stopPropagation(); open(n, 'open'); });
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(n, 'open'); if (e.key === ' ') { e.preventDefault(); select(n.key); } });
   }
 
   function drawOthers(g, p) {
-    const text = fmt(model.others.waitsUser ? words.others : words.othersNoYou, model.others.count, model.others.waitsUser);
-    const chip = GC.chip(g, { x: p.x, y: p.y, text, kind: 'more', w: W, tip: words.showAll });
+    const chip = GC.chip(g, { x: p.x, y: p.y, text: othersText(model.others, words), kind: 'more', w: W, tip: othersTip(model.others, words) });
     chip.addEventListener('click', (e) => { e.stopPropagation(); $('all').checked = true; tellOptions(); });
   }
 
@@ -547,13 +600,15 @@
       const [there, back] = GC.pair(boxOf(x), boxOf(y), gaps.get(id) || 8, avoid, { from: spread.get(`${x}\u0000${id}`) || 0, to: spread.get(`${y}\u0000${id}`) || 0 });
       pairs.set(id, { [`${x}\u0000${y}`]: there, [`${y}\u0000${x}`]: back });
     }
+    const titleOf = (k) => (k === OTHERS ? othersText({ ...model.others, waitsUser: 0 }, words) : (byKey.get(k) || {}).title || k);
     const specs = drawn.map((e) => {
       const i = model.edges.indexOf(e);
+      const tips = edgeTips(e, titleOf, words);
       return { e, spec: { from: boxOf(e.from), to: boxOf(e.to), kind: e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait',
         label: e.kind === 'wait' ? e.count : '', geometry: e.mutual ? pairs.get([e.from, e.to].sort().join('\u0000'))[`${e.from}\u0000${e.to}`] : null,
         offset: { from: spread.get(`${e.from}\u0000${i}`) || 0, to: spread.get(`${e.to}\u0000${i}`) || 0 },
         reach: { from: reach.get(`${e.from}\u0000${i}`) || 1, to: reach.get(`${e.to}\u0000${i}`) || 1 },
-        labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid, tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') } };
+        labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid, tip: tips.tip, countTip: tips.countTip } };
     });
     /* The waits are routed first; a supervisor's line then takes the way that crosses the fewest of them. Between two
        cards side by side a line goes out of one's facing side into the other's (sideBySide); the cubic router takes
@@ -622,7 +677,8 @@
     if (wanted && !(dragging && dragging.moved)) wanted = '';
     if (focused) selected = focused;
     const at = JSON.stringify([...placed]);
-    const lines = JSON.stringify([at, model.edges || []]);
+    /* The lines' hovers name their ends: a title changed draws them again. */
+    const lines = JSON.stringify([at, model.edges || [], [...byKey].map(([k, n]) => [k, n.title]), model.others]);
     const boxes = svg.querySelector('g.boxes');
     if (boxes && at === drawnAt && !(dragging && dragging.moved)) {
       if (lines !== drawnLines) { drawnLines = lines; drawEdges(''); }
@@ -801,15 +857,25 @@
     box.append(html('div', 'pop-place', [placeWords(n), n.supervisor ? words.supervisor : ''].filter(Boolean).join(' \u00b7 ')));
     const row = (label, text, cls = '') => { const d = html('div', 'pop-row'); d.append(html('span', 'pop-label', label), html('span', `pop-text ${cls}`, text)); box.append(d); };
     row(words.last, n.last || '\u2014');
+    /* What it waits on, one line each, `[words, whole]`: a long title is cut, and the line's hover has it whole. */
     const waits = [];
-    if (n.waitsUser) waits.push(`${words.you} \u00b7 ${n.waitsUser}`);
+    if (n.waitsUser) waits.push([`${words.you} \u00b7 ${n.waitsUser}`, '']);
     for (const e of model.edges || []) if (e.kind === 'wait' && e.from === key) {
       const t = e.to === OTHERS ? fmt(words.othersNoYou, model.others.count, 0) : ((byKey.get(e.to) || {}).title || e.to);
-      /* One line for each: a long title is cut. */
-      waits.push(`${GC.fit(t, 190, '12px ' + (getComputedStyle(doc.body).fontFamily || 'sans-serif'))} \u00b7 ${e.count}`);
+      const cut = GC.fit(t, 190, '12px ' + (getComputedStyle(doc.body).fontFamily || 'sans-serif'));
+      waits.push([`${cut} \u00b7 ${e.count}`, cut === t ? '' : `${t} \u00b7 ${e.count}`]);
     }
-    if (n.waitsUnknown) waits.push(`${words.unnamed} \u00b7 ${n.waitsUnknown}`);
-    row(words.waitingFor, waits.length ? waits.join('\n') : words.nothing);
+    if (n.waitsUnknown) waits.push([`${words.unnamed} \u00b7 ${n.waitsUnknown}`, '']);
+    row(words.waitingFor, waits.length ? '' : words.nothing);
+    if (waits.length) {
+      const text = box.lastChild.lastChild;
+      waits.forEach(([said, whole], i) => {
+        if (i) text.append('\n');
+        const line = html('span', 'pop-line', said);
+        if (whole) line.title = whole;
+        text.append(line);
+      });
+    }
     row(words.subagents, Number.isInteger(n.subagents) ? String(n.subagents) : words.unknownCount);
     const doing = (n.rows || []).filter((r) => r.state === 'doing').slice(0, 3).map((r) => `${r.number}. ${r.title}`);
     if (doing.length) row(words.doing, doing.join('\n'));
@@ -914,6 +980,8 @@
     const t = new Date(msg.at || Date.now());
     const said = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     if ($('updated').textContent !== said) $('updated').textContent = said;
+    const full = fill(words.updatedTip, t.toLocaleString());
+    if ($('updated').getAttribute('data-tip') !== full && $('updated').title !== full) $('updated').title = full;
     if (first) fitted = false;
     paint();
   });
