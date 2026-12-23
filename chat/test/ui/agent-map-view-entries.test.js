@@ -203,6 +203,31 @@ test('the buttons go up and come back as the view\'s own width changes, the tabl
   assert.equal(side().parentNode, body, 'and beside the tables again in a wider one');
 });
 
+test('a new height alone lays nothing out again, as the view grows and shrinks with the message box under it; a new width does', () => {
+  const root = fakeRoot();
+  const watched = [];
+  let frame = null;
+  root.ResizeObserver = class { constructor(fn) { this.fn = fn; } observe(n) { watched.push([n, this.fn]); } };
+  root.requestAnimationFrame = (fn) => { frame = fn; return 1; };
+  let builds = 0;
+  root.ChatMapGraph = { build: () => { builds += 1; return { width: 100, height: 100, headings: [], cards: [], chips: [], edges: [], curves: [], boxes: {}, nodes: {}, legend: [], sections: [] }; } };
+  root.GraphCards = { defs() {}, legend() {}, card() {}, chip() {}, fit: (t) => t };
+  const MV = loadView(root);
+  const middle = new root.El('div');
+  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, graph() {} });
+  const el = middle.children[0];
+  const report = () => { for (const [, fn] of watched) fn(); if (frame) { const f = frame; frame = null; f(); } };
+  view.show(true);
+  report();
+  const laidOut = builds;
+  assert.ok(laidOut > 0, 'the picture is laid out when the view shows');
+  for (const h of [300, 320, 280]) { el.height = h; report(); }
+  assert.equal(builds, laidOut, 'the view a line taller or shorter: the picture is not laid out again');
+  el.width = 700;
+  report();
+  assert.ok(builds > laidOut, 'a new width lays it out again');
+});
+
 test('the page sends the button\'s click to the extension, which opens the graph on this conversation', () => {
   assert.match(PAGE, /graph: \(\) => api\.postMessage\(\{ type: 'openDependencyGraph' \}\)/, 'chat.js gives the view a graph() that asks the extension');
   const host = read('src', 'ui', 'chat-panel.js');
