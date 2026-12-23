@@ -51,7 +51,7 @@ const awaitedKey = (a) => (a && a.kind === 'session' ? keys.keyOf(a.sourceId, a.
 
 /*
  * The rows of one plan that count, and what they add up to: { rows, doing, waitsUser, waitsUnknown, waitsOn }, where
- * `rows` are { number, title, state, waitingOn, question, since, awaits } and `waitsOn` maps another conversation's key
+ * `rows` are { number, title, state, waitingOn, question, note, since, awaits } and `waitsOn` maps another conversation's key
  * to { title, rows: [{ number, title }] }.
  */
 function planPart(plan, selfKey) {
@@ -60,7 +60,7 @@ function planPart(plan, selfKey) {
   for (const { n, number } of walk(plan.nodes)) {
     if (n.state !== 'doing' && n.state !== 'waiting') continue;
     out.rows.push({ number, title: clean(n.title), state: n.state, waitingOn: n.waitingOn || '', question: n.question ? clean(n.question, 200) : '',
-      since: n.since || 0, awaits: n.awaits || null });
+      note: n.note ? clean(n.note, 200) : '', since: n.since || 0, awaits: n.awaits || null });
     if (n.state === 'doing') { out.doing++; continue; }
     if (n.waitingOn === 'user') { out.waitsUser++; continue; }
     if (n.waitingOn !== 'session') continue;

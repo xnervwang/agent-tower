@@ -5373,9 +5373,10 @@
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
      under your message and under an open call's box from it. As the Claude Code panel's new look draws them, the line
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
-     ("first", "mid" or "last"; none for a step alone). The panel also makes a reply's text that remarks on the call after
-     it a step (remarkRows); Agent Tower does not, on any agent's page (markLines), so that the call's coming moves none
-     of the words. */
+     ("first", "mid" or "last"; none for a step alone). A narration (createNarration) is a step: the panel keeps out of
+     its steps only a message that is all text, and a narration is a thought. The panel also makes a reply's text that
+     remarks on the call after it a step (remarkRows); Agent Tower does not, on any agent's page (markLines), so that the
+     call's coming moves none of the words. */
   const NEW_LOOK = !CH;
   /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
   const cardRows = new WeakMap();
@@ -5449,11 +5450,12 @@
         if (n.dataset.line !== undefined) delete n.dataset.line;
         continue;
       }
-      /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
-         lines are drawn, since that call may come after the card; on a Codex page it is a box at the column's edge. */
+      /* A card is the step its hidden row would be (a call, a narration, or a remark on the call after it), read again
+         each time the lines are drawn, since that call may come after the card; on a Codex page it is a box at the
+         column's edge. */
       const hid = cardRows.get(n);
       if (hid) {
-        const step = LOOK === 'panel' && hid.classList.contains('tl') && (!hid.classList.contains('reply') || remarks.has(n));
+        const step = LOOK === 'panel' && hid.classList.contains('tl') && (!hid.classList.contains('reply') || hid.classList.contains('narration') || remarks.has(n));
         n.classList.toggle('tl', step);
         n.classList.toggle('part-broken-step', step);
       }
@@ -5474,7 +5476,7 @@
       const head = said && said.getAttribute('data-conversation-role') != null ? said : words;
       if (stampLine && stampLine.nextElementSibling !== head) head.before(stampLine);
       if (row && !n.classList.contains('reply')) steps.push(n);
-      else if (remark) steps.push(n);
+      else if (remark || (row && n.classList.contains('narration'))) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
       if (passed.length) pass(steps.length > 1 && steps[steps.length - 1] === n);
     }
@@ -9098,9 +9100,10 @@
   }
 
   /* The row of a thought the model wrote as narration (narrationSaid), as the Claude Code panel's new look draws one:
-     the row of the model's words, as a reply's (its dot on the turn's line, its time line over its words, the words in
-     the reply's ink and size), with no Thinking, no caret and no fold, and with no Copy or Bookmark, which the panel puts
-     only under a message with text; after its words, in the panel's quiet ink, " · summary" (claude-reply-prose.css). */
+     the row of the model's words, as a reply's (its time line over its words, the words in the reply's ink and size),
+     and a step of its turn, its dot on the turn's line and its words where a call's are (markLines, chat-look.css), with
+     no Thinking, no caret and no fold, and with no Copy or Bookmark, which the panel puts only under a message with text;
+     after its words, in the panel's quiet ink, " · summary" (claude-reply-prose.css). */
   function createNarration(entry) {
     entry.el = el('div', 'msg reply tl narration');
     const { meta, time, stamp } = metaRow('', true);
@@ -12838,7 +12841,7 @@
   }
   /* On a Claude Code page, Focus view's rows of the subagents of the agent map that run (claude-focus-agents.js), worked
      out again before the runs' rows are put in place: each under the run that holds the call that started it, or after
-     the log's rows while no run has a call; none once Focus view is off. Drawn again as the map changes (takeMap). */
+     the log's rows when no run holds that call; none once Focus view is off. Drawn again as the map changes (takeMap). */
   function paintFocusAgents(lines, on) {
     if (!focusAgents) return;
     if (!on) { focusAgents.clear(); return; }

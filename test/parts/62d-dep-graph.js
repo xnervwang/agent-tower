@@ -53,6 +53,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([links.supervisors.map((s) => [s.key, s.lead]), links.rows.length, links.rows[0].awaits.mutual, links.waitedBy.map((w) => w.key), links.relays.map((r) => [r.key, r.direction, r.count, r.at]),
     links.talks.map((t) => [t.key, t.count])], [[[C, true]], 5, true, [B], [[C, 'in', 2, 9]], [[B, 3]]],
   'the agent map view gets the supervisors, the rows under way with what they wait on, those waiting on it, relays and messages');
+  const noted = graphs.planPart(plan('ffffffff-1111-4222-8333-444444444444', [{ title: 'review', state: 'waiting', waitingOn: 'someone', note: ' the maintainer\n  of the repo ' },
+    { title: 'ci', state: 'waiting', waitingOn: 'build' }]), '');
+  eq(noted.rows.map((r) => [r.number, r.note]), [['1', 'the maintainer of the repo'], ['2', '']],
+    'a row under way carries its note on one line, which the agent map shows on hover for a wait on no conversation');
 
   /* The host, on a folder of plans. */
   const { createDepGraph } = require(path.join(root, 'src', 'dep-graph-host.js'));

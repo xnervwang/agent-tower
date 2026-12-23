@@ -12,6 +12,10 @@
  *   marked     once the block is whole, the same place holds one row for them, drawn as the model's words: a reply's
  *              row with its time line over them, " · summary" after their last line in the quiet ink at a smaller size,
  *              no Thinking, no caret and no Copy or Bookmark; the thought before it stays a thinking row
+ *   rail       once the turn has ended the narration is a step of the turn's line, as the panel's row of it is: a 7px dot
+ *              on the line, in the middle of its words' first line, its words right of it, and the line drawn on from
+ *              the command before it through its row to the command after it; with Focus view on, between the two
+ *              folded lines
  *   focus      with Focus view on the narration stays in view between two folded lines, the thought folded away
  *   copy       /copy copies the reply, not the narration
  * The settings go back as they were.
@@ -52,6 +56,50 @@ function readRows() {
   return { focus: document.body.classList.contains('focus-view'), status: document.body.dataset.status || '', rows,
     all: log ? [...log.children].filter((n) => (n.textContent || '').includes(document.body.dataset.narrationWords || '\u0000')).map((n) => `${n.tagName}.${n.className}`) : [] };
 }
+
+/* In the page: the narration whose words hold `words` on its turn's line: the kind and place on the line (data-steps)
+   of the row before it, its own and the row after it, among the rows that show; its dot's box and ink, the middle of
+   the dot and of the line beside it, its words' first line, and the line drawn in its row and in the row after it. */
+function readRail(words) {
+  const log = document.getElementById('log');
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
+  const rows = log ? [...log.children].filter((n) => n.id !== 'status' && n.id !== 'queued' && shown(n)) : [];
+  const i = rows.findIndex((n) => n.matches('.msg.reply.narration') && (n.textContent || '').includes(words));
+  if (i < 0) return null;
+  const n = rows[i];
+  const kind = (r) => (!r ? '' : r.matches('.msg.reply.narration') ? 'narration' : r.matches('.msg.reply') ? 'reply' : r.classList.contains('focus-line') ? 'line'
+    : r.matches('details.reasoning') ? 'thought' : r.classList.contains('tool') ? 'tool' : 'other');
+  const place = (r) => (r ? `${kind(r)}:${r.dataset.steps || ''}` : '');
+  const box = n.getBoundingClientRect();
+  const dot = getComputedStyle(n, '::before');
+  const line = getComputedStyle(n, '::after');
+  const md = n.querySelector(':scope > .md');
+  const walk = md ? document.createTreeWalker(md, NodeFilter.SHOW_TEXT) : null;
+  let text = walk ? walk.nextNode() : null;
+  while (text && !text.data.trim()) text = walk.nextNode();
+  const range = document.createRange();
+  if (text) range.selectNodeContents(text);
+  const first = text ? [...range.getClientRects()].filter((r) => r.width > 0)[0] : null;
+  const top = box.top + parseFloat(dot.top);
+  const left = box.left + parseFloat(dot.left);
+  const after = rows[i + 1] || null;
+  const next = after ? getComputedStyle(after, '::after') : null;
+  return {
+    places: [place(rows[i - 1]), place(n), place(after)],
+    dot: { display: dot.display, width: parseFloat(dot.width), height: parseFloat(dot.height), ink: dot.backgroundColor },
+    middle: { x: left + parseFloat(dot.width) / 2, y: top + parseFloat(dot.height) / 2 }, lineX: box.left + parseFloat(line.left) + parseFloat(line.width) / 2,
+    line: { display: line.display, top: parseFloat(line.top), height: parseFloat(line.height), rowHeight: box.height },
+    words: first ? { top: first.top, bottom: first.bottom, left: first.left } : null,
+    next: next ? { display: next.display, height: parseFloat(next.height) } : null,
+  };
+}
+
+/* Whether rail `r` has the narration's dot on the line in the middle of its words' first line, its words right of the
+   dot, and the line drawn through its row on to the row after it. */
+const onLine = (r) => !!r && r.dot.display === 'block' && r.dot.width === 7 && r.dot.height === 7 && Math.abs(r.middle.x - r.lineX) <= 1
+  && !!r.words && r.middle.y > r.words.top && r.middle.y < r.words.bottom && Math.abs(r.middle.y - (r.words.top + r.words.bottom) / 2) <= 2
+  && r.words.left >= r.middle.x + 3.5 && r.line.display === 'block' && r.line.top === 0 && Math.abs(r.line.height - r.line.rowHeight) <= 1
+  && !!r.next && r.next.display === 'block' && r.next.height > 0;
 
 async function run(t) {
   const { call } = t;
@@ -101,8 +149,14 @@ async function steps(t) {
   common.drewCleanly(check, s, 'narration words');
   const settled = await read();
   check(!!settled && settled.rows.some((x) => x.k === 'thought' && x.text.includes(STEPS.thought)), 'narration words: the thought before it stays a thinking row', settled && settled.rows);
+
+  // NW2b. A step of the turn's line: its dot on the line, the line on from the command before it to the one after it.
+  const rail = await c.f.evaluate(readRail, STEPS.narration).catch(() => null);
+  check(!!rail && rail.places[0] === 'tool:mid' && rail.places[1] === 'narration:mid' && rail.places[2] === 'tool:last',
+    'narration words: the narration is a step of its turn\'s line, between the command before it and the command after it', rail);
+  check(onLine(rail), 'narration words: its 7px dot is on the line, in the middle of its words\' first line, its words right of it, and the line runs through its row to the command after it', rail);
   await shot('claude-narration-words-01-marked', { features: ['claude-narration-words'], part: common.EDITOR,
-    expect: `A Claude Code conversation: your message "${ASK}", a folded thinking row, the command "rg -n retryCount src", then the words "${STEPS.narration}" drawn as a reply (no "Thought" label, no chevron) with a small grey "· summary" right after them on the same line, then the command "npm test -- retry" and the reply "${STEPS.done}". Not: the narration in a thinking row, or a Copy or Bookmark button under it.` });
+    expect: `A Claude Code conversation: your message "${ASK}", a folded thinking row, the command "rg -n retryCount src", then the words "${STEPS.narration}" drawn as a reply (no "Thought" label, no chevron) with a small grey "· summary" right after them on the same line, then the command "npm test -- retry" and the reply "${STEPS.done}". The narration's words start where the commands' names do, with a small grey dot left of their first line, on the thin vertical line that joins the dots of the thinking row and the two commands. Not: the narration in a thinking row, its words at the left edge with no dot, a break in the line at the narration, or a Copy or Bookmark button under it.` });
 
   // NW3. Focus view keeps it in view between two folded lines.
   await call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
@@ -110,6 +164,9 @@ async function steps(t) {
   const kinds = focus ? focus.rows.filter((x) => x.k !== 'other').map((x) => x.k) : [];
   check(JSON.stringify(kinds) === JSON.stringify(['user', 'line', 'narration', 'line', 'reply']),
     'narration words: with Focus view on, your message, a folded line, the narration, another folded line and the reply', focus && focus.rows);
+  const folded = await c.f.evaluate(readRail, STEPS.narration).catch(() => null);
+  check(!!folded && folded.places.join(' ') === 'line:first narration:mid line:last' && onLine(folded),
+    'narration words: with Focus view on, the line joins the folded line before it, its dot and the folded line after it', folded);
   await call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
   await when((r) => !r.focus, 15000);
 

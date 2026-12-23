@@ -28,16 +28,18 @@ const short = (p) => SP.stepWords(p.step, p.tool, true, TN) || SP.recent(p, TN);
 
 const sub = (id, more = {}) => ({ key: `subagent:0:${id}`, kind: 'subagent', id, title: `Task ${id}`, startMs: 1000, ...more });
 
-test('each running subagent goes under the run that holds its call, in the order of the calls, the rest under the last run', () => {
+test('each running subagent goes under the run that holds its call, in the order of the calls, the rest after the log', () => {
   const lines = new Map([['r1', { ids: ['a', 'x', 'b'] }], ['r2', { ids: ['c'] }]]);
   const subs = [sub('s3', { startMs: 900 }), sub('s1'), sub('s2'), sub('s4', { startMs: 500 }), sub('s5', { ended: true }), sub('s6', { startMs: 100 })];
   const byCall = { a: subs[1], b: subs[2], c: subs[0], x: null };
   const g = CFA.group(lines, subs, (id) => byCall[id] || null);
   assert.deepEqual([...g.byRun.keys()], ['r1', 'r2']);
   assert.deepEqual(g.byRun.get('r1').map((s) => s.id), ['s1', 's2'], 'the order of the calls in the run');
-  assert.deepEqual(g.byRun.get('r2').map((s) => s.id), ['s3', 's6', 's4'], 'a subagent whose call is in no run goes under the last run, after that run\'s own subagents, oldest first');
-  assert.deepEqual(g.tail, []);
-  assert.ok(!g.byRun.get('r2').some((s) => s.id === 's5'), 'one that ended has no row');
+  assert.deepEqual(g.byRun.get('r2').map((s) => s.id), ['s3'], 'the last run has its own subagent alone');
+  assert.deepEqual(g.tail.map((s) => s.id), ['s6', 's4'], 'a subagent whose call is in no run goes after the log, the oldest first, under no run that did not start it');
+  assert.ok(![...g.byRun.values(), g.tail].some((list) => list.some((s) => s.id === 's5')), 'one that ended has no row');
+  const elsewhere = CFA.group(new Map([['r1', { ids: ['a'] }]]), [sub('s7')], () => null);
+  assert.deepEqual([[...elsewhere.byRun.keys()], elsewhere.tail.map((s) => s.id)], [[], ['s7']], 'nor under the only run, which did not start it');
   const none = CFA.group(new Map(), subs, () => null);
   assert.deepEqual(none.tail.map((s) => s.id), ['s6', 's4', 's3', 's1', 's2'], 'with no run, after the log, the oldest first');
   assert.equal(CFA.group(lines, [sub('s5', { ended: true })], () => null).byRun.size, 0);
@@ -216,4 +218,26 @@ test('a run\'s row is marked while a page puts rows of its own under it', () => 
   named = [];
   s.lines.place(s.map());
   assert.doesNotMatch(s.log.children[1].className, /has-subs/);
+});
+
+test("a run's row has no ring for a subagent it did not start: with the only one running started by a call on no run's row, that row goes after the log and no run's row is marked", () => {
+  const doc = fakeDocument();
+  doc.createElement = (tag) => fakeEl(tag);
+  const R = CFA.rows({ doc, step: short, now: () => 10000 });
+  try {
+    const ours = sub('s1', { title: 'Ours' });
+    const theirs = sub('s2', { title: 'Started elsewhere' });
+    const s = stand((key) => R.under(key));
+    /* The run's own Agent call 'a' started s1; s2's call is on no row of the log. */
+    R.paint(CFA.group(s.map(), [ours, theirs], (id) => (id === 'a' ? ours : null)));
+    s.lines.place(s.map());
+    assert.match(s.log.children[1].className, / has-subs$/, 'a ring while its own subagent runs');
+    assert.deepEqual(R.tail().map((r) => said(r)[0]), ['Started elsewhere'], 'the other goes after the log');
+    ours.ended = true;
+    R.paint(CFA.group(s.map(), [ours, theirs], (id) => (id === 'a' ? ours : null)));
+    s.lines.place(s.map());
+    assert.deepEqual(R.under('t1'), [], 'none under the run once its own has ended');
+    assert.doesNotMatch(s.log.children[1].className, /has-subs/, 'so its dot is no ring, the other still running after the log');
+    assert.deepEqual(R.tail().map((r) => said(r)[0]), ['Started elsewhere']);
+  } finally { R.clear(); }
 });
