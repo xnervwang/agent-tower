@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const pts = [...lay2.at.values()];
   eq(pts.every((p, i) => pts.every((q, j) => i === j || Math.abs(p.x - q.x) >= page.W || Math.abs(p.y - q.y) >= page.H)), true, 'thirty neighbours do not overlap either');
   eq(page.sideOf(B, new Set([A]), [{ kind: 'wait', from: A, to: B, count: 1 }]), 1, 'what the centre waits on goes to its right');
-  eq(page.sideOf(C, new Set([A]), [{ kind: 'manage', from: C, to: A, count: 1 }]), 0, 'its supervisor above it');
+  eq(page.sideOf(C, new Set([A]), [{ kind: 'manage', from: C, to: A, count: 1 }]), 0, 'its supervisor to its left');
 
   /* A line that would pass under another card goes round it. */
   const GC = require(path.join(root, 'chat', 'media', 'graph-cards.js'));
@@ -108,15 +108,48 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return false; };
   const [there, back] = GC.pair({ x: 0, y: -60, w: 216, h: 44 }, { x: 420, y: 230, w: 216, h: 44 }, 8);
   eq(cross(ptsOf(there), ptsOf(back)), false, 'a pair that waits on each other is drawn as two lines that do not cross');
-  const wide = page.layout(Object.assign({}, v), { aspect: 0.4 }), tall = page.layout(Object.assign({}, v), { aspect: 1 });
-  eq(tall.bounds.h / tall.bounds.w > wide.bounds.h / wide.bounds.w, true, 'a taller view gets a taller ring');
-  /* Show all with many folded conversations: they fill the places nearest the ring, so that fitted to a wide view the
-     cards keep their own size, and none covers a card or a line of another card. */
+  /* Columns, as the agent map view lays out its picture: a supervisor of the middle on its left, what it manages and
+     what it waits on on its right. */
+  const sides = page.layout({ center: [{ key: A, title: 'a' }], ring: [{ key: B, title: 'b' }, { key: C, title: 'c' }, { key: D, title: 'd' }], outer: [], others: { count: 0 },
+    edges: [{ kind: 'manage', from: C, to: A, count: 1 }, { kind: 'manage', from: A, to: D, count: 1 }, { kind: 'wait', from: A, to: B, count: 1 }] }).at;
+  eq([sides.get(C).x < 0, sides.get(D).x > 0, sides.get(B).x === sides.get(D).x, sides.get(D).y < sides.get(B).y], [true, true, true, true],
+    'its supervisor in the column on the left; what it manages, then what it waits on, in one column on the right');
+  /* A supervisor in the middle with forty conversations it manages, as a supervisor of many has: fitted to a large
+     editor its cards keep their size; the side goes in two columns half a row apart, and a line into a card of the
+     outer one runs level between two cards of the inner one. */
+  const kids = Array.from({ length: 40 }, (_, i) => ({ key: `m${i}`, title: `managed ${String(i).padStart(2, '0')}` }));
+  const big = { center: [{ key: A, title: 'a' }], ring: kids, outer: [], others: { count: 0 }, edges: kids.map((n) => ({ kind: 'manage', from: A, to: n.key, count: 1 })) };
+  const lay40 = page.layout(big, { aspect: 1270 / 1990, width: 1990 });
+  const at40 = [...lay40.at.entries()];
+  const xs40 = [...new Set(kids.map((n) => lay40.at.get(n.key).x))].sort((a, b) => a - b);
+  const k40 = Math.min(page.MAX_ZOOM, 1990 / lay40.bounds.w, 1270 / lay40.bounds.h);
+  eq([at40.every(([, p], i) => at40.every(([, q], j) => i === j || Math.abs(p.x - q.x) >= page.W || Math.abs(p.y - q.y) >= page.H)), xs40.length, xs40[0] > 0, k40 >= 0.95],
+    [true, 2, true, true], `forty managed: no two cards overlap, they take two columns on the right, and fitted to 1990 by 1270 they keep their size (${k40.toFixed(2)})`);
+  const inner = kids.filter((n) => lay40.at.get(n.key).x === xs40[0]), outerCol = kids.filter((n) => lay40.at.get(n.key).x === xs40[1]);
+  const gapAt = (y) => inner.every((n) => Math.abs(lay40.at.get(n.key).y - y) >= page.H / 2 + 6);
+  eq([inner.length, outerCol.length, outerCol.every((n) => gapAt(lay40.at.get(n.key).y))], [20, 20, true], 'twenty in each, each card of the outer one level with a gap between two of the inner one');
+  const box40 = (k) => ({ x: lay40.at.get(k).x, y: lay40.at.get(k).y, w: page.W, h: page.H });
+  const avoid40 = [...lay40.at.keys()].map(box40);
+  const off40 = (from, to) => avoid40.filter((r) => r !== from && r !== to && !(r.x === from.x && r.y === from.y) && !(r.x === to.x && r.y === to.y));
+  /* Spread along the supervisor's side in the order of the cards they go to, as the page spreads them. */
+  const order40 = kids.slice().sort((x, y) => lay40.at.get(x.key).y - lay40.at.get(y.key).y).map((n) => n.key);
+  const spread40 = (k) => (order40.indexOf(k) - (order40.length - 1) / 2) * Math.min(9, (page.H - 16) / (order40.length - 1));
+  const lines40 = kids.map((n) => page.sideBySide(GC, box40(A), box40(n.key), { from: spread40(n.key), to: 0 }, avoid40));
+  const straightOf = (g) => { const m = /L(-?[\d.]+),(-?[\d.]+)$/.exec(g.d); return m ? { y: +m[2] } : null; };
+  eq([lines40.every(Boolean), lines40.filter((g) => /L/.test(g.d)).length, lines40.every((g, i) => !GC.hits(g.c, off40(box40(A), box40(kids[i].key)))),
+    outerCol.every((n) => { const g = lines40[kids.indexOf(n)]; const st = straightOf(g); return !!st && gapAt(st.y); })],
+  [true, 20, true, true], 'and each of its lines leaves the supervisor\'s side and keeps off every other card: to the outer column a curve across the lane, then level between two cards into its own');
+  eq([lines40.every((g) => Math.abs(g.c.p0.x - (box40(A).x + page.W / 2 + 1)) < 0.6), lines40.reduce((n, g, i) => n + GC.crossings(g.c, lines40.filter((_, j) => j !== i).map((x) => x.c)), 0)], [true, 0],
+    'all forty leave its right side, and no two of them cross: the curves of one fan bend in step');
+  eq(page.levelRoute(GC, { x: 0, y: 0, w: 216, h: 44 }, { x: 400, y: 0, w: 216, h: 44 }, { from: 0, to: 0 }, [{ x: 0, y: 0, w: 216, h: 44 }, { x: 400, y: 0, w: 216, h: 44 }]), null,
+    'with no column between the two ends there is no level way to take');
+  /* Show all with many folded conversations: they go in a grid beyond the right column, of as many columns as keep the
+     cards their own size fitted to a wide view, and none covers a card or a line of another card. */
   const folded = Array.from({ length: 16 }, (_, i) => ({ key: `f${i}`, title: `folded ${String(i).padStart(2, '0')}` }));
   const shown = { center: [{ key: A, title: 'a' }, { key: B, title: 'b' }], ring: [{ key: C, title: 'c' }, { key: D, title: 'd' }], outer: folded, others: { count: 0 },
     edges: [{ kind: 'manage', from: A, to: B, count: 1 }, { kind: 'wait', from: B, to: C, count: 1 }, { kind: 'wait', from: C, to: B, count: 2 }, { kind: 'manage', from: A, to: D, count: 1 },
       { kind: 'wait', from: 'f3', to: 'f9', count: 1 }] };
-  const all16 = page.layout(shown, { aspect: 640 / 1490 });
+  const all16 = page.layout(shown, { aspect: 640 / 1490, width: 1490 });
   const cards16 = [...all16.at.entries()];
   const clear16 = cards16.every(([, p], i) => cards16.every(([, q], j) => i === j || Math.abs(p.x - q.x) >= page.W || Math.abs(p.y - q.y) >= page.H));
   const offLines = folded.every((f) => shown.edges.filter((e) => e.from !== f.key && e.to !== f.key && !/^f/.test(e.from))
@@ -156,6 +189,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([settled.get('c'), settled.get('a')], [{ x: 296, y: 8 }, { x: 40, y: -16 }], 'a dragged card stays where it was dropped, a card already drawn stays where it is');
   eq([sep(settled), settled.get('b').x % page.GRID === 0 && settled.get('b').y % page.GRID === 0], [true, true],
     'a card new to the graph goes to a free spot on the grid, off the dragged card that sits on its automatic place');
+  const drawn40 = page.settle([...lay40.at.keys()], lay40.at, new Map(), new Map());
+  eq([...lay40.at].every(([k, q]) => drawn40.get(k).x === q.x && drawn40.get(k).y === q.y), true,
+    'drawn for the first time, the forty keep their places in the columns, closer to one another than a card dropped by hand keeps');
   const crowd = new Map(Array.from({ length: 24 }, (_, i) => [`k${i}`, { x: (i % 6) * 232, y: Math.floor(i / 6) * 64 }]));
   const spot = page.freeSpot('z', { x: 232, y: 64 }, crowd);
   eq([page.clashes('z', spot, crowd), Math.hypot(spot.x - 232, spot.y - 64) < 400], [false, true], 'dropped onto a card in a crowd, a card moves to the nearest free spot');
