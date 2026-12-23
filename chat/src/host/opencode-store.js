@@ -63,8 +63,11 @@ function serversText(got, cwd = '') {
    from: on Windows the page's frame takes it back after the editor has it, as the window hands it back to the frame
    that had it before the pick. */
 const REFOCUS_MS = 2000;
+/* How long after the focus left the editor for no editor the file's tab is looked for before it is shown again. */
+const SETTLE_MS = 100;
 
-function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => false, log = () => {}, fail = () => {}, note = () => {}, refocusMs = REFOCUS_MS }) {
+function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => false, log = () => {}, fail = () => {}, note = () => {},
+  refocusMs = REFOCUS_MS, settleMs = SETTLE_MS }) {
   const w = vscode.window;
   const folder = () => { const c = cwd(); return typeof c === 'string' ? c : ''; };
   const read = (op, args = {}) => backend.savedData(op, { cwd: folder(), ...args });
@@ -110,17 +113,29 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
     return true;
   }
   /* For refocusMs after `editor` opened, the first time the focus leaves it for an editor that is not a text editor,
-     such as the page, `again()` shows it again; the focus moved to another text editor is left there. */
+     such as the page, `again()` shows it again; the focus moved to another text editor is left there, and so is the
+     file once no tab shows it: its tab closed, alone or with every editor, it stays closed. */
   function keepFocus(editor, again) {
     if (typeof w.onDidChangeActiveTextEditor !== 'function' || !(refocusMs > 0)) return;
-    let sub = null;
+    const key = String(editor.document.uri);
+    const groups = w.tabGroups && Array.isArray(w.tabGroups.all) ? w.tabGroups : null;
+    /* Whether a tab shows the file; a window with no tab groups to read is taken to show it. */
+    const tabbed = () => !groups || groups.all.some((g) => g.tabs.some((t) => !!t.input && !!t.input.uri && String(t.input.uri) === key));
+    const subs = [];
     let timer = null;
-    const done = () => { if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } } sub = null; clearTimeout(timer); };
-    sub = w.onDidChangeActiveTextEditor((e) => {
+    const done = () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } clearTimeout(timer); };
+    subs.push(w.onDidChangeActiveTextEditor((e) => {
       if (e === editor) return;
       done();
-      if (e === undefined) again().catch((err) => log(`opening ${editor.document.uri.fsPath} again: ${(err && err.message) || err}`));
-    });
+      if (e !== undefined) return;
+      /* Closing every editor leaves no active editor too, and the window may drop the tabs just after saying so: the
+         file is shown again only if, settleMs later, no text editor has the focus and a tab still shows it. */
+      const later = setTimeout(() => {
+        if (w.activeTextEditor === undefined && tabbed()) again().catch((err) => log(`opening ${editor.document.uri.fsPath} again: ${(err && err.message) || err}`));
+      }, settleMs);
+      if (later.unref) later.unref();
+    }));
+    if (groups && typeof groups.onDidChangeTabs === 'function') subs.push(groups.onDidChangeTabs(() => { if (!tabbed()) done(); }));
     timer = setTimeout(done, refocusMs);
     if (timer.unref) timer.unref();
   }
@@ -264,4 +279,4 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
   };
 }
 
-module.exports = { createOpenCodeStore, serversText, COMMANDS, tilde, REFOCUS_MS };
+module.exports = { createOpenCodeStore, serversText, COMMANDS, tilde, REFOCUS_MS, SETTLE_MS };

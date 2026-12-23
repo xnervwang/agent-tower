@@ -8,19 +8,26 @@
  * the default, OpenCode's own free models are left out while another provider is listed; show puts them under their
  * own heading, and hide leaves them out again. The fake backend lists one such model beside its own. The picker floats
  * over the conversation, the bottom bar as high as before and its foot 8px over the inside of the box's edge
- * (lib/menu-float.js).
+ * (lib/menu-float.js). The step opens a new OpenCode conversation of its own in a window with no other editor, not
+ * the page an earlier step left.
  */
 const FREE_GROUP = "OpenCode's free models (opencode.ai)";
 const { modelChoices, pickModel, helpers } = require('./window');
 const { readFloat, checkFloat } = require('./menu-float');
+/* The chat tabs of the window: { id, active } each, [] when they cannot be read. */
+const chatTabs = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+  .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((v) => v || []).catch(() => []);
 
 /* t: { page, call, check, until, sleep, shot, frameWith, real } */
 async function run(t) {
   const { page, call, check, until, sleep, shot, frameWith, real } = t;
   const { setting } = helpers(call);
   const conf = (value) => setting('agentTower.chat.openCodeModels', value);
-  const f = await frameWith(page, '#model', 20000);
-  if (!f) { check(false, 'the window has a chat page with a model list'); return; }
+  const known = (await chatTabs(call)).map((x) => x.id);
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");').catch(() => {});
+  const id = await until(async () => { const x = (await chatTabs(call)).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+  const f = id ? await frameWith(page, '#model', 30000, id) : null;
+  if (!f) { check(false, 'New OpenCode Conversation opens a chat page with a model list', { id }); return; }
   const groups = async () => (await modelChoices(f)).groups;
   const current = () => f.evaluate(() => document.getElementById('model').dataset.current || '');
   const free = (gs, now) => gs.flatMap((g) => g.ids).filter((id) => id.startsWith('opencode/') && id !== now);

@@ -13,12 +13,15 @@
  * list and from the saved data. /mcp lists Add server… and each configured server with what it runs and the file it is
  * set in, no state. /skills lists the skills under Project and Built in. /instructions in a folder with a CLAUDE.md and
  * no AGENTS.md lists that CLAUDE.md, saying OpenCode reads it there, and the global AGENTS.md as none yet; Enter opens
- * the CLAUDE.md, and no AGENTS.md is made. The step puts back the engine setting and removes the files it wrote.
+ * the CLAUDE.md, and no AGENTS.md is made. Every editor closed right after, the CLAUDE.md is not shown again once the
+ * time the store keeps the focus on it is over (REFOCUS_MS), so no file goes with the next step's messages. The step
+ * puts back the engine setting and removes the files it wrote.
  */
 const fs = require('fs');
 const path = require('path');
 const { readMenu, sectionOf } = require('./t1-menu');
 const { samePath } = require('./file-path-match');
+const { REFOCUS_MS, SETTLE_MS } = require('../../../../chat/src/host/opencode-store');
 
 const QUICK = '.quick-input-widget';
 /* The quick pick on show: its title and its rows' words. */
@@ -122,6 +125,10 @@ async function run(t) {
        Node's ("C:\..."): the two are the same file when samePath says so. */
     const tab = (await until(async () => { const t = await tabNow(); return samePath(t, claude) ? t : null; }, 10000, 100)) || await tabNow();
     check(samePath(tab, claude) && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    await sleep(REFOCUS_MS + SETTLE_MS + 1000);
+    const tabsLeft = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => (x.input && x.input.uri ? x.input.uri.fsPath : x.label));').catch(() => null);
+    check(Array.isArray(tabsLeft) && !tabsLeft.some((x) => samePath(x, claude)), 'every editor closed right after, that CLAUDE.md is not shown again', { tabsLeft });
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
