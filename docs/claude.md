@@ -458,7 +458,7 @@ The folded line uses the same wording as Claude Code's panel. It describes the r
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
-While subagents run, each has a row under its run's line that shows what it is doing and how long it has run. Token and tool-call counts appear in that row once Claude Code starts reporting them. If more than four share a line, the rest are counted in one row, such as `+2 more agents`.
+While subagents run, each has a row under its run's line that shows what it is doing and how long it has run. Token and tool-call counts appear in that row once Claude Code starts reporting them. If more than four share a line, the rest are counted in one row, such as `+2 more agents`. If the call that started a subagent isn't in any folded line, its row appears at the end of the conversation instead.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 

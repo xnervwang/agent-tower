@@ -12841,7 +12841,7 @@
   }
   /* On a Claude Code page, Focus view's rows of the subagents of the agent map that run (claude-focus-agents.js), worked
      out again before the runs' rows are put in place: each under the run that holds the call that started it, or after
-     the log's rows while no run has a call; none once Focus view is off. Drawn again as the map changes (takeMap). */
+     the log's rows when no run holds that call; none once Focus view is off. Drawn again as the map changes (takeMap). */
   function paintFocusAgents(lines, on) {
     if (!focusAgents) return;
     if (!on) { focusAgents.clear(); return; }
