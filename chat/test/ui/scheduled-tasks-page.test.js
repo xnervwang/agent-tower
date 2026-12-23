@@ -95,6 +95,17 @@ test('a task\'s card in the agent map: its name, its next run in both zones, its
   assert.deepEqual([entry.tagName, entry.type, entry.className, entry.textContent], ['BUTTON', 'button', 'map-act map-new-task', 'Schedule a task for this conversation']);
 });
 
+test("a task's row in the agent map view's tables takes the card's buttons it names: Pause or Resume, greyed out with the reason the host gives", () => {
+  const only = ['pause', 'resume'];
+  const of = (t, acting = new Set()) => ST.actButtons(t, { el, acting, only }).map((x) => [x.textContent, x.dataset.key, x.dataset.act, x.className, x.title, x.disabled]);
+  assert.deepEqual(of(row()), [['Pause', 'schedule:a1a1a1a1a1a1', 'pause', 'map-act', 'It does not run until you resume it.', false]], 'Pause, as on its card, with its hover text');
+  assert.deepEqual(of(row({ actions: ['run', 'resume', 'edit', 'remove'] })), [['Resume', 'schedule:a1a1a1a1a1a1', 'resume', 'map-act', 'It runs at its times again.', false]], 'Resume for a paused one');
+  assert.deepEqual(of(row({ off: { pause: 'It is not active' } })), [['Pause', 'schedule:a1a1a1a1a1a1', 'pause', 'map-act off', 'It is not active', false]], 'greyed out, saying why');
+  assert.deepEqual(of(row(), new Set(['schedule:a1a1a1a1a1a1'])).map((x) => x[5]), [true], 'waiting while one of its buttons waits for an answer');
+  assert.deepEqual(ST.actButtons(row(), { el }).map((x) => x.textContent), ['Run now', 'Pause', 'Edit', 'Delete'], 'without `only`, all the card has');
+  assert.deepEqual(ST.actButtons(null, { el, only }), [], 'none for what is not a task');
+});
+
 test('a task\'s card says how often it runs, on a line of its own under its name, and its hover text gives the whole schedule and zone', () => {
   const freq = { text: 'Weekdays at 09:03 · 3 9 * * 1-5', title: 'Cron: 3 9 * * 1-5 · Time zone: America/New_York' };
   const card = ST.mapItems([row({ freq })], { el, metaParts, acting: new Set() })[0].find(has('map-card'));

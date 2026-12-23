@@ -56,7 +56,8 @@ test('the rows say what the cards, chips and lines say', () => {
   assert.deepStrictEqual(rows('manages'), [['Managed one', 'this window', 'waits on you 2', '']], 'its badge as its state');
   assert.deepStrictEqual(t.waitsOn.columns.map((c) => c.key), ['name', 'rows', 'count', 'acts']);
   assert.deepStrictEqual(rows('waitsOn'), [['You', '2, 4', '2', '']], 'the rows that wait on it, and their count');
-  assert.deepStrictEqual([t.timers.columns.map((c) => c.key), rows('timers')], [['name', 'details'], [['Look at CI again', 'scheduled prompt']]], 'timers have no buttons');
+  assert.deepStrictEqual([t.timers.columns.map((c) => c.key), rows('timers')], [['name', 'details', 'acts'], [['Look at CI again', 'scheduled prompt', '']]],
+    'a timer has a column for its buttons (a wake-up\'s Remove, a scheduled task\'s Pause or Resume), which the view fills');
   for (const k of Object.keys(t)) for (const r of t[k].rows) assert.ok(r.info && r.info.kind, `${k}: each row carries what a click on it picks`);
 });
 
@@ -73,11 +74,24 @@ test('a subagent\'s and background work\'s time and tokens come from numbers(); 
   assert.ok(!Object.values(all).some((x) => x.rows.some((r) => r.info.kind === 'ended')), 'the picture\'s Show ended chip is no row');
 });
 
+test("background work's process id and start time come from facts(), as its card in the map's list says them; with none, those columns go", () => {
+  const asked = [];
+  const facts = (info) => { asked.push(info.kind); return { pid: '4242', started: '14:05' }; };
+  const t = byKey(T.tables(built(), { facts }));
+  assert.deepStrictEqual(t.work.columns.map((c) => c.key), ['name', 'details', 'pid', 'started', 'state', 'acts']);
+  assert.deepStrictEqual(t.work.columns.map((c) => c.text), ['Name', 'Details', 'PID', 'Started', 'State', '']);
+  assert.deepStrictEqual(t.work.rows.map((r) => [r.cells.name, r.cells.pid, r.cells.started]), [['npm run watch', '4242', '14:05']]);
+  assert.deepStrictEqual(asked, ['work'], 'asked only for background work');
+  assert.ok(!t.subagents.columns.some((c) => c.key === 'pid' || c.key === 'started'), "a subagent's table has neither");
+  const none = byKey(T.tables(built(), { facts: () => ({ pid: '', started: '' }) }));
+  assert.deepStrictEqual(none.work.columns.map((c) => c.key), ['name', 'details', 'state', 'acts'], 'no process id or start time in any row: no such columns');
+});
+
 test('the words of the tables in both languages', () => {
   for (const lang of ['en', 'zh']) {
     const W = T.wordsOf(lang);
     for (const k of ['subagents', 'work', 'timers', 'empty']) assert.ok(W[k], `${lang}: ${k}`);
-    for (const k of ['name', 'details', 'state', 'count', 'waits', 'rows', 'ran', 'tokens']) assert.ok(W.cols[k], `${lang}: column ${k}`);
+    for (const k of ['name', 'details', 'pid', 'started', 'state', 'count', 'waits', 'rows', 'ran', 'tokens']) assert.ok(W.cols[k], `${lang}: column ${k}`);
   }
   const zh = byKey(T.tables(built({ lang: 'zh' }), { lang: 'zh' }));
   assert.deepStrictEqual([zh.subagents.title, zh.work.title, zh.timers.title, zh.supervisedBy.title], ['子 agent', '后台任务', '定时器', '主管']);

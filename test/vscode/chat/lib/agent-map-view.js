@@ -194,10 +194,11 @@ function readView() {
     on: document.body.classList.contains('map-view'), view: shown(view), log: shown(document.getElementById('log')), box: shown(document.getElementById('input')),
     pressed: b ? b.getAttribute('aria-pressed') : null, things, lines, heads: svg ? [...svg.querySelectorAll('.am-head')].map((t) => t.textContent) : [],
     asks: asks && !asks.hidden ? asks.textContent : '',
-    /* The tables while they show in the picture's place: each one's key, heading, columns and rows (their words), and
-       whether the picture is out of sight meanwhile. */
+    /* The tables while they show in the picture's place: each one's key, heading, columns and rows (their words), its
+       narrowest column's width, and whether the picture is out of sight meanwhile. */
     tables: shown(view && view.querySelector('.mv-tables')) ? [...view.querySelectorAll('.mv-table-sec')].map((sec) => ({ key: sec.dataset.table,
       head: (sec.querySelector('.mv-table-head') || {}).textContent || '', cols: [...sec.querySelectorAll('thead th')].map((th) => th.textContent),
+      narrow: Math.min(...[...sec.querySelectorAll('thead th')].map((th) => Math.round(th.getBoundingClientRect().width))),
       rows: [...sec.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent)), box: R(sec) })) : null,
     canvas: shown(view && view.querySelector('.mv-canvas')),
     back: shown(view && view.querySelector('.mv-side .mv-back')), legend: view ? view.querySelectorAll('.gc-legend-item').length : 0,
@@ -650,6 +651,8 @@ async function onePage(t, p, theme) {
           /* Tokens only where a subagent has them: a column empty in every row is not drawn. */
           check(/^Name\|Details\|State\|Time(\|Tokens)?\|$/.test(sub.cols.join('|')) && sub.rows.every((r) => /^Survey part \d+$/.test(r[0]) && /Stop agent/.test(r[r.length - 1])),
             `agent map view, ${label}: the subagents' table has its name, details, state and time, and each row its Stop agent`, { cols: sub.cols, row: sub.rows[0] });
+          check(tabled.tables.every((t) => t.narrow >= 48), `agent map view, ${label}: no column of a table is squeezed to nothing: each at least 48 px wide, the table scrolling sideways where the view is narrower`,
+            tabled.tables.map((t) => [t.key, t.narrow, t.cols.join('|')]));
           await sideCheck('with many of everything, as tables');
           await page.mouse.move(2, 2);
           await pictureOf(shot, 'agent-map-view-13-claude-many-table', { features: ['agent-map-view'], part: EDITOR,

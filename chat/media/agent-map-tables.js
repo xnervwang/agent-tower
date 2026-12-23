@@ -13,10 +13,12 @@
  * A table's columns are what the section's cards and chips say: the name; the parts of a card's second line (what it
  * is, where it is, how long ago); its state, from its dot, and its badges; the count on its line; for a row under way,
  * what it waits on; for a subagent or background work, how long it has run and its tokens where the page gives them
- * (`numbers`, from media/agent-map-detail.js subNumbers and taskNumbers). A column with nothing in any of its rows is
- * left out, the name's aside. The last column holds the row's buttons, which the view puts there; the timers have none. What ended is in its table only with `showAll` (Show ended), as the picture draws it.
+ * (`numbers`, from media/agent-map-detail.js subNumbers and taskNumbers); for background work, its process id and when
+ * it started, as its card in the map's list says them (`facts`). A column with nothing in any of its rows is left out,
+ * the name's aside. The last column holds the row's buttons, which the view puts there: those of a card in the map's
+ * list, a timer's too. What ended is in its table only with `showAll` (Show ended), as the picture draws it.
  *
- * tables(built, { lang, numbers }) returns [{ key, title, columns: [{ key, text }], rows: [{ id, info, ended, cells }] }]:
+ * tables(built, { lang, numbers, facts }) returns [{ key, title, columns: [{ key, text }], rows: [{ id, info, ended, cells }] }]:
  * `cells` maps a column's key to its words ('' for none), `info` is built.nodes[id], what a click on the row picks.
  */
 (function (root, factory) {
@@ -27,13 +29,13 @@
   const WORDS = Object.freeze({
     en: Object.freeze({
       subagents: 'Subagents', work: 'Background tasks', timers: 'Timers',
-      cols: { name: 'Name', details: 'Details', state: 'State', count: 'Count', waits: 'Waits on', rows: 'Rows', ran: 'Time', tokens: 'Tokens', acts: '' },
+      cols: { name: 'Name', details: 'Details', pid: 'PID', started: 'Started', state: 'State', count: 'Count', waits: 'Waits on', rows: 'Rows', ran: 'Time', tokens: 'Tokens', acts: '' },
       state: { working: 'working', needs: 'waiting', background: 'work in the background', idle: 'idle', ended: 'ended', doing: 'doing', waits: 'waiting', asks: 'waits on you' },
       empty: 'Nothing to list: this conversation started nothing and nothing links it to another conversation.',
     }),
     zh: Object.freeze({
       subagents: '子 agent', work: '后台任务', timers: '定时器',
-      cols: { name: '名字', details: '说明', state: '状态', count: '次数', waits: '在等', rows: '行', ran: '用时', tokens: 'tokens', acts: '' },
+      cols: { name: '名字', details: '说明', pid: 'PID', started: '启动时间', state: '状态', count: '次数', waits: '在等', rows: '行', ran: '用时', tokens: 'tokens', acts: '' },
       state: { working: '在做', needs: '在等', background: '后台在跑', idle: '空闲', ended: '已结束', doing: '在做', waits: '在等', asks: '等你' },
       empty: '没有可列的：这个对话没起任何东西，也没有和别的对话的关系。',
     }),
@@ -49,13 +51,13 @@
     { key: 'messages', from: 'messages', cols: CONV },
     { key: 'rows', from: 'rows', cols: ['name', 'state', 'waits'] },
     { key: 'subagents', from: 'started', kinds: ['sub'], cols: ['name', 'details', 'state', 'ran', 'tokens', 'acts'] },
-    { key: 'work', from: 'started', kinds: ['work'], cols: ['name', 'details', 'state', 'ran', 'acts'] },
-    { key: 'timers', from: 'started', kinds: ['timer'], cols: ['name', 'details'] },
+    { key: 'work', from: 'started', kinds: ['work'], cols: ['name', 'details', 'pid', 'started', 'state', 'ran', 'acts'] },
+    { key: 'timers', from: 'started', kinds: ['timer'], cols: ['name', 'details', 'acts'] },
     { key: 'manages', from: 'manages', cols: CONV },
     { key: 'waitsOn', from: 'waitsOn', cols: ['name', 'details', 'rows', 'count', 'acts'] },
   ];
 
-  function tables(built, { lang = 'en', numbers = null } = {}) {
+  function tables(built, { lang = 'en', numbers = null, facts = null } = {}) {
     const W = wordsOf(lang);
     if (!built || !Array.isArray(built.sections)) return [];
     const nodes = built.nodes || {};
@@ -104,9 +106,12 @@
         if (!info || !x || info.kind === 'ended' || info.kind === 'me') continue;
         if (t.kinds && !t.kinds.includes(info.kind)) continue;
         const nums = (info.kind === 'sub' || info.kind === 'work') && typeof numbers === 'function' ? (numbers(info) || []) : [];
+        const said = info.kind === 'work' && typeof facts === 'function' ? (facts(info) || {}) : {};
         const cells = {
           name: str(x.title || x.text),
           details: str(x.meta),
+          pid: str(said.pid),
+          started: str(said.started),
           state: stateOf(x, info),
           count: countOf(id),
           waits: info.kind === 'row' ? waitsOf(id) : '',
