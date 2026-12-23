@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.0 - 2026-12-22
+
+### New
+
+- In each editor's title bar, a hierarchy icon follows the **Agent Tower** and **Codex** buttons. It runs **Agent Tower: Show Conversation Dependencies**, which opens the dependency graph in an editor tab. The icon is hidden when `agentTower.chat.tabBarButton` is `off` or the workspace is untrusted.
+- In a conversation's **Agent map**, **Back to conversation**, **List** and **Dependencies** form a vertical stack about halfway down the map's right edge. On pages narrower than 480px, the buttons move to the right end of the map's top bar. **Dependencies** opens the dependency graph with the conversation's card selected and centered. While the map is open, the **Agent map** button after **Focus** and the background pill under the message box look pressed.
+- For Claude Code, Codex, OpenCode and Antigravity conversations, an alarm clock (⏰) marks a conversation that a scheduled task will send its prompt to. The clock comes before the title in the **Conversations** sidebar and starts the chat tab's title; in the bottom panel's **Conversations** view, it sits at the end of the row before the unread reply bell (🔔). Hovering over the clock shows `A scheduled task sends its prompt to this conversation`; the saved title does not include the clock. The clock updates as soon as you create, pause, resume or delete a task. Paused, expired and unapproved tasks do not count. Turning off either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` hides all clocks.
+- In the **Conversations** sidebar's filter menu, **Scheduled** follows **Pinned** and shows only conversations with the alarm clock.
+- In the bottom panel's **Conversations** tab, select a conversation in the **Conversations** view to see what it registered in **Resources**. You can also choose one of its question or plan rows to see the same resources. Pressing Escape in the **Conversations** view clears the selection; with nothing selected, **Resources** lists the resources of the conversation in front. **Remove Now** and **Unregister** act on the conversation whose resources are shown.
+
+### Changes
+
+- In the **Conversations** sidebar, hovering over a conversation row shows a tooltip with one line for each count at the right of the row. Each line matches the tooltip for that count. The line for rows waiting on you says it also counts rows asked before you last wrote in the conversation. The status dot on a conversation's icon is 10px across, up from 8px.
+- In the **Agent map**, when VS Code is in Chinese, the heading above the conversations a supervisor leads reads 监督 instead of 管着.
+
 ## 2.2.0 - 2026-12-22
 
 ### New
