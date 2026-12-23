@@ -529,7 +529,12 @@ const fitNames = () => {
     if (a.title !== hover) a.title = hover;
   });
 };
-const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); fitNames(); };
+/* The tick, box or button that has the focus is found again in a new list by what it is for, and given the focus back,
+   so that a list drawn while one goes through them with the keyboard does not send the focus to the page. */
+const FOCUS_KEYS = ['data-key', 'data-group', 'data-switch', 'data-lead', 'data-stop-old', 'data-act', 'data-open'];
+const focusOf = () => { const a = document.activeElement, b = document.getElementById('body'); if (!a || !b || a === b || !b.contains(a)) return null; for (const k of FOCUS_KEYS) if (a.hasAttribute(k)) return [a.tagName.toLowerCase(), k, a.getAttribute(k)]; return null; };
+const refocus = (f) => { if (!f) return; for (const n of document.getElementById('body').querySelectorAll(f[0] + '[' + f[1] + ']')) if (n.getAttribute(f[1]) === f[2]) { n.focus({ preventScroll: true }); return; } };
+const apply = (html) => { away(); const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); mixed(); fitTitle(); fitScroll(); fitNames(); };
 window.addEventListener('resize', fitTitle);
 /* No scroll bar while the list fits without one. The bar takes its width from the list, whose titles then wrap onto
    more lines, so a list that fits only without the bar would keep it once it had it (after the panel was shorter for a
@@ -545,13 +550,20 @@ let fitDue = false;
 const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); fitNames(); }, 0); };
 if (typeof ResizeObserver === 'function') new ResizeObserver(fitSoon).observe(document.body);
 window.addEventListener('resize', fitSoon);
-/* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
-   close it under the pointer. A choice there blurs it, so the list for the choice is drawn at once. */
-let held = null;
-const picking = () => { const a = document.activeElement; return !!a && !!a.matches && a.matches('select[data-subject]'); };
+/* A list that arrives while one is picking waits until one is done: while the Supervisor box has the focus, as
+   replacing the box would close it under the pointer (a choice there blurs it, so the list for the choice is drawn at
+   once), and while a press on the list is under way, as a tick or a button replaced between its press and its release
+   gets no click. The waiting list is drawn once the box loses the focus, or once the press ends, after its click. */
+let held = null, pressing = false;
+const picking = () => { const a = document.activeElement; return pressing || (!!a && !!a.matches && a.matches('select[data-subject]')); };
 const release = () => { if (held !== null && !picking()) { const h = held; held = null; apply(h); } };
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') { if (picking()) held = e.data.html; else apply(e.data.html); } });
 document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('select[data-subject]')) setTimeout(release, 0); });
+document.addEventListener('pointerdown', (e) => { if (e.target && e.target.closest && e.target.closest('#body')) pressing = true; }, true);
+const unpress = () => { if (!pressing) return; pressing = false; setTimeout(release, 0); };
+document.addEventListener('pointerup', unpress, true);
+document.addEventListener('pointercancel', unpress, true);
+window.addEventListener('blur', unpress);
 mixed();
 fitTitle();
 fitScroll();
