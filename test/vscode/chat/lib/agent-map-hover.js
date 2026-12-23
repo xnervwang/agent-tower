@@ -55,8 +55,10 @@ async function run(t) {
       await sleep(600);
     };
     /* With the pointer off the view, no line is left faded for a card it has left. */
-    /* The pointer goes straight out of the page's frame from where it is, as to another part of the window; what the
-       page was told of it is read with the lines. */
+    /* The pointer goes out of the view to another part of the window as a hand moves it, across the view's bar on its
+       way, and what the page was told of it is read with the lines. A pointer put straight from a card to a point outside
+       the page's frame tells the page nothing at all (no pointerout, no pointerleave, the canvas still :hover), so the
+       page cannot know it left. */
     const faded = async (at) => {
       await f.evaluate(() => {
         window.__left = [];
@@ -65,7 +67,7 @@ async function run(t) {
         document.documentElement.addEventListener('pointerleave', note('page pointerleave'), { once: true });
         document.querySelector('#mapView .mv-canvas').addEventListener('pointerleave', note('canvas pointerleave'), { once: true });
       }).catch(() => {});
-      await page.mouse.move(2, 2);
+      await page.mouse.move(2, 2, { steps: 16 });
       await sleep(1000);
       const r = await f.evaluate(() => ({ faded: document.querySelectorAll('#mapView .am-lines .gc-edge.gc-dim').length,
         canvasHover: document.querySelector('#mapView .mv-canvas').matches(':hover'), told: window.__left })).catch(() => null);
