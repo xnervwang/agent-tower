@@ -519,11 +519,21 @@
     /* A new width sizes the picture again, and lays it out again when it crosses the width that takes two columns. */
     /* In the next frame, not in the observer's own call: sizing the picture can change the view's scroll bars and so its
        size, which in the same call the browser reports as a loop it could not finish. */
-    let sizing = 0;
+    /* Only a new width lays anything out: placeSide() reads the view's width, resized() and size() the canvas's, while the
+       view's height follows the message box under it, a line at a time as one types. */
+    let sizing = 0, seenCanvas = -1, seenView = -1;
     if (typeof root.ResizeObserver === 'function') {
       const sizes = new root.ResizeObserver(() => {
         if (!on || sizing) return;
-        sizing = root.requestAnimationFrame(() => { sizing = 0; placeSide(); resized(); });
+        sizing = root.requestAnimationFrame(() => {
+          sizing = 0;
+          const w = canvas.clientWidth, vw = view.clientWidth;
+          if (w === seenCanvas && vw === seenView) return;
+          seenCanvas = w;
+          seenView = vw;
+          placeSide();
+          resized();
+        });
       });
       /* The view's own width too: the canvas is out of sight while the tables show, and its size then tells nothing. */
       sizes.observe(canvas);
