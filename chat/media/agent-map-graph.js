@@ -61,7 +61,7 @@
       ended: (n) => `${n} ended`, hideEnded: 'Hide ended', endedTip: 'Show what ended', hideTip: 'Fold what ended', more: (n) => `${n} more`,
       sub: 'sub-agent', bgTask: 'background task', detached: 'left running', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: 'scheduled prompt', wakeup: 'wake-up', goal: 'goal', task: 'scheduled task', waits: 'waits', failed: 'failed',
-      endedWord: 'ended', every: (m) => `every ${m}m`, build: 'CI or a build', someone: 'someone', other: 'something else', messagesCount: (n) => `${n} messages`,
+      endedWord: 'ended', every: (m) => `every ${m}m`, build: 'CI or a build', someone: 'someone else', other: 'something else', messagesCount: (n) => `${n} messages`,
       legend: { manage: 'supervises', observe: 'observes', start: 'started here', relay: 'relayed or messaged', wait: 'waits on',
         mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'timer', here: 'this window',
         window: 'another window', background: 'Agent Tower background', none: 'not open' },
@@ -76,7 +76,7 @@
       ended: (n) => `已结束 ${n} 个`, hideEnded: '收起已结束', endedTip: '展开已结束的', hideTip: '收起已结束的', more: (n) => `其他 ${n} 个`,
       sub: '子 agent', bgTask: '后台任务', detached: '遗留进程', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: '定时提示', wakeup: '唤醒', goal: '目标', task: '定时任务', waits: '在等', failed: '失败',
-      endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '某个人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
+      endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '别人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
       legend: { manage: '主管', observe: '旁观', start: '本对话起的', relay: '转话或消息', wait: '在等', mutual: '互相等',
         you: '在等你', row: '在等另一行', timer: '定时', here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开' },
     }),
@@ -463,12 +463,14 @@
         edge(from, unknownId, 'wait');
       } else {
         const what = W[r.waitingOn] || W.other;
+        /* Its hover lists the rows that wait on it, each with its note, which says who or what it waits for. */
+        const line = `${str(r.number)}. ${str(r.title)}${str(r.note) ? ` · ${str(r.note)}` : ''}`;
         if (!outside.has(what)) {
           const nid = id();
-          nodes[nid] = { kind: 'outside', title: what, tip: what };
+          nodes[nid] = { kind: 'outside', title: what, tip: line };
           sectionOf('right', 'waitsOn', W.waitsOn).items.push({ id: nid, type: 'chip', spec: { kind: 'other', text: what, w: 120 } });
           outside.set(what, nid);
-        }
+        } else nodes[outside.get(what)].tip += `\n${line}`;
         edge(from, outside.get(what), 'wait');
       }
     }
