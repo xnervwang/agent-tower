@@ -355,11 +355,21 @@
     return levelRoute(GC, a, b, offset, avoid, labelAt) || levelRoute(GC, a, b, { from: 0, to: 0 }, avoid, labelAt);
   }
 
+  /* How long cubic `c` is, along sixteen chords. */
+  function lengthOf(c) {
+    let n = 0, at = c.p0;
+    for (let i = 1; i <= 16; i++) { const q = pointOf(c, i / 16); n += Math.hypot(q.x - at.x, q.y - at.y); at = q; }
+    return n;
+  }
+  /* A supervisor's line routed round a wait it would cross takes the way round only while that is at most DETOUR
+     times as long as the line straight across the lane: a long way round reads worse than one crossing. */
+  const DETOUR = 1.6;
+
   /* The view `view` ({ x, y, k }) moved so that the graph's point `p` is at the middle of a stage `w` by `h`, its zoom
      kept. */
   const centred = (view, p, w, h) => ({ k: view.k, x: w / 2 - p.x * view.k, y: h / 2 - p.y * view.k });
 
-  const api = { layout, levelRoute, sideBySide, sideOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM, MAX_ZOOM, PAIR_ROW };
+  const api = { layout, levelRoute, sideBySide, lengthOf, DETOUR, sideOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM, MAX_ZOOM, PAIR_ROW };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
@@ -555,7 +565,11 @@
     const waits = specs.filter(({ spec }) => spec.kind === 'wait' || spec.kind === 'mutual').map(({ spec }) => spec.geometry.c).filter(Boolean);
     for (const { spec } of specs) {
       if (spec.kind !== 'manage' && spec.kind !== 'observe') continue;
-      spec.geometry = sideBySide(GC, spec.from, spec.to, spec.offset, avoid, spec.labelAt, waits) || GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach, waits);
+      spec.geometry = sideBySide(GC, spec.from, spec.to, spec.offset, avoid, spec.labelAt, waits);
+      if (spec.geometry) continue;
+      const round = GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach, waits);
+      const across = sideBySide(GC, spec.from, spec.to, spec.offset, avoid, spec.labelAt);
+      spec.geometry = across && lengthOf(round.c) > DETOUR * lengthOf(across.c) ? across : round;
     }
     return specs;
   }

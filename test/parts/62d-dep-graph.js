@@ -141,6 +141,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   [true, 20, true, true], 'and each of its lines leaves the supervisor\'s side and keeps off every other card: to the outer column a curve across the lane, then level between two cards into its own');
   eq([lines40.every((g) => Math.abs(g.c.p0.x - (box40(A).x + page.W / 2 + 1)) < 0.6), lines40.reduce((n, g, i) => n + GC.crossings(g.c, lines40.filter((_, j) => j !== i).map((x) => x.c)), 0)], [true, 0],
     'all forty leave its right side, and no two of them cross: the curves of one fan bend in step');
+  /* A supervisor in the left column that leads the upper of the window's two conversations, below one in that column
+     that waits on the lower: its line can only cross that wait in the lane, and it does, rather than go round. */
+  const X = ['x1', 'x2', 'x3', 'x4'];
+  const cross4 = page.layout({ center: [{ key: X[0], title: 'expenses' }, { key: X[1], title: 'two things' }], ring: [{ key: X[2], title: 'add import' }, { key: X[3], title: 'release' }], outer: [], others: { count: 0 },
+    edges: [{ kind: 'wait', from: X[2], to: X[1], count: 1 }, { kind: 'wait', from: X[3], to: X[1], count: 1 }, { kind: 'manage', from: X[3], to: X[0], count: 1 }] }, { aspect: 0.8, width: 1000 }).at;
+  const b4 = (k) => ({ x: cross4.get(k).x, y: cross4.get(k).y, w: page.W, h: page.H });
+  const avoid4 = X.map(b4);
+  const wait4 = page.sideBySide(GC, b4(X[2]), b4(X[1]), { from: 0, to: 0 }, avoid4);
+  const round4 = GC.path(b4(X[3]), b4(X[0]), 0, 0, 0.75, avoid4, null, [wait4.c]);
+  const across4 = page.sideBySide(GC, b4(X[3]), b4(X[0]), { from: 0, to: 0 }, avoid4);
+  eq([cross4.get(X[2]).x < 0 && cross4.get(X[3]).x < 0, cross4.get(X[2]).y < cross4.get(X[3]).y, page.sideBySide(GC, b4(X[3]), b4(X[0]), { from: 0, to: 0 }, avoid4, 0.5, [wait4.c]),
+    GC.crossings(across4.c, [wait4.c]), page.lengthOf(round4.c) > page.DETOUR * page.lengthOf(across4.c)], [true, true, null, 1, true],
+  'a supervisor\'s line that could keep off a wait only by a long way round goes straight across the lane, crossing it once');
   eq(page.levelRoute(GC, { x: 0, y: 0, w: 216, h: 44 }, { x: 400, y: 0, w: 216, h: 44 }, { from: 0, to: 0 }, [{ x: 0, y: 0, w: 216, h: 44 }, { x: 400, y: 0, w: 216, h: 44 }]), null,
     'with no column between the two ends there is no level way to take');
   /* Show all with many folded conversations: they go in a grid beyond the right column, of as many columns as keep the
