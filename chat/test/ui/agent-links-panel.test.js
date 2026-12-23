@@ -145,6 +145,33 @@ test('a page that showed the map view shows it again when it is loaded again', a
   chat.dispose();
 });
 
+test('the view\'s picture or tables are kept for the conversation, and come back with the page', async () => {
+  const { createViewRecord } = require('../../src/host/view-record');
+  const store = new Map();
+  const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
+  const record = createViewRecord({ memo });
+  const kept = [];
+  const view = { focus: () => false, map: (id) => record.map(id), setMap: (on, id) => record.setMap(id, on),
+    mapMode: (id) => record.mapMode(id), setMapMode: (m, id) => { kept.push([m, id]); return record.setMapMode(id, m); } };
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  conversation.id = ID;
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {}, view });
+  panel.fromPage({ type: 'ready', tz: 'UTC' });
+  await settle();
+  assert.strictEqual(ofType(panel, 'view').pop().mapMode, 'graph', 'the picture to begin with');
+  panel.fromPage({ type: 'setMapMode', mode: 'table' });
+  panel.fromPage({ type: 'setMapMode', mode: 'nonsense' });
+  await settle();
+  assert.deepStrictEqual(kept, [['table', ID]], 'a mode other than the two is not kept');
+  panel.posted.length = 0;
+  panel.fromPage({ type: 'ready', tz: 'UTC' });
+  await settle();
+  assert.strictEqual(ofType(panel, 'view').pop().mapMode, 'table', 'a page loaded again shows the tables');
+  chat.dispose();
+});
+
 test('the view is kept for the conversation where a record keeps it, and comes back with the page', async () => {
   const { createViewRecord } = require('../../src/host/view-record');
   const store = new Map();

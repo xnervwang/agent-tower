@@ -15535,7 +15535,9 @@
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
   });
-  bgList.addEventListener('click', (e) => {
+  /* A click in the map's list or details, or on a button of the page's in a row of the agent map view's tables (Stop,
+     Stop agent, Show in conversation), which the same buttons do the same in both. */
+  function onMapClick(e) {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
     /* Beside the map view, the details close rather than give way to the list of the map's items. */
     if (e.target.closest('.map-back')) { if (paneOpen()) bgEl.open = false; else showDetail(''); return; }
@@ -15610,7 +15612,8 @@
     if (entry.childC && entry.childC.details) entry.childC.details.open = true;
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
-  });
+  }
+  bgList.addEventListener('click', onMapClick);
   /* Whether the output in a background task's details is scrolled to its end, where new output keeps it. */
   bgList.addEventListener('scroll', (e) => {
     const t = e.target;
@@ -15652,10 +15655,45 @@
     pick: (info, id) => pickOnMap(info, id),
     answer: () => answerFromMap(),
     back: () => setMapView(false),
-    list: () => { paneMode = false; bgEl.open = true; showDetail(''); },
     /* The dependency graph, this conversation's card selected in it (chat-panel.js 'openDependencyGraph'). */
     graph: () => api.postMessage({ type: 'openDependencyGraph' }),
+    /* The picture or the tables, kept for the conversation as the view itself is (chat-panel.js 'setMapMode'). */
+    mode: (m) => api.postMessage({ type: 'setMapMode', mode: m }),
+    actions: (info) => mapRowActs(info),
+    numbers: (info) => mapRowNumbers(info),
   }) : null;
+  /* The entry of the agent map a table row of the view stands for: a subagent or background work, by its key. */
+  const mapEntry = (info) => (agentMap && info && info.detail ? entriesOf(agentMap).find((x) => x.key === info.detail) || null : null);
+  /* A table row's buttons, as its item's details have them: a running subagent's Stop agent, running background work's
+     Stop, and Show in conversation where its call is in the log. A Codex sub-agent has none: it opens in a tab. */
+  function mapRowActs(info) {
+    if (!info || (info.kind !== 'sub' && info.kind !== 'work')) return [];
+    const e = mapEntry(info);
+    if (!e || (info.kind === 'sub' && e.source)) return [];
+    const out = [];
+    const row = rowOf(e);
+    if (row) {
+      const show = el('button', 'map-act map-show', 'Show in conversation');
+      show.type = 'button';
+      show.dataset.item = row;
+      show.title = 'Closes the map and shows the call that started it.';
+      out.push(show);
+    }
+    if (!e.ended) {
+      const stop = stopButton(e, info.kind === 'sub' ? 'Stop agent' : 'Stop');
+      stop.dataset.busy = 'Stopping…';
+      if (stopping.has(e.key)) { stop.textContent = 'Stopping…'; stop.setAttribute('data-working', ''); }
+      out.push(stop);
+    }
+    return out;
+  }
+  /* How long a table row's subagent or background work has run, and a subagent's tokens, as its card says them. */
+  function mapRowNumbers(info) {
+    const e = mapEntry(info);
+    if (!e || !MX) return [];
+    return info.kind === 'sub' ? MX.subNumbers(e, hostNow(), C.tokenText) : MX.taskNumbers(e, hostNow());
+  }
+  if (MV) MV.tables.addEventListener('click', onMapClick);
   const mapBtn = el('button', 'tool-btn toggle');
   mapBtn.id = 'mapBtn';
   mapBtn.type = 'button';
@@ -15704,7 +15742,7 @@
     const me = agentMap && agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {};
     const dot = agentMap ? meDot(me, agentMap) : headWaits ? 'waiting' : head && head.status && head.status !== 'idle' ? 'working' : '';
     const engine = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode', Antigravity: 'antigravity' }[AGENT] || '';
-    MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(), listable: !bgEl.hidden,
+    MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(),
       me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot, engine } });
   }
   function setMapView(on, { tell = true } = {}) {
@@ -21159,6 +21197,8 @@
       paintFocus();
       /* The agent map view as the conversation keeps it. */
       if (typeof m.map === 'boolean' && m.map !== mapOn) setMapView(m.map, { tell: false });
+      /* The agent map view as the picture or the tables, as the conversation keeps it. */
+      if (MV && (m.mapMode === 'graph' || m.mapMode === 'table')) MV.setMode(m.mapMode);
       /* The conversation's subagent filter as the extension keeps it. */
       if (typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
       else renderSide();

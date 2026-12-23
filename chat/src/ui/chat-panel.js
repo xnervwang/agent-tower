@@ -1081,6 +1081,7 @@ class ChatPanel {
     this.linksKey = '';
     this.linksFor = null;
     this.mapViewOn = false;
+    this.mapModeNow = 'graph';
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -2140,6 +2141,13 @@ ${files.scripts}
     if (!id || !this.view || typeof this.view.setMap !== 'function') return;
     Promise.resolve().then(() => this.view.setMap(on === true, id, this)).catch((err) => this.showError(err));
   }
+  /* Keeps whether that view shows the picture or the tables ('graph' or 'table'), as keepMapView keeps the view. */
+  keepMapMode(mode) {
+    this.mapModeNow = mode === 'table' ? 'table' : 'graph';
+    const id = this.ownConversationId();
+    if (!id || !this.view || typeof this.view.setMapMode !== 'function') return;
+    Promise.resolve().then(() => this.view.setMapMode(this.mapModeNow, id, this)).catch((err) => this.showError(err));
+  }
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
   mapToSend() {
@@ -2935,7 +2943,9 @@ ${files.scripts}
        record keeps it. */
     let map = this.mapViewOn;
     try { if (this.view && typeof this.view.map === 'function') map = this.view.map(viewOf) === true; } catch (_) { map = this.mapViewOn; }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, ...(sub ? { sub } : {}) });
+    let mapMode = this.mapModeNow === 'table' ? 'table' : 'graph';
+    try { if (this.view && typeof this.view.mapMode === 'function') mapMode = this.view.mapMode(viewOf) === 'table' ? 'table' : 'graph'; } catch (_) { /* as this page last showed it */ }
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, mapMode, ...(sub ? { sub } : {}) });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
@@ -3740,6 +3750,10 @@ ${files.scripts}
       /* The page's agent map view turned on or off, which it shows again when it is loaded again. */
       case 'setMapView':
         this.keepMapView(msg.on === true);
+        break;
+      /* The view's picture or tables, which it shows again so when it is loaded again. */
+      case 'setMapMode':
+        if (msg.mode === 'graph' || msg.mode === 'table') this.keepMapMode(msg.mode);
         break;
       /* The view's Dependencies: the dependency graph tab, with this conversation's card selected, named as postLinks
          names it to core.depGraph; a conversation with no id yet opens the graph alone. */

@@ -81,7 +81,7 @@ body.map-view #middle {
   margin: 0;
 }
 /* The picture and, at its right, the column of the view's buttons (agent-map-view.js SIDE_ROOM), halfway down it:
-   Back to conversation, List and Dependencies, each a 32px button with its mark in the page's own colour (palette.css
+   Back to conversation, the switch between the picture and the tables (.mv-mode below) and Dependencies, each a 32px button with its mark in the page's own colour (palette.css
    --at-page-mark) and an edge as the view's cards have, lit under the pointer as a toolbar's button is. The column
    takes its room beside the canvas, so that nothing of the picture, nor the canvas's scroll bar, is under it. In a view
    too narrow for that room (agent-map-view.js SIDE_MIN) the three are the page's 26px buttons at the right end of the
@@ -131,6 +131,154 @@ body.map-view #middle {
 #mapView .mv-side-up .mv-side-btn {
   width: 26px;
   height: 26px;
+}
+/* The switch between the picture and the tables: two cells in one frame, the picture's over the tables', as wide as
+   the column's buttons and framed as they are; the one showing is lit as the map button is while the view shows
+   (#mapBtn[aria-pressed] below). In the bar at the top the cells stand side by side, each as high as its buttons. */
+#mapView .mv-mode {
+  box-sizing: border-box;
+  width: 32px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--gc-border, #7f7f7f55);
+  border-radius: 6px;
+  overflow: hidden;
+}
+#mapView .mv-mode-cell {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: var(--at-page-mark, var(--vscode-foreground));
+  background: transparent;
+  cursor: pointer;
+}
+#mapView .mv-mode-cell + .mv-mode-cell {
+  border-top: 1px solid var(--gc-border, #7f7f7f55);
+}
+#mapView .mv-mode-cell:hover {
+  background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
+}
+#mapView .mv-mode-cell[aria-pressed="true"] {
+  background: var(--vscode-inputOption-activeBackground, var(--pill));
+}
+body[data-agent]:not(.vscode-high-contrast) #mapView .mv-mode-cell[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+}
+#mapView .mv-side-up .mv-mode {
+  width: auto;
+  height: 26px;
+  flex-direction: row;
+}
+#mapView .mv-side-up .mv-mode-cell {
+  width: 24px;
+  height: 24px;
+}
+#mapView .mv-side-up .mv-mode-cell + .mv-mode-cell {
+  border-top: 0;
+  border-left: 1px solid var(--gc-border, #7f7f7f55);
+}
+/* The tables, in the picture's place: one a section under a small heading with its count, a line for each item, its
+   words cut at the column's width with all of them on its hover, its buttons at the right; a row is lit under the
+   pointer and while its item's details show, as a list's is, and what ended is greyed as its card is. */
+#mapView .mv-tables {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 10px 12px 14px;
+}
+#mapView .mv-tables[hidden],
+#mapView .mv-canvas[hidden] {
+  display: none;
+}
+#mapView .mv-table-sec + .mv-table-sec {
+  margin-top: 16px;
+}
+#mapView .mv-table-head {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-table-count {
+  margin-left: 6px;
+  font-weight: 400;
+}
+/* Narrower than its columns need, a table scrolls sideways in the view rather than cut its words to nothing. */
+#mapView .mv-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+#mapView .mv-table th,
+#mapView .mv-table td {
+  box-sizing: border-box;
+  padding: 3px 8px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-widget-border, #7f7f7f) 35%, transparent);
+}
+#mapView .mv-table th {
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+  border-bottom-color: var(--vscode-widget-border, #7f7f7f55);
+}
+#mapView .mv-table .mv-col-name {
+  width: 28%;
+}
+#mapView .mv-table .mv-col-state,
+#mapView .mv-table .mv-col-waits,
+#mapView .mv-table .mv-col-rows {
+  width: 16%;
+}
+#mapView .mv-table .mv-col-count,
+#mapView .mv-table .mv-col-ran {
+  width: 76px;
+}
+#mapView .mv-table .mv-col-tokens {
+  width: 104px;
+}
+#mapView .mv-table .mv-col-acts {
+  width: 72px;
+  text-align: right;
+}
+#mapView .mv-table.mv-acts-wide {
+  min-width: 720px;
+}
+#mapView .mv-table.mv-acts-wide .mv-col-acts {
+  width: 210px;
+}
+#mapView .mv-table td.mv-col-acts .map-act + .map-act {
+  margin-left: 4px;
+}
+#mapView .mv-table tr.mv-row {
+  cursor: pointer;
+}
+#mapView .mv-table tr.mv-row:hover {
+  background: var(--vscode-list-hoverBackground, #7f7f7f1a);
+}
+#mapView .mv-table tr.mv-row.gc-selected {
+  background: var(--vscode-list-inactiveSelectionBackground, #7f7f7f33);
+}
+#mapView .mv-table tr.mv-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+#mapView .mv-table tr.am-ended td:not(.mv-col-acts) {
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-tables-empty {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
 }
 /* The line that says requests wait in the conversation: a thin amber edge, not a block of colour. */
 #mapView .mv-asks {
