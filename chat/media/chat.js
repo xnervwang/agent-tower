@@ -15730,7 +15730,8 @@
   mapBtn.title = 'Show the agent map';
   mapBtn.setAttribute('aria-label', mapBtn.title);
   mapBtn.setAttribute('aria-pressed', 'false');
-  mapBtn.append(icon('type-hierarchy'));
+  /* The agent map's mark, the one its Graph cell shows (agent-map-view.js); the dependency graph keeps type-hierarchy. */
+  mapBtn.append(icon('circuit-board'));
   focusBtn.after(mapBtn);
   mapBtn.addEventListener('click', () => setMapView(!mapOn));
   /* The pill under the box turns the view on and off as the map button does, and says so as it does: a summary says

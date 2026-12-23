@@ -597,6 +597,15 @@ function dimShare(fg, bg, least) {
         : `${cur.label} cannot start temporary conversations`);
       fitNew();
     }
+    /* The lines under the New bar are drawn again only when what they show changes, as the accounts are: a model comes
+       on every change in the list, and lines made anew under a pointer pressed on one of their buttons, or a button with
+       the keyboard focus, would lose the click or the focus. */
+    const label = (id) => { const s = (model.sources || []).find((x) => x.id === id); return s ? s.label : ''; };
+    const sig = JSON.stringify([(model.problems || []).map((p) => p.text),
+      (model.notices || []).map((n) => [n.id, label(n.id), n.text, (n.actions || []).map((a) => [a.label, a.i])]),
+      (model.temps || []).map((c) => [c.key, c.text]), !!model.restricted, light(), logos ? logos.version : 0]);
+    if (notes._sig === sig) return;
+    notes._sig = sig;
     const lines = (model.problems || []).map((p) => el('div', 'sl-note sl-warn', p.text));
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');

@@ -20,15 +20,16 @@
  * Open of the view's own for another conversation). A click on a row, or Enter or Space on it, does what a click on
  * its card does (`pick`). Show ended works on both.
  *
- * The view's own buttons are a column at the right of the picture, halfway down it: Back to conversation, which calls
- * back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
+ * The view's own buttons are a column at the right of the picture, halfway down the view under its bar: Back to
+ * conversation, which calls back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
  * one showing pressed in the map button's colour, which calls mode(m) with 'graph' or 'table' as it changes; and
  * Dependencies, which calls graph() and opens the dependency graph on this conversation. The column is beside the
  * canvas rather than over it, so the picture is laid out in the width left (widthFor of the canvas's width) and no
  * card, line or scroll bar runs under a button; SIDE_ROOM is its width. In a view narrower than SIDE_MIN, where that
  * room would leave the picture's two columns too little, they go to the right end of the bar at the top, as the
  * page's smaller buttons, the switch's cells side by side, onto a line of their own in the bar where it has no room
- * for them beside the title and Show ended; the canvas then has the view's whole width.
+ * for them beside the title and Show ended; the canvas then has the view's whole width. Where the buttons go follows the
+ * view's width, whether it shows the picture or the tables.
  *
  * create({ middle, pick, answer, back, graph, mode, actions, numbers, facts }) puts the view in `middle` (#middle) and returns
  * { el, update(data), show(on), shown(), select(id), light(id), asks(n), mode(), setMode(m) }; `data` is { map, links,
@@ -43,6 +44,8 @@
   else root.ChatMapView = api;
 }(typeof self !== 'undefined' ? self : this, (root) => {
   const PAINT_MS = 150;
+  /* How long the pointer stays on an item of the picture, or off every item, before the lines light for it. */
+  const HOVER_MS = 120;
   const MIN_SCALE = 0.75;
   /* The width of the column of the view's buttons beside the canvas (agent-map-view.css .mv-side), and the narrowest
      view that has it: the picture's two columns made smaller to MIN_SCALE take about 405px. */
@@ -111,7 +114,7 @@
     const modes = el('div', 'mv-mode');
     modes.setAttribute('role', 'group');
     const modeCell = (cls, mark) => { const b = sideBtn(`mv-mode-cell ${cls}`, mark); b.classList.remove('mv-side-btn'); b.setAttribute('aria-pressed', 'false'); return b; };
-    const graphCell = modeCell('mv-mode-graph', 'type-hierarchy-sub');
+    const graphCell = modeCell('mv-mode-graph', 'circuit-board');
     const tableCell = modeCell('mv-mode-table', 'list-unordered');
     modes.append(graphCell, tableCell);
     /* The dependency graph, with this conversation's card selected in the middle of it, in the mark of the graph's
@@ -142,15 +145,21 @@
     let data = { map: null, links: null, linksOff: false, me: {}, lang: 'en', now: 0 };
     let on = false;
     let timer = 0;
-    let drawnSig = '';
     let built = null;
     let lit = '';
     let asksN = 0;
     let narrow = false;
     let shows = 'graph';
+    /* `hidden` set only where it changes: the view is fed again with each map the page gets. */
+    const hide = (n, v) => { if (n.hidden !== v) n.hidden = v; };
 
+    /* The view's own words, written again only when the language, the links or the count of requests changed. */
+    let wordsKey = '';
     function words() {
       const W = wordsOf(data.lang);
+      const key = JSON.stringify([data.lang, !!data.linksOff, asksN]);
+      if (key === wordsKey) return W;
+      wordsKey = key;
       view.setAttribute('aria-label', W.title);
       title.textContent = W.title;
       allWords.textContent = W.ended;
@@ -160,11 +169,11 @@
         b.setAttribute('aria-label', name);
         b.title = tip;
       }
-      graphBtn.hidden = !!data.linksOff;
+      hide(graphBtn, !!data.linksOff);
       answerBtn.textContent = W.answer;
       if (asksN) asksText.textContent = W.asks(asksN);
       note.textContent = data.linksOff ? W.noLinks : '';
-      note.hidden = !data.linksOff;
+      hide(note, !data.linksOff);
       return W;
     }
     /* While the page is out of sight (its tab behind another) nothing is drawn; what changed meanwhile is drawn when it
@@ -185,11 +194,58 @@
       if (svg.getAttribute('width') !== w) svg.setAttribute('width', w);
       if (svg.getAttribute('height') !== h) svg.setAttribute('height', h);
     }
+    /* A card or chip of the picture, `c` as the layout gives it, drawn into `parent`; returns its <g>. */
+    function drawItem(parent, c, chip, next) {
+      const info = next.nodes[c.id] || {};
+      if (!chip) {
+        const g = GC.card(parent, { ...c, key: c.id, tip: info.tip || c.title });
+        if (c.cls) for (const k of String(c.cls).split(' ')) g.classList.add(k);
+        if (c.id === lit) g.classList.add('gc-selected');
+        g.setAttribute('aria-label', info.tip || c.title || '');
+        return g;
+      }
+      const g = GC.chip(parent, { ...c, key: c.id, tip: info.tip || c.text });
+      if (c.cls) g.classList.add(c.cls);
+      if (c.id === lit) g.classList.add('gc-selected');
+      g.setAttribute('aria-label', info.tip || c.text || '');
+      /* A row reads as a line of a list: its state's dot at the left, its words after it. */
+      if (c.kind === 'row') {
+        const t = g.querySelector('.gc-chip-text');
+        const fam = root.getComputedStyle(doc.body).fontFamily || 'sans-serif';
+        if (t) { t.setAttribute('x', '20'); t.setAttribute('text-anchor', 'start'); t.textContent = GC.fit(c.text, c.w - 28, `400 11px ${fam}`); }
+        svgEl('circle', { cx: 10, cy: 11, r: 3, class: 'am-row-dot' }, g);
+      }
+      return g;
+    }
+    /* What the picture on the canvas was drawn from: its layout (the boxes, headings and lines), and each card's and
+       chip's words. A picture whose layout is the one drawn has only the cards and chips whose words changed drawn
+       again, each in its place, and the rest of it left as it is: a subagent's age going from 2m to 3m changes that
+       card and nothing under the pointer elsewhere. */
+    let drawnLayout = '';
+    const drawnItems = new Map();
+    let legendSig = '';
+    const layoutOf = (next) => JSON.stringify([next.width, next.height, next.headings, next.edges, next.curves,
+      [...next.cards, ...next.chips].map((c) => [c.id, c.x, c.y, c.w, c.h])]);
+    /* The item lit (select, light) is not part of it: those set its class themselves. */
+    const itemSigOf = (next, c) => JSON.stringify([c, (next.nodes[c.id] || {}).tip]);
+    function paintLegend(next) {
+      const sig = JSON.stringify(next.legend);
+      if (sig !== legendSig || !legend.firstChild) {
+        legendSig = sig;
+        GC.legend(legend, next.legend.map((x) => (x.kind === 'timer' ? { kind: 'row', text: x.text } : x)));
+        next.legend.forEach((x, i) => {
+          if (x.kind !== 'timer') return;
+          const line = legend.children[i] && legend.children[i].querySelector('path.gc-edge');
+          if (line) { line.classList.add('am-timer'); line.removeAttribute('marker-end'); }
+        });
+      }
+      hide(legend, !next.legend.length);
+    }
     function paint() {
       if (!on || !G || !GC) return;
       words();
-      canvas.hidden = shows === 'table';
-      tablesEl.hidden = shows !== 'table';
+      hide(canvas, shows === 'table');
+      hide(tablesEl, shows !== 'table');
       if (shows === 'table') { paintTables(); return; }
       const room = canvas.clientWidth;
       const input = { map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
@@ -198,9 +254,26 @@
       /* Three columns that would not fit even made smaller become two: this conversation's and the rest. */
       narrow = room > 0 && next.width * MIN_SCALE > room && next.headings.some((h) => h.col === 'left');
       if (narrow) next = G.build({ ...input, narrow: true });
-      const sig = JSON.stringify([next.width, next.height, next.headings, next.cards, next.chips, next.edges, next.curves, lit]);
-      if (sig === drawnSig && canvas.querySelector('svg')) return;
-      drawnSig = sig;
+      const layout = layoutOf(next);
+      const drawn = canvas.querySelector('svg');
+      if (drawn && layout === drawnLayout) {
+        built = next;
+        /* A light left on with the pointer gone (its leaving not told, as when the view was hidden under it) goes. */
+        if (hovered && !pointerOver()) { clearTimeout(hoverTimer); hoverTimer = 0; pointer = null; lightLines(''); }
+        const holder = svgEl('g', {});
+        for (const [c, chip] of [...next.cards.map((x) => [x, false]), ...next.chips.map((x) => [x, true])]) {
+          const sig = itemSigOf(next, c);
+          if (drawnItems.get(c.id) === sig) continue;
+          const old = drawn.querySelector(`.am-things [data-key="${c.id}"]`);
+          const g = drawItem(holder, c, chip, next);
+          if (old) old.replaceWith(g); else g.remove();
+          drawnItems.set(c.id, sig);
+        }
+        paintLegend(next);
+        return;
+      }
+      drawnLayout = layout;
+      drawnItems.clear();
       built = next;
       const keep = { left: canvas.scrollLeft, top: canvas.scrollTop };
       const svg = svgEl('svg', { class: 'am-svg', viewBox: `0 0 ${next.width} ${next.height}`, role: 'group' });
@@ -235,27 +308,8 @@
         const x = a.x - a.w / 2 - 1, out = x - 9;
         svgEl('path', { d: `M${x},${a.y} C${out},${a.y} ${out},${b.y} ${x},${b.y}`, class: 'gc-edge gc-row am-row-curve', 'marker-end': 'url(#gc-head-row)' }, lines);
       }
-      for (const c of next.cards) {
-        const info = next.nodes[c.id] || {};
-        const g = GC.card(things, { ...c, key: c.id, tip: info.tip || c.title });
-        if (c.cls) for (const k of String(c.cls).split(' ')) g.classList.add(k);
-        if (c.id === lit) g.classList.add('gc-selected');
-        g.setAttribute('aria-label', info.tip || c.title || '');
-      }
-      for (const c of next.chips) {
-        const info = next.nodes[c.id] || {};
-        const g = GC.chip(things, { ...c, key: c.id, tip: info.tip || c.text });
-        if (c.cls) g.classList.add(c.cls);
-        if (c.id === lit) g.classList.add('gc-selected');
-        g.setAttribute('aria-label', info.tip || c.text || '');
-        /* A row reads as a line of a list: its state's dot at the left, its words after it. */
-        if (c.kind === 'row') {
-          const t = g.querySelector('.gc-chip-text');
-          const fam = root.getComputedStyle(doc.body).fontFamily || 'sans-serif';
-          if (t) { t.setAttribute('x', '20'); t.setAttribute('text-anchor', 'start'); t.textContent = GC.fit(c.text, c.w - 28, `400 11px ${fam}`); }
-          svgEl('circle', { cx: 10, cy: 11, r: 3, class: 'am-row-dot' }, g);
-        }
-      }
+      for (const c of next.cards) { drawItem(things, c, false, next); drawnItems.set(c.id, itemSigOf(next, c)); }
+      for (const c of next.chips) { drawItem(things, c, true, next); drawnItems.set(c.id, itemSigOf(next, c)); }
       const first = !canvas.querySelector('svg');
       canvas.replaceChildren(svg);
       size(svg);
@@ -267,38 +321,39 @@
         const scale = Number(svg.getAttribute('width')) / next.width;
         if (me) canvas.scrollLeft = Math.max(0, me.x * scale - canvas.clientWidth / 2);
       }
-      GC.legend(legend, next.legend.map((x) => (x.kind === 'timer' ? { kind: 'row', text: x.text } : x)));
-      next.legend.forEach((x, i) => {
-        if (x.kind !== 'timer') return;
-        const line = legend.children[i] && legend.children[i].querySelector('path.gc-edge');
-        if (line) { line.classList.add('am-timer'); line.removeAttribute('marker-end'); }
-      });
-      legend.hidden = !next.legend.length;
+      /* The new picture's lines lit for the item the pointer is on, at once, as the old picture's were. */
+      clearTimeout(hoverTimer);
+      hoverTimer = 0;
+      const over = pointerOver();
+      const under = over && pointer && typeof doc.elementFromPoint === 'function' ? itemOf(doc.elementFromPoint(pointer.x, pointer.y)) : undefined;
+      lightLines(!over ? '' : under === undefined ? (hovered && next.nodes[hovered] ? hovered : '') : under && canvas.contains(under) ? under.dataset.key : '');
+      paintLegend(next);
     }
-    /* The tables of the map as it is (agent-map-tables.js), in the picture's place: drawn again only when what they say
-       changed, the item lit (select, light) kept lit. */
-    let tablesSig = '';
+    /* The tables of the map as it is (agent-map-tables.js), in the picture's place, the item lit (select, light) kept
+       lit. Tables with the rows and columns of those drawn have only the words and buttons that changed written again,
+       each in its cell: a running time that changes every second changes its cell, and the row under the pointer, its
+       focus and its tip stay. Other tables are drawn anew. */
+    let tablesShape = '';
+    /* Each row drawn, by its id: { tr, tds (by column), cells (the words written), acts (what its buttons were), label }. */
+    const drawnRows = new Map();
+    /* What a row's buttons say and do, to tell whether they changed. */
+    const buttonsOf = (list) => list.map((b) => (typeof b.outerHTML === 'string' ? b.outerHTML
+      : [b.tagName, b.className, b.textContent, b.getAttribute('title'), !!b.disabled, b.getAttribute('aria-disabled')].join('\u0001'))).join('\u0002');
+    const rowClass = (r) => `mv-row${r.ended ? ' am-ended' : ''}${r.id === lit ? ' gc-selected' : ''}`;
+    const rowLabel = (r) => [r.cells.name, r.cells.state].filter(Boolean).join(', ');
+    const writeCell = (td, v) => { td.textContent = v; if (v) td.title = v; else td.removeAttribute('title'); };
     /* The room a column of the tables needs to show its words: the name and the details most, a time or a number less;
        the buttons as wide as Stop agent, or as two buttons. */
     const COL_ROOM = { name: 160, details: 160, pid: 64, started: 104, state: 96, waits: 96, rows: 96, count: 76, ran: 76, tokens: 104, acts: 88, actsWide: 210 };
     function paintTables() {
-      legend.hidden = true;
+      hide(legend, true);
       const next = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() });
       const list = T ? T.tables(next, { lang: data.lang, numbers: typeof numbers === 'function' ? numbers : null, facts: typeof facts === 'function' ? facts : null }) : [];
-      const sig = JSON.stringify([list.map((t) => [t.key, t.title, t.rows.map((r) => [r.id, r.ended, r.cells])]), lit, data.lang]);
       built = next;
-      if (sig === tablesSig && tablesEl.firstChild) return;
-      tablesSig = sig;
-      drawnSig = '';
-      const keep = tablesEl.scrollTop;
       const W = wordsOf(data.lang);
-      const parts = [];
-      for (const t of list) {
-        const sec = el('section', 'mv-table-sec');
-        sec.dataset.table = t.key;
-        const head = el('h3', 'mv-table-head', t.title);
-        head.append(el('span', 'mv-table-count', String(t.rows.length)));
-        /* Each row's buttons first: the column for them goes where no row has one, and is as wide as the most a row has. */
+      /* Each table's rows' buttons first: the column for them goes where no row has one, and is as wide as the most a row
+         has. */
+      const laid = list.map((t) => {
         const acts = t.rows.map((r) => {
           const info = r.info || {};
           const out = [];
@@ -309,7 +364,43 @@
           return out;
         });
         const most = Math.max(0, ...acts.map((a) => a.length));
-        const columns = t.columns.filter((c) => c.key !== 'acts' || most > 0);
+        return { t, acts, most, columns: t.columns.filter((c) => c.key !== 'acts' || most > 0) };
+      });
+      const shape = JSON.stringify([data.lang, laid.map(({ t, most, columns }) => [t.key, t.title, columns.map((c) => [c.key, c.text]), most > 1, t.rows.map((r) => r.id)])]);
+      if (shape === tablesShape && tablesEl.firstChild) {
+        for (const { t, acts, columns } of laid) {
+          t.rows.forEach((r, i) => {
+            const d = drawnRows.get(r.id);
+            if (!d) return;
+            const cls = rowClass(r);
+            if (d.tr.className !== cls) d.tr.className = cls;
+            const label = rowLabel(r);
+            if (d.label !== label) { d.tr.setAttribute('aria-label', label); d.label = label; }
+            for (const c of columns) {
+              const td = d.tds[c.key];
+              if (!td) continue;
+              if (c.key === 'acts') {
+                const sig = buttonsOf(acts[i]);
+                if (sig !== d.acts) { td.replaceChildren(...acts[i]); d.acts = sig; }
+                continue;
+              }
+              const v = r.cells[c.key] || '';
+              if (v !== d.cells[c.key]) { writeCell(td, v); d.cells[c.key] = v; }
+            }
+          });
+        }
+        return;
+      }
+      tablesShape = shape;
+      drawnLayout = '';
+      drawnRows.clear();
+      const keep = tablesEl.scrollTop;
+      const parts = [];
+      for (const { t, acts, most, columns } of laid) {
+        const sec = el('section', 'mv-table-sec');
+        sec.dataset.table = t.key;
+        const head = el('h3', 'mv-table-head', t.title);
+        head.append(el('span', 'mv-table-count', String(t.rows.length)));
         const table = el('table', `mv-table${most > 1 ? ' mv-acts-wide' : ''}`);
         /* At least as wide as its columns need to show their words (COL_ROOM): narrower than that, the table scrolls
            sideways in the view rather than squeeze a column to nothing. */
@@ -320,20 +411,18 @@
         thead.append(hr);
         const tbody = el('tbody');
         t.rows.forEach((r, i) => {
-          const tr = el('tr', `mv-row${r.ended ? ' am-ended' : ''}${r.id === lit ? ' gc-selected' : ''}`);
-          tr.dataset.key = r.id;
-          tr.tabIndex = 0;
-          tr.setAttribute('aria-label', [r.cells.name, r.cells.state].filter(Boolean).join(', '));
+          const d = { tr: el('tr', rowClass(r)), tds: {}, cells: {}, acts: '', label: rowLabel(r) };
+          d.tr.dataset.key = r.id;
+          d.tr.tabIndex = 0;
+          d.tr.setAttribute('aria-label', d.label);
           for (const c of columns) {
             const td = el('td', `mv-col-${c.key}`);
-            if (c.key === 'acts') td.append(...acts[i]);
-            else {
-              td.textContent = r.cells[c.key] || '';
-              if (r.cells[c.key]) td.title = r.cells[c.key];
-            }
-            tr.append(td);
+            if (c.key === 'acts') { td.append(...acts[i]); d.acts = buttonsOf(acts[i]); } else { d.cells[c.key] = r.cells[c.key] || ''; writeCell(td, d.cells[c.key]); }
+            d.tds[c.key] = td;
+            d.tr.append(td);
           }
-          tbody.append(tr);
+          drawnRows.set(r.id, d);
+          tbody.append(d.tr);
         });
         table.append(thead, tbody);
         sec.append(head, table);
@@ -377,15 +466,37 @@
       e.preventDefault();
       choose(e.target, e);
     });
-    /* A line's ends light up with the card under the pointer: the other lines fade. */
-    canvas.addEventListener('pointerover', (e) => {
-      const g = itemOf(e.target);
-      const key = g ? g.dataset.key : '';
+    /* A line's ends light up with the card or chip the pointer rests on, the other lines faded. The light moves HOVER_MS
+       after the pointer comes onto another item, or into the room between them, and not if the pointer is back on the
+       lit one by then: the pointer passing over the gap between two cards, or over a card on its way to another, fades
+       no line out and in again. */
+    let hovered = '';
+    let hoverTimer = 0;
+    /* Where the pointer is over the canvas, for the item under it once the picture is drawn anew. */
+    let pointer = null;
+    function lightLines(key) {
+      hovered = key || '';
       for (const p of canvas.querySelectorAll('.am-lines .gc-edge[data-from]')) {
-        p.classList.toggle('gc-dim', !!key && p.dataset.from !== key && p.dataset.to !== key);
+        p.classList.toggle('gc-dim', !!hovered && p.dataset.from !== hovered && p.dataset.to !== hovered);
       }
+    }
+    /* Whether the pointer is over the canvas now: the light is the item's under the pointer, never one it has left. */
+    const pointerOver = () => {
+      try { return typeof canvas.matches !== 'function' || canvas.matches(':hover'); } catch (_) { return true; }
+    };
+    function hoverTo(key) {
+      clearTimeout(hoverTimer);
+      hoverTimer = 0;
+      if (key === hovered) return;
+      hoverTimer = setTimeout(() => { hoverTimer = 0; lightLines(key && pointerOver() ? key : ''); }, HOVER_MS);
+    }
+    canvas.addEventListener('pointerover', (e) => {
+      pointer = { x: e.clientX, y: e.clientY };
+      const g = itemOf(e.target);
+      hoverTo(g && canvas.contains(g) ? g.dataset.key : '');
     });
-    canvas.addEventListener('pointerleave', () => { for (const p of canvas.querySelectorAll('.gc-edge.gc-dim')) p.classList.remove('gc-dim'); });
+    canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; });
+    canvas.addEventListener('pointerleave', () => { pointer = null; hoverTo(''); });
     all.addEventListener('change', () => paint());
     backBtn.addEventListener('click', () => { if (typeof back === 'function') back(); });
     /* The picture or the tables, the cell showing pressed. */
@@ -395,8 +506,8 @@
       tableCell.setAttribute('aria-pressed', next === 'table' ? 'true' : 'false');
       if (next === shows) return;
       shows = next;
-      drawnSig = '';
-      tablesSig = '';
+      drawnLayout = '';
+      tablesShape = '';
       if (on) paint();
       if (tell && typeof onMode === 'function') onMode(next);
     }
@@ -408,12 +519,25 @@
     /* A new width sizes the picture again, and lays it out again when it crosses the width that takes two columns. */
     /* In the next frame, not in the observer's own call: sizing the picture can change the view's scroll bars and so its
        size, which in the same call the browser reports as a loop it could not finish. */
-    let sizing = 0;
+    /* Only a new width lays anything out: placeSide() reads the view's width, resized() and size() the canvas's, while the
+       view's height follows the message box under it, a line at a time as one types. */
+    let sizing = 0, seenCanvas = -1, seenView = -1;
     if (typeof root.ResizeObserver === 'function') {
-      new root.ResizeObserver(() => {
+      const sizes = new root.ResizeObserver(() => {
         if (!on || sizing) return;
-        sizing = root.requestAnimationFrame(() => { sizing = 0; placeSide(); resized(); });
-      }).observe(canvas);
+        sizing = root.requestAnimationFrame(() => {
+          sizing = 0;
+          const w = canvas.clientWidth, vw = view.clientWidth;
+          if (w === seenCanvas && vw === seenView) return;
+          seenCanvas = w;
+          seenView = vw;
+          placeSide();
+          resized();
+        });
+      });
+      /* The view's own width too: the canvas is out of sight while the tables show, and its size then tells nothing. */
+      sizes.observe(canvas);
+      sizes.observe(view);
     }
     /* The view's buttons beside the canvas in a view SIDE_MIN wide or wider, else at the right end of the bar at the top. */
     function placeSide() {
@@ -436,13 +560,14 @@
       el: view,
       update(next) {
         data = Object.assign({}, data, next || {});
-        graphBtn.hidden = !!data.linksOff;
+        hide(graphBtn, !!data.linksOff);
         schedule();
       },
       show(next) {
         on = !!next;
         view.hidden = !on;
-        if (!on) { clearTimeout(timer); timer = 0; return; }
+        /* Hidden, it lights nothing: shown again, the pointer may be anywhere. */
+        if (!on) { clearTimeout(timer); timer = 0; clearTimeout(hoverTimer); hoverTimer = 0; pointer = null; lightLines(''); return; }
         placeSide();
         paint();
       },
@@ -471,5 +596,5 @@
     };
   }
 
-  return { create, WORDS, PAINT_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, widthFor };
+  return { create, WORDS, PAINT_MS, HOVER_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, widthFor };
 }));

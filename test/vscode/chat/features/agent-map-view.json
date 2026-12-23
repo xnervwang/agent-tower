@@ -2,7 +2,8 @@
   "id": "agent-map-view",
   "what": "The agent map as a view in a conversation's place, one click from it by the map button beside Focus view or the pill under the message box: compact cards in three columns around this conversation (who supervises, waits on or messages it; its rows under way; what it started, supervises and waits on), thin lines in lanes of their own, a List of everything it started and details beside the picture, Dependencies beside List opening the dependency graph on this conversation; the map button and the pill pressed while it shows; the message box stays, a request waiting is counted with a way back to it; kept for each conversation as Focus view is; on a Claude Code, a Codex and an OpenCode page, in a dark and a light theme and about a side bar wide",
   "steps": [
-    "agent-map-view"
+    "agent-map-view",
+    "agent-map-hover"
   ],
   "looks": [
     "agent-map-view-01-claude-dark",
@@ -17,7 +18,9 @@
     "agent-map-view-13-claude-many-table",
     "agent-map-view-09-opencode-narrow",
     "agent-map-view-10-claude-details",
-    "agent-map-view-11-claude-waits-hover"
+    "agent-map-view-11-claude-waits-hover",
+    "agent-map-hover-01-graph-tip",
+    "agent-map-hover-02-table-tip"
   ],
   "settings": [],
   "commands": [],
