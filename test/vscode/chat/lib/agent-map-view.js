@@ -399,25 +399,37 @@ async function onePage(t, p, theme) {
       { faults: bad.slice(0, 8), view: s && s.view && s.view.width, up: s && s.up, buttons: s && s.buttons });
     return s;
   };
-  /* Where the column's shown buttons stand: each one's kind and box, its top from the view's top. */
+  /* Where the column's shown buttons stand: each one's kind and box, its top from the view's top; the view's height, and
+     `centre`, the middle of the room the column is centred in (under the bar at the top), from the view's top too. The
+     view ends at the message box's top, so it is shorter or taller as the box is: a Codex page puts a waiting request in
+     the box's place, and the view is then of another height than with the box. */
   const spotOf = (s) => {
     if (!s || !s.view) return null;
     const top = s.view.top;
-    return { up: s.up, buttons: s.buttons.filter((b) => b.box).map((b) => ({ kind: b.kind, left: b.box.left, top: b.box.top - top, width: b.box.width, height: b.box.height })) };
+    return { up: s.up, view: s.view.height, centre: s.head ? (s.head.bottom + s.view.bottom) / 2 - top : NaN,
+      buttons: s.buttons.filter((b) => b.box).map((b) => ({ kind: b.kind, left: b.box.left, top: b.box.top - top, width: b.box.width, height: b.box.height })) };
   };
-  /* How spot `b` stands off spot `a`, as sentences: other buttons shown, or one moved or resized by more than 1 px. */
-  const apart = (a, b, only) => {
+  /* How spot `b` stands off spot `a`, as sentences: other buttons shown, or one moved or resized by more than 1 px. With
+     `inRoom` the tops are read from the middle of the room the column is centred in: where the view itself is of
+     another height in the two (the message box under it other), the buttons are where they should be when they stand
+     as far from that middle; that the middle is where the column's middle is, sideFaults reads each time. */
+  const apart = (a, b, only, inRoom) => {
     if (!a || !b) return ['no reading of the column'];
     if (a.up !== b.up) return [`the buttons ${b.up ? 'went up into' : 'came down out of'} the bar at the top`];
     const pick = (x) => x.buttons.filter((y) => !only || only.includes(y.kind));
     const [pa, pb] = [pick(a), pick(b)];
     if (pa.map((x) => x.kind).join() !== pb.map((x) => x.kind).join()) return [`the column shows ${pb.map((x) => x.kind).join(', ')}, not ${pa.map((x) => x.kind).join(', ')}`];
     const out = [];
-    pa.forEach((x, i) => { for (const k of ['left', 'top', 'width', 'height']) if (Math.abs(x[k] - pb[i][k]) > 1) out.push(`${x.kind} ${k} ${pb[i][k].toFixed(1)}, not ${x[k].toFixed(1)}`); });
+    const at = (x, y, k) => (k === 'top' && inRoom ? y.top - x.centre : y[k]);
+    pa.forEach((x, i) => { for (const k of ['left', 'top', 'width', 'height']) {
+      const [was, now] = [at(a, x, k), at(b, pb[i], k)];
+      if (!(Math.abs(was - now) <= 1)) out.push(`${x.kind} ${k}${inRoom && k === 'top' ? ' from the room\'s middle' : ''} ${now.toFixed(1)}, not ${was.toFixed(1)}`);
+    } });
     return out;
   };
-  /* The middle of the column of spot `x`: halfway between its first button's top and its last one's bottom. */
-  const middleOf = (x) => (x && x.buttons.length ? (Math.min(...x.buttons.map((b) => b.top)) + Math.max(...x.buttons.map((b) => b.top + b.height))) / 2 : NaN);
+  /* The middle of the column of spot `x` from the middle of the room it is centred in: halfway between its first
+     button's top and its last one's bottom. */
+  const middleOf = (x) => (x && x.buttons.length ? (Math.min(...x.buttons.map((b) => b.top)) + Math.max(...x.buttons.map((b) => b.top + b.height))) / 2 - x.centre : NaN);
   /* The column's spot now, with the pointer off it, once the view has drawn what it was just given. */
   const spotNow = async () => { await page.mouse.move(2, 2); await sleep(MV.PAINT_MS + 250); return spotOf(await f.evaluate(readSide).catch(() => null)); };
   /* Graph and Table switched back and forth, twice: the column's buttons where they were, to within 1 px, each time.
@@ -507,8 +519,10 @@ async function onePage(t, p, theme) {
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
     await press(f, '#background > summary', `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
-    const byPill = apart(wide, await spotNow());
-    check(!byPill.length, `agent map view, ${label}: entered by the pill, the column's buttons stand where they stood entered by the map button, within 1 px`, { faults: byPill.slice(0, 8) });
+    const pilled = await spotNow();
+    const byPill = apart(wide, pilled, null, true);
+    check(!byPill.length, `agent map view, ${label}: entered by the pill, the column's buttons stand where they stood entered by the map button in the room under the bar, within 1 px`,
+      { faults: byPill.slice(0, 8), view: [wide && wide.view, pilled && pilled.view] });
     check(!!(await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.pressed === 'true')), `agent map view, ${label}: the view shown by the pill has both ways into it pressed`, await entries());
     await press(f, '#mapView .mv-side .mv-back', `${label}: Back to conversation`);
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
@@ -631,8 +645,10 @@ async function onePage(t, p, theme) {
       if (opened && (await f.evaluate(() => document.visibilityState).catch(() => 'hidden')) === 'visible') await steady('with the dependency graph\'s tab open beside it');
       await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', DG_TAB).catch(() => false);
       check(!!(await when((r) => r.on && r.view, 10000)), `agent map view, ${label}: with the graph's tab closed, the conversation's tab shows the view again`, await read());
-      const afterGraph = apart(wide, await spotNow());
-      check(!afterGraph.length, `agent map view, ${label}: back from the dependency graph's tab, the column's buttons stand where they stood before it opened, within 1 px`, { faults: afterGraph.slice(0, 8) });
+      const back = await spotNow();
+      const afterGraph = apart(wide, back, null, true);
+      check(!afterGraph.length, `agent map view, ${label}: back from the dependency graph's tab, the column's buttons stand where they stood before it opened in the room under the bar, within 1 px`,
+        { faults: afterGraph.slice(0, 8), view: [wide && wide.view, back && back.view] });
     }
     await off();
 
@@ -738,8 +754,9 @@ async function onePage(t, p, theme) {
         const empty = await when((x) => x.on && x.canvas && x.things.length <= 1, 8000);
         if (check(!!empty, `agent map view, ${label}: the view shows a map with nothing to list`, await read())) {
           const none = await steady('with nothing to list', bare(false));
-          const vsMany = apart(many, none);
-          check(!vsMany.length, `agent map view, ${label}: with nothing to list, the column's buttons stand where they stood with many of everything, within 1 px`, { faults: vsMany.slice(0, 8) });
+          const vsMany = apart(many, none, null, true);
+          check(!vsMany.length, `agent map view, ${label}: with nothing to list, the column's buttons stand where they stood with many of everything in the room under the bar, within 1 px`,
+            { faults: vsMany.slice(0, 8), view: [many && many.view, none && none.view] });
           await bare(true)();
           const unlinked = await until(async () => { const s = await f.evaluate(readSide).catch(() => null); return s && s.buttons.some((b) => b.kind === 'mv-graph' && !b.box) ? s : null; }, 8000, 200);
           if (check(!!unlinked, `agent map view, ${label}: in a window that gives no links, Dependencies is not in the column`, unlinked || await f.evaluate(readSide).catch(() => null))) {
@@ -748,7 +765,7 @@ async function onePage(t, p, theme) {
             const [was, now] = [middleOf(none), middleOf(noLinks)];
             check(Math.abs(was - now) <= 1 && !!noLinks && noLinks.buttons.every((b, i) => Math.abs(b.left - none.buttons[i].left) <= 1),
               `agent map view, ${label}: without links, the column of Back to conversation and the switch has its middle where the column with Dependencies had it, within 1 px, at the same right edge`,
-              { was, now, buttons: noLinks && noLinks.buttons });
+              { was, now, view: [none.view, noLinks && noLinks.view], buttons: noLinks && noLinks.buttons });
           }
         }
         await feed(f, engine, false);
