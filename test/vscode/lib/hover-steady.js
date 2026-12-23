@@ -13,8 +13,9 @@
  *   install(frame, root)          watches `root` in `frame`'s page
  *   pass({ page, sleep }, frame, targets, wait)
  *                                 moves the pointer onto each of `targets` ({ what, el }, `el` an ElementHandle) in turn,
- *                                 from where it was, in steps, and reads the hover `wait` ms later (a tip shows 500 ms
- *                                 after the pointer stops); returns [{ what, words, added, removed, where, moved, gone,
+ *                                 from where it was, in steps, and reads the hover once the page's tip shows, or `wait`
+ *                                 ms later where none does (a tip shows 500 ms after the pointer stops, later in a window
+ *                                 that moves it meanwhile); returns [{ what, words, added, removed, where, moved, gone,
  *                                 tip }]: the nodes put in and taken out, where, the boxes that moved, whether the element
  *                                 under the pointer went from the page, and the words of the page's tip on screen
  *   faults(readings)              what is wrong in them, as sentences
@@ -76,7 +77,7 @@ function probe(root) {
 
 const install = (frame, root) => frame.evaluate(probe, root);
 
-async function pass({ page, sleep }, frame, targets, wait = 800) {
+async function pass({ page, sleep }, frame, targets, wait = 2000) {
   /* The frame's page in the window's pixels: where its top left corner is. */
   const at = await frame.locator('html').boundingBox().catch(() => null);
   const origin = await frame.evaluate(() => { const r = document.documentElement.getBoundingClientRect(); return { x: r.left, y: r.top }; }).catch(() => ({ x: 0, y: 0 }));
@@ -89,8 +90,12 @@ async function pass({ page, sleep }, frame, targets, wait = 800) {
     const words = await frame.evaluate((e) => (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48), el).catch(() => '');
     await frame.evaluate((e) => window.__steady.arm(e), el);
     await page.mouse.move(p.x + dx, p.y + dy, { steps: 10 });
-    await sleep(wait);
-    out.push({ what, words, ...(await frame.evaluate(() => window.__steady.take())) });
+    /* Read once the tip shows, or `wait` ms after the pointer stopped where none does: a window that sends the page
+       moves of its own while the pointer rests (Windows) shows a tip later than 500 ms. */
+    await sleep(Math.min(wait, 600));
+    let r = await frame.evaluate(() => window.__steady.take());
+    for (let t = 600; !r.tip && t < wait; t += 150) { await sleep(150); r = await frame.evaluate(() => window.__steady.take()); }
+    out.push({ what, words, ...r });
   }
   return out;
 }
