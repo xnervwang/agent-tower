@@ -481,7 +481,7 @@ The map shows how one conversation connects to others and what work it started. 
 
 ![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
-About halfway down the map's right edge, you'll see three buttons stacked vertically: **Back to conversation** (a back arrow), **List** and **Dependencies**. To return, click **Back to conversation**, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+Halfway down the map's right edge, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. To return, click **Back to conversation** or click the icon button right after **Focus** a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
@@ -497,7 +497,31 @@ If Agent Tower cannot show how this conversation connects to others in this wind
 
 Click **Dependencies** to open the [dependency graph](conversations.md#see-who-waits-on-whom) with this conversation's card selected in the middle of it.
 
-Click **List** to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+Click **Table** to show tables in place of the drawing. Only sections with items have tables. They appear in this order:
+
+- **Supervised by**
+- **Waiting on this**
+- **Messages**
+- **Under way** (work plan rows under the conversation's card)
+- **Started here** (separate tables for **Subagents**, **Background tasks**, and **Timers**, in that order)
+- **Manages**
+- **Waits on**
+
+Each card and each work plan row in the drawing has a row in a table. The row shows the item's name and the details from the second line of its card: what the item is and where it is. The row also shows the item's state, its badges, and the count on its connecting line.
+
+**Under way** also shows what each row waits on. Subagent and background task rows show how long the item has run. Subagent rows also show the token count. In **Background tasks**, **PID** shows the task's process ID and **Started** shows its start time (for example, 14:05), with the date before the time if it started on another day. A column appears only if at least one row has a value for it.
+
+To go to another conversation, click **Open** at the right end of its row. To stop running work, use **Stop agent** for a subagent or **Stop** for background work.
+
+In **Timers**, use **Remove** to delete a wake-up. For scheduled tasks, use **Pause** or **Resume**. If you can't pause a task yet (for example, if it needs your approval), **Pause** is greyed out. Hover over it to see why.
+
+If the call that started an item is in the conversation, click **Show in conversation** to close the map and go to that call.
+
+Clicking a row, or pressing Enter or Space on it, works like clicking its card. **Show ended** adds ended items to their tables. To return to the drawing, click **Graph**. Each conversation remembers which view you last used, even after you close its tab or reload the window.
+
+In a Claude Code conversation, type `/tasks` or `/workflows` in the message box to open a dialog over the page. It lists the conversation itself and everything it started. Each running item has a **Stop** button. Either command opens the dialog even when nothing is running in the background. In that case, the conversation's own row is the only row. If scheduled tasks are on, you can also choose **Schedule a task for this conversation** in the **Scheduled tasks** section. See [scheduled tasks in the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+
+In Codex and OpenCode conversations, `/tasks` and `/workflows` do not open a dialog. Choose **Table** in the map instead. In OpenCode, clicking a card or table row for an item with no details of its own opens, beside the drawing or tables, a list of everything the conversation started. This applies to a scheduled task, a [wake-up](opencode.md#wake-ups), or a command left running detached. Clicking a subagent or a background command shows its details. To open the same list beside the Codex drawing, click the conversation's own card.
 
 In Claude Code and OpenCode conversations, the list shows these items in order:
 

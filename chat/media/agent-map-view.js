@@ -15,18 +15,27 @@
  * to fit the view's width down to MIN_SCALE and scrolled past that, and drawn again only while the view shows and only
  * when what it shows changed.
  *
- * The view's own buttons are a column at the right of the picture, halfway down it: Back to conversation, which calls
- * back(); List, which calls list(); and Dependencies, which calls graph() and opens the dependency graph on this
- * conversation. The column is beside the canvas rather than over it, so the picture is laid out in the width left
- * (widthFor of the canvas's width) and no card, line or scroll bar runs under a button; SIDE_ROOM is its width. In a
- * view narrower than SIDE_MIN, where that room would leave the picture's two columns too little, the three go to the
- * right end of the bar at the top, as the page's smaller buttons, onto a line of their own in the bar where it has no
- * room for them beside the title and Show ended; the canvas then has the view's whole width.
+ * The map shows as the picture or as tables (media/agent-map-tables.js): the same sections, one table each, a row for
+ * each card or chip, with the buttons of its item (`actions`, the page's Stop, Stop agent and Show in conversation; an
+ * Open of the view's own for another conversation). A click on a row, or Enter or Space on it, does what a click on
+ * its card does (`pick`). Show ended works on both.
  *
- * create({ middle, pick, answer, back, list, graph }) puts the view in `middle` (#middle) and returns { el,
- * update(data), show(on), shown(), select(id), light(id), asks(n) }; `data` is { map, links, linksOff, me, lang, now,
- * listable }, see agent-map-graph.js build; `listable` shows List, and `linksOff`, in a window that gives no links and
- * so has no dependency graph, hides Dependencies.
+ * The view's own buttons are a column at the right of the picture, halfway down it: Back to conversation, which calls
+ * back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
+ * one showing pressed in the map button's colour, which calls mode(m) with 'graph' or 'table' as it changes; and
+ * Dependencies, which calls graph() and opens the dependency graph on this conversation. The column is beside the
+ * canvas rather than over it, so the picture is laid out in the width left (widthFor of the canvas's width) and no
+ * card, line or scroll bar runs under a button; SIDE_ROOM is its width. In a view narrower than SIDE_MIN, where that
+ * room would leave the picture's two columns too little, they go to the right end of the bar at the top, as the
+ * page's smaller buttons, the switch's cells side by side, onto a line of their own in the bar where it has no room
+ * for them beside the title and Show ended; the canvas then has the view's whole width.
+ *
+ * create({ middle, pick, answer, back, graph, mode, actions, numbers, facts }) puts the view in `middle` (#middle) and returns
+ * { el, update(data), show(on), shown(), select(id), light(id), asks(n), mode(), setMode(m) }; `data` is { map, links,
+ * linksOff, me, lang, now }, see agent-map-graph.js build; `linksOff`, in a window that gives no links and so has no
+ * dependency graph, hides Dependencies. actions(info) gives the buttons of a table row's item, numbers(info) how long
+ * a subagent or background work has run and its tokens, facts(info) background work's process id and start time
+ * ({ pid, started }); setMode(m) shows 'graph' or 'table' without calling mode().
  */
 (function (root, factory) {
   const api = factory(root);
@@ -48,24 +57,26 @@
   const WORDS = Object.freeze({
     en: Object.freeze({
       title: 'Agent map', back: 'Back to conversation', ended: 'Show ended',
-      list: 'List', listTip: 'Everything this conversation started, as a list, with its Stop buttons',
+      graphMode: 'Graph', tableMode: 'Table', modes: 'Graph or table',
+      open: 'Open', openTip: 'Open this conversation',
       graph: 'Dependencies', graphTip: 'Open the dependency graph with this conversation selected in it',
       noLinks: 'Links to other conversations are not available in this window.', answer: 'Answer',
       asks: (n) => `${n} ${n === 1 ? 'request waits' : 'requests wait'} for your answer in the conversation.`,
     }),
     zh: Object.freeze({
       title: 'Agent map', back: '回到对话', ended: '显示已结束', noLinks: '这个窗口拿不到和别的对话的关系。', answer: '去回答',
-      list: '列表', listTip: '本对话起的全部东西，列成表，带停止按钮',
+      graphMode: '图', tableMode: '表格', modes: '图或表格', open: '打开', openTip: '打开这个对话',
       graph: '依赖图', graphTip: '打开依赖图，并选中这个对话',
       asks: (n) => `对话里有 ${n} 个请求在等你回答。`,
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
 
-  function create({ middle, pick, answer, back, list, graph }) {
+  function create({ middle, pick, answer, back, graph, mode: onMode, actions, numbers, facts }) {
     const doc = root.document;
     const G = root.ChatMapGraph;
     const GC = root.GraphCards;
+    const T = root.ChatMapTables;
     const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const svgEl = (name, attrs, parent) => {
       const e = doc.createElementNS(NS, name);
@@ -96,14 +107,18 @@
     const side = el('div', 'mv-side');
     side.setAttribute('role', 'group');
     const backBtn = sideBtn('mv-back', 'arrow-left');
-    /* The map's list, as the dialog the pill opened before the view: everything started here, each with its buttons. */
-    const listBtn = sideBtn('mv-list', 'list-unordered');
-    listBtn.hidden = true;
+    /* The picture or the tables: two cells in one frame, each pressed while it shows. */
+    const modes = el('div', 'mv-mode');
+    modes.setAttribute('role', 'group');
+    const modeCell = (cls, mark) => { const b = sideBtn(`mv-mode-cell ${cls}`, mark); b.classList.remove('mv-side-btn'); b.setAttribute('aria-pressed', 'false'); return b; };
+    const graphCell = modeCell('mv-mode-graph', 'type-hierarchy-sub');
+    const tableCell = modeCell('mv-mode-table', 'list-unordered');
+    modes.append(graphCell, tableCell);
     /* The dependency graph, with this conversation's card selected in the middle of it, in the mark of the graph's
        button in the editor's title bar. */
     const graphBtn = sideBtn('mv-graph', 'type-hierarchy');
     graphBtn.hidden = true;
-    side.append(backBtn, listBtn, graphBtn);
+    side.append(backBtn, modes, graphBtn);
     const asksEl = el('div', 'mv-asks');
     asksEl.hidden = true;
     asksEl.setAttribute('role', 'status');
@@ -115,9 +130,12 @@
     note.hidden = true;
     const canvas = el('div', 'mv-canvas');
     canvas.tabIndex = -1;
+    /* The tables, in the picture's place while they show. */
+    const tablesEl = el('div', 'mv-tables');
+    tablesEl.hidden = true;
     const legend = el('div', 'mv-legend');
     const body = el('div', 'mv-body');
-    body.append(canvas, side);
+    body.append(canvas, tablesEl, side);
     view.append(headEl, asksEl, note, body, legend);
     middle.append(view);
 
@@ -129,6 +147,7 @@
     let lit = '';
     let asksN = 0;
     let narrow = false;
+    let shows = 'graph';
 
     function words() {
       const W = wordsOf(data.lang);
@@ -136,11 +155,11 @@
       title.textContent = W.title;
       allWords.textContent = W.ended;
       side.setAttribute('aria-label', W.title);
-      for (const [b, name, tip] of [[backBtn, W.back, W.back], [listBtn, W.list, W.listTip], [graphBtn, W.graph, W.graphTip]]) {
+      modes.setAttribute('aria-label', W.modes);
+      for (const [b, name, tip] of [[backBtn, W.back, W.back], [graphCell, W.graphMode, W.graphMode], [tableCell, W.tableMode, W.tableMode], [graphBtn, W.graph, W.graphTip]]) {
         b.setAttribute('aria-label', name);
         b.title = tip;
       }
-      listBtn.hidden = !data.listable;
       graphBtn.hidden = !!data.linksOff;
       answerBtn.textContent = W.answer;
       if (asksN) asksText.textContent = W.asks(asksN);
@@ -169,6 +188,9 @@
     function paint() {
       if (!on || !G || !GC) return;
       words();
+      canvas.hidden = shows === 'table';
+      tablesEl.hidden = shows !== 'table';
+      if (shows === 'table') { paintTables(); return; }
       const room = canvas.clientWidth;
       const input = { map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
         ...(room > 0 ? { maxWidth: widthFor(room) } : {}) };
@@ -253,9 +275,77 @@
       });
       legend.hidden = !next.legend.length;
     }
+    /* The tables of the map as it is (agent-map-tables.js), in the picture's place: drawn again only when what they say
+       changed, the item lit (select, light) kept lit. */
+    let tablesSig = '';
+    /* The room a column of the tables needs to show its words: the name and the details most, a time or a number less;
+       the buttons as wide as Stop agent, or as two buttons. */
+    const COL_ROOM = { name: 160, details: 160, pid: 64, started: 104, state: 96, waits: 96, rows: 96, count: 76, ran: 76, tokens: 104, acts: 88, actsWide: 210 };
+    function paintTables() {
+      legend.hidden = true;
+      const next = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() });
+      const list = T ? T.tables(next, { lang: data.lang, numbers: typeof numbers === 'function' ? numbers : null, facts: typeof facts === 'function' ? facts : null }) : [];
+      const sig = JSON.stringify([list.map((t) => [t.key, t.title, t.rows.map((r) => [r.id, r.ended, r.cells])]), lit, data.lang]);
+      built = next;
+      if (sig === tablesSig && tablesEl.firstChild) return;
+      tablesSig = sig;
+      drawnSig = '';
+      const keep = tablesEl.scrollTop;
+      const W = wordsOf(data.lang);
+      const parts = [];
+      for (const t of list) {
+        const sec = el('section', 'mv-table-sec');
+        sec.dataset.table = t.key;
+        const head = el('h3', 'mv-table-head', t.title);
+        head.append(el('span', 'mv-table-count', String(t.rows.length)));
+        /* Each row's buttons first: the column for them goes where no row has one, and is as wide as the most a row has. */
+        const acts = t.rows.map((r) => {
+          const info = r.info || {};
+          const out = [];
+          const opens = info.kind === 'conv' || ((info.kind === 'sub' || info.kind === 'work') && info.sourceId && info.sessionId);
+          if (opens) { const b = el('button', 'map-act mv-open', W.open); b.type = 'button'; b.title = W.openTip; out.push(b); }
+          const more = typeof actions === 'function' ? actions(info) : null;
+          for (const b of Array.isArray(more) ? more : []) if (b) out.push(b);
+          return out;
+        });
+        const most = Math.max(0, ...acts.map((a) => a.length));
+        const columns = t.columns.filter((c) => c.key !== 'acts' || most > 0);
+        const table = el('table', `mv-table${most > 1 ? ' mv-acts-wide' : ''}`);
+        /* At least as wide as its columns need to show their words (COL_ROOM): narrower than that, the table scrolls
+           sideways in the view rather than squeeze a column to nothing. */
+        table.style.minWidth = `${columns.reduce((n, c) => n + (c.key === 'acts' && most > 1 ? COL_ROOM.actsWide : COL_ROOM[c.key] || 80), 0)}px`;
+        const thead = el('thead');
+        const hr = el('tr');
+        for (const c of columns) { const th = el('th', `mv-col-${c.key}`, c.text); th.scope = 'col'; hr.append(th); }
+        thead.append(hr);
+        const tbody = el('tbody');
+        t.rows.forEach((r, i) => {
+          const tr = el('tr', `mv-row${r.ended ? ' am-ended' : ''}${r.id === lit ? ' gc-selected' : ''}`);
+          tr.dataset.key = r.id;
+          tr.tabIndex = 0;
+          tr.setAttribute('aria-label', [r.cells.name, r.cells.state].filter(Boolean).join(', '));
+          for (const c of columns) {
+            const td = el('td', `mv-col-${c.key}`);
+            if (c.key === 'acts') td.append(...acts[i]);
+            else {
+              td.textContent = r.cells[c.key] || '';
+              if (r.cells[c.key]) td.title = r.cells[c.key];
+            }
+            tr.append(td);
+          }
+          tbody.append(tr);
+        });
+        table.append(thead, tbody);
+        sec.append(head, table);
+        parts.push(sec);
+      }
+      if (!parts.length) parts.push(el('p', 'mv-tables-empty', T ? T.wordsOf(data.lang).empty : ''));
+      tablesEl.replaceChildren(...parts);
+      tablesEl.scrollTop = keep;
+    }
     function itemOf(target) {
       const g = target && target.closest ? target.closest('[data-key]') : null;
-      return g && canvas.contains(g) ? g : null;
+      return g && (canvas.contains(g) || tablesEl.contains(g)) ? g : null;
     }
     function choose(g, e) {
       const id = g.dataset.key;
@@ -273,6 +363,20 @@
       e.preventDefault();
       choose(g, e);
     });
+    /* A row: its Open opens the conversation, a click elsewhere on it picks it as its card does; the page's buttons in
+       it (Stop, Show in conversation) are the page's to take (chat.js). */
+    tablesEl.addEventListener('click', (e) => {
+      const g = itemOf(e.target);
+      if (!g) return;
+      const b = e.target.closest('button');
+      if (b && !b.classList.contains('mv-open')) return;
+      choose(g, e);
+    });
+    tablesEl.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches || !e.target.matches('tr.mv-row')) return;
+      e.preventDefault();
+      choose(e.target, e);
+    });
     /* A line's ends light up with the card under the pointer: the other lines fade. */
     canvas.addEventListener('pointerover', (e) => {
       const g = itemOf(e.target);
@@ -284,7 +388,21 @@
     canvas.addEventListener('pointerleave', () => { for (const p of canvas.querySelectorAll('.gc-edge.gc-dim')) p.classList.remove('gc-dim'); });
     all.addEventListener('change', () => paint());
     backBtn.addEventListener('click', () => { if (typeof back === 'function') back(); });
-    listBtn.addEventListener('click', (e) => { e.stopPropagation(); if (typeof list === 'function') list(); });
+    /* The picture or the tables, the cell showing pressed. */
+    function setMode(m, tell) {
+      const next = m === 'table' ? 'table' : 'graph';
+      graphCell.setAttribute('aria-pressed', next === 'graph' ? 'true' : 'false');
+      tableCell.setAttribute('aria-pressed', next === 'table' ? 'true' : 'false');
+      if (next === shows) return;
+      shows = next;
+      drawnSig = '';
+      tablesSig = '';
+      if (on) paint();
+      if (tell && typeof onMode === 'function') onMode(next);
+    }
+    graphCell.addEventListener('click', (e) => { e.stopPropagation(); setMode('graph', true); });
+    tableCell.addEventListener('click', (e) => { e.stopPropagation(); setMode('table', true); });
+    graphCell.setAttribute('aria-pressed', 'true');
     graphBtn.addEventListener('click', (e) => { e.stopPropagation(); if (typeof graph === 'function') graph(); });
     answerBtn.addEventListener('click', () => { if (typeof answer === 'function') answer(); });
     /* A new width sizes the picture again, and lays it out again when it crosses the width that takes two columns. */
@@ -305,7 +423,7 @@
       side.classList.toggle('mv-side-up', up);
     }
     function resized() {
-      if (!on || !built) return;
+      if (!on || !built || shows === 'table') return;
       const room = canvas.clientWidth;
       const wide = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
         ...(room > 0 ? { maxWidth: widthFor(room) } : {}) });
@@ -318,7 +436,6 @@
       el: view,
       update(next) {
         data = Object.assign({}, data, next || {});
-        listBtn.hidden = !data.listable;
         graphBtn.hidden = !!data.linksOff;
         schedule();
       },
@@ -333,13 +450,18 @@
       /* Lights card or chip `id` alone, '' for none: the item whose details show beside the picture. */
       select(id) {
         lit = id || '';
-        for (const g of canvas.querySelectorAll('[data-key]')) g.classList.toggle('gc-selected', g.dataset.key === lit);
+        for (const g of view.querySelectorAll('.mv-canvas [data-key], .mv-tables [data-key]')) g.classList.toggle('gc-selected', g.dataset.key === lit);
       },
       /* Lights card or chip `id` (a plan row picked), the one lit before going dark. */
       light(id) {
         lit = lit === id ? '' : id;
-        for (const g of canvas.querySelectorAll('[data-key]')) g.classList.toggle('gc-selected', g.dataset.key === lit);
+        for (const g of view.querySelectorAll('.mv-canvas [data-key], .mv-tables [data-key]')) g.classList.toggle('gc-selected', g.dataset.key === lit);
       },
+      /* Which the view shows, 'graph' or 'table', and to show one without telling mode(). */
+      mode: () => shows,
+      setMode(m) { setMode(m, false); },
+      /* The tables' element, whose buttons of the page's own chat.js takes clicks on. */
+      tables: tablesEl,
       /* How many requests wait in the conversation, which the line at the top says. */
       asks(n) {
         asksN = Number(n) > 0 ? Number(n) : 0;

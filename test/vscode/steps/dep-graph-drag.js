@@ -69,12 +69,36 @@ module.exports = {
     /* Fitted first, so that both cards and the place the card goes to are in the view. */
     await f.locator('#fit').click();
     await sleep(300);
-    const now = await centres(f), csvAt = await dgPoint(f, CSV), reviewAt = await dgPoint(f, REVIEW);
+    const now = await centres(f), csvAt = await dgPoint(f, CSV);
     const view = await f.locator('#stage').boundingBox();
-    const level = reviewAt.x + 320 < view.x + view.width - 130 ? reviewAt.x + 320 : reviewAt.x - 320 > view.x + 130 ? reviewAt.x - 320 : view.x + view.width - 130;
+    /* Where the card goes: beside a card, level with it, and clear of every other card by the room the page keeps
+       between two (24 of the graph's pixels, and a little more for the snap to the grid), inside the view. The cards'
+       size on the screen and their places follow the view's size, so the place is found among them, the review card
+       first. */
+    const frames = {};
+    for (const g of await f.locator('#graph .gc-card, #graph .gc-chip').all()) {
+      const b = await g.locator('rect').first().boundingBox().catch(() => null);
+      if (b) frames[(await g.getAttribute('data-key')) || 'others'] = b;
+    }
+    const me = frames[CSV], room = 24 * (await dgState(f)).k + 8;
+    const clear = (c) => c.x - me.width / 2 > view.x + 4 && c.x + me.width / 2 < view.x + view.width - 4
+      && c.y - me.height / 2 > view.y + 4 && c.y + me.height / 2 < view.y + view.height - 4
+      && Object.entries(frames).every(([k, b]) => k === CSV || c.x + me.width / 2 + room <= b.x || c.x - me.width / 2 - room >= b.x + b.width
+        || c.y + me.height / 2 + room <= b.y || c.y - me.height / 2 - room >= b.y + b.height);
+    const step = me.width + room + 8;
+    let goal = null;
+    for (const k of [REVIEW, SUP, FLAKY]) {
+      const b = frames[k];
+      if (!b || goal) continue;
+      const mid = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      const spot = [step, -step, 2 * step, -2 * step].map((dx) => ({ x: mid.x + dx, y: mid.y })).find(clear);
+      if (spot) goal = { key: k, spot };
+    }
+    check(!!goal, 'the view has a place level with a card and clear of the others to drag a card to', { view, frames });
+    const target = goal ? goal.key : REVIEW, spot = goal ? goal.spot : { x: csvAt.x, y: csvAt.y };
     await page.mouse.move(csvAt.x, csvAt.y);
     await page.mouse.down();
-    await page.mouse.move(level, reviewAt.y + 3, { steps: 14 });
+    await page.mouse.move(spot.x, spot.y + 3, { steps: 14 });
     const shown = await guides(f);
     await look('dep-graph-guides', { pointer: true, expect: 'A card being dragged level with another card: a thin dashed accent line runs along the edge or middle they share, from one card to the other. The dragged card has an accent border; its lines follow it.' },
       page.locator('#workbench\\.parts\\.editor'));
@@ -82,8 +106,8 @@ module.exports = {
     await sleep(300);
     const lev = await centres(f);
     check(shown >= 1, 'dragged level with another card, a guide line shows', shown);
-    check(Math.abs(lev[CSV].y - now[REVIEW].y) < 0.6 || Math.abs(lev[CSV].y - 44 - now[REVIEW].y) < 0.6 || Math.abs(lev[CSV].y + 44 - now[REVIEW].y) < 0.6,
-      'and dropped, it lines up with that card exactly', [lev[CSV], now[REVIEW]]);
+    check(Math.abs(lev[CSV].y - now[target].y) < 0.6 || Math.abs(lev[CSV].y - 44 - now[target].y) < 0.6 || Math.abs(lev[CSV].y + 44 - now[target].y) < 0.6,
+      'and dropped, it lines up with that card exactly', [lev[CSV], now[target], target]);
     const dragged = await dgState(f);
     check(dgClean(dragged), 'after three drags: no overlap, no words cut, no line under a card, no count on a card', dgProblems(dragged));
     await f.locator('#fit').click();

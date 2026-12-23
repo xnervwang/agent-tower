@@ -6,7 +6,8 @@
 /*
  * The agent map view's own buttons, its way to the dependency graph and the two ways into the view
  * (media/agent-map-view.js, its wiring in media/chat.js, media/agent-map-view.css): the view's buttons are a column at
- * the right of the picture, beside the canvas, halfway down it: Back to conversation, List, and Dependencies, which
+ * the right of the picture, beside the canvas, halfway down it: Back to conversation, the switch between the picture
+ * and the tables, and Dependencies, which
  * opens the dependency graph on this conversation and is not there while the window gives no links; the bar at the top
  * keeps the title and Show ended. The map button beside Focus view and the pill under the message box are pressed while
  * the view shows, both turned in setMapView, which the page goes through when it is loaded again on the view too
@@ -68,27 +69,31 @@ function loadView(root) {
   try { return require(file); } finally { if (had) Object.defineProperty(globalThis, 'self', had); else delete globalThis.self; }
 }
 
-test('the view\'s buttons are a column at the picture\'s right: Back to conversation, List and Dependencies, worded in both languages', () => {
+test('the view\'s buttons are a column at the picture\'s right: Back to conversation, the switch between the picture and the tables, and Dependencies, worded in both languages', () => {
   const root = fakeRoot();
   const MV = loadView(root);
   for (const lang of ['en', 'zh']) {
-    for (const k of ['back', 'list', 'listTip', 'graph', 'graphTip']) assert.ok(MV.WORDS[lang][k], `${lang}: ${k}`);
+    for (const k of ['back', 'graphMode', 'tableMode', 'modes', 'graph', 'graphTip']) assert.ok(MV.WORDS[lang][k], `${lang}: ${k}`);
   }
+  assert.deepEqual([MV.WORDS.en.graphMode, MV.WORDS.en.tableMode, MV.WORDS.zh.graphMode, MV.WORDS.zh.tableMode], ['Graph', 'Table', '图', '表格']);
   assert.equal(MV.WORDS.en.graph, 'Dependencies');
   assert.equal(MV.WORDS.zh.graph, '依赖图');
   assert.equal(MV.WORDS.zh.back, '回到对话');
   const middle = new root.El('div');
   const called = [];
-  const view = MV.create({ middle, pick() {}, answer() {}, back: () => called.push('back'), list: () => called.push('list'), graph: () => called.push('graph') });
+  const view = MV.create({ middle, pick() {}, answer() {}, back: () => called.push('back'), graph: () => called.push('graph'), mode: (m) => called.push(`mode ${m}`) });
   const parts = middle.children[0].children.map((n) => n.className);
   assert.deepEqual(parts, ['mv-head', 'mv-asks', 'mv-note', 'mv-body', 'mv-legend']);
   const [head, , , body] = middle.children[0].children;
   assert.deepEqual(head.children.map((n) => n.className), ['mv-title', 'mv-spacer', 'mv-all'], 'the bar at the top has the title and Show ended alone');
-  assert.deepEqual(body.children.map((n) => n.className), ['mv-canvas', 'mv-side'], 'the column stands beside the canvas, not over it');
-  const side = body.children[1];
-  const [back, list, graph] = side.children;
-  assert.deepEqual(side.children.map((n) => n.className), ['mv-side-btn mv-back', 'mv-side-btn mv-list', 'mv-side-btn mv-graph']);
-  for (const [b, mark, name, tip] of [[back, 'arrow-left', 'Back to conversation', 'Back to conversation'], [list, 'list-unordered', 'List', MV.WORDS.en.listTip],
+  assert.deepEqual(body.children.map((n) => n.className), ['mv-canvas', 'mv-tables', 'mv-side'], 'the column stands beside the canvas and the tables, not over them');
+  const side = body.children[2];
+  const [back, modes, graph] = side.children;
+  assert.deepEqual(side.children.map((n) => n.className), ['mv-side-btn mv-back', 'mv-mode', 'mv-side-btn mv-graph']);
+  assert.equal(modes.getAttribute('role'), 'group');
+  const [pic, tab] = modes.children;
+  assert.deepEqual(modes.children.map((n) => n.className), ['mv-mode-cell mv-mode-graph', 'mv-mode-cell mv-mode-table'], 'the picture\'s cell over the tables\'');
+  for (const [b, mark, name, tip] of [[back, 'arrow-left', 'Back to conversation', 'Back to conversation'], [pic, 'type-hierarchy-sub', 'Graph', 'Graph'], [tab, 'list-unordered', 'Table', 'Table'],
     [graph, 'type-hierarchy', 'Dependencies', MV.WORDS.en.graphTip]]) {
     assert.equal(b.tagName, 'BUTTON');
     assert.equal(b.type, 'button');
@@ -96,12 +101,32 @@ test('the view\'s buttons are a column at the picture\'s right: Back to conversa
     assert.equal(b.getAttribute('aria-label'), name);
     assert.equal(b.title, tip, `${name}: its hover`);
   }
-  view.update({ linksOff: false, listable: true });
-  assert.deepEqual([back.hidden, list.hidden, graph.hidden], [false, false, false]);
-  for (const b of [back, list, graph]) b.click();
-  assert.deepEqual(called, ['back', 'list', 'graph'], 'each calls what it is for');
-  view.update({ linksOff: true, listable: false });
-  assert.deepEqual([back.hidden, list.hidden, graph.hidden], [false, true, true], 'List only while the map lists something, Dependencies only in a window that gives the links');
+  view.update({ linksOff: false });
+  assert.deepEqual([back.hidden, graph.hidden], [false, false]);
+  for (const b of [back, graph]) b.click();
+  assert.deepEqual(called, ['back', 'graph'], 'each calls what it is for');
+  view.update({ linksOff: true });
+  assert.deepEqual([back.hidden, graph.hidden], [false, true], 'Dependencies only in a window that gives the links');
+});
+
+test('the switch shows the picture or the tables, the one showing pressed; a click on the other tells mode(), setMode() does not', () => {
+  const root = fakeRoot();
+  const MV = loadView(root);
+  const middle = new root.El('div');
+  const told = [];
+  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, graph() {}, mode: (m) => told.push(m) });
+  const [pic, tab] = middle.children[0].children[3].children[2].children[1].children;
+  const pressed = () => [pic.getAttribute('aria-pressed'), tab.getAttribute('aria-pressed')];
+  assert.equal(view.mode(), 'graph', 'the picture to begin with');
+  assert.deepEqual(pressed(), ['true', 'false']);
+  pic.click();
+  assert.deepEqual(told, [], 'the cell already pressed changes nothing');
+  tab.click();
+  assert.deepEqual([view.mode(), pressed(), told], ['table', ['false', 'true'], ['table']]);
+  view.setMode('graph');
+  assert.deepEqual([view.mode(), pressed(), told], ['graph', ['true', 'false'], ['table']], 'as the conversation keeps it: nothing told back');
+  view.setMode('nonsense');
+  assert.equal(view.mode(), 'graph');
 });
 
 test('the column takes its room beside the canvas, the width the picture is laid out without, its buttons halfway down it', () => {
@@ -123,7 +148,7 @@ test('in a view narrower than SIDE_MIN the buttons go to the right end of the ba
   const root = fakeRoot();
   const MV = loadView(root);
   const middle = new root.El('div');
-  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, list() {}, graph() {} });
+  const view = MV.create({ middle, pick() {}, answer() {}, back() {}, graph() {} });
   const el = middle.children[0];
   const [head, , , body] = el.children;
   const side = () => [...head.children, ...body.children].find((n) => /\bmv-side\b/.test(n.className));
@@ -132,7 +157,7 @@ test('in a view narrower than SIDE_MIN the buttons go to the right end of the ba
   assert.equal(side().parentNode, head, 'narrower: in the bar at the top');
   assert.equal(head.children[head.children.length - 1], side(), 'at its end');
   assert.match(side().className, /\bmv-side-up\b/);
-  assert.deepEqual(body.children.map((n) => n.className), ['mv-canvas'], 'the canvas alone in the view\'s width');
+  assert.deepEqual(body.children.map((n) => n.className), ['mv-canvas', 'mv-tables'], 'the canvas (or the tables) alone in the view\'s width');
   view.show(false);
   el.width = MV.SIDE_MIN;
   view.show(true);
@@ -164,7 +189,7 @@ test('both ways into the view are pressed while it shows, turned where the view 
   assert.match(PAGE, /bgSum\.setAttribute\('role', 'button'\);\s*bgSum\.setAttribute\('aria-pressed', 'false'\);/, 'the pill is a button that is not pressed until the view shows');
   /* The two messages a page loaded again gets go through setMapView. */
   assert.match(PAGE, /m\.type === 'mapView'\) \{\s*setMapView\(m\.on === true, \{ tell: false \}\);/);
-  assert.match(PAGE, /if \(typeof m\.map === 'boolean' && m\.map !== mapOn\) setMapView\(m\.map, \{ tell: false \}\);/);
+  assert.match(PAGE, /if \(!behind && typeof m\.map === 'boolean' && m\.map !== mapOn\) setMapView\(m\.map, \{ tell: false \}\);/);
 });
 
 /* The declarations of the top-level rule whose selector list is `sel`, or null. */

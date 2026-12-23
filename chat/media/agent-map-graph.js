@@ -25,7 +25,8 @@
  * With `narrow`, for a page too narrow for three columns, the left column's sections go in the right one, above its own.
  *
  * build({ map, links, me, showAll, lang, now, narrow, maxWidth }) returns { width, height, headings, cards, chips, edges, curves, legend,
- * nodes }: positions are centres in the picture's own pixels; `nodes` maps each card's and chip's id ('n0'…) to what it
+ * nodes, sections }: positions are centres in the picture's own pixels; `sections` are the sections drawn, column by
+ * column top to bottom, each { key, text, col, ids }, its items' ids in their order (media/agent-map-tables.js); `nodes` maps each card's and chip's id ('n0'…) to what it
  * stands for, { kind, title, tip, key?, sourceId?, sessionId?, detail?, row? }, `kind` being 'me', 'conv', 'sub',
  * 'work', 'timer', 'row', 'you', 'unknown', 'outside' or 'ended'; `detail` is the agent map key of the item whose
  * details a click shows. Nothing here reads the page: the tests load it directly.
@@ -609,7 +610,7 @@
     }
     /* The picture laid out with gaps `gutters` wide: places, the ends of the lines on the sides of their boxes, routes. */
     const lay = (gutters) => {
-      const headings = [], cards = [], chips = [];
+      const headings = [], cards = [], chips = [], drawn = [];
       const boxes = {};
       let height = 0;
       const lefts = used.map((c, i) => PAD + i * CARD_W + gutters.slice(0, i).reduce((t, g) => t + g, 0));
@@ -620,6 +621,7 @@
         sections.forEach((s, si) => {
           if (si) y += SECTION_GAP;
           headings.push({ x: left, y: y + 11, text: s.text, col: c });
+          drawn.push({ key: s.key, text: s.text, col: c, ids: s.items.map((it) => it.id) });
           y += HEAD_H;
           s.items.forEach((it, ii) => {
             if (it.type === 'card') {
@@ -685,7 +687,7 @@
         return seg(a.x - a.w / 2 - 11, Math.min(a.y, b.y), a.x - a.w / 2, Math.max(a.y, b.y));
       });
       routeAll(placedEdges, boxes, new Set([meId]), curveRects);
-      return { headings, cards, chips, boxes, height, width, edges: placedEdges };
+      return { headings, cards, chips, boxes, height, width, edges: placedEdges, sections: drawn };
     };
     /* A gap where a count finds no place with COUNT_ROOMY around it is laid out again wider, at most three times, only
        while that gives the least roomy count more room and the picture stays within `maxWidth` (the view's
@@ -708,12 +710,12 @@
       gutters = next;
       laid = tried;
     }
-    const { headings, cards, chips, boxes, height, width, edges: placedEdges } = laid;
+    const { headings, cards, chips, boxes, height, width, edges: placedEdges, sections } = laid;
     for (const e of placedEdges) delete e.room;
     const legend = [...['manage', 'observe', 'start', 'relay', 'wait', 'mutual', 'you', 'row', 'timer'].filter((k) => kinds.has(k)),
       ...['window', 'background', 'none'].filter((k) => places.has(k))].map((kind) => ({ kind, text: W.legend[kind] }));
     return { width, height: height + PAD, headings, cards, chips, edges: placedEdges, curves: curves.filter((c) => boxes[c.from] && boxes[c.to]),
-      legend, nodes, boxes, meId };
+      legend, nodes, boxes, meId, sections };
   }
 
   return { build, routeAll, crossLeft, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_ENDED, LANE_STEP, COUNT_H, COUNT_CLEAR, countW };

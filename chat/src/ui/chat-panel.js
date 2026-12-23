@@ -1081,6 +1081,9 @@ class ChatPanel {
     this.linksKey = '';
     this.linksFor = null;
     this.mapViewOn = false;
+    /* The latest change of its view the page sent (its `seq`) that this panel has taken, which postView sends back. */
+    this.viewSeq = 0;
+    this.mapModeNow = 'graph';
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -2140,6 +2143,13 @@ ${files.scripts}
     if (!id || !this.view || typeof this.view.setMap !== 'function') return;
     Promise.resolve().then(() => this.view.setMap(on === true, id, this)).catch((err) => this.showError(err));
   }
+  /* Keeps whether that view shows the picture or the tables ('graph' or 'table'), as keepMapView keeps the view. */
+  keepMapMode(mode) {
+    this.mapModeNow = mode === 'table' ? 'table' : 'graph';
+    const id = this.ownConversationId();
+    if (!id || !this.view || typeof this.view.setMapMode !== 'function') return;
+    Promise.resolve().then(() => this.view.setMapMode(this.mapModeNow, id, this)).catch((err) => this.showError(err));
+  }
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
   mapToSend() {
@@ -2921,6 +2931,12 @@ ${files.scripts}
       self: { sourceId: sourceId || ownId.current(), sessionId: id } });
   }
 
+  /* The page's change of its view numbered `seq` taken, once it is kept: the views this panel sends from then on say so. */
+  tookView(seq) {
+    const n = Number(seq);
+    if (Number.isInteger(n) && n > this.viewSeq) this.viewSeq = n;
+  }
+
   postView() {
     let focus = false;
     let pin = true;
@@ -2935,7 +2951,9 @@ ${files.scripts}
        record keeps it. */
     let map = this.mapViewOn;
     try { if (this.view && typeof this.view.map === 'function') map = this.view.map(viewOf) === true; } catch (_) { map = this.mapViewOn; }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, ...(sub ? { sub } : {}) });
+    let mapMode = this.mapModeNow === 'table' ? 'table' : 'graph';
+    try { if (this.view && typeof this.view.mapMode === 'function') mapMode = this.view.mapMode(viewOf) === 'table' ? 'table' : 'graph'; } catch (_) { /* as this page last showed it */ }
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, mapMode, ...(sub ? { sub } : {}), seq: this.viewSeq });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
@@ -3333,6 +3351,8 @@ ${files.scripts}
         break;
       case 'ready':
         this.ready = true;
+        /* A page loaded again numbers its changes of its view from the start. */
+        this.viewSeq = 0;
         this.pageMarks = pageMarksOf(msg.bookmarks);
         for (const wake of this.readyWaiters.slice()) wake(true);
         /* The page runs on the user's machine, so this is the user's time zone even over Remote-SSH. */
@@ -3734,12 +3754,18 @@ ${files.scripts}
       case 'setSubView':
         if (this.view && typeof this.view.setSub === 'function' && typeof msg.view === 'string') {
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-          Promise.resolve().then(() => this.view.setSub(msg.view, id, this)).catch((err) => this.showError(err));
-        }
+          Promise.resolve().then(() => { try { return this.view.setSub(msg.view, id, this); } finally { this.tookView(msg.seq); } }).catch((err) => this.showError(err));
+        } else this.tookView(msg.seq);
         break;
       /* The page's agent map view turned on or off, which it shows again when it is loaded again. */
       case 'setMapView':
         this.keepMapView(msg.on === true);
+        Promise.resolve().then(() => this.tookView(msg.seq));
+        break;
+      /* The view's picture or tables, which it shows again so when it is loaded again. */
+      case 'setMapMode':
+        if (msg.mode === 'graph' || msg.mode === 'table') this.keepMapMode(msg.mode);
+        Promise.resolve().then(() => this.tookView(msg.seq));
         break;
       /* The view's Dependencies: the dependency graph tab, with this conversation's card selected, named as postLinks
          names it to core.depGraph; a conversation with no id yet opens the graph alone. */
@@ -3752,8 +3778,8 @@ ${files.scripts}
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-          Promise.resolve().then(() => this.view.setFocus(msg.on === true, id, this)).catch((err) => this.showError(err));
-        }
+          Promise.resolve().then(() => { try { return this.view.setFocus(msg.on === true, id, this); } finally { this.tookView(msg.seq); } }).catch((err) => this.showError(err));
+        } else this.tookView(msg.seq);
         break;
       case 'background':
         Promise.resolve().then(() => (typeof this.conversation.checkBackground === 'function' ? this.conversation.checkBackground() : undefined)).catch(() => {});

@@ -792,6 +792,8 @@ const SCRIPTS = Object.freeze([
   /* The agent map as a view in the conversation's place: its picture as Mermaid code (window.ChatMapGraph), and the
      view that draws it with graph-cards.js and takes clicks on its cards (window.ChatMapView), which chat.js makes. */
   ['media', 'agent-map-graph.js'],
+  /* The same sections as tables, which the view shows in the picture's place (window.ChatMapTables). */
+  ['media', 'agent-map-tables.js'],
   /* The cards and lines of the agent map view and of the dependency graph tab (window.GraphCards). */
   ['media', 'graph-cards.js'],
   ['media', 'agent-map-view.js'],

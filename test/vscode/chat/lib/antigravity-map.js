@@ -8,10 +8,11 @@
  * ANTIGRAVITY_NO_STOP), for test/vscode/chat/run.js on the stand-in agy (lib/agy.js). agy reports no work of its own
  * that outlives a turn, and the stand-in has none to report, so the page is given the map a host would send for two
  * entries left running after the turn (an agentMap message): an agy run the engine can stop, and a command that left
- * Antigravity with no process id. The map's Work left running section then has Antigravity's note on its heading, the
- * run's Stop the hover text "Asks Antigravity to stop it.", and the command's Stop is greyed out with "Antigravity did
- * not say which process runs it." Nothing is stopped: a click on that Stop sends the host nothing. The channel and the
- * tab are put back.
+ * Antigravity with no process id. In the map's Background tasks table, which the pill and the view's Table switch show,
+ * the run's Stop has the hover text "Asks Antigravity to stop it.", and the command's Stop is greyed out with
+ * "Antigravity did not say which process runs it." A click on the run's row shows the map's list beside the tables,
+ * whose Work left running section has Antigravity's note on its heading. Nothing is stopped: a click on the greyed Stop
+ * sends the host nothing. The channel and the tab are put back.
  */
 const MAP_DIALOG = require('./map-dialog');
 const path = require('path');
@@ -28,7 +29,8 @@ function post(m) {
   window.dispatchEvent(new MessageEvent('message', { data: { ...m, now: Date.now() } }));
   return true;
 }
-/* In the page: the map's pill and dialog, its Work left running section's heading and hover, and each card's Stop. */
+/* In the page: the map's pill, the rows of its Background tasks table with their Stop, and its list's Work left running
+   section: its heading and hover, and each card's Stop. */
 function readMap() {
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const bg = document.getElementById('background');
@@ -36,7 +38,12 @@ function readMap() {
   const work = dlg && dlg.querySelector('.map-section.map-work');
   const hd = work && work.querySelector('.map-head');
   const tipOf = (n) => (n ? [n.title, ...Object.values(n.dataset || {}), n.getAttribute('aria-description') || ''].filter(Boolean).join(' | ') : '');
-  return { pill: !!bg && !bg.hidden, open: !!bg && bg.open === true, dialog: !!dlg, label: t(hd && hd.querySelector('.map-label')), badge: t(hd && hd.querySelector('.map-badge')),
+  const stopOf = (b) => (b ? { tip: b.title, off: b.getAttribute('aria-disabled') === 'true' || b.classList.contains('off'), disabled: b.disabled } : null);
+  const rows = [...document.querySelectorAll('#mapView .mv-tables section[data-table="work"] tr.mv-row')].map((tr) => {
+    const b = tr.querySelector('.map-stop');
+    return { key: b ? b.dataset.key || '' : '', name: t(tr.querySelector('td.mv-col-name')), stop: stopOf(b) };
+  });
+  return { pill: !!bg && !bg.hidden, open: !!bg && bg.open === true, dialog: !!dlg, rows, label: t(hd && hd.querySelector('.map-label')), badge: t(hd && hd.querySelector('.map-badge')),
     note: tipOf(hd), cards: work ? [...work.querySelectorAll('.map-item')].map((it) => { const b = it.querySelector('.map-stop');
       return { key: it.dataset.key || '', words: t(it).slice(0, 200), stop: b ? { tip: b.title, off: b.getAttribute('aria-disabled') === 'true' || b.classList.contains('off'), disabled: b.disabled } : null }; }) : [] };
 }
@@ -62,18 +69,21 @@ async function run(t) {
     await f.evaluate(post, map);
     const pill = await until(async () => { const r = await f.evaluate(readMap).catch(() => null); return r && r.pill ? r : null; }, 5000, 100);
     if (!check(!!pill, 'antigravity map: with work left running the page shows the map\'s pill', await f.evaluate(readMap).catch(() => null))) return;
-    await MAP_DIALOG.open(f);
-    const r = await until(async () => { const x = await f.evaluate(readMap).catch(() => null); return x && x.dialog && x.cards.length === 2 ? x : null; }, 5000, 100) || await f.evaluate(readMap).catch(() => null);
-    check(!!r && r.label === 'Work left running' && r.badge === '2', 'antigravity map: the map lists both under Work left running, 2', r);
+    await MAP_DIALOG.table(f);
+    const tr = await until(async () => { const x = await f.evaluate(readMap).catch(() => null); return x && x.rows.length === 2 ? x : null; }, 5000, 100) || await f.evaluate(readMap).catch(() => null);
+    const run1 = tr && tr.rows.find((c) => c.key === 'run:4242:r1');
+    const cmd = tr && tr.rows.find((c) => c.key === 'detached:0:watch');
+    check(!!run1 && run1.name === 'Nightly build' && !!run1.stop && !run1.stop.off && run1.stop.tip === ENGINE_TIP,
+      `antigravity map: the map's Background tasks table has a row for the run, whose Stop says "${ENGINE_TIP}"`, tr && tr.rows);
+    check(!!cmd && !!cmd.stop && cmd.stop.off && cmd.stop.tip === NO_PID, `antigravity map: and one for the command, whose Stop is greyed out and says "${NO_PID}"`, cmd);
+    const side = await MAP_DIALOG.pick(f, /^Nightly build$/);
+    const r = await until(async () => { const x = await f.evaluate(readMap).catch(() => null); return x && x.dialog && x.open && x.cards.length === 2 ? x : null; }, 5000, 100) || await f.evaluate(readMap).catch(() => null);
+    check(side === 'list' && !!r && r.label === 'Work left running' && r.badge === '2', "antigravity map: a click on the run's row shows the map's list beside the tables, both under Work left running, 2", { side, r });
     check(!!r && r.note.includes(NOTE), 'antigravity map: the section\'s hover text is Antigravity\'s own, of commands that left Antigravity', r && r.note);
-    const run1 = r && r.cards.find((c) => c.key === 'run:4242:r1');
-    const cmd = r && r.cards.find((c) => c.key === 'detached:0:watch');
-    check(!!run1 && !!run1.stop && !run1.stop.off && run1.stop.tip === ENGINE_TIP, `antigravity map: the run's Stop says "${ENGINE_TIP}"`, run1);
-    check(!!cmd && !!cmd.stop && cmd.stop.off && cmd.stop.tip === NO_PID, `antigravity map: the command's Stop is greyed out and says "${NO_PID}"`, cmd);
     await page.mouse.move(2, 450);
     await shot('antigravity-map-01-work', { on: page, part: EDITOR, features: ['antigravity-map'],
-      expect: 'An Antigravity conversation in a dark theme with its Agent map open over it: the conversation\'s own card, then a "Work left running" section with 2 in a badge and two cards, "nohup ./watch.sh" with its Stop greyed out and "Nightly build" with a Stop button; the run\'s line under its title says "opencode run", the map\'s word for an entry of that kind, which the step made up. Not: "OpenCode" or "Claude Code" in the section\'s heading or the conversation\'s own card, a card twice, or the dialog cut off.' });
-    await f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); }).catch(() => {});
+      expect: 'An Antigravity conversation in a dark theme with its agent map\'s tables in its place: a "Background tasks" table with two rows, "nohup ./watch.sh" with its Stop greyed out and "Nightly build" with a Stop button, the "Nightly build" row selected; beside the tables at the right, the map\'s list: the conversation\'s own card, then a "Work left running" section with 2 in a badge and the two cards; the run\'s line under its title says "opencode run", the map\'s word for an entry of that kind, which the step made up. Not: "OpenCode" or "Claude Code" in a heading or the conversation\'s own card, a row or a card twice, or the list cut off.' });
+    await MAP_DIALOG.leave(f).catch(() => {});
     await f.evaluate(post, { type: 'agentMap', shown: false });
     await sleep(300);
   } finally {

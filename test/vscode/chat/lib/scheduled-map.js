@@ -11,13 +11,15 @@
  * made, which waits for the user's approval (nothing in this version makes one: a model's tools come later). It turns
  * the setting off and on, which has the window read the list again. Then:
  *
- * - the pill under the message box counts the tasks with the timers, and the Agent map's Scheduled tasks section lists
- *   both, each with how often it runs ("Weekdays at 09:03 · 3 9 * * 1-5" on a line of its own, the card's hover text
+ * - the pill under the message box counts the tasks with the timers; the Agent map's Timers table, which the pill and
+ *   the view's Table switch show, has a row for each with its Pause (greyed out for the model's task), and a click on
+ *   one shows the map's list beside the tables, whose Scheduled tasks section lists both, each with how often it runs ("Weekdays at 09:03 · 3 9 * * 1-5" on a line of its own, the card's hover text
  *   naming the whole cron line and the zone), its next run (in the task's zone and in the reader's for the user's
  *   task), its state, and Run now,
  *   Pause or Resume, Edit and Delete; the model's task cannot run or pause before it is approved; under them is
  *   Schedule a task for this conversation;
- * - Pause pauses the user's task (Paused, Resume in place of Pause) and Resume makes it active again;
+ * - Pause in its row of the table pauses the user's task (Paused, Resume in place of Pause, in the row and on its card)
+ *   and Resume there makes it active again;
  * - Run now sends its prompt: the message folds to a line naming the task, as a wake-up's prompt folds on an OpenCode
  *   page, whose hover says the task sent it; opened, it shows the prompt, and the line the model reads shows nowhere;
  * - a card over the message box shows the model's task whole, with Approve and Reject; Reject cancels it, and the card
@@ -52,10 +54,13 @@ function read() {
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),
   })) : [];
+  /* The Timers table's rows: their buttons, by the task's key. */
+  const table = [...document.querySelectorAll('#mapView .mv-tables section[data-table="timers"] tr.mv-row')].map((tr) => ({ name: text(tr.querySelector('td.mv-col-name')),
+    buttons: [...tr.querySelectorAll('button.map-act[data-act]')].map((b) => ({ key: b.dataset.key || '', act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })) }));
   const card = document.querySelector('#dock > .task-ask-wrap');
   const pill = document.querySelector('#background:not([hidden]) > summary');
   return {
-    pill: pill ? text(pill) : '', open: !!dlg, heading: sec ? text(sec.querySelector('.map-head')) : '', rows, entry: !!(sec && sec.querySelector('.map-new-task')),
+    pill: pill ? text(pill) : '', open: !!dlg, heading: sec ? text(sec.querySelector('.map-head')) : '', rows, table, entry: !!(sec && sec.querySelector('.map-new-task')),
     card: card ? { title: text(card.querySelector('.task-ask-title')), prompt: (card.querySelector('.task-ask-prompt') || {}).textContent || '',
       facts: [...card.querySelectorAll('.task-ask-fact')].map((f) => [text(f.querySelector('.task-ask-key')), text(f.querySelector('.task-ask-val'))]),
       buttons: [...card.querySelectorAll('.task-ask-acts button')].map(text), beforeBox: card.nextElementSibling === document.querySelector('#dock > form') || !!card.closest('#dock'),
@@ -127,7 +132,15 @@ async function run(t) {
     // S2. The pill, the map's section and the card.
     const pill = await when((r) => /2 timers/.test(r.pill));
     check(!!pill, 'scheduled-map: the pill counts the two tasks as timers', pill || await now());
-    await MAP_DIALOG.open(c.f);
+    await MAP_DIALOG.table(c.f);
+    const tabled = await when((r) => r.table.length === 2);
+    const tableRow = (r, name) => r && r.table.find((x) => x.name === name);
+    const mineRow = tableRow(tabled, 'Weekday check'), modelRow = tableRow(tabled, 'Model check');
+    check(!!mineRow && mineRow.buttons.map((b) => [b.act, b.text, b.off]).join() === 'pause,Pause,false' && mineRow.buttons[0].key === `schedule:${MINE}`
+      && !!modelRow && modelRow.buttons.length === 1 && modelRow.buttons[0].act === 'pause' && modelRow.buttons[0].off && !!modelRow.buttons[0].title,
+      "scheduled-map: the map's Timers table has a row for each task with its Pause, greyed out with the reason for the model's task", tabled || await now());
+    const side = await MAP_DIALOG.pick(c.f, /Weekday check/);
+    check(side === 'list', "scheduled-map: a click on the user's task's row in the map's Timers table shows the map's list beside the tables", side);
     const listed = await when((r) => r.open && r.rows.length === 2 && r.entry);
     const mine = listed && listed.rows.find((x) => x.key === `schedule:${MINE}`);
     const model = listed && listed.rows.find((x) => x.key === `schedule:${MODEL}`);
@@ -139,22 +152,24 @@ async function run(t) {
     check(!!model && model.lines.some((l) => /Waiting for your approval/.test(l)) && model.buttons.filter((b) => b.off).map((b) => b.act).join() === 'run,pause',
       "scheduled-map: the model's task waits for approval and cannot run or pause yet", model || null);
     await shot('scheduled-map-00-map', { features: ['scheduled-map'], part: oc.EDITOR,
-      expect: 'An OpenCode chat tab with the Agent map open: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, "Model check" (grey dot, '
+      expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, a Timers table with a row for each task and a framed Pause at each row\'s right end, the "Model check" one greyed out, and beside the tables at the right the map\'s list: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, "Model check" (grey dot, '
         + '"Weekdays at 09:03 · 3 9 * * 1-5", "Waiting for your approval", Run now and Pause greyed out) and "Weekday check" (orange dot, "Weekdays at 09:03 · 3 9 * * 1-5", '
         + '"next Mon ... GMT+9 · your time ...", "not run yet"), each with Run now, Pause, Edit '
         + 'and Delete under it, then a "Schedule a task for this conversation" button. Nothing is cut off, overlaps or wraps inside a word.' });
 
-    // S3. Pause and Resume on the user's task.
-    await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="pause"]`); if (b) b.click(); }, `schedule:${MINE}`);
-    const paused = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /Paused/.test(x.lines[1]) && x.buttons.some((b) => b.act === 'resume'); });
-    check(!!paused, 'scheduled-map: Pause pauses the task, which offers Resume', paused || await now());
-    await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="resume"]`); if (b) b.click(); }, `schedule:${MINE}`);
-    const resumed = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /^next /.test(x.lines[1]) && x.buttons.some((b) => b.act === 'pause'); });
-    check(!!resumed, 'scheduled-map: Resume makes it active again', resumed || await now());
+    // S3. Pause and Resume on the user's task, in its row of the table.
+    const inRow = (r, act) => { const x = tableRow(r, 'Weekday check'); return !!x && x.buttons.some((b) => b.act === act && b.key === `schedule:${MINE}`); };
+    await c.f.click(`#mapView .mv-tables .map-act[data-act="pause"][data-key="schedule:${MINE}"]`).catch(() => {});
+    const paused = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /Paused/.test(x.lines[1]) && x.buttons.some((b) => b.act === 'resume') && inRow(r, 'resume'); });
+    check(!!paused, "scheduled-map: Pause in the task's row pauses it, which offers Resume in the row and on its card", paused || await now());
+    await c.f.click(`#mapView .mv-tables .map-act[data-act="resume"][data-key="schedule:${MINE}"]`).catch(() => {});
+    const resumed = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /^next /.test(x.lines[1]) && x.buttons.some((b) => b.act === 'pause') && inRow(r, 'pause'); });
+    check(!!resumed, 'scheduled-map: Resume there makes it active again', resumed || await now());
 
     // S3b. Run now: the task's message, folded to a line naming the task.
     await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="run"]`); if (b) b.click(); }, `schedule:${MINE}`);
-    await c.f.evaluate(() => { const d = document.getElementById('background'); if (d) d.open = false; });
+    /* The list closed and the conversation in place of the view, as a user leaves the map to read the log. */
+    await MAP_DIALOG.leave(c.f);
     const sent = await until(async () => { const r = await c.f.evaluate(timerRows).catch(() => null); return r && r.rows.length ? r : null; }, 60000, 250);
     const row = sent && sent.rows[0];
     check(!!row && row.label === 'Scheduled task "Weekday check"' && /^Look at the build log\./.test(row.preview) && row.tip === 'Sent by the scheduled task "Weekday check", not by you'
@@ -168,7 +183,6 @@ async function run(t) {
         + 'prompt "Look at the build log. / Say what broke, if anything did." in a grey box, as a wake-up\'s prompt is drawn. No "[Scheduled task" line is shown.' });
 
     // S4. The card over the message box, answered with Reject.
-    await c.f.evaluate(() => { const d = document.getElementById('background'); if (d) d.open = false; });
     const asked = await when((r) => !!r.card);
     const card = asked && asked.card;
     check(!!card && card.title === 'Approve the scheduled task "Model check"?' && card.prompt === PROMPT && card.buttons.join() === 'Approve,Reject'
@@ -183,7 +197,8 @@ async function run(t) {
     await c.f.evaluate(() => { const b = document.querySelector('#dock > .task-ask-wrap .task-ask-reject'); if (b) b.click(); });
     const rejected = await when((r) => !r.card);
     check(!!rejected, 'scheduled-map: Reject answers it, and the card goes', rejected || await now());
-    await MAP_DIALOG.open(c.f);
+    await MAP_DIALOG.table(c.f);
+    await MAP_DIALOG.pick(c.f, /Weekday check/);
     const left = await when((r) => r.open && r.rows.length === 1 && r.rows[0].key === `schedule:${MINE}`);
     check(!!left, 'scheduled-map: the rejected task leaves the map', left || await now());
 
@@ -199,6 +214,7 @@ async function run(t) {
     }, 20000, 250);
     check(!!formTab && typeof picked === 'string' && picked.endsWith(`\n${c.id}`), 'scheduled-map: the entry opens the form with this conversation chosen', { formTab, picked });
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => false);
+    await MAP_DIALOG.leave(c.f).catch(() => {});
 
     // S6. Off again.
     await setting(SETTING, false);

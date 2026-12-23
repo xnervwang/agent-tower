@@ -28,7 +28,8 @@
  * The host posts 'scheduling' { on, asks }: `on` whether the map shows the section (agentTower.chat.scheduledTasks),
  * `asks` the cards (src/scheduled-tasks/page.js says what each holds). chat.js loads this file as window.ScheduledTasks
  * after token-ask.js and makes one with create({ api, el, dock, form, joined }); its map draws mapItems(list, { el,
- * metaParts, acting }) and newButton({ el }). The tests require it.
+ * metaParts, acting }) and newButton({ el }), and a task's row in the agent map view's tables actButtons(task, { el,
+ * acting, only }), the card's buttons `only` names. The tests require it.
  */
 (function (root, factory) {
   const api = factory();
@@ -92,8 +93,20 @@
       words(next.local, 100) ? `In your time zone: ${words(next.local, 100)} (${words(next.localZone, 100)})` : '',
       last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', words(t.readOnly, 300)].filter(Boolean).join('\n');
     const acts = el('div', 'map-acts');
+    acts.append(...actButtons(t, { el, acting }));
+    const w = el('div', 'map-item');
+    w.dataset.key = t.key;
+    w.append(c, acts);
+    return w;
+  }
+  /* Task `t`'s buttons, in the order of its actions, each once; with `only`, the ones it names. One the host gives a
+     reason against (t.off) is greyed out with that reason for its hover text; all of them wait while the host does one
+     (`acting`). */
+  function actButtons(t, { el, acting = new Set(), only = null } = {}) {
+    const out = [];
+    if (!t || typeof t !== 'object' || typeof t.key !== 'string' || !t.key) return out;
     const waits = acting.has(t.key);
-    for (const a of (Array.isArray(t.actions) ? t.actions : []).filter((x, i, all) => ACTS[x] && all.indexOf(x) === i)) {
+    for (const a of (Array.isArray(t.actions) ? t.actions : []).filter((x, i, all) => ACTS[x] && all.indexOf(x) === i && (!only || only.includes(x)))) {
       const b = el('button', 'map-act', ACTS[a]);
       b.type = 'button';
       b.dataset.key = t.key;
@@ -105,12 +118,9 @@
         b.title = why;
       } else b.title = TIPS[a];
       if (waits) b.disabled = true;
-      acts.append(b);
+      out.push(b);
     }
-    const w = el('div', 'map-item');
-    w.dataset.key = t.key;
-    w.append(c, acts);
-    return w;
+    return out;
   }
   function newButton({ el }) {
     const b = el('button', 'map-act map-new-task', NEW);
@@ -230,5 +240,5 @@
     };
   }
 
-  return { create, mapItems, newButton, ACTS, TIPS, NEW };
+  return { create, mapItems, actButtons, newButton, ACTS, TIPS, NEW };
 }));
