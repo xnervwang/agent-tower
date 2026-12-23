@@ -21,7 +21,8 @@
  *     the old one's tab.
  *
  * The turn that runs is the stand-in's t1-menu-hold (helper/stand-in-turns/t1-menu-hold.js), which goes on until the
- * file it names exists. The folder is trusted again, and the channel setting, the tabs and the terminals put back.
+ * file it names exists. The step starts with every editor closed, so that no file an earlier step left open goes with
+ * its messages. The folder is trusted again, and the channel setting, the tabs and the terminals put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -69,6 +70,9 @@ function readMap() {
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
+  /* A file an earlier step left open would go with this step's messages (<ide_opened_file>), and the stand-in would
+     then not play the turn a message names: the step starts with no editor open. */
+  await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
   const was = await k.channels();
   const log = path.join(root, 't1-menu-session.jsonl');
   const ids = [];
