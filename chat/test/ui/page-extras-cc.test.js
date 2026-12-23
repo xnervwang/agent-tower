@@ -228,7 +228,7 @@ test('the panel sends the colour with the view, checked, and the extension sends
       return [views, panel.posted.filter((m) => m.type === 'userColor').length];
     } finally { panel.dispose(); }
   };
-  assert.deepEqual(await posted(() => '#90EE90'), [[{ type: 'view', focus: false, pin: true, toggle: false, map: false }, { type: 'userColor', color: '#90EE90' }], 2]);
+  assert.deepEqual(await posted(() => '#90EE90'), [[{ type: 'view', focus: false, pin: true, toggle: false, map: false, mapMode: 'graph' }, { type: 'userColor', color: '#90EE90' }], 2]);
   assert.deepEqual((await posted(() => 'red; background: url(x)'))[0][1], { type: 'userColor', color: '' }, 'not a colour: none');
   assert.deepEqual((await posted(() => { throw new Error('no settings'); }))[0][1], { type: 'userColor', color: '' });
   assert.deepEqual((await posted(null))[0][1], { type: 'userColor', color: '' }, 'without userColor: none');

@@ -6,10 +6,9 @@
 /*
  * The agent map's dialog for the window steps that read it, now that the pill under the message box shows the agent
  * map as a view in the conversation's place (chat/media/agent-map-view.js) rather than opening the dialog: open(f)
- * clicks the pill, which shows the view, and the view's List, in the column of its buttons at its right, which opens
- * the dialog over it, as the pill opened the dialog before; with nothing listed (no List button) it opens the dialog
- * as /tasks does. When the dialog closes, however the step closes it, the view gives way to the conversation again, so
- * that the step finds the page as the pill left it before.
+ * clicks the pill, which shows the view, and opens the dialog over it, as /tasks opens it where there is no view and
+ * as the pill opened it before. When the dialog closes, however the step closes it, the view gives way to the
+ * conversation again, so that the step finds the page as the pill left it before.
  */
 
 /* In the page. */
@@ -18,9 +17,7 @@ function openInPage() {
   if (!bg) return false;
   const pill = document.querySelector('#background > summary');
   if (pill && !document.body.classList.contains('map-view')) pill.click();
-  const list = document.querySelector('#mapView .mv-side .mv-list');
-  if (list && !list.hidden) list.click();
-  else bg.open = true;
+  bg.open = true;
   const leave = () => {
     if (bg.open) return;
     bg.removeEventListener('toggle', leave);

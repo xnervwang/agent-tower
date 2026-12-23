@@ -394,7 +394,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   asked.length = 0;
   try {
     panel.fromPage({ type: 'ready' });
-    assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true, map: false }]);
+    assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true, map: false, mapMode: 'graph' }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
     assert.deepEqual(set, [[true, conversation.id, true]], 'set for this page\'s conversation, by this page');
@@ -415,7 +415,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   const bare = setup();
   try {
     bare.panel.fromPage({ type: 'ready' });
-    assert.deepEqual(bare.panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: true, toggle: false, map: false }], 'without the option: off, pinned, no button');
+    assert.deepEqual(bare.panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: true, toggle: false, map: false, mapMode: 'graph' }], 'without the option: off, pinned, no button');
   } finally { bare.panel.dispose(); }
 });
 

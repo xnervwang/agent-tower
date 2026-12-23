@@ -1080,6 +1080,14 @@ function start(context, log, gate, channel, core) {
       showElsewhere(id, from);
       return true;
     },
+    /* Whether that view shows the map as the picture or as tables, kept and shown elsewhere the same way. */
+    mapMode: (id) => viewRecord.mapMode(id),
+    setMapMode: (mode, id, from) => {
+      if (viewRecord.mapMode(id) === mode) return true;
+      if (!viewRecord.setMapMode(id, mode)) return false;
+      showElsewhere(id, from);
+      return true;
+    },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
     /* A Codex page's context meter follows Codex's own setting (src/host/codex-settings-panel.js codexContextMeter). */
