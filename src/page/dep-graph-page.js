@@ -583,8 +583,28 @@
       if (key && e.from !== key && e.to !== key) continue;
       GC.edge(lines, e.kind === 'wait' ? labels : null, spec);
     }
+    dimLines();
+  }
+  /* The lines that do not meet the selected card faded, none with no card selected. */
+  function dimLines() {
+    for (const p of svg.querySelectorAll('.gc-edge')) p.classList.toggle('gc-dim', !!selected && p.dataset.from !== selected && p.dataset.to !== selected);
   }
 
+  /* What the graph on the page was drawn from: where its cards are, its lines, and what each card shows. A model with
+     its cards where they are has only the cards whose words changed drawn again, each in its place, and its lines drawn
+     again only when they changed: another conversation's latest line changes that card's hover, and the card under the
+     pointer, its hover and the lines stay. */
+  let drawnAt = '';
+  let drawnLines = '';
+  const drawnCards = new Map();
+  let legendSig = '';
+  const cardSig = (k, p) => JSON.stringify(k === OTHERS ? [k, p, model.others, words.others, words.othersNoYou] : [k, p, byKey.get(k)]);
+  /* Draws the card of `k` at `p` into `parent`. */
+  function drawCard(parent, k, p) {
+    if (k === OTHERS) { drawOthers(parent, p); return; }
+    const n = byKey.get(k);
+    if (n) drawNode(parent, n, p);
+  }
   function paint() {
     if (!model) return;
     if (doc.hidden) { pending = model; return; }
@@ -601,19 +621,35 @@
     const focused = wanted && !(dragging && dragging.moved) && byKey.has(wanted) && placed.has(wanted) ? wanted : '';
     if (wanted && !(dragging && dragging.moved)) wanted = '';
     if (focused) selected = focused;
-    svg.replaceChildren();
-    GC.defs(svg);
-    const world = el('g', { id: 'world' }, svg);
-    el('g', { class: 'edges' }, world);
-    const boxes = el('g', { class: 'boxes' }, world);
-    /* The counts above the cards, so that a line passing behind a card keeps its number in sight. */
-    el('g', { class: 'labels' }, world);
-    el('g', { class: 'guides' }, world);
-    drawEdges('');
-    for (const [k, p] of placed) {
-      if (k === OTHERS) { drawOthers(boxes, p); continue; }
-      const n = byKey.get(k);
-      if (n) drawNode(boxes, n, p);
+    const at = JSON.stringify([...placed]);
+    const lines = JSON.stringify([at, model.edges || []]);
+    const boxes = svg.querySelector('g.boxes');
+    if (boxes && at === drawnAt && !(dragging && dragging.moved)) {
+      if (lines !== drawnLines) { drawnLines = lines; drawEdges(''); }
+      const holder = el('g', {});
+      for (const [k, p] of placed) {
+        const sig = cardSig(k, p);
+        if (drawnCards.get(k) === sig) continue;
+        drawnCards.set(k, sig);
+        const old = [...boxes.children].find((g) => (k === OTHERS ? g.classList.contains('gc-chip') : g.dataset.key === k));
+        drawCard(holder, k, p);
+        const g = holder.lastChild;
+        if (old && g) old.replaceWith(g); else if (g) boxes.append(g);
+      }
+    } else {
+      drawnAt = at;
+      drawnLines = lines;
+      drawnCards.clear();
+      svg.replaceChildren();
+      GC.defs(svg);
+      const world = el('g', { id: 'world' }, svg);
+      el('g', { class: 'edges' }, world);
+      const layer = el('g', { class: 'boxes' }, world);
+      /* The counts above the cards, so that a line passing behind a card keeps its number in sight. */
+      el('g', { class: 'labels' }, world);
+      el('g', { class: 'guides' }, world);
+      drawEdges('');
+      for (const [k, p] of placed) { drawCard(layer, k, p); drawnCards.set(k, cardSig(k, p)); }
     }
     /* Fit takes in the lines too: one that goes round the cards may reach past them. */
     const bounds = boundsOf(placed);
@@ -625,11 +661,17 @@
         Object.assign(bounds, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
       }
     } catch (_) { /* not drawn yet */ }
-    svg.dataset.bounds = JSON.stringify(bounds);
-    $('empty').hidden = placed.size > 0;
-    $('empty').textContent = words.empty || '';
-    GC.legend(legendBox, legendItems(model));
-    if (model.more > 0) legendBox.append(html('span', 'gc-legend-item', fmt(words.more, model.more)));
+    const b = JSON.stringify(bounds);
+    if (svg.dataset.bounds !== b) svg.dataset.bounds = b;
+    if ($('empty').hidden !== placed.size > 0) $('empty').hidden = placed.size > 0;
+    if ($('empty').textContent !== (words.empty || '')) $('empty').textContent = words.empty || '';
+    const items = legendItems(model);
+    const sig = JSON.stringify([items, model.more]);
+    if (sig !== legendSig) {
+      legendSig = sig;
+      GC.legend(legendBox, items);
+      if (model.more > 0) legendBox.append(html('span', 'gc-legend-item', fmt(words.more, model.more)));
+    }
     if (dragging && dragging.moved) {
       const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(dragging.key)}"]`);
       if (g) g.classList.add('gc-dragging');
@@ -726,7 +768,8 @@
   function apply() {
     if (!fitted && svg.dataset.bounds) fit(JSON.parse(svg.dataset.bounds));
     const w = $('world');
-    if (w) w.setAttribute('transform', `translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`);
+    const t = `translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`;
+    if (w && w.getAttribute('transform') !== t) w.setAttribute('transform', t);
     if (selected) showPop(selected);
   }
 
@@ -739,20 +782,24 @@
   /* The selected card outlined, the lines that do not meet it faded, and its popover beside it. */
   function light() {
     for (const b of svg.querySelectorAll('.gc-card')) b.classList.toggle('gc-selected', b.dataset.key === selected);
-    for (const p of svg.querySelectorAll('.gc-edge')) p.classList.toggle('gc-dim', !!selected && p.dataset.from !== selected && p.dataset.to !== selected);
+    dimLines();
     if (selected) showPop(selected); else hidePop();
   }
-  function hidePop() { pop.hidden = true; pop.replaceChildren(); }
+  /* What the popover shows, to tell whether a new one says anything else. */
+  let popSig = '';
+  function hidePop() { if (!pop.hidden || pop.firstChild) { pop.hidden = true; pop.replaceChildren(); popSig = ''; } }
   function showPop(key) {
     const n = byKey.get(key);
     const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(key)}"]`);
     if (!n || !g) { hidePop(); return; }
-    pop.replaceChildren();
+    /* Its words built aside and put in only where they differ from those it shows: a model that changes nothing in it,
+       or a move of the view, leaves its buttons under the pointer. */
+    const box = html('div');
     const top = html('div', 'pop-head');
     top.append(html('span', `pop-mark pop-mark-${GC.ENGINES[n.sourceId] || 'other'}`), html('span', 'pop-title', n.title || n.sessionId));
-    pop.append(top);
-    pop.append(html('div', 'pop-place', [placeWords(n), n.supervisor ? words.supervisor : ''].filter(Boolean).join(' \u00b7 ')));
-    const row = (label, text, cls = '') => { const d = html('div', 'pop-row'); d.append(html('span', 'pop-label', label), html('span', `pop-text ${cls}`, text)); pop.append(d); };
+    box.append(top);
+    box.append(html('div', 'pop-place', [placeWords(n), n.supervisor ? words.supervisor : ''].filter(Boolean).join(' \u00b7 ')));
+    const row = (label, text, cls = '') => { const d = html('div', 'pop-row'); d.append(html('span', 'pop-label', label), html('span', `pop-text ${cls}`, text)); box.append(d); };
     row(words.last, n.last || '\u2014');
     const waits = [];
     if (n.waitsUser) waits.push(`${words.you} \u00b7 ${n.waitsUser}`);
@@ -773,8 +820,10 @@
     b1.addEventListener('click', () => open(n, 'open'));
     b2.addEventListener('click', () => open(n, 'openMap'));
     btns.append(b1, b2);
-    pop.append(btns);
-    pop.hidden = false;
+    box.append(btns);
+    const sig = `${key}\u0000${box.innerHTML}`;
+    if (sig !== popSig) { popSig = sig; pop.replaceChildren(...box.childNodes); }
+    if (pop.hidden) pop.hidden = false;
     /* Beside the card, where it covers no other card: right, left, below, above, each slid along to stay in the
        view; the first that covers none, else the one that covers least. */
     const r = g.getBoundingClientRect(), s = stage.getBoundingClientRect();
@@ -804,8 +853,8 @@
       }
       if (near) best = { p: near, c: 0 };
     }
-    pop.style.left = `${best.p.x}px`;
-    pop.style.top = `${best.p.y}px`;
+    if (pop.style.left !== `${best.p.x}px`) pop.style.left = `${best.p.x}px`;
+    if (pop.style.top !== `${best.p.y}px`) pop.style.top = `${best.p.y}px`;
   }
   /* Its buttons, and a double click, act for the card and close the popover. */
   function open(n, type) {
@@ -863,7 +912,8 @@
     }
     if (typeof msg.focus === 'string' && msg.focus) wanted = msg.focus;
     const t = new Date(msg.at || Date.now());
-    $('updated').textContent = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const said = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    if ($('updated').textContent !== said) $('updated').textContent = said;
     if (first) fitted = false;
     paint();
   });
