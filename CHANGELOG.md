@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4.0 - 2026-12-23
+
+### New
+
+- In a conversation's **Agent map**, a **Graph** and **Table** switch takes the place of **List** among the buttons halfway down the right edge. **Table** shows one table for each section of the map that has something in it. **Graph** brings back the drawing. Each conversation remembers the view you chose when you reopen its tab or reload the window.
+- In the **Agent map** tables, each row shows the item's name, the details from its card's second line, its state and badges, and the count on its line in the drawing. **Under way** rows also show what each item waits on. **Subagents** and **Background tasks** show how long each item has run; **Subagents** also shows token counts, and **Background tasks** has a **PID** column and a **Started** column with the start time and, for tasks started on another day, the date. Tables wider than the view scroll sideways.
+- At the right end of an **Agent map** table row, use **Open** for another conversation, **Stop agent** for a running subagent and **Stop** for running background work. When the conversation contains the call that started the item, **Show in conversation** closes the map and takes you to that call. In **Timers**, use **Remove** for a wake-up and **Pause** or **Resume** for a scheduled task; when **Pause** is greyed out, hover over it to see why the task can't be paused yet, for example if it needs your approval. **Show ended** adds ended items to their tables.
+
+### Changes
+
+- On Codex and OpenCode pages, the **Agent map** tables show what the conversation started. On OpenCode pages, click a scheduled task, a wake-up or a command left running detached to see the list beside the drawing or tables. In the Codex drawing, clicking the conversation's own card opens it.
+
+### Fixes
+
+- On all chat pages, **Focus view**, the subagent filter and the **Agent map** stay as you set them when you turn them on or off. Previously, your change could be undone a moment later.
+
 ## 2.3.2 - 2026-12-22
 
 ### Changes
