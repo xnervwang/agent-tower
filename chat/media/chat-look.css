@@ -504,6 +504,50 @@ body .msg.reply.tl.remark[data-steps]::after {
 body .msg.reply.tl.remark[data-steps="first"]::after {
   top: calc(var(--dot-mid) + 7px);
 }
+/* And a thought the model wrote as narration (chat.js createNarration), a step of its turn as the new look draws one
+   (markLines): its words where a call's are, its time line over them as a reply's, and the panel's resting dot on the
+   turn's line in the middle of the words' first line (--words-top, where they start under the time line; --words-mid,
+   half a line, or more for a first heading, as the panel's --dot-middle has it). The dot is the panel's quiet ink 64% of
+   the way from the page's ground, 72% in a light theme and all of it in a high contrast one. The old look's rules for a
+   reply's line from its dot (chat.css data-line) are outweighed where they would move this one's. */
+body .msg.reply.tl.narration {
+  --words-top: 33px;
+  --words-mid: .5lh;
+  padding-left: 20px;
+}
+body[data-agent="Claude Code"] .msg.user + .msg.reply.tl.narration {
+  --words-top: 37.5px;
+}
+body .msg.reply.tl.narration:has(> .md > h1:first-child) {
+  --words-mid: .93em;
+}
+body .msg.reply.tl.narration:has(> .md > h2:first-child) {
+  --words-mid: .82em;
+}
+body .msg.reply.tl.narration::before {
+  display: block;
+  top: calc(var(--words-top) + var(--words-mid) - 3.5px);
+  background: color-mix(in srgb, var(--cc-quiet, var(--muted)) var(--rest-ink, 64%), var(--at-bg, transparent));
+}
+body.vscode-light .msg.reply.tl.narration::before {
+  --rest-ink: 72%;
+}
+body.vscode-high-contrast .msg.reply.tl.narration::before {
+  --rest-ink: 100%;
+}
+body .msg.reply.tl.narration[data-steps]::after {
+  --dot-mid: calc(var(--words-top) + var(--words-mid));
+  display: block;
+}
+body .msg.reply.tl.narration[data-steps="first"]::after {
+  top: calc(var(--dot-mid) + 7px);
+}
+body .msg.reply.tl.narration[data-steps="mid"]::after {
+  top: 0;
+}
+body .msg.reply.tl.narration[data-steps="last"]::after {
+  height: calc(var(--dot-mid) - 7px);
+}
 body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
   max-width: none;
 }

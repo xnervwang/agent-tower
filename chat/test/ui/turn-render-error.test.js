@@ -64,7 +64,7 @@ test('on every page, a Codex page as well, only the row that threw is replaced, 
   assert.doesNotMatch(broke, /AGENT/, 'the same card on every page');
   /* Standing for a step of its turn's line, on the pages other than Codex's, as the new look keeps the part in its row. */
   assert.match(body('hideTurn'), /if \(first\) cardRows\.set\(broken\.card, first\.el\);/, 'the row it stands for');
-  assert.match(body('markLines'), /const hid = cardRows\.get\(n\);\n\s*if \(hid\) \{\n\s*const step = LOOK === 'panel' && hid\.classList\.contains\('tl'\) && \(!hid\.classList\.contains\('reply'\) \|\| remarks\.has\(n\)\);\n\s*n\.classList\.toggle\('tl', step\);\n\s*n\.classList\.toggle\('part-broken-step', step\);/,
+  assert.match(body('markLines'), /const hid = cardRows\.get\(n\);\n\s*if \(hid\) \{\n\s*const step = LOOK === 'panel' && hid\.classList\.contains\('tl'\) && \(!hid\.classList\.contains\('reply'\) \|\| hid\.classList\.contains\('narration'\) \|\| remarks\.has\(n\)\);\n\s*n\.classList\.toggle\('tl', step\);\n\s*n\.classList\.toggle\('part-broken-step', step\);/,
     'read again each time the lines are drawn');
   assert.match(CSS, /body \.turn-broken\.part-broken-step::before \{\n\s*top: 19px;\n\s*background: var\(--fail\);\n\}/, 'its dot red');
   assert.match(body('hideTurn'), /const rows = ordered\.filter\(\(e\) => e\.item && brokenKey\(e\.item\) === key\);/);
