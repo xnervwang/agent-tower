@@ -18,8 +18,8 @@
  * map button and the pill say they are pressed and look it: each looks otherwise than it does back on the conversation
  * (the button's fill or its mark, the pill's colour), with the pointer off them; not pressed, the pill is framed as a
  * button. The view's buttons, Back to conversation, the switch between the picture and the tables (two cells in one
- * frame, the one showing pressed) and Dependencies, are a column at its right, halfway down the
- * picture, clear of every card, line, bar and the legend, at the page's width, about a side bar's width, 262px and
+ * frame, the one showing pressed) and Dependencies, are a column at its right, halfway down the view under its bar,
+ * evenly spaced, clear of every card, line, bar and the legend, at the page's width, about a side bar's width, 262px and
  * beside the details of an item; Dependencies opens the dependency graph's tab, with this conversation's card
  * selected where the graph draws it, and with that tab closed the conversation's tab shows the view again. While the view shows, the
  * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
@@ -30,7 +30,10 @@
  * edge and one width, no line running over a card or chip it does not join; the switch's Table shows the map's tables in
  * the picture's place and its Graph the picture again; and
  * view, a click on a subagent's card its details beside the picture. Read in a dark and a light theme, and with the
- * page about as narrow as a side bar.
+ * page about as narrow as a side bar. Graph and Table switched back and forth leave the column's buttons where they
+ * were, to within 1 px: at the page's width, about a side bar's width and 262px, with many of everything and with
+ * nothing to list, without links (Dependencies hidden), with the dependency graph's tab open, and entered by the map
+ * button or by the pill.
  *
  * On the Claude Code page also: a map and links with more of everything than the picture once drew of each (MANY: more
  * than six conversations in a section, twelve rows, ten pieces of work started here): every conversation, row, piece of
@@ -255,8 +258,9 @@ function readSide() {
 }
 /* What is wrong with the view's buttons `s` (readSide) over the view `r` (readView), as sentences: Back to
    conversation, the switch's Graph and Table and Dependencies shown in that order, each with its mark, name and hover,
-   one of the switch's two cells pressed. In a view SIDE_MIN wide or wider, a column of 32px buttons at the view's
-   right edge, halfway down the picture, clear of the bar at the top, the switch's cells one over the other in a frame
+   one of the switch's two cells pressed, Back to conversation, the switch's frame and Dependencies one gap apart. In a
+   view SIDE_MIN wide or wider, a column of 32px buttons at the view's right edge, its middle halfway down the view
+   under the bar at the top (the room the column is centred in, the same whatever shows), clear of that bar, the switch's cells one over the other in a frame
    as wide as a button; narrower, 26px buttons at the right end of that bar, clear of its title and Show ended, the
    cells side by side in a frame as high as one. Clear, either way, of the canvas, every card and line, the line of the
    requests, the legend, the message box's bar and the details beside the picture. */
@@ -285,11 +289,18 @@ function sideFaults(s, r) {
     if (s.head && Math.abs(s.side.right - (s.head.right - 12)) > 1) out.push(`the buttons end at ${s.side.right}, not at the bar's right end, ${s.head.right - 12}`);
   } else {
     if (Math.abs(s.side.right - s.view.right) > 1) out.push(`the column ends at ${s.side.right}, not at the view's right edge, ${s.view.right}`);
-    if (shown.length && s.canvas) {
+    if (shown.length && s.head) {
       const mid = (Math.min(...shown.map((b) => b.box.top)) + Math.max(...shown.map((b) => b.box.bottom))) / 2;
-      if (Math.abs(mid - (s.canvas.top + s.canvas.bottom) / 2) > 2) out.push(`the buttons' middle is at ${mid}, not halfway down the picture, ${(s.canvas.top + s.canvas.bottom) / 2}`);
+      const room = (s.head.bottom + s.view.bottom) / 2;
+      if (Math.abs(mid - room) > 1) out.push(`the buttons' middle is at ${mid}, not halfway down the view under its bar, ${room}`);
     }
   }
+  /* Back to conversation, the switch's frame and Dependencies (where it shows), in their order down the column or
+     along the bar: one gap between each two. */
+  const parts = [(shown.find((b) => b.kind === 'mv-back') || {}).box, s.modes, (shown.find((b) => b.kind === 'mv-graph') || {}).box].filter(Boolean);
+  const gaps = parts.slice(1).map((b, i) => Math.round((up ? b.left - parts[i].right : b.top - parts[i].bottom) * 10) / 10);
+  if (gaps.some((g) => g < 2)) out.push(`the column's buttons touch or overlap: gaps ${gaps.join(', ')}px`);
+  if (gaps.length > 1 && Math.max(...gaps) - Math.min(...gaps) > 1) out.push(`the gaps between the column's buttons are ${gaps.join(', ')}px, not one size`);
   for (const b of shown) {
     const box = b.box;
     /* A cell of the switch is a button's size within the frame's 1px edge. */
@@ -384,9 +395,58 @@ async function onePage(t, p, theme) {
       bad = sideFaults(s, r);
       return !bad.length;
     }, 3000, 150).catch(() => {});
-    check(!bad.length, `agent map view, ${label}, ${at}: Back to conversation, the switch and Dependencies stand in a column at the view's right halfway down the picture, or in a view narrower than ${MV.SIDE_MIN}px at the right end of the bar at the top, clear of every card, line, bar and the legend`,
+    check(!bad.length, `agent map view, ${label}, ${at}: Back to conversation, the switch and Dependencies stand in a column at the view's right halfway down the view under its bar, evenly spaced, or in a view narrower than ${MV.SIDE_MIN}px at the right end of the bar at the top, clear of every card, line, bar and the legend`,
       { faults: bad.slice(0, 8), view: s && s.view && s.view.width, up: s && s.up, buttons: s && s.buttons });
     return s;
+  };
+  /* Where the column's shown buttons stand: each one's kind and box, its top from the view's top; the view's height, and
+     `centre`, the middle of the room the column is centred in (under the bar at the top), from the view's top too. The
+     view ends at the message box's top, so it is shorter or taller as the box is: a Codex page puts a waiting request in
+     the box's place, and the view is then of another height than with the box. */
+  const spotOf = (s) => {
+    if (!s || !s.view) return null;
+    const top = s.view.top;
+    return { up: s.up, view: s.view.height, centre: s.head ? (s.head.bottom + s.view.bottom) / 2 - top : NaN,
+      buttons: s.buttons.filter((b) => b.box).map((b) => ({ kind: b.kind, left: b.box.left, top: b.box.top - top, width: b.box.width, height: b.box.height })) };
+  };
+  /* How spot `b` stands off spot `a`, as sentences: other buttons shown, or one moved or resized by more than 1 px. With
+     `inRoom` the tops are read from the middle of the room the column is centred in: where the view itself is of
+     another height in the two (the message box under it other), the buttons are where they should be when they stand
+     as far from that middle; that the middle is where the column's middle is, sideFaults reads each time. */
+  const apart = (a, b, only, inRoom) => {
+    if (!a || !b) return ['no reading of the column'];
+    if (a.up !== b.up) return [`the buttons ${b.up ? 'went up into' : 'came down out of'} the bar at the top`];
+    const pick = (x) => x.buttons.filter((y) => !only || only.includes(y.kind));
+    const [pa, pb] = [pick(a), pick(b)];
+    if (pa.map((x) => x.kind).join() !== pb.map((x) => x.kind).join()) return [`the column shows ${pb.map((x) => x.kind).join(', ')}, not ${pa.map((x) => x.kind).join(', ')}`];
+    const out = [];
+    const at = (x, y, k) => (k === 'top' && inRoom ? y.top - x.centre : y[k]);
+    pa.forEach((x, i) => { for (const k of ['left', 'top', 'width', 'height']) {
+      const [was, now] = [at(a, x, k), at(b, pb[i], k)];
+      if (!(Math.abs(was - now) <= 1)) out.push(`${x.kind} ${k}${inRoom && k === 'top' ? ' from the room\'s middle' : ''} ${now.toFixed(1)}, not ${was.toFixed(1)}`);
+    } });
+    return out;
+  };
+  /* The middle of the column of spot `x` from the middle of the room it is centred in: halfway between its first
+     button's top and its last one's bottom. */
+  const middleOf = (x) => (x && x.buttons.length ? (Math.min(...x.buttons.map((b) => b.top)) + Math.max(...x.buttons.map((b) => b.top + b.height))) / 2 - x.centre : NaN);
+  /* The column's spot now, with the pointer off it, once the view has drawn what it was just given. */
+  const spotNow = async () => { await page.mouse.move(2, 2); await sleep(MV.PAINT_MS + 250); return spotOf(await f.evaluate(readSide).catch(() => null)); };
+  /* Graph and Table switched back and forth, twice: the column's buttons where they were, to within 1 px, each time.
+     `refeed` gives the page again what the state needs before each reading, as the extension sends the page its own map
+     and links as they change. Resolves to the first spot. */
+  const steady = async (at, refeed) => {
+    const seen = [];
+    for (const m of ['graph', 'table', 'graph', 'table', 'graph']) {
+      if (refeed) await refeed();
+      await f.evaluate((sel) => { const b = document.querySelector(sel); if (b) b.click(); }, `#mapView .mv-side .mv-mode-${m}`).catch(() => {});
+      await when((r) => r.on && (m === 'table' ? !!r.tables && !r.canvas : r.canvas && !r.tables), 5000);
+      seen.push({ m, spot: await spotNow() });
+    }
+    const bad = seen.slice(1).flatMap((x, i) => apart(seen[0].spot, x.spot).map((w) => `${x.m} (${i + 2}): ${w}`));
+    check(!bad.length, `agent map view, ${label}, ${at}: Graph and Table switched back and forth leave the column's buttons in one place, within 1 px`,
+      { faults: bad.slice(0, 8), first: seen[0].spot });
+    return seen[0].spot;
   };
   const entriesWhen = (ok, ms = 5000) => until(async () => { const e = await entries(); return e && ok(e) ? e : null; }, ms, 200);
   /* Clicks `sel` as a person would, after checking that it is shown and nothing covers it, which a click from the page
@@ -427,6 +487,7 @@ async function onePage(t, p, theme) {
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
     const sided = await sideCheck('dark');
+    const wide = await steady('at the page\'s width');
     const named = (kind) => (sided && sided.buttons.find((b) => b.kind === kind)) || {};
     check(named('mv-back').name === 'Back to conversation' && named('mv-back').tip === 'Back to conversation'
       && named('mv-mode-graph').name === 'Graph' && named('mv-mode-graph').tip === 'Graph' && named('mv-mode-graph').pressed === 'true'
@@ -458,6 +519,10 @@ async function onePage(t, p, theme) {
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
     await press(f, '#background > summary', `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
+    const pilled = await spotNow();
+    const byPill = apart(wide, pilled, null, true);
+    check(!byPill.length, `agent map view, ${label}: entered by the pill, the column's buttons stand where they stood entered by the map button in the room under the bar, within 1 px`,
+      { faults: byPill.slice(0, 8), view: [wide && wide.view, pilled && pilled.view] });
     check(!!(await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.pressed === 'true')), `agent map view, ${label}: the view shown by the pill has both ways into it pressed`, await entries());
     await press(f, '#mapView .mv-side .mv-back', `${label}: Back to conversation`);
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
@@ -576,8 +641,14 @@ async function onePage(t, p, theme) {
       const graph = opened ? await until(async () => { const g = await graphNow(); return picked(g) ? g : null; }, 15000, 300) : null;
       check(!!opened && !!graph, `agent map view, ${label}: Dependencies opens the dependency graph's tab, with this conversation's card the one selected where the graph draws it`,
         { front: await front(), graph: graph || await graphNow() });
+      /* Where the graph's tab opens beside the conversation's, the view still shows: its column as steady there. */
+      if (opened && (await f.evaluate(() => document.visibilityState).catch(() => 'hidden')) === 'visible') await steady('with the dependency graph\'s tab open beside it');
       await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', DG_TAB).catch(() => false);
       check(!!(await when((r) => r.on && r.view, 10000)), `agent map view, ${label}: with the graph's tab closed, the conversation's tab shows the view again`, await read());
+      const back = await spotNow();
+      const afterGraph = apart(wide, back, null, true);
+      check(!afterGraph.length, `agent map view, ${label}: back from the dependency graph's tab, the column's buttons stand where they stood before it opened in the room under the bar, within 1 px`,
+        { faults: afterGraph.slice(0, 8), view: [wide && wide.view, back && back.view] });
     }
     await off();
 
@@ -594,13 +665,14 @@ async function onePage(t, p, theme) {
       await pictureOf(shot, `agent-map-view-0${tag === 'dark' ? n[0] : n[1]}-${engine}-${tag}`, { features: ['agent-map-view'], part: EDITOR,
         expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, ${engine === 'codex'
           ? 'and at the bottom only the row under the message box (Work locally): a Codex page puts a waiting request in the box\'s place, at the foot of the conversation, which the view covers'
-          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map" and Show ended; at the right, halfway down the picture, a column of three square buttons with an edge, their marks in the page's colour: a back arrow, a list and the dependency graph's mark, clear of every card and line; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
+          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map" and Show ended; at the right, halfway down the view, a column of three square buttons with an edge, their marks in the page's colour: a back arrow, a list and the dependency graph's mark, clear of every card and line; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
       if (tag === 'dark') {
         const laid = await widthTo(t, f, NARROW);
         const nr = await fed(f, engine, when);
         if (check(!!laid.width && !!nr, `agent map view, ${label}: the page is laid out about a side bar wide with the view showing`, { laid, view: !!nr })) {
           clean(nr, `${laid.width}px wide`);
           await sideCheck(`${laid.width}px wide`);
+          await steady(`${laid.width}px wide`);
         }
         await pictureOf(shot, `agent-map-view-0${n[2]}-${engine}-narrow`, { features: ['agent-map-view'], part: EDITOR,
           expect: `A ${label} chat page as narrow as a side bar showing the agent map view: two columns, this conversation's card and its rows at the left, every other section in one column at the right, all of it fitting the width without cards cut off, scrolled down if it is taller. Judge as the wide picture: compact cards, thin lines in lanes of their own, no words running out of a card, no line over a card.` });
@@ -608,6 +680,7 @@ async function onePage(t, p, theme) {
         const tight = await widthTo(t, f, TIGHT);
         if (check(!!tight.width && !!(await fed(f, engine, when)), `agent map view, ${label}: the page is laid out ${TIGHT}px wide with the view showing`, tight)) {
           await sideCheck(`${tight.width}px wide`);
+          await steady(`${tight.width}px wide`);
         }
         await layout(0);
       }
@@ -666,6 +739,36 @@ async function onePage(t, p, theme) {
         }
         await press(f, '#mapView .mv-side .mv-mode-graph', `${label}: Graph`);
         await when((x) => x.on && x.canvas && !x.tables);
+        /* The tables long enough to scroll. */
+        const many = await steady('with many of everything', async () => {
+          await f.evaluate((m) => window.postMessage(m, '*'), manyMap());
+          await f.evaluate((l) => window.postMessage({ type: 'agentLinks', links: l, off: false, now: Date.now() }, '*'), manyLinks());
+        });
+        // Nothing to list, then a window that gives no links (Dependencies hidden, a line saying so over the picture):
+        // the column as steady, and where it stood with many of everything.
+        const bare = (off) => async () => {
+          await f.evaluate((m) => window.postMessage(m, '*'), { type: 'agentMap', shown: true, me: { title: 'Agent map view', dot: 'working' }, subagents: [], background: [], detached: [], runs: [], scheduled: [], now: Date.now() });
+          await f.evaluate((o) => window.postMessage({ type: 'agentLinks', links: { key: 'test:agent-map-view', title: 'Agent map view', supervisors: [], manages: [], rows: [], waitedBy: [], relays: [], talks: [] }, off: o, now: Date.now() }, '*'), off);
+        };
+        await bare(false)();
+        const empty = await when((x) => x.on && x.canvas && x.things.length <= 1, 8000);
+        if (check(!!empty, `agent map view, ${label}: the view shows a map with nothing to list`, await read())) {
+          const none = await steady('with nothing to list', bare(false));
+          const vsMany = apart(many, none, null, true);
+          check(!vsMany.length, `agent map view, ${label}: with nothing to list, the column's buttons stand where they stood with many of everything in the room under the bar, within 1 px`,
+            { faults: vsMany.slice(0, 8), view: [many && many.view, none && none.view] });
+          await bare(true)();
+          const unlinked = await until(async () => { const s = await f.evaluate(readSide).catch(() => null); return s && s.buttons.some((b) => b.kind === 'mv-graph' && !b.box) ? s : null; }, 8000, 200);
+          if (check(!!unlinked, `agent map view, ${label}: in a window that gives no links, Dependencies is not in the column`, unlinked || await f.evaluate(readSide).catch(() => null))) {
+            const noLinks = await steady('without links, Dependencies hidden', bare(true));
+            /* One button fewer: the column is shorter, its middle where it was. */
+            const [was, now] = [middleOf(none), middleOf(noLinks)];
+            check(Math.abs(was - now) <= 1 && !!noLinks && noLinks.buttons.every((b, i) => Math.abs(b.left - none.buttons[i].left) <= 1),
+              `agent map view, ${label}: without links, the column of Back to conversation and the switch has its middle where the column with Dependencies had it, within 1 px, at the same right edge`,
+              { was, now, view: [none.view, noLinks && noLinks.view], buttons: noLinks && noLinks.buttons });
+          }
+        }
+        await feed(f, engine, false);
       }
       await off();
     }
