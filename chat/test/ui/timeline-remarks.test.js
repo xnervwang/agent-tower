@@ -53,8 +53,8 @@ test("remarkRows() would make a reply's text a remark once a call of its turn fo
     "no page makes a reply's text a remark, whatever its agent or look, so a call that follows one does not move its text");
   assert.equal((PAGE.match(/remarkRows\(/g) || []).length, 1, 'remarkRows runs on no page: only its own definition names it');
   assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
-  assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
-    'it joins the steps the line runs through, where any other reply ends them');
+  assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark \|\| \(row && n\.classList\.contains\('narration'\)\)\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
+    'it joins the steps the line runs through, as a narration does, where any other reply ends them');
 });
 
 test("a remark has a grey dot at its time and its words where a call's are, on the line down to the next call", () => {

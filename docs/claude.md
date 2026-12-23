@@ -157,7 +157,7 @@ A thinking row shows `Thinking…` while the model reasons, then the elapsed tim
 
 Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they are all open. New thinking rows follow the state you set with Ctrl+O. If you open or close a row yourself, it stays that way until you press Ctrl+O again. Opening the last thinking row while the model is still working also opens any thinking rows that follow.
 
-In some thinking blocks, the model writes to you between steps. Claude Code marks these blocks as narration. You see the text in a thinking row until the full block arrives. As in the Claude Code panel, the text then replaces the row. It has the same color and size as a reply and the same timestamp line above it. The text ends with `· summary` in smaller grey type.
+In some thinking blocks, the model writes to you between steps. Claude Code marks these blocks as narration. You see the text in a thinking row until the full block arrives. As in the Claude Code panel, the text then replaces the row. It has the same color and size as a reply and the same timestamp line above it. The text ends with `· summary` in smaller grey type. Like a tool call's row, it has a grey dot on the line that joins the turn's steps, and its text lines up with the calls' names.
 
 Narration has no `Thinking…` or `Thought for` label and no **Copy response** or bookmark buttons. You can't open or close it, even with Ctrl+O. `/copy` skips narration (see [Copy and export](#copy-and-export)). When you use **Export session**, narration appears as one of the model's replies.
 
