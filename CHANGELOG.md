@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.1 - 2026-12-22
+
+### Changes
+
+- In the **Conversation dependencies** tab, conversations appear in columns as in the **Agent map**, with this window's conversations in the middle. Moving outward, the left side shows their supervisors and then anyone waiting on them; the right side shows the conversations they manage and then the ones they wait on. A side with many cards uses two columns, with the second half a row lower so lines to its cards pass through gaps in the first column. Clicking **N more** below the right column shows the remaining conversations as cards in columns farther right.
+- A supervisor line goes straight across the gap between two columns and crosses a waiting line once if avoiding it would take a long detour.
+
 ## 2.3.0 - 2026-12-22
 
 ### New
