@@ -517,12 +517,20 @@ async function steps(ctx) {
     f = await chatPage();
     /* Whether process `pid` still runs; this test's own children are reaped as soon as they end. */
     const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
-    /* The agent map's cards of `kind` ('detached' or 'run'): their text and whether their Stop is enabled. */
-    const cards = (kind) => f.evaluate((k) => [...document.querySelectorAll(`#background .map-work .map-item[data-key^="${k}:"]`)].map((it) => {
-      const stop = it.querySelector('.map-stop');
-      return { key: it.dataset.key, text: it.querySelector('.map-card').textContent.replace(/\u00a0/g, ' '), stop: !!stop && !stop.disabled && stop.getAttribute('aria-disabled') !== 'true' };
-    }), kind);
-    const stopCard = (key) => f.click(`#background .map-item[data-key="${key}"] .map-stop`);
+    /* The rows of `kind` ('detached' or 'run') in the agent map's Background tasks table, which the pill and the view's
+       Table switch show (lib/map-dialog.js): the item's key (its Stop's), its name and second line, and whether its
+       Stop is enabled. */
+    const rowsOf = (kind) => f.evaluate((k) => [...document.querySelectorAll('#mapView .mv-tables section[data-table="work"] tr.mv-row')].map((tr) => {
+      const stop = tr.querySelector('.map-stop');
+      const cell = (c) => ((tr.querySelector(`td.mv-col-${c}`) || {}).textContent || '').replace(/\u00a0/g, ' ');
+      return { key: stop ? stop.dataset.key : '', text: `${cell('name')} ${cell('details')}`, stop: !!stop && !stop.disabled && stop.getAttribute('aria-disabled') !== 'true' };
+    }).filter((r) => r.key.startsWith(`${k}:`)), kind);
+    /* The cards of `kind` in the map's list, which a click on such a row shows beside the tables, as a click on its
+       card does: work of these kinds has no details of its own. */
+    const listed = (kind) => f.evaluate((k) => [...document.querySelectorAll(`#background .map-work .map-item[data-key^="${k}:"]`)]
+      .map((it) => ({ key: it.dataset.key, text: it.querySelector('.map-card').textContent.replace(/\u00a0/g, ' ') })), kind);
+    const closeSide = () => f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });
+    const stopRow = (key) => f.click(`#mapView .mv-tables .map-stop[data-key="${key}"]`);
     const child = spawn('sleep', ['287'], { detached: true, stdio: 'ignore', env: { ...process.env, OPENCODE_SESSION_ID: autoId } });
     child.unref();
     try {
@@ -531,23 +539,30 @@ async function steps(ctx) {
       check(!!pill, 'the background pill counts the detached command', pill);
       const ringed = await until(async () => { const s = await ext('return api.test.snapshot(arg);', autoId); return s && s.activity === 'background' ? s : null; }, 5000);
       check(!!ringed && ringed.detached === 1, 'the conversation is in the background state once its turn is over', ringed);
-      if (pill) await MAP_DIALOG.open(f);
-      const rows = pill ? await until(async () => { const r = await cards('detached'); return r.length ? r : null; }, 5000) : [];
-      const mine = (rows || []).find((r) => /sleep 287/.test(r.text) && r.text.includes(`detached · pid ${child.pid} · started `));
-      check(!!mine, 'its card in the agent map shows the command line, the pid and when it started', rows);
+      if (pill) await MAP_DIALOG.table(f);
+      const rows = pill ? await until(async () => { const r = await rowsOf('detached'); return r.length ? r : null; }, 5000) : [];
+      const mine = (rows || []).find((r) => /sleep 287/.test(r.text));
+      check(!!mine && / left running · /.test(mine.text), "its row in the agent map's Background tasks table shows the command line and its kind, left running", rows);
       check(!!mine && mine.stop, 'and its Stop button is enabled', rows);
+      const side = mine ? await MAP_DIALOG.pick(f, /sleep 287/) : '';
+      const cards = side === 'list' ? await until(async () => { const r = await listed('detached'); return r.length ? r : null; }, 5000) : [];
+      check((cards || []).some((r) => /sleep 287/.test(r.text) && r.text.includes(`detached · pid ${child.pid} · started `)),
+        "a click on the row shows the map's list beside the tables, where its card shows the command line, the pid and when it started", { side, cards });
       if (pill) await shot('host-10-detached', { features: ['detached commands', 'agent map'], part: '#workbench\\.parts\\.editor',
-        expect: 'A dialog titled "Agent map" near the top of the darkened page. The conversation\'s row with no heading over it, then under a thin line WORK LEFT RUNNING with a badge "1": a framed card with a green dot and "sleep 287", under it the grey line "detached · pid <number> · started <time>, just now", and under the card a small framed "Stop" button. Behind the dark cover the pill under the box reads "1 detached". If the line does not fit the card it wraps between its parts, and neither line starts or ends with a "·".' });
+        expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, the Table cell of the switch in the column of buttons at the right pressed: a table headed "Background tasks" with "1", its one row "sleep 287" with its kind and a small framed "Stop" at the row\'s right end. Beside the tables at the right, a pane with the map\'s list: the conversation\'s row, then under WORK LEFT RUNNING with a badge "1" a framed card with a green dot, "sleep 287" and the grey line "detached · pid <number> · started <time>, just now". No words of a row run into the next column, and neither line of the card starts or ends with a "·".' });
+      await closeSide();
       if (mine && mine.stop) {
-        await stopCard(mine.key);
+        await stopRow(mine.key);
         const ended = await until(() => (alive(child.pid) ? null : true), 10000);
-        check(!!ended, 'Stop ends the detached command', { pid: child.pid });
-        const gone = await until(async () => ((await cards('detached')).some((r) => r.key === mine.key) ? null : true), 15000);
-        check(!!gone, 'and its card leaves the agent map, which closes once nothing is left in it',
+        check(!!ended, "Stop in the command's row of the table ends the detached command", { pid: child.pid });
+        const gone = await until(async () => ((await rowsOf('detached')).some((r) => r.key === mine.key) ? null : true), 15000);
+        check(!!gone, 'and its row leaves the table, the map closing once nothing is left in it',
           await f.evaluate(() => ({ hidden: document.getElementById('background').hidden, open: document.getElementById('background').open })));
       }
     } finally {
       try { process.kill(child.pid, 'SIGTERM'); } catch (_) { /* gone */ }
+      /* The picture again for the next look at the map, and the conversation in place of the view. */
+      await MAP_DIALOG.leave(f).catch(() => {});
     }
     await sleep(500);
     await ext('return api.test.rescanDetached();');
@@ -565,21 +580,27 @@ async function steps(ctx) {
       await ext('return api.test.rescanDetached();');
       const pill = await until(() => f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden && /1 opencode run/.test(b.querySelector('summary').textContent) ? b.querySelector('summary').textContent : null; }), 15000);
       check(!!pill && !/detached/.test(pill), 'the background pill counts it as an opencode run', pill);
-      if (pill) await MAP_DIALOG.open(f);
-      const rows = pill ? await until(async () => { const r = await cards('run'); return r.length ? r : null; }, 5000) : [];
-      const mine = (rows || []).find((r) => /opencode run look around/.test(r.text) && r.text.includes(`opencode run · pid ${runner.pid} · started `));
-      check(!!mine && mine.stop, 'its card has the command line, the pid and the start time, and a Stop button', rows);
+      if (pill) await MAP_DIALOG.table(f);
+      const rows = pill ? await until(async () => { const r = await rowsOf('run'); return r.length ? r : null; }, 5000) : [];
+      const mine = (rows || []).find((r) => /opencode run look around/.test(r.text));
+      check(!!mine && /opencode run/.test(mine.text.replace('opencode run look around', '')) && mine.stop, 'its row in the Background tasks table has the command line, its kind, and a Stop button', rows);
+      const side = mine ? await MAP_DIALOG.pick(f, /opencode run look around/) : '';
+      const cards = side === 'list' ? await until(async () => { const r = await listed('run'); return r.length ? r : null; }, 5000) : [];
+      check((cards || []).some((r) => /opencode run look around/.test(r.text) && r.text.includes(`opencode run · pid ${runner.pid} · started `)),
+        "and a click on the row shows its card in the map's list with the pid and the start time", { side, cards });
       const ringed = await until(async () => { const s = await ext('return api.test.snapshot(arg);', autoId); return s && s.activity === 'background' ? s : null; }, 5000);
       check(!!ringed, 'the conversation is in the background state while the run lasts', ringed);
       if (pill) await shot('host-10b-opencode-run', { features: ['detached commands', 'opencode run', 'agent map'], part: '#workbench\\.parts\\.editor',
-        expect: 'The "Agent map" dialog over the darkened page: under WORK LEFT RUNNING with a badge "1", one framed card with a green dot, "opencode run look around" and the grey line "opencode run · pid <number> · started <time>, just now", with a small framed "Stop" button under it. If the line does not fit the card it wraps between its parts, and neither line starts or ends with a "·".' });
+        expect: 'The agent map\'s tables in the conversation\'s place: a table headed "Background tasks" with "1", its one row "opencode run look around" with its kind and a small framed "Stop" at the row\'s right end. Beside them at the right, the map\'s list: under WORK LEFT RUNNING with a badge "1", one framed card with a green dot, "opencode run look around" and the grey line "opencode run · pid <number> · started <time>, just now". No words of a row run into the next column, and neither line of the card starts or ends with a "·".' });
+      await closeSide();
       if (mine && mine.stop) {
-        await stopCard(mine.key);
+        await stopRow(mine.key);
         const ended = await until(() => (alive(runner.pid) ? null : true), 10000);
-        check(!!ended, 'Stop ends the opencode run', { pid: runner.pid });
+        check(!!ended, "Stop in the run's row of the table ends the opencode run", { pid: runner.pid });
       }
     } finally {
       try { process.kill(runner.pid, 'SIGTERM'); } catch (_) { /* gone */ }
+      await MAP_DIALOG.leave(f).catch(() => {});
     }
     await sleep(500);
     await ext('return api.test.rescanDetached();');

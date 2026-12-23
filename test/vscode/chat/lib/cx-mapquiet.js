@@ -17,6 +17,7 @@
  * at the row's right.
  */
 const CTR = require('./cx-timeline-rows');
+const MAP_DIALOG = require('./map-dialog');
 const common = require('./t3-replies-common');
 
 const post = (chat, v) => chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
@@ -44,17 +45,33 @@ function readCard(sel) {
   } : null;
 }
 
-/* Opens the map on page `f`, waits for the extension's answer to it, then puts sub-agent `sub` on it, with the page's
-   clock at now. */
-async function mapWith(f, sleep, sub) {
-  await f.evaluate(() => { const bg = document.getElementById('background'); bg.hidden = false; bg.open = true; });
+/* Puts sub-agent `sub` on the map of page `f`, a page of `agent`, with the page's clock at now, and opens the map's list
+   as a user does (lib/map-dialog.js): /tasks on a Claude Code page; on a Codex page a click on this conversation's own
+   card in the picture the pill shows; on an OpenCode page, which shows a sub-agent's details for a click on its card, a
+   click in the map's tables on the row of a command left running detached, which has no details of its own. The
+   page's extension answers the map's opening with its own map: the sub-agent's is put on again after it, and the list
+   opened again if that closed it. */
+async function mapWith(f, sleep, sub, agent) {
+  const put = () => f.evaluate(([s, more]) => window.postMessage({ type: 'agentMap', shown: true, me: { title: 'This one', dot: 'stopped' }, subagents: [{ ...s, startMs: Date.now() - (s.ago || 0), lastActiveMs: s.active ? Date.now() : 0 }],
+    background: [], detached: more ? [{ key: 'detached:0:mq-watch', kind: 'detached', id: 'mq-watch', pid: 0, command: 'nohup ./watch.sh', title: '', startMs: Date.now() - 30000, stop: '' }] : [], runs: [], now: Date.now() }, '*'), [sub, agent === 'OpenCode']);
+  const show = async () => {
+    if (agent === 'Claude Code') return MAP_DIALOG.open(f);
+    if (agent === 'Codex') return MAP_DIALOG.me(f);
+    await MAP_DIALOG.table(f);
+    return MAP_DIALOG.pick(f, /watch\.sh/);
+  };
+  const open = () => f.evaluate(() => { const bg = document.getElementById('background'); return !!bg && bg.open && !!bg.querySelector('.map-dialog'); });
+  await put();
+  await sleep(300);
+  await show();
   await sleep(1500);
-  await f.evaluate((s) => window.postMessage({ type: 'agentMap', shown: true, me: { title: 'This one', dot: 'stopped' }, subagents: [{ ...s, startMs: Date.now() - (s.ago || 0), lastActiveMs: s.active ? Date.now() : 0 }],
-    background: [], detached: [], runs: [], now: Date.now() }, '*'), sub);
+  await put();
+  await sleep(300);
+  if (!await open()) await show();
 }
 /* The page's clock `ms` on from now, on a message that does nothing else (a Stop that went through). */
 const clockOn = (f, ms) => f.evaluate((by) => window.postMessage({ type: 'stopWork', ok: true, key: '', now: Date.now() + by }, '*'), ms);
-const shutMap = (f) => f.evaluate(() => { const bg = document.getElementById('background'); if (bg) bg.open = false; }).catch(() => {});
+const shutMap = (f) => MAP_DIALOG.leave(f).catch(() => {});
 
 async function quiet(t, chat) {
   const { check, shot, until } = t;
@@ -94,7 +111,7 @@ async function quiet(t, chat) {
 async function codexCard(t, chat) {
   const { check, shot, until, sleep } = t;
   const sel = '#background .map-card.bg-subagent';
-  await mapWith(chat, sleep, { key: 'subagent:mq-dirac', kind: 'subagent', id: 'mq-dirac', title: 'Dirac', dot: 'stopped', active: true, unseen: true, ago: 60000 });
+  await mapWith(chat, sleep, { key: 'subagent:mq-dirac', kind: 'subagent', id: 'mq-dirac', title: 'Dirac', dot: 'stopped', active: true, unseen: true, ago: 60000 }, 'Codex');
   const first = await until(() => chat.evaluate(readCard, sel).then((r) => (r && r.line ? r : null)), 8000) || await chat.evaluate(readCard, sel);
   check(!!first && first.line === 'active now' && /\nactive now$/.test(first.hover), "a Codex sub-agent last active as the map shows it: its card and its hover say active now", first);
   await clockOn(chat, 18 * 60000);
@@ -105,7 +122,7 @@ async function codexCard(t, chat) {
   const hovered = await until(() => chat.evaluate(readCard, sel).then((r) => (r && r.shownTip ? r : null)), 3000) || await chat.evaluate(readCard, sel);
   check(!!hovered && /active 18m ago$/.test(hovered.shownTip), 'the hover the pointer brings up reads active 18m ago', hovered && hovered.shownTip);
   await shot('cx-mapquiet-tip', { features: ['agent-map-hover-time'], part: '#workbench\\.parts\\.editor',
-    expect: 'A Codex conversation with the agent map open: a sub-agent card named Dirac with a bell, "active 18m ago" under its name, and a dark tip under the pointer reading "Dirac", "Has a reply you have not read." and "active 18m ago".' });
+    expect: 'A Codex conversation with the agent map in its place and the map\'s list beside the picture: a sub-agent card named Dirac with a bell, "active 18m ago" under its name, and a dark tip under the pointer reading "Dirac", "Has a reply you have not read." and "active 18m ago".' });
   await CTR.pointerAway(chat);
   await shutMap(chat);
 }
@@ -114,7 +131,7 @@ async function codexCard(t, chat) {
 async function rowCard(t, f, who) {
   const { check, until, sleep } = t;
   const sel = '#background .map-card.bg-subagent';
-  await mapWith(f, sleep, { key: 'subagent:mq-explore', kind: 'subagent', id: 'mq-explore', title: 'Explore the repository', ended: false });
+  await mapWith(f, sleep, { key: 'subagent:mq-explore', kind: 'subagent', id: 'mq-explore', title: 'Explore the repository', ended: false }, who);
   const first = await until(() => f.evaluate(readCard, sel).then((r) => (r && r.right ? r : null)), 8000) || await f.evaluate(readCard, sel);
   check(!!first && !!first.right && first.hover.endsWith(` · ${first.right}`), `${who}: a running sub-agent's row, its hover text ending with the time at its right`, first);
   await clockOn(f, 5 * 60000);

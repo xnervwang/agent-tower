@@ -9,8 +9,8 @@
  * A turn of the conversation makes a shell call that names a script; the step then starts that script and another one
  * no call names, each in a session of its own and carrying the conversation's OPENCODE_SESSION_ID, as `setsid nohup`
  * from OpenCode's shell leaves a command, and has the window read /proc again at once (api.test.rescanDetached(): a
- * reading serves for two seconds, and the turns here end sooner than that after one another). The Agent map lists
- * both under Detached commands. Both are killed: once the
+ * reading serves for two seconds, and the turns here end sooner than that after one another). The Agent map's tables,
+ * which its pill and Table switch show, list both under Background tasks. Both are killed: once the
  * window looks again (every 30 seconds while the conversation has such commands), the conversation gets one notice in a
  * turn of its own, drawn folded as Agent Tower's card (named Agent Tower notice, its text without the opening line the
  * model reads, chat/media/chat.js CARD_HEAD), naming the script its call started and not the other, and it answers.
@@ -25,16 +25,17 @@ const oc = require('./opencode-turns');
 /* The name Agent Tower's card of a notice has, in English. */
 const CARD_NAME = 'Agent Tower notice';
 
-/* In the page: the map's Detached commands, Agent Tower's notices and the log's words. */
+/* In the page: the detached commands in the map's Background tasks table, Agent Tower's notices and the log's words. */
 function read() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  const dlg = document.querySelector('#background .map-dialog');
-  /* The map's cards of detached commands, under Work left running, as lib/gap-host.js reads them. */
-  const cards = dlg ? [...dlg.querySelectorAll('.map-item[data-key^="detached:"] .map-card')].map(text) : [];
+  const tables = document.querySelector('#mapView .mv-tables');
+  /* The table's rows of detached commands, by the key of their Stop, as lib/gap-host.js reads them. */
+  const cards = tables && !tables.hidden ? [...tables.querySelectorAll('section[data-table="work"] tr.mv-row')]
+    .filter((tr) => { const s = tr.querySelector('.map-stop'); return !!s && /^detached:/.test(s.dataset.key || ''); }).map(text) : [];
   const pill = document.querySelector('#background > summary');
   const notices = [...document.querySelectorAll('#log details.aside')].filter((d) => d.offsetParent !== null).map((d) => ({
     words: text(d), tower: d.matches('.tower-notice'), name: text(d.querySelector('.tn-name')), raw: (d.querySelector('.aside-text') || {}).textContent || '' }));
-  return { status: document.body.dataset.status || '', open: !!dlg, detached: cards.join('\n'), pill: pill ? text(pill) : '', notices, log: text(document.getElementById('log')) };
+  return { status: document.body.dataset.status || '', open: !!tables && !tables.hidden, detached: cards.join('\n'), pill: pill ? text(pill) : '', notices, log: text(document.getElementById('log')) };
 }
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -69,10 +70,10 @@ async function run(t) {
     await c.ended('Both are running.');
     await ext('return api.test.rescanDetached();');
     await until(() => c.f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? true : null; }), 15000, 200);
-    await MAP_DIALOG.open(c.f);
+    await MAP_DIALOG.table(c.f);
     const listed = await when((r) => r.open && r.detached.includes(path.basename(own)) && r.detached.includes(path.basename(other)), 20000);
-    check(!!listed && /2 detached/.test(listed.pill), 'the background pill counts both, and the Agent map lists both among the work left running', listed || await now());
-    await c.f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });
+    check(!!listed && /2 detached/.test(listed.pill), "the background pill counts both, and the Agent map's Background tasks table lists both", listed || await now());
+    await MAP_DIALOG.leave(c.f);
 
     // D3. Both are killed; one notice comes, naming the watcher alone, and the conversation answers it.
     for (const pid of kids) { try { process.kill(-pid, 'SIGTERM'); } catch (_) { try { process.kill(pid, 'SIGTERM'); } catch (e) { /* gone */ } } }
