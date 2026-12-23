@@ -270,7 +270,7 @@ body[data-agent]:not(.vscode-high-contrast) #mapView .mv-mode-cell[aria-pressed=
   background: var(--vscode-list-inactiveSelectionBackground, #7f7f7f33);
 }
 #mapView .mv-table tr.mv-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 #mapView .mv-table tr.am-ended td:not(.mv-col-acts) {
