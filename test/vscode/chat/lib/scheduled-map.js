@@ -73,7 +73,8 @@ function timerRows() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const rows = [...document.querySelectorAll('#log .msg.user.line-msg[data-line="wake"]')].map((r) => {
     const head = r.querySelector('.line-head');
-    return { label: text(r.querySelector('.line-label')), preview: text(r.querySelector('.line-preview')), tip: head ? head.title : '', open: r.classList.contains('line-open'),
+    /* Its hover text, which the page's tip holds in data-tip while the pointer is on the line (claude-page-tip.js). */
+    return { label: text(r.querySelector('.line-label')), preview: text(r.querySelector('.line-preview')), tip: head ? head.title || head.getAttribute('data-tip') || '' : '', open: r.classList.contains('line-open'),
       body: text(r.querySelector('.user-box')), badge: text(r.querySelector('.wake-badge')), fired: r.classList.contains('fired') };
   });
   return { rows, raw: /\[Scheduled task|sent by its schedule/.test(document.getElementById('log').textContent) };
