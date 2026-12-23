@@ -3355,23 +3355,24 @@ async function main() {
             // details, which have a Stop button.
             await turn('Use the shell tool to start the command "sleep 25; echo bg-done" in the background, without waiting for it to finish. Then reply with only the word started and end your response at once.', '19');
             const bgLine = await until(() => chat.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? b.querySelector('summary').textContent : null; }), 20000);
-            /* The pill shows the agent map in the conversation's place, and the view's List opens the map's dialog over it
-               (lib/map-dialog.js); closing the dialog shows the conversation again. A row is drawn in the dialog while it
-               is closed too, so the rows are read only once they are shown. */
-            const bgOpen = bgLine ? await MAP_DIALOG.open(chat) : false;
+            /* The pill shows the agent map in the conversation's place, and the view's Table switch its tables
+               (lib/map-dialog.js), where the command has a row under Background tasks; a click on the row shows its
+               details beside the tables, as a click on its card does. */
+            const bgOpen = bgLine ? await MAP_DIALOG.table(chat) : false;
             const bgRows = bgOpen && await until(() => chat.evaluate(() => {
-              const rows = [...document.querySelectorAll('#background .map-work .map-item')].map((r) => {
-                const card = r.querySelector('.map-card');
-                return { key: r.dataset.key, text: card.textContent.replace(/\u00a0/g, ' '), row: card.classList.contains('map-row'), stop: !!r.querySelector('.map-stop'),
-                  shown: card.getClientRects().length > 0 };
+              const cell = (tr, c) => ((tr.querySelector(`td.mv-col-${c}`) || {}).textContent || '').replace(/\u00a0/g, ' ');
+              const rows = [...document.querySelectorAll('#mapView .mv-tables section[data-table="work"] tr.mv-row')].map((tr) => {
+                const stop = tr.querySelector('.map-stop');
+                return { key: tr.dataset.key, name: cell(tr, 'name'), details: cell(tr, 'details'),
+                  stop: stop ? (stop.getAttribute('aria-disabled') === 'true' ? 'off' : 'on') : 'none', shown: tr.getClientRects().length > 0 };
               });
               return rows.some((r) => r.shown) ? { rows, view: document.body.classList.contains('map-view') } : null;
             }), 5000);
-            const bgMine = ((bgRows && bgRows.rows) || []).find((r) => /sleep 25/.test(r.text) && r.shown);
-            check(!!bgRows && bgRows.view, "the background pill shows the agent map in the conversation's place, and the map's List opens its dialog with the command's row in sight", { bgLine, bgOpen, bgRows });
-            check(/^1 command$/.test(bgLine || '') && !!bgMine && /background command/.test(bgMine.text) && bgMine.row && !bgMine.stop,
-              'a command moved to the background shows on the background pill under the input box, and in its agent map as a row with what it runs and its kind, without a Stop of its own', { bgLine, bgOpen, bgRows });
-            if (bgMine) await chat.click(`#background .map-item[data-key="${bgMine.key}"] .map-card`);
+            const bgMine = ((bgRows && bgRows.rows) || []).find((r) => /sleep 25/.test(r.name) && r.shown);
+            check(!!bgRows && bgRows.view, "the background pill shows the agent map in the conversation's place, and its Table switch the tables, with the command's row in sight", { bgLine, bgOpen, bgRows });
+            check(/^1 command$/.test(bgLine || '') && !!bgMine && /^background task · /.test(bgMine.details) && bgMine.stop === (process.platform === 'linux' ? 'on' : 'off'),
+              "a command moved to the background shows on the background pill under the input box, and in the map's Background tasks table as a row with what it runs, its kind, and a Stop, usable on Linux and greyed out elsewhere", { bgLine, bgOpen, bgRows });
+            if (bgMine) await chat.click(`#mapView .mv-tables tr.mv-row[data-key="${bgMine.key}"] td.mv-col-name`);
             const bgDetail = bgMine && await until(() => chat.evaluate(() => {
               const d = document.querySelector('#background .map-task-detail');
               if (!d) return null;
@@ -3380,15 +3381,15 @@ async function main() {
               return { text: d.textContent.replace(/\u00a0/g, ' '), cmd: cmd ? cmd.textContent : '', stop: stop ? (stop.getAttribute('aria-disabled') === 'true' ? 'off' : 'on') : 'none' };
             }), 5000);
             check(!!bgDetail && /^Running · background command/.test(bgDetail.text) && bgDetail.cmd === '$ sleep 25; echo bg-done',
-              'a click on the row shows its details: Running, its kind, and the command it runs after "$ "', bgDetail);
+              'a click on the row shows its details beside the tables: Running, its kind, and the command it runs after "$ "', bgDetail);
             check(!!bgDetail && bgDetail.stop === (process.platform === 'linux' ? 'on' : 'off'),
               'its details have a Stop button, usable where /proc tells this conversation\'s processes apart (Linux) and greyed out elsewhere', bgDetail);
             await shot('19-background', { features: ['background pill', 'agent map'],
-              expect: 'A dialog over the darkened page with, at its top, a back arrow, a green dot, the title "sleep 25; echo bg-done" and a × at the right. Under it a line starting with a bold "Running", then "· background command · <n>s"; under that a framed box in a code font with "$ sleep 25; echo bg-done"; then a small framed "Stop" button. Behind the dark cover the agent map stands in the conversation\'s place, its "Agent map" heading at the top, and under the message box the pill reads "1 command".',
+              expect: 'The agent map\'s tables in the conversation\'s place, the Table cell of the switch at the right pressed: a "Background tasks" table whose one row, "sleep 25; echo bg-done", is selected and has a small framed "Stop" at its right end. Beside the tables at the right, a pane with, at its top, a back arrow, a green dot, the title "sleep 25; echo bg-done" and a × at the right; under it a line starting with a bold "Running", then "· background command · <n>s"; under that a framed box in a code font with "$ sleep 25; echo bg-done"; then a small framed "Stop" button. Under the message box the pill reads "1 command".',
               part: '#workbench\\.parts\\.editor' });
-            /* The dialog covers the permission buttons clicked below; closing it shows the conversation again. A command
-               that has ended by now took the dialog away with it. */
-            if (bgLine) await chat.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });
+            /* The view covers the permission buttons clicked below: the pane closed, the picture again for the next visit,
+               and the conversation in its place. A command that has ended by now took the map away with it. */
+            if (bgLine) await MAP_DIALOG.leave(chat).catch(() => {});
             const bgGone = await until(async () => {
               for (const b of await chat.$$('button[data-decision="allowOnce"]')) if (await b.isVisible()) await b.click();
               return chat.evaluate(() => document.getElementById('background').hidden && document.body.dataset.status === 'idle');

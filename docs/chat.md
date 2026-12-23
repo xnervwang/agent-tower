@@ -503,6 +503,8 @@ At the right end of a row, click **Open** to open another conversation, **Stop a
 
 In a Claude Code conversation, type `/tasks` or `/workflows` in the message box to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. Both commands work when nothing is running in the background. In that case, the dialog shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
 
+In Codex and OpenCode conversations, neither `/tasks` nor `/workflows` opens a dialog; choose **Table** in the map to see what the conversation started and use **Stop agent** or **Stop** to stop running work. In OpenCode, click the card or table row for a timer, a scheduled task, a wake-up, or a command left running detached to see the list beside the drawing or tables: these items have no details of their own, but if you click a subagent or a background command, you see its details. In Codex, click the conversation's own card in the drawing to see the list beside it.
+
 In Claude Code and OpenCode conversations, the list shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
