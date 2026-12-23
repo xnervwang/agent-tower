@@ -244,11 +244,16 @@ body[data-agent]:not(.vscode-high-contrast) #mapView .mv-mode-cell[aria-pressed=
 #mapView .mv-table .mv-col-ran {
   width: 76px;
 }
-#mapView .mv-table .mv-col-tokens {
+#mapView .mv-table .mv-col-tokens,
+#mapView .mv-table .mv-col-started {
   width: 104px;
 }
+#mapView .mv-table .mv-col-pid {
+  width: 64px;
+}
+/* As wide as the widest one button a row has, Stop agent, with the cell's padding. */
 #mapView .mv-table .mv-col-acts {
-  width: 72px;
+  width: 88px;
   text-align: right;
 }
 #mapView .mv-table.mv-acts-wide {

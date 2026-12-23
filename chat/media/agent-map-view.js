@@ -30,11 +30,12 @@
  * page's smaller buttons, the switch's cells side by side, onto a line of their own in the bar where it has no room
  * for them beside the title and Show ended; the canvas then has the view's whole width.
  *
- * create({ middle, pick, answer, back, graph, mode, actions, numbers }) puts the view in `middle` (#middle) and returns
+ * create({ middle, pick, answer, back, graph, mode, actions, numbers, facts }) puts the view in `middle` (#middle) and returns
  * { el, update(data), show(on), shown(), select(id), light(id), asks(n), mode(), setMode(m) }; `data` is { map, links,
  * linksOff, me, lang, now }, see agent-map-graph.js build; `linksOff`, in a window that gives no links and so has no
  * dependency graph, hides Dependencies. actions(info) gives the buttons of a table row's item, numbers(info) how long
- * a subagent or background work has run and its tokens; setMode(m) shows 'graph' or 'table' without calling mode().
+ * a subagent or background work has run and its tokens, facts(info) background work's process id and start time
+ * ({ pid, started }); setMode(m) shows 'graph' or 'table' without calling mode().
  */
 (function (root, factory) {
   const api = factory(root);
@@ -71,7 +72,7 @@
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
 
-  function create({ middle, pick, answer, back, graph, mode: onMode, actions, numbers }) {
+  function create({ middle, pick, answer, back, graph, mode: onMode, actions, numbers, facts }) {
     const doc = root.document;
     const G = root.ChatMapGraph;
     const GC = root.GraphCards;
@@ -277,10 +278,13 @@
     /* The tables of the map as it is (agent-map-tables.js), in the picture's place: drawn again only when what they say
        changed, the item lit (select, light) kept lit. */
     let tablesSig = '';
+    /* The room a column of the tables needs to show its words: the name and the details most, a time or a number less;
+       the buttons as wide as Stop agent, or as two buttons. */
+    const COL_ROOM = { name: 160, details: 160, pid: 64, started: 104, state: 96, waits: 96, rows: 96, count: 76, ran: 76, tokens: 104, acts: 88, actsWide: 210 };
     function paintTables() {
       legend.hidden = true;
       const next = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() });
-      const list = T ? T.tables(next, { lang: data.lang, numbers: typeof numbers === 'function' ? numbers : null }) : [];
+      const list = T ? T.tables(next, { lang: data.lang, numbers: typeof numbers === 'function' ? numbers : null, facts: typeof facts === 'function' ? facts : null }) : [];
       const sig = JSON.stringify([list.map((t) => [t.key, t.title, t.rows.map((r) => [r.id, r.ended, r.cells])]), lit, data.lang]);
       built = next;
       if (sig === tablesSig && tablesEl.firstChild) return;
@@ -307,6 +311,9 @@
         const most = Math.max(0, ...acts.map((a) => a.length));
         const columns = t.columns.filter((c) => c.key !== 'acts' || most > 0);
         const table = el('table', `mv-table${most > 1 ? ' mv-acts-wide' : ''}`);
+        /* At least as wide as its columns need to show their words (COL_ROOM): narrower than that, the table scrolls
+           sideways in the view rather than squeeze a column to nothing. */
+        table.style.minWidth = `${columns.reduce((n, c) => n + (c.key === 'acts' && most > 1 ? COL_ROOM.actsWide : COL_ROOM[c.key] || 80), 0)}px`;
         const thead = el('thead');
         const hr = el('tr');
         for (const c of columns) { const th = el('th', `mv-col-${c.key}`, c.text); th.scope = 'col'; hr.append(th); }
