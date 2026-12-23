@@ -2363,31 +2363,44 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   const subs = [];
+  /* Each source's own listeners, apart from the list's: a source taken out of the registry is unsubscribed (detach)
+     rather than kept, with the source it holds, until the list goes; one registered again gets a set of its own. */
+  const own = new Map();
   const watch = (e) => {
+    const mine = [];
+    own.set(e, mine);
     const d = sources.listen(e.source, 'onDidChangeSessions', () => { const st = lists.get(e.id); if (st) st.dirty = true; closeTempsNow(); schedule(); });
-    if (d) subs.push(d);
+    if (d) mine.push(d);
     const a = sources.listen(e.source, 'onDidChangeAccountInfo', () => schedule());
-    if (a) subs.push(a);
+    if (a) mine.push(a);
     /* Its row icons changed, as when it gives the New bar the icon of an agent not installed, or takes it back. */
     const icons = sources.listen(e.source, 'onDidChangeRowIcons', () => schedule());
-    if (icons) subs.push(icons);
+    if (icons) mine.push(icons);
     /* A source reports a tab's conversation once it knows it, which can be after the tab opened, with onDidFocus: the
        tabs are looked at again then rather than at the next tab event or tick. */
     const f = sources.listen(e.source, 'onDidFocus', () => { closeTempsNow(); schedule(); });
-    if (f) subs.push(f);
+    if (f) mine.push(f);
     /* What is on the screen besides the conversation in front changed, as a sidebar shown or hidden (markSeen). */
-    if (sources.supports(e.source, 'onScreen')) { const o = sources.listen(e.source, 'onDidChangeScreen', () => { closeTempsNow(); schedule(); }); if (o) subs.push(o); }
-    if (sources.supports(e.source, 'sessionsNotice')) { const n = sources.listen(e.source, 'onDidChangeSessionsNotice', () => schedule()); if (n) subs.push(n); }
+    if (sources.supports(e.source, 'onScreen')) { const o = sources.listen(e.source, 'onDidChangeScreen', () => { closeTempsNow(); schedule(); }); if (o) mine.push(o); }
+    if (sources.supports(e.source, 'sessionsNotice')) { const n = sources.listen(e.source, 'onDidChangeSessionsNotice', () => schedule()); if (n) mine.push(n); }
     if (sources.supports(e.source, 'sessionClose')) {
       const c = sources.listen(e.source, 'onDidCloseSession', (ev) => {
         const id = sources.get(ev, 'sessionId'), where = sources.get(ev, 'where');
         if (sources.usableId(id)) { remember([keyOf(e.id, id)], () => (where === 'sidebar' ? 'sidebar' : 'tab')); closeTempsNow(); schedule(); }
       });
-      if (c) subs.push(c);
+      if (c) mine.push(c);
     }
   };
   const watched = new Set();
   function attach() { for (const e of entries()) if (!watched.has(e)) { watched.add(e); watch(e); const st = lists.get(e.id); if (st) st.dirty = true; } }
+  /* A source taken out of the registry: its listeners go, and what the list keeps of it goes at the next refresh, which
+     drops the lists of the ids no longer registered. */
+  function detach(e) {
+    const mine = own.get(e);
+    own.delete(e);
+    watched.delete(e);
+    for (const d of mine || []) { try { d.dispose(); } catch (_) { /* gone */ } }
+  }
   subs.push(store.onDidChange(() => schedule(30)));
   if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(() => { noteTabs(); closeTempsNow(); schedule(50); }));
   /* The window coming back to the focus puts its conversation in front again (markSeen). */
@@ -2397,6 +2410,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     refresh: (o) => { attach(); return refresh(o); },
     /* `ms`, when it is a finite number, is how long to wait before the refresh; otherwise the usual debounce. */
     schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
+    detach: (e) => { if (e) detach(e); schedule(); },
     model: () => modelValue || (modelValue = buildModel()),
     /* The key of the conversation in front as the tabs and the sources say now, which the model has from its last
        refresh. */
@@ -2536,6 +2550,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (storeWatch) { try { storeWatch.close(); } catch (_) { /* gone */ } storeWatch = null; }
       try { fs.unlinkSync(shownFile()); } catch (_) { /* never written */ }
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      for (const e of [...own.keys()]) detach(e);
       store.dispose();
       history.dispose();
     },
