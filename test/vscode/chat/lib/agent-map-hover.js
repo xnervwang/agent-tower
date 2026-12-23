@@ -8,8 +8,10 @@
  * claude program given the map and links of the step agent-map-view: the pointer moved across cards, chips, lines,
  * counts and the view's buttons in the picture, and across the cells and buttons of the tables, each hover held long
  * enough for the page's tip to show, puts no node in the view or takes none out, but inside the element under the
- * pointer and the tip, and moves no button, card or row by more than 1 px (lib/hover-steady.js). A picture of each with
- * a tip on screen.
+ * pointer and the tip, and moves no button, card or row by more than 1 px (lib/hover-steady.js). Every card, chip, line
+ * and count shows the page's own tip, a conversation's card with what it is to this conversation, a row's name the facts
+ * of its card, the Time header what it counts. Pictures with a tip on screen: a button of the view, a card, a row's Open
+ * and the Time header.
  */
 const common = require('./t3-replies-common');
 const AMV = require('./agent-map-view');
@@ -74,8 +76,19 @@ async function run(t) {
     check(graph.length >= 15 && !gBad.length, 'agent map hover, Graph: the pointer across cards, chips, lines, counts and the view\'s buttons puts no node in the view or takes none out but inside the element under it and the tip, and moves no button or card',
       { hovers: g.length, tips: g.filter((x) => x.tip).map((x) => x.tip), faults: gBad.slice(0, 8) });
     check(g.some((x) => x.tip), 'agent map hover, Graph: the view\'s buttons show their tips meanwhile', g.filter((x) => x.what === 'a button of the view').map((x) => x.tip));
+    /* Every card, chip, line and count has the page's own tip, which says more than its words. */
+    const tipless = g.filter((x) => x.what !== 'a button of the view' && !x.tip).map((x) => `${x.what} "${x.words}"`);
+    check(!tipless.length, 'agent map hover, Graph: every card, chip, line and count shows the page\'s own tip', { tipless, tips: g.map((x) => x.tip.split('\n')[0]) });
     await shot('agent-map-hover-01-graph-tip', { features: ['agent-map-view'], part: EDITOR,
       expect: 'A Claude Code chat tab showing the agent map view, the pointer on the last of the square buttons in the column at the right (the dependency graph\'s mark) and its tip beside or under it, on the raised surface with a thin edge, reading "Open the dependency graph with this conversation selected in it". The picture as it is drawn without the pointer: no card, line or button moved, no line missing or faded more than the others.' });
+    const lead = (await f.$$('#mapView .mv-canvas .gc-card')).length ? await f.evaluateHandle(() => [...document.querySelectorAll('#mapView .mv-canvas .gc-card')].find((c) => c.textContent.includes('Plugin supervisor')) || null) : null;
+    const leadEl = lead && lead.asElement();
+    if (leadEl) {
+      const [r] = await steady.pass(t, f, [{ what: 'the supervisor\'s card', el: leadEl }]);
+      check(!!r.tip && /^Plugin supervisor\n/.test(r.tip) && /Leads this conversation/.test(r.tip), 'agent map hover, Graph: a conversation\'s card shows its whole title, where it is and what it is to this conversation in the page\'s tip', r.tip);
+      await shot('agent-map-hover-03-graph-card', { features: ['agent-map-view'], part: EDITOR,
+        expect: 'The agent map view, the pointer on the card "Plugin supervisor" under Supervised by, and next to it the page\'s own tip on the raised surface with a thin edge, one fact a line: "Plugin supervisor", where it is (tower [SSH: dev]), "Leads this conversation" and its messages. Nothing else of the picture changed by the hover.' });
+    }
 
     await faded('Graph');
 
@@ -98,6 +111,16 @@ async function run(t) {
     check(table.length >= 15 && !tBad.length, 'agent map hover, Table: the pointer across cells, column headers and buttons puts no node in the view or takes none out but inside the element under it and the tip, and moves no button or row',
       { hovers: tb.length, tips: tb.filter((x) => x.tip).map((x) => x.tip), faults: tBad.slice(0, 8) });
     check(tb.some((x) => x.what === 'a button of a row' && x.tip), 'agent map hover, Table: a row\'s buttons show their tips meanwhile', tb.filter((x) => x.what === 'a button of a row').map((x) => [x.words, x.tip]));
+    /* A row's name has the facts of its card, which say more than the name: always a tip. */
+    const nameless = tb.filter((x) => x.what === 'a name' && !(x.tip && x.tip.startsWith(x.words) && x.tip.length > x.words.length)).map((x) => [x.words, x.tip]);
+    check(!nameless.length, 'agent map hover, Table: a row\'s name shows the facts of its card in the page\'s tip', nameless);
+    const timeHead = (await f.$$('#mapView .mv-table th.mv-col-ran'))[0];
+    if (check(!!timeHead, 'agent map hover, Table: a table has a Time column', null)) {
+      const [r] = await steady.pass(t, f, [{ what: 'the Time header', el: timeHead }]);
+      check(r.tip === 'Time: how long it has run', 'agent map hover, Table: the Time column\'s header says what it counts in the page\'s tip', r.tip);
+      await shot('agent-map-hover-04-table-header', { features: ['agent-map-view'], part: EDITOR,
+        expect: 'The agent map view showing its tables, the pointer on the header "Time" of the subagents\' table, and next to it the page\'s own tip on the raised surface with a thin edge reading "Time: how long it has run". The tables otherwise as they are drawn.' });
+    }
     const open = (await f.$$('#mapView .mv-table td.mv-col-acts button.mv-open'))[0];
     if (open) {
       await steady.pass(t, f, [{ what: 'Open', el: open }]);

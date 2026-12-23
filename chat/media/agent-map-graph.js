@@ -30,6 +30,12 @@
  * stands for, { kind, title, tip, key?, sourceId?, sessionId?, detail?, row? }, `kind` being 'me', 'conv', 'sub',
  * 'work', 'timer', 'row', 'you', 'unknown', 'outside' or 'ended'; `detail` is the agent map key of the item whose
  * details a click shows. Nothing here reads the page: the tests load it directly.
+ *
+ * `me` is { title, dot, engine, turnStartedAt }, the last when its turn under way started. Each node's `tip` is its
+ * hover, one fact a line (WORDS tips): its whole words, its state, what it is to this conversation and the facts the
+ * map and the links have of it (an other conversation's state, latest line and rows doing come with the links); an
+ * edge's `tip` says what the line is from what to what by name and the rows it stands for, its `countTip` what its count
+ * counts; a heading's and a curve's `tip` say how many items the section holds and which row waits on which.
  */
 (function (root, factory) {
   const api = factory();
@@ -65,6 +71,31 @@
       legend: { manage: 'supervises', observe: 'observes', start: 'started here', relay: 'relayed or messaged', wait: 'waits on',
         mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'timer', here: 'this window',
         window: 'another window', background: 'Agent Tower background', none: 'not open' },
+      /* The hovers: one fact a line. */
+      tips: Object.freeze({
+        at: (clock, ago) => (ago === 'now' ? `${clock} (just now)` : `${clock} (${ago} ago)`),
+        rows: (doing, waiting) => `Rows: ${doing} doing, ${waiting} waiting`,
+        waitsYou: 'Rows that wait on your answer:', unnamed: 'Rows that wait on a conversation the plan does not name:',
+        turn: (t) => `Turn started ${t}`, latest: (t, line) => `Latest${t ? `, ${t}` : ''}: ${line}`, subs: (n) => `${n} subagents running`,
+        leads: 'Leads this conversation', observes: 'Observes this conversation', managed: 'This conversation supervises it',
+        watched: 'This conversation observes it', itWaitsYou: (n) => `${n} of its rows wait on your answer`,
+        waitedBy: 'Its rows that wait on this conversation:', waitsOnIt: 'Rows of this conversation that wait on it:',
+        eachOther: 'It and this conversation wait on each other', msgIn: (n, t) => `${n} messages from it${t ? `, last ${t}` : ''}`,
+        msgOut: (n, t) => `${n} messages to it${t ? `, last ${t}` : ''}`, started: (t) => `Started ${t}`, ended: (t) => `Ended ${t}`,
+        ran: (d) => `Ran ${d}`, pid: (p) => `PID ${p}`, model: (m) => `Model: ${m}`, doingNow: (s) => `Now: ${s}`,
+        backgrounded: 'Its task runs in the background', unseen: 'Has a reply nobody has read', active: (t) => `Last active ${t}`,
+        parked: 'Handed back its report; a command of its own still runs', command: (c) => `$ ${c}`, needs: 'Waits for your answer',
+        tokens: (n) => `${n} tokens`, cost: (c) => `Cost $${c}`, session: (s) => `Session ${s}`, leftBy: (s) => `Left running by claude -p ${s}`,
+        cron: (c, again) => `Schedule: ${c}${again ? ', repeats' : ', once'}`, next: (t) => `Next: ${t}`, last: (t) => `Last: ${t}`,
+        notArmed: 'Will not be delivered', expires: (t) => `Expires ${t}`, paused: 'Paused',
+        goalTokens: (used, budget) => `Tokens: ${used}${budget ? ` of ${budget}` : ''}`, goalTime: (d) => `Time: ${d}`,
+        since: (t) => `Since ${t}`, question: (q) => `Question: ${q}`, waitsOn: (x) => `Waits on: ${x}`, rowsOn: 'Rows that wait on it:',
+        endedList: 'What ended:', section: (text, n) => `${text}: ${n}`, bus: (to) => `Rows that wait on ${to}:`,
+        rowsN: (n) => `${n} rows`, messagesN: (n) => `${n} messages`,
+        line: Object.freeze({ manage: (a, b) => `${a} supervises ${b}`, observe: (a, b) => `${a} observes ${b}`, start: (a, b) => `${a} started ${b}`,
+          relay: (a, b) => `${a} relayed to or messaged ${b}`, wait: (a, b) => `${a} waits on ${b}`, mutual: (a, b) => `${a} and ${b} wait on each other`,
+          you: (a) => `${a} waits on you`, row: (a, b) => `${a} waits on ${b}`, timer: (a, b) => `${a} comes back to ${b}` }),
+      }),
     }),
     zh: Object.freeze({
       supervisedBy: '主管', waitingOnThis: '在等本对话', messages: '消息', thisConversation: '本对话', underWay: '在做、在等',
@@ -79,6 +110,28 @@
       endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '别人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
       legend: { manage: '主管', observe: '旁观', start: '本对话起的', relay: '转话或消息', wait: '在等', mutual: '互相等',
         you: '在等你', row: '在等另一行', timer: '定时', here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开' },
+      tips: Object.freeze({
+        at: (clock, ago) => (ago === 'now' ? `${clock}（刚刚）` : `${clock}（${ago}前）`),
+        rows: (doing, waiting) => `行：在做 ${doing}，在等 ${waiting}`,
+        waitsYou: '在等你回答的行：', unnamed: '在等计划没写名字的对话的行：',
+        turn: (t) => `本轮开始于 ${t}`, latest: (t, line) => `最近一句${t ? `（${t}）` : ''}：${line}`, subs: (n) => `${n} 个子 agent 在跑`,
+        leads: '主管本对话', observes: '旁观本对话', managed: '由本对话主管', watched: '由本对话旁观', itWaitsYou: (n) => `它有 ${n} 行在等你回答`,
+        waitedBy: '它在等本对话的行：', waitsOnIt: '本对话在等它的行：', eachOther: '它和本对话互相等',
+        msgIn: (n, t) => `它发来 ${n} 条${t ? `，最近 ${t}` : ''}`, msgOut: (n, t) => `发给它 ${n} 条${t ? `，最近 ${t}` : ''}`,
+        started: (t) => `开始于 ${t}`, ended: (t) => `结束于 ${t}`, ran: (d) => `已跑 ${d}`, pid: (p) => `PID ${p}`, model: (m) => `模型：${m}`,
+        doingNow: (s) => `正在：${s}`, backgrounded: '它的任务在后台跑', unseen: '有没人读过的回复', active: (t) => `最近活动 ${t}`,
+        parked: '已交回报告，自己起的命令还在跑', command: (c) => `$ ${c}`, needs: '在等你回答',
+        tokens: (n) => `${n} tokens`, cost: (c) => `花费 $${c}`, session: (s) => `会话 ${s}`, leftBy: (s) => `由 claude -p ${s} 留下`,
+        cron: (c, again) => `时间：${c}${again ? '，重复' : '，只一次'}`, next: (t) => `下次：${t}`, last: (t) => `上次：${t}`,
+        notArmed: '不会送达', expires: (t) => `到期 ${t}`, paused: '已暂停',
+        goalTokens: (used, budget) => `tokens：${used}${budget ? ` / ${budget}` : ''}`, goalTime: (d) => `用时：${d}`,
+        since: (t) => `开始等于 ${t}`, question: (q) => `问题：${q}`, waitsOn: (x) => `在等：${x}`, rowsOn: '在等它的行：',
+        endedList: '已结束的：', section: (text, n) => `${text}：${n}`, bus: (to) => `在等 ${to} 的行：`,
+        rowsN: (n) => `${n} 行`, messagesN: (n) => `${n} 条消息`,
+        line: Object.freeze({ manage: (a, b) => `${a} 主管 ${b}`, observe: (a, b) => `${a} 旁观 ${b}`, start: (a, b) => `${a} 起了 ${b}`,
+          relay: (a, b) => `${a} 给 ${b} 转话或发消息`, wait: (a, b) => `${a} 在等 ${b}`, mutual: (a, b) => `${a} 和 ${b} 互相等`,
+          you: (a) => `${a} 在等你`, row: (a, b) => `${a} 在等 ${b}`, timer: (a, b) => `${a} 定时回到 ${b}` }),
+      }),
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
@@ -102,6 +155,33 @@
     return m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
   };
   const DOTS = { working: 'working', waiting: 'needs', background: 'background', stopped: 'idle', idle: 'idle' };
+  /* The agents' names, for a hover. */
+  const ENGINE_NAMES = { 'claude-code': 'Claude Code', claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', 'opencode-plus': 'OpenCode', antigravity: 'Antigravity' };
+  const p2 = (n) => (n < 10 ? '0' : '') + n;
+  /* The time of `ms` as the page writes one (kit.js stamp without seconds): HH:MM, a day other than `now`'s with its
+     MM/DD in front, a year other than its own with the year too. */
+  const clockOf = (ms, now) => {
+    if (!(ms > 0)) return '';
+    const d = new Date(ms), n = new Date(now > 0 ? now : Date.now());
+    const t = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    if (d.toDateString() === n.toDateString()) return t;
+    const md = `${p2(d.getMonth() + 1)}/${p2(d.getDate())}`;
+    return `${d.getFullYear() === n.getFullYear() ? md : `${d.getFullYear()}/${md}`} ${t}`;
+  };
+  /* How long `ms` lasts: 45s, 5m 00s, 2h 05m. */
+  const lasting = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    return m < 60 ? `${m}m ${p2(s % 60)}s` : `${Math.floor(m / 60)}h ${p2(m % 60)}m`;
+  };
+  /* 12.4k, 1.2M. */
+  const kilo = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
+  /* A hover's lines: the words given, each on a line of its own, those empty left out. */
+  const lines = (...parts) => parts.flat(Infinity).map((x) => str(x)).filter(Boolean).join('\n');
+  /* The first `max` characters of `s`, its blank lines and runs of spaces closed up. */
+  const clip = (s, max = 240) => { const t = str(s).replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim(); return t.length > max ? `${t.slice(0, max - 1).trimEnd()}\u2026` : t; };
+  const msOf = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v ? Date.parse(v) || 0 : 0);
 
   /*
    * The lines between two columns run in the gap between them as a schematic does: level out of one box, down or up in
@@ -364,28 +444,48 @@
     const rows = l ? list(l.rows).filter((r) => r.state === 'doing' || r.state === 'waiting') : [];
     const asksN = rows.filter((r) => r.state === 'waiting' && r.waitingOn === 'user').length;
     const unnamedN = rows.filter((r) => r.state === 'waiting' && r.waitingOn === 'session' && !(r.awaits && r.awaits.kind === 'session')).length;
+    const X = W.tips;
+    /* When `ms` was, for a hover: its time and how long ago. */
+    const when = (ms) => { if (!(ms > 0)) return ''; const a = age(ms, now); return a ? X.at(clockOf(ms, now), a) : clockOf(ms, now); };
     const meId = id();
     const meDot = DOTS[str(me.dot)] || (str(me.dot) ? 'idle' : '');
-    nodes[meId] = { kind: 'me', title: str(me.title), tip: str(me.title), detail: 'me' };
+    const meTitle = str(me.title) || (l && l.title) || W.thisConversation;
+    const meEngine = str(me.engine) || (l && str(l.key).split(':')[0]) || '';
+    const doingN = rows.filter((r) => r.state === 'doing').length;
+    const rowLine = (r, more = '') => `${str(r.number)}. ${clip(str(r.title), 120)}${more ? ` · ${clip(more, 160)}` : ''}`;
+    /* Its hover: its state and place, its rows under way, those waiting on the user with their questions and those
+       waiting on a conversation the plan does not name, and when its turn started. */
+    nodes[meId] = { kind: 'me', title: str(me.title), detail: 'me', tip: lines(meTitle, [W.activity[meDot], W.here].filter(Boolean).join(' · '), ENGINE_NAMES[meEngine] || '',
+      rows.length ? X.rows(doingN, rows.length - doingN) : '',
+      asksN ? [X.waitsYou, rows.filter((r) => r.state === 'waiting' && r.waitingOn === 'user').map((r) => rowLine(r, str(r.question)))] : [],
+      unnamedN ? [X.unnamed, rows.filter((r) => r.state === 'waiting' && r.waitingOn === 'session' && !(r.awaits && r.awaits.kind === 'session')).map((r) => rowLine(r))] : [],
+      Number(me.turnStartedAt) > 0 ? X.turn(when(Number(me.turnStartedAt))) : '') };
     const meBadges = [...(asksN ? [{ kind: 'you', text: `${W.waitsYou} ${asksN}` }] : []), ...(unnamedN ? [{ kind: 'unknown', text: `?: ${unnamedN}` }] : [])];
     sectionOf('mid', 'me', W.thisConversation).items.push({ id: meId, type: 'card', spec: {
-      title: str(me.title) || (l && l.title) || W.thisConversation, meta: [W.activity[meDot] || '', rows.filter((r) => r.state === 'doing').length ? `${W.doing} ${rows.filter((r) => r.state === 'doing').length}` : ''].filter(Boolean).join(' · '),
-      engine: str(me.engine) || (l && str(l.key).split(':')[0]) || '', dot: meDot, badges: meBadges, place: 'here', cls: 'gc-me' } });
+      title: meTitle, meta: [W.activity[meDot] || '', doingN ? `${W.doing} ${doingN}` : ''].filter(Boolean).join(' · '),
+      engine: meEngine, dot: meDot, badges: meBadges, place: 'here', cls: 'gc-me' } });
 
-    /* Other conversations: one card each, in the first section that has it. */
+    /* Other conversations: one card each, in the first section that has it. Its hover is written once every section
+       has had its say (`said`): who and where it is, its state and latest line, and what it is to this conversation in
+       each section that has it. */
     const placed = new Map();
-    const convCard = (col, key, text, c, metaWords = '') => {
-      const k = str(c.key) || `${str(c.sourceId)}:${str(c.sessionId)}`;
+    const convOf = new Map();
+    const told = new Map();
+    const said = (k, ...words) => { if (!told.has(k)) told.set(k, []); told.get(k).push(...words.flat().filter(Boolean)); };
+    const keyOfConv = (c) => str(c.key) || `${str(c.sourceId)}:${str(c.sessionId)}`;
+    const convCard = (col, key, text, c, metaWords = '', badged = false) => {
+      const k = keyOfConv(c);
+      if (!convOf.has(k)) convOf.set(k, c);
       if (placed.has(k)) return placed.get(k);
       const s = sectionOf(col, key, text);
       const nid = id();
       const place = placeOf(c.where);
       places.add(place);
-      nodes[nid] = { kind: 'conv', key: k, sourceId: str(c.sourceId), sessionId: str(c.sessionId), title: str(c.title),
-        tip: [str(c.title), whereWords(c.where, W)].filter(Boolean).join('\n') };
+      nodes[nid] = { kind: 'conv', key: k, sourceId: str(c.sourceId), sessionId: str(c.sessionId), title: str(c.title), tip: '' };
+      /* Badges for the conversations it supervises alone, whose rows the links count. */
       const badges = [];
-      if (Number(c.waitsUser) > 0) badges.push({ kind: 'you', text: `${W.waitsYou} ${Number(c.waitsUser)}` });
-      else if (Number(c.doing) > 0) badges.push({ kind: 'count', text: `${W.doing} ${Number(c.doing)}` });
+      if (badged && Number(c.waitsUser) > 0) badges.push({ kind: 'you', text: `${W.waitsYou} ${Number(c.waitsUser)}` });
+      else if (badged && Number(c.doing) > 0) badges.push({ kind: 'count', text: `${W.doing} ${Number(c.doing)}` });
       s.items.push({ id: nid, type: 'card', spec: { title: str(c.title) || '(untitled)', meta: [metaWords, whereWords(c.where, W)].filter(Boolean).join(' · '),
         engine: str(c.sourceId), dot: '', badges, place, steward: !!c.steward } });
       placed.set(k, nid);
@@ -398,10 +498,12 @@
       for (const r of rows) { const k = rowWaitsOn(r); if (k && waited.has(k)) mutual.add(k); }
       for (const s of list(l.supervisors)) {
         const nid = convCard('left', 'supervisedBy', W.supervisedBy, { ...s, steward: true }, s.lead ? W.lead : W.observer);
+        said(keyOfConv(s), s.lead ? X.leads : X.observes);
         edge(nid, meId, s.lead ? 'manage' : 'observe');
       }
       for (const c of list(l.manages)) {
-        const nid = convCard('right', 'manages', W.manages, c);
+        const nid = convCard('right', 'manages', W.manages, c, '', true);
+        said(keyOfConv(c), c.lead === false ? X.watched : X.managed, Number(c.waitsUser) > 0 ? X.itWaitsYou(Number(c.waitsUser)) : '');
         edge(meId, nid, c.lead === false ? 'observe' : 'manage');
       }
     }
@@ -413,8 +515,16 @@
       for (const r of rows) {
         const nid = id();
         const asks = r.state === 'waiting' && r.waitingOn === 'user';
-        nodes[nid] = { kind: 'row', row: str(r.number), title: str(r.title),
-          tip: [`${str(r.number)}. ${str(r.title)}`, r.state === 'doing' ? W.doing : W.waits, asks && r.question ? str(r.question) : ''].filter(Boolean).join('\n') };
+        const a = r.awaits && typeof r.awaits === 'object' ? r.awaits : null;
+        /* What it waits on, by name. */
+        const on = r.state !== 'waiting' || asks ? ''
+          : a && a.kind === 'session' ? X.waitsOn(`${str(a.title) || str(a.key)}${mutual.has(str(a.key)) ? ` · ${W.legend.mutual}` : ''}`)
+            : a && a.kind === 'row' ? X.waitsOn(`${str(a.row)}. ${str(a.title)}`)
+              : r.waitingOn === 'session' ? W.unnamedTip : X.waitsOn([W[r.waitingOn] || W.other, str(r.note)].filter(Boolean).join(' · '));
+        const since = msOf(r.since);
+        nodes[nid] = { kind: 'row', row: str(r.number), title: str(r.title), question: asks ? str(r.question) : '', since,
+          tip: lines(`${str(r.number)}. ${str(r.title)}`, r.state === 'doing' ? W.doing : asks ? W.waitsYou : W.activity.needs, on,
+            asks && r.question ? X.question(clip(r.question, 200)) : '', since > 0 ? X.since(when(since)) : '') };
         s.items.push({ id: nid, type: 'chip', spec: { kind: 'row', text: `${str(r.number)}. ${str(r.title)}`, w: CARD_W, cls: r.state === 'doing' ? 'am-doing' : asks ? 'am-asks' : 'am-waits' } });
         rowIds.set(str(r.number), nid);
       }
@@ -423,6 +533,8 @@
     /* What its waiting rows wait on. */
     let youId = '', unknownId = '';
     const outside = new Map();
+    /* The rows of this conversation that wait on each other conversation, by its key, for its hover. */
+    const waitsOnIt = new Map();
     for (const r of rows) {
       if (r.state !== 'waiting') continue;
       const from = rowIds.get(str(r.number));
@@ -433,11 +545,14 @@
           nodes[youId] = { kind: 'you', title: W.you, tip: '' };
           sectionOf('right', 'waitsOn', W.waitsOn).items.push({ id: youId, type: 'chip', spec: { kind: 'you', text: W.you, w: 72 } });
         }
-        if (r.question) nodes[youId].tip = [nodes[youId].tip, `${str(r.number)}. ${str(r.question)}`].filter(Boolean).join('\n');
+        /* Its hover: each row that waits on the user, its title and its question. */
+        nodes[youId].tip = lines(nodes[youId].tip, rowLine(r, str(r.question)));
         edge(from, youId, 'you');
       } else if (a && a.kind === 'session') {
         const k = str(a.key);
         const nid = convCard('right', 'waitsOn', W.waitsOn, a);
+        if (!waitsOnIt.has(k)) waitsOnIt.set(k, []);
+        waitsOnIt.get(k).push(rowLine(r));
         edge(from, nid || '', mutual.has(k) ? 'mutual' : 'wait', { toKey: k });
       } else if (a && a.kind === 'row') {
         const to = rowIds.get(str(a.row));
@@ -450,10 +565,11 @@
             /* A row of this plan that is not under way: closed (`state` done or dropped), or not in the plan (null). */
             const said = a.state === 'done' || a.state === 'dropped' ? W[a.state] : a.state === null ? W.missing : '';
             const text = `${str(a.row)}. ${str(a.title)}${said ? ` · ${said}` : ''}`;
-            nodes[nid] = { kind: 'row', row: str(a.row), title: str(a.title), tip: text };
+            nodes[nid] = { kind: 'row', row: str(a.row), title: str(a.title), tip: lines(text, X.rowsOn) };
             sectionOf('right', 'waitsOn', W.waitsOn).items.push({ id: nid, type: 'chip', spec: { kind: 'other', text, w: 160 } });
             outside.set(`row:${a.row}`, nid);
           }
+          nodes[outside.get(`row:${a.row}`)].tip += `\n${rowLine(r)}`;
           edge(from, outside.get(`row:${a.row}`), 'row');
         }
       } else if (r.waitingOn === 'session') {
@@ -462,6 +578,7 @@
           nodes[unknownId] = { kind: 'unknown', title: '?', tip: W.unnamedTip };
           sectionOf('right', 'waitsOn', W.waitsOn).items.push({ id: unknownId, type: 'chip', spec: { kind: 'unknown', text: W.unnamed, w: 48, tip: W.unnamedTip } });
         }
+        nodes[unknownId].tip += `\n${rowLine(r)}`;
         edge(from, unknownId, 'wait');
       } else {
         const what = W[r.waitingOn] || W.other;
@@ -482,6 +599,7 @@
         const k = str(w.key);
         const n = list(w.rows).length;
         const tip = list(w.rows).map((x) => `${str(x.number)}. ${str(x.title)}`).join('\n');
+        said(k, X.waitedBy, list(w.rows).map((x) => rowLine(x)));
         /* One that this conversation waits on too has its line from the row already: that line gets a head at both
            ends and their count. */
         if (mutual.has(k)) {
@@ -500,13 +618,26 @@
       for (const r of list(l.relays)) {
         const nid = convCard('left', 'messages', W.messages, r);
         const label = Number(r.count) > 1 ? String(Number(r.count)) : '';
+        said(keyOfConv(r), (r.direction === 'out' ? X.msgOut : X.msgIn)(Number(r.count) || 1, clockOf(Number(r.at), now)));
         if (r.direction === 'out') edge(meId, nid, 'relay', { label });
         else edge(nid, meId, 'relay', { label });
       }
       for (const t of list(l.talks)) {
         const nid = convCard('left', 'messages', W.messages, t);
+        said(keyOfConv(t), W.messagesCount(Number(t.count) || 1));
         edge(nid, meId, 'relay', { label: Number(t.count) > 1 ? String(Number(t.count)) : '', tip: W.messagesCount(Number(t.count) || 1) });
       }
+    }
+
+    /* Each other conversation's hover: who and where it is, its state, its rows doing and its subagents, its latest
+       line and when, and what it is to this conversation. */
+    for (const [k, nid] of placed) {
+      const c = convOf.get(k) || {};
+      const dot = DOTS[str(c.dot)] || '';
+      nodes[nid].tip = lines(str(c.title) || '(untitled)', [ENGINE_NAMES[str(c.sourceId)] || str(c.sourceId), whereWords(c.where, W)].filter(Boolean).join(' · '),
+        [dot ? W.activity[dot] : '', Number(c.doing) > 0 ? `${W.doing} ${Number(c.doing)}` : '', Number(c.subagents) > 0 ? X.subs(Number(c.subagents)) : ''].filter(Boolean).join(' · '),
+        str(c.last) ? X.latest(when(Number(c.lastAt)), clip(c.last, 200)) : '', told.get(k) || [],
+        waitsOnIt.has(k) ? [X.waitsOnIt, waitsOnIt.get(k)] : [], mutual.has(k) ? X.eachOther : '');
     }
 
     /* Rows that wait on the same thing share one line, as a bus: a short stub out of each row into one lane, and one
@@ -546,14 +677,27 @@
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(s);
     }
+    /* A subagent's state in words, and what its hover says of it beyond its title: when it started, its model, what it
+       is doing now, whether it waits on a command of its own or runs in the background, and a Codex one's unread reply
+       and last activity. */
+    const subState = (s) => (s.dot === 'waiting' || s.waiting === true ? W.activity.needs : DOTS[str(s.dot)] === 'background' ? W.activity.background : W.activity.working);
+    const subFacts = (s) => {
+      const p = s.progress && typeof s.progress === 'object' ? s.progress : null;
+      return [Number(s.startMs) > 0 ? X.started(when(Number(s.startMs))) : '', s.model ? X.model(str(s.model)) : '',
+        p && (p.summary || p.tool) ? X.doingNow(clip(str(p.summary) || str(p.tool), 160)) : '', s.parked === true ? X.parked : '',
+        s.backgrounded === true ? X.backgrounded : '', s.unseen ? X.unseen : '', Number(s.lastActiveMs) > 0 ? X.active(when(Number(s.lastActiveMs))) : ''];
+    };
     for (const [title, same] of groups) {
       const first = same[0];
       const waits = same.some((s) => s.dot === 'waiting' || s.waiting === true);
       const dot = waits ? 'needs' : DOTS[str(first.dot)] || 'working';
       workCard({ title, meta: [W.sub, age(first.startMs, now)].filter(Boolean).join(' · '), engine: { mark: 'S', tone: 'sub' }, dot,
         badges: same.length > 1 ? [{ kind: 'count', text: `×${same.length}` }] : [] },
-      { kind: 'sub', title, tip: same.map((s) => s.title || W.sub).join('\n'), detail: str(first.key), keys: same.map((s) => str(s.key)),
-        sourceId: str(first.source), sessionId: first.source ? str(first.id) : '' });
+      { kind: 'sub', title, detail: str(first.key), keys: same.map((s) => str(s.key)), startMs: Number(first.startMs) || 0,
+        sourceId: str(first.source), sessionId: first.source ? str(first.id) : '',
+        /* One of them: its state and its facts; several of one title: each one's state and when it started. */
+        tip: same.length === 1 ? lines(title, `${W.sub} · ${subState(first)}`, subFacts(first))
+          : lines(`${title} ×${same.length}`, W.sub, same.map((s, i) => [`${i + 1}: ${subState(s)}`, Number(s.startMs) > 0 ? X.started(clockOf(Number(s.startMs), now)) : ''].filter(Boolean).join(' · '))) });
     }
     const WORK = [['background', 'B', W.bgTask], ['detached', 'D', W.detached], ['runs', 'R', W.run], ['codexExec', 'E', W.exec],
       ['workers', 'P', W.worker], ['claudeWorkers', 'P', W.worker], ['claudeBg', 'G', W.bgSession], ['sessions', 'G', W.bgSession]];
@@ -561,36 +705,88 @@
       for (const e of list(m[field])) {
         if (ended(e)) { done.push(e); continue; }
         const title = str(e.title || e.task || e.command || e.name || e.sessionId) || kindWords;
+        const cmd = str(e.commandLine || e.command);
         workCard({ title, meta: [kindWords, e.state && field === 'sessions' ? str(e.state) : age(e.startMs, now)].filter(Boolean).join(' · '), engine: { mark, tone: 'work' },
           dot: e.state === 'blocked' ? 'needs' : 'working' },
-        { kind: 'work', title, tip: str(e.commandLine || e.command || e.title || e.task || ''), detail: str(e.key), field });
+        { kind: 'work', title, detail: str(e.key), field, startMs: Number(e.startMs) || 0,
+          /* Its whole command line, what kind of work it is, a session's or a worker's state, its process, when it
+             started, a session's tokens, cost and result, and the worker that left it running. */
+          tip: lines(title, cmd && cmd !== title ? X.command(clip(cmd, 300)) : '', [kindWords, str(e.taskKind)].filter(Boolean).join(' · '),
+            field === 'sessions' ? [[str(e.state), clip(str(e.detail), 120)].filter(Boolean).join(' · '), e.needs ? X.needs : ''] : '',
+            field === 'workers' || field === 'claudeWorkers' ? [e.sessionId ? X.session(str(e.sessionId).slice(0, 8)) : '', str(e.state)].filter(Boolean).join(' · ') : '',
+            Number(e.pid) > 0 ? X.pid(Number(e.pid)) : '', Number(e.startMs) > 0 ? X.started(when(Number(e.startMs))) : '',
+            Number(e.tokens) > 0 ? X.tokens(kilo(Number(e.tokens))) : '', Number(e.costUsd) > 0 ? X.cost(Number(e.costUsd).toFixed(2)) : '',
+            e.result ? clip(e.result, 200) : '', e.byWorker ? X.leftBy(str(e.byWorker).slice(0, 8)) : '') });
       }
     }
+    /* A timer's hover: its whole prompt, and when it comes: a scheduled prompt's schedule, next and last time and whether
+       it will be delivered; a wake-up's interval, next time and expiry; a scheduled task's status, next and last run and
+       why a button is off; a goal's status, tokens and time. */
+    const timerTip = (kind, e, title) => {
+      const at = (ms) => (Number(ms) > 0 ? clockOf(Number(ms), now) : '');
+      if (kind === 'scheduled') return lines(title, W.scheduled, e.cron ? X.cron(str(e.cron), e.recurring !== false) : '', at(e.nextMs) ? X.next(at(e.nextMs)) : '',
+        Number(e.firedMs) > 0 ? X.last(when(Number(e.firedMs))) : '', e.armed === false ? X.notArmed : '');
+      if (kind === 'wakeup') return lines(title, [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : ''].filter(Boolean).join(' · '),
+        e.paused ? X.paused : at(e.nextMs) ? X.next(at(e.nextMs)) : '', at(e.expiresMs) ? X.expires(at(e.expiresMs)) : '');
+      if (kind === 'schedule') {
+        const last = e.last && typeof e.last === 'object' ? e.last : null;
+        return lines(title, [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · '), e.next && e.next.text ? X.next(str(e.next.text)) : '',
+          last && last.text ? X.last([str(last.text), str(last.ago)].filter(Boolean).join(' · ')) : '', last && last.why ? clip(last.why, 200) : '',
+          e.off && typeof e.off === 'object' ? Object.values(e.off).map((x) => clip(x, 160)) : []);
+      }
+      return lines(title, [W.goal, str(e.status)].filter(Boolean).join(' · '),
+        Number(e.tokensUsed) > 0 ? X.goalTokens(kilo(Number(e.tokensUsed)), Number(e.tokenBudget) > 0 ? kilo(Number(e.tokenBudget)) : '') : '',
+        Number(e.timeUsedSeconds) > 0 ? X.goalTime(lasting(Number(e.timeUsedSeconds) * 1000)) : '');
+    };
     const timers = [
-      ...list(m.scheduled).map((e) => ({ e, title: str(e.prompt) || W.scheduled, meta: W.scheduled })),
-      ...list(m.wakeups).map((e) => ({ e, title: str(e.prompt) || W.wakeup, meta: [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : ''].filter(Boolean).join(' · ') })),
-      ...list(m.schedules).map((e) => ({ e, title: str(e.name) || W.task, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
-      ...(m.goal && typeof m.goal === 'object' ? [{ e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),
+      ...list(m.scheduled).map((e) => ({ kind: 'scheduled', e, title: str(e.prompt) || W.scheduled, meta: W.scheduled })),
+      ...list(m.wakeups).map((e) => ({ kind: 'wakeup', e, title: str(e.prompt) || W.wakeup, meta: [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : ''].filter(Boolean).join(' · ') })),
+      ...list(m.schedules).map((e) => ({ kind: 'schedule', e, title: str(e.name) || W.task, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
+      ...(m.goal && typeof m.goal === 'object' ? [{ kind: 'goal', e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),
     ];
     for (const t of timers) {
       workCard({ title: t.title.replace(/\s+/g, ' '), meta: t.meta, engine: { mark: 'T', tone: 'timer' }, dot: '' },
-        { kind: 'timer', title: t.title, tip: str(t.e.prompt || t.e.objective || t.e.name || ''), detail: str(t.e.key) }, true);
+        { kind: 'timer', title: t.title, tip: timerTip(t.kind, t.e, clip(t.title, 600)), detail: str(t.e.key) }, true);
     }
     if (done.length) {
       if (showAll) {
         for (const e of done.slice(0, MAX_ENDED)) {
           const title = str(e.title || e.task || e.command) || W.endedWord;
           const failed = e.status === 'failed' || e.state === 'failed';
-          workCard({ title, meta: [e.kind === 'subagent' ? W.sub : W.bgTask, failed ? W.failed : W.endedWord].join(' · '),
+          const what = [e.kind === 'subagent' ? W.sub : W.bgTask, failed ? W.failed : W.endedWord].join(' · ');
+          workCard({ title, meta: what,
             engine: { mark: e.kind === 'subagent' ? 'S' : 'B', tone: e.kind === 'subagent' ? 'sub' : 'work' }, dot: 'idle', cls: 'am-ended' },
-          { kind: e.kind === 'subagent' ? 'sub' : 'work', title, tip: str(e.summary || e.result || e.title || ''), detail: str(e.key),
-            sourceId: str(e.source), sessionId: e.source ? str(e.id) : '' });
+          { kind: e.kind === 'subagent' ? 'sub' : 'work', title, detail: str(e.key), startMs: Number(e.startMs) || 0,
+            sourceId: str(e.source), sessionId: e.source ? str(e.id) : '',
+            /* What it was, when it ended and how long it ran, its tokens and its report. */
+            tip: lines(title, what, Number(e.endMs) > 0 ? X.ended(when(Number(e.endMs))) : '',
+              Number(e.startMs) > 0 && Number(e.endMs) > Number(e.startMs) ? X.ran(lasting(Number(e.endMs) - Number(e.startMs))) : '',
+              Number(e.tokens) > 0 ? X.tokens(kilo(Number(e.tokens))) : '', clip(e.summary || e.result, 300)) });
         }
       }
       const nid = id();
-      nodes[nid] = { kind: 'ended', title: '', tip: showAll ? W.hideTip : W.endedTip };
+      /* What a click does, and what ended. */
+      const endedOf = (e) => `${clip(str(e.title || e.task || e.command) || W.endedWord, 80)} · ${e.kind === 'subagent' ? W.sub : W.bgTask}`;
+      nodes[nid] = { kind: 'ended', title: '', tip: lines(showAll ? W.hideTip : W.endedTip, X.endedList, done.slice(0, 12).map(endedOf), done.length > 12 ? '\u2026' : '') };
       started.items.push({ id: nid, type: 'chip', spec: { kind: 'more', text: showAll ? W.hideEnded : W.ended(done.length), w: 120, tip: nodes[nid].tip } });
     }
+
+    /* Each line's hover: what it says, from what to what by name, and the rows it stands for; its count's: what it
+       counts, then the line's. A row's curve to the row it waits on says so. */
+    const nameOf = (nid) => {
+      const n = nodes[nid];
+      if (!n) return '';
+      if (n.kind === 'me') return meTitle;
+      if (n.kind === 'row') return `${n.row}. ${clip(n.title, 80)}`;
+      return clip(n.title, 80);
+    };
+    for (const e of edges) {
+      const kind = e.legend === 'timer' ? 'timer' : e.kind;
+      const say = X.line[kind] || X.line.wait;
+      e.tip = lines(e.bus ? X.bus(nameOf(e.to)) : say(nameOf(e.from), nameOf(e.to)), e.tip);
+      if (e.label) e.countTip = lines(kind === 'relay' ? X.messagesN(e.label) : X.rowsN(e.label), e.tip);
+    }
+    for (const c of curves) c.tip = X.line.row(nameOf(c.from), nameOf(c.to));
 
     /* Positions: the columns that have something, left to right; in each, its sections top to bottom. */
     /* Narrow: this conversation's column first and one column beside it with every other section, for a page too
@@ -620,7 +816,7 @@
         const sections = cols[c].filter((s) => s.items.length).sort((a, b) => order[c].indexOf(a.key) - order[c].indexOf(b.key));
         sections.forEach((s, si) => {
           if (si) y += SECTION_GAP;
-          headings.push({ x: left, y: y + 11, text: s.text, col: c });
+          headings.push({ x: left, y: y + 11, text: s.text, col: c, tip: X.section(s.text, s.items.length) });
           drawn.push({ key: s.key, text: s.text, col: c, ids: s.items.map((it) => it.id) });
           y += HEAD_H;
           s.items.forEach((it, ii) => {

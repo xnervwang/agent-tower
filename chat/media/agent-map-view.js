@@ -64,12 +64,14 @@
       graph: 'Dependencies', graphTip: 'Open the dependency graph with this conversation selected in it',
       noLinks: 'Links to other conversations are not available in this window.', answer: 'Answer',
       asks: (n) => `${n} ${n === 1 ? 'request waits' : 'requests wait'} for your answer in the conversation.`,
+      endedTip: (n) => `Also shows the subagents and tasks that ended, at most ${n}`, ran: (t) => `Ran ${t}`,
     }),
     zh: Object.freeze({
       title: 'Agent map', back: '回到对话', ended: '显示已结束', noLinks: '这个窗口拿不到和别的对话的关系。', answer: '去回答',
       graphMode: '图', tableMode: '表格', modes: '图或表格', open: '打开', openTip: '打开这个对话',
       graph: '依赖图', graphTip: '打开依赖图，并选中这个对话',
       asks: (n) => `对话里有 ${n} 个请求在等你回答。`,
+      endedTip: (n) => `也显示已结束的子 agent 和任务，最多 ${n} 个`, ran: (t) => `已跑 ${t}`,
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
@@ -162,6 +164,7 @@
       view.setAttribute('aria-label', W.title);
       title.textContent = W.title;
       allWords.textContent = W.ended;
+      allBox.title = W.endedTip(G && G.MAX_ENDED ? G.MAX_ENDED : 20);
       side.setAttribute('aria-label', W.title);
       modes.setAttribute('aria-label', W.modes);
       for (const [b, name, tip] of [[backBtn, W.back, W.back], [graphCell, W.graphMode, W.graphMode], [tableCell, W.tableMode, W.tableMode], [graphBtn, W.graph, W.graphTip]]) {
@@ -193,20 +196,28 @@
       if (svg.getAttribute('width') !== w) svg.setAttribute('width', w);
       if (svg.getAttribute('height') !== h) svg.setAttribute('height', h);
     }
+    /* The hover of item `info` (agent-map-graph.js gives its words), with how long a subagent or background work has
+       run and a subagent's tokens, as the page counts them (numbers). */
+    function tipOf(info, fallback = '') {
+      const nums = (info.kind === 'sub' || info.kind === 'work') && typeof numbers === 'function' ? (numbers(info) || []) : [];
+      return [info.tip || fallback, nums[0] ? wordsOf(data.lang).ran(nums[0]) : '', nums[1] || ''].filter(Boolean).join('\n');
+    }
     /* A card or chip of the picture, `c` as the layout gives it, drawn into `parent`; returns its <g>. */
     function drawItem(parent, c, chip, next) {
       const info = next.nodes[c.id] || {};
+      const tip = tipOf(info, chip ? c.text : c.title);
+      drawnTips.set(c.id, tip);
       if (!chip) {
-        const g = GC.card(parent, { ...c, key: c.id, tip: info.tip || c.title });
+        const g = GC.card(parent, { ...c, key: c.id, tip });
         if (c.cls) for (const k of String(c.cls).split(' ')) g.classList.add(k);
         if (c.id === lit) g.classList.add('gc-selected');
-        g.setAttribute('aria-label', info.tip || c.title || '');
+        g.setAttribute('aria-label', tip);
         return g;
       }
-      const g = GC.chip(parent, { ...c, key: c.id, tip: info.tip || c.text });
+      const g = GC.chip(parent, { ...c, key: c.id, tip });
       if (c.cls) g.classList.add(c.cls);
       if (c.id === lit) g.classList.add('gc-selected');
-      g.setAttribute('aria-label', info.tip || c.text || '');
+      g.setAttribute('aria-label', tip);
       /* A row reads as a line of a list: its state's dot at the left, its words after it. */
       if (c.kind === 'row') {
         const t = g.querySelector('.gc-chip-text');
@@ -223,10 +234,20 @@
     let drawnLayout = '';
     const drawnItems = new Map();
     let legendSig = '';
-    const layoutOf = (next) => JSON.stringify([next.width, next.height, next.headings, next.edges, next.curves,
+    /* The hovers are not part of either: a hover that changed, as a card's "2m ago" does, is written again on the element
+       it is on (GC.tip), the element left in place, so that a tip on screen shows the new words. */
+    const drawnTips = new Map();
+    /* The picture's hovers other than its cards' and chips', each { el, tip }: its headings, lines (and the band under
+       each), counts and curves, in their order. */
+    let drawnHovers = [];
+    const bare = (list) => (list || []).map(({ tip, countTip, ...rest }) => rest);
+    const layoutOf = (next) => JSON.stringify([next.width, next.height, bare(next.headings), bare(next.edges), bare(next.curves),
       [...next.cards, ...next.chips].map((c) => [c.id, c.x, c.y, c.w, c.h])]);
+    /* The hovers of the picture's other parts, in the order of drawnHovers. */
+    const hoversOf = (next) => [...next.headings.map((h) => h.tip), ...next.edges.flatMap((e) => [e.tip, e.tip, ...(e.label ? [e.countTip || e.tip] : [])]),
+      ...next.curves.map((c) => c.tip)].map((t) => t || '');
     /* The item lit (select, light) is not part of it: those set its class themselves. */
-    const itemSigOf = (next, c) => JSON.stringify([c, (next.nodes[c.id] || {}).tip]);
+    const itemSigOf = (next, c) => JSON.stringify(c);
     function paintLegend(next) {
       const sig = JSON.stringify(next.legend);
       if (sig !== legendSig || !legend.firstChild) {
@@ -262,17 +283,23 @@
         const holder = svgEl('g', {});
         for (const [c, chip] of [...next.cards.map((x) => [x, false]), ...next.chips.map((x) => [x, true])]) {
           const sig = itemSigOf(next, c);
-          if (drawnItems.get(c.id) === sig) continue;
           const old = drawn.querySelector(`.am-things [data-key="${c.id}"]`);
+          if (drawnItems.get(c.id) === sig && old) {
+            const tip = tipOf(next.nodes[c.id] || {}, chip ? c.text : c.title);
+            if (drawnTips.get(c.id) !== tip) { GC.tip(old, tip); old.setAttribute('aria-label', tip); drawnTips.set(c.id, tip); }
+            continue;
+          }
           const g = drawItem(holder, c, chip, next);
           if (old) old.replaceWith(g); else g.remove();
           drawnItems.set(c.id, sig);
         }
+        hoversOf(next).forEach((tip, i) => { const h = drawnHovers[i]; if (h && h.tip !== tip) { GC.tip(h.el, tip); h.tip = tip; } });
         paintLegend(next);
         return;
       }
       drawnLayout = layout;
       drawnItems.clear();
+      drawnTips.clear();
       built = next;
       const keep = { left: canvas.scrollLeft, top: canvas.scrollTop };
       const svg = svgEl('svg', { class: 'am-svg', viewBox: `0 0 ${next.width} ${next.height}`, role: 'group' });
@@ -280,17 +307,21 @@
       const lines = svgEl('g', { class: 'am-lines' }, svg);
       const things = svgEl('g', { class: 'am-things' }, svg);
       const counts = svgEl('g', { class: 'am-counts' }, svg);
-      for (const h of next.headings) { const t = svgEl('text', { x: h.x, y: h.y, class: 'am-head' }, things); t.textContent = h.text; }
+      /* Each part's hover as GC.tip writes it, kept with the part for the next map (drawnHovers). */
+      drawnHovers = [];
+      const hover = (el, tip) => { if (tip) GC.tip(el, tip); drawnHovers.push({ el, tip: tip || '' }); };
+      for (const h of next.headings) { const t = svgEl('text', { x: h.x, y: h.y, class: 'am-head' }, things); t.textContent = h.text; hover(t, h.tip); }
       /* The lines go along the routes the layout gave, in graph-cards.css's kinds of line with its heads; a count sits
          halfway in a small pill, as GraphCards.edge puts one. */
       for (const e of next.edges) {
         /* Under each line a band of the page's ground, so that where a line crosses one drawn before it, that one
-           breaks for it, as a crossing in a schematic does. */
-        svgEl('path', { d: e.d, class: 'am-halo' }, lines);
+           breaks for it, as a crossing in a schematic does. It has the line's hover too: a line 1 px wide is hard to
+           put the pointer on. */
+        hover(svgEl('path', { d: e.d, class: 'am-halo' }, lines), e.tip);
         /* A timer's line has no head: it is the dotted line of something that comes back on its own. */
         const line = svgEl('path', { d: e.d, class: `gc-edge gc-${e.kind}${e.cls ? ` ${e.cls}` : ''}`, 'marker-end': e.cls === 'am-timer' ? null : `url(#gc-head-${e.kind})`,
           ...(e.both ? { 'marker-start': `url(#gc-head-${e.kind})` } : {}), 'data-from': e.from, 'data-to': e.to }, lines);
-        if (e.tip) svgEl('title', {}, line).textContent = e.tip;
+        hover(line, e.tip);
         /* Where a row's stub joins a bus, a small dot of the line's colour. */
         for (const j of e.joins || []) svgEl('circle', { cx: j.x, cy: j.y, r: 1.8, class: `am-join gc-${e.kind}` }, lines);
         if (e.label) {
@@ -298,14 +329,14 @@
           const g = svgEl('g', { class: `gc-count gc-${e.kind}`, transform: `translate(${e.mid.x.toFixed(1)},${e.mid.y.toFixed(1)})` }, counts);
           svgEl('rect', { x: -w / 2, y: -7, width: w, height: 14, rx: 7 }, g);
           svgEl('text', { x: 0, y: 3.5, 'text-anchor': 'middle' }, g).textContent = String(e.label);
-          if (e.tip) svgEl('title', {}, g).textContent = e.tip;
+          hover(g, e.countTip || e.tip);
         }
       }
       /* A row waiting on another row: a small curve at the chips' left. */
       for (const c of next.curves) {
         const a = next.boxes[c.from], b = next.boxes[c.to];
         const x = a.x - a.w / 2 - 1, out = x - 9;
-        svgEl('path', { d: `M${x},${a.y} C${out},${a.y} ${out},${b.y} ${x},${b.y}`, class: 'gc-edge gc-row am-row-curve', 'marker-end': 'url(#gc-head-row)' }, lines);
+        hover(svgEl('path', { d: `M${x},${a.y} C${out},${a.y} ${out},${b.y} ${x},${b.y}`, class: 'gc-edge gc-row am-row-curve', 'marker-end': 'url(#gc-head-row)' }, lines), c.tip);
       }
       for (const c of next.cards) { drawItem(things, c, false, next); drawnItems.set(c.id, itemSigOf(next, c)); }
       for (const c of next.chips) { drawItem(things, c, true, next); drawnItems.set(c.id, itemSigOf(next, c)); }
@@ -333,14 +364,19 @@
        each in its cell: a running time that changes every second changes its cell, and the row under the pointer, its
        focus and its tip stay. Other tables are drawn anew. */
     let tablesShape = '';
-    /* Each row drawn, by its id: { tr, tds (by column), cells (the words written), acts (what its buttons were), label }. */
+    /* Each row drawn, by its id: { tr, tds (by column), cells (the words written), tips (the hovers written), acts (what
+       its buttons were), label }. */
     const drawnRows = new Map();
     /* What a row's buttons say and do, to tell whether they changed. */
     const buttonsOf = (list) => list.map((b) => (typeof b.outerHTML === 'string' ? b.outerHTML
       : [b.tagName, b.className, b.textContent, b.getAttribute('title'), !!b.disabled, b.getAttribute('aria-disabled')].join('\u0001'))).join('\u0002');
     const rowClass = (r) => `mv-row${r.ended ? ' am-ended' : ''}${r.id === lit ? ' gc-selected' : ''}`;
     const rowLabel = (r) => [r.cells.name, r.cells.state].filter(Boolean).join(', ');
-    const writeCell = (td, v) => { td.textContent = v; if (v) td.title = v; else td.removeAttribute('title'); };
+    /* A cell's hover: the facts of its item's card on its name, what agent-map-tables.js says beyond a cell's words on
+       the others, else the cell's own words, which the page's tip shows only while they are cut. */
+    const cellTip = (r, k) => (k === 'name' ? tipOf(r.info || {}, r.cells.name) : (r.tips && r.tips[k]) || r.cells[k] || '');
+    const writeCell = (td, v) => { td.textContent = v; };
+    const writeTip = (td, v) => { if (v) td.title = v; else td.removeAttribute('title'); };
     /* The room a column of the tables needs to show its words: the name and the details most, a time or a number less;
        the buttons as wide as Stop agent, or as two buttons. */
     const COL_ROOM = { name: 160, details: 160, pid: 64, started: 104, state: 96, waits: 96, rows: 96, count: 76, ran: 76, tokens: 104, acts: 88, actsWide: 210 };
@@ -365,7 +401,7 @@
         const most = Math.max(0, ...acts.map((a) => a.length));
         return { t, acts, most, columns: t.columns.filter((c) => c.key !== 'acts' || most > 0) };
       });
-      const shape = JSON.stringify([data.lang, laid.map(({ t, most, columns }) => [t.key, t.title, columns.map((c) => [c.key, c.text]), most > 1, t.rows.map((r) => r.id)])]);
+      const shape = JSON.stringify([data.lang, laid.map(({ t, most, columns }) => [t.key, t.title, columns.map((c) => [c.key, c.text, c.tip]), most > 1, t.rows.map((r) => r.id)])]);
       if (shape === tablesShape && tablesEl.firstChild) {
         for (const { t, acts, columns } of laid) {
           t.rows.forEach((r, i) => {
@@ -385,6 +421,8 @@
               }
               const v = r.cells[c.key] || '';
               if (v !== d.cells[c.key]) { writeCell(td, v); d.cells[c.key] = v; }
+              const tip = cellTip(r, c.key);
+              if (tip !== d.tips[c.key]) { writeTip(td, tip); d.tips[c.key] = tip; }
             }
           });
         }
@@ -406,17 +444,23 @@
         table.style.minWidth = `${columns.reduce((n, c) => n + (c.key === 'acts' && most > 1 ? COL_ROOM.actsWide : COL_ROOM[c.key] || 80), 0)}px`;
         const thead = el('thead');
         const hr = el('tr');
-        for (const c of columns) { const th = el('th', `mv-col-${c.key}`, c.text); th.scope = 'col'; hr.append(th); }
+        /* A header's hover: what its column counts, for Count, Rows and Time; else its own words, shown while cut. */
+        for (const c of columns) { const th = el('th', `mv-col-${c.key}`, c.text); th.scope = 'col'; writeTip(th, c.tip || c.text); hr.append(th); }
         thead.append(hr);
         const tbody = el('tbody');
         t.rows.forEach((r, i) => {
-          const d = { tr: el('tr', rowClass(r)), tds: {}, cells: {}, acts: '', label: rowLabel(r) };
+          const d = { tr: el('tr', rowClass(r)), tds: {}, cells: {}, tips: {}, acts: '', label: rowLabel(r) };
           d.tr.dataset.key = r.id;
           d.tr.tabIndex = 0;
           d.tr.setAttribute('aria-label', d.label);
           for (const c of columns) {
             const td = el('td', `mv-col-${c.key}`);
-            if (c.key === 'acts') { td.append(...acts[i]); d.acts = buttonsOf(acts[i]); } else { d.cells[c.key] = r.cells[c.key] || ''; writeCell(td, d.cells[c.key]); }
+            if (c.key === 'acts') { td.append(...acts[i]); d.acts = buttonsOf(acts[i]); } else {
+              d.cells[c.key] = r.cells[c.key] || '';
+              writeCell(td, d.cells[c.key]);
+              d.tips[c.key] = cellTip(r, c.key);
+              writeTip(td, d.tips[c.key]);
+            }
             d.tds[c.key] = td;
             d.tr.append(td);
           }

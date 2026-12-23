@@ -18,8 +18,11 @@
  * the name's aside. The last column holds the row's buttons, which the view puts there: those of a card in the map's
  * list, a timer's too. What ended is in its table only with `showAll` (Show ended), as the picture draws it.
  *
- * tables(built, { lang, numbers, facts }) returns [{ key, title, columns: [{ key, text }], rows: [{ id, info, ended, cells }] }]:
- * `cells` maps a column's key to its words ('' for none), `info` is built.nodes[id], what a click on the row picks.
+ * tables(built, { lang, numbers, facts }) returns [{ key, title, columns: [{ key, text, tip }], rows: [{ id, info, ended, cells, tips }] }]:
+ * `cells` maps a column's key to its words ('' for none), `info` is built.nodes[id], what a click on the row picks;
+ * `tips` maps a column's key to the hover of its cell where that says more than the words (what a badge or a count
+ * counts, a row's question and since when it waits, the rows that wait on the item, the full time it started), and a
+ * column's `tip` says what Count, Rows and Time count.
  */
 (function (root, factory) {
   const api = factory();
@@ -32,16 +35,29 @@
       cols: { name: 'Name', details: 'Details', pid: 'PID', started: 'Started', state: 'State', count: 'Count', waits: 'Waits on', rows: 'Rows', ran: 'Time', tokens: 'Tokens', acts: '' },
       state: { working: 'working', needs: 'waiting', background: 'work in the background', idle: 'idle', ended: 'ended', doing: 'doing', waits: 'waiting', asks: 'waits on you' },
       empty: 'Nothing to list: this conversation started nothing and nothing links it to another conversation.',
+      /* The hovers of the column headers that say what their column counts, and of the cells. */
+      colTips: { count: 'Count: the rows on its line, or the messages', rows: 'Rows: the rows of this conversation that wait on it', ran: 'Time: how long it has run' },
+      badge: { you: (t) => `${t}: its rows that wait on your answer`, unknown: (t) => `${t}: its rows that wait on a conversation the plan does not name` },
+      counted: { rows: (n) => `${n} rows on its line`, messages: (n) => `${n} messages` },
+      question: (q) => `Question: ${q}`, since: (t) => `Since ${t}`, started: (t) => `Started ${t}`,
     }),
     zh: Object.freeze({
       subagents: '子 agent', work: '后台任务', timers: '定时器',
       cols: { name: '名字', details: '说明', pid: 'PID', started: '启动时间', state: '状态', count: '次数', waits: '在等', rows: '行', ran: '用时', tokens: 'tokens', acts: '' },
       state: { working: '在做', needs: '在等', background: '后台在跑', idle: '空闲', ended: '已结束', doing: '在做', waits: '在等', asks: '等你' },
       empty: '没有可列的：这个对话没起任何东西，也没有和别的对话的关系。',
+      colTips: { count: '次数：它那条线上的行数，或消息条数', rows: '行：本对话在等它的那些行', ran: '用时：它已经跑了多久' },
+      badge: { you: (t) => `${t}：它在等你回答的行`, unknown: (t) => `${t}：它在等计划没写名字的对话的行` },
+      counted: { rows: (n) => `线上有 ${n} 行`, messages: (n) => `${n} 条消息` },
+      question: (q) => `问题：${q}`, since: (t) => `开始等于 ${t}`, started: (t) => `开始于 ${t}`,
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
   const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+  const p2 = (n) => (n < 10 ? '0' : '') + n;
+  /* The full date and time of `ms`, for a hover: 2026-12-23 14:05. */
+  const full = (ms) => { if (!(ms > 0)) return ''; const d = new Date(ms); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+  const lines = (...parts) => parts.flat().map((x) => str(x)).filter(Boolean).join('\n');
 
   /* The tables, their order and their columns: a section of the picture each, Started here split by what its items are. */
   const CONV = ['name', 'details', 'state', 'count', 'acts'];
@@ -64,20 +80,20 @@
     const byId = new Map([...(built.cards || []), ...(built.chips || [])].map((x) => [x.id, x]));
     const edges = Array.isArray(built.edges) ? built.edges : [];
     const curves = Array.isArray(built.curves) ? built.curves : [];
-    /* The count on the line that joins item `id` to this conversation or to the rows, as the picture writes it. */
-    const countOf = (id) => {
-      for (const e of edges) if ((e.from === id || e.to === id) && e.label) return str(e.label);
-      return '';
-    };
-    /* The rows whose lines come into item `id`: their numbers, as the picture's lines (and buses) join them. */
-    const rowsInto = (id) => {
+    /* The count on the line that joins item `id` to this conversation or to the rows, as the picture writes it, and the
+       line it is on. */
+    const lineOf = (id) => edges.find((e) => (e.from === id || e.to === id) && e.label) || null;
+    const countOf = (id) => { const e = lineOf(id); return e ? str(e.label) : ''; };
+    /* The rows whose lines come into item `id`, as the picture's lines (and buses) join them. */
+    const rowIdsInto = (id) => {
       const out = [];
       for (const e of edges) {
         if (e.to !== id) continue;
-        for (const r of e.bus || [e.from]) if (nodes[r] && nodes[r].kind === 'row' && !out.includes(nodes[r].row)) out.push(nodes[r].row);
+        for (const r of e.bus || [e.from]) if (nodes[r] && nodes[r].kind === 'row' && !out.includes(r)) out.push(r);
       }
-      return out.join(', ');
+      return out;
     };
+    const rowsInto = (id) => rowIdsInto(id).map((r) => nodes[r].row).join(', ');
     /* What row `id` waits on: the names of what its line, its bus or its curve comes into. */
     const waitsOf = (id) => {
       const to = [];
@@ -120,12 +136,24 @@
           tokens: str(nums[1]),
           acts: '',
         };
-        rows.push({ id, info, ended: str(x.cls).split(' ').includes('am-ended'), cells });
+        /* The hovers of the cells that say more than their words: what each badge counts, a row's question and since
+           when it waits, the rows that wait on an item, what a count counts, when it started. */
+        const counted = lineOf(id);
+        const startMs = Number(info.startMs) > 0 ? Number(info.startMs) : 0;
+        const tips = {
+          state: lines(cells.state, (x.badges || []).map((b) => (W.badge[b.kind] ? W.badge[b.kind](str(b.text)) : ''))),
+          waits: info.kind === 'row' ? lines(cells.waits, info.question ? W.question(str(info.question)) : '', Number(info.since) > 0 ? W.since(full(Number(info.since))) : '') : '',
+          rows: lines(rowIdsInto(id).map((r) => `${nodes[r].row}. ${str(nodes[r].title)}`)),
+          count: counted ? (counted.kind === 'relay' ? W.counted.messages(str(counted.label)) : W.counted.rows(str(counted.label))) : '',
+          started: startMs ? full(startMs) : '',
+          ran: cells.ran && startMs ? lines(cells.ran, W.started(full(startMs))) : '',
+        };
+        rows.push({ id, info, ended: str(x.cls).split(' ').includes('am-ended'), cells, tips });
       }
       if (!rows.length) continue;
       const title = t.key === 'subagents' || t.key === 'work' || t.key === 'timers' ? W[t.key] : str(sec.text);
       const cols = t.cols.filter((k) => k === 'name' || k === 'acts' || rows.some((r) => r.cells[k]));
-      out.push({ key: t.key, title, columns: cols.map((k) => ({ key: k, text: W.cols[k] })), rows });
+      out.push({ key: t.key, title, columns: cols.map((k) => ({ key: k, text: W.cols[k], tip: W.colTips[k] || '' })), rows });
     }
     return out;
   }

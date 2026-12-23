@@ -197,9 +197,12 @@ test('the tables, given a map whose only change is a running time, write that ti
   assert.deepEqual([...p.tables.querySelectorAll('tr.mv-row')], rows, 'the same rows');
   assert.deepEqual([...p.tables.querySelectorAll('td')], cells, 'the same cells');
   assert.notEqual(time.textContent, was, 'the time moved on');
-  assert.equal(time.title, time.textContent, 'its hover says the new time');
-  const touched = new Set(p.doc.records.map((r) => r.target));
-  assert.ok([...touched].every((n) => n.classList.contains('mv-col-ran')), `only the Time cells change: ${[...touched].map((n) => n.className).join(', ')}`);
+  assert.equal(time.title.split('\n')[0], time.textContent, 'its hover says the new time');
+  /* The running items' rows alone: their Time cells' words, and the hovers that say how long they ran. */
+  const running = new Set([...p.tables.querySelectorAll('td.mv-col-ran')].filter((td) => td.textContent).map((td) => td.parentNode));
+  const touched = p.doc.records.filter((r) => !(r.target.classList.contains('mv-col-ran') && r.kind !== 'attribute'));
+  assert.ok(touched.every((r) => r.kind === 'attribute' && r.what === 'title' && running.has(r.target.parentNode)),
+    `only the Time cells' words and the running rows' hovers change: ${touched.map((r) => `${r.kind} ${r.what && r.what.tagName ? r.what.tagName : r.what} @ ${r.target.className}`).join(', ')}`);
   /* The pointer on a row, over its cells: nothing changes. */
   p.doc.records = [];
   for (const td of rows[0].children) over(p, td);
