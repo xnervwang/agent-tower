@@ -6,8 +6,8 @@
 /*
  * The agent map view's own buttons, its way to the dependency graph and the two ways into the view
  * (media/agent-map-view.js, its wiring in media/chat.js, media/agent-map-view.css): the view's buttons are a column at
- * the right of the picture, beside the canvas, at its top: Back to conversation, the switch between the picture
- * and the tables, and Dependencies, which
+ * the right of the picture, beside the canvas, halfway down the view under its bar: Back to conversation, the switch
+ * between the picture and the tables, and Dependencies, which
  * opens the dependency graph on this conversation and is not there while the window gives no links; the bar at the top
  * keeps the title and Show ended. The map button beside Focus view and the pill under the message box are pressed while
  * the view shows, both turned in setMapView, which the page goes through when it is loaded again on the view too
@@ -129,21 +129,26 @@ test('the switch shows the picture or the tables, the one showing pressed; a cli
   assert.equal(view.mode(), 'graph');
 });
 
-test('the column takes its room beside the canvas, the width the picture is laid out without, its buttons at its top where the tables start', () => {
+test('the column takes its room beside the canvas, the width the picture is laid out without, its buttons halfway down every row under the bar', () => {
   const MV = loadView(fakeRoot());
-  assert.match(rule(VIEW_CSS, '#mapView .mv-body') || '', /display: flex;/, 'the canvas and the column side by side');
+  const view = rule(VIEW_CSS, '#mapView') || '';
+  assert.match(view, /display: grid;\n\s*grid-template-columns: minmax\(0, 1fr\) auto;\n\s*grid-template-rows: auto auto auto minmax\(0, 1fr\) auto;/,
+    'a grid: the picture\'s column and the buttons\' column; the bar, the line of the requests, the line of no links, the picture, the legend');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-body') || '', /display: contents;/, 'the canvas and the tables are the grid\'s own, beside the column');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-head') || '', /grid-column: 1 \/ -1;\n\s*grid-row: 1;/, 'the bar across both columns');
+  for (const [sel, row] of [['.mv-asks', 2], ['.mv-note', 3], ['.mv-canvas', 4], ['.mv-tables', 4], ['.mv-legend', 5]]) {
+    assert.match(rule(VIEW_CSS, `#mapView ${sel}`) || '', new RegExp(`grid-column: 1;\\n\\s*grid-row: ${row};`), `${sel} in the picture's column, row ${row}: clear of the buttons`);
+  }
   const col = rule(VIEW_CSS, '#mapView .mv-side') || '';
+  assert.match(col, /grid-column: 2;\n\s*grid-row: 2 \/ -1;/,
+    'the column down every row under the bar, so the room it is centred in does not follow the legend, the line of the requests or the line of no links');
   assert.match(col, /flex: none;/);
   assert.match(col, new RegExp(`width: ${MV.SIDE_ROOM}px;`), `the column is SIDE_ROOM (${MV.SIDE_ROOM}px) wide`);
-  assert.match(col, /flex-direction: column;[\s\S]*justify-content: flex-start;/,
-    'its buttons from its top, not halfway down a body whose height follows the legend under the picture');
-  const top = /padding-top: (\d+)px;/.exec(col);
-  const tables = /padding: (\d+)px /.exec(rule(VIEW_CSS, '#mapView .mv-tables') || '');
-  assert.ok(top && tables && top[1] === tables[1], 'the column starts where the tables\' first heading does');
-  assert.match(rule(VIEW_CSS, '#mapView .mv-side.mv-side-up') || '', /padding-top: 0;/, 'in the bar at the top, no room above the row');
+  assert.match(col, /flex-direction: column;[\s\S]*justify-content: center;/, 'its buttons halfway down it');
+  assert.doesNotMatch(col, /padding/, 'nothing that would take it off the middle');
   assert.match(rule(VIEW_CSS, '#mapView .mv-side-btn') || '', /width: 32px;\n\s*height: 32px;[\s\S]*color: var\(--at-page-mark, var\(--vscode-foreground\)\);/,
     'medium buttons, their marks in the page\'s own colour');
-  assert.match(rule(VIEW_CSS, '#mapView .mv-canvas') || '', /flex: 1;\n\s*min-width: 0;/, 'the canvas takes what the column leaves');
+  assert.match(rule(VIEW_CSS, '#mapView .mv-canvas') || '', /min-width: 0;\n\s*min-height: 0;\n\s*overflow: auto;/, 'the canvas takes what the column and the other rows leave, and scrolls');
   assert.match(rule(VIEW_CSS, '#mapView .mv-side.mv-side-up') || '', /flex-direction: row;[\s\S]*margin-left: auto;/, 'up in the bar, in a row at its right end');
   assert.match(rule(VIEW_CSS, '#mapView .mv-side-up .mv-side-btn') || '', /width: 26px;\n\s*height: 26px;/, 'as the page\'s smaller buttons');
   assert.match(rule(VIEW_CSS, '#mapView .mv-head') || '', /flex-wrap: wrap;/, 'the bar takes them onto a line of their own where they do not fit');

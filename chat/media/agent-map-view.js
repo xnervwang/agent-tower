@@ -20,8 +20,8 @@
  * Open of the view's own for another conversation). A click on a row, or Enter or Space on it, does what a click on
  * its card does (`pick`). Show ended works on both.
  *
- * The view's own buttons are a column at the right of the picture, at its top: Back to conversation, which calls
- * back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
+ * The view's own buttons are a column at the right of the picture, halfway down the view under its bar: Back to
+ * conversation, which calls back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
  * one showing pressed in the map button's colour, which calls mode(m) with 'graph' or 'table' as it changes; and
  * Dependencies, which calls graph() and opens the dependency graph on this conversation. The column is beside the
  * canvas rather than over it, so the picture is laid out in the width left (widthFor of the canvas's width) and no
