@@ -244,8 +244,12 @@ module.exports = {
         /* A column's cards share their left edge, to within the rounding of the zoom. */
         const xs = forty.map((k) => s.cards[k].box.x).sort((a, b) => a - b).reduce((cols, x) => (cols.length && x - cols[cols.length - 1] <= 2 ? cols : [...cols, x]), []).map(Math.round);
         check(dgClean(s) && s.fill.inView, 'fitted, no two of them overlap, no words run out of a card, no line passes under a card, and every card is in the view', { problems: dgProblems(s), fill: s.fill });
-        check(xs.length === 2 && xs[0] > sup.x + sup.w && s.k >= 0.5,
-          'the forty take two columns on its right, and Fit draws them at half their size or more, far above the smallest zoom Fit takes', { columns: xs, supervisor: sup, k: s.k });
+        /* Two columns of twenty are some 1300 of the graph's pixels high, so half their size takes a view some 650 px
+           high. A view as short as a small window's draws them as large as its height lets: the columns fill it from
+           top to bottom, still above the smallest zoom. */
+        const stageH = (await f.locator('#stage').boundingBox()).height;
+        check(xs.length === 2 && xs[0] > sup.x + sup.w && s.k > 0.35 && (s.k >= 0.5 || s.fill.h >= 0.9),
+          'the forty take two columns on its right, and Fit draws them at half their size or more, or as large as a short view lets them be, above the smallest zoom Fit takes', { columns: xs, supervisor: sup, k: s.k, fill: s.fill, view: Math.round(stageH) });
         await look('dep-graph-many', { expect: 'The Conversation dependencies tab with Supervisor of forty, a card with a small crown, in the middle at the left, and on its right the forty conversations it manages, Managed task 01 to Managed task 40, in two columns, the second half a row lower than the first, each card\'s title readable. A thin dashed line from the supervisor to each card: to the first column straight into its card, to the second across the gap and then level between two cards of the first column into its own card. No line runs under a card, no two cards overlap. A dashed box saying how many more there are may sit under the columns.' },
           page.locator('#workbench\\.parts\\.editor'));
         /* The automatic layout is still only where cards start: a card dragged elsewhere stays there. */
