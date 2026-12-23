@@ -9,7 +9,9 @@
  * OpenCode page. Each page is given a view of its own with a permission request waiting in it, an agent map (two
  * subagents of one title, a background command, a scheduled prompt) and links to other conversations (a lead
  * supervisor that relays, an observer, a conversation that waits on this one and one it waits on in turn, three rows
- * waiting on the user, one on a conversation the plan does not name, one on another row).
+ * waiting on the user, one on a conversation the plan does not name, one on another row, one on someone else and one on
+ * CI, each of the last two with a note). On the Claude Code page the chips of those two waits list on hover the row that
+ * waits on each, with its note; the picture of that hover draws the browser's hover box from the chip's title.
  *
  * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
  * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
@@ -27,6 +29,10 @@
  * edge and one width, no line running over a card or chip it does not join; and List opens the map's dialog over the
  * view, a click on a subagent's card its details beside the picture. Read in a dark and a light theme, and with the
  * page about as narrow as a side bar.
+ *
+ * On the Claude Code page also: a map and links with more of everything than the picture once drew of each (MANY: more
+ * than six conversations in a section, twelve rows, ten pieces of work started here): every conversation, row, piece of
+ * work and timer is drawn, every section has its heading and no chip counts what is not drawn, laid out as cleanly.
  *
  * On the OpenCode page also: the view kept for the conversation, shown again when its tab is closed and the
  * conversation opened again, and after a reload of the window, the map button and the pill pressed then too. The theme,
@@ -76,6 +82,37 @@ function mapOf(engine) {
     detached: [], runs: [], scheduled: engine === 'claude' ? [{ key: 'scheduled:0:am-cron', kind: 'scheduled', id: 'am-cron', prompt: 'Look at the CI run again', cron: '*/20 * * * *', recurring: true, armed: true }] : [],
     now };
 }
+/* How many of each the map and links of manyMap() and manyLinks() hold. */
+const MANY = { supervisors: 3, waiting: 8, messages: 3, manages: 9, rows: 16, subagents: 12, background: 4, timers: 11 };
+function manyMap() {
+  const now = Date.now();
+  return { type: 'agentMap', shown: true, me: { title: 'Agent map view', dot: 'working' },
+    subagents: Array.from({ length: MANY.subagents }, (_, i) => ({ key: `subagent:0:many${i}`, kind: 'subagent', id: `many${i}`, pid: 0, command: '', title: `Survey part ${i + 1}`, startMs: now - (i + 1) * 60000, stop: 'engine' })),
+    background: Array.from({ length: MANY.background }, (_, i) => ({ key: `command:0:many-bg${i}`, kind: 'command', id: `many-bg${i}`, pid: 0, command: `npm run watch:${i + 1}`, title: '', startMs: now - 300000, stop: '' })),
+    detached: [], runs: [],
+    scheduled: Array.from({ length: MANY.timers }, (_, i) => ({ key: `scheduled:0:many-cron${i}`, kind: 'scheduled', id: `many-cron${i}`, prompt: `Check build ${i + 1}`, cron: '*/20 * * * *', recurring: true, armed: true })),
+    now };
+}
+function manyLinks() {
+  const conv = (tag, i, title) => ({ key: `codex:many-${tag}${i}`, sourceId: 'codex', sessionId: `many-${tag}${i}`, title, where: { kind: 'background' } });
+  const managed = (i) => conv('man', i, `Managed ${i + 1}`);
+  return {
+    key: 'test:agent-map-view', title: 'Agent map view',
+    supervisors: Array.from({ length: MANY.supervisors }, (_, i) => ({ ...conv('sup', i, `Supervisor ${i + 1}`), lead: i === 0 })),
+    manages: Array.from({ length: MANY.manages }, (_, i) => ({ ...managed(i), lead: true })),
+    /* A row in four is doing, one waits on the user, two on a conversation it manages. */
+    rows: Array.from({ length: MANY.rows }, (_, i) => {
+      const row = { number: String(i + 1), title: `Row ${i + 1} of the plan` };
+      if (i % 4 === 0) return { ...row, state: 'doing' };
+      if (i % 4 === 1) return { ...row, state: 'waiting', waitingOn: 'user', question: `Question ${i + 1}?` };
+      return { ...row, state: 'waiting', waitingOn: 'session', awaits: { kind: 'session', ...managed(i % MANY.manages) } };
+    }),
+    waitedBy: Array.from({ length: MANY.waiting }, (_, i) => ({ ...conv('wait', i, `Waiting ${i + 1}`), rows: [{ number: '1', title: 'Take the map' }] })),
+    relays: Array.from({ length: MANY.messages }, (_, i) => ({ ...conv('msg', i, `Peer ${i + 1}`), direction: i % 2 ? 'out' : 'in', count: i + 2 })),
+    talks: [],
+  };
+}
+
 const LINKS = {
   key: 'test:agent-map-view', title: 'Agent map view',
   supervisors: [
@@ -92,11 +129,17 @@ const LINKS = {
     { number: '5', title: 'Wait for a reviewer', state: 'waiting', waitingOn: 'session' },
     { number: '6', title: 'Keep the legend short', state: 'waiting', waitingOn: 'user', question: 'One line or two?' },
     { number: '7', title: 'Shots after the layout', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'Lay out the cards', state: '' } },
+    { number: '8', title: 'Review the docs', state: 'waiting', waitingOn: 'someone', note: 'the docs owner' },
+    { number: '9', title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'the nightly run' },
   ],
   waitedBy: [{ key: 'opencode:ses_amint', sourceId: 'opencode', sessionId: 'ses_amint', title: 'Integration', where: { kind: 'background' }, rows: [{ number: '4', title: 'Take the map' }, { number: '5', title: 'Pack the trial' }] }],
   relays: [{ key: 'claude-code:aaaa0001-0000-4000-8000-000000000001', sourceId: 'claude-code', sessionId: 'aaaa0001-0000-4000-8000-000000000001', title: 'Plugin supervisor', direction: 'in', count: 3 }],
   talks: [],
 };
+
+/* The hovers of the chips of rows 8 and 9, which wait on no conversation (agent-map-graph.js). */
+const WAIT_SOMEONE = '8. Review the docs · the docs owner';
+const WAIT_BUILD = '9. Wait for the nightly build · the nightly run';
 
 /* Gives page `f` its view, map and links; the view's turn waits for a request unless `ask` is false. */
 async function feed(f, engine, ask = true) {
@@ -276,6 +319,7 @@ function pictureOf(shot, name, opts) {
     case 'agent-map-view-07-claude-narrow': return shot('agent-map-view-07-claude-narrow', opts);
     case 'agent-map-view-08-codex-narrow': return shot('agent-map-view-08-codex-narrow', opts);
     case 'agent-map-view-09-opencode-narrow': return shot('agent-map-view-09-opencode-narrow', opts);
+    case 'agent-map-view-12-claude-many': return shot('agent-map-view-12-claude-many', opts);
     default: throw new Error(`no such picture: ${name}`);
   }
 }
@@ -416,6 +460,40 @@ async function onePage(t, p, theme) {
       await when((r) => !r.dialog);
     }
 
+    // A wait on no conversation: its chip's hover lists the rows that wait on it, each with its note.
+    if (engine === 'claude') {
+      const CHIPS = '#mapView .gc-chip';
+      const chips = await f.evaluate((s) => [...document.querySelectorAll(s)].map((g) => ({
+        text: (g.querySelector('.gc-chip-text') || {}).textContent || '', tip: (g.querySelector(':scope > title') || {}).textContent || '' })), CHIPS).catch(() => []);
+      const someone = chips.find((x) => x.text === 'someone else');
+      const build = chips.find((x) => x.text === 'CI or a build');
+      check(!!someone && someone.tip === WAIT_SOMEONE && !!build && build.tip === WAIT_BUILD,
+        `agent map view, ${label}: a wait on someone else and one on CI each have a chip whose hover lists the row that waits on it, with its note`, { someone, build });
+      const handle = await f.evaluateHandle((s) => [...document.querySelectorAll(s)].find((g) => ((g.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else') || null, CHIPS)
+        .catch(() => null);
+      const chip = handle && handle.asElement();
+      const box = chip ? await chip.boundingBox().catch(() => null) : null;
+      if (check(!!box, `agent map view, ${label}: the chip of the wait on someone else is shown`, { chips })) {
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        /* The hover's own box is the browser's, drawn outside the page, so the picture has it drawn from the chip's title. */
+        await f.evaluate((s) => {
+          const g = [...document.querySelectorAll(s)].find((x) => ((x.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else');
+          const r = g.getBoundingClientRect();
+          const d = document.createElement('div');
+          d.id = 'test-hover-box';
+          d.textContent = (g.querySelector(':scope > title') || {}).textContent || '';
+          Object.assign(d.style, { position: 'fixed', right: `${Math.max(4, window.innerWidth - r.left + 8)}px`, top: `${r.top}px`, zIndex: 9999, whiteSpace: 'pre', padding: '4px 8px',
+            font: '12px var(--vscode-font-family)', color: 'var(--vscode-editorHoverWidget-foreground)', background: 'var(--vscode-editorHoverWidget-background)',
+            border: '1px solid var(--vscode-editorHoverWidget-border)', borderRadius: '3px' });
+          document.body.append(d);
+        }, CHIPS);
+        await shot('agent-map-view-11-claude-waits-hover', { features: ['agent-map-view'], part: EDITOR,
+          expect: 'A Claude Code chat tab showing the agent map view, the pointer on the chip "someone else" under Waits on at the right, and at its left a hover box reading "8. Review the docs · the docs owner"; the chip "CI or a build" under it. Nothing else of the view changed by the hover.' });
+        await f.evaluate(() => { const d = document.getElementById('test-hover-box'); if (d) d.remove(); }).catch(() => {});
+        await page.mouse.move(2, 2);
+      }
+    }
+
     // The request: a card over the message box stays in sight and takes clicks while the view shows; one in the log is
     // counted at the view's top, whose Answer shows the conversation at the card. Either takes an answer.
     if (engine === 'codex' && !(await fed(f, engine, when))) check(false, `agent map view, ${label}: the view shows with the request waiting again`, await read());
@@ -505,6 +583,32 @@ async function onePage(t, p, theme) {
       await off();
     }
     await theme(THEMES[0][0]);
+
+    // More of everything than the picture once drew (MANY): all of it drawn, no chip counting more, laid out cleanly.
+    if (engine === 'claude') {
+      await press(f, '#mapBtn', `${label}: the map button`);
+      const cards = 1 + MANY.supervisors + MANY.waiting + MANY.messages + MANY.manages + MANY.subagents + MANY.background + MANY.timers;
+      const chips = MANY.rows + 1;
+      const count = (x, kind) => x.things.filter((t) => t.kind === kind).length;
+      let r = null;
+      for (let i = 0; i < 5 && !r; i++) {
+        await f.evaluate((m) => window.postMessage(m, '*'), manyMap());
+        await f.evaluate((l) => window.postMessage({ type: 'agentLinks', links: l, off: false, now: Date.now() }, '*'), manyLinks());
+        r = await when((x) => x.on && count(x, 'card') >= cards, 4000);
+      }
+      if (check(!!r, `agent map view, ${label}: the view shows a map with many of everything`, await read())) {
+        const more = r.things.filter((t) => t.words.some((w) => /^\d+ more$/.test(w.text))).map((t) => t.key);
+        const heads = ['Supervised by', 'Waiting on this', 'Messages', 'Under way', 'Started here', 'Manages', 'Waits on'];
+        check(count(r, 'card') === cards && count(r, 'chip') === chips && !more.length && heads.every((h) => r.heads.includes(h)),
+          `agent map view, ${label}: with many of everything, every conversation, row, piece of work and timer is drawn (${cards} cards, ${chips} chips), each section with its heading, no chip counting more`,
+          { cards: count(r, 'card'), chips: count(r, 'chip'), more, heads: r.heads });
+        clean(r, 'with many of everything');
+        await page.mouse.move(2, 2);
+        await pictureOf(shot, 'agent-map-view-12-claude-many', { features: ['agent-map-view'], part: EDITOR,
+          expect: `A Claude Code chat tab in a dark theme showing the agent map view with many cards, the picture made smaller to fit the width and scrolled at its top: at the right, halfway down the view, the column of three square buttons (a back arrow, a list, the dependency graph's mark), clear of every card and line. Columns of small rounded cards under small headings: Supervised by (Supervisor 1 with a crown, 2, 3), Waiting on this (Waiting 1 to 8), Messages (Peer 1 to 3); this conversation's card with the rows of its plan under it as thin pills, Row 1 to Row 16 as far as the view shows; Started here with the Survey part cards, the npm run watch ones and the Check build timers, then Manages (Managed 1 to 9) and Waits on (You and the Managed ones further down). Lines 1 px in lanes of their own, none over a card, no two lying on each other. Judge: every card's words inside it, no card cut or overlapping another, nothing reading "N more"; dense but tidy, as the official look would be with this many items.` });
+      }
+      await off();
+    }
     if (p.reopen) await p.reopen({ read, when, unpressed: released });
   } finally {
     await layout(0).catch(() => {});

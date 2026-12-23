@@ -157,7 +157,7 @@ A thinking row shows `Thinking…` while the model reasons, then the elapsed tim
 
 Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they are all open. New thinking rows follow the state you set with Ctrl+O. If you open or close a row yourself, it stays that way until you press Ctrl+O again. Opening the last thinking row while the model is still working also opens any thinking rows that follow.
 
-In some thinking blocks, the model writes to you between steps. Claude Code marks these blocks as narration. You see the text in a thinking row until the full block arrives. As in the Claude Code panel, the text then replaces the row. It has the same color and size as a reply and the same timestamp line above it. The text ends with `· summary` in smaller grey type.
+In some thinking blocks, the model writes to you between steps. Claude Code marks these blocks as narration. You see the text in a thinking row until the full block arrives. As in the Claude Code panel, the text then replaces the row. It has the same color and size as a reply and the same timestamp line above it. The text ends with `· summary` in smaller grey type. Like a tool call's row, it has a grey dot on the line that joins the turn's steps, and its text lines up with the calls' names.
 
 Narration has no `Thinking…` or `Thought for` label and no **Copy response** or bookmark buttons. You can't open or close it, even with Ctrl+O. `/copy` skips narration (see [Copy and export](#copy-and-export)). When you use **Export session**, narration appears as one of the model's replies.
 
@@ -458,7 +458,7 @@ The folded line uses the same wording as Claude Code's panel. It describes the r
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
-While subagents run, each has a row under its run's line that shows what it is doing and how long it has run. Token and tool-call counts appear in that row once Claude Code starts reporting them. If more than four share a line, the rest are counted in one row, such as `+2 more agents`.
+While subagents run, each has a row under its run's line that shows what it is doing and how long it has run. Token and tool-call counts appear in that row once Claude Code starts reporting them. If more than four share a line, the rest are counted in one row, such as `+2 more agents`. If the call that started a subagent isn't in any folded line, its row appears at the end of the conversation instead.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 

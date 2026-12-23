@@ -15,7 +15,10 @@
  *     its place as the model's words: one row, not two;
  *   - Copy and the list of bookmarks leave it out, as the panel's take only a message's text; the export writes it as
  *     the model's words, as the program calls such a block the agent's words;
- *   - with it as the turn's last row, Focus view's fold before it no longer says the model is thinking.
+ *   - with it as the turn's last row, Focus view's fold before it no longer says the model is thinking;
+ *   - it is a step of its turn, as the panel's row of it is: a dot on the turn's line in the middle of its words' first
+ *     line, under its time line, its words where a call's are, and the line joining it to the steps before and after
+ *     it, calls and Focus view's folded rows; a reply's words stay off the line, before a call too.
  *
  * The page's rows are cut out of media/chat.js and run over a stand-in log. Ids and words are made up.
  */
@@ -27,7 +30,9 @@ const P = require('../../media/chat.js');
 const CE = require('../../media/claude-export.js');
 const BP = require('../../media/bookmarks-panel.js');
 const { copyPick } = require('../../src/host/transcript.js');
-const { fakeEl } = require('./codex-fake-page');
+const { fakeEl, el } = require('./codex-fake-page');
+const { logRows } = require('./log-rows');
+const { rulesOf, of, specificity, compare } = require('./css-rules');
 const M = require('../../../src/engines/claude/mapper.js');
 const vmod = require('../../src/ui/view-model.js');
 const TURN = require('../../../test/vscode/chat/helper/stand-in-turns/claude-narration-words.js');
@@ -37,6 +42,8 @@ const { pageHook } = require('./page-hook');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
 const PROSE = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-prose.css'), 'utf8');
+const STYLE = chatText.style();
+const TAIL = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-tail.css'), 'utf8');
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);
@@ -270,4 +277,86 @@ test("the window step's turn of the stand-in program gives a thought, then a nar
   assert.deepEqual(items.map((it) => [it.kind, it.kind === 'reasoning' ? narrationSaid(it) : null]),
     [['reasoning', false], ['tool', null], ['reasoning', true], ['tool', null], ['text', null]]);
   assert.equal(items[2].text, TURN.STEPS.narration);
+});
+
+/* markLines run on its own on a Claude Code page over a log of `rows`, the working line and the queue after them, as
+   log-end-room.test.js runs it; each row's place on its turn's line (data-steps), '' for none. */
+function stepsOf(rows) {
+  const from = PAGE.indexOf('  function markLines() {');
+  const body = PAGE.slice(from, PAGE.indexOf('\n  }\n', from) + 4);
+  const statusEl = el('div', '');
+  statusEl.hidden = true;
+  const queuedEl = el('div', '');
+  const log = el('main', '');
+  log.root = true;
+  log.append(...rows, statusEl, queuedEl);
+  for (const r of log.children) {
+    r.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(r.attrs, k);
+    r.toggleAttribute = (k, on) => { if (on) r.attrs[k] = ''; else delete r.attrs[k]; return !!on; };
+  }
+  const document = { body: el('body', '') };
+  new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
+    `const LOOK = 'panel';\n${body}\nreturn markLines;`)(document, log, null, statusEl, queuedEl, 'Claude Code', P, new WeakMap(), () => new Set(), logRows(log))();
+  return rows.map((r) => r.dataset.steps || '');
+}
+
+test("a narration is a step of its turn, on the line that joins it to the calls and folded rows before and after it; a reply's words stay off the line", () => {
+  const user = () => el('div', 'msg user');
+  const call = () => el('div', 'tool tl');
+  const narration = () => el('div', 'msg reply tl narration');
+  const reply = () => el('div', 'msg reply tl');
+  const fold = () => el('div', 'focus-line tl');
+  assert.deepEqual(stepsOf([user(), call(), narration(), call(), reply()]), ['', 'first', 'mid', 'last', ''], 'between two calls, the reply after them ending the line');
+  assert.deepEqual(stepsOf([user(), el('details', 'reasoning tl'), call(), narration(), reply()]), ['', 'first', 'mid', 'last', ''], 'the last step before a reply');
+  assert.deepEqual(stepsOf([user(), fold(), narration(), fold(), reply()]), ['', 'first', 'mid', 'last', ''], "between Focus view's folded rows");
+  assert.deepEqual(stepsOf([user(), narration(), call()]), ['', 'first', 'last'], 'the first step of its turn');
+  assert.deepEqual(stepsOf([user(), reply(), narration(), reply()]), ['', '', '', ''], 'alone between two replies: no line, as a step alone has none');
+  const words = reply();
+  assert.deepEqual(stepsOf([user(), words, call(), call()]), ['', '', 'first', 'last'], "a reply's words before a call are no step");
+  assert.equal(words.classList.contains('remark'), false, 'nor a remark');
+});
+
+test("a narration's dot is the panel's resting dot, in the middle of its words' first line under its time line, on the line, its words where a call's are", () => {
+  const R = rulesOf(STYLE);
+  const N = 'body .msg.reply.tl.narration';
+  const px = (v) => [...String(v).matchAll(/(-?[\d.]+)px/g)].reduce((n, m) => n + Number(m[1]), 0);
+  const row = of(R, N);
+  assert.equal(row['padding-left'], '20px', "its words where a call's are, with the line and the dot in the room at their left");
+  /* Where its words start: the reply's room over its time line, the line's height and the room under it
+     (claude-reply-tail.css). */
+  const T = rulesOf(TAIL);
+  const line = of(T, 'body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .meta');
+  const under = px(line.margin.split(' ')[2]);
+  assert.equal(px(line.height), 20);
+  assert.equal(px(row['--words-top']), px(of(R, 'body .msg.reply.tl').padding.split(' ')[0]) + 20 + under, 'under the time line');
+  assert.equal(px(of(R, `body[data-agent="Claude Code"] .msg.user + .msg.reply.tl.narration`)['--words-top']),
+    px(of(T, 'body[data-agent="Claude Code"] .msg.user + .msg.reply.tl')['padding-top']) + 20 + under, 'right after your message, whose reply has more room over it');
+  assert.equal(row['--words-mid'], '.5lh', "the middle of a line of words, as the panel's --dot-middle");
+  assert.equal(of(R, `${N}:has(> .md > h1:first-child)`)['--words-mid'], '.93em', 'of a first heading, as the panel has it');
+  assert.equal(of(R, `${N}:has(> .md > h2:first-child)`)['--words-mid'], '.82em');
+  const dot = of(R, `${N}::before`);
+  assert.equal(dot.display, 'block');
+  assert.equal(dot.top, 'calc(var(--words-top) + var(--words-mid) - 3.5px)', 'its 7px dot centred there');
+  assert.equal(dot.background, 'color-mix(in srgb, var(--cc-quiet, var(--muted)) var(--rest-ink, 64%), var(--at-bg, transparent))',
+    "the panel's resting dot: its quiet ink 64% of the way from the page's ground");
+  assert.equal(of(R, 'body.vscode-light .msg.reply.tl.narration::before')['--rest-ink'], '72%', 'in a light theme 72%');
+  assert.equal(of(R, 'body.vscode-high-contrast .msg.reply.tl.narration::before')['--rest-ink'], '100%', 'and in a high contrast one the quiet ink itself');
+  const rail = of(R, `${N}[data-steps]::after`);
+  assert.equal(rail.display, 'block');
+  assert.equal(rail['--dot-mid'], 'calc(var(--words-top) + var(--words-mid))', 'the line leaves the room around that dot');
+  assert.equal(of(R, `${N}[data-steps="first"]::after`).top, 'calc(var(--dot-mid) + 7px)');
+  assert.equal(of(R, `${N}[data-steps="mid"]::after`).top, '0');
+  assert.equal(of(R, `${N}[data-steps="last"]::after`).height, 'calc(var(--dot-mid) - 7px)');
+  /* Each outweighs the rule it replaces for a reply's row: no dot and no line, the old look's line from a reply's dot. */
+  const beats = (mine, theirs) => assert.ok(compare(specificity(mine), specificity(theirs)) > 0, `${mine} over ${theirs}`);
+  beats(`${N}::before`, 'body .msg.reply.tl::before');
+  beats(`${N}[data-steps]::after`, 'body .msg.reply.tl::after');
+  beats(`${N}[data-steps="first"]::after`, '.msg.reply.tl[data-line~="first"]::after');
+  beats(`${N}[data-steps="mid"]::after`, '.msg.reply.tl[data-line~="first"]::after');
+  beats(`${N}[data-steps="last"]::after`, '.msg.reply.tl[data-line~="last"]::after');
+  beats(N, 'body .msg.reply.tl');
+  /* Its words, time line and hint keep what they had: none of these rules sets an ink, a type or a size. */
+  for (const r of R.filter((x) => x.selector.includes('.narration') && !x.selector.includes('.narration-'))) {
+    assert.ok(!Object.keys(r.decl).some((k) => /^(color|font|font-size|font-family|line-height)$/.test(k)), `${r.selector} sets no ink or type`);
+  }
 });

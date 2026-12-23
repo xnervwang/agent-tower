@@ -16,13 +16,17 @@
  * after it ends; the background one keeps its ring, its summary and its icon; the subagents' steps come after the row
  * of the reply's last Agent call, in the order they came, none nested under another; and no subagent the turn waited
  * for gets an end line ("Agent “…” Finished"), during the turn or after it. Once the turn has ended with the background
- * one running on, it has the one row left, and the run's dot is a ring; once it ends, no row is left.
+ * one running on, it has the one row left, and the run's dot is a ring; once it ends, no row is left. A subagent the
+ * agent map then lists whose call is on no row of the log (the page is given such a map) has its row after the log's
+ * rows, not under the run's row, and the run's dot stays filled: no run's dot is a ring for a subagent it did not start.
  */
 const kit = require('./t7-bg-kit');
 const { SUBROWS } = require('../helper/stand-in-turns/cc-probe');
 
 const ASK = '[turn:cc-probe] subrows';
 const TITLES = SUBROWS.agents.map((a) => a.description);
+/* The title of the subagent of S7, whose call is on no row of the log. */
+const ELSEWHERE = 'Started from another run';
 
 /* What the page shows of the turn's subagents: Focus view's rows of them in order, what is next to each, each Agent
    call's row, the working line's parts that name calls, and the run's row. */
@@ -34,8 +38,12 @@ function readAgents(titles) {
   const subs = [...document.querySelectorAll('#log .focus-sub')].filter(shown).map((r) => {
     const words = r.querySelector('.focus-sub-words');
     const nums = r.querySelector('.focus-sub-numbers');
+    /* Whether no row of the log comes after it: your message, a reply, a call or a folded row. */
+    const later = [];
+    for (let x = r.nextElementSibling; x; x = x.nextElementSibling) later.push(x);
     return { words: text(words), numbers: nums ? nums.innerText.replace(/\s+/g, ' ').trim() : '', before: kind(r.previousElementSibling), after: kind(r.nextElementSibling),
-      right: Math.round(r.getBoundingClientRect().right - (nums ? nums.getBoundingClientRect().right : 0)), dot: dot(r) };
+      right: Math.round(r.getBoundingClientRect().right - (nums ? nums.getBoundingClientRect().right : 0)), dot: dot(r),
+      last: !later.some((x) => shown(x) && x.matches('.msg, .tool, .focus-line')) };
   });
   const lines = [...document.querySelectorAll('#log .focus-line')].filter(shown);
   const line = lines[lines.length - 1] || null;
@@ -132,6 +140,22 @@ async function run(t) {
     c.open(SUBROWS.gates[2]);
     const none = await until(async () => { const v = await read(); return v.subs.length === 0 ? v : null; }, 30000, 200);
     check(!!none && kit.filled(none.line.dot), 'after the background subagent ends, no subagent rows remain and the run\'s dot is filled again', none || await read());
+
+    // S7. A subagent whose call is on no row of the log: the page is given an agent map that lists it alone.
+    const stranger = { key: 'subagent:0:toolu_started_elsewhere', kind: 'subagent', id: 'toolu_started_elsewhere', pid: 0, command: '', title: ELSEWHERE,
+      startMs: Date.now() - 5000, stop: '' };
+    await c.f.evaluate((s) => window.postMessage({ type: 'agentMap', shown: true, me: { title: '', dot: 'idle' }, background: [], detached: [], runs: [], subagents: [s] }, '*'), stranger);
+    const apart = await until(async () => { const v = await read(); return v.subs.length === 1 ? v : null; }, 10000, 200);
+    const v7 = apart || await read();
+    check(!!apart && v7.subs[0].words === ELSEWHERE && v7.subs[0].before !== 'line' && v7.subs[0].last,
+      'a subagent whose call is on no row of the log has its row after the log\'s rows, not under the run\'s row', v7);
+    check(!!apart && !!v7.line && !/\bhas-subs\b/.test(v7.line.classes) && kit.filled(v7.line.dot),
+      'the run\'s dot stays filled: no run\'s dot is a ring for a subagent it did not start', v7.line);
+    await shot('claude-focus-agents-05-elsewhere', { features: ['claude-focus-agent-rows'], part: kit.EDITOR,
+      expect: `Focus view after the turn: the folded row "Ran a command, ran 5 agents" with a filled dot, not a hollow ring, and nothing under it; the reply "${SUBROWS.closing}"; then, after it at the end of the conversation, set in with an orange dot, the row "${ELSEWHERE}" with its time at the right. Not: that row right under the folded row, or the folded row's dot a hollow ring.` });
+    await c.f.evaluate(() => window.postMessage({ type: 'agentMap', shown: false }, '*'));
+    const gone = await until(async () => { const v = await read(); return v.subs.length === 0 ? v : null; }, 10000, 200);
+    check(!!gone, 'with that subagent gone from the map, its row goes', gone || await read());
     await kit.clean(t, c, 'focus agents');
   } finally {
     await setting('agentTower.chat.focusView', was).catch(() => {});

@@ -129,13 +129,24 @@ test('what ended is one chip until all is shown; the same title running twice is
   assert.strictEqual(byKind(shown, 'ended')[0].text, 'Hide ended');
 });
 
-test('a section shows at most MAX_PER_SECTION conversations and a chip for the rest', () => {
-  const many = Array.from({ length: G.MAX_PER_SECTION + 3 }, (_, i) => ({ key: `codex:t${i}`, sourceId: 'codex', sessionId: `t${i}`, title: `Waiter ${i}`, rows: [{ number: '1', title: 'w' }] }));
+test('a section shows every conversation it has, with no chip counting more', () => {
+  const many = Array.from({ length: 9 }, (_, i) => ({ key: `codex:t${i}`, sourceId: 'codex', sessionId: `t${i}`, title: `Waiter ${i}`, rows: [{ number: '1', title: 'w' }] }));
   const r = G.build({ links: { waitedBy: many }, me: {} });
-  assert.strictEqual(byKind(r, 'conv').length, G.MAX_PER_SECTION);
-  const more = byKind(r, 'more');
-  assert.strictEqual(more.length, 1);
-  assert.strictEqual(more[0].text, '3 more');
+  assert.deepStrictEqual(byKind(r, 'conv').map((c) => c.title), many.map((w) => w.title));
+  assert.ok(!all(r).some((x) => /\bmore\b/.test(String(x.text || ''))), 'no chip counts what is not drawn');
+  assert.strictEqual(r.edges.length, 9, 'a line from each');
+});
+
+test('every row under way and every timer is drawn; with Show ended, at most MAX_ENDED of what ended', () => {
+  const rows = Array.from({ length: 16 }, (_, i) => ({ number: String(i + 1), title: `Row ${i + 1}`, state: i % 2 ? 'waiting' : 'doing', waitingOn: 'user', question: 'Q?' }));
+  const scheduled = Array.from({ length: 11 }, (_, i) => ({ key: `scheduled:0:c${i}`, kind: 'scheduled', prompt: `Check ${i + 1}` }));
+  const r = G.build({ map: { scheduled }, links: { rows }, me: {} });
+  assert.deepStrictEqual(byKind(r, 'row').map((c) => c.text), rows.map((x) => `${x.number}. ${x.title}`));
+  assert.deepStrictEqual(byKind(r, 'timer').map((c) => c.title), scheduled.map((x) => x.prompt));
+  const old = Array.from({ length: G.MAX_ENDED + 5 }, (_, i) => ({ key: `command:0:o${i}`, kind: 'command', command: `old ${i}`, ended: true }));
+  const shown = G.build({ map: { background: old }, me: {}, showAll: true });
+  assert.strictEqual(byKind(shown, 'work').length, G.MAX_ENDED);
+  assert.strictEqual(byKind(shown, 'ended')[0].text, 'Hide ended');
 });
 
 test('where a conversation is, as its card says and its border shows', () => {
@@ -288,6 +299,38 @@ test('the lane order is the one without crossings where the first guess has some
   assert.ok(at.lane > bu.lane, 'the line from higher up, to the higher target, turns nearer the targets');
 });
 
+test('past MAX_EXACT lines in a gap, the order found one move at a time has no crossings where one without any exists', () => {
+  /* Twenty lines, each from a box on the left down to the box 300 px lower on the right, given in the order that
+     crosses every pair: each has to take the lane nearer its target than the one from just below it. */
+  const boxes = {};
+  for (let i = 0; i < 20; i++) {
+    boxes[`a${i}`] = { x: 100, y: 100 + i * 60, w: 200, h: 44 };
+    boxes[`t${i}`] = { x: 500, y: 400 + i * 60, w: 200, h: 44 };
+  }
+  const lines = G.routeAll(Array.from({ length: 20 }, (_, i) => ({ from: `a${19 - i}`, to: `t${19 - i}` })), boxes);
+  assert.strictEqual(crossings(lines), 0);
+  const lanes = lines.map((e) => e.lane);
+  assert.ok(lanes.every((x, i) => !i || x > lanes[i - 1]), 'the line from higher up turns nearer the targets, each in turn');
+});
+
+test('a hundred and fifty lines in one gap are put in order in well under a second', () => {
+  /* Each move is weighed by the pairs it changes: the old way, the whole order weighed again for every move, took
+     seconds here. */
+  const started = Date.now();
+  const r = G.build({
+    map: { subagents: Array.from({ length: 60 }, (_, i) => ({ key: `s${i}`, kind: 'subagent', title: `Sub ${i}` })),
+      background: Array.from({ length: 40 }, (_, i) => ({ key: `b${i}`, kind: 'command', command: `job ${i}` })) },
+    links: { manages: Array.from({ length: 30 }, (_, i) => ({ key: `codex:m${i}`, sourceId: 'codex', sessionId: `m${i}`, title: `Managed ${i}` })),
+      rows: Array.from({ length: 40 }, (_, i) => ({ number: String(i + 1), title: `Row ${i}`, state: 'waiting', waitingOn: i % 3 ? 'session' : 'user', question: 'Q?',
+        awaits: i % 3 ? { kind: 'session', key: `codex:m${i % 30}`, sourceId: 'codex', sessionId: `m${i % 30}`, title: `Managed ${i % 30}` } : undefined })) },
+    me: { title: 'Main' },
+  });
+  const ms = Date.now() - started;
+  assert.ok(r.edges.filter((e) => e.lane !== undefined).length >= 150, 'that many lines turn');
+  assert.ok(ms < 1500, `laid out in ${ms} ms`);
+  sound(r, 'a hundred and fifty lines');
+});
+
 test('two rows waiting on a conversation that waits on this one: two red lines, its count on one of them', () => {
   const rows = ['1', '2'].map((n) => ({ number: n, title: `Merge ${n}`, state: 'waiting', waitingOn: 'session',
     awaits: { kind: 'session', key: 'opencode:ses_int', sourceId: 'opencode', sessionId: 'ses_int', title: 'Integration', mutual: true } }));
@@ -341,7 +384,9 @@ test('edge cases lay out soundly: nothing at all, only this conversation, no wai
     me: { title: long },
   });
   sound(many, 'dozens of cards');
-  assert.ok(byKind(many, 'more').some((c) => c.text === '60 more'), 'the work past the limit is counted as running, not as ended');
+  assert.strictEqual(byKind(many, 'sub').length + byKind(many, 'work').length, 70, 'every piece of running work drawn');
+  assert.strictEqual(byKind(many, 'row').length, 20, 'every row under way drawn');
+  assert.strictEqual(byKind(many, 'conv').length, 18, 'every supervisor and every conversation it manages drawn');
   assert.ok(!byKind(many, 'ended').length, 'nothing ended');
   sound(G.build({ map: map(), links: links(), me: { title: long }, narrow: true }), 'narrow');
 });
@@ -464,4 +509,21 @@ test("on a page as narrow as the step's, the narrow picture fits the view made s
   const none = of(0), free = of(Infinity), some = of(none.width + 20);
   assert.ok(free.width > none.width, `with room to spare a gap is widened: ${free.width} px against ${none.width}`);
   assert.ok(some.width <= none.width + 20, `with ${none.width + 20} px it stays within them: ${some.width}`);
+});
+
+test('a waits-on chip that is no conversation lists on hover the rows that wait on it, each with its note', () => {
+  const l = { ...links(), rows: [
+    { number: '1', title: 'Review the change', state: 'waiting', waitingOn: 'someone', note: 'the package owner' },
+    { number: '2', title: 'Sign-off', state: 'waiting', waitingOn: 'someone', note: '' },
+    { number: '3', title: 'Wait for CI', state: 'waiting', waitingOn: 'build', note: 'the nightly run' },
+    { number: '4', title: 'Wait for the lab', state: 'waiting', waitingOn: 'other' },
+  ] };
+  const tipOf = (r, text) => { const c = r.chips.find((x) => x.text === text); assert.ok(c, `a chip ${text}`); return r.nodes[c.id].tip; };
+  const en = G.build({ map: map(), links: l, me: { title: 'Main' } });
+  assert.strictEqual(tipOf(en, 'someone else'), '1. Review the change · the package owner\n2. Sign-off');
+  assert.strictEqual(tipOf(en, 'CI or a build'), '3. Wait for CI · the nightly run');
+  assert.strictEqual(tipOf(en, 'something else'), '4. Wait for the lab');
+  const zh = G.build({ map: map(), links: l, me: { title: 'Main' }, lang: 'zh' });
+  assert.strictEqual(tipOf(zh, '别人'), '1. Review the change · the package owner\n2. Sign-off');
+  assert.ok(!zh.chips.some((x) => x.text === '某个人'));
 });

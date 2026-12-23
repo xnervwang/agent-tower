@@ -15,7 +15,8 @@
  * output goes to, which grows as the file does; the back arrow goes back to the list, and a click on the session's card
  * opens it on what the session is doing, its task and the commands that reach it from a terminal. While the session
  * runs, its card's dot has the green of the command's row, the map's mark for work that runs. Then the work ends, and
- * the session's card shows its result.
+ * the session's card shows its result. The step starts with every editor closed, so that no file an earlier step left
+ * open goes with its messages.
  */
 const kit = require('./t7-bg-kit');
 const { MAP } = require('../helper/stand-in-turns/t7-bg-map');
@@ -50,6 +51,9 @@ const menuRows = () => [...document.querySelectorAll('#menu .menu-item')].map((r
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { check, shot, until, sleep } = t;
+  /* A file an earlier step left open would go with this step's messages (<ide_opened_file>), and the stand-in would
+     then not play the turn a message names: the step starts with no editor open. */
+  await t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
   const sched = await SE.scheduledOn(t.call).catch(() => null);
   const c = await kit.conversation(t, 'map');
   if (!c) return;

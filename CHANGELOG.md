@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.2 - 2026-12-22
+
+### Changes
+
+- On Claude Code pages, completed narration between steps appears in reply type with a grey dot on the line joining the steps, like a tool call. Its text lines up with the tool call names. A running subagent's row appears at the end of the conversation if no folded line contains the call that started it.
+- In the **Agent map**, a box for someone outside Agent Tower now reads "someone else" ("别人" in Chinese) instead of "someone" ("某个人"). Hovering over a box for a wait outside Agent Tower shows the number, title and note of each work plan row waiting on it.
+- **Supervised by**, **Waiting on this**, **Messages**, **Manages** and **Waits on** in the **Agent map** list conversations without a cutoff. This also applies to running work and timers in **Started here** and to work plan rows doing work or waiting under the open conversation's card. The chips that counted hidden items are gone. A map larger than the page shrinks as needed to a minimum of 75% of its size. If it still extends beyond the page, you can scroll.
+
+### Fixes
+
+- On OpenCode pages, a file you select from the **instruction files** menu no longer reopens if you close its tab or all editors within a couple of seconds.
+
 ## 2.3.1 - 2026-12-22
 
 ### Changes
