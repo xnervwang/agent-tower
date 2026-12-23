@@ -125,9 +125,9 @@ test("the saved filter keeps its meaning: hideSubagents true is Main, false or m
   /* The page starts from an older saved state through it; the extension keeps the filter with the conversation, which
      the page tells of each change and takes it from in 'view' (chat/src/host/view-record.js). */
   assert.match(PAGE, /let subView = C\.savedSubagentView\(kept\);/);
-  assert.match(PAGE, /subView = v;\n\s*if \(!told\) api\.postMessage\(\{ type: 'setSubView', view: v \}\);/);
-  assert.match(PAGE, /subView = 'all';\n\s*api\.postMessage\(\{ type: 'setSubView', view: 'all' \}\);/, 'a subagent missing from the log goes back to All');
-  assert.match(PAGE, /if \(typeof m\.sub === 'string' && m\.sub !== subView\) setSubView\(m\.sub, true\);/, 'as the extension keeps it');
+  assert.match(PAGE, /subView = v;\n\s*if \(!told\) tellView\(\{ type: 'setSubView', view: v \}\);/);
+  assert.match(PAGE, /subView = 'all';\n\s*tellView\(\{ type: 'setSubView', view: 'all' \}\);/, 'a subagent missing from the log goes back to All');
+  assert.match(PAGE, /if \(!behind && typeof m\.sub === 'string' && m\.sub !== subView\) setSubView\(m\.sub, true\);/, 'as the extension keeps it');
   assert.doesNotMatch(PAGE, /keep\(\{ hideSubagents/, 'no second copy in the page\'s saved state');
 });
 

@@ -4581,6 +4581,11 @@
   let sideFrame = 0;
   /* Focus view and the pinned prompt, as the extension's settings have them; `toggle` shows the Focus button. */
   let view = { focus: false, pin: true, toggle: false };
+  /* The number of this page's latest change of its Focus view, subagent filter or agent map view, sent with it; the
+     extension's view says the latest of them it has taken (`seq`), and one sent before it took this page's latest
+     change leaves those as the page has them, the change being on its way there. */
+  let viewSeq = 0;
+  const tellView = (msg) => { viewSeq += 1; api.postMessage({ ...msg, seq: viewSeq }); };
   /* The words of the working line (verbs), and apart from them the words the settings list with their mode
      ({ mode, listed }, null when the host sends none), which a Claude Code page combines with Claude Code's own. */
   let verbs = [];
@@ -12976,7 +12981,7 @@
     paintFocus();
     renderSide();
     renderStatus();
-    api.postMessage({ type: 'setFocusView', on: view.focus });
+    tellView({ type: 'setFocusView', on: view.focus });
   }
   focusBtn.addEventListener('click', () => {
     if (view.focus && focusOpen.size) {
@@ -12989,7 +12994,7 @@
     paintFocus();
     renderSide();
     renderStatus();
-    api.postMessage({ type: 'setFocusView', on: view.focus });
+    tellView({ type: 'setFocusView', on: view.focus });
   });
 
   /* Your message whose reply is being read, pinned over the top of the log; a click goes back to it. */
@@ -13452,7 +13457,7 @@
     /* A subagent missing from the log, after a rewind or a reload, leaves the filter at All. */
     if (drawnOnce && subView !== 'all' && subView !== 'main' && !subViews.some((v) => v.childId === subView)) {
       subView = 'all';
-      api.postMessage({ type: 'setSubView', view: 'all' });
+      tellView({ type: 'setSubView', view: 'all' });
     }
     const one = subView !== 'all' && subView !== 'main';
     subBtn.hidden = !subViews.length;
@@ -13530,7 +13535,7 @@
     if (subView === 'all') wholeAt = { top: log.scrollTop, end: stick };
     const wasOne = subView !== 'all' && subView !== 'main';
     subView = v;
-    if (!told) api.postMessage({ type: 'setSubView', view: v });
+    if (!told) tellView({ type: 'setSubView', view: v });
     renderSide();
     /* The subagents' steps go under each one's own call while one subagent's rows show, else under their reply's last
        Agent call (paintAgentSteps). */
@@ -15658,7 +15663,7 @@
     /* The dependency graph, this conversation's card selected in it (chat-panel.js 'openDependencyGraph'). */
     graph: () => api.postMessage({ type: 'openDependencyGraph' }),
     /* The picture or the tables, kept for the conversation as the view itself is (chat-panel.js 'setMapMode'). */
-    mode: (m) => api.postMessage({ type: 'setMapMode', mode: m }),
+    mode: (m) => tellView({ type: 'setMapMode', mode: m }),
     actions: (info) => mapRowActs(info),
     numbers: (info) => mapRowNumbers(info),
   }) : null;
@@ -15769,7 +15774,7 @@
       api.postMessage({ type: 'background' });
     } else if (mapRoom) mapRoom.disconnect();
     MV.show(on);
-    if (tell) api.postMessage({ type: 'setMapView', on });
+    if (tell) tellView({ type: 'setMapView', on });
   }
   window.addEventListener('resize', () => { if (mapOn) placeMapView(); });
   /* Back to the conversation at the first request that waits there. */
@@ -21193,14 +21198,16 @@
     } else if (m.type === 'fold') {
       setFold(m.lines);
     } else if (m.type === 'view') {
-      view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
+      /* Sent before the extension took this page's latest change (viewSeq): Focus view, the filter and the map stay. */
+      const behind = typeof m.seq === 'number' && m.seq < viewSeq;
+      view = { focus: behind ? view.focus : m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
       /* The agent map view as the conversation keeps it. */
-      if (typeof m.map === 'boolean' && m.map !== mapOn) setMapView(m.map, { tell: false });
+      if (!behind && typeof m.map === 'boolean' && m.map !== mapOn) setMapView(m.map, { tell: false });
       /* The agent map view as the picture or the tables, as the conversation keeps it. */
-      if (MV && (m.mapMode === 'graph' || m.mapMode === 'table')) MV.setMode(m.mapMode);
+      if (!behind && MV && (m.mapMode === 'graph' || m.mapMode === 'table')) MV.setMode(m.mapMode);
       /* The conversation's subagent filter as the extension keeps it. */
-      if (typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
+      if (!behind && typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
       else renderSide();
       renderStatus();
       opened('view');

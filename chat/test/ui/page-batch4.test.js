@@ -158,7 +158,7 @@ test('the page links conversations as it renders a reply, opens one through the 
   assert.match(PAGE, /KIT\.mentionIndex\(list, /, "the kit is given every conversation of the list, OpenCode's included");
   assert.match(PAGE, /closest\('a\.conv-link'\)[\s\S]{0,200}type: 'openConversation', sourceId/);
   assert.match(PAGE, /keep\(\{ outline: outlineOpen \}\)/);
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'setSubView', view: v \}\)/);
+  assert.match(PAGE, /tellView\(\{ type: 'setSubView', view: v \}\)/);
   const css = chatText.style();
   assert.match(css, /body\.hide-subagents \.sub-hide \{\s*display: none;/);
   assert.match(css, /body\.hide-subagents \.sub-fold \.child \{\s*display: none;/);
