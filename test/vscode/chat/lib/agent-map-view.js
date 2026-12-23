@@ -501,10 +501,16 @@ async function onePage(t, p, theme) {
       const build = chips.find((x) => x.text === 'CI or a build');
       check(!!someone && someone.tip === WAIT_SOMEONE && !!build && build.tip === WAIT_BUILD,
         `agent map view, ${label}: a wait on someone else and one on CI each have a chip whose hover lists the row that waits on it, with its note`, { someone, build });
-      const handle = await f.evaluateHandle((s) => [...document.querySelectorAll(s)].find((g) => ((g.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else') || null, CHIPS)
-        .catch(() => null);
-      const chip = handle && handle.asElement();
-      const box = chip ? await chip.boundingBox().catch(() => null) : null;
+      /* Where the chip is once the picture has settled: the details beside it just closed, and the view, wider, lays the
+         picture out again a moment later. */
+      const chipNow = async () => {
+        const h = await f.evaluateHandle((s) => [...document.querySelectorAll(s)].find((g) => ((g.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else') || null, CHIPS)
+          .catch(() => null);
+        const el = h && h.asElement();
+        return el ? el.boundingBox().catch(() => null) : null;
+      };
+      let box = null;
+      await until(async () => { const a = await chipNow(); await sleep(250); const b = await chipNow(); box = b; return a && b && a.x === b.x && a.y === b.y ? b : null; }, 5000, 100);
       if (check(!!box, `agent map view, ${label}: the chip of the wait on someone else is shown`, { chips })) {
         await page.mouse.move(box.x + box.width / 2 - 4, box.y + box.height / 2);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

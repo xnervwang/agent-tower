@@ -181,6 +181,23 @@ test('a map that says what the picture shows draws nothing again; one where a ca
   for (const l of svg.querySelectorAll('.am-lines .gc-edge[data-from]')) assert.equal(l.classList.contains('gc-dim'), l.dataset.from !== key && l.dataset.to !== key);
 });
 
+test('the pointer gone straight out of the page from over a card, the canvas told nothing: the page\'s own leave lights every line again, and so does the check while they are lit', async () => {
+  const p = viewOn();
+  const svg = p.canvas.querySelector('svg');
+  const lines = [...svg.querySelectorAll('.am-lines .gc-edge[data-from]')];
+  const card = svg.querySelector('.gc-card.gc-me');
+  const lit = async () => { over(p, card.querySelector('.gc-frame')); await sleep(p.MV.HOVER_MS + 60); assert.ok(lines.some((l) => l.classList.contains('gc-dim'))); };
+  await lit();
+  p.doc.hovered = null;
+  p.doc.body.dispatchEvent(p.doc.event('pointerout', { relatedTarget: null }));
+  assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'out of the document: every line lit at once');
+  await lit();
+  /* Nothing told at all: the pointer is simply not over the canvas any more. */
+  p.doc.hovered = null;
+  await sleep(p.MV.LIT_CHECK_MS + 100);
+  assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'the check while lines are lit finds the pointer gone and lights them all');
+});
+
 test('the tables, given a map whose only change is a running time, write that time in its cell and keep every row and every other cell', async () => {
   const p = viewOn();
   p.view.setMode('table');

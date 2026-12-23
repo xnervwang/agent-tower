@@ -43,8 +43,10 @@
   else root.ChatMapView = api;
 }(typeof self !== 'undefined' ? self : this, (root) => {
   const PAINT_MS = 150;
-  /* How long the pointer stays on an item of the picture, or off every item, before the lines light for it. */
+  /* How long the pointer stays on an item of the picture, or off every item, before the lines light for it; and how
+     often, while they are lit, the view checks the pointer is still over the picture. */
   const HOVER_MS = 120;
+  const LIT_CHECK_MS = 400;
   const MIN_SCALE = 0.75;
   /* The width of the column of the view's buttons beside the canvas (agent-map-view.css .mv-side), and the narrowest
      view that has it: the picture's two columns made smaller to MIN_SCALE take about 405px. */
@@ -310,7 +312,13 @@
       /* Each part's hover as GC.tip writes it, kept with the part for the next map (drawnHovers). */
       drawnHovers = [];
       const hover = (el, tip) => { if (tip) GC.tip(el, tip); drawnHovers.push({ el, tip: tip || '' }); };
-      for (const h of next.headings) { const t = svgEl('text', { x: h.x, y: h.y, class: 'am-head' }, things); t.textContent = h.text; hover(t, h.tip); }
+      /* A heading's hover is on a group round its words, so that an SVG <title> (on a page that keeps the browser's
+         tooltips) is not part of them. */
+      for (const h of next.headings) {
+        const hg = svgEl('g', { class: 'am-head-g' }, things);
+        svgEl('text', { x: h.x, y: h.y, class: 'am-head' }, hg).textContent = h.text;
+        hover(hg, h.tip);
+      }
       /* The lines go along the routes the layout gave, in graph-cards.css's kinds of line with its heads; a count sits
          halfway in a small pill, as GraphCards.edge puts one. */
       for (const e of next.edges) {
@@ -517,11 +525,25 @@
     let hoverTimer = 0;
     /* Where the pointer is over the canvas, for the item under it once the picture is drawn anew. */
     let pointer = null;
+    /* While lines are lit, whether the pointer is still over the canvas, every LIT_CHECK_MS: a page in a frame of the
+       window is not told when the pointer goes straight out of the frame from over the canvas. */
+    let litCheck = 0;
     function lightLines(key) {
       hovered = key || '';
       for (const p of canvas.querySelectorAll('.am-lines .gc-edge[data-from]')) {
         p.classList.toggle('gc-dim', !!hovered && p.dataset.from !== hovered && p.dataset.to !== hovered);
       }
+      clearInterval(litCheck);
+      litCheck = hovered ? setInterval(() => { if (!on || !pointerOver()) leftPage(); }, LIT_CHECK_MS) : 0;
+      /* Under Node, where the tests load the view, the check keeps no process alive. */
+      if (litCheck && typeof litCheck.unref === 'function') litCheck.unref();
+    }
+    /* The pointer off the page, or the window left: every line lit again, at once. */
+    function leftPage() {
+      clearTimeout(hoverTimer);
+      hoverTimer = 0;
+      pointer = null;
+      if (hovered) lightLines('');
     }
     /* Whether the pointer is over the canvas now: the light is the item's under the pointer, never one it has left. */
     const pointerOver = () => {
@@ -540,6 +562,11 @@
     });
     canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; });
     canvas.addEventListener('pointerleave', () => { pointer = null; hoverTo(''); });
+    /* Leaving the page by any way it is told of: out of the document (no element entered), the document's leave, the
+       window's focus going. */
+    doc.addEventListener('pointerout', (e) => { if (e && !e.relatedTarget) leftPage(); });
+    if (doc.documentElement && typeof doc.documentElement.addEventListener === 'function') doc.documentElement.addEventListener('pointerleave', leftPage);
+    if (typeof root.addEventListener === 'function') root.addEventListener('blur', leftPage);
     all.addEventListener('change', () => paint());
     backBtn.addEventListener('click', () => { if (typeof back === 'function') back(); });
     /* The picture or the tables, the cell showing pressed. */
@@ -626,5 +653,5 @@
     };
   }
 
-  return { create, WORDS, PAINT_MS, HOVER_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, widthFor };
+  return { create, WORDS, PAINT_MS, HOVER_MS, LIT_CHECK_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, widthFor };
 }));

@@ -55,11 +55,21 @@ async function run(t) {
       await sleep(600);
     };
     /* With the pointer off the view, no line is left faded for a card it has left. */
+    /* The pointer goes straight out of the page's frame from where it is, as to another part of the window; what the
+       page was told of it is read with the lines. */
     const faded = async (at) => {
+      await f.evaluate(() => {
+        window.__left = [];
+        const note = (what) => (e) => window.__left.push(what + (e && e.relatedTarget ? '' : ' to nothing'));
+        document.addEventListener('pointerout', note('pointerout'), { once: true });
+        document.documentElement.addEventListener('pointerleave', note('page pointerleave'), { once: true });
+        document.querySelector('#mapView .mv-canvas').addEventListener('pointerleave', note('canvas pointerleave'), { once: true });
+      }).catch(() => {});
       await page.mouse.move(2, 2);
-      await sleep(400);
-      const n = await f.evaluate(() => document.querySelectorAll('#mapView .am-lines .gc-edge.gc-dim').length).catch(() => -1);
-      check(n === 0, `agent map hover, ${at}: with the pointer off the view, no line is left faded`, n);
+      await sleep(1000);
+      const r = await f.evaluate(() => ({ faded: document.querySelectorAll('#mapView .am-lines .gc-edge.gc-dim').length,
+        canvasHover: document.querySelector('#mapView .mv-canvas').matches(':hover'), told: window.__left })).catch(() => null);
+      check(!!r && r.faded === 0, `agent map hover, ${at}: with the pointer off the view, no line is left faded`, r);
     };
     await into();
 
