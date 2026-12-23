@@ -25,6 +25,7 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const bare = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const VIEW_CSS = bare(read('media', 'agent-map-view.css'));
 const PAGE = chatText.script();
+const VIEW_SRC = read('media', 'agent-map-view.js');
 
 /* Just enough of a document for agent-map-view.js create(): elements with children, attributes, text and clicks. */
 function fakeRoot() {
@@ -93,7 +94,7 @@ test('the view\'s buttons are a column at the picture\'s right: Back to conversa
   assert.equal(modes.getAttribute('role'), 'group');
   const [pic, tab] = modes.children;
   assert.deepEqual(modes.children.map((n) => n.className), ['mv-mode-cell mv-mode-graph', 'mv-mode-cell mv-mode-table'], 'the picture\'s cell over the tables\'');
-  for (const [b, mark, name, tip] of [[back, 'arrow-left', 'Back to conversation', 'Back to conversation'], [pic, 'type-hierarchy-sub', 'Graph', 'Graph'], [tab, 'list-unordered', 'Table', 'Table'],
+  for (const [b, mark, name, tip] of [[back, 'arrow-left', 'Back to conversation', 'Back to conversation'], [pic, 'circuit-board', 'Graph', 'Graph'], [tab, 'list-unordered', 'Table', 'Table'],
     [graph, 'type-hierarchy', 'Dependencies', MV.WORDS.en.graphTip]]) {
     assert.equal(b.tagName, 'BUTTON');
     assert.equal(b.type, 'button');
@@ -217,6 +218,15 @@ function setMapViewBody() {
   const end = PAGE.indexOf('\n  }\n', i);
   return PAGE.slice(i, end);
 }
+
+test('the map button in the page\'s tool bar has the mark of the view\'s Graph cell, and the dependency graph keeps its own', () => {
+  const page = /mapBtn\.append\(icon\('([^']+)'\)\)/.exec(PAGE);
+  const cell = /modeCell\('mv-mode-graph', '([^']+)'\)/.exec(VIEW_SRC);
+  const deps = /sideBtn\('mv-graph', '([^']+)'\)/.exec(VIEW_SRC);
+  assert.ok(page && cell && deps, 'chat.js draws the map button, agent-map-view.js the Graph cell and Dependencies');
+  assert.strictEqual(page[1], cell[1], 'the map button and the Graph cell');
+  assert.notStrictEqual(cell[1], deps[1], 'the Graph cell and Dependencies');
+});
 
 test('both ways into the view are pressed while it shows, turned where the view is, so a page loaded again on the view has them pressed', () => {
   const body = setMapViewBody();
