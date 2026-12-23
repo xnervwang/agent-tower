@@ -465,3 +465,20 @@ test("on a page as narrow as the step's, the narrow picture fits the view made s
   assert.ok(free.width > none.width, `with room to spare a gap is widened: ${free.width} px against ${none.width}`);
   assert.ok(some.width <= none.width + 20, `with ${none.width + 20} px it stays within them: ${some.width}`);
 });
+
+test('a waits-on chip that is no conversation lists on hover the rows that wait on it, each with its note', () => {
+  const l = { ...links(), rows: [
+    { number: '1', title: 'Review the change', state: 'waiting', waitingOn: 'someone', note: 'the package owner' },
+    { number: '2', title: 'Sign-off', state: 'waiting', waitingOn: 'someone', note: '' },
+    { number: '3', title: 'Wait for CI', state: 'waiting', waitingOn: 'build', note: 'the nightly run' },
+    { number: '4', title: 'Wait for the lab', state: 'waiting', waitingOn: 'other' },
+  ] };
+  const tipOf = (r, text) => { const c = r.chips.find((x) => x.text === text); assert.ok(c, `a chip ${text}`); return r.nodes[c.id].tip; };
+  const en = G.build({ map: map(), links: l, me: { title: 'Main' } });
+  assert.strictEqual(tipOf(en, 'someone else'), '1. Review the change · the package owner\n2. Sign-off');
+  assert.strictEqual(tipOf(en, 'CI or a build'), '3. Wait for CI · the nightly run');
+  assert.strictEqual(tipOf(en, 'something else'), '4. Wait for the lab');
+  const zh = G.build({ map: map(), links: l, me: { title: 'Main' }, lang: 'zh' });
+  assert.strictEqual(tipOf(zh, '别人'), '1. Review the change · the package owner\n2. Sign-off');
+  assert.ok(!zh.chips.some((x) => x.text === '某个人'));
+});

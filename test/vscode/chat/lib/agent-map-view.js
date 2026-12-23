@@ -9,7 +9,9 @@
  * OpenCode page. Each page is given a view of its own with a permission request waiting in it, an agent map (two
  * subagents of one title, a background command, a scheduled prompt) and links to other conversations (a lead
  * supervisor that relays, an observer, a conversation that waits on this one and one it waits on in turn, three rows
- * waiting on the user, one on a conversation the plan does not name, one on another row).
+ * waiting on the user, one on a conversation the plan does not name, one on another row, one on someone else and one on
+ * CI, each of the last two with a note). On the Claude Code page the chips of those two waits list on hover the row that
+ * waits on each, with its note; the picture of that hover draws the browser's hover box from the chip's title.
  *
  * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
  * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
@@ -92,11 +94,17 @@ const LINKS = {
     { number: '5', title: 'Wait for a reviewer', state: 'waiting', waitingOn: 'session' },
     { number: '6', title: 'Keep the legend short', state: 'waiting', waitingOn: 'user', question: 'One line or two?' },
     { number: '7', title: 'Shots after the layout', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'Lay out the cards', state: '' } },
+    { number: '8', title: 'Review the docs', state: 'waiting', waitingOn: 'someone', note: 'the docs owner' },
+    { number: '9', title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'the nightly run' },
   ],
   waitedBy: [{ key: 'opencode:ses_amint', sourceId: 'opencode', sessionId: 'ses_amint', title: 'Integration', where: { kind: 'background' }, rows: [{ number: '4', title: 'Take the map' }, { number: '5', title: 'Pack the trial' }] }],
   relays: [{ key: 'claude-code:aaaa0001-0000-4000-8000-000000000001', sourceId: 'claude-code', sessionId: 'aaaa0001-0000-4000-8000-000000000001', title: 'Plugin supervisor', direction: 'in', count: 3 }],
   talks: [],
 };
+
+/* The hovers of the chips of rows 8 and 9, which wait on no conversation (agent-map-graph.js). */
+const WAIT_SOMEONE = '8. Review the docs · the docs owner';
+const WAIT_BUILD = '9. Wait for the nightly build · the nightly run';
 
 /* Gives page `f` its view, map and links; the view's turn waits for a request unless `ask` is false. */
 async function feed(f, engine, ask = true) {
@@ -414,6 +422,40 @@ async function onePage(t, p, theme) {
         expect: 'A Claude Code chat tab showing the agent map view with a subagent\'s details in a pane at the right: the picture at the left keeps its compact cards and thin lines, smaller to fit, the card "Explore the parser" outlined in the focus colour; the pane holds the subagent\'s title, its state and a Stop agent button, with a close cross. The message box stays at the bottom. Not: a dark shade over the page, the pane over the message box, cards cut off at the left.' });
       await page.keyboard.press('Escape');
       await when((r) => !r.dialog);
+    }
+
+    // A wait on no conversation: its chip's hover lists the rows that wait on it, each with its note.
+    if (engine === 'claude') {
+      const CHIPS = '#mapView .gc-chip';
+      const chips = await f.evaluate((s) => [...document.querySelectorAll(s)].map((g) => ({
+        text: (g.querySelector('.gc-chip-text') || {}).textContent || '', tip: (g.querySelector(':scope > title') || {}).textContent || '' })), CHIPS).catch(() => []);
+      const someone = chips.find((x) => x.text === 'someone else');
+      const build = chips.find((x) => x.text === 'CI or a build');
+      check(!!someone && someone.tip === WAIT_SOMEONE && !!build && build.tip === WAIT_BUILD,
+        `agent map view, ${label}: a wait on someone else and one on CI each have a chip whose hover lists the row that waits on it, with its note`, { someone, build });
+      const handle = await f.evaluateHandle((s) => [...document.querySelectorAll(s)].find((g) => ((g.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else') || null, CHIPS)
+        .catch(() => null);
+      const chip = handle && handle.asElement();
+      const box = chip ? await chip.boundingBox().catch(() => null) : null;
+      if (check(!!box, `agent map view, ${label}: the chip of the wait on someone else is shown`, { chips })) {
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        /* The hover's own box is the browser's, drawn outside the page, so the picture has it drawn from the chip's title. */
+        await f.evaluate((s) => {
+          const g = [...document.querySelectorAll(s)].find((x) => ((x.querySelector('.gc-chip-text') || {}).textContent || '') === 'someone else');
+          const r = g.getBoundingClientRect();
+          const d = document.createElement('div');
+          d.id = 'test-hover-box';
+          d.textContent = (g.querySelector(':scope > title') || {}).textContent || '';
+          Object.assign(d.style, { position: 'fixed', right: `${Math.max(4, window.innerWidth - r.left + 8)}px`, top: `${r.top}px`, zIndex: 9999, whiteSpace: 'pre', padding: '4px 8px',
+            font: '12px var(--vscode-font-family)', color: 'var(--vscode-editorHoverWidget-foreground)', background: 'var(--vscode-editorHoverWidget-background)',
+            border: '1px solid var(--vscode-editorHoverWidget-border)', borderRadius: '3px' });
+          document.body.append(d);
+        }, CHIPS);
+        await shot('agent-map-view-11-claude-waits-hover', { features: ['agent-map-view'], part: EDITOR,
+          expect: 'A Claude Code chat tab showing the agent map view, the pointer on the chip "someone else" under Waits on at the right, and at its left a hover box reading "8. Review the docs · the docs owner"; the chip "CI or a build" under it. Nothing else of the view changed by the hover.' });
+        await f.evaluate(() => { const d = document.getElementById('test-hover-box'); if (d) d.remove(); }).catch(() => {});
+        await page.mouse.move(2, 2);
+      }
     }
 
     // The request: a card over the message box stays in sight and takes clicks while the view shows; one in the log is
