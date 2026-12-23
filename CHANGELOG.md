@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4.1 - 2026-12-23
+
+### Changes
+
+- On chat pages, a circuit-board icon now marks the **Show the agent map** button just after **Focus**. **Graph** in the **Agent map** uses the same icon. **Dependencies** and the dependency graph's tab keep the hierarchy icon the chat-page button used before.
+
+### Fixes
+
+- In a conversation's **Agent map**, **Back to conversation**, the **Graph** and **Table** switch, and **Dependencies** stay halfway down the map's right edge when you change views. When you narrow the page, the buttons move into the map's top bar in both views.
+- In the **Graph** view of a conversation's **Agent map**, lines connected to a card stay bright and the other lines dim only after the pointer rests on the card for a moment. Moving across cards and gaps no longer makes all the lines flicker. The lines return to full brightness when the pointer leaves the drawing.
+- In the **Table** view of the **Agent map**, only cells and buttons that change are updated. Each work item's time since it started updates every second without replacing the row under the pointer or rebuilding the tables.
+- In the dependency graph, new data triggers a redraw only for cards and lines that have changed. The drawing stays steady during updates, even where the pointer rests.
+- In the **Conversations** sidebar, list updates no longer redraw unchanged rows or their buttons under the **New** bar. Their buttons keep the keyboard focus, and a click is no longer lost when the list changes partway through it.
+
 ## 2.4.0 - 2026-12-23
 
 ### New
