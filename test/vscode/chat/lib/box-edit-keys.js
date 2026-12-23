@@ -35,6 +35,7 @@
 const path = require('path');
 const claude = require('./t6-asks-claude');
 const opencode = require('./opencode-turns');
+const { focusOwner } = require('./focus-owner');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -109,16 +110,6 @@ function boxNow() {
     menu: m && !m.hidden ? m.dataset.kind || '' : '', rows: m && !m.hidden ? m.querySelectorAll('.menu-item').length : 0,
     cards: document.querySelectorAll('#attachments .att-pasted').length };
 }
-/* In the window: the element of the workbench that has the focus, with its words or label, for the log. */
-function focusIn(page) {
-  return page.evaluate(() => {
-    const a = document.activeElement;
-    if (!a) return 'nothing';
-    const words = String(a.getAttribute('aria-label') || a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
-    return `${a.tagName.toLowerCase()}.${String(a.className || '').trim().split(/\s+/).slice(0, 3).join('.')}${words ? ` "${words}"` : ''}`;
-  }).catch((e) => `(not read: ${e.message})`);
-}
-
 /* In the page: puts `words` in the box, with the input event typing fires, and selects from `start` to `end`. */
 function putIn([words, start, end]) {
   const i = document.getElementById('input');
@@ -157,7 +148,7 @@ async function run(t) {
          the page puts the focus back in the box, and it is read again. A key that moves the focus elsewhere in the page
          still fails. */
       if (held && !r.focused && !(await f.evaluate(() => document.hasFocus()).catch(() => true))) {
-        console.log(`  note  ${name}: the page lost the focus after ${key}, to ${await focusIn(page)}; its editor is focused again`);
+        console.log(`  note  ${name}: the page lost the focus after ${key}, to ${await focusOwner(page)}; its editor is focused again`);
         await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
         ({ r, held } = await settle(f, (x) => want(x) && x.focused, 3000));
       }

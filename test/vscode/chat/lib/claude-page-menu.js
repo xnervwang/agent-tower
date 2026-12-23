@@ -23,6 +23,7 @@
  * names and the terminal are put back.
  */
 const fs = require('fs');
+const { focusOwner } = require('./focus-owner');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { FILE, WEB, REPLY } = require('../helper/stand-in-turns/claude-page-menu');
@@ -141,8 +142,8 @@ async function run(t) {
         const shown = await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
         if (shown || i) break;
         const at = await page.evaluate(() => ({ focused: document.hasFocus(), layer: [...document.querySelectorAll('.context-view-block')].some((e) => e.getClientRects().length > 0),
-          menus: document.querySelectorAll('.context-view .monaco-menu').length, theme: document.querySelector('.monaco-workbench').className.split(/\s+/).filter((c) => /^(vs|vs-dark|hc-black|hc-light)$/.test(c)).join(' '),
-          active: document.activeElement ? `${document.activeElement.tagName.toLowerCase()}.${String(document.activeElement.className || '').trim().split(/\s+/).slice(0, 3).join('.')}` : '' }));
+          menus: document.querySelectorAll('.context-view .monaco-menu').length, theme: document.querySelector('.monaco-workbench').className.split(/\s+/).filter((c) => /^(vs|vs-dark|hc-black|hc-light)$/.test(c)).join(' ') }));
+        at.focusOn = await focusOwner(page);
         console.log(`  note  claude-page-menu: a right click for "${item}" opened no menu; the window then: ${JSON.stringify(at)}`);
         await closeMenu();
         await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
