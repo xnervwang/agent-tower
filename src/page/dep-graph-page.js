@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The dependency graph tab's page (src/dep-graph-view.js). The model is src/dep-graph.js viewOf: the conversations this
- * window shows go in the middle, those directly connected to them on a ring around it, grouped by how they are
- * connected: their supervisors above, the conversations they wait on to the right, those they manage below, those that
- * wait on them to the left. The rest are one box, "N more", which shows them on an outer ring when clicked.
+ * The dependency graph tab's page (src/dep-graph-view.js). The model is src/dep-graph.js viewOf. It is laid out in
+ * columns, as the agent map view lays out its picture: the conversations this window shows in the middle; those
+ * directly connected to them beside it, their supervisors and those that wait on them in the column on the left, those
+ * they manage and those they wait on in the column on the right, a side with many cards in two columns half a row
+ * apart. The rest are one box, "N more", under the right column, which shows them in a grid beyond it when clicked.
  *
  * Each conversation is a compact card (media/graph-cards.js): its agent's mark, its title, where it is, its status dot,
  * and small badges, "waits on you n" and "?: n" for rows waiting on a conversation they do not name. The card's border
@@ -39,8 +40,8 @@
   const CENTER_GAP = 44;
   const OTHERS = 'others';
 
-  /* Which side of the centre a ring node goes on: 0 top (supervisors), 1 right (waited on), 2 bottom (managed and the
-     rest), 3 left (waiting on the centre). */
+  /* Which side of the centre a ring node goes on: 0 its supervisors and 3 those waiting on it, in the column on its
+     left; 1 what it waits on and 2 what it manages and the rest, in the column on its right. */
   function sideOf(key, center, edges) {
     let side = 2, weight = -1;
     for (const e of edges) {
@@ -49,51 +50,6 @@
       if (e.to === key && fromC) { const s = e.kind === 'wait' ? 1 : 2; const w = e.kind === 'wait' ? 10 + e.count : 1; if (w > weight) { side = s; weight = w; } }
     }
     return side;
-  }
-
-  const overlaps = (a, b, pad = 8) => Math.abs(a.x - b.x) < W + pad && Math.abs(a.y - b.y) < H + pad;
-
-  /* The angle of each of `list` (sorted by side): each side's boxes spread around its own direction, top, right,
-     bottom, left, a step of a full turn over their number apart; when two neighbouring sides would run into each
-     other, all of them one after another instead, the largest side kept on its direction. */
-  const DIRS = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
-  function anglesOf(list) {
-    const n = list.length;
-    const step = (2 * Math.PI) / Math.max(n, 4);
-    const count = [0, 0, 0, 0];
-    for (const x of list) count[x.side]++;
-    const out = new Map();
-    const fits = count.every((k, s) => (k + count[(s + 1) % 4]) * step / 2 <= Math.PI / 2 + 1e-9);
-    if (fits) {
-      const seen = [0, 0, 0, 0];
-      for (const x of list) out.set(x.key, DIRS[x.side] + (seen[x.side]++ - (count[x.side] - 1) / 2) * step);
-      return out;
-    }
-    const big = count.indexOf(Math.max(...count));
-    const before = list.findIndex((x) => x.side === big);
-    const start = DIRS[big] - (before + (count[big] - 1) / 2) * step;
-    list.forEach((x, i) => out.set(x.key, start + i * step));
-    return out;
-  }
-
-  /* Points on an ellipse of radii rx, ry for `list`, grown until no two boxes, nor a box and `avoid`, overlap. */
-  function onEllipse(list, rx, ry, avoid) {
-    if (!list.length) return { at: new Map(), rx, ry };
-    const angles = anglesOf(list);
-    let at = new Map();
-    for (let tries = 0; tries < 40; tries++) {
-      at = new Map();
-      for (const x of list) { const a = angles.get(x.key); at.set(x.key, { x: Math.cos(a) * rx, y: Math.sin(a) * ry }); }
-      const pts = [...at.values()];
-      let bad = false;
-      for (let i = 0; i < pts.length && !bad; i++) {
-        if (avoid.some((b) => overlaps(pts[i], b, GAP))) bad = true;
-        for (let j = i + 1; j < pts.length && !bad; j++) if (overlaps(pts[i], pts[j])) bad = true;
-      }
-      if (!bad) break;
-      rx *= 1.12; ry *= 1.12;
-    }
-    return { at, rx, ry };
   }
 
   /* Whether the straight line from `a` to `b` passes within `pad` of the box centred at `p`. */
@@ -110,45 +66,8 @@
     return true;
   }
 
-  /*
-   * Where the `count` folded cards go when they are shown: the free places of a grid of card-sized cells nearest the
-   * drawing, from the ring outwards. Near is measured in the view's proportions (`ratio`, the ring's height over its
-   * width), so a wide view takes them at its sides and a tall one above and below, and the whole keeps the view's
-   * shape when it is fitted. A cell is free when its card keeps clear of every card in `at` and of every line drawn
-   * between two of them, and it lies on or outside the ring `one` (its radii rx, ry), which stays the connected ones'.
-   * The places come in turn round the centre from the top.
-   */
-  function outerSpots(count, at, one, edges, ratio) {
-    const sx = W + GAP, sy = H + GAP;
-    const lines = edges.filter((e) => at.has(e.from) && at.has(e.to)).map((e) => [at.get(e.from), at.get(e.to)]);
-    const taken = [...at.values()];
-    const reach = Math.ceil(Math.sqrt(count)) + 2;
-    const nx = Math.ceil(one.rx / sx) + reach * 2, ny = Math.ceil(one.ry / sy) + reach * 2;
-    const cells = [];
-    for (let i = -nx; i <= nx; i++) {
-      for (let j = -ny; j <= ny; j++) {
-        const p = { x: i * sx, y: j * sy };
-        if ((p.x / one.rx) ** 2 + (p.y / one.ry) ** 2 < 1) continue;
-        cells.push({ p, d: Math.hypot(p.x, p.y / ratio) });
-      }
-    }
-    const turn = (p) => (Math.atan2(p.y, p.x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
-    cells.sort((a, b) => a.d - b.d || turn(a.p) - turn(b.p));
-    const spots = [];
-    for (const { p } of cells) {
-      if (spots.length === count) break;
-      if (taken.some((q) => overlaps(p, q, GAP)) || lines.some(([a, b]) => crossesBox(a, b, p, 8))) continue;
-      spots.push(p);
-      taken.push(p);
-    }
-    /* Past the grid, in a row below everything, should lines have closed off every cell. */
-    const left = count - spots.length;
-    for (let i = 0; i < left; i++) spots.push({ x: (i - (left - 1) / 2) * sx, y: (ny + 1) * sy });
-    return spots.sort((a, b) => turn(a) - turn(b));
-  }
-
   /* `list` (sorted by title) with the ones joined by a line among them one after another, each group where its first
-     one comes, so that cards next to each other round the centre are the ones whose lines are short. */
+     one comes, so that cards next to each other in a column are the ones whose lines are short. */
   function grouped(list, edges) {
     const keys = new Set(list.map((n) => n.key));
     const near = new Map(list.map((n) => [n.key, []]));
@@ -169,49 +88,117 @@
     return out;
   }
 
+  /* The room between the middle column and a column beside it, where the lines between them turn: LANE_MIN, and
+     LANE_STEP more for each line between them, up to LANE_MAX. */
+  const LANE_MIN = 70;
+  const LANE_STEP = 4;
+  const LANE_MAX = 150;
+  /* A side with many cards goes in two columns, the outer one PAIR_GAP beyond the inner one and half a row lower, a
+     row PAIR_ROW high: a line into a card of the outer one runs level between two cards of the inner one, clear of
+     each by PAIR_ROW / 2 - H / 2. */
+  const PAIR_GAP = 28;
+  const PAIR_ROW = 60;
+  /* Between the two groups of one side: supervisors and those waiting on the middle; what it manages and what it
+     waits on. */
+  const SECTION_GAP = 26;
+  /* Before the grid of the conversations Show all draws, beyond the right column, and between its columns. */
+  const OUTER_LANE = 90;
+  const OUTER_GAP = 40;
+  /* Fit stops at this zoom (fit() below). */
+  const MAX_ZOOM = 1.6;
+
   /*
-   * Box centres for model `m`: { at: Map key -> { x, y }, bounds: { x, y, w, h } }. The key 'others' is the folded box
-   * when it is drawn. `aspect`, the view's height over its width, makes the ring as tall as the view is: a wide view
-   * gets a flat ring, a tall one a round ring, so the graph fills it when it is fitted.
+   * One side's cards: its `groups` (lists of keys) one after another from the top, centred on y 0, in one column at x
+   * `x0`, or with `pair` in two, the outer one `dir` of it (1 to the right, -1 to the left). Returns { at: Map key ->
+   * { x, y }, bottom, edge }: the bottom of its last card and the x of its outermost cards' outer side.
    */
-  function layout(m, { aspect = 0.6 } = {}) {
+  function column(groups, x0, dir, pair) {
     const at = new Map();
+    let y = 0, bottom = 0, outer = false;
+    for (const keys of groups) {
+      if (!keys.length) continue;
+      if (at.size) y = bottom + SECTION_GAP;
+      keys.forEach((k, i) => {
+        const out = pair && i % 2 === 1;
+        const cy = pair ? y + H / 2 + Math.floor(i / 2) * PAIR_ROW + (out ? PAIR_ROW / 2 : 0) : y + H / 2 + i * (H + GAP);
+        at.set(k, { x: x0 + (out ? dir * (W + PAIR_GAP) : 0), y: cy });
+        bottom = Math.max(bottom, cy + H / 2);
+        outer = outer || out;
+      });
+    }
+    const mid = bottom / 2;
+    for (const p of at.values()) p.y -= mid;
+    return { at, bottom: bottom - mid, edge: x0 + dir * ((outer ? W + PAIR_GAP : 0) + W / 2) };
+  }
+
+  /* The box around the cards at `at`, with a margin. */
+  function boxAround(at) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [k, p] of at) { const h = k === OTHERS ? 22 : H; x0 = Math.min(x0, p.x - W / 2); y0 = Math.min(y0, p.y - h / 2); x1 = Math.max(x1, p.x + W / 2); y1 = Math.max(y1, p.y + h / 2); }
+    if (!at.size) { x0 = -W; y0 = -H; x1 = W; y1 = H; }
+    return { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 };
+  }
+
+  /*
+   * Box centres for model `m`, in columns as the agent map view lays its picture out: { at: Map key -> { x, y },
+   * bounds: { x, y, w, h } }. In the middle, the conversations the window shows; on the left their supervisors, then
+   * the conversations waiting on them; on the right what they manage, then what they wait on; the `N more` box (key
+   * 'others') under the right column; and the conversations Show all draws in a grid beyond it. A side with many cards
+   * goes in two columns half a row apart, and the grid takes as many columns as make the drawing largest in a view
+   * `width` wide and `aspect` times as high when it is fitted (up to MAX_ZOOM); of two choices as large, the one with
+   * fewer columns.
+   */
+  function layout(m, { aspect = 0.6, width = 1200 } = {}) {
     const center = m.center || [];
-    /* The centre is a column, so that the lines to the sides reach each box without crossing another. */
+    const edges = m.edges || [];
+    const mid = new Map();
+    /* The middle is a column, so that the lines to the sides reach each card without crossing another. */
     const cols = Math.max(1, Math.ceil(center.length / 4));
     const rows = Math.max(1, Math.ceil(center.length / cols));
     center.forEach((n, i) => {
       const c = i % cols, r = Math.floor(i / cols);
-      at.set(n.key, { x: (c - (cols - 1) / 2) * (W + GAP), y: (r - (rows - 1) / 2) * (H + CENTER_GAP) });
+      mid.set(n.key, { x: (c - (cols - 1) / 2) * (W + GAP), y: (r - (rows - 1) / 2) * (H + CENTER_GAP) });
     });
     const centerKeys = new Set(center.map((n) => n.key));
-    const halfW = (cols * (W + GAP)) / 2, halfH = (rows * (H + CENTER_GAP)) / 2;
-    const ring = (m.ring || []).map((n) => ({ key: n.key, side: sideOf(n.key, centerKeys, m.edges || []), title: n.title || '' }));
-    ring.sort((a, b) => a.side - b.side || a.title.localeCompare(b.title));
-    const inner = [...at.values()];
-    let rx = halfW + W + 40, ry = Math.max(halfH + H + 44, (halfW + W + 40) * Math.min(1.2, Math.max(0.35, aspect)));
-    const per = ring.length * (W * 0.9 + GAP);
-    const perimeter = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
-    while (ring.length && perimeter(rx, ry) < per) { rx *= 1.1; ry *= 1.1; }
-    const one = onEllipse(ring, rx, ry, inner);
-    for (const [k, p] of one.at) at.set(k, p);
-    let outerR = { rx: one.rx, ry: one.ry };
-    const outer = (m.outer || []).map((n) => ({ key: n.key, title: n.title || '' })).sort((a, b) => a.title.localeCompare(b.title));
-    if (outer.length) {
-      const spots = outerSpots(outer.length, at, one, m.edges || [], Math.min(1.2, Math.max(0.35, aspect)));
-      const order = grouped(outer, m.edges || []);
-      order.forEach((n, i) => at.set(n.key, spots[i]));
-      outerR = { rx: Math.max(one.rx, ...spots.map((p) => Math.abs(p.x))), ry: Math.max(one.ry, ...spots.map((p) => Math.abs(p.y))) };
+    const halfW = ((cols - 1) * (W + GAP)) / 2 + W / 2;
+    const sides = [[], [], [], []];
+    for (const n of m.ring || []) sides[sideOf(n.key, centerKeys, edges)].push({ key: n.key, title: n.title || '' });
+    const byTitle = (list) => list.slice().sort((a, b) => a.title.localeCompare(b.title)).map((x) => x.key);
+    const leftGroups = [byTitle(sides[0]), byTitle(sides[3])], rightGroups = [byTitle(sides[2]), byTitle(sides[1])];
+    const count = (groups) => groups.reduce((n, g) => n + g.length, 0);
+    const outer = grouped((m.outer || []).map((n) => ({ key: n.key, title: n.title || '' })).sort((a, b) => a.title.localeCompare(b.title)), edges).map((n) => n.key);
+    const others = !!(m.others && m.others.count > 0);
+    const lines = (keys) => { const set = new Set(keys); return edges.filter((e) => (centerKeys.has(e.from) && set.has(e.to)) || (set.has(e.from) && centerKeys.has(e.to))).length; };
+    const lane = (groups) => Math.min(LANE_MAX, LANE_MIN + LANE_STEP * lines(groups.flat()));
+    const xl = -(halfW + lane(leftGroups) + W / 2), xr = halfW + lane(rightGroups) + W / 2;
+    const scaleOf = (b) => Math.min(MAX_ZOOM, width / b.w, (width * aspect) / b.h);
+    let best = null;
+    for (const lp of count(leftGroups) > 3 ? [false, true] : [false]) {
+      for (const rp of count(rightGroups) > 3 ? [false, true] : [false]) {
+        const L = column(leftGroups, xl, -1, lp), R = column(rightGroups, xr, 1, rp);
+        const base = new Map([...mid, ...L.at, ...R.at]);
+        let right = R.at.size ? R.edge : halfW;
+        if (others) {
+          base.set(OTHERS, { x: xr, y: R.at.size ? R.bottom + GAP + 11 : 0 });
+          right = Math.max(right, xr + W / 2);
+        }
+        const x0 = right + OUTER_LANE + W / 2;
+        const choices = outer.length ? Array.from({ length: Math.min(outer.length, 3 * Math.ceil(Math.sqrt(outer.length))) }, (_, i) => i + 1) : [0];
+        for (const oc of choices) {
+          const at = new Map(base);
+          if (oc) {
+            const per = Math.ceil(outer.length / oc);
+            outer.forEach((k, i) => {
+              const c = Math.floor(i / per), r = i % per;
+              at.set(k, { x: x0 + c * (W + OUTER_GAP), y: (r - (per - 1) / 2) * (H + GAP) });
+            });
+          }
+          const bounds = boxAround(at), scale = scaleOf(bounds), cost = (lp ? 1 : 0) + (rp ? 1 : 0) + oc;
+          if (!best || scale > best.scale * 1.001 || (scale >= best.scale * 0.999 && cost < best.cost)) best = { at, bounds, scale, cost };
+        }
+      }
     }
-    if (m.others && m.others.count > 0) {
-      const ox = ring.length ? outerR.rx * 0.8 + W * 0.45 : halfW + W + 60;
-      const oy = ring.length ? outerR.ry * 0.8 + H * 0.8 : halfH + H + 40;
-      at.set(OTHERS, { x: ox, y: oy });
-    }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const p of at.values()) { x0 = Math.min(x0, p.x - W / 2); y0 = Math.min(y0, p.y - H / 2); x1 = Math.max(x1, p.x + W / 2); y1 = Math.max(y1, p.y + H / 2); }
-    if (!at.size) { x0 = -W; y0 = -H; x1 = W; y1 = H; }
-    return { at, bounds: { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 } };
+    return { at: best.at, bounds: best.bounds };
   }
 
   /* ---------- where each card stays ---------- */
@@ -225,16 +212,19 @@
   const ROOM = 24;
   const snap = (v) => Math.round(v / GRID) * GRID;
   const sizeOf = (key) => ({ w: W, h: key === OTHERS ? 22 : H });
-  /* Whether a card of `key` at `p` comes within ROOM of a card in `placed` (Map key -> { x, y }) other than itself. */
-  function clashes(key, p, placed) {
+  /* Whether a card of `key` at `p` comes within `room` (ROOM unless given) of a card in `placed` (Map key -> { x, y })
+     other than itself. */
+  function clashes(key, p, placed, room = ROOM) {
     const a = sizeOf(key);
     for (const [k, q] of placed) {
       if (k === key) continue;
       const b = sizeOf(k);
-      if (Math.abs(p.x - q.x) < (a.w + b.w) / 2 + ROOM && Math.abs(p.y - q.y) < (a.h + b.h) / 2 + ROOM) return true;
+      if (Math.abs(p.x - q.x) < (a.w + b.w) / 2 + room && Math.abs(p.y - q.y) < (a.h + b.h) / 2 + room) return true;
     }
     return false;
   }
+  /* The room a new card needs at its place in the automatic layout, which keeps its columns' cards closer than ROOM. */
+  const AUTO_ROOM = 8;
   /* The nearest spot to `p` on the grid where a card of `key` clashes with none of `placed`: rings of grid steps
      around it, the nearest first. */
   function freeSpot(key, p, placed) {
@@ -255,14 +245,19 @@
   }
   /*
    * The positions to draw `keys` at: a card moved by hand where it was put (`pinned`), a card already on the page
-   * where it is (`kept`), and a new one at the free spot nearest the automatic layout's place for it (`auto`), so
-   * that a refresh moves nothing that is already there. Returns a new Map.
+   * where it is (`kept`), and a new one at the automatic layout's place for it (`auto`) when that keeps AUTO_ROOM from
+   * every card placed so far, else at the free spot nearest it, so that a refresh moves nothing that is already there.
+   * Returns a new Map.
    */
   function settle(keys, auto, kept, pinned) {
     const out = new Map();
     for (const k of keys) if (pinned.has(k)) out.set(k, { x: pinned.get(k).x, y: pinned.get(k).y });
     for (const k of keys) if (!out.has(k) && kept.has(k)) out.set(k, { x: kept.get(k).x, y: kept.get(k).y });
-    for (const k of keys) if (!out.has(k)) out.set(k, freeSpot(k, auto.get(k) || { x: 0, y: 0 }, out));
+    for (const k of keys) {
+      if (out.has(k)) continue;
+      const p = auto.get(k) || { x: 0, y: 0 };
+      out.set(k, clashes(k, p, out, AUTO_ROOM) ? freeSpot(k, p, out) : { x: p.x, y: p.y });
+    }
     return out;
   }
   /*
@@ -301,11 +296,80 @@
     return { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 };
   }
 
+  /* Cubic `c` as GraphCards.path gives a line: { d, mid, c }, `mid` the point `labelAt` along it. */
+  const pointOf = (c, t) => { const u = 1 - t; return { x: u * u * u * c.p0.x + 3 * u * u * t * c.c1.x + 3 * u * t * t * c.c2.x + t * t * t * c.p3.x,
+    y: u * u * u * c.p0.y + 3 * u * u * t * c.c1.y + 3 * u * t * t * c.c2.y + t * t * t * c.p3.y }; };
+  const f1 = (v) => v.toFixed(1);
+  const curveD = (c) => `M${f1(c.p0.x)},${f1(c.p0.y)} C${f1(c.c1.x)},${f1(c.c1.y)} ${f1(c.c2.x)},${f1(c.c2.y)} ${f1(c.p3.x)},${f1(c.p3.y)}`;
+  const lineOf = (c, labelAt = 0.5) => ({ d: curveD(c), mid: pointOf(c, labelAt), c });
+
+  /* A cubic from `p0` to `p3` that leaves and arrives level, its handles half the way across: the lines of a fan that
+     span the same width bend in step and never cross. */
+  const flat = (p0, p3) => { const h = (p3.x - p0.x) / 2; return { p0, c1: { x: p0.x + h, y: p0.y }, c2: { x: p3.x - h, y: p3.y }, p3 }; };
+  const sameBox = (r, x) => Math.abs(r.x - x.x) < 0.5 && Math.abs(r.y - x.y) < 0.5;
+
+  /*
+   * A line from box `a` to box `b` (each { x, y, w, h }) when one end lies beyond a column of cards from the other, as a
+   * card of the outer of a side's two columns does: level from the other end's side across the lane to that column's
+   * near edge (flat), then straight between two of its cards into the end. `offset` { from, to } moves each end along
+   * its side, as for any line. Returns { d, mid, c } as GraphCards.path does, `c` the cubic part, or null when there is
+   * no such column or the way passes a box of `avoid`. `GC` is media/graph-cards.js.
+   */
+  function levelRoute(GC, a, b, offset = { from: 0, to: 0 }, avoid = [], labelAt = 0.5) {
+    const others = (avoid || []).filter((r) => r && !sameBox(r, a) && !sameBox(r, b));
+    for (const farIsTo of [true, false]) {
+      const far = farIsTo ? b : a, near = farIsTo ? a : b;
+      const dir = Math.sign(near.x - far.x);
+      if (!dir) continue;
+      const y = far.y + ((farIsTo ? offset.to : offset.from) || 0);
+      const edge = far.x + dir * (far.w / 2 + 1);
+      const nearSide = near.x - dir * (near.w / 2);
+      const between = others.filter((r) => (dir > 0 ? r.x - r.w / 2 > edge && r.x + r.w / 2 < nearSide : r.x + r.w / 2 < edge && r.x - r.w / 2 > nearSide));
+      if (!between.length) continue;
+      const lane = dir > 0 ? Math.max(...between.map((r) => r.x + r.w / 2)) + 1 : Math.min(...between.map((r) => r.x - r.w / 2)) - 1;
+      if ((nearSide - lane) * dir < 24) continue;
+      const level = { p0: { x: edge, y }, c1: { x: edge, y }, c2: { x: lane, y }, p3: { x: lane, y } };
+      if (GC.hits(level, others)) continue;
+      const start = { x: near.x - dir * (near.w / 2 + 1), y: near.y + ((farIsTo ? offset.from : offset.to) || 0) };
+      const turn = { x: lane, y };
+      const c = farIsTo ? flat(start, turn) : flat(turn, start);
+      if (GC.hits(c, others)) continue;
+      const d = farIsTo ? `${curveD(c)} L${f1(edge)},${f1(y)}` : `M${f1(edge)},${f1(y)} L${curveD(c).slice(1)}`;
+      return { d, mid: pointOf(c, labelAt), c };
+    }
+    return null;
+  }
+
+  /*
+   * The line between two cards side by side, as a card of the middle column and one of a column beside it are: out of
+   * the side of one facing the other, level across the lane (flat) and into the other's, as the agent map view's lines
+   * go, when that keeps off every box of `avoid` and crosses none of `lines` (cubics); else a levelRoute. Null for two
+   * cards not side by side, or when neither keeps off every box, for the cubic router to take.
+   */
+  function sideBySide(GC, a, b, offset = { from: 0, to: 0 }, avoid = [], labelAt = 0.5, lines = null) {
+    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 24) return null;
+    const others = (avoid || []).filter((r) => r && !sameBox(r, a) && !sameBox(r, b));
+    const dir = Math.sign(b.x - a.x);
+    const c = flat({ x: a.x + dir * (a.w / 2 + 1), y: a.y + ((offset && offset.from) || 0) }, { x: b.x - dir * (b.w / 2 + 1), y: b.y + ((offset && offset.to) || 0) });
+    if (!GC.hits(c, others) && !(lines && lines.length && GC.crossings(c, lines))) return lineOf(c, labelAt);
+    return levelRoute(GC, a, b, offset, avoid, labelAt) || levelRoute(GC, a, b, { from: 0, to: 0 }, avoid, labelAt);
+  }
+
+  /* How long cubic `c` is, along sixteen chords. */
+  function lengthOf(c) {
+    let n = 0, at = c.p0;
+    for (let i = 1; i <= 16; i++) { const q = pointOf(c, i / 16); n += Math.hypot(q.x - at.x, q.y - at.y); at = q; }
+    return n;
+  }
+  /* A supervisor's line routed round a wait it would cross takes the way round only while that is at most DETOUR
+     times as long as the line straight across the lane: a long way round reads worse than one crossing. */
+  const DETOUR = 1.6;
+
   /* The view `view` ({ x, y, k }) moved so that the graph's point `p` is at the middle of a stage `w` by `h`, its zoom
      kept. */
   const centred = (view, p, w, h) => ({ k: view.k, x: w / 2 - p.x * view.k, y: h / 2 - p.y * view.k });
 
-  const api = { layout, sideOf, anglesOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM };
+  const api = { layout, levelRoute, sideBySide, lengthOf, DETOUR, sideOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM, MAX_ZOOM, PAIR_ROW };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
@@ -491,15 +555,21 @@
         reach: { from: reach.get(`${e.from}\u0000${i}`) || 1, to: reach.get(`${e.to}\u0000${i}`) || 1 },
         labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid, tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') } };
     });
-    /* The waits are routed first; a supervisor's line then takes the way that crosses the fewest of them. */
+    /* The waits are routed first; a supervisor's line then takes the way that crosses the fewest of them. Between two
+       cards side by side a line goes out of one's facing side into the other's (sideBySide); the cubic router takes
+       the rest, and the side-by-side lines it cannot keep off every card. */
     for (const { spec } of specs) {
       if (spec.geometry || spec.kind === 'manage' || spec.kind === 'observe') continue;
-      spec.geometry = GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach);
+      spec.geometry = sideBySide(GC, spec.from, spec.to, spec.offset, avoid, spec.labelAt) || GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach);
     }
     const waits = specs.filter(({ spec }) => spec.kind === 'wait' || spec.kind === 'mutual').map(({ spec }) => spec.geometry.c).filter(Boolean);
     for (const { spec } of specs) {
       if (spec.kind !== 'manage' && spec.kind !== 'observe') continue;
-      spec.geometry = GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach, waits);
+      spec.geometry = sideBySide(GC, spec.from, spec.to, spec.offset, avoid, spec.labelAt, waits);
+      if (spec.geometry) continue;
+      const round = GC.path(spec.from, spec.to, spec.offset, 0, spec.labelAt, avoid, spec.reach, waits);
+      const across = sideBySide(GC, spec.from, spec.to, spec.offset, avoid, spec.labelAt);
+      spec.geometry = across && lengthOf(round.c) > DETOUR * lengthOf(across.c) ? across : round;
     }
     return specs;
   }
@@ -523,7 +593,7 @@
     if (sr.width < 40 || sr.height < 40) { pending = model; return; }
     byKey.clear();
     for (const n of [...(model.center || []), ...(model.ring || []), ...(model.outer || [])]) byKey.set(n.key, n);
-    const auto = layout(model, { aspect: sr.width > 0 ? sr.height / sr.width : 0.6 }).at;
+    const auto = layout(model, { aspect: sr.width > 0 ? sr.height / sr.width : 0.6, width: sr.width }).at;
     /* A refresh during a drag redraws the card being dragged with its new words where the pointer has it. */
     const held = dragging && dragging.moved ? new Map([...pinned, [dragging.key, dragging.at]]) : pinned;
     placed = settle([...auto.keys()], auto, placed, held);
@@ -644,7 +714,6 @@
   }
 
   /* The whole graph centred and filling the view, up to MAX_ZOOM times its size. */
-  const MAX_ZOOM = 1.6;
   function fit(bounds) {
     const r = stage.getBoundingClientRect();
     /* A view not laid out yet, or folded away, is fitted when it has a size: its resize comes then. */

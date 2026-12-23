@@ -31,9 +31,10 @@ module.exports = {
     fs.writeFileSync(stewardsFile, JSON.stringify({ version: 5, rev: 1,
       stewards: { [DGK('dg-sup')]: { manages, names: {}, at, title: T.sup, since: Object.fromEntries(manages.map((k) => [k, at - HOUR])) } },
       leads: Object.fromEntries(manages.map((k) => [k, { lead: DGK('dg-sup'), term: 1, at: at - HOUR, why: 'first' }])) }, null, 2));
-    await conversations([conv('dg-sup', T.sup, 'working', 'working'), conv('dg-csv', T.csv, 'working', 'working'),
+    const listed = [conv('dg-sup', T.sup, 'working', 'working'), conv('dg-csv', T.csv, 'working', 'working'),
       conv('dg-review', T.review, 'idle', 'stopped', false, { running: false }), conv('dg-flaky', T.flaky, 'idle', 'stopped', false, { running: false }),
-      ...FOLDED.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 2 * HOUR }))]);
+      ...FOLDED.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 2 * HOUR }))];
+    await conversations(listed);
     otherWindow(['dg-review']);
     /* Run without the first steps, this window would still ask about the request limit, and the question would cover
        the graph: the setting says to leave it while these steps run, and a question already shown is answered. */
@@ -98,7 +99,7 @@ module.exports = {
     check(!!every, 'Show all draws each folded conversation as a card of its own, and no folded box', every && Object.values(every.cards).map((c) => c.title));
     check(dgClean(every), 'and still no overlap, no words cut out of a card, no line under a card', dgProblems(every));
     check(!!every && every.fill.inView, 'every card is in the view', every && every.fill);
-    await look('dep-graph-all', { expect: 'The same tab with Show all ticked: the conversations that were folded, as many as the dashed box counted (the window lists those of earlier steps too), are cards of their own, close around the others in the free room, none overlapping another, no line running under a card, the whole graph in the view with its cards near their size in the previous picture, their words as readable.' },
+    await look('dep-graph-all', { expect: 'The same tab with Show all ticked: the conversations that were folded, as many as the dashed box counted (the window lists those of earlier steps too), are cards of their own, in a grid of columns on the right of the others, none overlapping another, no line running under a card, the whole graph in the view with its cards near their size in the previous picture, their words as readable.' },
       page.locator('#workbench\\.parts\\.editor'));
     await f.locator('#all').click();
     await until(async () => { const s = await dgState(f); return !s.all && s.cards.others; }, 10000, 300);
@@ -203,5 +204,78 @@ module.exports = {
     await look('dep-graph-narrow', { expect: 'The graph tab in a narrow editor beside a wide side bar: the whole graph fitted into the view, smaller, cards not overlapping, the title bar\'s words and buttons not overlapping one another (they may wrap or be cut short with an ellipsis), the legend wrapped onto more lines if it needs to.' },
       page.locator('#workbench\\.parts\\.editor'));
     await sideBarWidth(300);
+
+    /* A supervisor of forty conversations, alone in this window, as a supervisor of many is: what it manages goes in
+       columns on its right, the two of them half a row apart, and Fit draws the cards at a size to read, where cards
+       round it on a ring were drawn at the smallest zoom Fit takes. */
+    const MANY = Array.from({ length: 40 }, (_, i) => [`dg-m${String(i).padStart(2, '0')}`, `Managed task ${String(i + 1).padStart(2, '0')}`]);
+    const BIG = 'dg-big', bigTitle = 'Supervisor of forty';
+    writePlan(BIG, { nodes: [row('Keep the forty moving', 'doing')] });
+    for (const [id] of MANY) writePlan(id, { nodes: [row('Keep going', 'doing')] });
+    const table = fs.readFileSync(stewardsFile, 'utf8');
+    const forty = MANY.map(([id]) => DGK(id));
+    fs.writeFileSync(stewardsFile, JSON.stringify({ version: 5, rev: 2,
+      stewards: { [DGK(BIG)]: { manages: forty, names: {}, at, title: bigTitle, since: Object.fromEntries(forty.map((k) => [k, at - HOUR])) } },
+      leads: Object.fromEntries(forty.map((k) => [k, { lead: DGK(BIG), term: 1, at: at - HOUR, why: 'first' }])) }, null, 2));
+    await conversations([...listed, conv(BIG, bigTitle, 'working', 'working'),
+      ...MANY.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 3 * HOUR }))]);
+    const closeTab = (label) => call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', label).catch(() => {});
+    try {
+      /* The supervisor alone in this window: the two conversations open here so far are closed for now. */
+      await closeTab(T.sup);
+      await closeTab(T.csv);
+      await openConv(BIG);
+      await exec('agentTower.openDependencyGraph');
+      await frontIs(DG_TAB);
+      await exec('workbench.action.closeSidebar');
+      await sleep(600);
+      f = await dgFrame();
+      const crowd = f ? await until(async () => { const s = await dgState(f); return s && s.cards[DGK(BIG)] && forty.every((k) => s.cards[k]) && s; }, 20000, 400) : null;
+      check(!!crowd, 'a supervisor alone in this window is drawn with the forty conversations it manages', crowd && Object.keys(crowd.cards).length);
+      if (crowd) {
+        /* The forty came while the tab was open, some after others, and the cards already drawn stayed where they
+           were: Reset layout draws them all in the automatic layout, as a tab opened on them draws them. */
+        await f.locator('#reset').click();
+        await sleep(500);
+        await f.locator('#fit').click();
+        await sleep(400);
+        const s = await dgState(f);
+        const sup = s.cards[DGK(BIG)].box;
+        /* A column's cards share their left edge, to within the rounding of the zoom. */
+        const xs = forty.map((k) => s.cards[k].box.x).sort((a, b) => a - b).reduce((cols, x) => (cols.length && x - cols[cols.length - 1] <= 2 ? cols : [...cols, x]), []).map(Math.round);
+        check(dgClean(s) && s.fill.inView, 'fitted, no two of them overlap, no words run out of a card, no line passes under a card, and every card is in the view', { problems: dgProblems(s), fill: s.fill });
+        check(xs.length === 2 && xs[0] > sup.x + sup.w && s.k >= 0.5,
+          'the forty take two columns on its right, and Fit draws them at half their size or more, far above the smallest zoom Fit takes', { columns: xs, supervisor: sup, k: s.k });
+        await look('dep-graph-many', { expect: 'The Conversation dependencies tab with Supervisor of forty, a card with a small crown, in the middle at the left, and on its right the forty conversations it manages, Managed task 01 to Managed task 40, in two columns, the second half a row lower than the first, each card\'s title readable. A thin dashed line from the supervisor to each card: to the first column straight into its card, to the second across the gap and then level between two cards of the first column into its own card. No line runs under a card, no two cards overlap. A dashed box saying how many more there are may sit under the columns.' },
+          page.locator('#workbench\\.parts\\.editor'));
+        /* The automatic layout is still only where cards start: a card dragged elsewhere stays there. */
+        const one = f.locator(`#graph .gc-card[data-key="${DGK(MANY[0][0])}"]`);
+        const b0 = await one.boundingBox();
+        await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b0.x + b0.width / 2 + 160, b0.y + b0.height / 2 + 90, { steps: 6 });
+        await page.mouse.up();
+        const moved = await dgState(f);
+        const b1 = moved.cards[DGK(MANY[0][0])].box;
+        check(Math.abs(b1.x - b0.x) > 60 && !moved.overlap.length, 'a card of the columns dragged away stays where it is put, on no other card', { from: b0, to: b1, overlap: moved.overlap });
+        await f.locator('#reset').click();
+        await sleep(500);
+        await f.locator('#fit').click();
+        await sleep(400);
+        const reset = await dgState(f);
+        check(Math.abs(reset.cards[DGK(MANY[0][0])].box.x - s.cards[DGK(MANY[0][0])].box.x) <= 2 && Math.abs(reset.cards[DGK(MANY[0][0])].box.y - s.cards[DGK(MANY[0][0])].box.y) <= 2, 'and Reset layout puts it back in its place in its column', { reset: reset.cards[DGK(MANY[0][0])].box, before: s.cards[DGK(MANY[0][0])].box });
+      }
+    } finally {
+      fs.writeFileSync(stewardsFile, table);
+      await conversations(listed);
+      /* As before: the two conversations open here, the graph tab in front of them, for the next step. */
+      await closeTab(bigTitle);
+      await openConv('dg-sup');
+      await openConv('dg-csv');
+      await exec('agentTower.openDependencyGraph');
+      await frontIs(DG_TAB);
+      await showSessions('agentTower.sessions');
+      await sideBarWidth(300);
+    }
   })(); },
 };
