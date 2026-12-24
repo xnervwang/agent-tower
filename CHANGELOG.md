@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.8.0 - 2026-12-24
+
+### New
+
+- Codex and OpenCode supervisors can now use their `supervise_*` tools to do what Claude Code and Antigravity supervisors already could: start a conversation, open a conversation with no open tab, close its tab, archive it, move it to another supervisor, or suggest an answer in the **Answer** view. Any supervisor can start a conversation with any of the four agents. It can name a starting model and optionally specify a thinking effort for that model. If the agent does not list the requested model or thinking effort where the conversation will start, Agent Tower refuses the request and shows what the agent offers.
+- When two conversations in the same Git repository change the same files, the supervisor gets a notice listing those files. In a shared working tree, the notice lists files both conversations changed in the last hour. For separate worktrees, it lists files with edits from both branches that will meet at merge time. Later notices for the same two conversations list only newly shared files, and if the conversations have different supervisors, each gets a notice naming the other supervisor. The notice does not stop either conversation from editing.
+- If a conversation ends a turn with an error, Agent Tower waits 2 minutes for another turn to start. If none starts and the conversation's work plan has a row in progress, the supervisor that leads it gets one notice for the failed turn. Errors include a model call that times out or is refused, expired credentials, or the agent's program exiting. If a message from the supervisor starts the failed turn, the supervisor's usual notice that the turn is done quotes the error instead, with no second notice.
+
+### Changes
+
+- On Claude Code pages, a running turn shows a separate line among its steps whenever Claude Code passes it a background command's completion, a monitor event, or a monitor's completion, as in the **Claude Code** panel. Each monitor event has its own line, with its text in a box below. The same lines appear when you reopen the conversation.
+
+### Fixes
+
+- In Claude Code conversations, forking and rewinding work with transcripts too large to read in one piece (larger than about 512 MiB) and use much less memory on long transcripts. Agent Tower writes the copied transcript under a temporary name and renames it when complete. A failed copy leaves nothing behind.
+- When an OpenCode conversation runs in the background with no tab open, it receives a notice when a command it left running ends. Claude Code and Codex conversations already receive these notices.
+
 ## 2.7.0 - 2026-12-24
 
 ### New
