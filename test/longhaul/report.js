@@ -67,7 +67,7 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
   });
   const reloadRows = [];
   for (const m of T.METRICS.filter((x) => /rss|heap\.(host|extHost)\.used|fds|threads|children|count/.test(x.key))) {
-    for (const r of summary.metrics[m.key].reloads) reloadRows.push(`| ${m.key} | ${fmt(r.at)} h | ${fmt(r.before)} | ${fmt(r.after)} |`);
+    for (const r of summary.metrics[m.key].reloads.filter((x) => x.before !== null || x.after !== null)) reloadRows.push(`| ${m.key} | ${fmt(r.at)} h | ${fmt(r.before)} | ${fmt(r.after)} |`);
   }
   const load = run.load || {};
   const lines = [
