@@ -212,6 +212,10 @@ async function scrollBack() {
   const de = document.documentElement, own = document.getElementById('body');
   if (typeof apply !== 'function') return { error: 'the page has no apply()' };
   const was = own.innerHTML;
+  /* A list the panel sends meanwhile would replace the probe's; the page holds it back while a press is under way
+     (pressing, release()), so the probe is one, and the list is drawn once it is done. */
+  const hold = typeof pressing === 'boolean';
+  if (hold) pressing = true;
   const settle = () => new Promise((r) => setTimeout(r, 400));
   const bar = () => window.innerWidth - de.clientWidth;
   /* Runs `f` with the scroll bar hidden, to measure the page's room for content. */
@@ -234,8 +238,12 @@ async function scrollBack() {
     apply(`${probe}<div style="height:${Math.max(0, left - 2)}px"></div>`);
     await settle();
     const boxes = [...document.querySelectorAll('#sb-probe span')].map((x) => Math.round(x.getBoundingClientRect().top));
-    return { barWidth, room: Math.round(room), left, barBefore, barAfter: bar(), oneLine: boxes.length === 2 && boxes[0] === boxes[1], overflowY: de.style.overflowY };
-  } finally { apply(was); }
+    return { barWidth, room: Math.round(room), left, barBefore, barAfter: bar(), oneLine: boxes.length === 2 && boxes[0] === boxes[1], overflowY: de.style.overflowY,
+      held: hold && held !== null };
+  } finally {
+    apply(was);
+    if (hold) { pressing = false; release(); }
+  }
 }
 
 /* In the panel's page: puts back its own list, as it was before drawAndRead. */
