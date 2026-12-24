@@ -102,6 +102,10 @@ const COPIED = Object.freeze([
   'chat/src/host/record-tail.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
+  /* What opencode-ends.js runs for the notices of OpenCode's detached commands, beside detached.js below: the follower
+     of their ends and the gates of the turns it starts. */
+  'chat/src/host/detached-ends.js',
+  'chat/src/host/idle-turns.js',
   'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',

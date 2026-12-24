@@ -188,7 +188,7 @@ const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
 const { createIdleTurns } = require('./src/host/idle-turns');
 const { createWakeups } = require('./src/host/wakeups');
-const { createDetachedEnds } = require('./src/host/detached-ends');
+const { createDetachedEnds, claimer: claimEnd, TOLD_DIR: OPENCODE_TOLD_DIR } = require('./src/host/detached-ends');
 const agentStop = require('./src/host/agent-stop');
 const fs = require('fs');
 const childProcess = require('child_process');
@@ -457,10 +457,19 @@ function start(context, log, gate, channel, core) {
     ask('Reload the window to change where conversations run.', 'Reload Window')
       .then((pick) => { if (pick === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
   }));
-  /* The fields of an engine's context beyond engineContext()'s: OpenCode's launch options, and Claude Code's and Codex's
-     own settings objects (src/engines/registry.js ownSettings) with the event of their change. */
+  /* The fields of an engine's context beyond engineContext()'s: OpenCode's launch options, and the engines' own settings
+     objects (src/engines/registry.js ownSettings) with the event of their change. OpenCode's says only whether the
+     conversation host tells a conversation no window shows that a command it left detached ended
+     (src/agent-host/opencode-ends.js), as this window's pages tell those they show (ocEnds below). */
+  const OPENCODE_ENDS = `${brand.prefix}.opencode.detachedEndNotices`;
   const OWN_CONTEXT = {
-    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) }),
+    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }),
+      opencodeSettings: () => ({ detachedEndNotices: vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, OPENCODE_ENDS) !== false }),
+      onDidChangeSettings: (fn) => {
+        const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(OPENCODE_ENDS)) fn(); })];
+        if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
+        return { dispose: () => { for (const x of subs) x.dispose(); } };
+      } }),
     /* `watchFolder`, for the engine that runs in this window: VS Code's file watcher on macOS and Windows, which keeps a
        recursive watch as one stream (src/engines/claude/transcript-watch.js). On Linux the engine's own watch of each
        project folder stays, as VS Code's would watch every folder below them and does not say when it cannot. */
@@ -971,8 +980,11 @@ function start(context, log, gate, channel, core) {
     canSend: (id) => ![...chats].some((c) => !c.disposed && c.conversation && c.conversation.id === id && c.readOnly && c.readOnly.outside) });
   const openCodeOn = (key) => vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, key) !== false;
   const ocWakeups = createWakeups({ turns: idleTurns, dir: () => workplan.planDir(), enabled: () => openCodeOn(`${brand.prefix}.opencode.wakeUps`), log });
+  /* With the conversations in the conversation host, which tells those no window shows, each end is claimed where the
+     host claims its own, so that one end is told once. */
   const ocEnds = detaching.supported() ? createDetachedEnds({ turns: idleTurns, enabled: () => openCodeOn(`${brand.prefix}.opencode.detachedEndNotices`), log,
-    quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS') }) : null;
+    quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'),
+    ...(inHost ? { claim: claimEnd(path.join(require('../src/agent-host/dirs').dirs().run, OPENCODE_TOLD_DIR)) } : {}) }) : null;
   subs.push(ocWakeups, ...(ocEnds ? [ocEnds] : []), idleTurns);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(`${brand.prefix}.opencode.wakeUps`)) ocWakeups.refresh();

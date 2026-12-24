@@ -16,9 +16,15 @@
  * another time, which the system gave the same pid to. A list that missed a command for another reason (a reading that
  * failed) finds it still there and is no news.
  *
- * Only a command that ends while a chat page of this window shows the conversation is reported: the first list after
- * its gate opens (idle-turns.js) only says what runs, so that opening a conversation never starts a turn, and what ends
- * while no page shows it is never told. A command is the conversation's only when one of its own shell calls (`bash` or
+ * Only a command that ends while a chat page of this window shows the conversation is reported here: the first list
+ * after its gate opens (idle-turns.js) only says what runs, so that opening a conversation never starts a turn. What
+ * ends while no page shows it is told by the conversation host when the conversation runs there with no window
+ * attached (src/agent-host/opencode-ends.js, which runs this same follower over its own gates and readings), and by
+ * no one when it does not run at all. Each place says which ends are its own to tell (`owns`): a window those it finds
+ * while its page shows the conversation, the host those it finds while no window is attached to it. An end is then
+ * claimed (`claim`, claimer() below: a file of its own in a folder of the machine both places share, made only when
+ * there is none), so that an end both places find, as while a window reconnects to the host, is told once. A command
+ * is the conversation's only when one of its own shell calls (`bash` or
  * `shell` toolCall events, in the history its page opened with and since) named the command's program, from
  * RAN_BEFORE_MS before the command started up to RAN_SLACK_MS after; never when a word after the program starts with
  * `__`. Tools and builds start helpers of their own that carry the conversation's id though no call asked for them, and
@@ -32,6 +38,7 @@
  * code it can know. No notice is sent or kept while enabled() is false: the token mode, or
  * agentTower.chat.opencode.detachedEndNotices in Custom. A notice still waiting when the page closes is dropped.
  */
+const fs = require('fs');
 const path = require('path');
 const { statOf, bootTime } = require('./detached');
 const { NOTICE_HEAD } = require('../opencode/tower-turns');
@@ -46,6 +53,10 @@ const START_SLACK_MS = 1000;
 const NOTICE_COMMAND = 200;
 const MAX_TOLD = 20;
 const SHELL_TOOLS = new Set(['bash', 'shell']);
+/* The folder of the claims, under the conversation host's run/<machine>/ (src/agent-host/dirs.js), and how long one is
+   kept. */
+const TOLD_DIR = 'opencode-told-ends';
+const TOLD_KEEP_MS = 7 * 24 * 3600e3;
 /* Launchers and interpreters: the program they run is the word after them. */
 const LAUNCHERS = new Set(['bash', 'sh', 'dash', 'zsh', 'ksh', 'timeout', 'nohup', 'setsid', 'env', 'nice', 'stdbuf',
   'python', 'python3', 'node', 'perl', 'ruby']);
@@ -129,19 +140,47 @@ function noticeText(ends) {
 }
 
 const keyOf = (d) => `${Number(d.pid) || 0}:${Number(d.startedAt) || 0}`;
+const safe = (k) => String(k).replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 200);
 
 /*
- * `turns` is the window's idle-turns.js, `enabled()` whether the notices are on, `proc` the /proc folder and `ticks`
- * its clock ticks per second. `now`, `timers`, `quietMs` and `maxMs` (BATCH_QUIET_MS and BATCH_MAX_MS) are for the
- * checks.
+ * claim(id, end) for createDetachedEnds: takes the end `end` ({ pid, startedAt }) of conversation `id` for this place
+ * with a file of its own in `dir`, made only when there is none: false once another place, or this one, took it. A
+ * folder that cannot be made or written leaves the end to this place. Claims older than TOLD_KEEP_MS are removed as the
+ * first claim is made.
+ */
+function claimer(dir, { now = Date.now, keepMs = TOLD_KEEP_MS } = {}) {
+  let pruned = false;
+  return (id, end) => {
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (_) { return true; }
+    if (!pruned) {
+      pruned = true;
+      try {
+        for (const n of fs.readdirSync(dir)) {
+          const f = path.join(dir, n);
+          try { if (now() - fs.statSync(f).mtimeMs > keepMs) fs.unlinkSync(f); } catch (_) { /* gone */ }
+        }
+      } catch (_) { /* not read */ }
+    }
+    const name = `${safe(id)}.${Number(end && end.pid) || 0}-${Number(end && end.startedAt) || 0}`;
+    try { fs.writeFileSync(path.join(dir, name), '', { flag: 'wx' }); return true; } catch (e) { return !(e && e.code === 'EEXIST'); }
+  };
+}
+
+/*
+ * `turns` is the place's idle-turns.js, `enabled()` whether the notices are on, `proc` the /proc folder and `ticks`
+ * its clock ticks per second. owns(id) says whether an end of conversation `id` found now is this place's to tell, and
+ * claim(id, end) takes it (claimer()); both are asked only of an end that would be told. `now`, `timers`, `quietMs`
+ * and `maxMs` (BATCH_QUIET_MS and BATCH_MAX_MS) are for the checks.
  */
 function createDetachedEnds({ turns, enabled = () => true, proc = '/proc', ticks = 100, now = Date.now, timers = {}, log = () => {},
-  quietMs = BATCH_QUIET_MS, maxMs = BATCH_MAX_MS } = {}) {
+  quietMs = BATCH_QUIET_MS, maxMs = BATCH_MAX_MS, owns = () => true, claim = () => true } = {}) {
   const quiet = Number.isFinite(quietMs) && quietMs >= 0 ? quietMs : BATCH_QUIET_MS;
   const most = Number.isFinite(maxMs) && maxMs >= 0 ? maxMs : BATCH_MAX_MS;
   const setTimer = timers.setTimeout || setTimeout;
   const clearTimer = timers.clearTimeout || clearTimeout;
   const on = () => { try { return enabled() !== false; } catch (_) { return false; } };
+  const ours = (id) => { try { return owns(id) !== false; } catch (_) { return false; } };
+  const take = (id, e) => { try { return claim(id, e) !== false; } catch (_) { return true; } };
   const followed = new Map();
   let disposed = false;
 
@@ -200,6 +239,8 @@ function createDetachedEnds({ turns, enabled = () => true, proc = '/proc', ticks
         if (current.has(key)) continue;
         if (!goneFrom(proc, Number(d.pid), Number(d.startedAt) || 0, ticks)) { f.seen.set(key, d); continue; }
         if (!namedBy(d, calls(f))) { log(`detached command ${d.pid} of ${f.id} ended; not told, since none of its shell calls named it`); continue; }
+        if (!ours(f.id)) { log(`detached command ${d.pid} of ${f.id} ended; not told here, since another place tells it`); continue; }
+        if (!take(f.id, d)) { log(`detached command ${d.pid} of ${f.id} ended; not told here, since another place told it`); continue; }
         ended.push({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0, goneAt: now_ });
       }
       if (ended.length) { f.ends.push(...ended); schedule(f); }
@@ -216,4 +257,5 @@ function createDetachedEnds({ turns, enabled = () => true, proc = '/proc', ticks
   };
 }
 
-module.exports = { createDetachedEnds, noticeText, namesOf, namedBy, shellCalls, goneFrom, BATCH_QUIET_MS, BATCH_MAX_MS, RAN_BEFORE_MS, RAN_SLACK_MS };
+module.exports = { createDetachedEnds, claimer, noticeText, namesOf, namedBy, shellCalls, goneFrom, BATCH_QUIET_MS, BATCH_MAX_MS, RAN_BEFORE_MS, RAN_SLACK_MS, TOLD_DIR,
+  TOLD_KEEP_MS };

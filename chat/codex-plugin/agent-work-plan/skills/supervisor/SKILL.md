@@ -601,10 +601,12 @@ restart or close the conversation because of this notice.
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
 turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
 after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
-conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result. If some
-of that work did not finish, the line goes on with "Of that work, its" and names each such job and how it ended. If one
-of the conversation's plan rows is in progress or waits on that work, send the conversation
-a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
+conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result, since
+Agent Tower tells it of the work's end while it runs, whether or not a tab shows it. So the line means that word did not
+reach it, as when the user's token mode leaves those notices out. If some of that work did not finish, the line goes
+on with "Of that work, its" and names each such job and how it ended. If one of the conversation's plan rows is in
+progress or waits on that work, send the conversation a message asking it to review the result and continue its task.
+Otherwise, nothing needs doing.
 
 ### Two conversations messaging each other too often
 

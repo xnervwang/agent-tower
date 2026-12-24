@@ -13,7 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createIdleTurns, SETTLE_MS } = require('../../src/host/idle-turns');
-const { createDetachedEnds, noticeText, namedBy, BATCH_QUIET_MS, RAN_BEFORE_MS } = require('../../src/host/detached-ends');
+const { createDetachedEnds, noticeText, namedBy, claimer, BATCH_QUIET_MS, RAN_BEFORE_MS } = require('../../src/host/detached-ends');
 const { NOTICE_HEAD } = require('../../src/opencode/tower-turns');
 const { NOTICE_END } = require('../../src/notices');
 const mapper = require('../../src/opencode/mapper');
@@ -82,11 +82,11 @@ function conversation(id = SID, saved = []) {
 
 const bash = (command, at) => ({ type: 'toolCall', id: `t${at}`, name: 'bash', input: { command }, at });
 
-function setup({ enabled = () => true, saved } = {}) {
+function setup({ enabled = () => true, saved, owns, claim } = {}) {
   const c = clock();
   const proc = fakeProc();
   const turns = createIdleTurns({ now: c.now, timers: c.timers });
-  const ends = createDetachedEnds({ turns, enabled, proc: proc.dir, now: c.now, timers: c.timers });
+  const ends = createDetachedEnds({ turns, enabled, proc: proc.dir, now: c.now, timers: c.timers, ...(owns ? { owns } : {}), ...(claim ? { claim } : {}) });
   const started = c.now() - 60e3;
   const conv = conversation(SID, saved || [bash('nohup python3 server.py > out.log 2>&1 &', started - 1000)]);
   const page = turns.open(conv);
@@ -209,4 +209,45 @@ test('the notice reaches the chat page as Agent Tower\'s, live and replayed, and
   assert.equal(user && user.synthetic, true, 'replayed, it is marked too');
   /* Before the change the page drew the same message as one the user typed. */
   assert.deepEqual(drawn([{ type: 'turnStart', turnId: 't3', at: 1 }, { type: 'userMessage', text, at: 1 }])[0][0], 'user');
+});
+
+test('an end found while another place tells this conversation\'s ends (owns) is left to it, and one told elsewhere already (claim) is not told again', async () => {
+  let mine = false;
+  const claimed = [];
+  const s = setup({ owns: (id) => { assert.equal(id, SID); return mine; }, claim: (id, e) => { claimed.push([id, e.pid]); return e.pid !== 9302; } });
+  const a = { pid: 9301, command: 'python3 server.py', startedAt: s.started };
+  const b = { pid: 9302, command: 'python3 server.py --second', startedAt: s.started };
+  const c = { pid: 9303, command: 'python3 server.py --third', startedAt: s.started };
+  s.ends.saw(SID, [a, b, c]);
+  assert.deepEqual(s.ends.saw(SID, [b, c]), [], 'found while another place tells them: not this one\'s');
+  assert.deepEqual(claimed, [], 'and not claimed');
+  mine = true;
+  assert.deepEqual(s.ends.saw(SID, []).map((e) => e.pid), [9303], 'once this place tells them: the end it claims, not the one claimed elsewhere');
+  assert.deepEqual(claimed, [[SID, 9302], [SID, 9303]]);
+  await s.c.advance(BATCH_QUIET_MS + SETTLE_MS);
+  assert.equal(s.conv.sent.length, 1);
+  assert.equal(s.conv.sent[0].includes('(pid 9303'), true);
+  assert.equal(/pid 930[12]\b/.test(s.conv.sent[0]), false, 'neither the end left to the other place nor the one told there');
+});
+
+test('claimer(): each end is claimed once across places that share its folder, and old claims are removed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-ends-claims-'));
+  /* The files' own times are the system's. */
+  let t = Date.now();
+  const here = claimer(dir, { now: () => t });
+  const there = claimer(dir, { now: () => t });
+  const end = { pid: 4242, startedAt: 1_799_999_000_000 };
+  assert.equal(here(SID, end), true, 'the first place to find it takes it');
+  assert.equal(there(SID, end), false, 'another place that finds the same end does not');
+  assert.equal(here(SID, end), false, 'nor does the first again');
+  assert.equal(there(SID, { pid: 4242, startedAt: 1_799_999_500_000 }), true, 'a later process with the same pid is another end');
+  assert.equal(there('ses_otherConversation01', end), true, 'and so is another conversation\'s');
+  const old = path.join(dir, fs.readdirSync(dir)[0]);
+  const long = new Date(t - 8 * 24 * 3600e3);
+  fs.utimesSync(old, long, long);
+  const kept = fs.readdirSync(dir).length;
+  t += 1000;
+  const third = claimer(dir, { now: () => t });
+  assert.equal(third(SID, { pid: 1, startedAt: 2 }), true);
+  assert.equal(fs.readdirSync(dir).length, kept, 'a claim older than a week is removed as a new place makes its first claim');
 });

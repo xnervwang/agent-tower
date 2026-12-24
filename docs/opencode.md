@@ -167,7 +167,7 @@ On Linux, an OpenCode conversation can leave a command running with `nohup` or `
 
 Agent Tower checks for detached commands that have ended when a turn starts or ends, when you open the Agent map, and every 30 seconds while the conversation has any detached commands. Commands that end within 15 seconds of each other share one notice. Agent Tower waits up to a minute after the first command ends to group command endings into one notice, which it sends once the conversation is idle.
 
-A command qualifies for a notice only if one of the conversation's own shell commands named the program. A helper program that a tool starts on its own gets no notice. Agent Tower reports only commands that end while a VS Code window shows the conversation. Opening the conversation does not start a turn.
+A command qualifies for a notice only if one of the conversation's own shell commands named the program. A helper program that a tool starts on its own gets no notice. Agent Tower reports commands that end while the conversation is running: while a VS Code window shows it, or while it runs in the [background process](background.md) with no window attached, as after you close its tab. A command that ends while the conversation isn't running gets no notice. Each command's end gets one notice, whichever window or process finds it first. Opening the conversation does not start a turn.
 
 Notices are available in the **All features** [token mode](token-costs.md#choose-a-token-mode), or in **Custom** with `agentTower.chat.opencode.detachedEndNotices` on. Agent Tower cannot list detached commands on macOS or Windows, so the setting has no effect there.
 
