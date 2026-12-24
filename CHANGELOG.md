@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.1 - 2026-12-23
+
+### Fixes
+
+- In the **Scheduled tasks** view, the list updates whenever a task changes, and at least once a minute as the time since each task last ran and the time left to its next run change. When you click a button or link in the list, the list waits until you release the mouse button and handles the click before it redraws, and the keyboard focus stays on the same button or link of the same task.
+
 ## 2.5.0 - 2026-12-23
 
 ### New
