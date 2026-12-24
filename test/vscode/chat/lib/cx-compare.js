@@ -773,8 +773,38 @@ async function boxOf(frame, side) {
  *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait; a side's
  *                          { in, text } waits until the part `in` names (PAGE_TEXT) no longer shows it
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
+ *   { measure: name, parts: { <part>: what } }   once the page is at rest, where each part stands (PLACE_OF), written
+ *                          to <side>-<name>.json and noted: `what` is a text, the part being the innermost element
+ *                          drawn that holds it, or { selector }, or a list of those, the first found, or
+ *                          { official, tower }, each page's own
  * Returns the lines of what is missing.
  */
+/* In a page frame: for each part of `parts` (live()'s { measure }, one page's), its box (top, bottom, left, right), its
+   words, and its place in the page's order of elements; null where the page draws no such part. */
+const PLACE_OF = (parts) => {
+  const drawn = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  const innermost = (text) => {
+    const all = [...document.querySelectorAll('body *')].filter((e) => drawn(e) && String(e.innerText || '').includes(text));
+    return all.find((e) => !all.some((g) => g !== e && e.contains(g))) || null;
+  };
+  const order = [...document.querySelectorAll('*')];
+  const r2 = (v) => Math.round(v * 10) / 10;
+  const out = {};
+  for (const [name, given] of Object.entries(parts)) {
+    let el = null;
+    for (const w of [].concat(given)) {
+      el = w && typeof w === 'object' ? [...document.querySelectorAll(w.selector)].find(drawn) || null : innermost(String(w));
+      if (el) break;
+    }
+    if (!el) { out[name] = null; continue; }
+    const b = el.getBoundingClientRect();
+    out[name] = { t: r2(b.top), b: r2(b.bottom), l: r2(b.left), r: r2(b.right), words: String(el.innerText || '').trim().slice(0, 120),
+      tag: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`,
+      at: order.indexOf(el) };
+  }
+  return out;
+};
+
 async function live(t, frame, side, steps, dir, got) {
   const missing = [];
   const { model } = t.prepared;
@@ -884,6 +914,15 @@ async function live(t, frame, side, steps, dir, got) {
       const absent = [...has.filter((x) => !shown.includes(x)), ...hasSel.filter((q, i) => found[i] !== true), ...whole.filter((w, i) => !inBoxes[i]).map((w) => `${w} (whole, in a box)`)];
       const present = [...lacks.filter((x) => shown.includes(x)), ...lacksSel.filter((q, i) => foundLacks[i] !== false)];
       if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
+    }
+    if (s.measure) {
+      await settled(frame, 8000);
+      const parts = Object.fromEntries(Object.entries(s.parts || {}).map(([k, v]) => [k, v && !Array.isArray(v) && typeof v === 'object' && !v.selector ? v[side] : v]).filter(([, v]) => v));
+      const placed = await frame.evaluate(PLACE_OF, parts).catch((e) => ({ error: e.message }));
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${side}-${s.measure}.json`), JSON.stringify(placed, null, 2));
+      console.log(`  note  ${got.case} ${side}, ${s.measure}: ${Object.entries(placed).map(([k, v]) => `${k} ${v && typeof v === 'object' ? `${v.t}-${v.b} (#${v.at}, ${v.tag})` : v}`).join('; ')}`);
+      for (const [k, v] of Object.entries(placed)) if (!v) missing.push(`${side}: ${s.measure}: no ${k} on the page`);
     }
     if (s.picture) {
       await settled(frame, 8000);

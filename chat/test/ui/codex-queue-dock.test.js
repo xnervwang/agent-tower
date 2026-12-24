@@ -79,9 +79,10 @@ test("on a Codex page the queue stays in the bottom bar over the message box's p
       `${queued} queued: the queue where Codex's page lists it, over the box and what joins it, not in the log`);
   }
   assert.deepEqual(placed('codex', 1, true), { log: ['msg reply', 'status'], dock: ['queued', 'note', 'composer'] }, 'one found in the log goes back over the box');
-  assert.deepEqual(placed('panel', 2), { log: ['msg reply', 'queued', 'status'], dock: ['note', 'composer'] },
-    "the Claude Code panel's look keeps it at the log's end, the working line under it while it holds a message");
-  assert.deepEqual(placed('panel', 0), { log: ['msg reply', 'status', 'queued'], dock: ['note', 'composer'] }, 'and over it while it is empty');
+  assert.deepEqual(placed('panel', 2), { log: ['msg reply', 'status', 'queued'], dock: ['note', 'composer'] },
+    "the Claude Code panel's look keeps it at the log's end, the working line over it while it holds a message");
+  assert.deepEqual(placed('panel', 0), { log: ['msg reply', 'status', 'queued'], dock: ['note', 'composer'] }, 'and while it is empty');
+  assert.deepEqual(placed('panel', 1, true), { log: ['msg reply', 'status', 'queued'], dock: ['note', 'composer'] }, 'and once it is there already');
 });
 
 /* paintAgentQueue as chat.js has it on a page drawn in `look`, on the stand-in DOM, with the page's parts it calls:
