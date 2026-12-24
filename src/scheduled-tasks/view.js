@@ -417,7 +417,22 @@ function shell(content, nonce, cspSource) {
 <style>${STYLE}</style></head><body><div id="body">${content}</div>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
-window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') document.getElementById('body').innerHTML = e.data.html; });
+/* The button or link that has the focus is found again in a new body by what it is for, and given the focus back, so
+   that a body drawn while one goes through it with the keyboard does not send the focus to the page. */
+const FOCUS_KEYS = [['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-act', 'data-id']];
+const focusOf = () => { const a = document.activeElement, b = document.getElementById('body'); if (!a || !b || a === b || !b.contains(a)) return null; for (const ks of FOCUS_KEYS) if (a.hasAttribute(ks[0])) return [a.tagName.toLowerCase(), ks, ks.map((k) => a.getAttribute(k))]; return null; };
+const refocus = (f) => { if (!f) return; for (const n of document.getElementById('body').querySelectorAll(f[0] + '[' + f[1][0] + ']')) if (f[1].every((k, i) => n.getAttribute(k) === f[2][i])) { n.focus({ preventScroll: true }); return; } };
+const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); };
+/* A body that arrives while a press on it is under way waits until the press ends, as a button or link replaced
+   between its press and its release gets no click; it is drawn after the click, the last one to arrive. */
+let held = null, pressing = false;
+const release = () => { if (held !== null && !pressing) { const h = held; held = null; apply(h); } };
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') { if (pressing) held = e.data.html; else apply(e.data.html); } });
+document.addEventListener('pointerdown', (e) => { if (e.target && e.target.closest && e.target.closest('#body')) pressing = true; }, true);
+const unpress = () => { if (!pressing) return; pressing = false; setTimeout(release, 0); };
+document.addEventListener('pointerup', unpress, true);
+document.addEventListener('pointercancel', unpress, true);
+window.addEventListener('blur', unpress);
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-open]');
   if (a) { e.preventDefault(); vscode.postMessage({ type: 'open', id: a.dataset.open }); return; }
