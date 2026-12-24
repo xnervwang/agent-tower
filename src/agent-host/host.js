@@ -1979,10 +1979,11 @@ function createHost(deps) {
     }
   }
   /* The texts in `rec`'s queue, read after its first `queue` event; [] for a conversation that keeps none, null for one
-     whose queue did not come within QUEUE_READ_MS. */
+     whose queue did not come within QUEUE_READ_MS. Whether that event came is the ring's types to tell (ring.js has()),
+     so that a conversation over the ring's limit is not read back from its journal as this host takes it over. */
   async function queueOf(rec) {
     if (typeof rec.conv.queued !== 'function') return [];
-    const seen = () => rec.ring.all().some((ev) => ev && ev.type === 'queue');
+    const seen = () => rec.ring.has('queue');
     if (!seen()) {
       await new Promise((resolve) => {
         const timer = setTimeout(done, QUEUE_READ_MS);
