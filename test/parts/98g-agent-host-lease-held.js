@@ -41,6 +41,9 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const procStart = require(path.join(root, 'src', 'supervisors', 'proc-start.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const gone = (pid) => { try { process.kill(pid, 0); return false; } catch (_) { return true; } };
+  /* The host counts a killed process as gone once it is a zombie; it leaves the process table only when this process,
+     its parent, reaps it on a later turn of the event loop. */
+  const reaped = (pid) => until(() => gone(pid), 3000);
   const deadPid = cp.spawnSync('true').pid;
   const sleepers = [];
   const sleeper = async () => {
@@ -236,7 +239,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const wrong = await remote.askHost('endHeld', { d: k.d, params: { instanceId: iid, pid: s.pid + 1 } }).catch((e) => ({ error: e.message }));
       eq([wrong && wrong.ended, gone(s.pid)], [false, false], 'asked to end a process the host does not hold the conversation, it ends nothing');
       const ended = typeof w.endHeldHost === 'function' ? await w.endHeldHost({ instanceId: iid, pid: s.pid }).catch((e) => ({ error: e.message })) : null;
-      eq([ended && ended.ended, ended && Array.isArray(ended.conversations) ? ended.conversations.map((x) => x.id) : null, gone(s.pid), fs.existsSync(held.folder)],
+      eq([ended && ended.ended, ended && Array.isArray(ended.conversations) ? ended.conversations.map((x) => x.id) : null, await reaped(s.pid), fs.existsSync(held.folder)],
         [true, ['x1'], true, false],
         'asked by the window (endHeldHost) to end the host that holds it, it ends that process, takes on what it left (its journal goes), and answers once that is done');
       const heard = await until(() => w.heard.includes('x1'), 3000);
@@ -267,7 +270,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([other && other.ended, other && other.reason, gone(s.pid)], [false, 'unknown', false], 'a process whose command line is not this home folder\'s host is left running');
       line = `"C:\\node.exe" ${path.join(k.base, 'run', 'pc', 'host', '1.0.0-abc', 'src', 'agent-host', 'main.js')}`;
       const ended = await remote.askHost('endHeld', { d: k.d, params: { instanceId: iid, pid: s.pid } }).catch((e) => ({ error: e.message }));
-      eq([ended && ended.ended, gone(s.pid)], [true, true], 'one whose command line is that host\'s is ended');
+      eq([ended && ended.ended, await reaped(s.pid)], [true, true], 'one whose command line is that host\'s is ended');
     } catch (e) {
       bad(`ending a held host by its command line: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }
