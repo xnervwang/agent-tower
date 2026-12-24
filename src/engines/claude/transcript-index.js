@@ -17,6 +17,9 @@
  * asks every minute, and the end of a turn run elsewhere changes the sessions folder, which the engine hears of itself
  * (sessions.js watchOpen). The engine tells of the transcripts it writes or removes itself (touched()).
  *
+ * While it is live, it keeps the folder for sessions.js transcriptOf() too (keepWatched()): a transcript no project
+ * folder holds is looked for again only once the watch hears of it or of a project folder, or after a full read.
+ *
  * Every `fullMs` it is read in full again, a little at a time, and what that read finds is put in place of what it had.
  * A difference no event told of, in a transcript last modified more than GRACE_MS before the read began, is one the
  * watch missed: the log says how many transcripts were added, removed and changed and how many of those the watch did
@@ -59,11 +62,15 @@ function createIndex({ root, watch, onChange = () => {}, log = () => {}, skipped
   let rootSeen = null;
   let version = 0, copiesAt = -1, copiesKept = new Map();
   let fullTimer = null, settleTimer = null, missedReads = 0;
+  /* Its hold on the folder for transcriptOf()'s misses (sessions.js keepWatched()), while it is live. */
+  let keep = null;
+  const unkeep = () => { if (keep) { keep.dispose(); keep = null; } };
 
   const later = (fn, ms) => { const h = setTimer(fn, ms); if (h && typeof h.unref === 'function') h.unref(); return h; };
   function giveUp(why) {
     if (state === 'off') return;
     state = 'off';
+    unkeep();
     if (watcher) { try { watcher.dispose(); } catch (_) { /* gone */ } watcher = null; }
     if (fullTimer) { clearTimer(fullTimer); fullTimer = null; }
     if (settleTimer) { clearTimer(settleTimer); settleTimer = null; }
@@ -85,9 +92,10 @@ function createIndex({ root, watch, onChange = () => {}, log = () => {}, skipped
     if (state === 'off' || disposed) return;
     const parts = partsOf(file);
     if (!parts) return;
-    if (parts.length === 1) { pendingDirs.add(parts[0]); if (heard) heard.add(parts[0]); soon(); return; }
+    if (parts.length === 1) { if (keep) keep.changed(); pendingDirs.add(parts[0]); if (heard) heard.add(parts[0]); soon(); return; }
     if (parts.length !== 2 || !parts[1].endsWith('.jsonl')) return;
     const f = path.join(root, parts[0], parts[1]);
+    if (keep) keep.heard(f);
     pending.add(f);
     if (heard) heard.add(f);
     if (kind !== 'change') soon();
@@ -157,6 +165,7 @@ function createIndex({ root, watch, onChange = () => {}, log = () => {}, skipped
     rootSeen = got.r;
     version++;
     state = 'live';
+    keep = sessions.keepWatched(root);
     sync();
     fullTimer = later(check, fullMs);
   }
@@ -185,6 +194,7 @@ function createIndex({ root, watch, onChange = () => {}, log = () => {}, skipped
     dirs = got.next;
     rootSeen = got.r;
     version++;
+    if (keep) keep.changed();
     sync();
     if (added || removed || missed) onChange();
     if (missed) {
@@ -217,6 +227,7 @@ function createIndex({ root, watch, onChange = () => {}, log = () => {}, skipped
     touched(file) { onEvent('change', file); },
     dispose() {
       disposed = true;
+      unkeep();
       if (watcher) { try { watcher.dispose(); } catch (_) { /* gone */ } watcher = null; }
       if (fullTimer) { clearTimer(fullTimer); fullTimer = null; }
       if (settleTimer) { clearTimer(settleTimer); settleTimer = null; }

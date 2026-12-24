@@ -316,9 +316,43 @@ function transcriptsIn(dirs, { skipped } = {}) {
 }
 
 /*
+ * The projects folders a live watch keeps (transcript-index.js), by path: { watchers, gen }, `gen` going up with each
+ * change that could add a transcript anywhere in the folder. While one is kept, a session id whose transcript none of
+ * its project folders holds is not looked for in each of them again (transcriptOf()): the miss is kept, with the
+ * folder's reading (rootFolders()) and `gen` of that time, until the watch hears of that transcript (heard()), of a
+ * project folder or the index reads the folder in full (changed()), the folder's own modification time changes, or the
+ * watch goes (dispose()). With no watch, every look reads every project folder.
+ */
+const watchedRoots = new Map();
+const misses = new Map();
+const MISSES_KEPT = 2000;
+function keepWatched(root) {
+  const key = String(root || '');
+  let w = watchedRoots.get(key);
+  if (!w) { w = { watchers: 0, gen: 0 }; watchedRoots.set(key, w); }
+  w.watchers++;
+  let gone = false;
+  return {
+    /* A transcript at `file` was made, changed or removed: a miss of its id is looked for again. */
+    heard(file) {
+      const n = path.basename(String(file || ''));
+      if (n.endsWith('.jsonl')) misses.delete(`${key}\0${n.slice(0, -6)}`);
+    },
+    /* A project folder was made, changed or removed, or the folder was read in full: every miss is looked for again. */
+    changed() { w.gen++; },
+    dispose() {
+      if (gone) return;
+      gone = true;
+      w.gen++;
+      if (--w.watchers <= 0 && watchedRoots.get(key) === w) watchedRoots.delete(key);
+    },
+  };
+}
+
+/*
  * The transcript of `sessionId`. With `cwd`, the one a program started in `cwd` resumes when there is one: the one in
  * the project folder of the real path of `cwd`, else of `cwd` as given. Otherwise the live one of its copies
- * (liveCopy).
+ * (liveCopy), looked for in every project folder unless a watch of the projects folder keeps a miss (keepWatched()).
  */
 function transcriptOf(sessionId, { cwd = '', env = process.env, platform = process.platform, realpath } = {}) {
   if (!SESSION_ID.test(String(sessionId || ''))) return '';
@@ -328,12 +362,22 @@ function transcriptOf(sessionId, { cwd = '', env = process.env, platform = proce
       if (fs.existsSync(path.join(dir, file))) return path.join(dir, file);
     }
   }
-  const r = rootFolders(projectsDir(env));
+  const root = projectsDir(env);
+  const r = rootFolders(root);
   if (!r) return '';
+  const w = watchedRoots.get(root);
+  const key = `${root}\0${sessionId}`;
+  const miss = w ? misses.get(key) : null;
+  if (miss && miss.w === w && miss.gen === w.gen && miss.r === r) return '';
   const found = [];
   for (const n of r.dirs) {
-    const p = path.join(projectsDir(env), n, file);
+    const p = path.join(root, n, file);
     try { if (fs.statSync(p).isFile()) found.push(p); } catch (_) { /* not in this one */ }
+  }
+  misses.delete(key);
+  if (!found.length && w) {
+    if (misses.size >= MISSES_KEPT) misses.delete(misses.keys().next().value);
+    misses.set(key, { w, gen: w.gen, r });
   }
   return liveCopy(found);
 }
@@ -1694,7 +1738,7 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 /* Whether process `pid` runs (EPERM: it runs as another user). */
 const isAlive = processAlive;
 
-module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, folderKey, aliasesOf, transcriptOf, transcriptCopies,
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, folderKey, aliasesOf, transcriptOf, keepWatched, transcriptCopies,
   rootFolders, recentOf, WORKTREES_NAME,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, summaryKept, setListFolder, flushList, FACTS, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
