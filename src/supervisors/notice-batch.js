@@ -11,8 +11,9 @@
  *     question form, its plan's approval, a held message) or a new question for the user in its plan (`question`), goes
  *     out at the next pass that notices.js lets send, GAP_MS after the last try at the soonest, as it did before.
  *   - Any other change that may ask something of the supervisor (a turn that its message started ended, background
- *     work ended with no turn since, a stall, a row waiting outside with nothing watching, a long turn with no change
- *     to its plan, a message limit, top-level rows the conversation closed) goes out once a batch's length has passed
+ *     work ended with no turn since, a stall, a turn that ended with an error with no turn since, a row waiting outside
+ *     with nothing watching, a long turn with no change to its plan, a message limit, top-level rows the conversation
+ *     closed) goes out once a batch's length has passed
  *     since the last notice that reached the supervisor, with everything gathered meanwhile. The first one after a
  *     quiet batch's length goes out at once. A notice that did not reach the supervisor woke no one, so it is tried
  *     again GAP_MS later.

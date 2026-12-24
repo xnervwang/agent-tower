@@ -223,7 +223,7 @@ const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
 const { receive } = require('../delivery-receipt');
 const { createListings } = require('./listings');
-const { createEndedWork } = require('../supervisors/turn-ends');
+const { createEndedWork, createFailedTurns } = require('../supervisors/turn-ends');
 const procStart = require('../supervisors/proc-start');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
@@ -501,6 +501,8 @@ function createHost(deps) {
   /* The background work each conversation started that ended without finishing (src/supervisors/turn-ends.js), for the
      state file, from which a window that carries the supervisors out tells their leads of it. */
   const unfinished = createEndedWork();
+  /* And whether each one's latest turn ended with an error, for the same notices. */
+  const failedTurns = createFailedTurns({ now: () => now() });
   let backendSub = null;
   const moduleSubs = [];
   /* The error each module's holdsHost() threw last, logged once until it changes (moduleHolds()). */
@@ -805,6 +807,8 @@ function createHost(deps) {
     if (rec.lastTurnBySupervisor === true) row.lastTurnBySupervisor = true;
     const ended = unfinished.of(rec.key);
     if (ended.length) row.endedWork = ended;
+    const failed = failedTurns.of(rec.key);
+    if (failed) row.failed = failed;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
@@ -1126,6 +1130,7 @@ function createHost(deps) {
     rec.lastActiveAt = now();
     const ended = endsWork(rec, ev);
     unfinished.event(rec.key, ev);
+    failedTurns.event(rec.key, ev);
     track(rec, ev);
     noteHeld(rec, ev);
     noteDue(rec, ev);

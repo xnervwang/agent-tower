@@ -40,7 +40,7 @@ const engineRegistry = require('../engines/registry');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
-const { mergeEnded } = require('./turn-ends');
+const { mergeEnded, newerFailed } = require('./turn-ends');
 const noticeBatch = require('./notice-batch');
 
 const CONTEXT = 'agentTower.supervisorsKept';
@@ -77,6 +77,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
  * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * failedOf(sourceId, sessionId) (optional: { at, error } when its latest turn ended with an error, as this window's chat
+ * pages heard it, or null, src/views.js);
  * madeAhead(sourceId, sessionId) (optional: whether its source says it made the conversation ahead of one the user has
  * not started, as a chat sidebar's for its empty view, docs/protocol.md madeAhead);
  * wakes (optional: src/schedules/wakes.js createWakes(), which says which conversations a scheduled task will wake);
@@ -119,6 +121,9 @@ function create(deps) {
   };
   const endedWorkOf = (sourceId, sessionId) => {
     try { const w = typeof deps.endedWorkOf === 'function' ? deps.endedWorkOf(sourceId, sessionId) : []; return Array.isArray(w) ? w : []; } catch (_) { return []; }
+  };
+  const failedOf = (sourceId, sessionId) => {
+    try { return typeof deps.failedOf === 'function' ? deps.failedOf(sourceId, sessionId) || null : null; } catch (_) { return null; }
   };
   /* The conversations a scheduled task will wake, which count as having an alarm of their own. */
   const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
@@ -207,6 +212,9 @@ function create(deps) {
          the other windows (their attention files) and the conversation host (its state file, below) heard of it. */
       const ended = mergeEnded(had.endedWork, it && it.endedWork, endedWorkOf(sourceId, sessionId));
       if (ended.length) out.get(key).endedWork = ended;
+      /* Its latest turn ended with an error (the notices' `failed`), as the same places heard it, the newest winning. */
+      const failed = newerFailed(had.failed, it && it.failed, failedOf(sourceId, sessionId));
+      if (failed) out.get(key).failed = failed;
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
@@ -224,6 +232,8 @@ function create(deps) {
         c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0);
         const ended = mergeEnded(c.endedWork, h.endedWork);
         if (ended.length) c.endedWork = ended;
+        const failed = newerFailed(c.failed, h.failed);
+        if (failed) c.failed = failed;
         if (h.empty === true) c.empty = true;
         /* A window shows it, as the host counts the windows attached to it, before that window's own report says so. */
         if (Number(h.attached) > 0) c.onPanel = true;
@@ -233,7 +243,8 @@ function create(deps) {
          message, is left out; the host keeps it for a while like any conversation no window shows. */
       if (h.empty === true && !(Number(h.attached) > 0)) continue;
       add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: engineRegistry.labelOf(h.engine), empty: h.empty === true },
-        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork,
+          failed: h.failed || null });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
     }
     const elsewhere = aheadElsewhere();
