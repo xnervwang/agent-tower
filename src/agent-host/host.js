@@ -65,8 +65,9 @@
  * is left, it exits. The successor takes no hand-over request of its own while the earlier host runs.
  *
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
- * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
- * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
+ * (reportsPending in contract.js), the conversation's latest `pending` list is empty (before its first one, when no
+ * background command or subagent its events reported runs), and it has had no window attached for idleConversationMs
+ * (30 minutes by default). Closing it disposes its object, and the engine stops the program that
  * runs only that conversation. A conversation that has had no message, sent or handed to it, is closed at once when the
  * last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens it
  * again has the engine open it, as after the idle close. The host uses the `pending` list alone to check for work:
@@ -833,9 +834,14 @@ function createHost(deps) {
     if (!hostTimer && server && !(runners && runners.count()) && !authed().length) reviewHost();
   }
 
+  /* Whether nothing of `rec` is pending, as busy() reads it: its engine's latest `pending` list is empty, or, before it
+     has sent one, no background command or subagent its events reported runs. An engine that reports pending work sends
+     its list once a turn is over, well within the idle time; a conversation that never sends one (one whose program
+     never started, or an engine that does not keep to that) is not kept open for a list that does not come. */
+  const nothingPending = (rec) => (Array.isArray(rec.pending) ? !rec.pending.length : !rec.background.size);
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached. */
   function mayClose(rec) {
-    return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
+    return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && nothingPending(rec) && turnOver(rec.conv);
   }
   /* Whether `rec` can be let go of now (letGo): no window shows it, it has taken every message handed to it, and it
      does nothing, with no work of it ended in the last letGoSettleMs (settling()). A turn that runs is let go of once it
