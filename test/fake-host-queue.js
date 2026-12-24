@@ -12,7 +12,7 @@
  * 'letGo' with no end). A message sent while a turn runs is queued in the program, as Codex's is (a `queue` event lists
  * it), or, with `holdsBack`, kept behind the turn as OpenCode's engine shows it (a userMessage marked `held`); once the
  * turn before it has ended, the program starts it as a turn of its own after `startMs` (a pass of the event loop when
- * 0), and that turn answers after `replyMs`. With `listFirst` the queue is listed without the message before the
+ * 0), and that turn answers after `replyMs`, or with `holdsReply` once the check calls endOwn(). With `listFirst` the queue is listed without the message before the
  * message's turnStart, as on a slow machine; with `noStart` it never starts. A stopped turn leaves the queue paused, as
  * in Codex. A turn cut off by the conversation's dispose() ends 'aborted' in the conversation's record, as Codex's
  * record has a turn its app-server was stopped in, and dispose() resolves the send() of each message still queued with
@@ -34,7 +34,7 @@ const path = require('path');
 const HOLD = 'hold';
 
 function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = false, taken = false, holdsBack = false, listFirst = false, noStart = false, startMs = 0,
-  replyMs = 150, resumes = false, capabilities, turnDueMs } = {}) {
+  replyMs = 150, holdsReply = false, resumes = false, capabilities, turnDueMs } = {}) {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -62,15 +62,18 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
       q.takenUp = true;
     };
     const running = [];
+    /* The answers of the turns the program runs on its own that wait for endOwn() (holdsReply). */
+    const replies = [];
+    w.endOwn = () => { for (const f of replies.splice(0)) f(); };
     w.giveTaken = () => { for (const q of running) if (q.takenUp && !q.given) { q.given = true; counts.taken += 1; emit({ type: 'userMessageTaken', messageId: q.item.id }); } };
-    /* A turn the program runs on its own for `text`; it answers after replyMs unless the conversation is disposed
-       first. */
+    /* A turn the program runs on its own for `text`; it answers after replyMs, or at endOwn() (holdsReply), unless the
+       conversation is disposed first. */
     const ownTurn = (turnId, text, q, done) => {
       conv.status = 'working';
       emit({ type: 'turnStart', turnId, at: Date.now() });
       if (q && holdsBack) takeUp(q);
       else if (text) emit({ type: 'userMessage', text, at: Date.now() });
-      setTimeout(() => {
+      const answer = () => {
         if (conv.disposed) {
           counts.queuedCut += q ? 1 : 0;
           fake.records.get(conv.id).events.push({ type: 'turnEnd', turnId, reason: 'aborted', at: Date.now() });
@@ -83,7 +86,8 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
         const end = { type: 'turnEnd', turnId, reason: 'endTurn', at: Date.now() };
         emit(end);
         done(end);
-      }, replyMs);
+      };
+      if (holdsReply) replies.push(answer); else setTimeout(answer, replyMs);
     };
     const runQueued = () => {
       const q = queue[0];
@@ -181,7 +185,7 @@ function createQueueCase({ root, tmp }, name, { suspends = false, dropsHeld = fa
   /* The yield request that a later-installed window of build b2 sends to make the host hand over. */
   const askOver = () => remote.askHost('yield', { d, params: { build: 'b2', loadedAt: 200, installed: 2000, version: 't' } });
   const tearDown = async () => {
-    for (const c of wrapped.values()) c.endHeld('letGo');
+    for (const c of wrapped.values()) { c.endHeld('letGo'); c.endOwn(); }
     for (const w of windows) await w.dispose();
     for (const h of hosts) if (!h.exited) await h.close();
   };

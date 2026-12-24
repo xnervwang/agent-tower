@@ -126,9 +126,10 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       if (s.long) {
         api.send(key, s.long);
         await until(() => host.records.get(key).conv.status === 'working', 3000);
-        const t0 = Date.now();
         r = await api.deliver(key, 'relay-midturn');
-        eq([r.outcome, Date.now() - t0 < 1000], ['submitted', true], `${label}, through the host: one that comes while a turn runs is submitted as soon as its engine writes it to the program`);
+        /* Answered while the turn still runs: it did not wait for the turn's end. */
+        const during = host.records.get(key).conv.status === 'working';
+        eq([r.outcome, during], ['submitted', true], `${label}, through the host: one that comes while a turn runs is submitted as soon as its engine writes it to the program`);
         eq(await until(() => s.got('relay-midturn'), 10000), true, 'and the program starts on it after that turn');
         await idle(key);
       }

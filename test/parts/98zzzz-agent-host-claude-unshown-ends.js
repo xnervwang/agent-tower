@@ -105,6 +105,8 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     await until(() => !recOf(c.id));
     for (const x of [a, b, c]) { try { process.kill(x.pid, 'SIGTERM'); } catch (_) { /* gone */ } }
     const both = await until(() => told(a.events).length > 0 && told(b.events).length > 0, 90000, 200);
+    /* The tab's copy of its notice comes after the host's; the pause after it is for a notice that should not come. */
+    await until(() => told(b.seen).length > 0, 90000, 200);
     await wait(3000);
     eq([!!both, told(a.events).length, a.rec.clients.size, a.events.some((e) => e.type === 'turnStart')], [true, 1, 0, true],
       'its tab closed, the conversation running in the host is told once that its detached command ended, in a turn of its own');

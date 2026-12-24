@@ -167,7 +167,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
       'once its window has been gone as long as a process takes to be idle, C\'s own process is idle and its window gone; D\'s, which no window showed, names none');
 
     await mods.supervisors.pass();
-    const toldS = await until(() => userTexts(hS).filter((x) => AUTO.test(x)));
+    const toldS = await until(() => { const l = userTexts(hS).filter((x) => AUTO.test(x)); return l.length ? l : null; }) || [];
     eq([rec.conv.running(), alive(ownC), alive(termC), stopLines().length, claims(), toldS.length, toldS.length && Number(AUTO.exec(toldS[0])[1]),
       host.records.get(hD).conv.running() && host.records.get(hD).conv.pid(), alive(termD)],
     [false, false, true, 1, 1, 1, ownC, ownD, true],

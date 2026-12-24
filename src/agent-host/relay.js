@@ -21,7 +21,8 @@
  *     start()                    connects
  *     open(id, cwd)              the earlier host's conversation, as remote.js gives a window one
  *     request(method, params)    any request to the earlier host
- *     caughtUp()                 resolves once the conversations that catch up as the connection comes back have
+ *     caughtUp()                 resolves once the connection is up and the conversations that catch up as it comes
+ *                                back have, one at a time (remote.js)
  *     alive                      whether the earlier host is still there
  *     dispose()
  *   wrap(conv, { log, leaving })  the stand-in a record of this host keeps as its conversation: it gives `conv`'s

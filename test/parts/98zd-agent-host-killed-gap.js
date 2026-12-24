@@ -105,8 +105,9 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       const callsBefore = s.startCalls;
       process.kill(h1, 'SIGKILL');
       await until(() => !alive(h1));
-      /* The window tries to start a host and gets none: the send it has in flight settles. */
-      const gaveUp = await until(() => settled, 20000);
+      /* The window tries to start a host and gets none: the send it has in flight settles, once its attempt to connect
+         has had its connectMs. */
+      const gaveUp = await until(() => settled);
       eq([!!gaveUp, s.startCalls > callsBefore, s.holder()], [true, true, 0],
         'with the host killed and no host starting, the window\'s send settles instead of waiting for one, and no host runs');
       /* A message the host said the conversation took (`taken`) goes on in its program: once no host answers, its send
@@ -126,6 +127,9 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       /* A page looked at again reads its history, and reading it connects (starting a host when none answers); it draws
          the conversation again from that history; a window that connected by itself has its events caught up already,
          or read again whole (onDidReset). */
+      /* The next host has the lock once the killed one's has waited LOCK_WAIT_MS (host.js takeLock()): from then on a
+         window's attempt to connect reaches it, whether the one under way or a new one if that one has given up. */
+      await until(() => { const h = s.holder(); return h && h !== h1 ? h : 0; });
       let redrawn = s.resets.slice(resetsBefore).find((r) => r.id === c.id);
       if (!redrawn) {
         const events = await c.history();

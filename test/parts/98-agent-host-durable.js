@@ -123,13 +123,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   eq([h1.exited || false, notices.length], [false, 0], 'a window of a build installed before the host\'s does not ask it to hand over');
 
   /* A window of a newer build connects while a turn runs: the host hands over once the turn is over. */
-  const running = c1.send('stream 20');
-  await until(() => seen1.filter((e) => e.type === 'text').length > 2);
+  /* A turn the engine holds until the check lets it go on (fake.release()). */
+  const running = c1.send('hold');
+  await until(() => fake.holding(c1.id));
   const w2 = window('b2', 200, { installed: 200 });
   await w2.listSessions();
   await until(() => notices.length > 0);
   eq([h1.exited || false, handoff.readClaim(d) && handoff.readClaim(d).build], [false, 'b2'], 'a window of a newer build claims it and the host waits while a turn runs');
   ok(`the status bar says: ${notices[0]}`);
+  fake.release(c1.id);
   await running;
   await until(() => h1.exited);
   eq(h1.exited, true, 'once no conversation is busy the host hands over and exits');
@@ -151,8 +153,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const asked = [];
     const told = [];
     const askHost = (method, params) => remote.askHost(method, { d, params });
-    const r = c1.send('stream 200');
-    await until(() => seenAfter.filter((e) => e.type === 'text').length > 2);
+    const r = c1.send('hold');
+    await until(() => fake.holding(c1.id));
     const done = await background.restartBackground({ confirm: async (m) => { asked.push(m); return true; }, tell: (t) => told.push(t), askHost });
     eq([done, asked.length, /busy/.test(asked[0] || '')], [true, 1, true], 'restarting while a turn runs asks first');
     await until(() => h2.exited);
@@ -172,11 +174,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const wOld = window('', 100);
     const cOld = await wOld.createSession(base, {});
     await cOld.history();
-    const slow = cOld.send('stream 15');
+    const slow = cOld.send('hold');
+    await until(() => fake.holding(cOld.id));
+    const before = notices.length;
     const wNew = window('b3', 300, { oldHostCheckMs: 100, installed: 300 });
     await wNew.listSessions();
-    await wait(150);
+    /* The newer window has looked at the conversations and found one busy. */
+    await until(() => notices.slice(before).some((n) => /once none is busy/.test(n)));
     eq(old.exited || false, false, 'a host without yield is left alone while a turn runs');
+    fake.release(cOld.id);
     await slow;
     await until(() => old.exited);
     eq(old.exited, true, 'and stopped once every conversation it lists is stopped');

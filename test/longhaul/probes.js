@@ -19,8 +19,18 @@
  *   relay      the lead passes a message to an idle Claude Code conversation with supervise_relay, until the stand-in
  *              program reads it
  *   counts     the DOM nodes of the 600-row page and of the largest chat page, and the rows of the session list
+ *   pages      for each chat page, through the DevTools protocol session of its frame's renderer (the window's own
+ *              connection, the nearest frame of the page that has a session of its own): that renderer's JavaScript
+ *              heap (Runtime.getHeapUsage, the whole isolate's) and its DOM counters (Memory.getDOMCounters:
+ *              documents, nodes, attached or not, and event listeners, the whole process's); and the largest of each
+ *              over the pages, which is the busiest renderer's
  *
  * Each part that fails gives { error } in its place, and the sample goes on.
+ *
+ * At the moments the run asks for them: a heap snapshot of the conversation host (snapshot), a CPU profile of it
+ * (profile), and a heap snapshot and a CPU profile of the renderer of one chat page (pageSnapshot, pageProfile),
+ * through the same sessions. With t.steady, the 300-turn copy each sample opens is deleted once its tab is closed, so
+ * that the session list does not gain a row with each sample (load.js says what steady does to the rest of the load).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -37,6 +47,18 @@ const KEY_GAP_MS = 30;
 const HOST_MAIN = /agent-host[\\/]+main\.js/;
 
 const err = (e) => ({ error: String((e && e.message) || e).slice(0, 300) });
+
+/* A Playwright CDPSession as inspector.js takes a session: send() with a time limit, on() returning its off(). */
+function adapt(cdp) {
+  return {
+    send: (method, params = {}, ms = 30000) => new Promise((ok, no) => {
+      const timer = setTimeout(() => no(new Error(`${method}: no answer in ${ms / 1000} s`)), ms);
+      cdp.send(method, params).then((r) => { clearTimeout(timer); ok(r); }, (e) => { clearTimeout(timer); no(e); });
+    }),
+    on: (method, fn) => { cdp.on(method, fn); return () => cdp.off(method, fn); },
+    close: () => { cdp.detach().catch(() => {}); },
+  };
+}
 
 /*
  * The probes of one window. t: { page, call, until, sleep, frameWith, folder, home, out, check, windowPid, load }
@@ -144,10 +166,11 @@ function create(t) {
     return { median: s.drawn.median, p95: s.drawn.p95, max: s.drawn.max, n: s.keys, landed: s.landed, dom };
   }
 
-  /* A new copy of the 300-turn conversation opened in a tab: { ms }, the time until its last reply shows. */
+  /* A new copy of the 300-turn conversation opened in a tab: { ms }, the time until its last reply shows. With
+     t.steady the copy's transcript is deleted after its tab is closed. */
   async function openLong() {
     const id = crypto.randomUUID();
-    data.write(t.home, t.folder, id, data.long(id, t.folder, Date.now() - 2 * 3600e3, longOpen.TURNS));
+    const file = data.write(t.home, t.folder, id, data.long(id, t.folder, Date.now() - 2 * 3600e3, longOpen.TURNS));
     const t0 = Date.now();
     await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg }); return true;', id, 60000).catch(() => {});
     const seen = await until(async () => {
@@ -157,7 +180,80 @@ function create(t) {
     const ms = seen ? Date.now() - t0 : null;
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
     opened++;
-    return seen ? { ms, opened } : { error: 'the last reply did not show in 60 s', opened };
+    let deleted;
+    if (t.steady) { try { fs.rmSync(file, { force: true }); deleted = true; } catch (_) { deleted = false; } }
+    return seen ? { ms, opened, ...(deleted === undefined ? {} : { deleted }) } : { error: 'the last reply did not show in 60 s', opened };
+  }
+
+  /* The DevTools protocol session of chat page frame `f`'s renderer: the nearest of the frame and its parents that has
+     a session of its own (a webview's frame in a renderer apart from the workbench's) and whose document is a
+     webview's, as { send(method, params, ms), on(method, fn), close() }; null when there is none. */
+  async function sessionOf(f) {
+    const ctx = t.page.context();
+    for (let x = f; x; x = x.parentFrame()) {
+      let cdp = null;
+      try { cdp = await ctx.newCDPSession(x); } catch (_) { continue; }
+      const s = adapt(cdp);
+      const r = await s.send('Runtime.evaluate', { expression: 'location.protocol', returnByValue: true }, 10000).catch(() => null);
+      if (r && r.result && r.result.value === 'vscode-webview:') return s;
+      s.close();
+      return null;
+    }
+    return null;
+  }
+
+  /* The chat pages' frames: [{ f, conversation, dom }]. */
+  async function chatFrames() {
+    const out = [];
+    for (const fr of t.page.frames()) {
+      const v = await fr.evaluate(() => (document.body && document.body.dataset.agent && document.getElementById('log')
+        ? { conversation: document.body.dataset.conversation || '', dom: document.getElementsByTagName('*').length } : null)).catch(() => null);
+      if (v) out.push({ f: fr, ...v });
+    }
+    return out;
+  }
+
+  /* Each chat page's renderer heap and DOM counters, and the largest of each. */
+  async function pages() {
+    const list = [];
+    for (const p of await chatFrames()) {
+      const s = await sessionOf(p.f);
+      if (!s) { list.push({ conversation: p.conversation, error: 'no session of its own' }); continue; }
+      try {
+        const h = await s.send('Runtime.getHeapUsage', {}, 10000);
+        const c = await s.send('Memory.getDOMCounters', {}, 10000);
+        list.push({ conversation: p.conversation, dom: p.dom, used: h.usedSize, total: h.totalSize, documents: c.documents, nodes: c.nodes, listeners: c.jsEventListeners });
+      } catch (e) { list.push({ conversation: p.conversation, ...err(e) }); } finally { s.close(); }
+    }
+    const max = (k) => list.reduce((a, x) => (Number.isFinite(x[k]) ? Math.max(a === null ? -Infinity : a, x[k]) : a), null);
+    /* Pages whose figures are all the same are taken as one renderer's: the counters are a whole process's. */
+    const renderers = new Set(list.filter((x) => Number.isFinite(x.used)).map((x) => `${x.total}/${x.documents}/${x.nodes}/${x.listeners}`)).size;
+    return { list, heapUsedMax: max('used'), heapTotalMax: max('total'), nodesMax: max('nodes'), listenersMax: max('listeners'), documentsMax: max('documents'), renderers };
+  }
+
+  /* The chat page whose renderer the page snapshot and profile are taken of: `conversation`'s while it is open (run.js
+     gives the typing probe's), else the one with the most DOM nodes. */
+  async function pageTarget(conversation) {
+    const all = await chatFrames();
+    const p = all.find((x) => conversation && x.conversation === conversation) || all.sort((a, b) => b.dom - a.dom)[0];
+    if (!p) return { error: 'no chat page is open' };
+    const s = await sessionOf(p.f);
+    return s ? { s, conversation: p.conversation, dom: p.dom } : { error: `the page of ${p.conversation} has no session of its own` };
+  }
+
+  /* A heap snapshot of a chat page's renderer, gzipped into `file`: { bytes, conversation } or { error }. */
+  async function pageSnapshot(file, conversation) {
+    const p = await pageTarget(conversation);
+    if (p.error) return p;
+    try { return { bytes: await inspector.heapSnapshotTo(p.s, file, 900000), conversation: p.conversation, dom: p.dom }; } catch (e) { return { ...err(e), conversation: p.conversation }; } finally { p.s.close(); }
+  }
+
+  /* A CPU profile of a chat page's renderer (inspector.js cpuProfileTo) into `file`: { bytes, samples, ms,
+     conversation } or { error }. */
+  async function pageProfile(file, opts, conversation) {
+    const p = await pageTarget(conversation);
+    if (p.error) return p;
+    try { return { ...(await inspector.cpuProfileTo(p.s, file, opts)), conversation: p.conversation }; } catch (e) { return { ...err(e), conversation: p.conversation }; } finally { p.s.close(); }
   }
 
   /* The stand-in claude program's lines that read `nonce`, from its log. */
@@ -221,6 +317,7 @@ function create(t) {
     try { out.latency.relay = await relay(); } catch (e) { out.latency.relay = err(e); }
     try { out.counts = await counts(); } catch (e) { out.counts = err(e); }
     if (out.latency.typing && Number.isFinite(out.latency.typing.dom)) out.counts.probeDom = out.latency.typing.dom;
+    try { out.pages = await pages(); } catch (e) { out.pages = err(e); }
     return out;
   }
 
@@ -232,19 +329,33 @@ function create(t) {
     return out;
   }
 
+  /* The inspector of the conversation host running now: { insp, pid } or { error }. */
+  async function hostInspector() {
+    const pid = hostPid(P.table());
+    if (!pid) return { error: 'no conversation host is running' };
+    if (!insp || insp.pid !== pid || insp.error) { if (insp && insp.close) insp.close(); insp = await inspector.attach(pid); }
+    if (insp.error) return { error: insp.error };
+    return { insp, pid };
+  }
+
   /* A heap snapshot of the conversation host, gzipped into `file`: { bytes } or { error }. */
   async function snapshot(file) {
-    const procs = P.table();
-    const pid = hostPid(procs);
-    if (!pid) return { error: 'no conversation host is running' };
-    if (!insp || insp.pid !== pid || insp.error) insp = await inspector.attach(pid);
-    if (insp.error) return { error: insp.error };
-    try { return { bytes: await insp.snapshot(file), pid }; } catch (e) { return err(e); }
+    const h = await hostInspector();
+    if (h.error) return h;
+    try { return { bytes: await h.insp.snapshot(file), pid: h.pid }; } catch (e) { return err(e); }
+  }
+
+  /* A CPU profile of the conversation host (inspector.js cpuProfileTo), gzipped into `file`: { bytes, samples, ms, pid }
+     or { error }. */
+  async function profile(file, opts) {
+    const h = await hostInspector();
+    if (h.error) return h;
+    try { return { ...(await h.insp.profile(file, opts)), pid: h.pid }; } catch (e) { return err(e); }
   }
 
   const close = () => { if (insp && insp.close) insp.close(); };
 
-  return { setup, sample, quick, snapshot, close, processes, get probeId() { return probe && probe.id; } };
+  return { setup, sample, quick, snapshot, profile, pageSnapshot, pageProfile, pages, close, processes, get probeId() { return probe && probe.id; } };
 }
 
-module.exports = { create, KEYS };
+module.exports = { create, adapt, KEYS };
