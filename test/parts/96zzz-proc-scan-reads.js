@@ -125,6 +125,34 @@ const beat = setInterval(() => { beats++; }, 20);
   }
   eq([P.readable('/p', 7, { uid: 5, ownerOf: () => 5 }), P.readable('/p', 7, { uid: 5, ownerOf: () => 6 }), P.readable('/p', 7, { uid: 5, ownerOf: () => 5, skip: new Set([7]) })],
     [true, false, false], 'a process is read when it is this user\'s and was not found stuck');
+  /* A read on this process's own thread, with no `skip` from its caller: the processes the shared runner found stuck. */
+  {
+    const proc = fakeProc(tmp('proc-scan-own-thread'), [
+      { pid: MINE, comm: 'claude', start: 300, env: ['TERM_PROGRAM=vscode'], cmd: ['/opt/claude', '--resume'] },
+      { pid: THEIRS, comm: 'code', start: 301, cmd: ['/usr/share/code/code', '--type=extensionHost'] },
+    ]);
+    const C = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+    const SS = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const HH = require(path.join(root, 'src', 'engines', 'codex', 'holders.js'));
+    const shared = P.runner();
+    const before = shared.skipped;
+    const o = { platform: 'linux', proc, uid: UID, ownerOf: () => UID };
+    const reads = () => [C.argsOf(MINE, o).trim(), (SS.terminalEnvOf(MINE, o) || {}).TERM_PROGRAM || '', HH.hostOf(MINE, { proc, uid: UID, ownerOf: () => UID })];
+    try {
+      shared.skipped = () => [];
+      const plain = reads();
+      eq(plain.slice(0, 2), ['/opt/claude --resume', 'vscode'], 'a process the shared runner did not find stuck is read on this thread');
+      shared.skipped = () => [{ pid: MINE, start: '300' }];
+      const stuck = await readsDuring(proc, () => reads());
+      eq([stuck.value.slice(0, 2), stuck.seen.filter((f) => f.startsWith(`${MINE}/`) && !f.endsWith('stat'))], [['', ''], []],
+        'without a skip from the caller, a process the shared runner found stuck is not read on this thread: Claude Code\'s command line and terminal, Codex\'s host');
+      shared.skipped = () => [{ pid: MINE, start: '299' }];
+      eq(reads().slice(0, 2), ['/opt/claude --resume', 'vscode'], 'one whose pid now has another start time is another process, and is read');
+      shared.skipped = () => [{ pid: MINE, start: '300' }];
+      eq(C.argsOf(MINE, { ...o, skip: null }).trim(), '/opt/claude --resume', 'a caller that gives skip: null reads every process');
+      eq(C.argsOf(MINE, { ...o, skip: new Set() }).trim(), '/opt/claude --resume', 'and one that gives its own list reads by that list');
+    } finally { shared.skipped = before; }
+  }
 
   /* ── Claude Code: what conversations left running, the shells under a process, a variable of a process ── */
   const L = require(path.join(root, 'src', 'engines', 'claude', 'left-running.js'));
