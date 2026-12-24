@@ -75,6 +75,12 @@ const COPIED = Object.freeze([
   'src/supervisors',
   /* The supervisor's gold crown icon the Supervisor panel draws (src/supervisors/view.js). */
   'chat/src/host/logo.js',
+  /* The overlap mark's icon and tip the Supervisor panel draws with the graph's (src/supervisors/view.js), and the
+     words of that tip in the user's language (src/supervisors/overlap-text.js). */
+  'chat/media/graph-cards.js',
+  'src/conversations-text.js',
+  'src/l10n/conversations.zh-cn.js',
+  'src/l10n/supervisor-overlap.zh-cn.js',
   'src/source-ids.js',
   'src/sources.js',
   'src/title-marks.js',
