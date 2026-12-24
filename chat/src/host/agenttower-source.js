@@ -502,9 +502,11 @@ function createAgentTowerSource(deps) {
   }
   if (messages || supervise) {
     /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise. Never rejects; anything but true
-       refuses the request. */
+       refuses the request. A request of another engine's conversation is that engine's source's to confirm, as for
+       everything this source does with a conversation (ownsId). */
     source.madeRequest = (sessionId, kind, text, details) => Promise.resolve()
       .then(() => {
+        if (!ownsId(sessionId)) return false;
         const by = kind === 'send' ? messages : supervise;
         return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
       })

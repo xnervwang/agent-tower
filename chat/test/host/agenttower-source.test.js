@@ -375,6 +375,23 @@ test("another engine's conversation open in the same session manager is not show
     [false, { outcome: 'notReceived', reason: 'the conversation is not open in this window' }, []], 'nor is an answer typed into it');
 });
 
+/* A request made by another engine's conversation is that engine's source's to confirm (engine-source.js checks mine()):
+   confirmed here, a key naming this source with that conversation's session id would stand in for it as a sender, with
+   a count of messages of its own (src/messages.js). */
+test("a request made by another engine's conversation is not confirmed by this source, neither a message nor a supervisor's request", async () => {
+  const asked = [];
+  const yes = { madeRequest: async (id, kind) => { asked.push([id, kind]); return true; } };
+  const { source } = make(fakeManager({ [A]: { sessionId: A }, [B]: { sessionId: B } }), {
+    isOwn: (id) => id !== B,
+    messages: { ...yes, bypasses: () => false, draft: async () => ({ outcome: 'drafted' }) },
+    supervise: yes,
+  });
+  assert.deepStrictEqual([await source.madeRequest(B, 'send', 'Hello', {}), await source.madeRequest(B, 'close', '', {})], [false, false]);
+  assert.deepStrictEqual(asked, [], 'neither check is asked about it');
+  assert.deepStrictEqual([await source.madeRequest(A, 'send', 'Hello', {}), await source.madeRequest(A, 'close', '', {})], [true, true]);
+  assert.deepStrictEqual(asked, [[A, 'send'], [A, 'close']], 'its own conversation is still confirmed');
+});
+
 test('deliverAnswer sends each delivery id once, and a delivery that was not received can be sent again', async () => {
   const rows = { [A]: { sessionId: A } };
   const manager = fakeManager(rows);
