@@ -301,12 +301,12 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
       `- "Docs pass" (${OCM}, OpenCode): lead; idle, or not open in any window`];
     eq([codex.code, codex.out.startsWith('You are the supervisor of 3 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Codex, '
       + '1 OpenCode); follow the supervisor skill. You lead 2 of them and observe 1. A message you pass on with supervise_relay to a conversation you '
-      + 'lead is the user\'s own message there'), lines(codex.out), codex.out.includes('\nFrom here you pass on messages and renames only; closing, opening and resuming '
-      + 'a conversation are left to supervisors in Claude Code or Antigravity. While one of these conversations outside Claude Code waits at a prompt'),
+      + 'lead is the user\'s own message there'), lines(codex.out), codex.out.includes('\nFrom here you also open, resume, close and archive conversations, move them '
+      + 'to another supervisor and suggest answers, each with its supervise_* tool, as the supervisor skill says. While one of these conversations outside Claude Code waits at a prompt'),
     /steward-relay|--close|--resume|hookSpecificOutput/.test(codex.out), fs.existsSync(path.join(data, 'codex__019a-Thread1.steward-seen'))],
     [0, true, cxWant, true, false, true],
-    'steward.js --key with a Codex supervisor\'s key prints its list as plain text, each conversation with its role and state, names the supervise tool '
-      + 'and what only a Claude Code supervisor can do, and keeps what it saw under the key\'s file name');
+    'steward.js --key with a Codex supervisor\'s key prints its list as plain text, each conversation with its role and state, names the supervise tools '
+      + 'it opens, resumes, closes, archives, moves and drafts with, and keeps what it saw under the key\'s file name');
     const again = run('codex', 'steward.js', ['--key', CX]);
     eq(again.out.endsWith('Nothing has changed since your previous turn.'), true, 'the next turn with nothing new says so in one sentence');
     const seen = path.join(data, 'codex__019a-Thread1.steward-seen');
@@ -333,7 +333,7 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
       [0, 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode); follow the supervisor skill. '
         + 'A message you pass on with supervise_relay to a conversation you lead is the user\'s own message there, approvals included. Do not ask the user to say it there '
         + `themselves. Where they stand now:\n- "Review docs" (${OCM2}, OpenCode): lead; idle, or not open in any window\n`
-        + 'From here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in Claude Code or Antigravity. While one of these '
+        + 'From here you also open, resume, close and archive conversations, move them to another supervisor and suggest answers, each with its supervise_* tool, as the supervisor skill says. While one of these '
         + 'conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt '
         + 'in that window; nobody else can.', true],
     'an OpenCode supervisor gets its list in full, and a changed skill is noticed where the OpenCode plugin keeps it, one folder above the hooks');

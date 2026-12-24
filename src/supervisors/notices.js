@@ -54,6 +54,13 @@
  *              the next one was refused, the pair's first refusal in that time (src/messages.js limitNotices): the
  *              lead of either conversation is told of each refusal record once, while the record is less than
  *              LIMIT_FRESH_MS old; a supervisor that leads both is told once
+ *   overlap    it and another conversation of the same git repository changed the same files, as src/supervisors/
+ *              overlap.js finds once a turn of either ends (`tree`: both changed files in one working tree within the
+ *              hour; `branch`: their branches, in two working trees, changed the same paths). The lead of either is
+ *              told, a lead of both in one line, with the other's lead named or said to be none; each pair's files
+ *              once, and later only the files it was not told of, as its file in OVERLAPS_DIR records once the notice
+ *              is sent; a pair not told of or seen overlapping for OVERLAP_KEEP_MS is told again in full. Turn ends
+ *              are read only while this place sends the notices of a supervisor with a conversation on its list
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
  * away. A notice whose delivery is `uncertain` counts as sent (src/supervisors/service.js), as it may have reached the
@@ -103,6 +110,8 @@
  *   limits()           optional: the refusal records of conversation pairs at their message limit, as
  *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
  *                      as src/messages.js names conversations
+ *   overlaps           optional: the reader of the files each conversation changed (overlap.js create()), one made here
+ *                      when not given; the session table's `cwd` names each conversation's folder
  *   now(), log(line)
  *
  * No editor API here: the tests and the conversation host load this file directly.
@@ -116,8 +125,16 @@ const leads = require('./leads');
 const keys = require('./keys');
 const supervisorLine = require('../supervisor-line');
 const noticeBatch = require('./notice-batch');
+const overlap = require('./overlap');
 
 const NOTICES_DIR = 'steward-notices';
+/* What each supervisor was told of conversations changing the same files: { <pair>: { at, files: { <side>: [path] } } },
+   `at` when it was last told or seen to overlap with nothing new (renewed at most every OVERLAP_RENEW_MS), the record
+   dropped once OVERLAP_KEEP_MS has passed since. A file of its own, which windows of earlier builds neither read nor
+   write back. */
+const OVERLAPS_DIR = 'steward-overlaps';
+const OVERLAP_KEEP_MS = 24 * 3600000;
+const OVERLAP_RENEW_MS = 3600000;
 const NOTICES_MORE_DIR = 'steward-notices-more';
 const GIVEN_FILE = 'steward-questions.json';
 const GIVEN_KEEP_MS = 24 * 3600000;
@@ -305,8 +322,9 @@ function create(deps) {
      (`at`), and whether a pass saw it begin (`seen`) or it was working already when this place first saw it. The turn's
      end or a wait for the user ends the stretch. */
   const workFrom = new Map();
-  let first = true;
+  let first = true, lastPassAt = 0;
   const reachedAt = new Map();
+  const overlaps = deps.overlaps || overlap.create({ now, log: deps.log });
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
   const startedOf = (k) => {
@@ -371,6 +389,26 @@ function create(deps) {
       writeAtomic(toldFile(s), JSON.stringify({ ...t, asked: words }) + '\n');
       toldAt.set(s, toldSig(s));
     } catch (_) { /* told again after a restart */ }
+  };
+  /* What supervisor `s` was told of conversations changing the same files, read again once another place has written
+     it. */
+  const overlapFile = (s) => path.join(deps.dir, OVERLAPS_DIR, keys.fileNameOf(s) + '.json');
+  const overlapSig = (f) => { try { const x = fs.statSync(f); return `${x.mtimeMs}:${x.size}`; } catch (_) { return ''; } };
+  const overlapsKept = new Map();
+  const overlapsOf = (s) => {
+    const f = overlapFile(s), sig = overlapSig(f), had = overlapsKept.get(s);
+    if (had && had.sig === sig) return had.d;
+    const d = {};
+    for (const [p, v] of Object.entries(obj(readJson(f)))) if (v && typeof v === 'object') d[p] = { at: Number(v.at) || 0, files: obj(v.files) };
+    overlapsKept.set(s, { sig, d });
+    return d;
+  };
+  const saveOverlaps = (s, d) => {
+    try {
+      fs.mkdirSync(path.join(deps.dir, OVERLAPS_DIR), { recursive: true });
+      writeAtomic(overlapFile(s), JSON.stringify(d) + '\n');
+      overlapsKept.set(s, { sig: overlapSig(overlapFile(s)), d });
+    } catch (_) { /* told again */ }
   };
   /* Each plan file's last parse (`d`) and what planFrom read from it (`plan`), kept while the file's inode, size and
      modification time stay the same, as src/views.js keeps its plans: a pass reads again only the plans that changed.
@@ -473,6 +511,19 @@ function create(deps) {
     for (const f of [...planCache.keys()]) if (!named.has(f)) planCache.delete(f);
     const plan = (k) => planDataOf((byKey.get(k) || {}).plan).plan;
     const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
+    /* The end of each turn that ran, for the files its conversation changed (overlap.js), while this place sends the
+       notices of a supervisor with a conversation on its list. A turn is timed from the pass that saw its spell of work
+       begin, or, for one that started and ended between two passes, from the pass before. */
+    if (!first && Object.keys(t).some((s) => t[s].manages.length && deps.actsFor(s))) {
+      for (const c of list) {
+        const was = ran.has(c.key) ? 'working' : states.get(c.key), cur = after.get(c.key);
+        if (was !== 'working' || (cur !== 'stopped' && cur !== 'background')) continue;
+        const from = (!ran.has(c.key) && Number(busyFromBefore.get(c.key))) || lastPassAt || at;
+        try { overlaps.ended(c, { from, at }, list); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+      }
+    }
+    let found = [];
+    try { found = overlaps.take() || []; } catch (_) { found = []; }
     /* When each conversation stopped, followed for every one, so that one stopped before a supervisor ticked it is
        timed from its stop: from the pass that saw it stop, or, for one already stopped when this place first saw it (as
        after a reload), from when it was last active. */
@@ -499,6 +550,30 @@ function create(deps) {
         const titles = l.titles && typeof l.titles === 'object' ? l.titles : {};
         out.push({ id: ids[i], what: 'limit', pair: l.id, at: Number(l.at), now: at, n: Number(l.n) || 0, until: Number(l.until) || 0,
           other: ids[1 - i] || raw[1 - i], title: String(titles[raw[i]] || ''), otherTitle: String(titles[raw[1 - i]] || ''), byOther: l.from === raw[1 - i] });
+      }
+      /* Two conversations of one repository that changed the same files: the lead of either is told of the files it was
+         not told of yet for that pair, a lead of both in one line. `told` is what the record keeps once it is sent. */
+      for (const f of found) {
+        const ids = [f.a, f.b], mineOf = ids.map((k) => t[s].manages.includes(k) && leadOf(k) === s);
+        if (!mineOf[0] && !mineOf[1]) continue;
+        const i = mineOf[0] ? 0 : 1, id = ids[i], other = ids[1 - i], rec = overlapsOf(s)[f.pair];
+        const toldTo = (side) => new Set(rec && Array.isArray(rec.files[side]) ? rec.files[side] : []);
+        /* A pair seen overlapping again with nothing new keeps its record, renewed at most once an hour. */
+        const renew = () => { if (rec && !(at - rec.at < OVERLAP_RENEW_MS)) { rec.at = at; saveOverlaps(s, overlapsOf(s)); } };
+        const otherLead = mineOf[1 - i] ? '' : leadOf(other);
+        const item = { id, what: 'overlap', kind: f.kind, pair: f.pair, other, otherTitle: String((byKey.get(other) || {}).title || ''), both: mineOf[1 - i],
+          otherLead, otherLeadTitle: otherLead ? String((t[otherLead] && t[otherLead].title) || (byKey.get(otherLead) || {}).title || '') : '', again: !!rec, trees: f.trees };
+        if (f.kind === 'branch') {
+          const was = toldTo('*'), files = f.files.filter((p) => !was.has(p));
+          if (files.length) out.push({ ...item, files, told: { '*': f.files } }); else renew();
+          continue;
+        }
+        const mine = (f.files && f.files[id]) || [], theirs = (f.files && f.files[other]) || [];
+        const wasMine = toldTo(id), wasTheirs = toldTo(other);
+        const newMine = mine.filter((p) => !wasMine.has(p)), newTheirs = theirs.filter((p) => !wasTheirs.has(p));
+        if (!newMine.length && !newTheirs.length) { renew(); continue; }
+        const same = [...new Set(newMine.concat(newTheirs))].filter((p) => mine.includes(p) && theirs.includes(p)).sort();
+        out.push({ ...item, mine: newMine, theirs: newTheirs, same, told: { [id]: mine, [other]: theirs } });
       }
       for (const k of t[s].manages) {
         const was = ran.has(k) ? 'working' : states.get(k), cur = after.get(k), c = byKey.get(k);
@@ -632,6 +707,7 @@ function create(deps) {
     states.clear();
     for (const [k, v] of after) states.set(k, v);
     first = false;
+    lastPassAt = at;
     /* Read each pass, as a window writes it again once the setting changes (notice-batch.js). */
     const sent = [], batchMs = noticeBatch.batchOf(deps, deps.dir);
     for (const [s, items] of [...pending]) {
@@ -718,6 +794,18 @@ function create(deps) {
       for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;
       for (const c of shown) if (c.what === 'done' && c.relay) mine.reported[c.id] = c.relay;
       for (const c of shown) if (c.what === 'unwoken' && c.ended !== undefined) mine.unwoken[c.id] = c.ended;
+      const ov = overlapsOf(s);
+      let ovMoved = false;
+      for (const c of shown) {
+        if (c.what !== 'overlap' || !c.told) continue;
+        const rec = ov[c.pair] || { at: 0, files: {} };
+        for (const [side, list] of Object.entries(c.told)) rec.files[side] = [...new Set((Array.isArray(rec.files[side]) ? rec.files[side] : []).concat(list))].slice(-overlap.MAX_FILES);
+        rec.at = at;
+        ov[c.pair] = rec;
+        ovMoved = true;
+      }
+      for (const [p, rec] of Object.entries(ov)) if (!(at - rec.at < OVERLAP_KEEP_MS)) { delete ov[p]; ovMoved = true; }
+      if (ovMoved) saveOverlaps(s, ov);
       for (const c of shown) {
         if ((c.what !== 'failed' && c.what !== 'done') || !c.failedAt) continue;
         const r = mine.unwatched[FAILED_KEY + c.id];
@@ -751,10 +839,12 @@ function create(deps) {
 
 const STATE = new Set(['done', 'waiting', 'unwoken']);
 /* The changes `older` and `newer` hold for one supervisor, a newer change in place of an older one of the same kind for
-   the same conversation (for `ended`, of the same job), and a newer change of state in place of any older one. */
+   the same conversation (for `ended`, of the same job; for `overlap`, of the same pair), and a newer change of state in
+   place of any older one. */
 const gather = (older, newer) => {
   const fresh = Array.isArray(newer) ? newer : [];
-  const same = (x, y) => y.id === x.id && ((y.what === x.what && (x.what !== 'ended' || x.key === y.key)) || (STATE.has(y.what) && STATE.has(x.what)));
+  const same = (x, y) => y.id === x.id && ((y.what === x.what && (x.what !== 'ended' || x.key === y.key) && (x.what !== 'overlap' || x.pair === y.pair))
+    || (STATE.has(y.what) && STATE.has(x.what)));
   return (Array.isArray(older) ? older : []).filter((x) => !fresh.some((y) => same(x, y))).concat(fresh);
 };
 
@@ -773,4 +863,4 @@ const unwokenWith = (list) => {
 };
 
 module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, LONG_TURN_MS, LONG_TURN_AGAIN_MS, TURN_KEY, FAILED_MS, FAILED_KEY, UNWOKEN_GRACE_MS, LIMIT_FRESH_MS, create, planOf,
-  planSig, replyOf, turnReplyOf, typedOf, waitingWords, NOTICES_DIR, NOTICES_MORE_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+  planSig, replyOf, turnReplyOf, typedOf, waitingWords, NOTICES_DIR, NOTICES_MORE_DIR, OVERLAPS_DIR, OVERLAP_KEEP_MS, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

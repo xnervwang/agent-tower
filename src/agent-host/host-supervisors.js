@@ -23,8 +23,10 @@
  *                      its tab (behind the one in front, or in front), and with --show it is handed the message once
  *                      the chat page attached, so that the page holds it while Claude Code does not trust the folder.
  *                      Refused only while a window shows it, naming that window
- *   open               a new conversation of the supervisor's agent in `folder`, started in the host and given its first
- *                      message the same way, only while a window has `folder` as its first folder: a supervisor's new
+ *   open               a new conversation of the agent the supervisor named (its own when it named none) in `folder`, with
+ *                      the model and effort it named when that agent lists them (module API models()), started in the
+ *                      host and given its first message the same way, only while a window has `folder` as its first
+ *                      folder: a supervisor's new
  *                      conversation is one the user is to see. The new conversation a scheduled task starts each run
  *                      does not come here and needs no window (src/agent-host/schedule-dispatch.js, the host's
  *                      create()); the user finds it in the session list and from the task's run in the Scheduled
@@ -57,6 +59,8 @@ const { createLastTyped } = require('../supervisors/typed');
 const processStop = require('../supervisors/process-stop');
 const { sharedHome } = require('../files');
 const sessionStore = require('../session-store');
+const engineRegistry = require('../engines/registry');
+const openChoice = require('../../chat/src/host/open-choice');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
@@ -175,10 +179,12 @@ function createHostSupervisors(api, deps) {
     return api.deliver(hostKey(k), text);
   }
 
-  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) {
+  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '' } = {}) {
     const p = parse(asker);
-    const engine = p ? api.engineOfSource(p.sourceId) : '';
-    if (!engine || !engines.includes(engine)) return no(`${keys.labelOf(asker) || 'its agent'} does not run in the conversation host`);
+    /* The agent the supervisor named, else its own. */
+    const engine = agent ? String(agent) : p ? api.engineOfSource(p.sourceId) : '';
+    const label = agent ? engineRegistry.labelOf(engine) || engine : keys.labelOf(asker) || 'its agent';
+    if (!engine || !engines.includes(engine)) return no(`${label} does not run in the conversation host`);
     let isDir = false;
     try { isDir = fs.statSync(folder).isDirectory(); } catch (_) { isDir = false; }
     if (!isDir) return { outcome: 'refused', reason: `${folder} is not a folder on this machine` };
@@ -186,6 +192,16 @@ function createHostSupervisors(api, deps) {
     if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
       return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }
+    /* The model and effort it starts with, from what that agent lists here (chat/src/host/open-choice.js). */
+    let picked = { model: '', effort: '' };
+    if (model || effort) {
+      let listed = [];
+      try { listed = typeof api.models === 'function' ? await api.models(engine) : []; } catch (_) { listed = []; }
+      picked = openChoice.pick(listed, engine, { model, effort });
+      if (picked.why) return { outcome: 'refused', reason: picked.why };
+    }
+    const chose = Object.assign(picked.model ? { model: picked.model } : {}, picked.effort ? { effort: picked.effort } : {});
+    const said = Object.assign(agent ? { agent: engine } : {}, chose);
     /* Its agent is not installed: a window that has the folder first keeps the request with its first message and offers
        to install the agent; once installed there the conversation starts with that message and the supervisor is told
        (src/supervisors/window.js keepStart). The program is looked for first, as the windows look for it
@@ -193,12 +209,13 @@ function createHostSupervisors(api, deps) {
        its first turn would say; a create that fails because the engine's search found none (notInstalled) goes the
        same way. `null` when no window keeps it. */
     const keepIn = async () => {
-      const w = await api.windowAction('keepStart', { sourceId: api.sourceIdOf(engine), folder, text: String(text || ''), open: place,
-        supervisor: { sourceId: p.sourceId, sessionId: p.sessionId } }, {}).catch(() => null);
+      const w = await api.windowAction('keepStart', Object.assign({ sourceId: api.sourceIdOf(engine), folder, text: String(text || ''), open: place,
+        supervisor: { sourceId: p.sourceId, sessionId: p.sessionId } }, chose), {}).catch(() => null);
       if (w && w.outcome === 'kept') {
-        return { outcome: 'uncertain', reason: `${keys.labelOf(asker) || 'its agent'} is not installed here: the new conversation starts with this message once the user installs it from the notice in VS Code, and you are told then` };
+        return { outcome: 'uncertain', reason: `${label} is not installed here: the new conversation starts with this message once the user installs it from the notice in VS Code, and you are told then` };
       }
-      if (w && typeof w.sessionId === 'string' && w.sessionId) return { outcome: w.outcome, reason: w.reason || '', sessionId: w.sessionId, sessionKey: keys.keyOf(api.sourceIdOf(engine), w.sessionId) };
+      if (w && w.outcome === 'refused') return { outcome: 'refused', reason: w.reason || '' };
+      if (w && typeof w.sessionId === 'string' && w.sessionId) return Object.assign({ outcome: w.outcome, reason: w.reason || '', sessionId: w.sessionId, sessionKey: keys.keyOf(api.sourceIdOf(engine), w.sessionId) }, said);
       return null;
     };
     let here = null;
@@ -208,7 +225,7 @@ function createHostSupervisors(api, deps) {
       if (kept) return kept;
     }
     let made;
-    try { made = await api.create(folder, { engine }); } catch (e) {
+    try { made = await api.create(folder, Object.assign({ engine }, chose)); } catch (e) {
       if (e && e.notInstalled === true) {
         const kept = await keepIn();
         if (kept) return kept;
@@ -218,7 +235,7 @@ function createHostSupervisors(api, deps) {
     const sourceId = api.sourceIdOf(made.engine || engine);
     if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, folder, made.key, { open: place, by });
     const d = await api.deliver(made.key, String(text || ''));
-    const out = { outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) };
+    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) }, said);
     if (temp) {
       const t = await api.windowAction('temporary', { sourceId, sessionId: made.id }, { key: made.key }).catch(() => null);
       out.temporary = !!(t && t.ok === true);

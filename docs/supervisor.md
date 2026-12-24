@@ -150,7 +150,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code or Antigravity supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
+To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. A supervisor of any agent can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. The receiving supervisor leads the conversations moved to its list. Agent Tower sends it one notice listing those conversations. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest and tells the receiving supervisor which conversations it removed from the list.
 
@@ -163,7 +163,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list has reached the limit of 100 [active conversations](#conversation-limits), or it holds 1000 conversations and none is inactive.
 
-Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one at a time. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
+Without your request, a supervisor can move a conversation brought to it by **New conversations**, one at a time. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
 ## Stop the old process
 
@@ -187,7 +187,7 @@ When the process left running is not one Agent Tower runs, such as `claude` in a
 
 ## Ask a supervisor to act
 
-Ask a supervisor in its own conversation. In the table, Any means every supervisor that has its supervisor tools; the rest need a Claude Code or Antigravity supervisor:
+Ask a supervisor in its own conversation. In the table, Any means every supervisor, of any agent, that has its supervisor tools; a Claude Code or Antigravity supervisor uses `steward-relay.js`, a Codex or OpenCode one its `supervise_*` tools:
 
 | Request | Supervisors that can do it |
 | --- | --- |
@@ -196,15 +196,15 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Change a conversation's model or effort | Any |
 | Take over or hand over the lead | Any |
 | Change its own list | Any |
-| Start a new conversation | Claude Code, Antigravity |
-| Open a conversation that no window shows | Claude Code, Antigravity |
-| Close a conversation's tab | Claude Code, Antigravity |
-| Archive conversations | Claude Code, Antigravity |
+| Start a new conversation, of any agent, with a model and effort | Any |
+| Open a conversation that no window shows | Any |
+| Close a conversation's tab | Any |
+| Archive conversations | Any |
+| Move conversations to another supervisor | Any |
+| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Any |
 | Record a title to suggest to you | Claude Code, Antigravity |
-| Move conversations to another supervisor | Claude Code, Antigravity |
-| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code, Antigravity |
 
-An Antigravity supervisor starts conversations in Antigravity. Antigravity conversations can't be [temporary](temporary-conversations.md), so if you ask for a temporary conversation, the supervisor doesn't start any conversation.
+A new conversation uses your supervisor's agent unless you ask for another: Claude Code, Codex, Antigravity or OpenCode. You can name a starting model and, with a model, a thinking effort. Before anything starts, Agent Tower checks what the agent lists where the conversation will start: it refuses an unlisted model or effort and shows the choices after `Not done:`, but if the model lists no efforts, it passes the effort to the agent to use if the model accepts it. Antigravity conversations cannot be [temporary](temporary-conversations.md), so if you ask for one, the supervisor refuses before it writes the request and nothing starts. When the supervisor asks whether to start a conversation, it names the folder, agent, model and effort, and opens just that conversation if you say yes.
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -248,11 +248,11 @@ A supervisor can send a message to a conversation after you close its tab, while
 
 ### Tabs a supervisor opens
 
-A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
+A conversation a supervisor starts with `--open` or `supervise_open`, resumes with `--resume` or `supervise_resume`, or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
 
 This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
 
-The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
+The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`, or sets the tool's `tab` or `show` to true:
 
 - `--tab` opens a background tab in a window whose first folder is the conversation's folder. The tab in front of that editor group stays in front, and your keyboard focus and the window in front do not change. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
 - `--show` opens the tab in front and brings its window to the front. A supervisor uses it only when you said you want to go and look at that conversation.
@@ -332,6 +332,22 @@ A plan change starts a new 30-minute wait, followed by a first notice and up to 
 ### When two conversations message each other too often
 
 Two conversations can send each other at most `agentTower.messages.maxPerTenMinutes` messages in any 10 minutes. When Agent Tower refuses the next message between two conversations that have reached the limit, it notifies their leads. The notice names both conversations and gives their message count. It identifies the refused message and says when they can message each other again. If one supervisor leads both conversations, the notice takes up one line. Each lead gets at most one notice about the pair in 10 minutes. See [Limit messages between two conversations](messages.md#limit-messages-between-two-conversations).
+
+### When two conversations' changes can collide
+
+Agent Tower notifies the leads of two conversations in the same git repository if both change files in one working tree or change the same files in different worktrees. The notice does not block or delay edits. At the end of each turn, Agent Tower compares the conversation with every other conversation active in the past hour in any worktree of the same repository. A conversation outside a git repository gets no such notice.
+
+If you run two conversations in the same working tree, even in different subfolders, each conversation's lead gets a notice when both have changed files there in the past hour. The notice names the shared top-level folder and lists the files each conversation changed. When a file changes, Agent Tower lists it for each conversation whose turn was in progress at the time. Their edits mix in that folder, so either conversation can commit the other's changes.
+
+In different worktrees, the notice names both conversations, their branches and their folders. It lists files with changes in both worktrees, including uncommitted changes and untracked files, and says, "These files will meet when the two branches are merged." If both branches started from the same branch other than the default branch, only changes since the two branches split from each other count.
+
+After a window reload, Agent Tower can still compare a conversation's branch before its next turn. In a shared working tree, it needs a turn after the reload to tell which files that conversation changed.
+
+Agent Tower runs git in the conversation's folder only at the end of a turn, without taking the index lock that the conversation's own git commands may need. By default, Agent Tower counts a conversation's changes from where its branch left the default branch through the files now on disk, including uncommitted changes and untracked files. For the default branch, it uses the branch `origin/HEAD` points to, or the first available of `origin/main`, `origin/master`, `main` and `master`. Without any of these, only changes since the last commit count. Agent Tower compares at most 3,000 changed files per conversation, so an overlap beyond that limit can go unreported.
+
+If one supervisor leads both conversations, the notice covers the pair in one line. Otherwise, each lead gets a notice for its own conversation. It names the other conversation's lead or says it has none. Agent Tower sends a notice on a conversation's behalf only to its lead. The lead gets this notice with other changes at the interval set by `agentTower.supervisors.noticeBatchMinutes`.
+
+A lead gets another notice about the same pair only when Agent Tower has more files to report to it, and that notice lists just those files. If Agent Tower sees no overlap between the two conversations for a day, it clears each lead's list of files already reported for that pair. The next notice lists all files in the new overlap. A window and the background process share the record of what was reported. Neither repeats a notice when it takes over from the other or after a restart. The checks run only while a window or the background process handles notices for a supervisor with conversations on its list.
 
 ## Limits
 

@@ -29,8 +29,8 @@ const OCS = 'opencode:ses_0000SUPERVISOR01', OCM2 = 'opencode:ses_0000LOOKEDAFTE
 
 const RELAYED = (how) => `A message you pass on with ${how} to a conversation you lead is the user's own message there, approvals included. `
   + 'Do not ask the user to say it there themselves.';
-const ONLY_SENDS = 'From here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in '
-  + 'Claude Code or Antigravity.';
+const BY_TOOLS = 'From here you also open, resume, close and archive conversations, move them to another supervisor and suggest answers, '
+  + 'each with its supervise_* tool, as the supervisor skill says.';
 const NO_PROMPT = 'While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no '
   + 'message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
 const LEAD = (title, key, line) => `Your lead supervisor is "${title}" (${key}). It watches this conversation for the user through Agent Tower: it reads `
@@ -100,18 +100,18 @@ module.exports = async ({ eq, tmp, root }) => {
     + `panel (${counts}); follow the supervisor skill. `;
   eq(told('codex', CXS), SUPERVISED('Codex lead', '2 Claude Code, 1 Antigravity', [1, 2, 3]) + RELAYED('supervise_relay')
     + ` Where they stand now:\n- "Codex lead job 1" (${M1}): lead; not running\n- "Codex lead job 2" (${AGM1}, Antigravity): lead; idle, or not open in `
-    + `any window; where its plan is was not recorded\n- "Codex lead job 3" (${CL2}): lead; not running\n${ONLY_SENDS} ${NO_PROMPT}`,
-  'a Codex supervisor is told, word for word as before, to pass messages on with supervise_relay, and that it passes on messages and renames only, '
-    + 'the rest being left to supervisors in Claude Code or Antigravity');
+    + `any window; where its plan is was not recorded\n- "Codex lead job 3" (${CL2}): lead; not running\n${BY_TOOLS} ${NO_PROMPT}`,
+  'a Codex supervisor is told to pass messages on with supervise_relay, and that it also opens, resumes, closes, archives, moves and drafts with '
+    + 'its supervise_* tools');
   eq(told('opencode', OCS), SUPERVISED('OpenCode lead', '1 Claude Code, 1 OpenCode', [1, 2]) + RELAYED('supervise_relay')
     + ` Where they stand now:\n- "OpenCode lead job 1" (${M2}): lead; not running\n- "OpenCode lead job 2" (opencode-plus:ses_0000LOOKEDAFTER2, `
-    + `OpenCode): lead; idle, or not open in any window; where its plan is was not recorded\n${ONLY_SENDS} ${NO_PROMPT}`,
+    + `OpenCode): lead; idle, or not open in any window; where its plan is was not recorded\n${BY_TOOLS} ${NO_PROMPT}`,
   'so is an OpenCode supervisor');
   eq(told('antigravity', AGS), SUPERVISED('Antigravity lead', '2 Claude Code, 1 Antigravity, 1 Codex', [1, 2, 3, 4]) + RELAYED('steward-relay.js')
     + ` Where they stand now:\n- "Antigravity lead job 1" (${M3}): lead; not running\n- "Antigravity lead job 2" (${AGM3}, Antigravity): lead; idle, `
     + `or not open in any window; where its plan is was not recorded\n- "Antigravity lead job 3" (${CXM3}, Codex): lead; idle, or not open in any `
     + `window; where its plan is was not recorded\n- "Antigravity lead job 4" (${CL1}): lead; not running\n${NO_PROMPT}`,
-  'an Antigravity supervisor is told to pass messages on with steward-relay.js, and not that it passes on messages and renames only; its '
+  'an Antigravity supervisor is told to pass messages on with steward-relay.js, and nothing about supervise_* tools; its '
     + 'conversations outside Claude Code still come with the note about prompts');
 
   eq(told('claude', CL2), LEAD('Codex lead', CXS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
@@ -127,19 +127,20 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(told('codex', CXM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
     'a Codex conversation is told, word for word as before, to say in its reply where a message belongs, whoever leads it');
 
-  /* docs/supervisor.md's table of what a supervisor can be asked, and the rows of docs/protocol.md that ONLY_SENDS and
-     the commands follow, name both agents whose supervisors run steward-relay.js. */
+  /* docs/supervisor.md's table of what a supervisor can be asked, and the rows of docs/protocol.md that BY_TOOLS and
+     the commands follow: every supervisor opens, resumes, closes, archives, moves and drafts, and only suggesting a
+     title is left to the agents whose supervisors run steward-relay.js. */
   {
     const doc = fs.readFileSync(path.join(root, 'docs', 'supervisor.md'), 'utf8');
     const part = (doc.split('## Ask a supervisor to act')[1] || '').split('\n## ')[0];
     const rows = part.split('\n').filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith('| Request |')).map((l) => l.split('|').map((c) => c.trim()))
       .map((c) => c[2]);
     const protocol = fs.readFileSync(path.join(root, 'docs', 'protocol.md'), 'utf8');
-    eq([rows.filter((w) => w !== 'Any' && w !== 'Claude Code, Antigravity'), rows.filter((w) => w === 'Claude Code, Antigravity').length,
-      /the rest need a Claude Code or Antigravity supervisor:/.test(part),
-      ['| Claude Code and Antigravity commands |', '| Claude Code and Antigravity supervisors only |'].filter((r) => !protocol.includes(r))],
-    [[], 7, true, []],
-    'docs/supervisor.md says which requests need a Claude Code or an Antigravity supervisor, and docs/protocol.md has the rows ONLY_SENDS names');
+    eq([rows.filter((w) => w !== 'Any' && w !== 'Claude Code, Antigravity'), rows.filter((w) => w === 'Claude Code, Antigravity').length, rows.filter((w) => w === 'Any').length,
+      /Any means every supervisor, of any agent/.test(part),
+      ['| Claude Code and Antigravity commands |', '| Any supervisor |'].filter((r) => !protocol.includes(r)), protocol.includes('| Claude Code and Antigravity supervisors only |')],
+    [[], 1, 11, true, [], false],
+    'docs/supervisor.md says every supervisor can open, resume, close, archive, move and draft, and docs/protocol.md has the rows BY_TOOLS names');
     /* An Antigravity supervisor is one only while chat/index.js supervisesWith('antigravity') holds: a token mode other
        than Interface features, and the work plan on with Agent Tower's plugin loaded in a trusted workspace
        (antigravityPlan.planOn(true)). The protocol's supervisor rows name it beside Claude Code's wherever steward-relay.js

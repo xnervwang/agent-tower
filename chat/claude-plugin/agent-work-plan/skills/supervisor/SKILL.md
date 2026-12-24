@@ -43,9 +43,12 @@ you can. Use these options in order:
    the work that conversation's title and summary describe? Having touched the same code, or having context about the
    task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
    scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
-   new conversation in one sentence, naming its folder and what it is for, and put the facts the existing conversation
-   holds into the new conversation's first message. That sentence asks for the user's permission without stopping
-   you: carry on with what does not wait on the answer.
+   new conversation in one sentence, naming its folder, its agent, the model and the thinking effort it starts with,
+   and what it is for, and put the facts the existing conversation holds into the new conversation's first message.
+   For example: "Shall I start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the
+   lexer?" That sentence asks for the user's permission without stopping you: carry on with what does not wait on the
+   answer. With the user's yes, open just what the sentence named: that folder, agent, model and effort. If the user
+   names another agent, model or effort, open it with theirs.
 2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
    starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
@@ -317,6 +320,24 @@ then temporary: the session list does not show it, its tab title starts with ⏳
 it from disk after a grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). Only
 the user makes an existing conversation temporary, in the session list; the script cannot.
 
+The new conversation is a Claude Code conversation unless you name another agent with `--agent`: `claude`, `codex`,
+`antigravity` or `opencode`. `--model <model>` starts it with that model and `--effort <effort>` with that thinking
+effort; `--effort` needs `--model`. Give them after the folder:
+
+```bash
+node <this plugin>/hooks/steward-relay.js --open <folder> --agent codex --model <model> --effort <effort> <<'EOF'
+<first message>
+EOF
+```
+
+Name the model by its id, as `steward-peek.js` lists a conversation's choices: `opus` for Claude Code, the slug for
+Codex, `<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists.
+For one it does not list, the script prints `Not done:` with the models and efforts the agent can start with, and
+nothing is opened; tell the user and open it with another only if they choose one. An Antigravity conversation cannot
+be temporary, so the script refuses `--agent antigravity` with `--temp`. On `Opened:` the script says which agent,
+model and effort the conversation started with. For another agent's conversation it prints its key, `Its key:
+<source id>:<session id>`; name the conversation by that key from then on.
+
 To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
 the message, if there is one, in a here-document:
 
@@ -509,8 +530,8 @@ user can tick or untick conversations in the Supervisor panel.
 ## Moving conversations to another supervisor
 
 When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a
-supervisor or name an existing Claude Code conversation as the target. Run `steward-relay.js --transfer` yourself.
-Only a Claude Code or an Antigravity supervisor can run it, and Agent Tower refuses the command if a subagent ran it. For a Claude Code
+supervisor or name an existing Claude Code conversation as the target. Run `steward-relay.js --transfer` yourself:
+Agent Tower refuses the command if a subagent ran it. For a Claude Code
 target, the user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
 Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. If the target is a Codex, OpenCode or
@@ -959,6 +980,59 @@ reply of the first conversation the line names, the one you lead (see "Reading a
 going nowhere, send that conversation one message. Tell it to stop messaging the other conversation and carry on with
 its own task. In that same message, tell it to put any question it still has for the other conversation in its work plan
 as a question for the user. Otherwise, nothing needs doing.
+
+### Two conversations whose changes can collide
+
+In the list headed "Conversations you manage changed:", a line can name two conversations that changed files in the same
+git repository. When a conversation's turn ends, Agent Tower checks which files it and every other conversation in the
+same repository changed, whether or not you lead them. The check includes only conversations active in the last hour,
+across all worktrees of the repository. The lines come with the other changes on the 10-minute schedule described at the
+start of "Notices". Agent Tower reports the changes without stopping either conversation or holding back an edit.
+
+For two conversations in the same working tree, the line says they "have both changed files in the last hour in the same
+working tree, <folder>" and lists the files each changed. A file counts for a conversation if it was modified during one
+of that conversation's turns. After the lists, the line says "Each one's edits there, and a commit either makes there,
+can take in the other's." If a file appears in both lists, "Both changed <files>." comes just before that warning.
+
+When the conversations use different worktrees, each name is followed by "on branch <x> in <folder>". The line says they
+"have both changed these files: <files>. These files will meet when the two branches are merged." It counts committed
+and uncommitted changes since each branch left the repository's default branch. Changes the two branches share from
+before they split from each other do not count.
+
+Agent Tower reports each file once for a pair of conversations. If a day passes without Agent Tower seeing either case
+for the pair, it reports the next case in full. A later line says they "are still changing files in the same working
+tree" with "since you were told", or that they "have both changed more files since you were told". It lists only the new
+files.
+
+Only a conversation's lead gets these lines. If you lead both conversations, one line covers the pair. If you lead only
+one, the line ends with "You do not lead "<B>"; its lead is the supervisor "<S>" (<key>)." or "No supervisor leads
+"<B>"."
+
+Read the latest reply of the conversation you lead (see "Reading a conversation") and check whether it is still working
+on the files the line names. If you also lead the other conversation, do the same for it.
+
+If you lead both conversations in the same working tree, ask each to name the files it changed and commit only those
+files. A file both changed contains edits from both conversations. Ask the one preparing to commit that file to check
+the other's edits in it first or leave the file for the other to commit. If both are still changing files there, ask one
+to stop changing files until the other has committed, or set the order in which they work.
+
+In different worktrees, if neither conversation will change those files again, nothing needs doing now. Any conflicts
+will come up when the second branch is merged. If you lead both conversations and either will change those files again,
+choose which branch to merge first. Ask the conversation on the other branch to wait for that merge, then rebase its
+branch or merge those changes into it before continuing with those files. If both are making the same change, ask one of
+them to drop that part.
+
+If you lead only one conversation, ask it only to commit the files it changed. Do not decide which conversation changes
+files first or which branch merges first, and do not ask your conversation to stop. If the other conversation has a
+lead, that lead gets its own line and may choose a different order. In your next report, name both conversations and say
+who leads the other one or that it has no lead. Ask the user which goes first, then tell the conversation you lead what
+the user decides.
+
+Right after each sentence that adds a task, suggestion or condition of your own, write "(the supervisor's arrangement)"
+in the language of the message, as step 3 under "Each message from the user" directs. If one conversation could do the
+work assigned to both conversations, suggest that to the user in your next report. Do not close or open a conversation
+for this unless the user asks (see "Renaming, closing and opening conversations"). The notices wake you, so do not run
+git yourself or check the files on a schedule.
 
 ### A conversation idle while a row waits
 

@@ -228,9 +228,30 @@ To open a new conversation:
    EOF
    ```
 
-Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts a new Antigravity conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
+Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts a new Antigravity conversation in that folder, or one of the agent `--agent` names (below), sends the message, and prints its session id or key; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
 
-A Claude Code supervisor adds `--temp` after the folder in `steward-relay.js --open <folder>` to make a one-off conversation temporary; when you use `--open`, you open an Antigravity conversation, which cannot be temporary. If you pass `--temp`, the script refuses it, prints a line starting with `Not done: Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without `--temp` only if they want an ordinary conversation.
+The new conversation is an Antigravity conversation unless you name another agent with `--agent`: `claude`, `codex`,
+`antigravity` or `opencode`. `--model <model>` starts it with that model and `--effort <effort>` with that thinking
+effort; `--effort` needs `--model`. Give them after the folder:
+
+```bash
+~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --open <folder> --agent claude --model <model> --effort <effort> <<'EOF'
+<first message>
+EOF
+```
+
+Name the model by its id, as `steward-peek.js` lists a conversation's choices: `opus` for Claude Code, the slug for
+Codex, `<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists.
+For one it does not list, the script prints `Not done:` with the models and efforts the agent can start with, and
+nothing is opened; tell the user and open it with another only if they choose one. On `Opened:` the script says which
+agent, model and effort the conversation started with. For another agent's conversation it prints its key, `Its key:
+<source id>:<session id>`; name the conversation by that key from then on.
+
+Add `--temp` after the folder to make a one-off conversation temporary: the session list does not show it, and once it
+is closed Agent Tower deletes it from disk after a grace period. An Antigravity conversation cannot be temporary, so
+with no `--agent`, or with `--agent antigravity`, the script refuses `--temp`, prints a line starting with
+`Not done: Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without
+`--temp` only if they want an ordinary conversation.
 
 To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
 the message, if there is one, in a here-document:

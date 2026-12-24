@@ -1,0 +1,181 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The notice that two conversations of one git repository changed the same files (src/supervisors/overlap.js, the
+ * `overlap` change of src/supervisors/notices.js), on real git repositories and worktrees:
+ *
+ *   - in two worktrees, the paths both branches changed, committed or not, go to the lead of each; a path both
+ *     branches only took from the branch they were both cut from does not count, and neither does a path one of them
+ *     alone changed;
+ *   - in one working tree (two folders under one top-level folder), what each one changed during its own turns, once
+ *     both changed something within the hour;
+ *   - each pair and file is told once to each lead; files that overlap later are told alone, and a restart does not
+ *     tell again what was told;
+ *   - when the two have different leads, each lead is told, with the other conversation's lead named; a conversation
+ *     no supervisor leads is named to the other's lead, and nobody is told on its behalf; a conversation last active
+ *     more than an hour ago, and one whose folder is in no repository, take no part;
+ *   - git runs only when a turn ends, with no shell, a timeout and no index lock, and a list of files is cut at its
+ *     limit.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const SUP = '64e3eeee-0000-4000-8000-0000000000a1', SUP2 = '64e3eeee-0000-4000-8000-0000000000a2';
+const M = '64e3eeee-0000-4000-8000-0000000000b1', N = '64e3eeee-0000-4000-8000-0000000000b2';
+const P = '64e3eeee-0000-4000-8000-0000000000b3', Q = '64e3eeee-0000-4000-8000-0000000000b4';
+const R = '64e3eeee-0000-4000-8000-0000000000b5', U = '64e3eeee-0000-4000-8000-0000000000b6';
+const V = '64e3eeee-0000-4000-8000-0000000000b7', X = '64e3eeee-0000-4000-8000-0000000000b8';
+const MIN = 60000;
+const GIT_ENV = { GIT_AUTHOR_NAME: 'Check', GIT_AUTHOR_EMAIL: 'check@example.com', GIT_COMMITTER_NAME: 'Check', GIT_COMMITTER_EMAIL: 'check@example.com' };
+const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } };
+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+module.exports = async ({ eq, tmp, root, wait, note }) => {
+  const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
+  const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  let overlap = null;
+  try { overlap = require(path.join(root, 'src', 'supervisors', 'overlap.js')); } catch (_) { overlap = null; }
+  try { cp.execFileSync('git', ['--version'], { stdio: 'ignore' }); } catch (_) { note('64o3: git is not on the PATH here; not run'); return; }
+
+  const git = (cwd, ...args) => cp.execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const base = tmp('sup-overlap');
+  const repo = path.join(base, 'repo');
+  fs.mkdirSync(path.join(repo, 'sub'), { recursive: true });
+  git(repo, 'init', '-q');
+  git(repo, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  for (const f of ['a.js', 'b.js', 'c.js', 'd.js', 'e.js', 'sub/keep.txt']) fs.writeFileSync(path.join(repo, f), `${f}\n`);
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'start');
+  /* The branch the first two worktrees are cut from, ahead of main by a change to d.js. */
+  git(repo, 'branch', 'int');
+  const intTree = path.join(base, 'int');
+  git(repo, 'worktree', 'add', '-q', intTree, 'int');
+  fs.writeFileSync(path.join(intTree, 'd.js'), 'd.js on int\n');
+  git(intTree, 'commit', '-q', '-am', 'int changes d.js');
+  const tree = (name, from) => { const d = path.join(base, name); git(repo, 'worktree', 'add', '-q', '-b', name, d, from); return d; };
+  const w1 = tree('one', 'int'), w2 = tree('two', 'int'), w3 = tree('three', 'main'), w4 = tree('four', 'main'), w5 = tree('five', 'main');
+  const outside = tmp('sup-overlap-outside');
+
+  const box = { clock: 2.3e12 };
+  const dir = tmp('sup-overlap-table');
+  const row = (key, title, cwd) => ({ key, title, cwd, activity: 'stopped', running: true, open: true, lastActiveAt: box.clock - MIN });
+  const rows = [
+    { key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true, lastActiveAt: box.clock },
+    { key: SUP2, title: 'Second lead', activity: 'stopped', running: true, open: true, lastActiveAt: box.clock },
+    row(M, 'Build', w1), row(N, 'Docs', w2), row(P, 'Parser', repo), row(Q, 'Lexer', path.join(repo, 'sub')),
+    row(R, 'Router', w3), row(U, 'Unled', w4), Object.assign(row(V, 'Old', w5), { lastActiveAt: box.clock - 120 * MIN }), row(X, 'Outside', outside),
+  ];
+  const byKey = (k) => rows.find((r) => r.key === k);
+  const sent = [];
+  let tracker = overlap ? overlap.create({ now: () => box.clock }) : null;
+  const make = () => service.create({ dir, pid: process.pid, now: () => box.clock, sessions: () => rows, actsFor: (k) => k === SUP || k === SUP2, noticeBatchMs: 0,
+    ...(tracker ? { overlaps: tracker } : {}),
+    deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
+  let svc = make();
+  table.setManaged(SUP, [M, N, P, Q, V, X], { [M]: 'Build', [N]: 'Docs', [P]: 'Parser', [Q]: 'Lexer', [V]: 'Old', [X]: 'Outside' }, { dir, title: 'Lead', now: box.clock });
+  table.setManaged(SUP2, [R], { [R]: 'Router' }, { dir, title: 'Second lead', now: box.clock });
+  const pass = async (ms = 0) => { box.clock += ms; await svc.pass(); };
+  /* What git is still reading after a turn's end, or, with no tracker to wait on, long enough for it. */
+  const settle = async () => { if (tracker) await tracker.idle(); else await wait(1500); };
+  await pass(0); await pass(61000);
+
+  /* A turn of conversation `k`: seen working, `work` run meanwhile (with the turn's time on what it writes), then
+     stopped, seen stopped and settled; and a pass a minute later, at which a notice may go out. */
+  const touch = (file) => { const t = (box.clock - 1000) / 1000; fs.utimesSync(file, t, t); };
+  const turn = async (k, work = () => {}) => {
+    const r = byKey(k);
+    r.activity = 'working'; await pass(3000);
+    box.clock += 20000;
+    work(touch);
+    r.activity = 'stopped'; r.lastActiveAt = box.clock; await pass(3000); await pass(3000);
+    await settle();
+    await pass(61000);
+  };
+  const lines = (s) => sent.filter(([k]) => k === s).flatMap(([, t]) => t.split('\n')).filter((l) => /^- .*(have both changed|are still changing files|changed more files)/.test(l));
+  const write = (d, f, text, t) => { const p = path.join(d, f); fs.writeFileSync(p, text); t(p); };
+
+  try {
+    /* ── Two worktrees ── */
+    await turn(M, (t) => { write(w1, 'a.js', 'a.js by Build\n', t); git(w1, 'commit', '-q', '-am', 'Build changes a.js'); });
+    eq(lines(SUP), [], 'one conversation changing a file alone brings no notice');
+    await turn(N, (t) => { write(w2, 'a.js', 'a.js by Docs\n', t); write(w2, 'b.js', 'b.js by Docs\n', t); });
+    const first = lines(SUP);
+    eq(first.length, 1, 'once a conversation in another worktree changes the same file, the lead gets one line about the two');
+    eq([new RegExp(`^- "Docs" \\(${N}\\), on branch two in ${esc(real(w2))}, and "Build" \\(${M}\\), on branch one in ${esc(real(w1))}, have both changed these files: a\\.js\\. `
+      + 'These files will meet when the two branches are merged\\.$').test(first[0] || ''), /b\.js|d\.js/.test(first[0] || '')], [true, false],
+    'it names both conversations, their branches and worktrees, and only a.js: not b.js, which one changed, nor d.js, which both took from the branch they were cut from');
+    eq(/Now: idle/.test(sent.filter(([k]) => k === SUP).map(([, x]) => x).join('\n')), true, 'with the line about what the conversation does now, as other notices give it');
+
+    await turn(M);
+    await turn(N);
+    eq(lines(SUP).length, 1, 'more turns with the same files in common tell nothing again');
+    await turn(N, (t) => write(w2, 'c.js', 'c.js by Docs\n', t));
+    await turn(M, (t) => write(w1, 'c.js', 'c.js by Build\n', t));
+    const again = lines(SUP).slice(1);
+    eq(again.length === 1 && new RegExp(`^- "Build" \\(${M}\\), on branch one in .*, and "Docs" \\(${N}\\), on branch two in .*, have both changed more files since you were told: c\\.js\\. `
+      + 'These files will meet when the two branches are merged too\\.$').test(again[0]), true, 'a file they both change later is told alone, as more files since the last notice');
+
+    /* ── One working tree ── */
+    await turn(P, (t) => write(repo, 'e.js', 'e.js by Parser\n', t));
+    eq(lines(SUP).length, 2, 'a conversation changing files alone in its working tree brings no notice');
+    await turn(Q, (t) => write(repo, path.join('sub', 'g.js'), 'new\n', t));
+    const shared = lines(SUP).slice(2);
+    eq(shared.length === 1 && new RegExp(`^- "Lexer" \\(${Q}\\) and "Parser" \\(${P}\\) have both changed files in the last hour in the same working tree, ${esc(real(repo))}: `
+      + '"Lexer" changed sub/g\\.js; "Parser" changed e\\.js\\.').test(shared[0]), true,
+    'two conversations whose folders are in one working tree, each changing files in its own turn, are told as one working tree, with what each changed', shared);
+    await turn(P, (t) => write(repo, 'e.js', 'e.js again\n', t));
+    eq(lines(SUP).length, 3, 'nor again when one changes a file it was told of before');
+    await turn(P, (t) => write(repo, path.join('sub', 'keep.txt'), 'kept by Parser\n', t));
+    const tree2 = lines(SUP).slice(3);
+    eq(tree2.length === 1 && new RegExp(`^- "Parser" \\(${P}\\) and "Lexer" \\(${Q}\\) are still changing files in the same working tree, ${esc(real(repo))}: since you were told, "Parser" changed sub/keep\\.txt\\.$`).test(tree2[0]),
+      true, 'a file one of them changes later is told alone', tree2);
+
+    /* ── Two leads, no lead, too old, outside git ── */
+    const before = lines(SUP).length;
+    await turn(R, (t) => write(w3, 'a.js', 'a.js by Router\n', t));
+    const toSup = lines(SUP).slice(before), toSup2 = lines(SUP2);
+    eq([toSup.length, toSup2.length], [2, 2], 'a conversation another supervisor leads, changing a file two of this lead\'s conversations changed, is told to each lead, a line per pair');
+    eq([toSup.every((l) => /You do not lead "Router"; its lead is the supervisor "Second lead"/.test(l)), toSup2.every((l) => /its lead is the supervisor "Lead"/.test(l)),
+      toSup2.every((l) => new RegExp(`^- "Router" \\(${R}\\)`).test(l))], [true, true, true], 'each line names the other conversation\'s lead');
+    const before2 = [lines(SUP).length, lines(SUP2).length];
+    await turn(U, (t) => write(w4, 'b.js', 'b.js by Unled\n', t));
+    const unled = lines(SUP).slice(before2[0]);
+    eq([unled.length, unled.every((l) => new RegExp(`^- "Docs" \\(${N}\\).*b\\.js.*No supervisor leads "Unled"\\.$`).test(l)), lines(SUP2).length - before2[1]], [1, true, 0],
+      'a conversation no supervisor leads is named to the lead of the other one, and nobody else is told');
+    fs.writeFileSync(path.join(w5, 'a.js'), 'a.js by Old\n');
+    await turn(X, (t) => write(outside, 'a.js', 'outside\n', t));
+    eq(sent.flatMap(([, x]) => x.split('\n')).some((l) => /"Old"|"Outside"/.test(l) && /changed/.test(l)), false,
+      'a conversation last active two hours ago and one whose folder is in no repository take no part');
+
+    /* ── A restart tells nothing again ── */
+    const told = lines(SUP).length;
+    svc.dispose();
+    tracker = overlap ? overlap.create({ now: () => box.clock }) : null;
+    svc = make();
+    await pass(0); await pass(61000);
+    await turn(M);
+    await turn(N);
+    eq(lines(SUP).length, told, 'after a restart, what each lead was told is not told again');
+
+    /* ── What it costs ── */
+    if (!tracker) { eq('no src/supervisors/overlap.js', 'a tracker of changed files', 'git runs only at the end of a turn'); return; }
+    const runs = tracker.stats().runs;
+    for (let i = 0; i < 5; i++) await pass(3000);
+    eq(tracker.stats().runs, runs, 'passes with no turn ending run no git');
+    await turn(X);
+    eq(tracker.stats().runs, runs, 'a folder in no repository is not tried again at once');
+    const opts = overlap.gitOptions();
+    eq([opts.shell === undefined || opts.shell === false, opts.timeout > 0 && opts.timeout <= 30000, opts.env.GIT_OPTIONAL_LOCKS], [true, true, '0'],
+      'git runs with no shell, a timeout and no optional index lock');
+    const many = path.join(base, 'many');
+    fs.mkdirSync(many);
+    git(many, 'init', '-q');
+    for (let i = 0; i < 8; i++) fs.writeFileSync(path.join(many, `f${i}.txt`), 'x');
+    const cut = await overlap.filesOf(many, { maxFiles: 5 });
+    eq([cut && cut.files.length, cut && cut.truncated, overlap.MAX_FILES >= 1000 && overlap.MAX_FILES <= 10000], [5, true, true], 'a list of files is cut at its limit, a few thousand');
+  } finally { svc.dispose(); }
+};
