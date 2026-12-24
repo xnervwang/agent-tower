@@ -201,6 +201,7 @@ const path = require('path');
 const { lineReader, write, errorOut, settle, FRAME_MAX, BUFFER_MAX } = require('./wire');
 const { EngineError } = require('../engines/contract');
 const { createRing } = require('./ring');
+const { snapJson } = require('./snap-json');
 const { createJournal } = require('./journal');
 const { heldBy } = require('./runners');
 const { createLeases, holderRuns } = require('./leases');
@@ -684,10 +685,11 @@ function createHost(deps) {
       ...(typeof c.takeBack === 'function' ? { takesBack: true, queueActions: read(() => (typeof c.queueActions === 'function' ? c.queueActions() : null), null) } : {}),
     };
   }
-  /* The snap when it changed since the last one sent, else null. */
+  /* The snap when it changed since the last one sent, else null. Its command list is written out again only when the
+     engine gave other entries (snap-json.js). */
   function freshSnap(rec) {
     const s = snapOf(rec);
-    const j = JSON.stringify(s);
+    const j = snapJson(s, rec.snapMemo || (rec.snapMemo = {}));
     if (j === rec.snapJson) return null;
     rec.snapJson = j;
     return s;
