@@ -163,6 +163,13 @@
  * own, whose `before` is how many events it holds. Show older messages takes about turnPages.OLDER_ROWS rows of them
  * at a time, and, once they are all shown, the turns before the replay's own earlierHistory event from history().
  *
+ * A tab kept open puts its earliest whole turns back behind Show older messages as Claude Code's panel does, on every
+ * agent's page: once its view makes more than turnPages.OVER_ROWS rows over turnPages.SHOWN_ROWS and the rows the
+ * reader brought back (fetchedRows), until it is within that again (trimView), at the end of a turn and as a message is
+ * sent. The turns go at the end of those held (this.olderHeld) and come back as those do; the page gets the view
+ * whole, its reset carrying `drop`, how many items left its top. The page tells the row it reads ('reading' { id }, ''
+ * at the log's end), and no turn goes while that row is among them.
+ *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
@@ -211,7 +218,7 @@ const pageFiles = require('./page-files');
 const { pageUri } = require('../../../src/page-mark');
 const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
-const { historyFor, withEarlier } = require('../host/history');
+const { historyFor, withEarlier, leftOut } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
@@ -364,6 +371,9 @@ const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
 /* The ids of the replies a page says it has bookmarked. */
 const pageMarksOf = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.length <= 40).slice(-forkMarks.MARKS_MAX) : []);
 const FILE_MISS_MS = 5000;
+/* What a row of the view is, whatever its id (its place): for telling the view built again from the latest turns
+   (ChatPanel trimView) from the one it had. */
+const sameRow = (it) => (it ? `${it.kind}\n${it.text || ''}\n${it.name || ''}\n${it.title || ''}` : '');
 const FILE_CACHE = new Map();
 const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
@@ -1157,13 +1167,17 @@ class ChatPanel {
     state = vm.reduce(state, { type: 'ui.agent', engine: engineRegistry.pageOf(this.conversation.engine) });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
-    /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
-       drawn from session records has none. */
+    /* The events the view was built from (keepEvent), for the turns before them to go in front and for the earliest
+       ones to be put back (trimView); null for a view drawn from session records, which has none. */
     this.events = Array.isArray(opts.history) && opts.history.length ? null : [];
     this.loadingEarlier = null;
     this.onEarlier = typeof opts.onEarlier === 'function' ? opts.onEarlier : null;
     /* The turns before the latest ones of a long replay, held here until the page asks for them (heldPage()). */
     this.olderHeld = null;
+    /* The rows Show older messages brought into this tab's view since it was drawn, which its cap counts on top of
+       turnPages.SHOWN_ROWS (trimView); and the id of the row the page reads, '' at the log's end ('reading'). */
+    this.fetchedRows = 0;
+    this.readingId = '';
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -1731,14 +1745,15 @@ ${files.scripts}
       } catch (e) { /* the caller's listener must not break the panel */ }
     }
     this.schedule(ev && ev.type === 'subagent' ? CHILD_FLUSH_MS : FLUSH_MS);
+    /* A turn that ended may leave the view over its cap. */
+    if (ev && ev.type === 'turnEnd' && !this.replaying) this.trimView();
   }
 
   /* Adds an event just reduced to this.events, with the time it was reduced at when it has none of its own, so that
-     the view built again from them is the same. They go once the conversation's first event is not earlierHistory:
-     there is nothing before it to load. Consecutive text or reasoning deltas are kept as one, which reduces the same. */
+     the view built again from them is the same. Consecutive text or reasoning deltas are kept as one, which reduces
+     the same. */
   keepEvent(ev, now) {
     if (!ev || typeof ev.type !== 'string') return;
-    if (!this.state.earlier && !ev.type.startsWith('ui.')) { this.events = null; return; }
     const kept = typeof ev.at === 'number' && isFinite(ev.at) ? ev : { ...ev, at: now };
     const list = this.events;
     const last = list[list.length - 1];
@@ -1751,12 +1766,117 @@ ${files.scripts}
 
   /* The view built from `events` alone, with the agent and the model this one has, and the messages held now. */
   rebuilt(events) {
+    return vm.reduceAll(events, this.bareView(), this.now());
+  }
+
+  /* The view rebuilt() starts from: no item, the agent and the model this one has, and the messages held now. */
+  bareView() {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
     if (this.state.pickResolved) state = vm.reduce(state, { type: 'ui.pick', resolvedModel: this.state.pickResolved });
     /* The messages the agent still holds are none of the history's. */
-    state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
-    return vm.reduceAll(events, state, this.now());
+    return { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
+  }
+
+  /* Where each turn of `events` begins (`starts`, the index of its turnStart) and how many items of the view built from
+     them come before it (`items`), with the view built (`view`). */
+  turnItems(events) {
+    const starts = turnPages.turnStarts(events);
+    const now = this.now();
+    let view = vm.reduceAll(events.slice(0, starts.length ? starts[0] : events.length), this.bareView(), now);
+    const items = [];
+    starts.forEach((at, k) => {
+      items.push(view.items.length);
+      view = vm.reduceAll(events.slice(at, k + 1 < starts.length ? starts[k + 1] : events.length), view, now);
+    });
+    return { starts, items, view };
+  }
+
+  /*
+   * Puts the earliest whole turns of the view back behind Show older messages once it makes more than
+   * turnPages.OVER_ROWS rows over its cap, turnPages.SHOWN_ROWS and the rows Show older messages brought back
+   * (fetchedRows), until it is within the cap again, as Claude Code's panel keeps a conversation that goes on in a tab
+   * open long; not while a turn runs, and the last turn and the last OVER_ROWS rows always stay. A turn with a request
+   * still waiting, a call still running or a subagent still at work stays, with every turn after it; with the row the
+   * page reads among those that would go, none go this time. The turns go at the end of those held (this.olderHeld),
+   * where Show older messages takes them from first; the events they leave out that the view still shows by (the
+   * conversation's title, its context, its queue, what it waits for to send, the commands still running in the
+   * background) are kept in front of the rest. The page gets the view whole, its reset carrying `drop`, how many items
+   * left its top. Nothing changes when the view built again does not show the rest of the items as they were.
+   * Returns whether any went.
+   */
+  trimView() {
+    const list = this.events;
+    if (this.disposed || this.replaying || this.loadingEarlier || this.noTrim || !Array.isArray(list) || this.state.status !== 'idle') return false;
+    const cap = turnPages.SHOWN_ROWS + this.fetchedRows;
+    if (turnPages.rowsOf(list) <= cap + turnPages.OVER_ROWS) return false;
+    const { starts, items: before, view } = this.turnItems(list);
+    if (starts.length < 2 || view.items.length !== this.state.items.length) return false;
+    const end = (k) => (k + 1 < starts.length ? starts[k + 1] : list.length);
+    /* The turns that go: from the first, until the rest are within the cap. */
+    let left = 0;
+    const rows = starts.map((at, k) => { const n = turnPages.rowsOf(list.slice(at, end(k))); left += n; return n; });
+    let k = 0;
+    while (k < starts.length - 1 && left > cap && left - rows[k] >= turnPages.OVER_ROWS) left -= rows[k++];
+    /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
+    const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };
+    const items = this.state.items;
+    items.forEach((it, i) => {
+      if (i >= before[k]) return;
+      if (it.state === 'running' || ((it.kind === 'permission' || it.kind === 'question' || it.kind === 'dialog') && !it.decision)) k = Math.min(k, turnOf(i));
+    });
+    for (const c of Object.values(this.state.children || {})) {
+      const at = c && c.status === 'running' && typeof c.host === 'string' ? Number(c.host.slice(1)) - 1 : -1;
+      if (at >= 0 && at < before[k]) k = Math.min(k, turnOf(at));
+    }
+    if (k < 1) return false;
+    const drop = before[k];
+    const read = /^i(\d+)$/.exec(this.readingId || '');
+    if (read && Number(read[1]) - 1 < drop) return false;
+
+    const gone = list.slice(0, starts[k]);
+    const rest = list.slice(starts[k]);
+    /* The turns held already end where the view's earlierHistory event says: these go after them. Otherwise the view
+       began with the engine's own earlierHistory event, or with none, and they begin the turns held, as the replay of
+       the latest turns would. */
+    const mark = list[0] && list[0].type === 'earlierHistory' ? list[0] : null;
+    const own = !!(mark && this.olderHeld && this.olderHeld.before === mark.before);
+    let moved = gone;
+    if (own) { moved = gone.slice(1); if (leftOut(moved[0])) moved = moved.slice(1); }
+    const held = own ? this.olderHeld.events.concat(moved) : moved;
+    const kept = new Set();
+    const lastOf = (type) => { for (let i = gone.length - 1; i >= 0; i--) if (gone[i] && gone[i].type === type) return i; return -1; };
+    for (const type of ['title', 'context', 'queue', 'sendWait']) { const i = lastOf(type); if (i >= 0) kept.add(i); }
+    const running = new Map();
+    gone.forEach((e, i) => {
+      if (!e || e.type !== 'background' || typeof e.id !== 'string') return;
+      if (e.status === 'running') { if (!running.has(e.id)) running.set(e.id, i); } else running.delete(e.id);
+    });
+    for (const i of running.values()) kept.add(i);
+    const cost = turnPages.costOf(held);
+    const at = rest[0] && typeof rest[0].at === 'number' ? { at: rest[0].at } : {};
+    const events = [{ type: 'earlierHistory', before: held.length }, ...(cost > 0 ? [{ type: 'usage', costUsd: cost, ...at }] : []),
+      ...[...kept].sort((a, b) => a - b).map((i) => gone[i]), ...rest];
+    let state = this.rebuilt(events);
+    if (state.items.length !== items.length - drop || state.items.some((it, i) => sameRow(it) !== sameRow(items[i + drop]))) return false;
+    /* What the view keeps of the conversation's tasks, which their calls set, stays as it was. */
+    if (this.state.tasks) state = { ...state, tasks: this.state.tasks };
+
+    /* The bookmarks of the replies that go are kept by their records (fork-marks.js), and the others take their new ids. */
+    const lost = this.pageMarks.filter((id) => Number(String(id).slice(1)) - 1 < drop);
+    if (lost.length) {
+      this.keepMarks();
+      if (!this.marks) this.heldMarks = [...(this.heldMarks || []), ...forkMarks.named(items, lost)];
+    }
+    const moveMark = (id) => { const n = /^i(\d+)$/.exec(id); return n && Number(n[1]) > drop ? `i${Number(n[1]) - drop}` : ''; };
+    this.pageMarks = this.pageMarks.map(moveMark).filter(Boolean);
+    this.sentMarks = this.sentMarks.map(moveMark).filter(Boolean);
+    this.readingId = read ? moveMark(this.readingId) : '';
+    this.olderHeld = { events: held, before: held.length };
+    this.events = events;
+    this.state = state;
+    if (this.ready) this.sendReset(0, { drop });
+    return true;
   }
 
   /* The next page of the turns held (this.olderHeld), as history({ before }) would give it: its latest turns after an
@@ -1771,9 +1891,12 @@ ${files.scripts}
   }
 
   /* `events`, a replay, as the view is drawn from it: its latest turns when it makes too many rows, the ones before them
-     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. */
+     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. The view drawn has
+     none of the rows brought back before. */
   cutReplay(events) {
     this.olderHeld = null;
+    this.fetchedRows = 0;
+    this.readingId = '';
     if (this.conversation && this.conversation.engine === 'codex') return events;
     const p = turnPages.page(events, turnPages.SHOWN_ROWS);
     if (!p) return events;
@@ -1808,11 +1931,16 @@ ${files.scripts}
         const events = withEarlier(older, this.events);
         if (!events) return;
         const had = this.state.items.length;
+        /* The rows brought back count on top of the view's cap (trimView). */
+        this.fetchedRows += Math.max(0, turnPages.rowsOf(events) - turnPages.rowsOf(this.events));
         if (local) this.olderHeld = this.olderHeld && this.olderHeld.next;
         this.state = this.rebuilt(events);
-        this.events = this.state.earlier ? events : null;
+        this.events = events;
+        const shift = Math.max(0, this.state.items.length - had);
+        const read = /^i(\d+)$/.exec(this.readingId || '');
+        if (read) this.readingId = `i${Number(read[1]) + shift}`;
         try { if (this.onEarlier && !local) this.onEarlier(older, before); } catch (_) { /* the caller's */ }
-        if (this.ready) this.sendReset(Math.max(0, this.state.items.length - had));
+        if (this.ready) this.sendReset(shift);
       })
       .catch((err) => fail((err && err.message) || String(err)))
       .then(() => { this.loadingEarlier = null; });
@@ -2255,12 +2383,15 @@ ${files.scripts}
   }
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
-     `events`). The pages can share the state because a view's state is replaced, never changed in place. */
+     `events`). The pages can share the state because a view's state is replaced, never changed in place, and so can
+     they the turns held, which trimView puts in a list of its own. This tab has brought no row back yet. */
   adopt(state, events, held = null) {
     if (this.disposed || !state) return;
     this.state = state;
-    this.events = state.earlier && Array.isArray(events) ? events.slice() : null;
+    this.events = Array.isArray(events) ? events.slice() : null;
     this.olderHeld = state.earlier && held ? { events: held.events, before: held.before } : null;
+    this.fetchedRows = 0;
+    this.readingId = '';
     if (this.ready) this.sendReset();
   }
 
@@ -2300,7 +2431,8 @@ ${files.scripts}
     let state = this.rebuilt(list);
     if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
     this.state = state;
-    this.events = this.state.earlier ? list : null;
+    this.events = list;
+    this.noTrim = false;
     forgetDiffs(this);
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
@@ -2317,6 +2449,15 @@ ${files.scripts}
     const at = this.state.items.findIndex((it) => it.kind === 'user' && it.id === itemId);
     if (at < 0 || (this.state.earlier && !keepEarlier)) { this.replaceHistory(events, draft); return; }
     const earlier = keepEarlier ? this.state.earlier : null;
+    /* The events kept are those of the turns before that message's, when it begins one; otherwise the view is no
+       longer the one they build, and its turns are not put back (trimView). */
+    if (Array.isArray(this.events)) {
+      const t = this.turnItems(this.events);
+      const k = t.items.indexOf(at);
+      if (k >= 0 && t.view.items.length === this.state.items.length) this.events = this.events.slice(0, t.starts[k]);
+      else if (keepEarlier) this.noTrim = true;
+      else this.events = null;
+    }
     const items = this.state.items.slice(0, at);
     const shown = new Set(items.filter((it) => it.kind === 'permission').map((it) => it.requestId));
     const diffOrder = this.state.diffOrder.filter((k) => shown.has(k));
@@ -2350,14 +2491,15 @@ ${files.scripts}
     try { keys = this.peerOrder.get(this.conversation.id); } catch (_) { keys = []; }
     this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
   }
-  /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
+  /* `shift`: how many items came in above the ones the page had (loadEarlier); `drop`: how many items left its top
+     (trimView). The agent map goes before the view: the
      page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
      a reply may link to: the page draws the replies with their links the first time, where a list that came after a
      long conversation's rows would have it draw every reply again. With `inPlace`, the page's rows are the view's
      first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. */
-  sendReset(shift = 0, { inPlace = false } = {}) {
+  sendReset(shift = 0, { drop = 0, inPlace = false } = {}) {
     this.posted = this.state;
     this.mapKey = '';
     /* The links go after the reset, below. */
@@ -2366,7 +2508,7 @@ ${files.scripts}
     this.postPeerOrder();
     this.postConversations();
     if (inPlace) this.post({ type: 'update', items: this.state.items, head: this.pageHead(vm.head(this.state)) });
-    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}) });
+    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3326,6 +3468,10 @@ ${files.scripts}
         this.sentMarks = [];
         this.keepMarks();
         break;
+      /* The row the page reads, '' at the log's end: the turns it is in are not put back (trimView). */
+      case 'reading':
+        this.readingId = typeof msg.id === 'string' && /^i\d{1,9}$/.test(msg.id) ? msg.id : '';
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
@@ -3479,6 +3625,8 @@ ${files.scripts}
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
+        /* A message sent takes the log to its end: the view's earliest turns may go before its row comes. */
+        this.trimView();
         /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
         const queued = vm.runs(this.state);
         if (queued) {

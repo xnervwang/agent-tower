@@ -399,6 +399,12 @@ Select the bookmark button under a reply to add it to **Bookmarks**. Each entry 
 
 Drag the panel's left edge to resize it. The width you choose stays in place after a reload, and you can double-click the edge to restore the default.
 
+#### A tab kept open for a long time
+
+On Claude Code, Codex and OpenCode chat pages, the page keeps about the latest 600 rows as the conversation continues in an open tab, plus any rows you bring back with **Show older messages**. When the page holds 100 rows more than that, it puts the earliest whole turns back behind **Show older messages** at the top until it is back within that total. On a Codex page, those turns come back when you scroll near the top, just as earlier turns do. The row you are reading stays in place. If you have scrolled up to read a turn that would be put away, the page waits and puts nothing away. It never puts away a turn that is running, is waiting for your answer or still has a subagent running.
+
+If you close the tab and open it again, or reload the window, the page starts counting again. A bookmarked reply stays in **Bookmarks** even after it is put away. **Show in session** brings the reply back, then scrolls to it. **Remove bookmark** also brings it back first. If none of your messages are left above, pressing `,` for your previous message brings back earlier turns.
+
 #### Moving between messages and conversations
 
 The handle on the rail at the right edge of the page lists your messages. On a Claude Code page the list leaves out messages you didn't type: those a [supervisor](supervisor.md) sends for you, messages from other conversations, subagents and background sessions, and scheduled prompts. On a Codex page in the sidebar, the list also includes your bookmarked replies because the page has no **Bookmarks** panel. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.

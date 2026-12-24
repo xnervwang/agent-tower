@@ -15,9 +15,14 @@
  * events a page shows in front of the ones after it, as history({ before }) gives them (src/engines/contract.js): the
  * page's turns after an earlierHistory event naming where the events still before them end, or the events whole
  * when they all fit.
+ *
+ * A tab kept open puts its earliest turns back the same way once its view makes more than OVER_ROWS rows over
+ * SHOWN_ROWS and the rows brought back with Show older messages (chat/src/ui/chat-panel.js trimView), as Claude Code's
+ * panel does with a conversation that goes on in it.
  */
 const SHOWN_ROWS = 600;
 const OLDER_ROWS = 200;
+const OVER_ROWS = 100;
 
 const ROW_EVENTS = new Set(['userMessage', 'toolCall', 'permission', 'question', 'subagent', 'error']);
 
@@ -110,4 +115,4 @@ function historyPage(events, opts) {
   return p ? p.shown : head;
 }
 
-module.exports = { SHOWN_ROWS, OLDER_ROWS, rowsOf, cut, page, costOf, historyPage };
+module.exports = { SHOWN_ROWS, OLDER_ROWS, OVER_ROWS, rowsOf, turnStarts, cut, page, costOf, historyPage };
