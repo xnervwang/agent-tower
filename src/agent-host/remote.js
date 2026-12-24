@@ -39,8 +39,9 @@
  * A window that starts a host starts the claimed build when that is newer than its own and its copy is there
  * (handoff.js). When the copy is gone it starts its own build, and leaves word for the claimed build's windows
  * (handoff.js behind.json). Each window of a build looks at that file every behindCheckMs (BEHIND_CHECK_MS) while it
- * runs, and once it names this window's build as the claimed one, the window reaches the host, whether or not a page of
- * it is open, so that it asks that host to hand over (considerHandover()) at once rather than at its next request.
+ * runs, against the file as it was when the window was made, and once a note written since names this window's build
+ * as the claimed one, the window reaches the host, whether or not a page of it is open, so that it asks that host to
+ * hand over (considerHandover()) at once rather than at its next request.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses, and
  * endHeldHost({ instanceId, pid }), its endHeld.
@@ -439,14 +440,34 @@ function connectHost(options = {}) {
   /* A window of an older build started a host of its build, as this window's copy was gone (handoff.js behind.json):
      this window reaches that host, and asks it to hand over as it connects (considerHandover()). */
   const behindFile = handoff.behindOf(d);
-  const onBehind = (cur, prev) => {
-    if (disposed || !(cur.mtimeMs > prev.mtimeMs) || handoff.readBehind(d) !== build) return;
+  const onBehind = () => {
+    if (disposed || handoff.readBehind(d) !== build) return;
     if (client.connected || stoppedByUser || stoppedMark.marked(d)) return;
     log('a window of an older build started the conversation host, as this window\'s copy was gone; reaching that host to have it hand over');
     client.ensure().catch((e) => log(`reaching the conversation host to have it hand over: ${(e && e.message) || e}`));
   };
   const watchesBehind = !relay && !!build;
-  if (watchesBehind) fs.watchFile(behindFile, { interval: options.behindCheckMs > 0 ? options.behindCheckMs : BEHIND_CHECK_MS, persistent: false }, onBehind);
+  /* behind.json as this window last saw it: its file and when it was written, '' while there is none. The first is
+     read as the window is made, so that a note written at any time after that is seen at the next look. fs.watchFile
+     would take its first look later, on another thread, and take a note written before that look for the file as it
+     was, never to tell of it. Each note is a new file (files.js writeAtomic), so a note written again is seen too. */
+  const behindStamp = (s) => (s ? `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}` : '');
+  let behindSeen = '';
+  if (watchesBehind) { try { behindSeen = behindStamp(fs.statSync(behindFile)); } catch (_) { behindSeen = ''; } }
+  let behindLooking = false;
+  const lookBehind = () => {
+    if (behindLooking || disposed) return;
+    behindLooking = true;
+    fs.stat(behindFile, (err, s) => {
+      behindLooking = false;
+      const now = err ? '' : behindStamp(s);
+      if (now === behindSeen) return;
+      behindSeen = now;
+      if (now) onBehind();
+    });
+  };
+  const behindTimer = watchesBehind ? setInterval(lookBehind, options.behindCheckMs > 0 ? options.behindCheckMs : BEHIND_CHECK_MS) : null;
+  if (behindTimer && typeof behindTimer.unref === 'function') behindTimer.unref();
 
   /* Sends the channels again when the user changes them, and an engine's own settings (Codex's codexSettings) when
      they change: the host keeps those of the latest configure, so without it a conversation started after a change
@@ -1200,7 +1221,7 @@ function connectHost(options = {}) {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
       if (yieldTimer) { clearTimeout(yieldTimer); yieldTimer = null; }
-      if (watchesBehind) fs.unwatchFile(behindFile, onBehind);
+      if (behindTimer) clearInterval(behindTimer);
       dropStoppedPlaces();
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();

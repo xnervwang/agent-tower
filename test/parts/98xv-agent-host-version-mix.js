@@ -15,7 +15,8 @@
  *     (one version, no install stamp) claiming in turn, the first claim stands as written, whichever window loaded later;
  *   - a host that starts removes the copies it does not run from, but not the claimed build's (main.js);
  *   - a window that starts a host of its own build because the claimed newer build's copy is gone leaves word for that
- *     build's windows, and one of them with no conversation open has the host hand over to its build at once; every
+ *     build's windows, and one of them with no conversation open has the host hand over to its build at once, also when
+ *     the first look it takes at that word on another thread comes only once the word is there; every
  *     host started after it is the claimed build's, also the one the older window starts when the host turns a request
  *     of it away as it hands over, and once one listens it is the one host that does;
  *   - a host asked to hand over reads what the next build's host takes on from that build's copy (its manifest): a
@@ -174,6 +175,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   for (const [name, turnedAway] of [['behind', false], ['behind-turned-away', true]]) {
     const base = tmp(name);
     const d = dirs(base);
+    /* The older window leaves its note in behind.json a few milliseconds after the newer window is made. A look the
+       newer window takes at that file on another thread, as fs.watchFile's first stat and fs.stat are, can come later
+       than that on a busy machine, and a first look that finds the note already there takes it for the file as it
+       was. Here each such look at behind.json waits until the note is written, so that it always comes after. */
+    const behindFile = handoff.behindOf(d);
+    const heldLooks = [];
+    let noted = false;
+    const later = (look) => { if (noted) look(); else heldLooks.push(look); };
+    const isBehind = (f) => typeof f === 'string' && path.resolve(f) === behindFile;
+    const real = { noteBehind: handoff.noteBehind, watchFile: fs.watchFile, stat: fs.stat, promisesStat: fs.promises.stat };
+    const holdLooks = () => {
+      handoff.noteBehind = (...a) => { const r = real.noteBehind(...a); noted = true; for (const look of heldLooks.splice(0)) look(); return r; };
+      fs.watchFile = (f, ...rest) => { if (!isBehind(f)) return real.watchFile.call(fs, f, ...rest); later(() => real.watchFile.call(fs, f, ...rest)); return undefined; };
+      fs.stat = (f, ...rest) => { if (!isBehind(f)) return real.stat.call(fs, f, ...rest); later(() => real.stat.call(fs, f, ...rest)); return undefined; };
+      fs.promises.stat = (f, ...rest) => (isBehind(f) ? new Promise((go) => later(go)) : Promise.resolve()).then(() => real.promisesStat.call(fs.promises, f, ...rest));
+    };
     const logs = [];
     const hosts = [];
     const windows = [];
@@ -204,6 +221,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const asked = () => logs.some((l) => /^b1: a window of build b2 asks the host to hand/.test(l));
     const label = turnedAway ? 'with the older window\'s listing turned away as the host hands over: ' : '';
     try {
+      holdLooks();
       handoff.claim(d, { build: 'b2', at: 200, installed: NEW, version: 't', main: mainOf('b2') });
       const launched = [];
       let olderReached = () => {};
@@ -248,6 +266,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally {
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
+      handoff.noteBehind = real.noteBehind;
+      fs.watchFile = real.watchFile;
+      fs.stat = real.stat;
+      fs.promises.stat = real.promisesStat;
     }
   }
 
