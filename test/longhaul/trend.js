@@ -1,0 +1,209 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * How the long run (test/longhaul/run.js) reads its samples. Each line of samples.jsonl is one sample; METRICS names the
+ * figures taken from it, each a number or null. A night's summary takes the samples after the warm-up (the first hour)
+ * that were taken on the regular beat, fits each metric with a straight line by least squares, and gives the slope per
+ * hour, the difference between the last value and the first, and, for each reload of the window, the value taken just
+ * before it and just after, apart from the fit.
+ *
+ * The verdict compares a night's slopes with the nights before it. The first week only gives the numbers: from then on a
+ * metric whose slope is over K times its normal variation between nights, or that rose beyond that variation on this
+ * night and the one before, is named as suspected growth. A metric's normal variation is NOISE's entry for it once one
+ * is written there, else the standard deviation of its slopes over the first BASELINE_NIGHTS nights of the history.
+ */
+const { cpuShare } = require('./procs');
+
+/* The nights the first week has, which give the numbers alone. */
+const BASELINE_NIGHTS = 7;
+/* A slope over K times a metric's normal variation between nights is suspected growth. */
+const K = 3;
+/*
+ * Each metric's normal variation of its slope between two nights, in its unit per hour. Empty until the first week has
+ * run: then `node test/longhaul/report.js --noise <folder of the nights>` prints the figures of those nights, which go
+ * here with a line saying which nights they came from.
+ */
+const NOISE = Object.freeze({});
+
+const mb = (kb) => (Number.isFinite(kb) ? Math.round((kb / 1024) * 10) / 10 : null);
+const mbOf = (bytes) => (Number.isFinite(bytes) ? Math.round((bytes / 1048576) * 10) / 10 : null);
+const num = (x) => (Number.isFinite(x) ? x : null);
+const at = (o, ...keys) => keys.reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), o);
+
+/*
+ * The metrics: key, label, unit, the process or part it is about, whether a rise in it is judged (`judged`), and get(s,
+ * prev), its value in sample `s` (prev: the regular sample before it, or null).
+ */
+const proc = (who, label) => [
+  { key: `${who}.rss`, label: `${label} resident memory`, unit: 'MB', who, judged: true, get: (s) => mb(at(s, 'procs', who, 'rssKb')) },
+  { key: `${who}.cpu`, label: `${label} CPU`, unit: '% of a core', who, judged: true,
+    get: (s, p) => (p ? cpuShare(at(p, 'procs', who), at(s, 'procs', who), p.at, s.at) : null) },
+  { key: `${who}.fds`, label: `${label} open file handles`, unit: 'handles', who, judged: true, get: (s) => num(at(s, 'procs', who, 'fds')) },
+  { key: `${who}.threads`, label: `${label} threads`, unit: 'threads', who, judged: true, get: (s) => num(at(s, 'procs', who, 'threads')) },
+  { key: `${who}.children`, label: `${label} child processes`, unit: 'processes', who, judged: true, get: (s) => num(at(s, 'procs', who, 'children')) },
+  { key: `${who}.zombies`, label: `${label} zombie children`, unit: 'processes', who, judged: true, get: (s) => num(at(s, 'procs', who, 'zombies')) },
+];
+/* The resident memory of the renderers of one kind (probes.js: 'workbench', or 'pages' for those that hold the
+   webviews), added up; null when the sample lists none of that kind. */
+function kindRss(s, kind) {
+  const l = at(s, 'procs', 'renderers', 'list');
+  const of = Array.isArray(l) ? l.filter((x) => x.kind === kind) : [];
+  return of.length ? mb(of.reduce((a, x) => a + (x.rssKb || 0), 0)) : null;
+}
+/* The share of a core all renderers took: the sum, over the renderers both samples have, of each one's share. */
+function renderersCpu(s, p) {
+  const a = at(p, 'procs', 'renderers', 'list'), b = at(s, 'procs', 'renderers', 'list');
+  if (!p || !Array.isArray(a) || !Array.isArray(b)) return null;
+  const before = new Map(a.map((x) => [x.pid, x]));
+  let sum = 0, any = false;
+  for (const x of b) {
+    const share = cpuShare(before.get(x.pid), x, p.at, s.at);
+    if (share !== null) { sum += share; any = true; }
+  }
+  return any ? Math.round(sum * 100) / 100 : null;
+}
+const METRICS = Object.freeze([
+  ...proc('host', 'Conversation host'),
+  ...proc('extHost', 'Extension host'),
+  { key: 'renderers.rss', label: 'Renderers resident memory, all', unit: 'MB', who: 'renderers', judged: true, get: (s) => mb(at(s, 'procs', 'renderers', 'rssKb')) },
+  { key: 'renderers.workbenchRss', label: "The workbench's renderer resident memory", unit: 'MB', who: 'workbench', judged: true, get: (s) => kindRss(s, 'workbench') },
+  { key: 'renderers.pagesRss', label: "The pages' renderers resident memory", unit: 'MB', who: 'pages', judged: true, get: (s) => kindRss(s, 'pages') },
+  { key: 'renderers.count', label: 'Renderer processes', unit: 'processes', who: 'renderers', judged: true, get: (s) => num(at(s, 'procs', 'renderers', 'count')) },
+  { key: 'renderers.cpu', label: 'Renderers CPU, all', unit: '% of a core', who: 'renderers', judged: true, get: renderersCpu },
+  { key: 'renderers.fds', label: 'Renderers open file handles, all', unit: 'handles', who: 'renderers', judged: true, get: (s) => num(at(s, 'procs', 'renderers', 'fds')) },
+  { key: 'renderers.threads', label: 'Renderers threads, all', unit: 'threads', who: 'renderers', judged: true, get: (s) => num(at(s, 'procs', 'renderers', 'threads')) },
+  { key: 'heap.host.used', label: 'Conversation host JS heap used', unit: 'MB', who: 'host', judged: true, get: (s) => mbOf(at(s, 'heap', 'host', 'used')) },
+  { key: 'heap.host.total', label: 'Conversation host JS heap total', unit: 'MB', who: 'host', judged: true, get: (s) => mbOf(at(s, 'heap', 'host', 'total')) },
+  { key: 'heap.host.limit', label: 'Conversation host JS heap limit', unit: 'MB', who: 'host', judged: false, get: (s) => mbOf(at(s, 'heap', 'host', 'limit')) },
+  { key: 'heap.extHost.used', label: 'Extension host JS heap used', unit: 'MB', who: 'extHost', judged: true, get: (s) => mbOf(at(s, 'heap', 'extHost', 'used')) },
+  { key: 'heap.extHost.total', label: 'Extension host JS heap total', unit: 'MB', who: 'extHost', judged: true, get: (s) => mbOf(at(s, 'heap', 'extHost', 'total')) },
+  { key: 'latency.typing.median', label: 'Typing on a 600-row page, median', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'median')) },
+  { key: 'latency.typing.p95', label: 'Typing on a 600-row page, 95th percentile', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'p95')) },
+  { key: 'latency.openLong', label: 'Opening a 300-turn conversation', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'openLong', 'ms')) },
+  { key: 'latency.relay', label: "A supervisor's message reaching its conversation", unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'latency', 'relay', 'ms')) },
+  { key: 'counts.probeDom', label: 'DOM nodes of the 600-row page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'probeDom')) },
+  { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },
+  { key: 'counts.listRows', label: 'Rows of the conversation list', unit: 'rows', who: 'list', judged: true, get: (s) => num(at(s, 'counts', 'listRows')) },
+]);
+
+/* The lines of samples.jsonl's text that parse, in order. */
+function parseSamples(text) {
+  const out = [];
+  for (const l of String(text || '').split('\n')) {
+    if (!l.trim()) continue;
+    try { const s = JSON.parse(l); if (s && typeof s === 'object' && Number.isFinite(s.at)) out.push(s); } catch (_) { /* a line cut short */ }
+  }
+  return out;
+}
+
+/* Each metric's points: { <key>: [{ t, v, kind, reload }] }, `t` in hours from the start of the load. A regular
+   sample's CPU share is taken from the regular sample before it; one around a reload from the sample just before it. */
+function series(samples) {
+  const out = Object.fromEntries(METRICS.map((m) => [m.key, []]));
+  let prev = null;
+  for (const s of samples) {
+    const t = (Number(s.t) || 0) / 3600;
+    for (const m of METRICS) {
+      let v = null;
+      try { v = m.get(s, prev); } catch (_) { v = null; }
+      out[m.key].push({ t, v: Number.isFinite(v) ? v : null, kind: s.kind || 'sample', reload: s.reload || 0 });
+    }
+    prev = s;
+  }
+  return out;
+}
+
+/* The least-squares line through `points` ([{ t, v }], v null left out): { n, slope, intercept }, slope per unit of t;
+   null with fewer than two points or no spread in t. */
+function fit(points) {
+  const p = points.filter((x) => Number.isFinite(x.v) && Number.isFinite(x.t));
+  if (p.length < 2) return null;
+  const n = p.length;
+  const mt = p.reduce((a, x) => a + x.t, 0) / n;
+  const mv = p.reduce((a, x) => a + x.v, 0) / n;
+  let stt = 0, stv = 0;
+  for (const x of p) { stt += (x.t - mt) ** 2; stv += (x.t - mt) * (x.v - mv); }
+  if (!(stt > 0)) return null;
+  const slope = stv / stt;
+  return { n, slope, intercept: mv - slope * mt };
+}
+
+const round = (x, d = 3) => (Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 ** d : null);
+
+/*
+ * A night's summary of each metric from `samples`: { warmupHours, hours, samples, metrics: { <key>: { n, first, last,
+ * diff, slope, intercept, reloads: [{ reload, before, after }] } } }. Only the regular samples at or after
+ * `warmupHours` go into the fit and the first and last values.
+ */
+function summarize(samples, { warmupHours = 1 } = {}) {
+  const ser = series(samples);
+  const hours = samples.length ? Math.max(...samples.map((s) => (Number(s.t) || 0) / 3600)) : 0;
+  const metrics = {};
+  for (const m of METRICS) {
+    const all = ser[m.key];
+    const judged = all.filter((x) => x.kind === 'sample' && x.t >= warmupHours && x.v !== null);
+    const f = fit(judged);
+    const reloads = [];
+    for (const x of all.filter((y) => y.kind === 'before-reload')) {
+      const after = all.find((y) => y.kind === 'after-reload' && y.reload === x.reload);
+      reloads.push({ reload: x.reload, at: round(x.t, 3), before: x.v, after: after ? after.v : null });
+    }
+    metrics[m.key] = { n: judged.length, first: judged.length ? judged[0].v : null, last: judged.length ? judged[judged.length - 1].v : null,
+      diff: judged.length ? round(judged[judged.length - 1].v - judged[0].v, 3) : null,
+      slope: f ? round(f.slope, 4) : null, intercept: f ? round(f.intercept, 3) : null, reloads };
+  }
+  return { warmupHours, hours: round(hours, 3), samples: samples.length, metrics };
+}
+
+/* The standard deviation of `values` (numbers), or null for fewer than two. */
+function stdev(values) {
+  const v = values.filter(Number.isFinite);
+  if (v.length < 2) return null;
+  const m = v.reduce((a, x) => a + x, 0) / v.length;
+  return Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1));
+}
+
+/* Each metric's normal variation of its slope between nights from `history` (night summaries, oldest first): its first
+   BASELINE_NIGHTS nights' standard deviation, where they all have a slope for it. */
+function noiseOf(history) {
+  const first = history.slice(0, BASELINE_NIGHTS);
+  const out = {};
+  if (first.length < BASELINE_NIGHTS) return out;
+  for (const m of METRICS) {
+    const slopes = first.map((h) => at(h, 'metrics', m.key, 'slope'));
+    if (slopes.every(Number.isFinite)) out[m.key] = round(stdev(slopes), 4);
+  }
+  return out;
+}
+
+/*
+ * The verdict on night `night` (summarize()'s) given the nights before it, `history` (oldest first): { line, judged,
+ * suspected: [{ key, label, who, slope, noise, why }] }. `line` is the report's first line: "numbers only" while there
+ * is no normal variation for any metric (the first week), else "flat" or "suspected growth: " and the metrics.
+ */
+function verdict(night, history = [], { noise = NOISE } = {}) {
+  const computed = noiseOf(history);
+  const suspected = [];
+  let judged = 0;
+  const before = history.length ? history[history.length - 1] : null;
+  for (const m of METRICS.filter((x) => x.judged)) {
+    const nz = Number.isFinite(noise[m.key]) ? noise[m.key] : computed[m.key];
+    const slope = at(night, 'metrics', m.key, 'slope');
+    if (!Number.isFinite(nz) || !Number.isFinite(slope)) continue;
+    judged++;
+    const floor = Math.max(nz, 1e-9);
+    const prevSlope = at(before, 'metrics', m.key, 'slope');
+    const why = [];
+    if (slope > K * floor) why.push(`slope ${slope} ${m.unit}/h is over ${K} times the normal variation ${nz}`);
+    if (slope > floor && Number.isFinite(prevSlope) && prevSlope > floor) why.push(`it rose beyond the normal variation ${nz} on this night (${slope}) and the one before (${prevSlope})`);
+    if (why.length) suspected.push({ key: m.key, label: m.label, who: m.who, slope, noise: nz, why: why.join('; ') });
+  }
+  if (!judged) return { line: `numbers only: night ${history.length + 1} of the ${BASELINE_NIGHTS} the first week takes before any metric is judged`, judged, suspected };
+  if (!suspected.length) return { line: 'flat', judged, suspected };
+  return { line: `suspected growth: ${suspected.map((s) => `${s.key} (${s.who})`).join(', ')}`, judged, suspected };
+}
+
+module.exports = { METRICS, BASELINE_NIGHTS, K, NOISE, parseSamples, series, fit, summarize, stdev, noiseOf, verdict };
