@@ -134,7 +134,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
 test('a conversation redrawn from scratch scrolls to its end once its latest rows are in; the rows above are then added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
-  assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?\s*\}\);\n\s*$/, 'scrolled to its end after the latest rows are shown, once the rows are made');
+  assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?(?:\s*tellReading\(\);\n\s*\/\*[^*]*\*\/\n\s*if \(shift\) \{[^\n]*\}\n)?\s*\}\);\n\s*$/, 'scrolled to its end after the latest rows are shown, once the rows are made');
   const latest = /function showLatest\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(latest, /const until = performance\.now\(\) \+ SLICE_MS;\n\s*while \(staged\.lastChild && performance\.now\(\) < until\) \{/, "within one slice's time");
   assert.match(latest, /showStaged\(until, n > LATEST_ROWS \? staged\.children\[n - LATEST_ROWS\] : undefined\);/, 'LATEST_ROWS at a time, the latest first');
@@ -158,7 +158,7 @@ test('a conversation redrawn from scratch scrolls to its end once its latest row
   const step = /function stepTo\(dir, toEnd\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.doesNotMatch(step, /showStaged/, 'the previous or next message moves no rows of its own');
   assert.match(step, /e\.item\.kind === 'user' && !e\.el\.hidden && !staged\.contains\(e\.el\)\)/);
-  assert.match(step, /users\.filter\(\(e\) => off\(e\) < -4\)\.pop\(\) \|\| lastStagedUser\(\) \|\| users\[0\]/, 'a step back from the first of them goes to the last staged message');
+  assert.match(step, /const above = dir < 0 \? users\.filter\(\(e\) => off\(e\) < -4\)\.pop\(\) \|\| lastStagedUser\(\) : null;[\s\S]*?const target = dir < 0 \? above \|\| users\[0\]/, 'a step back from the first of them goes to the last staged message');
   assert.match(PAGE, /function lastStagedUser\(\) \{\n\s*for \(let row = staged\.lastChild; row; row = row\.previousElementSibling\) \{/);
   assert.match(CSS, /#log \{[^}]*padding: 12px /, 'the log\'s top padding and a message\'s margin keep a jump to its first row off the top');
   assert.match(CSS, /\.msg\.user \{[^}]*margin: 18px /);

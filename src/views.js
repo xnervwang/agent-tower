@@ -2061,7 +2061,7 @@ function create(host, opts = {}) {
           const source = registry.get(sourceId), ahead = source ? sources.optional(source, 'madeAhead') : null;
           try { return !!ahead && ahead(sessionId) === true; } catch (_) { return false; }
         },
-        opened: (o) => afterOpen(o), endedWorkOf, failedOf }));
+        opened: (o) => afterOpen(o), endedWorkOf, failedOf, resources }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   /* The scheduled tasks (src/scheduled-tasks/window.js): their view, their form and commands, while

@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The files, folders and git worktrees a conversation registered as its own (shared/plugin/hooks/resources.py writes
- * them), read and cleaned up from the extension's side: for the confirmation that deletes conversations
+ * them, and register() below the worktree Agent Tower made for a conversation a supervisor opened in one), read and
+ * cleaned up from the extension's side: for the confirmation that deletes conversations
  * (src/session-list.js remove), for the temporary conversations and the archived ones the list deletes on its own, and
  * for the Resources view (src/resources-view.js).
  *
@@ -454,6 +455,40 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     });
   }
 
+  /*
+   * Puts `entry` ({ path, kind, repo?, note? }) in one conversation's registration, as that conversation's own `add`
+   * does (shared/plugin/hooks/resources.js): its path with the folder resolved and the last part as it is, the time,
+   * this machine and the lstat of now, replacing an entry of the same path. For what Agent Tower made for the
+   * conversation, such as the worktree of one a supervisor opened (src/supervisors/open-worktree.js). Rejects when the
+   * path is gone, the kind is none of KINDS or the file cannot be written.
+   */
+  async function register(sourceId, sessionId, entry) {
+    const file = filesOf(sourceId, sessionId)[0];
+    if (!file) throw new Error(`${String(sessionId).slice(0, 80)} cannot name a registration`);
+    const e = entry || {};
+    if (!KINDS.includes(e.kind)) throw new Error(`there is no kind of resource ${JSON.stringify(String(e.kind).slice(0, 40))}`);
+    if (typeof e.path !== 'string' || !path.isAbsolute(e.path)) throw new Error('the path of a resource is absolute');
+    const p = path.join(realOr(path.dirname(e.path)), path.basename(e.path));
+    const st = lstatOr(p, true);
+    if (!st) throw new Error(`${p} does not exist`);
+    const rec = { path: p, kind: e.kind, added: `${new Date(now()).toISOString().slice(0, 19)}+00:00` };
+    if (typeof e.note === 'string' && e.note.trim()) rec.note = e.note.trim().replace(/\s+/g, ' ').slice(0, 300);
+    if (e.kind === 'worktree' && typeof e.repo === 'string' && path.isAbsolute(e.repo)) rec.repo = e.repo;
+    rec.machine = hostname();
+    rec.stat = { dev: String(st.dev), ino: String(st.ino) };
+    await locked(file, () => {
+      const r = readFile(file);
+      if (r.readOnly) throw new Error(r.error || `${file} was written by a newer Agent Tower`);
+      const data = r.missing ? { format: FORMAT, resources: [] } : r.data;
+      const kept = data.resources.filter((x) => !(x && typeof x === 'object' && x.path === p)).map(withIdsAsText);
+      const tmp = `${file}.${process.pid}.${Math.floor(Math.random() * 1e9)}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(Object.assign({}, data, { resources: kept.concat([rec]) }), null, 2) + '\n');
+      fs.renameSync(tmp, file);
+    });
+    changed();
+    return rec;
+  }
+
   /* Takes `paths` out of one conversation's registration; nothing on disk changes. Resolves to how many went. */
   async function unregister(sourceId, sessionId, paths) {
     const want = new Set(paths);
@@ -606,7 +641,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     return { bytes, capped };
   }
 
-  return { root, filesOf, read, all, anyRegistered, holdersOf, judge, plan, checked, unregister, forget, onDidChange, remove, removeAll, purgeTrash, sizeOf, trashDirFor, locked };
+  return { root, filesOf, read, all, anyRegistered, holdersOf, judge, plan, checked, register, unregister, forget, onDidChange, remove, removeAll, purgeTrash, sizeOf, trashDirFor, locked };
 }
 
 /* "worktree · 1.2 GB", the size "≥ 3.1 GB" when counting stopped early. */

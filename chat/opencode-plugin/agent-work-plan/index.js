@@ -896,7 +896,7 @@ const SUPERVISE_TOOLS = [
   },
   {
     name: 'supervise_open', kind: 'open',
-    description: 'Start a new conversation in a folder, with text as its first message, in the VS Code window whose first folder that is. Leave agent out for one of your own agent. Give model, and effort with it, only when the user asked for them. It has no tab unless tab or show is true. The result says whether it was done and gives its key; do not call the tool again for the same conversation.',
+    description: 'Start a new conversation in a folder, with text as its first message, in the VS Code window whose first folder that is. Leave agent out for one of your own agent. Give model, and effort with it, only when the user asked for them. It has no tab unless tab or show is true. With worktree, Agent Tower first makes a git worktree of that name, on a new branch of that name from base (else the folder\'s HEAD), in the main work tree of the folder\'s repository, registers it as the new conversation\'s and opens the conversation in it; a window whose first folder is in that repository is then enough. The result says whether it was done and gives its key; do not call the tool again for the same conversation.',
     input: { type: 'object', required: ['folder', 'text'], additionalProperties: false, properties: {
       folder: { type: 'string', description: 'The absolute path of the folder it works in, the first folder of the VS Code window it opens in.' },
       text: { type: 'string', description: 'Its first message, at most 4000 characters.' },
@@ -905,8 +905,10 @@ const SUPERVISE_TOOLS = [
       effort: { type: 'string', description: 'The effort to start with; only with a model, as the efforts depend on the model.' },
       temp: { type: 'boolean', description: 'true for a temporary conversation, which the session list does not show and which is deleted a while after it is closed. Antigravity conversations cannot be temporary.' },
       tab: { type: 'boolean', description: 'true to open its tab behind the tab in front.' },
-      show: { type: 'boolean', description: 'true to open its tab in front; not with tab.' } } },
-    fields: ['folder', 'text', 'agent', 'model', 'effort', 'temp', 'tab', 'show'],
+      show: { type: 'boolean', description: 'true to open its tab in front; not with tab.' },
+      worktree: { type: 'string', description: 'The name of a new git worktree and branch for it to work in: 1 to 64 letters, digits, dots, underscores and dashes, starting with a letter or a digit. Left out, it works in the folder itself.' },
+      base: { type: 'string', description: 'The commit, branch or tag the new worktree starts from; only with worktree. Left out, the folder\'s HEAD.' } } },
+    fields: ['folder', 'text', 'agent', 'model', 'effort', 'temp', 'tab', 'show', 'worktree', 'base'],
   },
   {
     name: 'supervise_resume', kind: 'resume',

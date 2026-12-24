@@ -75,6 +75,9 @@ const CLAUDE_FIRST = 'Flicker watch: reply with the single word READY';
 const CLAUDE_ROW = /Flicker watch: reply with/;
 /* The most the layout shifts of a moment may add up to, as a page's score (web.dev counts a page's 0.1 as good). */
 const CLS_MAX = 0.05;
+/* How long the stand-in app-server takes to make the thread of the side bar's Codex conversation (sideFirst): longer
+   than the page that waited takes to draw the message it sends (src/ui/chat-panel.js FLUSH_MS) on a slow machine. */
+const SIDE_CX_START_MS = 400;
 /* The moments in which the log is at its end as the reply comes in. */
 const FOLLOWING = new Set(['stream', 'end', 'card', 'long']);
 /* The moments in which the page may be built again: judged from the first frame it shows rows in. */
@@ -717,7 +720,13 @@ async function sideFirst(t, agent) {
       await setting('agentTower.chat.engine', 'claude');
       if (t.folder) await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
         return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, t.folder).catch(() => false);
-    } else await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE], env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl } }]);
+    } else {
+      /* The page that waits draws the message as it sends while the conversation started in its place is made, which
+         takes Codex a while: the stand-in makes its thread as slowly, so that the page is taken over after it has drawn
+         the message, as it is with Codex, rather than before when the stand-in is quick. */
+      await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE],
+        env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl, FAKE_CODEX_START_MS: String(SIDE_CX_START_MS) } }]);
+    }
     await sleep(500);
     const before = ((await sidebarNow()) || {}).current || '';
     const command = agent === 'claude' ? 'agentTower.chat.newConversationInSidebar' : 'agentTower.chat.newCodexConversationInSidebar';

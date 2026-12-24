@@ -1,0 +1,15 @@
+{
+  "id": "view-cap",
+  "what": "A tab kept open on a long conversation of each agent, as Claude Code's panel keeps one: once turns that come in take its view more than 100 rows over its 600 and the rows brought back with Show older messages, its earliest whole turns go back behind Show older messages until it is within that again, not while a turn is written and not while the reader is on them, the row being read staying where it is on the screen; they come back above the rows as they were, on a Claude Code or OpenCode page with Show older messages and on a Codex page as the reader comes near the top; a bookmarked reply that went stays in the Bookmarks panel and Show in session brings it back, and a step back from the first of your messages in the view brings the one before it back",
+  "steps": [
+    "view-cap"
+  ],
+  "looks": [
+    "view-cap-claude",
+    "view-cap-codex",
+    "view-cap-opencode"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

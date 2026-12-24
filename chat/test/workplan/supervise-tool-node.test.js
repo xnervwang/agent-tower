@@ -73,7 +73,9 @@ test('open, resume, close, archive, transfer and draft pass the parameters on as
   const b = sandbox(t, 'supervise-tool.js', STANDS);
   const cases = [
     [{ kind: 'open', folder: '/w', text: 'Port the lexer.', agent: 'codex', model: 'gpt-5.1-codex', effort: 'high', temp: true, tab: true, show: false },
-      ['request_open', CALLER, '/w', 'Port the lexer.', { agent: 'codex', model: 'gpt-5.1-codex', effort: 'high', temp: true, tab: true, show: false, via: 'tool' }]],
+      ['request_open', CALLER, '/w', 'Port the lexer.', { agent: 'codex', model: 'gpt-5.1-codex', effort: 'high', temp: true, tab: true, show: false, worktree: '', base: '', via: 'tool' }]],
+    [{ kind: 'open', folder: '/w', text: 'Port the lexer.', worktree: 'lexer', base: 'main' },
+      ['request_open', CALLER, '/w', 'Port the lexer.', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, worktree: 'lexer', base: 'main', via: 'tool' }]],
     [{ kind: 'resume', to: 'codex:x', text: ' Go on. ', tab: false, show: true }, ['request_resume', CALLER, 'codex:x', ' Go on. ', { tab: false, show: true, via: 'tool' }]],
     [{ kind: 'close', to: 'codex:x', confirmed: true }, ['request_close', CALLER, 'codex:x', { confirmed: true, via: 'tool' }]],
     [{ kind: 'archive', ids: ' codex:x  CODEX:Y ' }, ['request_archive', CALLER, ' codex:x  CODEX:Y ', { via: 'tool' }]],
@@ -90,11 +92,11 @@ test('open, resume, close, archive, transfer and draft pass the parameters on as
 test('for open, resume, close, archive, transfer and draft a parameter left out or null takes its default; false, 0 and "" are passed on', (t) => {
   const b = sandbox(t, 'supervise-tool.js', STANDS);
   const cases = [
-    [{ kind: 'open' }, ['request_open', CALLER, '', '', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, via: 'tool' }]],
+    [{ kind: 'open' }, ['request_open', CALLER, '', '', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, worktree: '', base: '', via: 'tool' }]],
     [{ kind: 'open', folder: null, text: null, agent: null, model: null, effort: null, temp: null, tab: null, show: null },
-      ['request_open', CALLER, '', '', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, via: 'tool' }]],
+      ['request_open', CALLER, '', '', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, worktree: '', base: '', via: 'tool' }]],
     [{ kind: 'open', folder: 0, text: false, agent: '', model: 0, effort: false, temp: 0, tab: '', show: 0 },
-      ['request_open', CALLER, 0, false, { agent: '', model: 0, effort: false, temp: 0, tab: '', show: 0, via: 'tool' }]],
+      ['request_open', CALLER, 0, false, { agent: '', model: 0, effort: false, temp: 0, tab: '', show: 0, worktree: '', base: '', via: 'tool' }]],
     [{ kind: 'resume' }, ['request_resume', CALLER, '', '', { tab: false, show: false, via: 'tool' }]],
     [{ kind: 'resume', to: null, text: null, tab: null, show: null }, ['request_resume', CALLER, '', '', { tab: false, show: false, via: 'tool' }]],
     [{ kind: 'close' }, ['request_close', CALLER, '', { confirmed: false, via: 'tool' }]],
