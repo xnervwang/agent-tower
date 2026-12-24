@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The supervisors in the conversation host: the supervisors service (src/supervisors/service.js) with what the host has: its session table (moduleApi sessions(), with when each conversation's turn last ended from its events, src/supervisors/turn-ends.js), its conversations for what a request does, and
+ * The supervisors in the conversation host: the supervisors service (src/supervisors/service.js) with what the host has: its session table (moduleApi sessions(), with when each conversation's turn last ended from its events and whether it ended with an error, src/supervisors/turn-ends.js), its conversations for what a request does, and
  * checks.js for whether a conversation made the request. The windows keep only the Supervisor panel and what only a
  * window can do, which the host asks of them (window actions): closing a tab, showing a conversation in a window, a
  * draft on a plan row, archiving, a temporary conversation.

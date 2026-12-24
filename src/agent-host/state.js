@@ -12,7 +12,7 @@
  *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
  *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
  *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser?, lastTurnBySupervisor?,
- *                                         standby?, empty?, endedWork? } } }
+ *                                         standby?, empty?, endedWork?, failed? } } }
  *
  * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
  * (the turn is over and background work goes on, listed in pending) or 'stopped'.
@@ -26,6 +26,8 @@
  * windows' lists leave it out while no window shows it (`attached` 0), and name it a new conversation while one does.
  * `endedWork`, given only when there is some, is the background work the conversation started that ended without
  * finishing, [{ key, running: false, why }] (src/supervisors/turn-ends.js), for the supervisors' notices of a window.
+ * `failed`, given only then, says its latest turn ended with an error, { at, error }: when the host heard that turn's
+ * end and the first line of its error's message (turn-ends.js createFailedTurns), for the same notices.
  */
 const fs = require('fs');
 const path = require('path');

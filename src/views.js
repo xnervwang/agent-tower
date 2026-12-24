@@ -41,7 +41,7 @@ const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
 const routeText = require('./open-route-text');
 const { createUnshown } = require('./unshown-runs');
-const { createEndedWork } = require('./supervisors/turn-ends');
+const { createEndedWork, createFailedTurns } = require('./supervisors/turn-ends');
 const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
 const { createResources } = require('./resources');
@@ -917,11 +917,15 @@ function create(host, opts = {}) {
      does not carry them out: this window's session table has it (supervisors/window.js endedWorkOf), and so does its
      attention file, from which the window that shows a conversation's lead tells the lead of it. */
   const unfinished = createEndedWork();
-  keep(windowEvents.onEvent((x) => unfinished.event(x.key, x.ev)));
+  /* And whether their latest turn ended with an error (turn-ends.js createFailedTurns), which goes the same ways. */
+  const failedTurns = createFailedTurns();
+  keep(windowEvents.onEvent((x) => { unfinished.event(x.key, x.ev); failedTurns.event(x.key, x.ev); }));
   const endedWorkOf = (sourceId, sessionId) => unfinished.of(supervisorKeys.keyOf(sourceId, sessionId));
+  const failedOf = (sourceId, sessionId) => failedTurns.of(supervisorKeys.keyOf(sourceId, sessionId));
   const withEnded = (sourceId, list) => list.map((c) => {
     const w = c ? endedWorkOf(sourceId, c.sessionId) : [];
-    return w.length ? Object.assign({}, c, { endedWork: w }) : c;
+    const f = c ? failedOf(sourceId, c.sessionId) : null;
+    return w.length || f ? Object.assign({}, c, w.length ? { endedWork: w } : {}, f ? { failed: f } : {}) : c;
   });
   /* The sources' lists with the conversations the conversation host runs with no window showing them, which no source
      lists, taken from the session list's rows (src/unshown-runs.js). */
@@ -2057,7 +2061,7 @@ function create(host, opts = {}) {
           const source = registry.get(sourceId), ahead = source ? sources.optional(source, 'madeAhead') : null;
           try { return !!ahead && ahead(sessionId) === true; } catch (_) { return false; }
         },
-        opened: (o) => afterOpen(o), endedWorkOf }));
+        opened: (o) => afterOpen(o), endedWorkOf, failedOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   /* The scheduled tasks (src/scheduled-tasks/window.js): their view, their form and commands, while
