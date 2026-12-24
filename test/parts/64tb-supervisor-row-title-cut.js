@@ -34,8 +34,12 @@ module.exports = async ({ eq, root }) => {
   eq([style.includes('@container (max-width:420px){'), style.includes('@container (max-width:40em){.row:has(.take,.questions),.row:not(.managed):has(.twice){flex-wrap:wrap;row-gap:2px}'),
     style.includes('.row:has(.take,.questions) .doing{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}') && style.includes('.row:has(.take,.questions) :is(.questions,.take){order:2}')], [true, true, true],
   'a row with questions or Lead it from here puts them and its state on a line of their own under its title up to 40em, as every row with a state does up to 420px, the state cut there before Lead it from here leaves the line');
-  eq([style.includes('.row:not(.managed) .twice{order:2;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}'), style.includes('.row:not(.managed) .stop-old{order:2}}`') || style.endsWith('.row:not(.managed) .stop-old{order:2}}')],
+  eq([style.includes('.row:not(.managed) .twice{order:2;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}'), style.includes('.row:not(.managed) .stop-old{order:2}}')],
     [true, true], 'an unticked row that runs in more than one process puts its count and Stop the old process on the line under its title up to 40em, indented as a state is, the count cut there first');
+
+  eq([style.includes('@container (max-width:60em){.row.managed:has(.twice){flex-wrap:wrap;row-gap:2px}'), style.includes('.row.managed:has(.twice)::before{order:1}.row.managed:has(.twice)::after{order:3}'),
+    style.includes('.row.managed .twice{order:4;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed .stop-old{order:4}}')], [true, true, true],
+  'a ticked row that runs in more than one process puts its count and Stop the old process on a third line under its state up to 60em, indented as the state is, the count cut there first');
 
   /* ── The hover the script gives each title ── */
   const src = /\nconst fitNames = \(\) => \{[\s\S]*?\n\};\n/.exec(page);
