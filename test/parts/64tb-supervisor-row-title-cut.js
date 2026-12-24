@@ -31,9 +31,11 @@ module.exports = async ({ eq, root }) => {
     'a ticked row\'s state takes the room left after the whole title, up to its own width, and keeps 4em or its own width, so the title shrinks only after it');
   eq([/\.name\.sup\{position:relative;padding-right:22px\}/.test(style), /\.name \.steward\{position:absolute;right:0;top:50%;margin:0;transform:translateY\(-50%\)\}/.test(style)],
     [true, true], 'a supervisor\'s icon sits in the 22px kept at its title\'s right, outside what the ellipsis cuts');
-  eq([style.includes('@container (max-width:420px){'), style.includes('@container (max-width:40em){.row:has(.take,.questions){flex-wrap:wrap;row-gap:2px}'),
-    style.includes('.row:has(.take,.questions) :is(.questions,.take){order:2}}')], [true, true, true],
-  'a row with questions or Lead it from here puts them and its state on a line of their own under its title up to 40em, as every row with a state does up to 420px');
+  eq([style.includes('@container (max-width:420px){'), style.includes('@container (max-width:40em){.row:has(.take,.questions),.row:not(.managed):has(.twice){flex-wrap:wrap;row-gap:2px}'),
+    style.includes('.row:has(.take,.questions) .doing{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}') && style.includes('.row:has(.take,.questions) :is(.questions,.take){order:2}')], [true, true, true],
+  'a row with questions or Lead it from here puts them and its state on a line of their own under its title up to 40em, as every row with a state does up to 420px, the state cut there before Lead it from here leaves the line');
+  eq([style.includes('.row:not(.managed) .twice{order:2;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}'), style.includes('.row:not(.managed) .stop-old{order:2}}`') || style.endsWith('.row:not(.managed) .stop-old{order:2}}')],
+    [true, true], 'an unticked row that runs in more than one process puts its count and Stop the old process on the line under its title up to 40em, indented as a state is, the count cut there first');
 
   /* ── The hover the script gives each title ── */
   const src = /\nconst fitNames = \(\) => \{[\s\S]*?\n\};\n/.exec(page);

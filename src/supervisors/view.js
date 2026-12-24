@@ -392,10 +392,14 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    never the icon, and the icon never goes onto a line of its own. Where the panel is 420px or narrower, a row's state
    or "a supervisor", its questions and Lead it from here go on a line of their own under the row, starting below its
    title: the indent is the box, the role (its 4.6em in its .85em font), the dot and the gaps between them, so that
-   they get the panel's width less that indent; beside the title they would be squeezed to a letter or two. A row
-   with questions or Lead it from here does the same up to 40em: on one line those leave less than the title's 8em and
-   the state's 4em below about that width, and in em the width scales with the panel's font as theirs do. The title
-   then takes what its first line leaves, up to its own width, so that the row's time stays at the end of that line.
+   they get the panel's width less that indent; beside the title they would be squeezed to a letter or two. On that
+   line the state has a basis of 0 and no least width: it grows up to its own width, and where the line has no room
+   for it whole beside the questions and Lead it from here, it is the one cut, so that those stay on its line rather
+   than going onto a third one with no indent. A row with questions or Lead it from here does the same up to 40em: on
+   one line those leave less than the title's 8em and the state's 4em below about that width, and in em the width
+   scales with the panel's font as theirs do. So does an unticked row that runs in more than one process, whose count
+   and Stop the old process take as much room: they go on the line under it, and the count is the one cut there. The
+   title then takes what its first line leaves, up to its own width, so that the row's time stays at the end of it.
    A row's dot is in the fixed colours of the chat tabs' dots (chat/src/host/logo.js DOTS) and of the session list's,
    the same in every theme, and at full strength in an unticked row too. The buttons have the border VS Code draws
    round its own, with the padding a pixel smaller for it: Dark Modern gives a secondary button no background of its
@@ -442,10 +446,12 @@ overflow:hidden;text-overflow:ellipsis}
 .env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions,.row .take{order:2}}
-@container (max-width:40em){.row:has(.take,.questions){flex-wrap:wrap;row-gap:2px}.row:has(.take,.questions)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.take,.questions) .name{flex:1 1 0}.row:has(.take,.questions) .doing{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}
-.row:has(.take,.questions) :is(.questions,.take){order:2}}`;
+.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions,.row .take{order:2}}
+@container (max-width:40em){.row:has(.take,.questions),.row:not(.managed):has(.twice){flex-wrap:wrap;row-gap:2px}
+.row:has(.take,.questions)::before,.row:not(.managed):has(.twice)::before{content:'';order:1;flex-basis:100%;height:0}
+.row:has(.take,.questions) .name,.row:not(.managed):has(.twice) .name{flex:1 1 0}.row:has(.take,.questions) .doing{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}
+.row:has(.take,.questions) :is(.questions,.take){order:2}
+.row:not(.managed) .twice{order:2;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row:not(.managed) .stop-old{order:2}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */

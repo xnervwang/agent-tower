@@ -88,7 +88,7 @@ module.exports = async ({ eq, root }) => {
   'the mark is the outline of VS Code\'s check icon, and a group with a part of it ticked has its dash');
   eq([style.includes('.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}'), /\.row:not\(\.managed\)\{opacity/.test(style)], [true, false],
     'an unticked row is fainter in all but its box, which stays as VS Code draws an unticked one, and its dot, which keeps its fixed colour');
-  eq([style.includes('.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}'), style.includes('.row .questions,.row .take{order:2}')
+  eq([style.includes('.row .doing,.row .by{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}'), style.includes('.row .questions,.row .take{order:2}')
     && style.includes('.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}'),
     style.includes('.row:has(.doing)::before,.row:has(.by)::before{content:\'\';order:1;flex-basis:100%;height:0}')], [true, true, true],
     'in a narrow panel, a ticked row\'s state, its questions and Lead it from here, and a supervisor\'s "a supervisor", go on a line of their own under the row, indented past the 18px box, the role of 4.6em in its .85em font, the 8px dot and the row\'s three gaps so they start under the title');

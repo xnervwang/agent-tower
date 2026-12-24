@@ -8,8 +8,11 @@
  * panel draws, in place of what it lists, the rows src/supervisors/view.js makes for a fixed list (FIXTURE): a
  * supervisor in front that leads "Cursor quick", whose reply is not read yet, and observes "Prior method context
  * layer", which is working; two other supervisors, "Manage global move note" and "Flag reduce back find allow value";
- * a conversation with a long title, one whose title is "[turn:corpus-wait] acc-closed-running", and a new one with no
- * message yet. The page's body is set to that width, as in a panel that wide, so that its narrow rules apply.
+ * a conversation with a long title, one whose title is "[turn:corpus-wait] acc-closed-running", a new one with no
+ * message yet, and an unticked one with a long title that runs in two processes, with its count and Stop the old
+ * process. The page's body is set to that width, as in a panel that wide, so that its narrow rules apply. The list
+ * drawn WIDE pixels wide (fixture({ wide: true })) adds a ticked "CR-334376217", led from here, and "TupleReader
+ * release refresh", observed, each with a reply not read yet and a plan far longer than its line.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") is drawn whole, neither
  * cut off nor squeezed to nothing, and so is every "a supervisor" label, which gives way only as far as 4em beside a
@@ -18,7 +21,9 @@
  * is only an id. Then at every width from SWEEP's first to its last: every title is on one line, no supervisor's icon
  * is on a line by itself, no title is narrower than the least of 8em, a quarter of the panel and its own words, no
  * title is cut while a state or "a supervisor" on its line is wider than the least of 4em and its own words, and no
- * part of a row is past the right edge. Last, in the panel's own page at its own size, a list that fits only without a
+ * part of a row is past the right edge; and the same for the wide list from SWEEP's first width to WIDE. At WIDE, each
+ * of the two long plans is cut with an ellipsis while its title is whole, on one line, and nothing is past the right
+ * edge. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
  * <out>/supervisor-narrow.json; the page then shows its own list again.
@@ -28,11 +33,12 @@ const path = require('path');
 const view = require('../../../../src/supervisors/view');
 
 const WIDTHS = [300, 500];
+const WIDE = 760;
 const SWEEP = { from: 280, to: 640, step: 2 };
 const BARE_ID = /^\s*(?:[a-z-]+[:/])?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*(?:\([^)]*\))?\s*$/i;
 
-/* The panel's model and body for the fixed list. */
-function fixture() {
+/* The panel's model and body for the fixed list; `wide` adds the two rows with a long plan. */
+function fixture({ wide = false } = {}) {
   const NOW = Date.now();
   const id = (n) => `5e0a0000-0000-4000-8000-00000000000${n}`;
   const cl = (n, title, extra = {}) => ({ key: id(n), sourceId: 'claude-code', sessionId: id(n), label: 'Claude Code', title, open: true, onPanel: true,
@@ -40,13 +46,24 @@ function fixture() {
   const list = [cl(1, 'Say the single word REPLY'), cl(2, 'Cursor quick', { unseen: true }), cl(3, 'Manage global move note'),
     cl(4, 'Prior method context layer', { activity: 'working' }), cl(5, 'Guess either apply label write reason back expand ahead kind area branch always against.'),
     cl(6, 'New conversation', { empty: true, cwd: '/nowhere' }), cl(7, 'Flag reduce back find allow value'),
-    cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' })];
+    cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' }), cl(9, 'Rebuild the session index after moving every project folder')];
+  const long = (n, title, doing) => cl(n, title, { unseen: true, activity: 'working', plan: { doing: [doing] } });
+  if (wide) {
+    list.push(long('a', 'CR-334376217', 'CR-335378541: the replies to all three reviewers are published; waiting for them to answer the last two threads before the next revision'),
+      long('b', 'TupleReader release refresh', 'Reading the four TupleReader patches and their tests on the release branch to see which of them the worker still lacks'));
+  }
   const sup = (manages) => ({ manages, names: {}, all: false, since: {} });
-  const table = { [id(1)]: sup([id(2), id(4)]), [id(3)]: sup([id(4)]), [id(7)]: sup([id(2)]) };
-  const leads = { [id(2)]: { lead: id(1) }, [id(4)]: { lead: id(3) } };
+  const table = { [id(1)]: sup([id(2), id(4)].concat(wide ? [id('a'), id('b')] : [])), [id(3)]: sup([id(4)].concat(wide ? [id('b')] : [])), [id(7)]: sup([id(2)]) };
+  const leads = { [id(2)]: { lead: id(1) }, [id(4)]: { lead: id(3) }, ...(wide ? { [id('a')]: { lead: id(1) }, [id('b')]: { lead: id(3) } } : {}) };
   const svc = { sessions: () => list, titleOf: (k) => (list.find((c) => c.key === k) || {}).title || '', roomOf: () => [],
     state: () => ({ table, leads }), now: () => NOW };
-  const model = view.model(svc, { sourceId: 'claude-code', sessionId: id(1) }, { windows: [] });
+  const model = view.model(svc, { sourceId: 'claude-code', sessionId: id(1) }, { windows: [], planOf: (p) => p || null });
+  /* Two processes, the older one in a terminal that can be stopped from here. */
+  const twice = model.groups.flatMap((g) => g.rows).find((r) => r.key === id(9));
+  if (twice) {
+    Object.assign(twice, { processes: 2, processesText: 'Claude Code runs this conversation in 2 processes at once:\npid 4100, in Agent Tower\npid 4200, in tmux session "work"',
+      old: { pid: 4200, startedAt: NOW - 3600000, where: 'tmux session "work"' }, stoppable: true });
+  }
   return { model, html: view.body(model), fresh: id(6) };
 }
 
@@ -76,6 +93,7 @@ function drawAndRead({ html, width }) {
     const n = name ? name.getBoundingClientRect() : null, w = when ? when.getBoundingClientRect() : null;
     return {
       title: name ? name.textContent : '',
+      nameCut: name ? name.scrollWidth > name.clientWidth : false,
       lines: name ? window.__supTitleLines(name).lines : 0,
       em: parseFloat(getComputedStyle(li).fontSize) || 13,
       says: [...li.querySelectorAll('.doing, .by')].map(part),
@@ -251,6 +269,21 @@ async function run(t) {
     read.push({ sweep: SWEEP, bad: swept });
     check(!swept.length, `supervisor-narrow: at every width from ${SWEEP.from} to ${SWEEP.to}px every title is on one line, no supervisor's icon is on a line by itself, `
       + 'no title is narrower than the least of 8em, a quarter of the panel and its words, no title is cut while a state or "a supervisor" beside it has more than 4em, and nothing runs past the right edge', swept);
+    const wideList = fixture({ wide: true }).html;
+    const wide = await f.evaluate(drawAndRead, { html: wideList, width: WIDE });
+    read.push(wide);
+    const longRows = wide.rows.filter((r) => r.title === 'CR-334376217' || r.title === 'TupleReader release refresh');
+    const longBad = longRows.filter((r) => r.lines !== 1 || r.nameCut || r.past || !r.says.length || !r.says[0].cut).map((r) => ({ title: r.title, lines: r.lines, nameCut: r.nameCut, past: r.past, says: r.says }));
+    check(longRows.length === 2 && !longBad.length && !wide.rows.some((r) => r.past),
+      `supervisor-narrow: at ${WIDE}px a title followed by a plan longer than its line stays whole on one line, the plan is cut with an ellipsis, and nothing is past the right edge`, { longBad, past: wide.rows.filter((r) => r.past).map((r) => r.title) });
+    await shot('supervisor-wide', { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
+      expect: `The bottom panel shows the Supervisor tab, its list ${WIDE} pixels wide at the left. The row CR-334376217, ticked with an orange Lead, has its title whole on one line, then a bell and a plan `
+        + 'beginning "CR-335378541: the replies" cut with an ellipsis before its time; TupleReader release refresh, ticked as Observer, has its title whole, a bell, its plan cut with an ellipsis and Lead it from here. '
+        + 'Not: a title on two lines or cut to a few letters while the plan beside it is long, a row running past the right edge.' });
+    const sweptWide = await f.evaluate(sweep, { html: wideList, from: SWEEP.from, to: WIDE, step: SWEEP.step });
+    read.push({ sweep: { from: SWEEP.from, to: WIDE, step: SWEEP.step, wide: true }, bad: sweptWide });
+    check(!sweptWide.length, `supervisor-narrow: the list with two long plans, at every width from ${SWEEP.from} to ${WIDE}px, has every title on one line, no title narrower than the least it keeps, `
+      + 'no title cut while the plan beside it has more than 4em, and nothing past the right edge', sweptWide);
     await f.evaluate(restore).catch(() => {});
     const back = await f.evaluate(scrollBack).catch((e) => ({ error: String(e && e.message) }));
     read.push({ scrollBack: back });
