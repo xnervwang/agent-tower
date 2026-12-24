@@ -164,10 +164,10 @@ module.exports = async ({ eq, tmp, root }) => {
       'the panel asks the session list, through the core, about the rows it draws, at most 50 at a time');
   }
 
-  /* ── A title wraps in its place ── */
-  eq(/\.name\{[^}]*flex:0 [1-9]\d* auto[^}]*white-space:normal;overflow-wrap:anywhere\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))
+  /* ── A title is cut in its place ── */
+  eq(/\.name\{[^}]*flex:0 1 auto[^}]*overflow:hidden;text-overflow:ellipsis\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))
     && /\.when\{[^}]*flex:0 0 auto\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8')), true,
-  'a long title wraps within its place, and the envelope and the time keep theirs on the line');
+  'a long title is cut with an ellipsis on its line, and the envelope and the time keep their place on the line');
 
   /* ── A conversation another supervisor manages ── */
   const mm = view.model(svc({ 'codex:O2': sup(['codex:S1']) }, { 'codex:S1': { lead: 'codex:O2', term: 1 } }), front, { windows });

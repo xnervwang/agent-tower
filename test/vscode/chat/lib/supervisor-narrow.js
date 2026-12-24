@@ -15,9 +15,9 @@
  * cut off nor squeezed to nothing, and so is every "a supervisor" label, which gives way only as far as 4em beside a
  * title on one line; no part of a row is past the page's right edge, and each row's time is beside its title; and the
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
- * is only an id. Then at every width from SWEEP's first to its last: no supervisor's icon is on a line by itself, no
- * title is broken between two letters of a word, where the panel is wider than 420px no supervisor's title wraps while
- * its "a supervisor" label has more than 4em, no ticked row's state is cut while its title has more than 4em, and no
+ * is only an id. Then at every width from SWEEP's first to its last: every title is on one line, no supervisor's icon
+ * is on a line by itself, no title is narrower than the least of 8em, a quarter of the panel and its own words, no
+ * title is cut while a state or "a supervisor" on its line is wider than the least of 4em and its own words, and no
  * part of a row is past the right edge. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
@@ -91,9 +91,7 @@ function drawAndRead({ html, width }) {
 /* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
    nothing of this file with it): how a row's title `name` is laid out, leaving its supervisor's icon out, as { lines,
    breaks, iconAlone }: `breaks` holds the two characters around each line break, and `iconAlone` says whether the icon
-   is on a line of its own. A break is
-   within a word when the character before it is not a space, a hyphen or another character the title may wrap after
-   (src/supervisors/view.js breakable). */
+   is on a line of its own. */
 function titleLines(name) {
   const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -128,39 +126,43 @@ function sweep({ html, from, to, step }) {
   if (!holder) { holder = document.createElement('div'); holder.id = 'sup-narrow'; own.after(holder); }
   own.style.display = 'none';
   holder.innerHTML = html;
-  const WORD_ENDS = new Set([' ', '-', ':', '/', '\\', '_']);
   const bad = [];
+  /* An element's words at their own width, as drawn: a copy laid out beside it at its own width, in the page's font at
+     the page's zoom. A canvas's measure is not that: in a window zoomed out on macOS its system font measures 0.1px
+     wider there than the page draws it. */
+  const words = (li, el) => {
+    const copy = el.cloneNode(true);
+    copy.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:0;max-width:none;flex:none';
+    li.appendChild(copy);
+    const w = copy.getBoundingClientRect().width;
+    copy.remove();
+    return w;
+  };
   for (let width = from; width <= to && bad.length < 40; width += step) {
     document.body.style.width = `${width}px`;
     const edge = document.body.getBoundingClientRect().right;
+    const bs = getComputedStyle(document.body);
+    /* The panel's width as the style's cqw takes it: the body's, less its padding. */
+    const panel = document.body.getBoundingClientRect().width - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight);
     for (const li of holder.querySelectorAll('li.row')) {
       const name = li.querySelector('.name');
       if (!name) continue;
       const t = window.__supTitleLines(name);
       const title = name.textContent;
+      if (t.lines > 1) bad.push({ width, title, what: `is on ${t.lines} lines` });
       if (t.iconAlone) bad.push({ width, title, what: 'its supervisor\'s icon is on a line by itself' });
-      for (const b of t.breaks) if (!WORD_ENDS.has(b[0])) bad.push({ width, title, what: `broken within a word at ${b}` });
-      const by = li.querySelector('.by');
-      const em = parseFloat(getComputedStyle(li).fontSize) || 13;
-      /* A ticked row's state is cut only once its title is down to 4em. Cut by a fraction of a pixel, it already shows
-         the ellipsis, which the element's whole-pixel widths do not reveal, so the step measures its words as drawn: a
-         copy of the state laid out at its own width beside it, in the page's font at the page's zoom. A canvas's
-         measure is not that: in a window zoomed out on macOS its system font measures 0.1px wider there than the page
-         draws it. */
-      const doing = li.querySelector('.doing');
-      if (doing && width > 420 && doing.textContent) {
-        const copy = doing.cloneNode(true);
-        copy.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none;flex:none';
-        li.appendChild(copy);
-        const words = copy.getBoundingClientRect().width;
-        copy.remove();
-        const box = doing.getBoundingClientRect().width, room = name.getBoundingClientRect().width;
-        if (box + 0.05 < words && room > 4 * parseFloat(getComputedStyle(name).fontSize) + 1) {
-          bad.push({ width, title, what: `its state is cut (${box.toFixed(2)}px of ${words.toFixed(2)}) while its title still has ${Math.round(room)}px` });
-        }
-      }
-      if (by && width > 420 && t.lines > 1 && by.getBoundingClientRect().width > 4 * em + 1.5) {
-        bad.push({ width, title, what: `wraps while "a supervisor" has ${Math.round(by.getBoundingClientRect().width)}px` });
+      const em = parseFloat(getComputedStyle(name).fontSize) || 13;
+      const n = name.getBoundingClientRect(), whole = words(li, name);
+      /* Cut by a fraction of a pixel, a title already shows the ellipsis, which its whole-pixel widths do not reveal. */
+      const cut = n.width + 0.05 < whole;
+      const least = Math.min(8 * em, panel / 4, whole);
+      if (n.width + 0.5 < least) bad.push({ width, title, what: `is ${n.width.toFixed(2)}px wide, under the ${least.toFixed(2)}px it keeps` });
+      /* A state or "a supervisor" on the title's line gives way first, down to 4em or its own width. */
+      for (const el of li.querySelectorAll('.doing, .by')) {
+        const r = el.getBoundingClientRect();
+        if (!cut || !el.textContent || Math.abs((r.top + r.bottom) / 2 - (n.top + n.bottom) / 2) > 4) continue;
+        const keep = Math.min(4 * em, words(li, el));
+        if (r.width > keep + 1) bad.push({ width, title, what: `is cut (${n.width.toFixed(2)}px of ${whole.toFixed(2)}) while "${el.textContent}" beside it has ${r.width.toFixed(2)}px` });
       }
       if ([...li.children].some((c) => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().right > edge + 0.5)) bad.push({ width, title, what: 'runs past the right edge' });
     }
@@ -247,8 +249,8 @@ async function run(t) {
     }
     const swept = await f.evaluate(sweep, { html, ...SWEEP });
     read.push({ sweep: SWEEP, bad: swept });
-    check(!swept.length, `supervisor-narrow: at every width from ${SWEEP.from} to ${SWEEP.to}px no supervisor's icon is on a line by itself, no title is broken within a word, `
-      + 'no supervisor\'s title wraps while its "a supervisor" has more than 4em, no state is cut while its title has more than 4em, and nothing runs past the right edge', swept);
+    check(!swept.length, `supervisor-narrow: at every width from ${SWEEP.from} to ${SWEEP.to}px every title is on one line, no supervisor's icon is on a line by itself, `
+      + 'no title is narrower than the least of 8em, a quarter of the panel and its words, no title is cut while a state or "a supervisor" beside it has more than 4em, and nothing runs past the right edge', swept);
     await f.evaluate(restore).catch(() => {});
     const back = await f.evaluate(scrollBack).catch((e) => ({ error: String(e && e.message) }));
     read.push({ scrollBack: back });
