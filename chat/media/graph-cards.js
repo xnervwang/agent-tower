@@ -38,6 +38,10 @@
  *                                              'background' | 'none' for a card border, 'youBadge', or 'text' for
  *                                              words alone
  *   GraphCards.fit(text, width, font)          `text` cut with an ellipsis to fit `width` px
+ *   GraphCards.tip(node, words)                gives `node` its hover: its title where the page draws its own tips
+ *                                              (claude-page-tip.js), else an SVG <title> in it; '' takes it away. A
+ *                                              card's, chip's, line's and count's `tip` (a count's own `countTip`) is
+ *                                              given so
  *
  * Plain functions, no state but a canvas to measure text with; exported for node too, where only the arithmetic works.
  */
@@ -81,6 +85,23 @@
     return e;
   };
   const text = (parent, attrs, words) => { const t = el('text', attrs, parent); t.textContent = words; return t; };
+
+  /* Whether the page draws its own tips: claude-page-tip.js takes the title of the element under the pointer, but not
+     on a Codex page, which keeps the browser's. */
+  const pageTips = () => !!(root && root.ClaudePageTip) && !!doc && !(doc.body && doc.body.dataset && doc.body.dataset.look === 'codex');
+  /* Gives `node` the hover `words`, or none for '': its title where the page draws its own tips, else an SVG <title>
+     inside it, which the browser shows. */
+  function tip(node, words) {
+    const w = words == null ? '' : String(words);
+    if (pageTips()) {
+      if (w) node.setAttribute('title', w); else node.removeAttribute('title');
+      return;
+    }
+    let t = [...node.childNodes].find((c) => c.nodeType === 1 && String(c.tagName).toLowerCase() === 'title') || null;
+    if (!w) { if (t) t.remove(); return; }
+    if (!t) t = el('title', {}, node);
+    t.textContent = w;
+  }
 
   function defs(svg) {
     if (svg.querySelector('defs.gc-defs')) return;
@@ -133,7 +154,7 @@
     const whole = ways.find((m) => widthOf(m, fontOf(11)) <= room);
     const meta = room < 56 ? '' : whole || fit(ways[ways.length - 1] || '', room, fontOf(11));
     if (meta && !/^.{0,3}…$/.test(meta)) text(g, { x: 29, y: h - 8, class: 'gc-meta' }, meta);
-    if (spec.tip) { const t = el('title', {}, g); t.textContent = spec.tip; }
+    if (spec.tip) tip(g, spec.tip);
     return g;
   }
 
@@ -145,7 +166,7 @@
       tabindex: 0, role: 'button', ...(spec.key ? { 'data-key': spec.key } : {}) }, parent);
     el('rect', { class: 'gc-frame', width: w, height: h, rx: 11 }, g);
     text(g, { x: w / 2, y: 15, 'text-anchor': 'middle', class: 'gc-chip-text' }, fit(spec.text, w - 14, font));
-    if (spec.tip) { const t = el('title', {}, g); t.textContent = spec.tip; }
+    if (spec.tip) tip(g, spec.tip);
     g.dataset.w = String(w);
     return g;
   }
@@ -288,7 +309,7 @@
       spec.avoid || null, spec.reach || null);
     const line = el('path', { d: p.d, class: `gc-edge gc-${kind}`, 'marker-end': `url(#gc-head-${kind})`,
       ...(spec.fromKey ? { 'data-from': spec.fromKey } : {}), ...(spec.toKey ? { 'data-to': spec.toKey } : {}) }, parent);
-    if (spec.tip) { const t = el('title', {}, line); t.textContent = spec.tip; }
+    if (spec.tip) tip(line, spec.tip);
     if (spec.label !== undefined && spec.label !== '' && labels) {
       const s = String(spec.label);
       const w = Math.ceil(widthOf(s, fontOf(10, 600))) + 8;
@@ -297,7 +318,7 @@
         ...(spec.fromKey ? { 'data-from': spec.fromKey } : {}), ...(spec.toKey ? { 'data-to': spec.toKey } : {}) }, labels);
       el('rect', { x: -w / 2, y: -7, width: w, height: 14, rx: 7 }, g);
       text(g, { x: 0, y: 3.5, 'text-anchor': 'middle' }, s);
-      if (spec.tip) { const t = el('title', {}, g); t.textContent = spec.tip; }
+      if (spec.countTip || spec.tip) tip(g, spec.countTip || spec.tip);
     }
     return line;
   }
@@ -324,5 +345,5 @@
     }
   }
 
-  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, pair, hits, cubic, countSpot, crossings };
+  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, tip, anchor, path, pair, hits, cubic, countSpot, crossings };
 }));

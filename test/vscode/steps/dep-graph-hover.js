@@ -10,6 +10,7 @@ module.exports = {
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('dep-graph');
     const steady = require(path.join(__dirname, 'lib', 'hover-steady.js'));
+    const DGK = (id) => `codex:${id}`;
     await exec('workbench.action.closePanel');
     await exec('workbench.action.closeSidebar');
     await exec('agentTower.openDependencyGraph');
@@ -34,6 +35,16 @@ module.exports = {
     const bad = steady.faults(readings);
     check(targets.length >= 10 && !bad.length, 'the pointer across the graph\'s cards, lines, counts and buttons puts no node in the page or takes none out but inside the element under it and the tip, and moves no card or button',
       { hovers: readings.length, faults: bad.slice(0, 8) });
+    /* Each of them shows the page's own tip; a card's starts with its whole title. */
+    const tipless = readings.filter((r) => !r.tip).map((r) => `${r.what} "${r.words}"`);
+    check(!tipless.length, 'every card, the more box, every line, count and button of the bar shows the page\'s own tip', { tipless, tips: readings.map((r) => (r.tip || '').split('\n')[0]) });
+    const csv = (await f.$$(`#graph .gc-card[data-key="${DGK('dg-csv')}"]`))[0];
+    if (check(!!csv, 'the CSV export\'s card is drawn', null)) {
+      const [r] = await steady.pass({ page, sleep }, f, [{ what: 'the CSV export\'s card', el: csv }]);
+      check(!!r.tip && r.tip.split('\n')[0] === 'Add CSV export' && /rows wait on your answer/.test(r.tip), 'a card\'s tip has its whole title, where it is and what each badge counts', r.tip);
+      await look('dep-graph-hover-card', { expect: 'The Conversation dependencies tab, the pointer on the card "Add CSV export", and next to it the page\'s own tip on the raised surface with a thin edge, one fact a line: its title, where it is, its state, its rows doing and waiting, how many of them wait on you and on a conversation not named, and its latest line. No card or line moved.' },
+        page.locator('#workbench\\.parts\\.editor'));
+    }
     await page.mouse.move(2, 2);
   })(); },
 };

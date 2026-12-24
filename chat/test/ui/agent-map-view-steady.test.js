@@ -181,6 +181,23 @@ test('a map that says what the picture shows draws nothing again; one where a ca
   for (const l of svg.querySelectorAll('.am-lines .gc-edge[data-from]')) assert.equal(l.classList.contains('gc-dim'), l.dataset.from !== key && l.dataset.to !== key);
 });
 
+test('the pointer gone straight out of the page from over a card, the canvas told nothing: the page\'s own leave lights every line again, and so does the check while they are lit', async () => {
+  const p = viewOn();
+  const svg = p.canvas.querySelector('svg');
+  const lines = [...svg.querySelectorAll('.am-lines .gc-edge[data-from]')];
+  const card = svg.querySelector('.gc-card.gc-me');
+  const lit = async () => { over(p, card.querySelector('.gc-frame')); await sleep(p.MV.HOVER_MS + 60); assert.ok(lines.some((l) => l.classList.contains('gc-dim'))); };
+  await lit();
+  p.doc.hovered = null;
+  p.doc.body.dispatchEvent(p.doc.event('pointerout', { relatedTarget: null }));
+  assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'out of the document: every line lit at once');
+  await lit();
+  /* Nothing told at all: the pointer is simply not over the canvas any more. */
+  p.doc.hovered = null;
+  await sleep(p.MV.LIT_CHECK_MS + 100);
+  assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'the check while lines are lit finds the pointer gone and lights them all');
+});
+
 test('the tables, given a map whose only change is a running time, write that time in its cell and keep every row and every other cell', async () => {
   const p = viewOn();
   p.view.setMode('table');
@@ -197,9 +214,12 @@ test('the tables, given a map whose only change is a running time, write that ti
   assert.deepEqual([...p.tables.querySelectorAll('tr.mv-row')], rows, 'the same rows');
   assert.deepEqual([...p.tables.querySelectorAll('td')], cells, 'the same cells');
   assert.notEqual(time.textContent, was, 'the time moved on');
-  assert.equal(time.title, time.textContent, 'its hover says the new time');
-  const touched = new Set(p.doc.records.map((r) => r.target));
-  assert.ok([...touched].every((n) => n.classList.contains('mv-col-ran')), `only the Time cells change: ${[...touched].map((n) => n.className).join(', ')}`);
+  assert.equal(time.title.split('\n')[0], time.textContent, 'its hover says the new time');
+  /* The running items' rows alone: their Time cells' words, and the hovers that say how long they ran. */
+  const running = new Set([...p.tables.querySelectorAll('td.mv-col-ran')].filter((td) => td.textContent).map((td) => td.parentNode));
+  const touched = p.doc.records.filter((r) => !(r.target.classList.contains('mv-col-ran') && r.kind !== 'attribute'));
+  assert.ok(touched.every((r) => r.kind === 'attribute' && r.what === 'title' && running.has(r.target.parentNode)),
+    `only the Time cells' words and the running rows' hovers change: ${touched.map((r) => `${r.kind} ${r.what && r.what.tagName ? r.what.tagName : r.what} @ ${r.target.className}`).join(', ')}`);
   /* The pointer on a row, over its cells: nothing changes. */
   p.doc.records = [];
   for (const td of rows[0].children) over(p, td);

@@ -20,7 +20,9 @@
     "agent-map-view-10-claude-details",
     "agent-map-view-11-claude-waits-hover",
     "agent-map-hover-01-graph-tip",
-    "agent-map-hover-02-table-tip"
+    "agent-map-hover-02-table-tip",
+    "agent-map-hover-03-graph-card",
+    "agent-map-hover-04-table-header"
   ],
   "settings": [],
   "commands": [],

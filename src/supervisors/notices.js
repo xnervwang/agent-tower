@@ -139,8 +139,10 @@ const kidsOf = (n) => (n && Array.isArray(n.children) ? n.children : []);
    (`asks`, their words; `askRows`, "<num>\n<words>" each; `askIds`, "<num>\n<title>" each, what tells one question from
    another), the keys open rows wait on (`awaits`), its rows waiting on something outside it (`outside`, { num, title,
    waitingOn, note }) and its brief. */
-function planOf(file) {
-  const d = file ? readJson(file) : null;
+function planOf(file) { return planFrom(file ? readJson(file) : null); }
+
+/* planOf for a plan already parsed (`d`, null when there is none or it does not parse). */
+function planFrom(d) {
   const out = { doing: [], rows: [], asks: [], askRows: [], askIds: [], awaits: new Set(), outside: [], brief: null };
   if (!d || typeof d !== 'object') return out;
   const walk = (nodes, prefix) => (Array.isArray(nodes) ? nodes : []).forEach((n, i) => {
@@ -285,6 +287,22 @@ function create(deps) {
       toldAt.set(s, toldSig(s));
     } catch (_) { /* told again after a restart */ }
   };
+  /* Each plan file's last parse (`d`) and what planFrom read from it (`plan`), kept while the file's inode, size and
+     modification time stay the same, as src/views.js keeps its plans: a pass reads again only the plans that changed.
+     A file rewritten in place within the same millisecond to the same size is not seen as changed until it changes
+     again. A file no conversation in the list names any more is let go at the start of a pass. */
+  const planCache = new Map();
+  const planDataOf = (file) => {
+    let st = null;
+    try { st = file ? fs.statSync(file) : null; } catch (_) { st = null; }
+    if (!st) { if (file) planCache.delete(file); return { d: null, plan: planFrom(null) }; }
+    const had = planCache.get(file);
+    if (had && had.ino === st.ino && had.size === st.size && had.mtimeMs === st.mtimeMs) return had;
+    const d = readJson(file);
+    const got = { ino: st.ino, size: st.size, mtimeMs: st.mtimeMs, d, plan: planFrom(d) };
+    planCache.set(file, got);
+    return got;
+  };
   const loadGiven = () => { const d = readJson(path.join(deps.dir, GIVEN_FILE)); return d && typeof d === 'object' ? d : {}; };
   const saveGiven = (given, at) => {
     for (const id of Object.keys(given)) {
@@ -338,7 +356,7 @@ function create(deps) {
    * not told.
    */
   const closedOf = (planFile, mark) => {
-    const d = planFile ? readJson(planFile) : null;
+    const d = planDataOf(planFile).d;
     const seen = [];
     (Array.isArray(d && d.nodes) ? d.nodes : []).forEach((n, i) => {
       if (!n || !CLOSED_STATES.has(n.state)) return;
@@ -363,8 +381,9 @@ function create(deps) {
        by that turn. */
     const endedBefore = new Map(endedSeen), busyFromBefore = new Map(busyFrom);
     const { after, ran, woke } = settled(list, at);
-    const plans = new Map();
-    const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
+    const named = new Set(list.map((c) => c.plan).filter(Boolean));
+    for (const f of [...planCache.keys()]) if (!named.has(f)) planCache.delete(f);
+    const plan = (k) => planDataOf((byKey.get(k) || {}).plan).plan;
     const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
     /* When each conversation stopped, followed for every one, so that one stopped before a supervisor ticked it is
        timed from its stop: from the pass that saw it stop, or, for one already stopped when this place first saw it (as

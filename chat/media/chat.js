@@ -15772,8 +15772,10 @@
     const me = agentMap && agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {};
     const dot = agentMap ? meDot(me, agentMap) : headWaits ? 'waiting' : head && head.status && head.status !== 'idle' ? 'working' : '';
     const engine = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode', Antigravity: 'antigravity' }[AGENT] || '';
+    /* `turnStartedAt`: when its turn under way started, for its card's hover. */
     MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(),
-      me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot, engine } });
+      me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot, engine,
+        turnStartedAt: head && head.status && head.status !== 'idle' && Number(head.turnStartedAt) > 0 ? Number(head.turnStartedAt) : 0 } });
   }
   function setMapView(on, { tell = true } = {}) {
     if (!MV) { if (on) openMap(); return; }

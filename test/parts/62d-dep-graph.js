@@ -23,7 +23,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const plan = (id, nodes) => { const f = path.join(dir, `${id}.json`); fs.writeFileSync(f, JSON.stringify({ nodes })); return readPlanAt(f, id); };
   const wait2 = (key, title) => ({ title: `wait on ${title}`, state: 'waiting', waitingOn: 'session', awaits: { session: key, title } });
   const convs = new Map([
-    [A, { title: 'A', where: { kind: 'here', label: 'this window' }, plan: plan(A, [wait2(B, 'B'), wait2(B, 'B'), { title: 'ask', state: 'waiting', waitingOn: 'user', question: 'Go?' },
+    [A, { title: 'A', where: { kind: 'here', label: 'this window' }, dot: 'working', plan: plan(A, [wait2(B, 'B'), wait2(B, 'B'), { title: 'ask', state: 'waiting', waitingOn: 'user', question: 'Go?' },
       { title: 'later', state: 'discussing', waitingOn: 'user', question: 'Maybe?' }, { title: 'which', state: 'waiting', waitingOn: 'session' }, { title: 'doing it', state: 'doing' }]),
     reply: { text: '## Done\n\nAll **good** now.', at: 1 } }],
     [B, { title: 'B', where: { kind: 'window', label: 'proj' }, plan: plan(B, [wait2(A, 'A')]) }],
@@ -44,6 +44,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const v = graphs.viewOf(g, new Set([A]));
   eq([v.center.map((n) => n.key), v.ring.map((n) => n.key).sort()], [[A], [B, C].sort()], 'the window\'s conversation is in the middle, those connected to it around it');
   eq(v.others.count, 1, 'the rest that has rows under way is folded into one box');
+  eq([v.others.titles, graphs.viewOf(g, new Set([A]), { all: true }).others.titles], [['D'], []], 'the folded box lists the titles folded into it, for its hover; with Show all, none');
   eq(v.edges.some((e) => e.to === 'others' || e.from === 'others'), true, 'and an edge into the folded ones goes to that box');
   const all = graphs.viewOf(g, new Set([A]), { all: true });
   eq([all.others.count, all.outer.map((n) => n.key)], [0, [D]], 'Show all draws the folded ones too');
@@ -53,6 +54,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([links.supervisors.map((s) => [s.key, s.lead]), links.rows.length, links.rows[0].awaits.mutual, links.waitedBy.map((w) => w.key), links.relays.map((r) => [r.key, r.direction, r.count, r.at]),
     links.talks.map((t) => [t.key, t.count])], [[[C, true]], 5, true, [B], [[C, 'in', 2, 9]], [[B, 3]]],
   'the agent map view gets the supervisors, the rows under way with what they wait on, those waiting on it, relays and messages');
+  const waiter = graphs.linksOf(g, B).waitedBy.find((w) => w.key === A);
+  eq(waiter && [waiter.dot, waiter.last, waiter.lastAt, waiter.doing, waiter.subagents], ['working', 'Done', 1, 1, null],
+    'each other conversation of the links carries its state, its latest line and when, its rows doing and its subagents (null where not known), for its hover on the map');
+  eq(['dot', 'last', 'lastAt', 'doing', 'subagents'].every((k) => k in links.supervisors[0]), true, 'a supervisor the graph has no plan of carries them too');
   const noted = graphs.planPart(plan('ffffffff-1111-4222-8333-444444444444', [{ title: 'review', state: 'waiting', waitingOn: 'someone', note: ' the maintainer\n  of the repo ' },
     { title: 'ci', state: 'waiting', waitingOn: 'build' }]), '');
   eq(noted.rows.map((r) => [r.number, r.note]), [['1', 'the maintainer of the repo'], ['2', '']],
@@ -84,6 +89,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* The graph tab's layout. */
   const page = require(path.join(root, 'src', 'page', 'dep-graph-page.js'));
+
+  /* Its hovers, the page's own tip, in the tab's words. */
+  const { wordsFor } = require(path.join(root, 'src', 'dep-graph-view.js'));
+  const wEn = wordsFor('en');
+  const t = (h, m) => new Date(2026, 11, 23, h, m, 0).getTime();
+  const card = { key: A, sessionId: A, title: 'Add CSV export', where: { kind: 'window', label: 'proj' }, dot: 'working', doing: 1, waitsUser: 2, waitsUnknown: 1, waitedBy: 3,
+    subagents: 2, supervisor: true, last: 'Wrote the exporter', lastAt: t(14, 5), rows: [{ number: '1', title: 'Write the exporter', state: 'doing' }, { number: '2', title: 'Column order', state: 'waiting' }] };
+  eq(page.cardTip(card, wEn, t(14, 30)).split('\n'), ['Add CSV export', 'window proj', 'working', 'Rows: 1 doing, 1 waiting', '1. Write the exporter', '2 rows wait on your answer',
+    '1 rows wait on a conversation the plan does not name', '3 rows of other conversations wait on it', '2 subagents running', 'Supervises other conversations', 'Latest, 14:05: Wrote the exporter'],
+  'a card\'s hover says all the model has of it: where, its state, its rows, what each badge counts, who waits on it, its subagents and its latest line with its time');
+  eq(page.othersTip({ count: 3, waitsUser: 1, titles: ['Budget alerts', 'Docs site refresh'] }, wEn).split('\n'), ['3 more · 1 wait on you', 'A click draws them all', 'Folded into this box:', 'Budget alerts', 'Docs site refresh', '\u2026'],
+    'the more box\'s hover: its words whole, what a click does, and the titles folded into it');
+  const named = (k) => ({ [A]: 'Add CSV export', [B]: 'Review' }[k] || k);
+  eq([page.edgeTips({ kind: 'wait', from: A, to: B, count: 2, mutual: true, rows: [{ number: '2', title: 'Rounding' }] }, named, wEn),
+    page.edgeTips({ kind: 'manage', from: B, to: A, lead: false, rows: [] }, named, wEn).tip],
+  [{ tip: 'Add CSV export and Review wait on each other\n2. Rounding', countTip: '2 rows wait\n2. Rounding' }, 'Review observes Add CSV export'],
+  'a line\'s hover says who waits on or leads whom by name with the rows it stands for, its count how many rows wait');
+  const zh = wordsFor('zh-cn');
+  eq(page.cardTip({ ...card, supervisor: false, lastAt: 0, last: '' }, zh, t(14, 30)).split('\n').slice(0, 4), ['Add CSV export', '窗口 proj', '在做', '行：在做 1，在等 1'], 'in Chinese too');
+  const tabHtml = fs.readFileSync(path.join(root, 'src', 'dep-graph-view.js'), 'utf8');
+  eq([/media\('claude-page-tip\.js'\)/.test(tabHtml), /media\('claude-page-tip\.css'\)/.test(tabHtml), tabHtml.indexOf("media('claude-page-tip.js')") < tabHtml.indexOf("media('graph-cards.js')")],
+    [true, true, true], 'the tab loads the page\'s tip and its look, before the cards that give it their titles');
   const lay = page.layout(Object.assign({}, v, { edges: v.edges }));
   const boxes = [...lay.at.values()];
   const apart = boxes.every((p, i) => boxes.every((q, j) => i === j || Math.abs(p.x - q.x) >= page.W || Math.abs(p.y - q.y) >= page.H));

@@ -28,12 +28,14 @@
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
  * leaves them to the window, where Playwright's own Meta keys would have the browser select, undo or paste by itself
- * and hide a box that leaves the key unhandled. Afterwards the step puts back agentTower.chat.codex.channels, which it
- * points at the stand-in app-server for the Codex page.
+ * and hide a box that leaves the key unhandled. A key that did its work while another part of the window took the focus
+ * from the page is read again once the page, its editor focused again, has put the focus back in the box. Afterwards the
+ * step puts back agentTower.chat.codex.channels, which it points at the stand-in app-server for the Codex page.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
 const opencode = require('./opencode-turns');
+const { focusOwner } = require('./focus-owner');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -140,7 +142,16 @@ async function run(t) {
     const set = async (words, start, end = start) => { await f.evaluate(putIn, [words, start, end]); await sleep(60); };
     const expect = async (what, key, want, ms) => {
       await press(key);
-      const { r, held } = await settle(f, want, ms);
+      let { r, held } = await settle(f, want, ms);
+      /* The key did its work, but the page lost the focus as it was handled: another part of the window took it (seen in
+         macOS's virtual machines), which leaves no element of the page focused. With the page's editor focused again,
+         the page puts the focus back in the box, and it is read again. A key that moves the focus elsewhere in the page
+         still fails. */
+      if (held && !r.focused && !(await f.evaluate(() => document.hasFocus()).catch(() => true))) {
+        console.log(`  note  ${name}: the page lost the focus after ${key}, to ${await focusOwner(page)}; its editor is focused again`);
+        await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
+        ({ r, held } = await settle(f, (x) => want(x) && x.focused, 3000));
+      }
       check(held && r.focused, `${name}: ${what} (${key})`, r);
       return r;
     };
