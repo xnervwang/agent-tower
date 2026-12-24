@@ -303,7 +303,9 @@ Background work can keep running after a turn. When that work ends and the conve
 
 The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
 
-After a turn ends, whoever started it, Agent Tower checks for top-level plan rows the conversation marked done or dropped. It does not report nested rows. The lead hears about each closed row once. If the lead has received no notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, Agent Tower reports the closed rows at once. Otherwise, it reports them when that interval ends, along with any other changes since the last notice. Closed rows can bring a notice of their own. Questions in the plan that no longer need an answer from you come only with the next notice the lead gets for another reason.
+When a turn ends, whoever started it, Agent Tower checks which plan rows the conversation marked done or dropped. It reports each closed row to the lead once, leaving out rows nested under another one.
+
+If the lead has received no notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, Agent Tower sends a separate notice for the closed rows at once. Otherwise, it waits until the interval ends and includes the rows with the other changes since the last notice. If a plan question no longer needs your answer, Agent Tower includes that change only in the next notice the lead gets for another reason.
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 
@@ -317,11 +319,13 @@ For a conversation that isn't on any chat page, Agent Tower sends the idle notic
 
 ### When a turn keeps working without a change to the plan
 
-The lead gets a notice after a conversation works for 30 minutes in the same turn without a change to its plan. The plan is unchanged if it has the same rows in the same states and the same status text. Saving the plan again with the same content does not count as a change. A conversation without a plan gets no such notice.
+The lead gets a notice when a conversation works for 30 minutes in one turn without a change to its plan. The plan is unchanged if it has the same rows in the same states and the status text in the conversation's [brief](conversations-panel.md#what-the-brief-shows) stays the same. Saving the plan again with the same content does not count as a change. A conversation without a plan gets no such notice.
 
-The notice names the conversation and says since when the turn has been working and since when its plan has stayed the same. It suggests looking at the conversation's latest reply to see whether it is stuck. Agent Tower groups the notice with other changes. If the turn ends while the notice waits, Agent Tower does not send it.
+The notice names the conversation, gives the time the turn started working and the time its plan last changed, and suggests reading the conversation's latest reply to see whether it is stuck. Agent Tower groups the notice with other changes. If the turn ends before the notice goes out, Agent Tower drops it.
 
-The notice repeats 1, 2 and 4 hours after the first notice while the same turn keeps working and the plan stays the same. A plan change starts the count again from that change. A wait for your permission, answer or approval ends the count. It starts again when the conversation goes back to work. The notices stop when the turn ends. The fourth notice says it is the last, and the lead gets no more for that turn.
+While the same turn keeps working with the same plan, the lead gets reminders 1, 2 and 4 hours after the first notice. The fourth notice says it is the last.
+
+A plan change starts a new 30-minute wait, followed by a first notice and up to three reminders. If the conversation waits for your permission, answer or approval, Agent Tower stops that schedule. When the conversation goes back to work, the schedule starts over with the 30-minute wait. The notices stop when the turn ends.
 
 ### When two conversations message each other too often
 
