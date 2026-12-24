@@ -76,13 +76,18 @@ async function run(t) {
   const chatTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")'
     + '.map((x) => ({ id: x.input.uri.path.split("/")[1], uri: x.input.uri.toString(), active: x.isActive }));');
   const closeTab = (id) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
-  /* The frame of the page of conversation `id` that lies over the side bar. */
+  /* The frame of the page of conversation `id` that VS Code shows over the side bar. A webview keeps a page it is given
+     in a hidden frame of its own, beside the page it shows, until it shows the new page in place of that one; a page
+     in that hidden frame is not on the screen and gets none of the extension's messages, and the page made in its
+     place when it never comes forward (chat/src/ui/page-rebuild.js) is in another frame. */
   const inSide = (id, ms) => until(async () => {
     const area = await page.locator(SIDE).first().boundingBox().catch(() => null);
     if (!area) return null;
     for (const fr of page.frames()) {
       try {
         if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.conversation || '')) !== id) continue;
+        const own = fr.parentFrame() ? await fr.frameElement() : null;
+        if (own && !(await own.isVisible())) continue;
         let top = fr;
         while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
         const el = top.parentFrame() ? await top.frameElement() : null;

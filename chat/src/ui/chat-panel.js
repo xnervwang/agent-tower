@@ -199,7 +199,9 @@
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
- * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * and holds what it would post until the new page is 'ready'. It builds the page again too, twice at most, when the
+ * page asked for its view and did not say it took it ('viewTaken'), as a page the editor never shows does not.
+ * `log(line)`, optional, gets a line for each of those builds.
  */
 const path = require('path');
 const fs = require('fs');
@@ -2498,8 +2500,10 @@ ${files.scripts}
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
      a reply may link to: the page draws the replies with their links the first time, where a list that came after a
      long conversation's rows would have it draw every reply again. With `inPlace`, the page's rows are the view's
-     first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. */
-  sendReset(shift = 0, { drop = 0, inPlace = false } = {}) {
+     first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. `asked`, when
+     not 0, the number of the view the page's 'ready' asked for, which the page names back once it has the reset
+     ('viewTaken'). */
+  sendReset(shift = 0, { drop = 0, inPlace = false, asked = 0 } = {}) {
     this.posted = this.state;
     this.mapKey = '';
     /* The links go after the reset, below. */
@@ -2508,7 +2512,7 @@ ${files.scripts}
     this.postPeerOrder();
     this.postConversations();
     if (inPlace) this.post({ type: 'update', items: this.state.items, head: this.pageHead(vm.head(this.state)) });
-    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}) });
+    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}), ...(asked > 0 ? { asked } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3479,6 +3483,10 @@ ${files.scripts}
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
         break;
+      /* The page took the view its 'ready' asked for. */
+      case 'viewTaken':
+        this.rebuild.took(msg.asked);
+        break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
       case 'partBroke': {
@@ -3515,7 +3523,9 @@ ${files.scripts}
              ones, so that the row it drew stays the row it shows; a reset would make every row anew. */
           const inPlace = this.adoptedPage && keptRows(msg.rows, this.state.items);
           this.adoptedPage = false;
-          this.sendReset(0, { inPlace });
+          /* A reset goes with the number of the view, which a page the editor never shows does not take
+             (src/ui/page-rebuild.js). An update in place goes to the page already shown, which says nothing of it. */
+          this.sendReset(0, { inPlace, asked: inPlace ? 0 : this.rebuild.asked(msg.tellsTaken === true) });
         }
         /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
            before the page was ready. */
@@ -4936,6 +4946,9 @@ ${files.scripts}
 
   /* How the page was built again: { reports, built, waiting, gaveUp } (src/ui/page-rebuild.js). */
   rebuilds() { return this.rebuild.state(); }
+
+  /* How the page was built again for a view it asked for and did not take: { asked, built, gaveUp }. */
+  viewBuilds() { return this.rebuild.views(); }
 
   dispose() {
     if (this.disposed) return;

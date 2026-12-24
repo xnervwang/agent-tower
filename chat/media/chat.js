@@ -907,6 +907,13 @@
     };
   }
 
+  /* What the page tells the extension once message `m` comes: for a reset that answers its 'ready' with the number of
+     that view (`asked`), that it took that view ('viewTaken'), so that the extension does not build the page again as
+     one the editor never shows (src/ui/page-rebuild.js); null for any other message. */
+  function viewTaken(m) {
+    return m && m.type === 'reset' && Number.isInteger(m.asked) && m.asked > 0 ? { type: 'viewTaken', asked: m.asked } : null;
+  }
+
   /* A path: an optional drive, ./, ../ or root, folders, and a name; then :line, :line:column or #Lline. */
   const SEG = '[A-Za-z0-9_@+\\-][A-Za-z0-9_@+.\\-]*';
   const PATH = new RegExp(`(?<![\\w@+.\\-/\\\\:])((?:[A-Za-z]:[\\\\/]|\\.{1,2}[\\\\/]|[\\\\/])?(?:${SEG}[\\\\/])*${SEG})(?::(\\d{1,7})(?::(\\d{1,5}))?(?:-\\d{1,7})?|#L(\\d{1,7}))?(?![\\w/\\\\])`, 'g');
@@ -3720,6 +3727,7 @@
     uriPath,
     userMentions,
     verbSlot,
+    viewTaken,
     visibleChars,
     warningLead,
     webAddress,
@@ -20882,7 +20890,13 @@
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
      then taken in their order, as they would have been after a reset drawn at once. */
   const gate = P.messageGate(takeMessage, (err) => setTimeout(() => { throw err; }));
-  window.addEventListener('message', (e) => gate.put(e.data || {}));
+  /* The view the page asked for is told taken as it comes, not once a reset drawn before it lets it through. */
+  window.addEventListener('message', (e) => {
+    const m = e.data || {};
+    const took = P.viewTaken(m);
+    if (took) api.postMessage(took);
+    gate.put(m);
+  });
   function takeMessage(m) {
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (m.type === 'pictures') { keepPictures(m.pictures); return; }
@@ -21029,7 +21043,7 @@
       let zone = '';
       try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
       const rows = ordered.filter((e) => e.item && typeof e.item.id === 'string').map((e) => ({ id: e.item.id, kind: e.item.kind }));
-      api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked], rows });
+      api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked], rows, tellsTaken: true });
     } else if (m.type === 'earlier') {
       /* None came in: nothing waits for them any more. */
       if (m.ok === false) afterOlder = null;
@@ -21480,7 +21494,9 @@
   if (document.hasFocus()) input.focus();
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
-  api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });
+  /* It says each view it is sent in answer is told taken (P.viewTaken), so that the extension builds the page again
+     when that does not come. */
+  api.postMessage({ type: 'ready', tz, bookmarks: [...marked], tellsTaken: true });
   /* In the sidebar the page says its width, once and whenever it changes, so that a narrow view's title bar can leave
      out its Close button (src/host/chat-sidebar.js NARROW). */
   if (document.documentElement.dataset.place === 'sidebar') {

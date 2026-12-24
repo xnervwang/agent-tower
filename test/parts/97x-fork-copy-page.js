@@ -61,7 +61,7 @@ module.exports = async ({ eq, root }) => {
   /* The page */
   const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   const tells = page.split("api.postMessage({ type: 'bookmarks', ids: [...marked] });").length - 1;
-  eq([tells, page.includes("api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });"), /m\.type === 'marks'\) \{[\s\S]{0,900}marked\.add\(id\)[\s\S]{0,200}keep\(\{ bookmarks/.test(page)],
+  eq([tells, page.includes("api.postMessage({ type: 'ready', tz, bookmarks: [...marked], tellsTaken: true });"), /m\.type === 'marks'\) \{[\s\S]{0,900}marked\.add\(id\)[\s\S]{0,200}keep\(\{ bookmarks/.test(page)],
     [3, true, true], 'the page tells the host its bookmarks when it starts and each time they change, and takes a copy\'s');
   const panel = fs.readFileSync(path.join(root, 'chat', 'src', 'ui', 'chat-panel.js'), 'utf8');
   eq([/case 'bookmarks':\s+this\.pageMarks = pageMarksOf\(msg\.ids\);/.test(panel), /this\.heldMarks = forkMarks\.take\(/.test(panel), (panel.match(/this\.postHeldMarks\(\);/g) || []).length],
