@@ -222,8 +222,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       },
       dispose() {},
     });
+    /* The window's clock, which stands still while a judgment changes and changes back below, so that the change has not
+       lasted confirmMs by that clock however slow this machine is. */
+    let frozen = null;
+    const clock = () => (frozen !== null ? frozen : Date.now());
     const win = require(path.join(root, 'src', 'supervisors', 'window.js')).create({ vscode: b.vscode, host: core, showsHere: () => true, home: shared,
-      front: () => ({ sourceId: SID, sessionId: S }), link, hostEngines: ['opencode'], confirmMs: 400 });
+      front: () => ({ sourceId: SID, sessionId: S }), link, hostEngines: ['opencode'], confirmMs: 400, now: clock });
     const foreign = () => b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'xnervwang.codex-plus', features: ['messages', 'shows'],
       listConversations: async () => [conv('cx-other', 'Codex conversation')], shows: () => true, canDeliver: () => true,
       messaging: { generic: true, channels: [] }, deliverAnswer: async () => ({ outcome: 'submitted' }), madeRequest: () => true });
@@ -236,11 +240,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       const r1 = foreign();
       await listed(3);
+      frozen = Date.now();
       await win.step();
       const meanwhile = asked.slice();
       r1.registration.dispose();
       await listed(2);
       await win.step();
+      frozen = null;
       await wait(1500);
       eq([meanwhile, asked, win.hostKeeps()], [[true], [true], true],
         'a judgment that changes with the conversations and changes back before the next one asks nothing');

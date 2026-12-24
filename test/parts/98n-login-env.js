@@ -89,9 +89,13 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
   }
 
   {
-    const began = Date.now();
-    const r = await L.read({ ...as(shell('daemon', `(sleep 4) &\n${RUN}`)), env: { PATH: process.env.PATH } });
-    eq([r.ok, Date.now() - began < 3500], [true, true], 'a program a startup file left running with the output open does not keep the read waiting');
+    /* The program is still running when the read ends: the read did not wait for it. */
+    const pidFile = path.join(dir, 'daemon.pid');
+    const r = await L.read({ ...as(shell('daemon', `sleep 60 &\necho $! > '${pidFile}'\n${RUN}`)), env: { PATH: process.env.PATH } });
+    const pid = Number((() => { try { return fs.readFileSync(pidFile, 'utf8').trim(); } catch (_) { return ''; } })()) || 0;
+    const running = pid > 0 && (() => { try { process.kill(pid, 0); return true; } catch (_) { return false; } })();
+    if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
+    eq([r.ok, running], [true, true], 'a program a startup file left running with the output open does not keep the read waiting');
   }
 
   {

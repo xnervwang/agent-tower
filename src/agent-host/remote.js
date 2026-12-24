@@ -191,7 +191,8 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * configure again when it changes. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js),
  * makeClient(deps), version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
- * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, programMs (PROGRAM_MS), env (in place of process.env).
+ * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, programMs (PROGRAM_MS), env (in place of process.env),
+ * now() (the clock oldYieldSettleMs and oldYieldDueMs are counted by).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -375,6 +376,7 @@ function connectHost(options = {}) {
      request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then its
      send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs (as
      long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
+  const yieldClock = typeof options.now === 'function' ? options.now : Date.now;
   function yieldWhenStopped() {
     if (yieldTimer || disposed) return;
     const again = () => {
@@ -391,10 +393,10 @@ function connectHost(options = {}) {
       const cut = new Set(list.filter((c) => c && c.keeps !== true).map((c) => String(c.key || '')));
       /* Read again when the request is sent, so that a message sent after the list arrived is counted. */
       const sending = () => [...sendingPages.keys()].some((p) => cut.has(p.key));
-      if (!stoppedSince) stoppedSince = Date.now();
+      if (!stoppedSince) stoppedSince = yieldClock();
       const settle = options.oldYieldSettleMs >= 0 ? options.oldYieldSettleMs : 2000;
       const due = options.oldYieldDueMs >= 0 ? options.oldYieldDueMs : 10000;
-      if (Date.now() - stoppedSince < (sending() ? due : settle)) { wait(); return; }
+      if (yieldClock() - stoppedSince < (sending() ? due : settle)) { wait(); return; }
       log('asking the older conversation host to hand over while no conversation whose program it cannot leave to the next host is busy');
       askYield((m, p) => client.request(m, p));
     }, () => again());

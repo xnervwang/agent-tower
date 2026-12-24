@@ -112,7 +112,18 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
       eq(api.windows(), 0, `${L}: no window is connected`);
       const cwd = tmp(`sched-new-${engine}-cwd`);
       const events = [];
-      const sub = api.onEvent((x) => { if (x && x.ev && x.ev.type === 'userMessage') events.push({ key: x.key, text: String(x.ev.text || '') }); });
+      /* What the host's record of each conversation says as its turn ends, while it is open: the host closes one no window
+         shows idleConversationMs after that, which may be before the run's outcome is written. */
+      const atEnd = {};
+      const sub = api.onEvent((x) => {
+        if (x && x.ev && x.ev.type === 'userMessage') events.push({ key: x.key, text: String(x.ev.text || '') });
+        if (x && x.ev && x.ev.type === 'turnEnd' && !atEnd[x.key]) {
+          const rc = s.host.records.get(x.key);
+          const ar = api.record(x.key);
+          atEnd[x.key] = { cwd: rc ? String(rc.conv.cwd || '') : '', clients: rc ? rc.clients.size : -1, byUser: rc ? rc.lastTurnByUser : undefined,
+            mode: ar && ar.permission ? ar.permission.mode : undefined };
+        }
+      });
       const settings = engine === 'claude' ? { permissionMode: 'acceptEdits' } : engine === 'codex' ? { permissionMode: 'ask' } : {};
       const r = await runTask(s, engine, cwd, settings);
       sub.dispose();
@@ -121,11 +132,11 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
         `${L}: with no window the task's slot starts a new conversation, and the run ends done${r.run && r.run.outcome !== 'done' ? ` (${r.run.reason})` : ''}`);
       const first = events.find((e) => e.key === key);
       eq(!!first && first.text.startsWith(scheduledPrefix('Fresh start')), true, `${L}: its first message is the prompt under the task's first line`);
-      const rec = s.host.records.get(key);
-      eq([rec ? fs.realpathSync(String(rec.conv.cwd || '')) : '', rec ? rec.clients.size : -1, rec && rec.lastTurnByUser], [fs.realpathSync(cwd), 0, false],
+      const rec = atEnd[key] || { cwd: '', clients: -1, byUser: undefined, mode: undefined };
+      eq([rec.cwd ? fs.realpathSync(rec.cwd) : '', rec.clients, rec.byUser], [fs.realpathSync(cwd), 0, false],
         `${L}: it runs in the task's folder, no window attached, its turn not the user's`);
       if (engine === 'claude') {
-        eq([api.record(key) && api.record(key).permission && api.record(key).permission.mode, r.task.permission.recorded], ['acceptEdits', 'acceptEdits'], `${L}: it starts in the task's mode, which the task keeps`);
+        eq([rec.mode, r.task.permission.recorded], ['acceptEdits', 'acceptEdits'], `${L}: it starts in the task's mode, which the task keeps`);
         eq(String(r.run.summary || ''), 'PONG', `${L}: the run's summary is its reply`);
         const w = time.wallOf(r.slot, 'UTC');
         const title = `Fresh start ${w.year}-${String(w.month).padStart(2, '0')}-${String(w.day).padStart(2, '0')}`;
@@ -138,7 +149,7 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
         eq([again.run && again.run.outcome, key2.startsWith('claude:') && key2 !== key], ['done', true], `${L}: the task's next slot starts another conversation`);
       }
       if (engine === 'codex') {
-        eq(api.record(key) && api.record(key).permission && api.record(key).permission.mode, 'approval=on-request sandbox=workspaceWrite reviewer=user', `${L}: it runs in the task's mode`);
+        eq(rec.mode, 'approval=on-request sandbox=workspaceWrite reviewer=user', `${L}: it runs in the task's mode`);
         const starts = fs.readFileSync(codexLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.method === 'turn/start');
         eq(starts.length === 1 && starts[0].params.turnTrigger, 'agent_tower_schedule', `${L}: its turn is named as the schedule's`);
       }
