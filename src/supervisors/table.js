@@ -891,6 +891,38 @@ const turnLines = (c) => (c.status ? `\n  Its plan says: ${['doing', 'progress',
 const PEEK_TOOLS = '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
 const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.js only if you need its latest reply. If none of it needs the'
   + ' user, reply with exactly [[quiet]] or a single dash.';
+/* The most paths one list of an "overlap" line names; the rest are counted. */
+const MAX_PATHS = 10;
+const pathsWords = (list) => {
+  const l = Array.isArray(list) ? list : [];
+  return l.length > MAX_PATHS ? `${l.slice(0, MAX_PATHS).join(', ')} and ${l.length - MAX_PATHS} more` : l.join(', ');
+};
+const treeWords = (tr) => (tr ? `${tr.branch ? `on branch ${tr.branch}` : 'with a detached HEAD'} in ${tr.root}` : 'in another working tree');
+/*
+ * The line of an "overlap" entry: two conversations of one repository that changed the same files. `kind` "branch"
+ * has `files`, the paths both branches changed; "tree" has `mine` and `theirs`, what the conversation and the other one
+ * changed in the working tree they share, and `same`, those both changed. `trees` gives each one's { root, branch },
+ * `again` says the lead was told of this pair before (the lists hold only what is new since), and `both` that it leads
+ * the other one too; otherwise `otherLead` (and `otherLeadTitle`) names the other's lead, '' for none.
+ */
+function overlapLine(c, name, other) {
+  const trees = c.trees || {};
+  const lead = c.both ? '' : c.otherLead ? ` You do not lead ${other}; its lead is the supervisor ${c.otherLeadTitle ? `"${c.otherLeadTitle}" ` : ''}(${c.otherLead}).`
+    : ` No supervisor leads ${other}.`;
+  if (c.kind === 'tree') {
+    const root = (trees[c.id] || trees[c.other] || {}).root || '';
+    const said = [c.mine && c.mine.length ? `${name} changed ${pathsWords(c.mine)}` : '', c.theirs && c.theirs.length ? `${other} changed ${pathsWords(c.theirs)}` : '']
+      .filter(Boolean).join('; ');
+    const same = c.same && c.same.length ? ` Both changed ${pathsWords(c.same)}.` : '';
+    return c.again
+      ? `- ${name} (${c.id}) and ${other} (${c.other}) are still changing files in the same working tree, ${root}: since you were told, ${said}.${same}${lead}`
+      : `- ${name} (${c.id}) and ${other} (${c.other}) have both changed files in the last hour in the same working tree, ${root}: ${said}.${same} `
+        + `Each one's edits there, and a commit either makes there, can take in the other's.${lead}`;
+  }
+  return `- ${name} (${c.id}), ${treeWords(trees[c.id])}, and ${other} (${c.other}), ${treeWords(trees[c.other])}, have both changed `
+    + (c.again ? `more files since you were told: ${pathsWords(c.files)}. These files will meet when the two branches are merged too.`
+      : `these files: ${pathsWords(c.files)}. These files will meet when the two branches are merged.`) + lead;
+}
 
 function noticeText(list, names, details = {}, { tools = false } = {}) {
   const said = new Set();
@@ -930,7 +962,8 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
                       + 'status. Look at its latest reply to see whether it is stuck.')
                     : c.what === 'unwoken' ? `- ${name} (${c.id}): its background work has ended and no turn has run since, so it has not seen how that work ended.`
                       + (c.whys && c.whys.length ? ` Of that work, its ${c.whys.join('; its ')}.` : '')
-                      : `- ${name} (${c.id}) finished its turn.` + turnLines(c);
+                      : c.what === 'overlap' ? overlapLine(c, name, other)
+                        : `- ${name} (${c.id}) finished its turn.` + turnLines(c);
     if (!d || said.has(c.id)) return head;
     said.add(c.id);
     const more = [`  Now: ${d.state}${d.doing && d.doing.length ? '; doing: ' + d.doing.join(' · ') : ''}`];
