@@ -95,13 +95,14 @@ module.exports = {
       const all = [...card.querySelectorAll('rect.gc-badge')].map((x) => x.getBoundingClientRect().right);
       const fillOf = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).fill : ''; };
       return [k, { text: g.querySelector('text').textContent, icon: !!g.querySelector('path.gc-badge-icon'), last: Math.max(...all) === r.right,
-        corner: c.right - r.right < 12 && c.bottom - r.bottom < 8, fill: getComputedStyle(rect).fill, you: fillOf('rect.gc-badge-you'), plain: fillOf('rect.gc-badge-unknown'),
+        corner: [+card.querySelector('.gc-frame').getAttribute('width') - (+rect.getAttribute('x') + +rect.getAttribute('width')),
+          +card.querySelector('.gc-frame').getAttribute('height') - (+rect.getAttribute('y') + +rect.getAttribute('height'))], fill: getComputedStyle(rect).fill, you: fillOf('rect.gc-badge-you'), plain: fillOf('rect.gc-badge-unknown'),
         tip: g.getAttribute('title') || (g.querySelector('title') || {}).textContent || '' }];
     })), [DGK('dg-csv'), DGK('dg-review'), DGK('dg-flaky'), DGK('dg-sup')]);
     const marked = await until(async () => { const b = await badgesOf(); return b[DGK('dg-csv')] && b[DGK('dg-review')] && b[DGK('dg-flaky')] && b; }, 20000, 400);
     const csvBadge = (marked || {})[DGK('dg-csv')] || {};
     check(!!marked && csvBadge.text === '2' && marked[DGK('dg-review')].text === '1' && marked[DGK('dg-flaky')].text === '1' && !marked[DGK('dg-sup')]
-      && csvBadge.icon && csvBadge.last && csvBadge.corner && csvBadge.fill === csvBadge.plain && csvBadge.fill !== csvBadge.you,
+      && csvBadge.icon && csvBadge.last && Array.isArray(csvBadge.corner) && csvBadge.corner[0] >= 0 && csvBadge.corner[0] <= 8.5 && csvBadge.corner[1] >= 0 && csvBadge.corner[1] <= 4.5 && csvBadge.fill === csvBadge.plain && csvBadge.fill !== csvBadge.you,
     'a card whose conversation\'s changes overlap others has, last at its bottom right, two sheets and how many conversations, in the plain badge colour, not the yellow of waits on you; one that overlaps none has none', marked);
     check(/^Its changes overlap with 2 other conversations\n\nFix flaky date test\nSame working tree, \/work\/ledger: .*\nBoth changed:\n  test\/date\.test\.js\n\nReview: currency rounding\nBranch rounding in \/work\/ledger-review: these files meet when the two branches are merged\nBoth changed:\n  src\/export\/csv\.js\n  src\/money\/round\.js$/.test(csvBadge.tip || ''),
       'its hover says what the count counts, then each conversation, its working tree or branch and the files', csvBadge.tip);

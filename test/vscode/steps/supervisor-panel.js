@@ -141,9 +141,10 @@ module.exports = {
         && pa.label === 'Its changes overlap with 2 other conversations: Release supervisor, Docs pass' && pb.label === 'Its changes overlap with 1 other conversation: Port the parser'
         && pa.colour !== pa.link && pa.colour !== pa.text,
       'a row whose changes overlap others has two sheets at the text\'s size and the count of those conversations after its time, focusable, named for a screen reader, in a fainter colour than the row\'s words and not the link colour', ov);
-      const popOf = () => f.evaluate(() => { const p = document.querySelector('li.row .ovl .pop'); const li = p && p.closest('li'); const r = p && p.getBoundingClientRect();
-        return p && getComputedStyle(p).display !== 'none' ? { row: li.querySelector('.name').textContent, text: p.innerText, inside: r.right <= innerWidth + 0.5 && r.left >= -0.5 } : null; });
-      const ovMark = f.locator('li.row', { hasText: 'Port the parser' }).locator('.ovl');
+      const popOf = () => f.evaluate(() => { const p = [...document.querySelectorAll('li.row .ovl .pop')].find((x) => getComputedStyle(x).display !== 'none'); const li = p && p.closest('li'); const r = p && p.getBoundingClientRect();
+        return p ? { row: li.querySelector('.name').textContent, text: p.innerText, inside: r.right <= innerWidth + 0.5 && r.left >= -0.5 } : null; });
+      /* Port the parser's mark, found by its own name: Docs pass's box names Port the parser too. */
+      const ovMark = f.locator('li.row .ovl[aria-label^="Its changes overlap with 2 other conversations"]');
       await ovMark.focus();
       const byKey = await until(popOf, 5000, 200);
       check(!!byKey && byKey.row === 'Port the parser', 'the keyboard focus on it opens its box as the pointer does', byKey);
