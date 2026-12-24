@@ -26,7 +26,8 @@
  * after the history it had when it opened, the windows attached to it, and a lease (leases.js). Each event goes into
  * the record's journal (journal.js) before any window gets it. A window attaches with the last number it saw and gets
  * the events after it, then each new one as it comes; when those have left the ring it gets everything again, marked
- * full.
+ * full. The ring keeps the newest events in memory, up to ringBytes (ring.js MAX_BYTES), and reads the rest back from
+ * the journal when everything is asked for.
  *
  * Programs outlive their host. A host that starts finds the runners an earlier one left (runners.js inventory()),
  * whether that host handed over or ended without doing so (a crash): those whose program its engine checkpointed are
@@ -1098,14 +1099,19 @@ function createHost(deps) {
     for (const [old] of ended.slice(0, Math.max(0, ended.length - MAX_ENDED_WORK))) rec.work.delete(old);
   }
 
+  /* A ring of a conversation's events after `base`, numbered from `start` on, over `writer`, its journal: the events
+     that leave the ring are read back from the journal's files (journal.js earlier()). The journal of one relayed from
+     an earlier host is in memory only, and its ring keeps them in memory. */
+  const ringOver = (writer, base, start = 0) => createRing({ maxBytes: ringBytes, base, start, baseBytes: writer.baseBytes,
+    older: typeof writer.earlier === 'function' ? (from, upTo) => writer.earlier(from, upTo) : null });
   /* `rec`'s events start again from `events`, its whole history read anew, under an epoch of their own; the windows
      attached to it but `except` read it again whole (`reset`). */
   function startAgain(rec, events, except = null) {
-    rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
     rec.epoch = `${instanceId}.${++gen}`;
     rec.journal.close();
     const base = Array.isArray(events) ? events : [];
     rec.journal = rec.relay ? journal.memory({ engine: rec.engine, epoch: rec.epoch, base }) : journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base });
+    rec.ring = ringOver(rec.journal, base);
     for (const o of rec.clients) if (o !== except) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
   }
 
@@ -1183,17 +1189,17 @@ function createHost(deps) {
     let unread = false;
     if (saved) {
       base = saved.base;
-      ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
-      for (const x of saved.events) ring.push(x.ev, x.size);
       epoch = saved.meta.epoch;
       writer = saved.writer();
+      ring = ringOver(writer, base, saved.start);
+      for (const x of saved.events) ring.push(x.ev, x.size);
     } else {
       if (read) { base = read.events; took = read.took; if (read.unread === true) unread = true; } else {
         try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { unread = true; log(`history of ${key}: ${(e && e.message) || e}`); }
       }
       epoch = `${instanceId}.${++gen}`;
-      ring = createRing({ maxBytes: ringBytes, base });
       writer = relayed ? journal.memory({ engine, epoch, base }) : journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
+      ring = ringOver(writer, Array.isArray(base) ? base : []);
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
