@@ -207,11 +207,13 @@ function main() {
       };
       let nextSample = t0, nextReload = RELOAD > 0 ? t0 + RELOAD * 60000 : Infinity, snapped = !(SNAPSHOT_AT < MINUTES);
       while (!stopping && Date.now() - t0 < MINUTES * 60000) {
+        /* The snapshot before the sample due at the same time: taking one raises the host's resident memory for a
+           while, and the samples the fit reads (from the end of the warm-up on) are then all taken after it. */
+        if (!snapped && Date.now() - t0 >= SNAPSHOT_AT * 60000) { snapped = true; await keep('heap-warmup', (Date.now() - t0) / 60000); }
         if (Date.now() >= nextSample) {
           await sampleOf('sample');
           while (nextSample <= Date.now()) nextSample += EVERY * 60000;
         }
-        if (!snapped && Date.now() - t0 >= SNAPSHOT_AT * 60000) { snapped = true; await keep('heap-warmup', (Date.now() - t0) / 60000); }
         if (Date.now() >= nextReload && Date.now() - t0 < MINUTES * 60000 - 60000) {
           reloads++;
           await sampleOf('before-reload');
