@@ -87,6 +87,45 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
   });
   const readOn = (conv) => conv._server.request('fake/pid', {});
   const titles = (evs) => evs.filter((e) => e.type === 'title').map((e) => e.title);
+  /* Whether events `evs` have a pending event after their last turnEnd. */
+  const pendingAfterTurn = (evs) => { const i = evs.map((e) => e.type).lastIndexOf('turnEnd'); return i >= 0 && evs.slice(i + 1).some((e) => e.type === 'pending'); };
+
+  /* At most how long after it was asked an answer lateLists() holds comes in. */
+  const LATE_MS = 500;
+  /*
+   * As a turn ends the host asks the app-server which commands still run (pending.js, conversation.js
+   * checkBackground()), and gives what the conversation still waits for as a pending event once the answer comes. On a
+   * busy machine that answer can come after the test has gone on to its next steps. Here, once `armed()` holds, each
+   * answer to thread/backgroundTerminals/list that conversation `conv` asks for comes in only as the test sends its
+   * first request after withNext(), or LATE_MS after it was asked when that is sooner; the answer to that request of the
+   * test's is handed on a turn of the event loop after it comes. The stand-in answers its requests in order, so each
+   * answer held comes before that one, and the host gives what it reads from them first.
+   * undo() puts the requests back as they were.
+   */
+  const lateLists = (conv, armed) => {
+    const s = conv._server;
+    const request = s.request;
+    const held = new Set();
+    let next = false;
+    const letGo = () => { for (const go of [...held]) go(); };
+    s.request = (method, params, o) => {
+      const answer = request(method, params, o);
+      if (method === 'thread/backgroundTerminals/list' && armed()) {
+        answer.catch(() => {});
+        return new Promise((resolve, reject) => {
+          const go = () => { if (!held.delete(go)) return; clearTimeout(t); answer.then(resolve, reject); };
+          const t = setTimeout(go, LATE_MS);
+          held.add(go);
+        });
+      }
+      if (!next || !String(method).startsWith('fake/')) return answer;
+      next = false;
+      queueMicrotask(letGo);
+      const handOn = (v, ok) => new Promise((resolve, reject) => setImmediate(() => (ok ? resolve(v) : reject(v))));
+      return answer.then((v) => handOn(v, true), (e) => handOn(e, false));
+    };
+    return { withNext: () => { next = true; }, undo: () => { s.request = request; letGo(); } };
+  };
 
   await section('a host gone without handing over between turns: the conversation comes back from the mark of its last checkpoint', async () => {
     const { runners, make } = setup();
@@ -94,13 +133,19 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
     const jb = journal();
     const a = make({ journalMark: ja.mark });
     let b = null;
+    let late = null;
     try {
       const x = await a.createSession('/w', { model: 'codex/gpt-test' });
       ja.listen(x);
+      late = lateLists(x, () => ja.entries(x.id).some((e) => e.ev.type === 'turnEnd'));
       const prog = runners.programs[0];
       eq((await x.send('hi')).reason, 'endTurn', 'a turn runs and ends');
+      /* As the turn ends the host reads from the app-server what the conversation still waits for and gives it as a
+         pending event (pending.js): the checkpoint the next host takes on is one written after that event. */
+      await until(() => pendingAfterTurn(ja.entries(x.id).map((e) => e.ev)));
       await settled(prog, ja, x.id);
       const kept = clone(prog.state);
+      late.withNext();
       eq([kept.suspended, kept.threads[x.id].mark], [false, ja.mark(x.id)],
         'the checkpoint the host writes as it goes, not as it hands over, has the journal\'s mark past the last event of the turn');
       /* Codex names the conversation twice after that checkpoint; the host gives both and stops before it writes the
@@ -133,7 +178,7 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
         'each name shows once, where the journal kept whole would show it twice');
       const end = await x2.send('go on');
       eq(end.reason, 'endTurn', 'a message sent then runs its turn in the same app-server');
-    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+    } finally { if (late) late.undo(); await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
   });
 
   await section('a host that keeps no journal: no mark, and nothing to cut', async () => {
@@ -260,10 +305,12 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
     const schedule = (fn) => { flushes.push(fn); return () => { const i = flushes.indexOf(fn); if (i >= 0) flushes.splice(i, 1); }; };
     const a = make({ journalMark: ja.mark, outputSchedule: schedule });
     let b = null;
+    let late = null;
     try {
       const x = await a.createSession('/w', { model: 'codex/gpt-test' });
       ja.listen(x);
       const xa = watch(x);
+      late = lateLists(x, () => xa.some((e) => e.type === 'turnEnd'));
       const prog = runners.programs[0];
       x.send('hold');
       await until(() => xa.some((e) => e.type === 'turnStart'));
@@ -272,7 +319,9 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
         durationMs: null, processId: 'p-1', source: 'unifiedExecStartup' };
       await x._server.request('fake/notify', { notifications: [{ method: 'item/started', params: { threadId: x.id, turnId, item: cmd, startedAtMs: 1797000000000 } }] });
       await x._server.request('fake/release', {});
-      await until(() => xa.some((e) => e.type === 'turnEnd') && xa.some((e) => e.type === 'background' && e.id === 'bg-1' && e.status === 'running'));
+      /* The pending event the host gives once it has read what the conversation still waits for after the turn comes
+         before the checkpoint the next host takes on, as in the section above. */
+      await until(() => pendingAfterTurn(xa) && xa.some((e) => e.type === 'background' && e.id === 'bg-1' && e.status === 'running'));
       await settled(prog, ja, x.id);
       await x._server.request('fake/notify', { notifications: [{ method: 'item/commandExecution/outputDelta', params: { threadId: x.id, turnId, itemId: 'bg-1', delta: 'ready\n' } }] });
       eq(flushes.length, 1, 'what the command left running prints is held for a later event');
@@ -284,6 +333,7 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
       x._emit({ type: 'toast', level: 'info', text: 'given', at: 2 });
       eq(prog.state.threads[x.id].mark, ja.mark(x.id), 'and the next checkpoint has the mark again');
       const kept = clone(prog.state);
+      late.withNext();
       await x._server.request('fake/notify', { notifications: [{ method: 'item/completed', params: { threadId: x.id, turnId,
         item: { ...cmd, status: 'completed', aggregatedOutput: 'ready\n', exitCode: 0, durationMs: 5 }, completedAtMs: 1797000005000 } }] });
       const told = ja.entries(x.id);
@@ -299,6 +349,6 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
       await readOn(back.conv);
       eq(noAt([...keptOf(told, back), ...tb]), noAt(told.map((e) => e.ev)), 'and tells its end again, once, as the host before told it');
       eq(back.conv.backgroundWork(), [], 'with nothing left running');
-    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+    } finally { if (late) late.undo(); await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
   });
 };
