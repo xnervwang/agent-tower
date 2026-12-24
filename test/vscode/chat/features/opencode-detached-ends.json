@@ -1,11 +1,13 @@
 {
   "id": "opencode-detached-ends",
-  "what": "On Linux, an OpenCode conversation gets one notice of Agent Tower's, drawn folded, when a command its own shell call started detached is no longer running, and none for a detached command no call of its named; the Agent map lists both while they run (which list is news, a pid the system gave a new process, the batching and the gate are held by the unit check chat/test/host/detached-ends.test.js)",
+  "what": "On Linux, an OpenCode conversation gets one notice of Agent Tower's, drawn folded, when a command its own shell call started detached is no longer running, and none for a detached command no call of its named; the Agent map lists both while they run; in the conversation host it gets that notice with its tab closed, also when the tab closed while the notice waited in the window's batch, and one only (which list is news, a pid the system gave a new process, the batching and the gate are held by the unit check chat/test/host/detached-ends.test.js)",
   "steps": [
-    "opencode-detached-ends"
+    "opencode-detached-ends",
+    "opencode-detached-ends-host"
   ],
   "looks": [
-    "opencode-detached-ends-00-told"
+    "opencode-detached-ends-00-told",
+    "opencode-detached-ends-host-00-told"
   ],
   "settings": [],
   "commands": [],

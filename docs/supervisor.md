@@ -248,7 +248,7 @@ A supervisor can send a message to a conversation after you close its tab, while
 
 ### Tabs a supervisor opens
 
-A conversation a supervisor starts with `--open` or `supervise_open`, resumes with `--resume` or `supervise_resume`, or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
+A conversation a supervisor starts with `--open` or `supervise_open`, resumes with `--resume` or `supervise_resume`, or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. Without a tab, it is still told when work it left running ends, as in a tab: a command it left detached, or a `claude --bg` session or `claude -p` worker it started. It then starts a turn of its own to look at the result. An OpenCode conversation that runs in a window rather than the background process is told of a detached command's end only while a page shows it. You see it once you open it, from the session list or a link.
 
 This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
 
@@ -297,7 +297,7 @@ If the conversation wrote a brief status during the turn, the end-of-turn notice
 
 When a conversation has done what its lead asked, it sends the lead one message between conversations describing its work and the result, and that message hands the work back. The conversation sends its lead no other progress messages; questions for you go in its plan.
 
-Background work can keep running after a turn. When that work ends and the conversation doesn't start a turn of its own within 5 minutes, its lead gets a notice that the conversation hasn't looked at the result. If a `claude --bg` session or `claude -p` worker started by the conversation ended without finishing, the same notice names it. The conversation usually starts a turn to check the result before the 5 minutes are up. In that case, its lead gets no notice.
+Background work can keep running after a turn. When that work ends and the conversation doesn't start a turn of its own within 5 minutes, its lead gets a notice that the conversation hasn't looked at the result. If a `claude --bg` session or `claude -p` worker started by the conversation ended without finishing, the same notice names it. The conversation usually starts a turn to check the result before the 5 minutes are up, as Agent Tower tells it of the end while it's running, with a tab or without one. In that case, its lead gets no notice. The lead's notice comes when that didn't happen, for example because your [token mode](token-costs.md) leaves out those notices.
 
 ### When a conversation stops
 

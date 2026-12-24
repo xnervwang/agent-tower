@@ -54,7 +54,13 @@ const CLAUDE_SETTINGS = Object.freeze(['detachedEndNotices', 'initialPermissionM
   'promptSuggestions', 'extensionPath', 'processWrapper', 'processWrapperSetting', 'disableLoginPrompt']);
 const CODEX_SETTINGS = Object.freeze(['contextWindow', 'skillsListBudget', 'disabledSkills', 'wakeUps', 'wakeUpsOff', 'detachedEndNotices', 'followUpQueueMode',
   'reviewDelivery', 'tellTimeZone', 'timeZone', 'extensionPath', 'resources']);
-const SETTINGS = Object.freeze({ claude: ['claudeSettings', CLAUDE_SETTINGS], codex: ['codexSettings', CODEX_SETTINGS] });
+/* OpenCode's own settings object, as the window gives it to the host: one switch (src/agent-host/opencode-ends.js). */
+const OPENCODE_SETTINGS = Object.freeze(['detachedEndNotices']);
+/* The fields kept of each engine's own settings object, by the object's name (src/engines/registry.js ownSettings), and
+   of each engine whose object has such a list, [its name, the list]. */
+const KEPT_FIELDS = Object.freeze({ claudeSettings: CLAUDE_SETTINGS, codexSettings: CODEX_SETTINGS, opencodeSettings: OPENCODE_SETTINGS });
+const SETTINGS = Object.freeze(Object.fromEntries(require('../engines/registry').ENGINES.filter((d) => d.ownSettings && KEPT_FIELDS[d.ownSettings])
+  .map((d) => [d.id, [d.ownSettings, KEPT_FIELDS[d.ownSettings]]])));
 /* The variables of a channel's env that are kept with their values: which provider (Amazon Bedrock, Google Vertex,
    Microsoft Foundry), which AWS profile, configuration file and region, which Vertex project and region, which
    endpoint, which models and effort, which proxy and certificate bundle, which telemetry and traffic switches, and the
@@ -351,4 +357,4 @@ function loadable(data, env = {}, opts = {}) {
   return { engines, incomplete };
 }
 
-module.exports = { FORMAT, DIR, CLAUDE_SETTINGS, CODEX_SETTINGS, STRUCTURAL_ENV, NEVER_ENV, looksSecret, holdsSecret, keep, save, readAll, newest, loadable, pluginEnvOf, dirOf };
+module.exports = { FORMAT, DIR, CLAUDE_SETTINGS, CODEX_SETTINGS, OPENCODE_SETTINGS, STRUCTURAL_ENV, NEVER_ENV, looksSecret, holdsSecret, keep, save, readAll, newest, loadable, pluginEnvOf, dirOf };

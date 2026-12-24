@@ -24,7 +24,7 @@ const path = require('path');
 /* The tables the scan leaves, by file and the name they are given, each with why it is not made from the registry. */
 const KEPT = Object.freeze({
   'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
-  'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, the engines' own settings objects): code, not facts; the engines loaded are the registry's",
   'chat/media/graph-cards.js ENGINES': "a conversation's source id to the agent whose mark its card draws, in a page script the dependency graph's tab and the chat page's agent map load, neither of which loads the registry",
   'chat/media/graph-cards.js LETTER': "each agent's letter on a card's mark, the letters logo.js draws on its tab icon; the icons are not in the registry yet",
   'chat/media/agent-map-graph.js ENGINE_NAMES': "each agent's name by its engine or source id, which the agent map's hovers say of a card, in a page script the chat page loads and its tests load alone, neither of which loads the registry",
