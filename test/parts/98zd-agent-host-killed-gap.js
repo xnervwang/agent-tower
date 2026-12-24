@@ -16,19 +16,25 @@
  *     the turn, and the same OpenCode program had the prompt once and the permission answer once;
  *   - its program is killed with the host: the next host, started by the window, gives the window the conversation with
  *     nothing left waiting on the request that died with the program, and the conversation answers its next message;
- *     the prompt of the turn that was cut off is not given to the next program.
+ *     the prompt of the turn that was cut off is not given to the next program;
+ *   - the same, with the host killed the moment the window has the request: OpenCode gives the tool call and its
+ *     permission request in one write, which the host reads as one piece, and the window reaches the hosts through a
+ *     stand-in entry that kills the host as it passes that request on, so that nothing the host wrote after it reaches
+ *     the window. The window has heard by then that the conversation took its message, and the next host does not
+ *     give that message to its program.
  *
  * The kill comes once the window has the permission request, start() starts the next host only once the check sets
  * `starting` again, and each wait is a bounded poll of a condition the hosts and the window reach on their own.
  */
 const cp = require('child_process');
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 
 module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   if (process.platform === 'win32') { note('the killed-host checks use real hosts and runners, which run on Linux and macOS here'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
-  const { dirs } = H('dirs.js');
+  const { dirs, socketAt } = H('dirs.js');
   const remote = H('remote.js');
   /* Polls f until it gives a truthy value, or gives its last value after `ms`; even on a busy machine the bound only
      ends a run that hangs. */
@@ -36,8 +42,10 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 
   /* One case's folders, stand-in OpenCode, window and hosts. While `starting` is false, the window's start() starts no
-     host. */
-  const setup = (name, connectMs) => {
+     host. With `cut`, the window reaches the hosts through an entry of its own that passes on what a host writes line
+     by line; at the first event of a permission request it passes that line on, kills the host that holds the lock
+     (`cutHost`) and closes the window's end, dropping the rest. */
+  const setup = (name, connectMs, { cut = false } = {}) => {
     const rb = tmp(name);
     const rd = dirs(path.join(rb, 'agent-tower'));
     const chatHome = path.join(rb, 'chat');
@@ -67,7 +75,47 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     s.read = () => { let lines = []; try { lines = fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { /* none yet */ } return lines; };
     s.prompts = () => s.read().filter((m) => m.method === 'session/prompt').map((m) => ((m.params && m.params.prompt) || []).map((x) => x.text || '').join(''));
     s.answers = () => s.read().filter((m) => m.result && m.result.outcome);
-    s.w = remote.createBackend({ dirs: rd, version: 't', build: '', start: s.start, reconnectMs: 100, connectMs, env,
+    let wd = rd;
+    s.ready = Promise.resolve();
+    if (cut) {
+      s.cutHost = 0;
+      const links = new Set();
+      s.entry = net.createServer((win) => {
+        const host = net.connect(rd.socket);
+        links.add(win);
+        links.add(host);
+        const drop = () => { win.destroy(); host.destroy(); };
+        win.on('error', drop);
+        host.on('error', drop);
+        win.on('close', () => { links.delete(win); host.destroy(); });
+        host.on('close', () => { links.delete(host); win.end(); });
+        win.pipe(host);
+        let part = '';
+        host.setEncoding('utf8');
+        host.on('data', (chunk) => {
+          part += chunk;
+          for (let i = part.indexOf('\n'); i >= 0; i = part.indexOf('\n')) {
+            const line = part.slice(0, i + 1);
+            part = part.slice(i + 1);
+            let m = null;
+            try { m = JSON.parse(line); } catch (_) { /* not a message */ }
+            if (!s.cutHost && m && m.method === 'event' && m.params && m.params.ev && m.params.ev.type === 'permission') {
+              s.cutHost = s.holder();
+              if (s.cutHost) process.kill(s.cutHost, 'SIGKILL');
+              host.destroy();
+              win.end(line);
+              return;
+            }
+            win.write(line);
+          }
+        });
+      });
+      s.closeEntry = () => { for (const x of links) x.destroy(); return new Promise((r) => s.entry.close(() => r())); };
+      const entry = socketAt(path.join(rb, 'window.sock'), 'window');
+      s.ready = new Promise((resolve, reject) => { s.entry.once('error', reject); s.entry.listen(entry, resolve); });
+      wd = { ...rd, socket: entry };
+    }
+    s.w = remote.createBackend({ dirs: wd, version: 't', build: '', start: s.start, reconnectMs: 100, connectMs, env,
       engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } } });
     s.w.onDidReset((e) => s.resets.push({ ...e, at: s.seen.length }));
     /* The conversation as the window has it now: the events of its last full read, then those that came after it. */
@@ -80,6 +128,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       const mine = s.agents();
       for (const pid of mine) { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
       await until(() => s.started.every((pid) => !alive(pid)) && !s.agents().length, 15000);
+      if (s.closeEntry) await s.closeEntry();
       eq([s.started.filter(alive), s.agents()], [[], []], `${name}: at the end no host and no stand-in OpenCode of the case is left`);
     };
     return s;
@@ -191,6 +240,52 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     } catch (e) {
       ok(`(the killed-with-program check stopped: ${(e && e.stack) || e})`);
       eq(true, false, 'the killed-with-program check ran to its end');
+    }
+    await s.end();
+  }
+
+  /* ── Killed with its program the moment the window has the request ── */
+  {
+    const s = setup('killed-at-request', 20000, { cut: true });
+    const TEXT = 'ask at once';
+    try {
+      await s.ready;
+      const c = await s.w.createSession(s.chatHome, {});
+      await c.history();
+      c.on((ev) => s.seen.push(ev));
+      const resetsBefore = s.resets.length;
+      let settled = null;
+      /* The stand-in OpenCode writes the tool call and its permission request at once; the host reads both in one piece,
+         so that the request goes out to the window in the same pass as the event by which the conversation took the
+         message. */
+      c.send(TEXT).then((end) => { settled = { end }; }, (e) => { settled = { error: (e && e.code) || String(e) }; });
+      const perm = await until(() => s.seen.find((e) => e.type === 'permission'));
+      const h1 = s.cutHost;
+      const program = s.agents();
+      eq([!!perm, !!h1 && s.started.includes(h1), program.length], [true, true, 1],
+        'the window\'s entry kills the host as it passes the permission request on, its OpenCode in a runner');
+      await until(() => !alive(h1));
+      for (const pid of program) process.kill(pid, 'SIGKILL');
+      await until(() => program.every((pid) => !alive(pid)));
+      const redrawn = await until(() => s.resets.slice(resetsBefore).find((r) => r.id === c.id));
+      const gaveUp = await until(() => settled, 20000);
+      eq([!!redrawn, s.started.length >= 2, !!gaveUp], [true, true, true], 'the window starts the next host, reads the conversation again, and its send settles');
+      ok(`the send settled as ${JSON.stringify(gaveUp)}`);
+      await until(() => c.status !== 'waiting', 5000);
+      const shown = s.now(c.id);
+      const open = shown.filter((e) => e.type === 'permission' && !shown.some((x) => x.type === 'permissionSettled' && x.requestId === e.requestId));
+      eq([c.status === 'waiting', open.map((e) => e.requestId)], [false, []],
+        'nothing waits on a request of the turn that was cut off: the conversation does not say it waits, and no request is left open');
+      /* Answered, a request of a turn that a next program ran again would let that turn end, and the next message after it. */
+      eq(c.respondPermission(perm.requestId, 'allowOnce'), false, 'and the request of the turn that was cut off cannot be answered');
+      const reply = await Promise.race([c.send('hello'), wait(30000).then(() => null)]);
+      const said = s.now(c.id).filter((e) => e.type === 'text').map((e) => e.delta).join('');
+      eq([reply && reply.type, said.includes('you said hello'), s.prompts().filter((t) => t === TEXT).length, s.answers().length],
+        ['turnEnd', true, 1, 0],
+        'the conversation answers its next message; the message of the turn that was cut off went to no other program, and no answer went to any');
+    } catch (e) {
+      ok(`(the killed-at-request check stopped: ${(e && e.stack) || e})`);
+      eq(true, false, 'the killed-at-request check ran to its end');
     }
     await s.end();
   }

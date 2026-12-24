@@ -10,8 +10,8 @@
  * reason when it is not. send() resolves only when the turn that takes the message is over, which can be minutes
  * away; what comes before that is read here.
  *
- * receive(conv, send, { engine, text, waitMs, graceMs }) subscribes to conv's events, then calls send(), which hands
- * `text` to conv (conv.send(text, extra)) and returns what conv.send returns. It gives { result, done, end, cancel }:
+ * receive(conv, send, { engine, text, waitMs, graceMs, onDecided }) subscribes to conv's events, then calls send(), which
+ * hands `text` to conv (conv.send(text, extra)) and returns what conv.send returns. It gives { result, done, end, cancel }:
  *
  *   result   Promise of { taken: true, how } or { taken: false, reason }, decided as below, and at most waitMs late:
  *            with no sign either way by then the conversation still has the message, a turn of its own to take it in
@@ -20,6 +20,9 @@
  *            let it go before
  *   end      what send() returned, a Promise of the turn's end or null
  *   cancel(reason, { unsure })  the one that holds the conversation lets it go (below)
+ *
+ * onDecided(r), when given, gets what `done` resolves with at the moment it is known: within the conversation's event
+ * that decides it, when one does, before the conversation gives the events after that one, which `done` would come after.
  *
  * Taken (`how`):
  *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as
@@ -100,7 +103,7 @@ function unsureOf(end) {
   return `it is not known whether the conversation took the message${said ? `: ${said.slice(0, 200)}` : ''}`;
 }
 
-function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log } = {}) {
+function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log, onDecided } = {}) {
   const want = flat(text);
   const kind = String(engine || (conv && conv.engine) || '');
   const steering = (kind === 'codex' || kind === 'antigravity') && !!conv && conv.status === 'working';
@@ -142,6 +145,9 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     if (decided) return;
     decided = r;
     stop();
+    if (typeof onDecided === 'function') {
+      try { onDecided(r); } catch (e) { if (log) { try { log(`after deciding: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } } }
+    }
     onResult(r);
     onDone(r);
   };
