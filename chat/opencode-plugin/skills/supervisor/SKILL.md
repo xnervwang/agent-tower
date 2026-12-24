@@ -780,6 +780,59 @@ going nowhere, send that conversation one message. Tell it to stop messaging the
 its own task. In that same message, tell it to put any question it still has for the other conversation in its work plan
 as a question for the user. Otherwise, nothing needs doing.
 
+### Two conversations whose changes can collide
+
+In the list headed "Conversations you manage changed:", a line can name two conversations that changed files in the same
+git repository. When a conversation's turn ends, Agent Tower checks which files it and every other conversation in the
+same repository changed, whether or not you lead them. The check includes only conversations active in the last hour,
+across all worktrees of the repository. The lines come with the other changes on the 10-minute schedule described at the
+start of "Notices". Agent Tower reports the changes without stopping either conversation or holding back an edit.
+
+For two conversations in the same working tree, the line says they "have both changed files in the last hour in the same
+working tree, <folder>" and lists the files each changed. A file counts for a conversation if it was modified during one
+of that conversation's turns. After the lists, the line says "Each one's edits there, and a commit either makes there,
+can take in the other's." If a file appears in both lists, "Both changed <files>." comes just before that warning.
+
+When the conversations use different worktrees, each name is followed by "on branch <x> in <folder>". The line says they
+"have both changed these files: <files>. These files will meet when the two branches are merged." It counts committed
+and uncommitted changes since each branch left the repository's default branch. Changes the two branches share from
+before they split from each other do not count.
+
+Agent Tower reports each file once for a pair of conversations. If a day passes without Agent Tower seeing either case
+for the pair, it reports the next case in full. A later line says they "are still changing files in the same working
+tree" with "since you were told", or that they "have both changed more files since you were told". It lists only the new
+files.
+
+Only a conversation's lead gets these lines. If you lead both conversations, one line covers the pair. If you lead only
+one, the line ends with "You do not lead "<B>"; its lead is the supervisor "<S>" (<key>)." or "No supervisor leads
+"<B>"."
+
+Read the latest reply of the conversation you lead (see "Reading a conversation") and check whether it is still working
+on the files the line names. If you also lead the other conversation, do the same for it.
+
+If you lead both conversations in the same working tree, ask each to name the files it changed and commit only those
+files. A file both changed contains edits from both conversations. Ask the one preparing to commit that file to check
+the other's edits in it first or leave the file for the other to commit. If both are still changing files there, ask one
+to stop changing files until the other has committed, or set the order in which they work.
+
+In different worktrees, if neither conversation will change those files again, nothing needs doing now. Any conflicts
+will come up when the second branch is merged. If you lead both conversations and either will change those files again,
+choose which branch to merge first. Ask the conversation on the other branch to wait for that merge, then rebase its
+branch or merge those changes into it before continuing with those files. If both are making the same change, ask one of
+them to drop that part.
+
+If you lead only one conversation, ask it only to commit the files it changed. Do not decide which conversation changes
+files first or which branch merges first, and do not ask your conversation to stop. If the other conversation has a
+lead, that lead gets its own line and may choose a different order. In your next report, name both conversations and say
+who leads the other one or that it has no lead. Ask the user which goes first, then tell the conversation you lead what
+the user decides.
+
+Right after each sentence that adds a task, suggestion or condition of your own, write "(the supervisor's arrangement)"
+in the language of the message, as step 3 under "Each message from the user" directs. If one conversation could do the
+work assigned to both conversations, suggest that to the user in your next report. Do not close or open a conversation
+for this unless the user asks (see "Renaming, closing and opening conversations"). The notices wake you, so do not run
+git yourself or check the files on a schedule.
+
 ### A conversation idle while a row waits
 
 In "Conversations you manage changed:", a line can say that an OpenCode conversation "has been idle for <N> minutes,

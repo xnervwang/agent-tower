@@ -331,6 +331,22 @@ A plan change starts a new 30-minute wait, followed by a first notice and up to 
 
 Two conversations can send each other at most `agentTower.messages.maxPerTenMinutes` messages in any 10 minutes. When Agent Tower refuses the next message between two conversations that have reached the limit, it notifies their leads. The notice names both conversations and gives their message count. It identifies the refused message and says when they can message each other again. If one supervisor leads both conversations, the notice takes up one line. Each lead gets at most one notice about the pair in 10 minutes. See [Limit messages between two conversations](messages.md#limit-messages-between-two-conversations).
 
+### When two conversations' changes can collide
+
+Agent Tower notifies the leads of two conversations in the same git repository if both change files in one working tree or change the same files in different worktrees. The notice does not block or delay edits. At the end of each turn, Agent Tower compares the conversation with every other conversation active in the past hour in any worktree of the same repository. A conversation outside a git repository gets no such notice.
+
+If you run two conversations in the same working tree, even in different subfolders, each conversation's lead gets a notice when both have changed files there in the past hour. The notice names the shared top-level folder and lists the files each conversation changed. When a file changes, Agent Tower lists it for each conversation whose turn was in progress at the time. Their edits mix in that folder, so either conversation can commit the other's changes.
+
+In different worktrees, the notice names both conversations, their branches and their folders. It lists files with changes in both worktrees, including uncommitted changes and untracked files, and says, "These files will meet when the two branches are merged." If both branches started from the same branch other than the default branch, only changes since the two branches split from each other count.
+
+After a window reload, Agent Tower can still compare a conversation's branch before its next turn. In a shared working tree, it needs a turn after the reload to tell which files that conversation changed.
+
+Agent Tower runs git in the conversation's folder only at the end of a turn, without taking the index lock that the conversation's own git commands may need. By default, Agent Tower counts a conversation's changes from where its branch left the default branch through the files now on disk, including uncommitted changes and untracked files. For the default branch, it uses the branch `origin/HEAD` points to, or the first available of `origin/main`, `origin/master`, `main` and `master`. Without any of these, only changes since the last commit count. Agent Tower compares at most 3,000 changed files per conversation, so an overlap beyond that limit can go unreported.
+
+If one supervisor leads both conversations, the notice covers the pair in one line. Otherwise, each lead gets a notice for its own conversation. It names the other conversation's lead or says it has none. Agent Tower sends a notice on a conversation's behalf only to its lead. The lead gets this notice with other changes at the interval set by `agentTower.supervisors.noticeBatchMinutes`.
+
+A lead gets another notice about the same pair only when Agent Tower has more files to report to it, and that notice lists just those files. If Agent Tower sees no overlap between the two conversations for a day, it clears each lead's list of files already reported for that pair. The next notice lists all files in the new overlap. A window and the background process share the record of what was reported. Neither repeats a notice when it takes over from the other or after a restart. The checks run only while a window or the background process handles notices for a supervisor with conversations on its list.
+
 ## Limits
 
 An OpenCode supervisor needs OpenCode 2. Without it, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.
