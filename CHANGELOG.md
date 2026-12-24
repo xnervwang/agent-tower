@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.5.0 - 2026-12-23
+
+### New
+
+- In a conversation's **Agent map**, items in both the **Graph** and **Table** views show their full title and details on hover, as do column headers. In the **Table** view, if a work plan row is waiting for your answer, hovering over one of its cells shows the conversation's question and when the wait began. Relative times and durations keep updating while the tooltip is open.
+- In the dependency graph, hovering over any conversation card shows its full title, current state and latest message. The graph opens in its own editor tab from **Dependencies** in the **Agent map** and shows a conversation in the center with connected conversations around it. The **N more** box stands for the connected conversations the graph does not draw as cards and lists their titles on hover.
+
+### Changes
+
+- In a supervisor conversation, the supervisor checks that the plan and any changes you based your approval on still match what you saw before it acts on that approval or passes it to a conversation it leads. If anything it checks has changed, the supervisor tells you what changed and asks for approval again.
+
+### Fixes
+
+- In the **Supervisor** panel, the list of supervisor conversations and the conversations they lead waits until you release the mouse button to redraw. Previously, a redraw between mouse press and release could drop a checkbox or button click and move keyboard focus back to the page. A focused checkbox, menu or button now keeps focus when the list redraws.
+
 ## 2.4.1 - 2026-12-23
 
 ### Changes
