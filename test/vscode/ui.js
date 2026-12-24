@@ -1161,13 +1161,14 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   let slGroup = '';
 
   /* What a conversation registered as its own (src/resources.js): Delete... confirms in a QuickPick that ticks many,
-     which closing cancels, and which removes what is left ticked once the agent has deleted the conversation. */
+     which closing cancels, and which removes what is left ticked once the agent has deleted the conversation. Each of
+     `paths` is [path, kind, more], `more` the entry's other fields (a worktree's `repo`). */
   const registerResources = (sourceId, sessionId, paths) => {
     const file = path.join(profile.home, '.agent-tower-chat', 'resources', sourceId, `${sessionId}.json`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ format: 1, resources: paths.map(([p, kind]) => {
+    fs.writeFileSync(file, JSON.stringify({ format: 1, resources: paths.map(([p, kind, more]) => {
       const s = fs.lstatSync(p);
-      return { path: p, kind, added: new Date().toISOString(), machine: os.hostname(), stat: { dev: s.dev, ino: s.ino } };
+      return Object.assign({ path: p, kind, added: new Date().toISOString(), machine: os.hostname(), stat: { dev: s.dev, ino: s.ino } }, more || {});
     }) }));
     return file;
   };
