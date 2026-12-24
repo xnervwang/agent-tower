@@ -83,6 +83,7 @@ const METRICS = Object.freeze([
   { key: 'latency.typing.median', label: 'Typing on a 600-row page, median', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'median')) },
   { key: 'latency.typing.p95', label: 'Typing on a 600-row page, 95th percentile', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'p95')) },
   { key: 'latency.openLong', label: 'Opening a 300-turn conversation', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'openLong', 'ms')) },
+  { key: 'latency.openLongPage', label: "Opening a 300-turn conversation, until its page is there", unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'openLong', 'pageMs')) },
   { key: 'latency.relay', label: "A supervisor's message reaching its conversation", unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'latency', 'relay', 'ms')) },
   { key: 'counts.probeDom', label: 'DOM nodes of the 600-row page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'probeDom')) },
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },

@@ -15,7 +15,9 @@
  *              test/vscode/chat/lib/typing-lag.js times a key (key down to the end of the frame that shows it): the
  *              median and the 95th percentile
  *   openLong   a Claude Code conversation of 300 turns opened in a tab for the first time, until its page shows the
- *              last reply (test/vscode/chat/lib/claude-long-open.js); each sample opens a new copy, then closes it
+ *              last reply (test/vscode/chat/lib/claude-long-open.js), and until its page is there at all (pageMs), which
+ *              tells the page's own start from the history's coming and drawing; each sample opens a new copy, then
+ *              closes it
  *   relay      the lead passes a message to an idle Claude Code conversation with supervise_relay, until the stand-in
  *              program reads it
  *   counts     the DOM nodes of the 600-row page and of the largest chat page, and the rows of the session list
@@ -172,9 +174,15 @@ function create(t) {
     const id = crypto.randomUUID();
     const file = data.write(t.home, t.folder, id, data.long(id, t.folder, Date.now() - 2 * 3600e3, longOpen.TURNS));
     const t0 = Date.now();
+    let pageMs = null;
     await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg }); return true;', id, 60000).catch(() => {});
     const seen = await until(async () => {
-      for (const fr of t.page.frames()) { try { if (await fr.evaluate(longOpen.showing, { id, last: longOpen.LAST })) return true; } catch (_) { /* not that frame */ } }
+      for (const fr of t.page.frames()) {
+        try {
+          if (pageMs === null && await fr.evaluate((x) => !!document.body && document.body.dataset.conversation === x, id)) pageMs = Date.now() - t0;
+          if (await fr.evaluate(longOpen.showing, { id, last: longOpen.LAST })) return true;
+        } catch (_) { /* not that frame */ }
+      }
       return null;
     }, 60000, 100);
     const ms = seen ? Date.now() - t0 : null;
@@ -182,7 +190,7 @@ function create(t) {
     opened++;
     let deleted;
     if (t.steady) { try { fs.rmSync(file, { force: true }); deleted = true; } catch (_) { deleted = false; } }
-    return seen ? { ms, opened, ...(deleted === undefined ? {} : { deleted }) } : { error: 'the last reply did not show in 60 s', opened };
+    return seen ? { ms, pageMs, opened, ...(deleted === undefined ? {} : { deleted }) } : { error: 'the last reply did not show in 60 s', pageMs, opened };
   }
 
   /* The DevTools protocol session of chat page frame `f`'s renderer: the nearest of the frame and its parents that has
