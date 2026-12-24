@@ -221,7 +221,7 @@ async function run(t) {
     await h.away();
     await shot('scheduled-alarm-01-list', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: SIDEBAR,
       expect: `The side bar shows Agent Tower's Conversations list. The rows titled ${titles.map((x) => `"${x}"`).join(', ')} (OpenCode, Claude Code, Codex and Antigravity, each with its letter icon) `
-        + `each have a small alarm clock icon right before the title, in the colour of the text; the row titled "${rowOf(all.rs, plain.id).title.trim()}" has none. No title is cut so short that the clock overlaps it.` });
+        + `each have a small alarm clock right before the title, drawn in colour like the emoji (a red body with a light face, two amber bells and two legs), as large as the letter icon; the row titled "${rowOf(all.rs, plain.id).title.trim()}" has none. No title is cut so short that the clock overlaps it.` });
     await front(convs[0].id);
     await shot('scheduled-alarm-02-tabs', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: EDITOR,
       expect: `The editor area, its row of tabs showing the chat tabs titled ${all.labels.map((x) => `"${x}"`).join(', ')}: each starts with the alarm clock emoji (⏰), drawn in colour, not as a box, `
