@@ -1476,7 +1476,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
      does not give it. */
   let lastContext = 0;
-  /* Each model call's usage as message_start gave it, by message, for the message_delta that may give only output. */
+  /* Each model call's usage as message_start gave it, by message, for the message_delta that may give only output; let go
+     of as the turn ends, with the record of what was streamed, as no message of it is streamed after its result. */
   const started = new Map();
   /* The message whose text came last, by parent, while nothing else came after it: the next message's text in the
      same turn starts a paragraph of its own instead of running on. */
@@ -1962,6 +1963,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       letGo(out);
       callKey = '';
       streamed.clear();
+      started.clear();
       return;
     }
     begin(out, at, true);
@@ -1990,6 +1992,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     opening = 0;
     callKey = '';
     streamed.clear();
+    started.clear();
     /* What came during the turn and its calls did not take up waits for the next turn, as one that came between turns. */
     for (const n of notices) n.during = '';
   };
