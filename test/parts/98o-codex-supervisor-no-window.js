@@ -10,7 +10,7 @@
  * and carries them out, confirmed by
  * the supervisor's own work_plan_supervise_* call in its events (src/agent-host/checks.js), as the supervisor skill of
  * that plugin says. A list change and a message are carried out; a message the supervisor made no call for is refused,
- * and so is a close request in its name, which only steward-relay.py makes, run by a Claude Code or an Antigravity supervisor.
+ * and so is a close request in its name whose call names the relay script rather than its supervise_close tool.
  * With the Codex engine in a host started in this process, the stand-in app-server of test/fake-codex-app-server.js
  * and its part test/fake-codex/supervise-call.js, which reports a turn's call of a work_plan tool.
  */
@@ -28,7 +28,6 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const remote = H('remote.js');
   const modules = H('modules.js');
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
-  const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
   const { createBackend } = require(path.join(root, 'src', 'engines', 'index.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
@@ -116,7 +115,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     eq([unasked.isError, /Codex does not confirm that this conversation itself ran supervise_relay/.test(unasked.text), userTexts(kC).some((t) => t.endsWith('Never called for.'))],
       [true, true, false], 'a request the supervisor made no call for is refused, and nothing reaches the conversation');
 
-    /* Closing a tab is a request only the relay script makes, so no call of a Codex conversation confirms one. */
+    /* A close request from a Codex conversation has to name its tool, supervise_close: one whose call names the relay
+       script, which a Codex conversation does not run, is refused. */
     const id = crypto.randomUUID();
     const relayDir = path.join(shared, 'supervisors', 'relay');
     fs.writeFileSync(path.join(relayDir, `${id}.v4.json`), JSON.stringify({ id, action: 'close', to: kC, text: '', at: Date.now(), seq: 1, steward: kS,
@@ -125,8 +125,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await until(() => fs.existsSync(closeFile));
     let closed = null;
     try { closed = JSON.parse(fs.readFileSync(closeFile, 'utf8')); } catch (_) { closed = null; }
-    eq([closed && closed.outcome, new RegExp(`Codex does not confirm that this conversation itself ran ${keys.relayScript().replace(/\./g, '\\.')} --close`).test((closed && closed.reason) || ''), !!api.record(kC)],
-      ['refused', true, true], 'a close request in the Codex supervisor\'s name is refused: only a Claude Code or an Antigravity supervisor closes a tab');
+    eq([closed && closed.outcome, closed && closed.reason, !!api.record(kC)],
+      ['refused', 'the call the request carries does not ask for what the request says', true], 'a close request in the Codex supervisor\'s name whose call names the relay script is refused');
 
     /* What the plugin's supervisor skill tells the model, which the above bears out. */
     const skill = fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');

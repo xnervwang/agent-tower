@@ -130,6 +130,46 @@ test("requests are refused at once for a conversation not open here, for 'send',
   t.checks.dispose();
 });
 
+/* The six kinds steward-relay.js makes, made with the tool of the same name: the call's parameters as the tool got
+   them, a false boolean and an empty agent, model or effort counting as left out on both sides. */
+const SIX = {
+  open: { tool: 'supervise_open', input: { folder: '/w', text: 'Start.', agent: 'claude', model: 'opus', effort: 'high' }, text: 'Start.',
+    details: { folder: '/w', temp: false, agent: 'claude', model: 'opus', effort: 'high' } },
+  resume: { tool: 'supervise_resume', input: { to: CX, tab: true }, text: '', details: { to: CX, tab: true } },
+  close: { tool: 'supervise_close', input: { to: CX }, text: '', details: { to: CX, confirmed: false } },
+  archive: { tool: 'supervise_archive', input: { ids: `${CX} ${CC}` }, text: '', details: { ids: `${CX} ${CC}` } },
+  transfer: { tool: 'supervise_transfer', input: { to: CC, ids: CX }, text: '', details: { to: CC, ids: CX, auto: false } },
+  draft: { tool: 'supervise_draft', input: { to: CX, row: '2.1', text: 'Yes, go on.' }, text: 'Yes, go on.', details: { to: CX, row: '2.1' } },
+};
+
+test('open, resume, close, archive, transfer and draft are confirmed from the tool of the same name, as from the script', async () => {
+  for (const [kind, c] of Object.entries(SIX)) {
+    const t = setup();
+    t.conv.call(c.tool, c.input);
+    t.clock.at += 500;
+    assert.equal(await t.checks.madeRequest(OC, kind, c.text, { ...c.details, at: t.clock.at, via: 'tool' }), true, kind);
+  }
+  const t = setup();
+  t.conv.call('supervise_open', { folder: '/w', text: 'Start.', agent: '', tab: false });
+  assert.equal(await t.checks.madeRequest(OC, 'open', 'Start.', { folder: '/w', temp: false, at: t.clock.at, via: 'tool' }), true,
+    'an empty agent and a false tab count as left out');
+  t.conv.call('supervise_open', { folder: '/w', text: 'Start.', agent: 'codex' });
+  t.conv.call('supervise_open', { folder: '/w', text: 'Start.', model: 'opus' });
+  t.conv.call('supervise_resume', { to: CX });
+  const no = [
+    ['another agent', t.checks.madeRequest(OC, 'open', 'Start.', { folder: '/w', temp: false, agent: 'claude', at: t.clock.at, via: 'tool' })],
+    ['a model the call did not name', t.checks.madeRequest(OC, 'open', 'Start.', { folder: '/w', temp: false, model: 'sonnet', at: t.clock.at, via: 'tool' })],
+    ['via command from a conversation that asks with a tool', t.checks.madeRequest(OC, 'resume', '', { to: CX, at: t.clock.at, via: 'command' })],
+  ];
+  for (const [why, p] of no) assert.equal(await p, false, why);
+  const cx = setup({ engineOf: () => 'codex' });
+  cx.conv.call('supervise_close', { to: CX });
+  cx.conv.call('work_plan_supervise_close', { to: CX, confirmed: true });
+  assert.deepEqual([await cx.checks.madeRequest(OC, 'close', '', { to: CX, confirmed: true, at: cx.clock.at, via: 'tool' }),
+    await cx.checks.madeRequest(OC, 'close', '', { to: CX, confirmed: false, at: cx.clock.at, via: 'tool' })], [true, false],
+  "Codex's call carries its server's name, and one without it is not Codex's");
+});
+
 /* ---------- the source ---------- */
 
 async function source(deps = {}) {
