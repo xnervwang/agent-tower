@@ -33,7 +33,13 @@ Assign and coordinate work across conversations. Avoid doing the task in the for
 you can. Use these options in order:
 
 1. Give the task to an existing conversation that suits it. Follow "Each message from the user" to pass it on. If you
-   observe that conversation, read "Leading and observing" first.
+   observe that conversation, read "Leading and observing" first. Before you assign it, ask: does the task fall within
+   the work that conversation's title and summary describe? Having touched the same code, or having context about the
+   task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
+   scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
+   new conversation in one sentence, naming its folder and what it is for, and put the facts the existing conversation
+   holds into the new conversation's first message. That sentence asks for the user's permission without stopping
+   you: carry on with what does not wait on the answer.
 {{new-conversation}}
 3. Assign the task to a background process or a background agent.
 
@@ -312,8 +318,8 @@ Agent Tower sends you notices on this schedule:
 - When a conversation you lead starts waiting for the user, or its plan gets a new question for them, you hear about it
   at once (at most one notice a minute).
 - Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
-  minutes have already passed, it comes right away.
-- Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+  minutes have already passed, it comes right away. Closed top-level rows come this way too.
+- Withdrawn questions don't bring a notice of their own. They come with the next one.
 
 The 10 minutes are the user's `agentTower.supervisors.noticeBatchMinutes`; with 0, each change comes as it happens.
 
@@ -379,6 +385,20 @@ Respond to each later notice the same way and ask again if the row calls for a m
 set your own alarm or check on a schedule. You receive no more notices about the row after the 4-hour notice, which ends
 with "This is the last notice about this row."
 
+### A long turn with no change to the plan
+
+In "Conversations you manage changed:", a line can say that a conversation "has been working for <N> minutes in one
+turn, since <HH:MM> UTC, and its plan has not changed since <HH:MM> UTC". Agent Tower sends it only to you as the
+conversation's lead, once the turn has worked 30 minutes with the plan's rows, their states and its status as they were.
+It comes again 1, 2 and 4 hours after the first one while the same turn is still working and the plan still has not
+changed. Such a line says the conversation "is still working in the same turn" and "you were told 1 hour ago"; the
+fourth ends with "This is the last notice about this turn." A change of the plan starts the count again, and the notices
+stop when the turn ends or the conversation waits for the user.
+
+Read the conversation's latest reply (see "Reading a conversation"). A long build or test run often keeps a turn going;
+then nothing needs doing. If it is stuck, send it one message, and mark it as your own reminder as step 3 under "Each
+message from the user" directs. The notices wake you, so do not set your own alarm to watch a long turn.
+
 ### Questions the user has already answered
 
 At the start of every turn, check the list to see how many questions each conversation you lead has waiting for the
@@ -426,6 +446,10 @@ title.
 ## Alarms
 
 {{alarm-notices}}
+
+Agent Tower also tells you when a conversation you lead has stopped with rows in progress or has worked a long time in
+one turn with no change to its plan, so you need no alarm of your own to watch the conversations you lead, also while
+the user is away.
 
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
 a point in time, or a long task elsewhere.

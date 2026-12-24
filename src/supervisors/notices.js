@@ -32,6 +32,14 @@
  *              at each of the UNWATCHED_AGAIN_MS marks after that, a reminder that comes due while it is not idle that long
  *              waiting for a later pass; the fourth notice is the last. A row's schedule ends once something wakes the
  *              conversation, the row stops waiting outside, or it is no longer the same row (number and title)
+ *   long       working in one turn for LONG_TURN_MS while its plan's rows, their states and its brief's status text stay
+ *              as they were (planSig, not the file's modification time alone), with a plan to compare. Timed from the
+ *              pass that first counted it working in this stretch of work, which ends with the turn or with a wait for
+ *              the user; for one already working when this place first saw it, from the record another place kept of
+ *              that stretch, or else from that first pass. Its lead only, once and again at each of the
+ *              LONG_TURN_AGAIN_MS marks after the first notice while the same stretch works on with the same plan, the
+ *              fourth notice the last; a change of the plan starts the count again from that change. Counted as told
+ *              once the notice is sent; one held for its batch is dropped once the stretch has ended or the plan changed
  *   limit      it and another conversation sent each other as many messages in ten minutes as Agent Tower allows, and
  *              the next one was refused, the pair's first refusal in that time (src/messages.js limitNotices): the
  *              lead of either conversation is told of each refusal record once, while the record is less than
@@ -57,7 +65,10 @@
  * back with what they read. So the file keeps `asked` as the questions' words, and what those builds would lose, the
  * questions' rows, `limits`, `reported` and `unwoken`, is also kept in the supervisor's file in NOTICES_MORE_DIR. A
  * conversation's rows there count while its words are the ones in the first file; the times there count beside the
- * first file's, the later of the two winning.
+ * first file's, the later of the two winning. Builds that know NOTICES_MORE_DIR write that file with only the fields
+ * they know, so the record of a long turn (`long`) is kept in the first file's `unwatched`, under TURN_KEY and the
+ * conversation's key, which is no conversation's key: every build reads `unwatched` and writes it back whole, changing
+ * only the entries of the conversations it manages.
  *
  * deps:
  *   dir                the folder of the supervisors' table
@@ -82,6 +93,7 @@
  *
  * No editor API here: the tests and the conversation host load this file directly.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../files');
@@ -125,6 +137,14 @@ const MAX_ENDED = 50;
 const WAITING_OUTSIDE = new Set(['build', 'other', 'someone']);
 const UNWATCHED_IDLE_MS = 30 * 60000;
 const UNWATCHED_AGAIN_MS = Object.freeze([60, 120, 240].map((m) => m * 60000));
+/* A turn working this long with its plan unchanged is told to its lead, and again at the same marks as an unwatched row;
+   its record is kept in `unwatched` under TURN_KEY and the conversation's key. A record another place began counts as
+   the stretch of work this place saw begin when it began no more than LONG_TURN_SLACK_MS before, the two places' passes
+   coming at different moments. */
+const LONG_TURN_MS = 30 * 60000;
+const LONG_TURN_AGAIN_MS = UNWATCHED_AGAIN_MS;
+const LONG_TURN_SLACK_MS = 2 * 60000;
+const TURN_KEY = 'turn\n';
 const MAX_WAIT_ROWS = 5;
 const MAX_WAIT_NOTE = 300;
 /* How long the leads are still told of a pair's refusal: the ten minutes its refusal record is kept. */
@@ -175,6 +195,23 @@ function planFrom(d) {
     if (Object.keys(status).length) out.brief = { status, at: Date.parse(b.statusAt) || 0 };
   }
   return out;
+}
+
+/* What the long-turn notice compares of a plan already parsed (`d`): a digest of each row's number, title and state
+   and of its brief's status text (doing, progress, next); '' when there is no plan. */
+function planSig(d) {
+  if (!d || typeof d !== 'object') return '';
+  const rows = [];
+  const walk = (nodes, prefix) => (Array.isArray(nodes) ? nodes : []).forEach((n, i) => {
+    if (!n || typeof n !== 'object') return;
+    const num = (prefix ? prefix + '.' : '') + (i + 1);
+    rows.push([num, String(n.title || ''), String(n.state || '')]);
+    walk(kidsOf(n), num);
+  });
+  walk(d.nodes, '');
+  const b = d.brief && typeof d.brief === 'object' && d.brief.status && typeof d.brief.status === 'object' ? d.brief.status : {};
+  const status = ['doing', 'progress', 'next'].map((k) => (typeof b[k] === 'string' ? b[k] : ''));
+  return crypto.createHash('sha256').update(JSON.stringify([rows, status]), 'utf8').digest('hex').slice(0, 16);
 }
 
 /* The reply file beside the plan, when it is of a turn that ended at `since` or later: `lines`, the first lines the
@@ -234,6 +271,10 @@ function create(deps) {
   const busyFrom = new Map();
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
+  /* The pass at which each conversation's current stretch of work in a turn began, counted working at every pass since
+     (`at`), and whether a pass saw it begin (`seen`) or it was working already when this place first saw it. The turn's
+     end or a wait for the user ends the stretch. */
+  const workFrom = new Map();
   let first = true;
   const reachedAt = new Map();
 
@@ -295,11 +336,11 @@ function create(deps) {
   const planDataOf = (file) => {
     let st = null;
     try { st = file ? fs.statSync(file) : null; } catch (_) { st = null; }
-    if (!st) { if (file) planCache.delete(file); return { d: null, plan: planFrom(null) }; }
+    if (!st) { if (file) planCache.delete(file); return { d: null, plan: planFrom(null), sig: '' }; }
     const had = planCache.get(file);
     if (had && had.ino === st.ino && had.size === st.size && had.mtimeMs === st.mtimeMs) return had;
     const d = readJson(file);
-    const got = { ino: st.ino, size: st.size, mtimeMs: st.mtimeMs, d, plan: planFrom(d) };
+    const got = { ino: st.ino, size: st.size, mtimeMs: st.mtimeMs, d, plan: planFrom(d), sig: planSig(d) };
     planCache.set(file, got);
     return got;
   };
@@ -336,6 +377,8 @@ function create(deps) {
       } else leftAt.delete(c.key);
       after.set(c.key, state);
       if (BUSY.has(state)) { busyAt.set(c.key, at); if (!busyFrom.has(c.key)) busyFrom.set(c.key, at); } else busyFrom.delete(c.key);
+      if (state !== 'working') workFrom.delete(c.key);
+      else if (!workFrom.has(c.key)) workFrom.set(c.key, { at, seen: was !== undefined });
       if (state === 'background') { if (!bgFrom.has(c.key)) bgFrom.set(c.key, ends.get(c.key)); } else {
         if (was === 'background' && state === 'stopped' && bgFrom.has(c.key) && ends.get(c.key) > bgFrom.get(c.key)) woke.add(c.key);
         bgFrom.delete(c.key);
@@ -344,6 +387,7 @@ function create(deps) {
     for (const k of busyAt.keys()) if (!ends.has(k)) busyAt.delete(k);
     for (const k of busyFrom.keys()) if (!ends.has(k)) busyFrom.delete(k);
     for (const k of bgFrom.keys()) if (!ends.has(k)) bgFrom.delete(k);
+    for (const k of workFrom.keys()) if (!ends.has(k)) workFrom.delete(k);
     endedSeen = ends;
     return { after, ran, woke };
   };
@@ -504,6 +548,32 @@ function create(deps) {
           if (Object.keys(rowsNow).length) mine.unwatched[k] = rowsNow; else delete mine.unwatched[k];
           saveTold(s);
         }
+        /* Its turn working long with its plan as it was. The record ({ from, plan, changed, first, sent }) says when
+           this stretch of work began, the plan's digest and since when it has been the same, and when and how often the
+           lead was told; it goes once the stretch ends. One made after the stretch began counts the plan as the same
+           only from then, as this place does not know whether it changed before. */
+        const turnKey = TURN_KEY + k, work = workFrom.get(k), pd = planDataOf(c.plan);
+        const turnWas = mine.unwatched[turnKey] && typeof mine.unwatched[turnKey] === 'object' ? mine.unwatched[turnKey] : null;
+        let turnNow = null;
+        if (cur === 'working' && work && pd.d && typeof pd.d === 'object') {
+          /* A record another place made, or this one before a restart, is this stretch's unless this place saw the
+             stretch begin after that record's began: a record of an earlier turn began before that turn ended. */
+          const ours = !!turnWas && Number(turnWas.from) > 0 && (!work.seen || Number(turnWas.from) >= work.at - LONG_TURN_SLACK_MS);
+          turnNow = ours
+            ? { from: Number(turnWas.from), plan: String(turnWas.plan || ''), changed: Number(turnWas.changed) || Number(turnWas.from),
+              first: Number(turnWas.first) || 0, sent: Number(turnWas.sent) || 0 }
+            : { from: work.at, plan: pd.sig, changed: at === work.at ? work.at : at, first: 0, sent: 0 };
+          if (turnNow.plan !== pd.sig) Object.assign(turnNow, { plan: pd.sig, changed: at, first: 0, sent: 0 });
+          const sent = turnNow.sent, firstAt = turnNow.first;
+          const due = sent === 0 || (sent <= LONG_TURN_AGAIN_MS.length && at - firstAt >= LONG_TURN_AGAIN_MS[sent - 1]);
+          if (at - turnNow.changed >= LONG_TURN_MS && due && sent <= LONG_TURN_AGAIN_MS.length) {
+            out.push({ id: k, what: 'long', from: turnNow.from, changed: turnNow.changed, sent, now: at, told: sent ? firstAt : 0, last: sent === LONG_TURN_AGAIN_MS.length });
+          }
+        }
+        if (JSON.stringify(turnNow) !== JSON.stringify(turnWas)) {
+          if (turnNow) mine.unwatched[turnKey] = turnNow; else delete mine.unwatched[turnKey];
+          saveTold(s);
+        }
       }
       if (out.length) pending.set(s, gather(pending.get(s), out));
     }
@@ -520,7 +590,12 @@ function create(deps) {
          once one ran or runs, or its background work runs again; the jobs that ended are named in one line with it. */
       const moved = (c) => (Number(endedSeen.get(c.id)) || 0) > c.ended || after.get(c.id) === 'working'
         || (c.what === 'unwoken' && after.get(c.id) === 'background');
-      const kept = items.filter((c) => (c.what !== 'unwoken' && c.what !== 'ended') || !moved(c));
+      /* A long turn (`long`) is told only while the same stretch works on with the same plan, and the lead has been told
+         of it as often as when the change was made. */
+      const turnOf = (id) => { const r = toldOf(s).unwatched[TURN_KEY + id]; return r && typeof r === 'object' ? r : null; };
+      const sameTurn = (c, r) => !!r && r.from === c.from && r.changed === c.changed && r.sent === c.sent;
+      const kept = items.filter((c) => (c.what === 'long' ? after.get(c.id) === 'working' && sameTurn(c, turnOf(c.id))
+        : (c.what !== 'unwoken' && c.what !== 'ended') || !moved(c)));
       const inTurn = kept.filter((c) => (c.what === 'unwoken' || c.what === 'ended') && at - c.at < graceOf(deps));
       const due = unwokenWith(kept.filter((c) => !inTurn.includes(c)));
       const mine = toldOf(s), given = loadGiven(), giving = [], names = {}, details = {}, asks = {};
@@ -564,6 +639,8 @@ function create(deps) {
       if (!shown.length) continue;
       if (!noticeBatch.due(shown, { at, reachedAt: reachedAt.get(s) || 0, batchMs })) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sentAt.set(s, at);
+      /* How long a turn has worked is said as of this notice, which may have waited for its batch. */
+      for (const c of shown) if (c.what === 'long') c.now = at;
       const text = table.noticeText(shown, names, details, { tools: keys.isOther(s) });
       let ok = false;
       try { ok = (await deps.send(s, text)) === true; } catch (_) { ok = false; }
@@ -577,6 +654,11 @@ function create(deps) {
       for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;
       for (const c of shown) if (c.what === 'done' && c.relay) mine.reported[c.id] = c.relay;
       for (const c of shown) if (c.what === 'unwoken' && c.ended !== undefined) mine.unwoken[c.id] = c.ended;
+      for (const c of shown) {
+        const r = c.what === 'long' ? mine.unwatched[TURN_KEY + c.id] : null;
+        if (sameTurn(c, r)) mine.unwatched[TURN_KEY + c.id] = { ...r, first: c.sent ? r.first : at, sent: c.sent + 1 };
+      }
+      for (const k of Object.keys(mine.unwatched)) if (k.startsWith(TURN_KEY) && !t[s].manages.includes(k.slice(TURN_KEY.length))) delete mine.unwatched[k];
       for (const k of Object.keys(mine.reported)) if (!t[s].manages.includes(k)) delete mine.reported[k];
       for (const k of Object.keys(mine.unwoken)) if (!t[s].manages.includes(k)) delete mine.unwoken[k];
       Object.assign(mine.asked, asks);
@@ -620,5 +702,5 @@ const unwokenWith = (list) => {
   return out;
 };
 
-module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, UNWOKEN_GRACE_MS, LIMIT_FRESH_MS, create, planOf, replyOf, turnReplyOf, typedOf, waitingWords,
-  NOTICES_DIR, NOTICES_MORE_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, LONG_TURN_MS, LONG_TURN_AGAIN_MS, TURN_KEY, UNWOKEN_GRACE_MS, LIMIT_FRESH_MS, create, planOf,
+  planSig, replyOf, turnReplyOf, typedOf, waitingWords, NOTICES_DIR, NOTICES_MORE_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

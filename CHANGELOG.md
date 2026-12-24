@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.6.0 - 2026-12-23
+
+### New
+
+- A supervisor conversation gets a notice when a conversation it leads works for 30 minutes in one turn without a change to its plan rows, their states or the status text in its brief. The notice gives the time work began on the turn and the time the plan last changed, and suggests reading the conversation's latest reply to see whether it is stuck. It repeats 1, 2 and 4 hours after the first one, and the fourth says it is the last. Notices stop when the plan changes, the conversation waits for you or the turn ends.
+
+### Changes
+
+- When a conversation marks a plan row done or dropped, its supervisor is told at the interval set by `agentTower.supervisors.noticeBatchMinutes`, together with whatever else changed in that time. Rows nested under another row are left out. Previously, closed rows waited for the next notice sent for another reason.
+- Before a supervisor assigns work to a conversation it leads, it checks that the work fits the purpose described in that conversation's title and brief. Prior work on the same code is not enough. If the work does not fit, the supervisor suggests starting a new conversation and gives its folder and purpose.
+- When you say you are leaving or going to sleep, the supervisor waits for work it can check with a background command. Instead of waking every few minutes, the supervisor conversation sets a 15- to 30-minute alarm to wake itself only when a plan row is waiting on a build or other work it cannot check.
+
+### Fixes
+
+- In the **Supervisor** panel, each conversation's title stays on one line, and a supervisor's gold icon stays beside its title. When space is tight, the panel shortens the state or latest notice first to keep the title wide enough to read. A title that still does not fit ends with an ellipsis and appears in full on hover. In a narrow panel, the **Lead it from here** button stays beside the state on the indented line under the title, and when a conversation has two processes running, their count and the **Stop the old process** button no longer run past the panel's edge.
+
 ## 2.5.1 - 2026-12-23
 
 ### Fixes
