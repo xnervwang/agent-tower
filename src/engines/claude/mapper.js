@@ -1500,6 +1500,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The tasks whose notice was sent, so that the program's own replay of it is not shown a second time. */
   const told = new Set();
   const tell = (taskId) => { if (!taskId) return; told.delete(taskId); told.add(taskId); if (told.size > 100) told.delete(told.values().next().value); };
+  /* The ids of the notices the program replayed while a turn ran, each shown once. */
+  const replayedNotices = new Set();
   /* Sends the notices `which` picks, in the order they came, and keeps the rest. */
   const flushNotices = (out, which) => {
     const keep = [];
@@ -1756,9 +1758,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (ev) out.push(ev);
         return;
       }
-      /* The notice of a task that ended, which the program replays as it gives it to the model (a subagent stopped in a
-         turn, at the turn's end): one notice of it is shown, this one, unless the one made from its task_notification
-         was sent already. */
+      /* The notice of a task that ended, which the program replays as it gives it to the model (one it took up while a
+         turn runs, a subagent stopped in a turn at the turn's end): while no turn runs, one notice of it is shown, this
+         one, unless the one made from its task_notification was sent already. */
       const origin = msg.origin && typeof msg.origin === 'object' ? msg.origin : {};
       /* An event from outside the conversation (syntheticOrigin()) begins a turn of its own, as no task's end. */
       if (syntheticOrigin(msg) === 'event') {
@@ -1769,14 +1771,22 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (origin.kind === 'task-notification' || /^\s*<task-notification>/.test(text)) {
         const taskId = (/<task-id>([^<]+)<\/task-id>/.exec(text) || [])[1] || '';
         const run = typeof origin.runId === 'string' ? origin.runId : '';
-        if (taskId && told.has(taskId)) return;
+        /* One the program took up while a turn runs, after a call's result, is replayed where the model reads it, each
+           notice of a task on its own (a monitor's events, then the end of its stream), and Claude Code's panel draws
+           each as a line there (2.1.357): it is shown once by its message's id, whatever was sent of its task before. */
+        const during = !!turn;
+        if (during && typeof msg.uuid === 'string' && msg.uuid) {
+          if (replayedNotices.has(msg.uuid)) return;
+          replayedNotices.add(msg.uuid);
+          if (replayedNotices.size > 200) replayedNotices.delete(replayedNotices.values().next().value);
+        } else if (taskId && told.has(taskId)) return;
         /* The notice of a subagent's own task is the subagent's, not the conversation's. */
         if (msg.parent_tool_use_id || ownedBySubagent({ task_id: taskId, tool_use_id: (/<tool-use-id>([^<]+)<\/tool-use-id>/.exec(text) || [])[1] })) return;
         notices = notices.filter((n) => !((taskId && n.taskId === taskId) || (run && n.runId === run)));
         tell(taskId);
         begin(out, at, true, 'task-notification');
-        /* A subagent's, as noteEnd() marks it. */
-        const agent = (tasks.get(taskId) || {}).type === 'local_agent' || /<summary>Agent "/.test(text);
+        /* A subagent's, as noteEnd() marks it, unless it came while a turn runs. */
+        const agent = !during && ((tasks.get(taskId) || {}).type === 'local_agent' || /<summary>Agent "/.test(text));
         out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(agent ? { noLine: true } : {}), ...(msg.uuid ? { messageId: msg.uuid } : {}) });
         return;
       }
@@ -2000,8 +2010,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* A task_notification of a task that ran in the background (or one not seen starting): the program tells the model
      of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). The notice is
      marked noLine. While the conversation runs, Claude Code's panel draws no end line and no subagent report for it,
-     because the program's output has no message for the notice of a task it ran in the background (2.1.351: a
-     subagent, a command, a monitor). The row of the call that started the task says it ended. */
+     because the program's output has no message for the notice of a task it ran in the background that it takes up
+     while no turn runs (2.1.351 to 2.1.357: a subagent, a command, a monitor). The row of the call that started the
+     task says it ended. One it takes up while a turn runs it also replays, and that replay is the line (onUser). */
   const noteEnd = (msg, at) => {
     const task = tasks.get(msg.task_id);
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';

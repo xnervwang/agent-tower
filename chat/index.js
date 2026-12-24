@@ -810,12 +810,14 @@ function start(context, log, gate, channel, core) {
       /* What the user types in a Claude Code, OpenCode or Codex conversation, for Up on a page of the same kind
          (src/host/prompt-recall.js); in a Codex conversation, the first message of one that waited for it among them. */
       if (PROMPT_KINDS.includes(inner.engine)) { const kind = inner.engine; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
-      /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
-         window carries out (src/supervisors/window-events.js). */
+      /* The messages it gets, its background work with the Bash calls that may stop it, and its turns' starts and ends,
+         which say whether its latest turn ended with an error, for the supervisors this window carries out
+         (src/supervisors/window-events.js). */
       {
         const key = require('../src/supervisors/keys').keyOf(require('../src/agent-host/module-api').sourceIdOf(inner.engine), id);
         const windowEvents = require('../src/supervisors/window-events');
-        const wanted = (ev) => !!ev && (ev.type === 'userMessage' || ev.type === 'background' || (ev.type === 'toolCall' && ev.name === 'Bash'));
+        const wanted = (ev) => !!ev && (ev.type === 'userMessage' || ev.type === 'background' || ev.type === 'turnStart' || ev.type === 'turnEnd'
+          || (ev.type === 'toolCall' && ev.name === 'Bash'));
         if (key) conv.on((ev) => { if (wanted(ev)) windowEvents.emit({ key, ev }); });
       }
       replies.track(id, conv, events);

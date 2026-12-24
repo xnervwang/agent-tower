@@ -49,7 +49,7 @@
  *                on this machine: each one run of message-tool.js, which writes Agent Tower's request in its shared
  *                folder (AGENT_WORK_PLAN_HOME, ~/.agent-work-plan by default) and says what came of it
  *   supervisor   while one of this instance's sessions supervises other conversations (the user picked it in Agent
- *                Tower's Supervisor panel), the seven supervise_* tools, each one run of supervise-tool.js with the
+ *                Tower's Supervisor panel), the thirteen supervise_* tools, each one run of supervise-tool.js with the
  *                shared supervising.js, peeking.js and steward.js; each turn of such a session also carries the list
  *                steward.js --key prints of what it looks after, and the supervisor skill
  *                (../skills/supervisor/SKILL.md) on its first turn as one, after a compaction and when the skill
@@ -373,6 +373,8 @@ const TOOL_NAMES = TOOLS.map((t) => t.name);
    OpenCode has no skill for it, so its description says when to call it. */
 const RESOURCE_ACTIONS = ['add', 'drop', 'list', 'share'];
 const RESOURCE_KINDS = ['file', 'dir', 'worktree'];
+/* The agents supervise_open can start a conversation of: supervising.js AGENTS' engine ids, which this file cannot load. */
+const OPEN_AGENTS = ['claude', 'codex', 'antigravity', 'opencode'];
 const RESOURCES_TOOL = {
   name: 'resources',
   description: 'Register a file, folder or git worktree you made on this machine for this conversation\'s work alone, right after you make it, '
@@ -766,11 +768,10 @@ async function messageTool(kind, sessionID, input, context) {
  * A supervisor (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Agent Tower keeps the supervisors' table,
  * stewards.json in its supervisors folder (supervisorsDir()), and an OpenCode conversation it lists there under its key
  * "opencode:<session id>" (or "opencode-plus:<session id>", written before the move to "opencode") looks after the
- * conversations on its list. The shared scripts do the work: the four
- * request functions of supervising.js, peeking.peek() and steward.js's list, all from supervise-tool.js, given the
- * caller's key. A request goes to the VS Code window where Agent Tower shows this conversation (Agent Tower's
- * src/supervisors/relay.js), which asks this conversation's chat page whether it made that call
- * (chat/src/host/supervise.js).
+ * conversations on its list. The shared scripts do the work: the request functions of supervising.js, peeking.peek()
+ * and steward.js's list, all from supervise-tool.js, given the caller's key. A request goes to the VS Code window where
+ * Agent Tower shows this conversation (Agent Tower's src/supervisors/relay.js), which asks this conversation's chat page
+ * whether it made that call (chat/src/host/supervise.js).
  *
  * One OpenCode process serves every conversation of its window and sends the tools' descriptions with every request,
  * so the tools are registered for all of them while any one supervises, and a session that does not supervise gets a
@@ -827,8 +828,10 @@ const supervises = (sessionID) => supervisorsAmong([sessionID]).has(sessionID);
 
 const SUPERVISE_SCRIPT = 'supervise-tool.js';
 /* supervising.js waits up to 15 seconds for a window to take a request and then 50 more for a relay's answer, 35 for
-   a model change's and 25 for the others'. */
-const SUPERVISE_TIMEOUT_MS = { relay: 75000, manage: 50000, 'take-lead': 50000, 'hand-over': 50000, model: 60000 };
+   a model change's, 40 for an open's, a resume's, a close's, an archive's, a move's and a draft's, and 25 for the
+   others'. */
+const SUPERVISE_TIMEOUT_MS = { relay: 75000, manage: 50000, 'take-lead': 50000, 'hand-over': 50000, model: 60000,
+  open: 65000, resume: 65000, close: 65000, archive: 65000, transfer: 65000, draft: 65000 };
 const NOT_SUPERVISOR = 'Not done: this conversation is not a supervisor now. To make it one, the user picks it as the '
   + 'supervisor in Agent Tower\'s Supervisor panel and ticks conversations for it.';
 const KEY_PARAM = { type: 'string', description: 'The conversation\'s key, <source id>:<session id>, or a Claude Code session id, exactly as supervise_list gives it.' };
@@ -890,6 +893,64 @@ const SUPERVISE_TOOLS = [
       model: { type: 'string', description: 'The model id, such as <provider>/<model>; empty keeps the model.' },
       effort: { type: 'string', description: 'The effort; empty keeps it, or uses the new model\'s default when it does not take the current one.' } } },
     fields: ['key', 'model', 'effort'],
+  },
+  {
+    name: 'supervise_open', kind: 'open',
+    description: 'Start a new conversation in a folder, with text as its first message, in the VS Code window whose first folder that is. Leave agent out for one of your own agent. Give model, and effort with it, only when the user asked for them. It has no tab unless tab or show is true. The result says whether it was done and gives its key; do not call the tool again for the same conversation.',
+    input: { type: 'object', required: ['folder', 'text'], additionalProperties: false, properties: {
+      folder: { type: 'string', description: 'The absolute path of the folder it works in, the first folder of the VS Code window it opens in.' },
+      text: { type: 'string', description: 'Its first message, at most 4000 characters.' },
+      agent: { type: 'string', enum: OPEN_AGENTS, description: 'The agent of the new conversation; left out, your own.' },
+      model: { type: 'string', description: 'The model to start with, as that agent names it: opus for Claude Code, a slug such as gpt-5.1-codex for Codex, <provider>/<model> for OpenCode. Left out, the agent\'s default.' },
+      effort: { type: 'string', description: 'The effort to start with; only with a model, as the efforts depend on the model.' },
+      temp: { type: 'boolean', description: 'true for a temporary conversation, which the session list does not show and which is deleted a while after it is closed. Antigravity conversations cannot be temporary.' },
+      tab: { type: 'boolean', description: 'true to open its tab behind the tab in front.' },
+      show: { type: 'boolean', description: 'true to open its tab in front; not with tab.' } } },
+    fields: ['folder', 'text', 'agent', 'model', 'effort', 'temp', 'tab', 'show'],
+  },
+  {
+    name: 'supervise_resume', kind: 'resume',
+    description: "Open a conversation you lead that no VS Code window shows, and once it is open send it text as the user's message, when text is given. It has no tab unless tab or show is true. A long one can take minutes to load: when the result says it is still opening, check later with supervise_peek.",
+    input: { type: 'object', required: ['to'], additionalProperties: false, properties: {
+      to: KEY_PARAM,
+      text: { type: 'string', description: 'The words to send once it is open; empty sends nothing.' },
+      tab: { type: 'boolean', description: 'true to open its tab behind the tab in front.' },
+      show: { type: 'boolean', description: 'true to open its tab in front; not with tab.' } } },
+    fields: ['to', 'text', 'tab', 'show'],
+  },
+  {
+    name: 'supervise_close', kind: 'close',
+    description: 'Close the tab of a conversation you lead. It is not deleted and can be opened again from the session list. One that is at work is closed only with confirmed true, once the user has said to close it anyway.',
+    input: { type: 'object', required: ['to'], additionalProperties: false, properties: {
+      to: KEY_PARAM,
+      confirmed: { type: 'boolean', description: 'true to close it even while it is at work, only once the user said so.' } } },
+    fields: ['to', 'confirmed'],
+  },
+  {
+    name: 'supervise_archive', kind: 'archive',
+    description: "Archive conversations you lead in Agent Tower's session list, only when the user asked for it in this conversation. The result has a line for each conversation.",
+    input: { type: 'object', required: ['ids'], additionalProperties: false, properties: {
+      ids: { type: 'string', description: 'The conversations\' keys or Claude Code session ids, as supervise_list gives them, separated by spaces; at most 50.' } } },
+    fields: ['ids'],
+  },
+  {
+    name: 'supervise_transfer', kind: 'transfer',
+    description: 'Move conversations you lead to another supervisor, a Claude Code conversation, which leads them from then on; only when the user asked for it in this conversation. With auto true, move one conversation that New conversations brought you to a supervisor without being asked, giving the reason in text. The result has a line for each conversation.',
+    input: { type: 'object', required: ['to', 'ids'], additionalProperties: false, properties: {
+      to: { type: 'string', description: 'The Claude Code session id of the conversation they move to.' },
+      ids: { type: 'string', description: 'The conversations\' keys or Claude Code session ids, as supervise_list gives them, separated by spaces; at most 100.' },
+      auto: { type: 'boolean', description: 'true to move, without the user asking, exactly one conversation that New conversations brought you, to a conversation that is a supervisor.' },
+      text: { type: 'string', description: 'With auto: why it belongs to that supervisor, at most 500 characters. Otherwise leave it empty.' } } },
+    fields: ['to', 'ids', 'auto', 'text'],
+  },
+  {
+    name: 'supervise_draft', kind: 'draft',
+    description: "Suggest the answer to a question that a conversation you lead asks the user on a row of its work plan. It becomes that question's draft in Agent Tower's Answer view, which the user may change and send as their own answer; nothing is sent.",
+    input: { type: 'object', required: ['to', 'row', 'text'], additionalProperties: false, properties: {
+      to: KEY_PARAM,
+      row: { type: 'string', description: 'The number of the plan row the question is on, such as 3 or 2.1.' },
+      text: { type: 'string', description: 'The answer, worded as the user would send it.' } } },
+    fields: ['to', 'row', 'text'],
   },
 ];
 

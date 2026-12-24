@@ -3009,6 +3009,14 @@
       el.append(time, line);
       return time;
     }
+    /* Any other notice of a task's drawn as a line of the program's (a monitor's event, the end of its stream) is the
+       same line with its words, as the panel draws every task notice in the place of a background command's end. */
+    if (item.origin === 'task-notification' && item.system === true) {
+      const line = span('task-line', '');
+      line.append(span('task-words', words));
+      el.append(time, line);
+      return time;
+    }
     el.append(time, span('notice-text', words));
     return time;
   }
@@ -8499,6 +8507,10 @@
     const time = P.noticeInto(entry.sys.line, item, stamp);
     if (time) stampIn(time, item);
     if (item.turnError === true) entry.el.append(errorActions(item));
+    /* What a monitor saw, in a box under its line, as the Claude Code panel shows a monitor's event. */
+    const seen = String(item.event || '');
+    if (seen && !entry.sys.event) { entry.sys.event = el('div', 'task-event'); entry.el.append(entry.sys.event); }
+    if (entry.sys.event) { entry.sys.event.hidden = !seen; put(entry.sys.event, seen); }
     const raw = String(item.raw || '').trim();
     const more = !!raw && raw !== String(item.text || '').trim();
     entry.sys.details.classList.toggle('sys-plain', !more);

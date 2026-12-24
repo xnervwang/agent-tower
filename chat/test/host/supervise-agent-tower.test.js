@@ -12,7 +12,9 @@
  * and keeping a record of its conversations' supervise_* calls, which its madeRequest looks up field by field.
  * confirmRequest() is the real one, from Agent Tower's src/confirm-request.js, and so are the supervisors service and
  * its relay (src/supervisors/service.js, relay.js), which take each request, ask the supervisor's agent through
- * confirmRequest(), a Claude Code supervisor's too, change the supervisor's list, and deliver the message.
+ * confirmRequest(), a Claude Code supervisor's too, change the supervisor's list, and deliver the message. The window's
+ * session actions the relay calls for a close, resume, open, draft or archive are stand-ins that record what they were
+ * asked; a move is the service's own.
  *
  * The core is the Agent Tower these pages are part of (the folder above chat/).
  */
@@ -53,6 +55,8 @@ const OC1 = 'ses_0000000000LOOKEDAFTER1';
 const OC2 = 'ses_0000000000LOOKEDAFTER2';
 /* A conversation on no supervisor's list. */
 const OC3 = 'ses_0000000000LOOKEDAFTER3';
+/* The Claude Code conversation an OpenCode supervisor's supervise_open starts. */
+const OPENED = '55555555-0000-4000-8000-555555555555';
 const TITLES = { [OC_KEY]: 'OpenCode supervisor', [CX_SUP]: 'Codex supervisor', [CC_SUP]: 'Claude Code supervisor' };
 const CELLS = [
   { name: 'OpenCode supervisor of a Codex conversation', sup: OC_KEY, key: CX1, title: 'Port the parser', other: CC1 },
@@ -183,11 +187,18 @@ async function machine(t) {
     title: TITLES[key] || (CELLS.find((c) => c.key === key) || {}).title || titles[split(key)[1]] || key,
     cwd: '/w', activity: 'stopped', running: true, open: true, lastUserAt: Date.now(), lastActiveAt: Date.now(), plan: key.includes(':') ? planOf(key) : '' }));
   const taker = { on: true, busy: false, checked: [] };
+  /* What the service asked of this window's session actions: a close, resume, open, draft or archive, with its arguments.
+     A new conversation is a Claude Code one with the agent, model and effort asked for, as window.js names them. */
+  const acted = [];
+  const act = (what, out) => async (...a) => { acted.push([what, ...a]); return typeof out === 'function' ? out(...a) : out; };
   const svc = service.create({ dir: data, pid: process.pid, now: () => Date.now(), sessions: () => sessions, actsFor: (k) => [OC_KEY, CX_SUP, CC_SUP].includes(k),
     deliver: (k, text) => { const [sourceId, sessionId] = split(k); return deliver({ sourceId, sessionId, text }); },
-    rename: async () => ({ outcome: 'done', reason: '' }), close: async () => ({ outcome: 'closed', reason: '' }),
-    resume: async () => ({ outcome: 'opened', reason: '', opened: true }), open: async () => ({ outcome: 'submitted', reason: '' }),
-    setModel: async () => ({ outcome: 'set', reason: '' }), draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [],
+    rename: async () => ({ outcome: 'done', reason: '' }), close: act('close', { outcome: 'closed', reason: '' }),
+    resume: act('resume', { outcome: 'opened', reason: '', opened: true }),
+    open: act('open', (asker, folder, text, o) => Object.assign({ outcome: 'submitted', reason: '', sessionId: OPENED, sessionKey: OPENED },
+      ...['agent', 'model', 'effort'].filter((k) => o[k]).map((k) => ({ [k]: o[k] })))),
+    setModel: async () => ({ outcome: 'set', reason: '' }), draft: act('draft', { outcome: 'drafted', reason: '' }),
+    archive: act('archive', (asker, ks) => ks.map((k) => ({ sessionId: k, outcome: 'archived' }))),
     confirm: async (...a) => { const yes = await confirmRequest(...a); taker.checked.push({ how: 'confirmRequest', yes, args: a }); return yes; } });
 
   /* stewardsOf() as Agent Tower gives it to this extension's steward module, from the service. */
@@ -233,7 +244,7 @@ const got = FN[kind](...args, kw);
 process.stdout.write(JSON.stringify({ outcome: got.outcome, said: S.describe(got, kind), ok: S.succeeded(got, kind) }));`;
   const request = (kind, args, kw) => js(REQUEST, [JSON.stringify([kind, args, kw])]);
   const peek = (caller, key) => js("const P = require(path.join(HOOKS, 'peeking.js'));\nprocess.stdout.write(JSON.stringify(P.peek(process.argv[1], process.argv[2])));", [caller, key]);
-  return { plans, data, convs, manager, oc, cc, codex, checks, clock, taker, svc, state, stewards, deliver, tool, request, peek };
+  return { plans, data, convs, manager, oc, cc, codex, checks, clock, taker, svc, state, stewards, deliver, tool, request, peek, acted };
 }
 
 const last = (conv) => vm.reduceAll(conv.events).items.filter((i) => i.kind === 'user').pop();
@@ -301,6 +312,47 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     const alone = await m.request('manage', [OC_KEY, 'take'], { key: c.title, via: 'tool', wait: 1 });
     assert.deepEqual([alone.outcome, alone.ok], ['untaken', false]);
     assert.match(alone.said, /^Not done: nothing took the request within 1 second\. Agent Tower's background process carries out such requests only while agentTower\.chat\.runInBackground is on/);
+  });
+
+  test(`${c.name}: supervise_close, supervise_draft, supervise_resume, supervise_open, supervise_archive and supervise_transfer are confirmed by the OpenCode conversation's own call through confirmRequest() and carried out; a close it did not call is not`, async (t) => {
+    const m = await machine(t);
+    /* The model's call, then the tool's run of supervise-tool.js. */
+    const both = async (tool, kind, input) => { m.convs[OC_SUP].call(tool, input); return m.tool({ kind, ...input }); };
+    const forged = await m.tool({ kind: 'close', to: c.key, confirmed: true });
+    const closed = await both('supervise_close', 'close', { to: c.key, confirmed: true });
+    const drafted = await both('supervise_draft', 'draft', { to: c.key, row: '2.1', text: 'Yes, go on.' });
+    const resumed = await both('supervise_resume', 'resume', { to: c.key, text: 'Go on with it.', tab: false });
+    const made = await both('supervise_open', 'open', { folder: m.plans, text: 'Write the release notes.', agent: 'claude', model: 'opus', effort: 'high' });
+    const archived = await both('supervise_archive', 'archive', { ids: c.key });
+    const moved = await both('supervise_transfer', 'transfer', { to: CC_SUP, ids: c.key });
+    assert.equal(forged, 'Not done: OpenCode does not confirm that this conversation itself ran supervise_close with these parameters in the 5 minutes '
+      + 'before the request; only its own call counts, and its extension has to be one that confirms requests.');
+    assert.deepEqual([closed, drafted], ["Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
+      "Drafted: it is now the draft of that question in Agent Tower's Answer view, in the VS Code window that shows you. Nothing was sent; the user may "
+        + 'change it and send it as their own answer. Tell the user in one line that it is there.']);
+    assert.match(resumed, /^Opened: the conversation was opened with no tab, and the message was sent as the user's message\. It runs in the background/);
+    assert.match(made, new RegExp('^Opened: a new conversation was started and its first message sent\\. It is a Claude Code conversation, started with opus, '
+      + `effort high\\. No tab was opened for it: .+\\nSession id: ${OPENED}$`));
+    assert.equal(archived, `Archived: "${c.title}" (${c.key}).`);
+    assert.match(moved, new RegExp(`^Moved: "${c.title}" \\(${c.key}\\)\\.\\n"Claude Code supervisor" \\(${CC_SUP}\\) leads it`));
+    const D = (kind, text, details) => ['opencode', OC_SUP, kind, text, Object.assign(details, { via: 'tool' })];
+    assert.deepEqual(m.taker.checked.map(asked), [
+      [...D('close', '', { to: c.key, confirmed: true }), false],
+      [...D('close', '', { to: c.key, confirmed: true }), true],
+      [...D('draft', 'Yes, go on.', { to: c.key, row: '2.1' }), true],
+      [...D('resume', 'Go on with it.', { to: c.key }), true],
+      [...D('open', 'Write the release notes.', { folder: m.plans, temp: false, agent: 'claude', model: 'opus', effort: 'high' }), true],
+      [...D('archive', '', { ids: c.key }), true],
+      [...D('transfer', '', { to: CC_SUP, ids: c.key, auto: false }), true]],
+    'the relay asks the OpenCode source about each call as the tool made it, with the tool\'s defaults, a false tab left out');
+    const ofKind = (what) => m.acted.filter((a) => a[0] === what).map((a) => a.slice(1));
+    assert.deepEqual([ofKind('close'), ofKind('draft').map((a) => a.slice(0, 3)), ofKind('archive')],
+      [[[c.key, true]], [[c.key, '2.1', 'Yes, go on.']], [[OC_KEY, [c.key]]]], 'one close, one draft and one archive, of the conversation named');
+    const open = ofKind('open');
+    assert.deepEqual([open.length, open[0][0], open[0][1], open[0][3].agent, open[0][3].model, open[0][3].effort, open[0][3].open, open[0][3].temp],
+      [1, OC_KEY, m.plans, 'claude', 'opus', 'high', 'none', false], 'the new conversation of the agent, model and effort named, with no tab');
+    assert.equal(ofKind('resume').length, 1);
+    assert.deepEqual(m.svc.stewardsOf(c.key).map((s) => [s.key, s.lead]), [[CC_SUP, true]], 'moved: the Claude Code supervisor leads it now');
   });
 }
 

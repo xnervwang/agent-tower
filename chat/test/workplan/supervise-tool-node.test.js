@@ -5,7 +5,7 @@
 'use strict';
 /*
  * supervise-tool.js, the Node form of supervise-tool.py, with stand-ins for plan_agent.js, steward.js,
- * steward_table.js, peeking.js and supervising.js: what each of the seven kinds passes on, the defaults for the
+ * steward_table.js, peeking.js and supervising.js: what each of the thirteen kinds passes on, the defaults for the
  * parameters the tool left out or gave as null, the plans folder it falls back to, what it says for a request it
  * cannot read, and its exit status, run in this process and started as a program.
  */
@@ -29,8 +29,11 @@ exports.turn_text = (...args) => { record('turn_text', ...args); return process.
   'steward_table.js': "exports.supervisors_dir = (...args) => { record('supervisors_dir', ...args); return '/supervisors'; };",
   'peeking.js': "exports.peek = (...args) => { record('peek', ...args); return 'PEEKED'; };",
   'supervising.js': [request('request_relay'), request('request_manage'), request('request_take_lead'), request('request_model'),
-    request('request_hand_over'), "exports.describe = (...args) => { record('describe', ...args); return 'DESCRIBED ' + args[1]; };"].join('\n'),
+    request('request_hand_over'), request('request_open'), request('request_resume'), request('request_close'), request('request_archive'),
+    request('request_transfer'), request('request_draft'),
+    "exports.describe = (...args) => { record('describe', ...args); return 'DESCRIBED ' + args[1]; };"].join('\n'),
 };
+const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
 
 const ask = (o) => JSON.stringify({ session: SID, ...o });
 
@@ -59,6 +62,49 @@ test('a parameter left out or given as null takes the default Python gave it; fa
     [{ kind: 'take-lead' }, ['request_take_lead', CALLER, '', { ask: false, via: 'tool' }]],
     [{ kind: 'model' }, ['request_model', CALLER, '', '', '', { via: 'tool' }]],
     [{ kind: 'hand-over', key: null }, ['request_hand_over', CALLER, '', '', { via: 'tool' }]],
+  ];
+  for (const [asked, call] of cases) {
+    assert.equal(b.run([PLANS], ask(asked)).code, 0);
+    assert.deepEqual(b.calls()[0], call, JSON.stringify(asked));
+  }
+});
+
+test('open, resume, close, archive, transfer and draft pass the parameters on as the tool gave them, with via "tool"', (t) => {
+  const b = sandbox(t, 'supervise-tool.js', STANDS);
+  const cases = [
+    [{ kind: 'open', folder: '/w', text: 'Port the lexer.', agent: 'codex', model: 'gpt-5.1-codex', effort: 'high', temp: true, tab: true, show: false },
+      ['request_open', CALLER, '/w', 'Port the lexer.', { agent: 'codex', model: 'gpt-5.1-codex', effort: 'high', temp: true, tab: true, show: false, via: 'tool' }]],
+    [{ kind: 'resume', to: 'codex:x', text: ' Go on. ', tab: false, show: true }, ['request_resume', CALLER, 'codex:x', ' Go on. ', { tab: false, show: true, via: 'tool' }]],
+    [{ kind: 'close', to: 'codex:x', confirmed: true }, ['request_close', CALLER, 'codex:x', { confirmed: true, via: 'tool' }]],
+    [{ kind: 'archive', ids: ' codex:x  CODEX:Y ' }, ['request_archive', CALLER, ' codex:x  CODEX:Y ', { via: 'tool' }]],
+    [{ kind: 'transfer', to: CC, ids: 'codex:x', auto: true, text: 'It is release work.' },
+      ['request_transfer', CALLER, CC, 'codex:x', { auto: true, text: 'It is release work.', via: 'tool' }]],
+    [{ kind: 'draft', to: 'codex:x', row: '2.1', text: 'Yes, ship it.' }, ['request_draft', CALLER, 'codex:x', '2.1', 'Yes, ship it.', { via: 'tool' }]],
+  ];
+  for (const [asked, call] of cases) {
+    assert.deepEqual(b.run([PLANS], ask(asked)), { code: 0, out: `DESCRIBED ${asked.kind}\n`, err: '' }, asked.kind);
+    assert.deepEqual(b.calls(), [call, ['describe', { from: call[0] }, asked.kind]], asked.kind);
+  }
+});
+
+test('for open, resume, close, archive, transfer and draft a parameter left out or null takes its default; false, 0 and "" are passed on', (t) => {
+  const b = sandbox(t, 'supervise-tool.js', STANDS);
+  const cases = [
+    [{ kind: 'open' }, ['request_open', CALLER, '', '', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, via: 'tool' }]],
+    [{ kind: 'open', folder: null, text: null, agent: null, model: null, effort: null, temp: null, tab: null, show: null },
+      ['request_open', CALLER, '', '', { agent: '', model: '', effort: '', temp: false, tab: false, show: false, via: 'tool' }]],
+    [{ kind: 'open', folder: 0, text: false, agent: '', model: 0, effort: false, temp: 0, tab: '', show: 0 },
+      ['request_open', CALLER, 0, false, { agent: '', model: 0, effort: false, temp: 0, tab: '', show: 0, via: 'tool' }]],
+    [{ kind: 'resume' }, ['request_resume', CALLER, '', '', { tab: false, show: false, via: 'tool' }]],
+    [{ kind: 'resume', to: null, text: null, tab: null, show: null }, ['request_resume', CALLER, '', '', { tab: false, show: false, via: 'tool' }]],
+    [{ kind: 'close' }, ['request_close', CALLER, '', { confirmed: false, via: 'tool' }]],
+    [{ kind: 'close', to: 0, confirmed: 0 }, ['request_close', CALLER, 0, { confirmed: 0, via: 'tool' }]],
+    [{ kind: 'archive' }, ['request_archive', CALLER, '', { via: 'tool' }]],
+    [{ kind: 'archive', ids: null }, ['request_archive', CALLER, '', { via: 'tool' }]],
+    [{ kind: 'transfer' }, ['request_transfer', CALLER, '', '', { auto: false, text: '', via: 'tool' }]],
+    [{ kind: 'transfer', to: null, ids: null, auto: null, text: null }, ['request_transfer', CALLER, '', '', { auto: false, text: '', via: 'tool' }]],
+    [{ kind: 'draft' }, ['request_draft', CALLER, '', '', '', { via: 'tool' }]],
+    [{ kind: 'draft', to: '', row: 3, text: null }, ['request_draft', CALLER, '', 3, '', { via: 'tool' }]],
   ];
   for (const [asked, call] of cases) {
     assert.equal(b.run([PLANS], ask(asked)).code, 0);
@@ -108,6 +154,7 @@ test('a request it cannot read is said to be unread, with status 2, and nothing 
 test('started as a program it writes its answer and exits with its status', (t) => {
   const b = sandbox(t, 'supervise-tool.js', STANDS);
   assert.deepEqual(b.spawn([PLANS], ask({ kind: 'manage', op: 'remove', key: 'codex:x' })), { code: 0, out: 'DESCRIBED manage\n', err: '' });
+  assert.deepEqual(b.spawn([PLANS], ask({ kind: 'open', folder: '/w', text: 'Start.' })), { code: 0, out: 'DESCRIBED open\n', err: '' });
   assert.deepEqual(b.spawn([PLANS], ask({ kind: 'list' })), { code: 0, out: NOTHING, err: '' });
   assert.deepEqual(b.spawn([PLANS], '{'), { code: 2, out: UNREAD, err: '' });
 });

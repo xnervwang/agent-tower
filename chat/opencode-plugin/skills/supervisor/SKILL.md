@@ -760,6 +760,19 @@ Read its latest reply and plan with `supervise_peek` to judge whether it is stuc
 is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
 restart or close the conversation because of this notice.
 
+### A turn that ended with an error
+
+In "Conversations you manage changed:", a line can say that a conversation's "last turn ended with an error at <HH:MM>
+UTC" and that "no turn has started since", followed by the first line of the error in quotes and its plan rows still in
+progress. Agent Tower sends it only to you as the conversation's lead, once per failed turn, when 2 minutes have passed
+without a new turn and the plan has a row in progress. When the failed turn is the one your message started, the line
+after "finished its turn." says "It ended with an error:" instead, and this line does not follow.
+
+Read the error. If another try can get past it, such as a timeout, an overloaded or rate-limited model, or a dropped
+connection, send the conversation one message asking it to carry on with its task, and mark it as your own reminder as
+step 3 under "Each message from the user" directs. If only the user can fix it, such as expired credentials, a usage
+limit or a program that is not installed, tell the user in your next report.
+
 ### Background work that ended without waking the conversation
 
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no

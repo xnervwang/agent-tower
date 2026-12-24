@@ -128,6 +128,11 @@
  *                 in the background (the turn bgcmds), as they run and once one has completed, one failed and one
  *                 was stopped, each command's row (bgRows()) and the lines that say a task ended (taskLines())
  *                 noted
+ *   midnotices    a turn whose background command ends and whose monitor sees three lines while a command  C1.28
+ *                 in the foreground runs, the program taking their notices up into the turn after that
+ *                 command's result (the turn midnotices of the probes' stand-in): once the turn has
+ *                 ended, the lines that say a task ended (taskLines()), each row of the log with where
+ *                 the turn's line runs (railRows()) and the log's words, pictured at that command
  *   bgreopen      a conversation opened again whose commands and subagent ran in the background and ended    C1.28
  *                 (writeBgReopen()): each command's row, the subagent's row, the lines that say a task ended,
  *                 and the log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real
@@ -484,6 +489,23 @@ function taskLines() {
   const meta = [...document.querySelectorAll('#log > .notice, [class*="metaMessage_"]')].filter(shown).map((e) => tidy(e.innerText).slice(0, 200));
   const speech = [...document.querySelectorAll('#log .msg.user.peer')].filter(shown).map((e) => tidy(e.innerText).slice(0, 200));
   return { lines, meta, speech };
+}
+
+/* The rows of the log in order, for where a turn's line runs: on Agent Tower's page each row of #log with its classes,
+   its place on its turn's line (data-steps) and its words; on Claude Code's panel each element that says what is above
+   or after it on the line (data-row-above, data-next-row), each meta message and each task line, with those
+   attributes and its words. */
+function railRows() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const log = document.querySelector('#log');
+  if (log) {
+    return [...log.children].filter((n) => shown(n) && n.id !== 'status' && n.id !== 'queued')
+      .map((n) => ({ cls: String(n.className).slice(0, 120), steps: n.dataset.steps || '', text: tidy(n.innerText) }));
+  }
+  return [...document.querySelectorAll('[data-row-above], [data-next-row], [class*="metaMessage_"], [data-task-line], [data-monitor-event]')].filter(shown)
+    .map((n) => ({ cls: String(n.className).slice(0, 120), above: n.getAttribute('data-row-above'), next: n.getAttribute('data-next-row'),
+      meta: /metaMessage_/.test(String(n.className)), task: n.hasAttribute('data-task-line'), monitor: n.hasAttribute('data-monitor-event'), text: tidy(n.innerText) }));
 }
 
 /* The log's words as the page shows them, at most 6000 characters: Agent Tower's #log, or Claude Code's messages. */
@@ -2360,6 +2382,24 @@ const PROBES = {
     await sleep(2500);
     await P.snap('rewind', { window: true });
     await P.key('Escape');
+  } },
+  midnotices: { place: 'mid', items: ['C1.28'], run: async (P) => {
+    const N = TURNS.MIDNOTICES;
+    if (!(await P.open('empty'))) return;
+    await P.box();
+    await P.send('[turn:cc-probe] midnotices');
+    if (!(await P.waitText(N.done, 30000))) P.note('no midnotices turn', {});
+    await sleep(1500);
+    await P.settle(3000);
+    P.note('task lines', { label: 'live', lines: await P.frame.evaluate(taskLines).catch((e) => e.message) });
+    P.note('rail rows', { label: 'live', rows: await P.frame.evaluate(railRows).catch((e) => e.message) });
+    P.note('log words', { label: 'live', words: await P.frame.evaluate(logWords).catch((e) => e.message) });
+    await P.scrollTo(N.wait.description);
+    await sleep(600);
+    await P.snap('live');
+    await P.scrollTo(N.done);
+    await sleep(600);
+    await P.snap('live-end');
   } },
   bgreopen: { place: 'mid', items: ['C1.28'], before: async (t, prep) => { writeBgReopen(prep); }, run: async (P) => {
     const commands = TURNS.BGCMDS.commands.map((c) => c.description);

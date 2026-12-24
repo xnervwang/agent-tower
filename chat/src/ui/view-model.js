@@ -334,15 +334,20 @@ function agentMessageOf(text) {
 }
 
 /* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result,
-   toolId } of it, `result` being what a subagent answered ('' for none) and `toolId` the call that started the task
-   ('' when the message names none). */
+   toolId, event } of it, `result` being what a subagent answered ('' for none), `toolId` the call that started the task
+   ('' when the message names none) and `event` what a monitor saw, the lines of a notice whose summary is
+   `Monitor event: "…"` ('' for any other notice), which the Claude Code panel shows in a box under the line. */
 const TASK_NOTICE = /^\s*<task-notification>([\s\S]*?)(?:<\/task-notification>|$)/;
+const MONITOR_EVENT = /^Monitor event: "[\s\S]*"$/;
 function taskNoticeOf(text) {
   const m = TASK_NOTICE.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
   const tag = (name) => { const t = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1]); return t ? t[1].replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
   const result = /<result>([\s\S]*?)<\/result>/.exec(m[1]);
-  return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '', toolId: tag('tool-use-id') };
+  const summary = tag('summary');
+  const event = MONITOR_EVENT.test(summary) ? /<event>([\s\S]*?)<\/event>/.exec(m[1]) : null;
+  return { summary, status: tag('status'), result: result ? clip(result[1].trim()) : '', toolId: tag('tool-use-id'),
+    event: event ? clip(event[1].replace(/\r\n/g, '\n').split('\n').map((l) => l.trimEnd()).filter(Boolean).join('\n')) : '' };
 }
 /* The parts the Claude Code panel draws a task's end in, from the summary Claude Code gives and its status: a subagent's
    ('Agent "…" finished') or a background command's ('Background command "…" completed (exit code 0)', or failed with
@@ -383,7 +388,8 @@ const subagentSender = (title, toolId) => ({ kind: 'subagent', sourceId: '', ses
    `sender`), unless `lineOnly`, as on a Claude Code page, whose panel draws the line alone. */
 function taskRows(task, line, raw, lineOnly = false) {
   const parts = taskLineOf(task);
-  const end = { kind: 'notice', level: 'info', text: line, unsolicited: true, system: true, ...(raw ? { raw } : {}), ...(parts ? { task: parts } : {}) };
+  const end = { kind: 'notice', level: 'info', text: line, unsolicited: true, system: true, ...(raw ? { raw } : {}), ...(parts ? { task: parts } : {}),
+    ...(task && task.event ? { event: task.event } : {}) };
   if (!task || !task.result || lineOnly) return [end];
   return [{ kind: 'user', text: task.result, sender: subagentSender(parts && parts.kind === 'Agent' ? parts.name : '', task.toolId) }, end];
 }
@@ -2649,7 +2655,7 @@ function originMessage(s, ev, at) {
     const line = task ? taskNoticeText(task) : 'A background task ended.';
     const raw = clip(text.trim(), 4000);
     const rows = taskRows(task, line, raw, s.engine === 'claude');
-    if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, system: true, raw, ...(rows[0].task ? { task: rows[0].task } : {}) }), lastAt: at };
+    if (own && rows.length === 1 && rows[0].kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at, system: true, raw, ...(rows[0].task ? { task: rows[0].task } : {}), ...(rows[0].event ? { event: rows[0].event } : {}) }), lastAt: at };
     if (own) s = replace(s, own.id, { hidden: true, own: false });
     return addTaskRows(s, task, line, at, keptBy, raw);
   }

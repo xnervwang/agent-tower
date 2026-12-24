@@ -21,14 +21,23 @@
  *
  * One already ended when first heard of, as the program replays its transcript, is not counted.
  *
+ * They also give whether a conversation's latest turn ended with an error, for the session table's `failed` (the
+ * notices' `failed`): { at, error }, `at` when that turnEnd was heard here and `error` the first line of its error's
+ * message. A turnEnd that names its turn sets it when its reason is 'error' and clears it otherwise; a turnStart that
+ * names its turn clears it, as that turn is no longer the latest to have ended. The turnEnd a refused message resolves
+ * with names no turn and changes nothing.
+ *
  * createEndedWork() -> { event(key, ev), of(key), clear() } is that part alone, for a place that keeps the session table
  * elsewhere (the conversation host's state file, src/agent-host/host.js; a window's chat pages, src/views.js): event()
  * takes one event of conversation `key`, of() gives its entries, [{ key, running: false, why }].
  *
+ * createFailedTurns({ now }) -> { event(key, ev, at), of(key), clear() } is the failed turn alone, for the same places:
+ * event() takes the time the event was heard as `at`, now() when left out; of() gives { at, error } or null.
+ *
  * createTurnEnds({ onEvent, now }) -> { endedOf(hostKey), annotate(rows, hostKeyOf), dispose() }: `onEvent(fn)` calls
  * fn({ key, ev }) for each event and returns { dispose }; annotate() sets endedAt on each row of the session table whose
- * conversation's end was heard, and endedWork on each whose work ended so, `hostKeyOf(row)` giving its key among the
- * events.
+ * conversation's end was heard, endedWork on each whose work ended so, and failed on each whose latest turn ended with
+ * an error, `hostKeyOf(row)` giving its key among the events.
  *
  * No editor API here.
  */
@@ -36,6 +45,7 @@ const { shellCommand } = require('../../chat/src/host/shell-calls');
 
 const MAX_KEPT = 1000;
 const MAX_ENDED = 20;
+const MAX_FAILED_WORDS = 300;
 const UNFINISHED = new Set(['failed', 'stopped', 'died']);
 const OWN_STOP = /\b(?:stop|rm)\s+["']?([0-9a-f]{8})\b/g;
 /* A loop over job ids whose body stops or removes the loop's variable: the list of ids is group 2. */
@@ -109,18 +119,55 @@ function createEndedWork() {
   };
 }
 
+/* The words a failed turn's notice quotes of its error: the first line of its message that is not blank, else its kind. */
+const failedWords = (error) => {
+  const e = error && typeof error === 'object' ? error : {};
+  const line = String(e.message == null ? '' : e.message).split(/\r?\n/).map((l) => l.trim()).find(Boolean) || String(e.kind || '').trim();
+  return (line || 'an error').replace(/\s+/g, ' ').slice(0, MAX_FAILED_WORDS);
+};
+
+function createFailedTurns({ now = Date.now } = {}) {
+  const failed = new Map();
+  return {
+    event(k, ev, at) {
+      if (!ev || typeof k !== 'string' || !k || !ev.turnId || (ev.type !== 'turnStart' && ev.type !== 'turnEnd')) return;
+      failed.delete(k);
+      if (ev.type !== 'turnEnd' || ev.reason !== 'error') return;
+      failed.set(k, { at: Number(at) > 0 ? Number(at) : now(), error: failedWords(ev.error) });
+      if (failed.size > MAX_KEPT) failed.delete(failed.keys().next().value);
+    },
+    of(k) { const f = failed.get(String(k || '')); return f ? { ...f } : null; },
+    clear() { failed.clear(); },
+  };
+}
+
+/* The newest of `records` ({ at, error } each, as createFailedTurns gives them), for a session table that hears of a
+   conversation's failed turn from more than one place; null when none is one. */
+function newerFailed(...records) {
+  let out = null;
+  for (const f of records) {
+    if (!f || typeof f !== 'object' || !(Number(f.at) > 0) || typeof f.error !== 'string' || !f.error) continue;
+    if (!out || Number(f.at) > out.at) out = { at: Number(f.at), error: f.error.slice(0, MAX_FAILED_WORDS) };
+  }
+  return out;
+}
+
 function createTurnEnds({ onEvent, now = Date.now } = {}) {
   const ended = new Map();
   const work = createEndedWork();
+  const failed = createFailedTurns({ now });
   let sub = null;
   try {
     sub = typeof onEvent === 'function' ? onEvent((x) => {
       const ev = x && x.ev;
       if (!ev || typeof x.key !== 'string') return;
       work.event(x.key, ev);
-      if (ev.type !== 'turnEnd' || !ev.turnId) return;
+      if ((ev.type !== 'turnEnd' && ev.type !== 'turnStart') || !ev.turnId) return;
+      const at = now();
+      failed.event(x.key, ev, at);
+      if (ev.type !== 'turnEnd') return;
       ended.delete(x.key);
-      ended.set(x.key, now());
+      ended.set(x.key, at);
       if (ended.size > MAX_KEPT) ended.delete(ended.keys().next().value);
     }) : null;
   } catch (_) { sub = null; }
@@ -136,6 +183,8 @@ function createTurnEnds({ onEvent, now = Date.now } = {}) {
       if (at > (Number(r.endedAt) || 0)) r.endedAt = at;
       const w = work.of(k);
       if (w.length) r.endedWork = w;
+      const f = failed.of(k);
+      if (f) r.failed = f;
     }
     return list;
   }
@@ -143,7 +192,7 @@ function createTurnEnds({ onEvent, now = Date.now } = {}) {
   return {
     endedOf,
     annotate,
-    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; ended.clear(); work.clear(); },
+    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; ended.clear(); work.clear(); failed.clear(); },
   };
 }
 
@@ -162,4 +211,4 @@ function mergeEnded(...lists) {
   return [...out.values()].slice(-MAX_ENDED);
 }
 
-module.exports = { createTurnEnds, createEndedWork, mergeEnded, MAX_ENDED };
+module.exports = { createTurnEnds, createEndedWork, createFailedTurns, mergeEnded, newerFailed, failedWords, MAX_ENDED, MAX_FAILED_WORDS };
