@@ -87,6 +87,11 @@ const METRICS = Object.freeze([
   { key: 'counts.probeDom', label: 'DOM nodes of the 600-row page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'probeDom')) },
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },
   { key: 'counts.listRows', label: 'Rows of the conversation list', unit: 'rows', who: 'list', judged: true, get: (s) => num(at(s, 'counts', 'listRows')) },
+  /* probes.js pages(): the largest figure over the chat pages, each the whole renderer's of its page. */
+  { key: 'pages.heapUsed', label: "The busiest page renderer's JS heap used", unit: 'MB', who: 'pages', judged: true, get: (s) => mbOf(at(s, 'pages', 'heapUsedMax')) },
+  { key: 'pages.domNodes', label: "DOM nodes in the busiest page renderer, attached or not", unit: 'nodes', who: 'pages', judged: true, get: (s) => num(at(s, 'pages', 'nodesMax')) },
+  { key: 'pages.listeners', label: "Event listeners in the busiest page renderer", unit: 'listeners', who: 'pages', judged: true, get: (s) => num(at(s, 'pages', 'listenersMax')) },
+  { key: 'pages.documents', label: "Documents in the busiest page renderer", unit: 'documents', who: 'pages', judged: true, get: (s) => num(at(s, 'pages', 'documentsMax')) },
 ]);
 
 /* The lines of samples.jsonl's text that parse, in order. */

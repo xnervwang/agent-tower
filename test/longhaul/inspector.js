@@ -8,10 +8,14 @@
  * is started by the extension, not by the run, so its inspector is opened the way Node opens one in a running process:
  * SIGUSR1 (Linux and macOS), after which it listens on 127.0.0.1:PORT. The run then reads, through the DevTools protocol
  * over a WebSocket (Node 22's own), V8's heap statistics (used, total and the limit) and nothing else; a heap snapshot is
- * taken only when snapshot() is asked for, at the two moments the run keeps one.
+ * taken only when snapshot() is asked for, and a CPU profile only when profile() is, at the moments the run keeps one.
  *
  * attach(pid) opens it once per process; a host that was replaced (another pid) is attached afresh. The target is the
  * one whose url names src/agent-host/main.js, so that another Node with an inspector on the port is not read.
+ *
+ * heapSnapshotTo(s, file, ms) and cpuProfileTo(s, file, opts) do the same through any DevTools protocol session s,
+ * { send(method, params, ms), on(method, fn) } with on() returning the function that stops the listening: the host's
+ * here, and a chat page's renderer the run reaches through the window's own protocol connection (probes.js).
  */
 const fs = require('fs');
 const http = require('http');
@@ -96,22 +100,51 @@ async function attach(pid, { port = PORT, match = /agent-host[\\/]+main\.js/ } =
     return { pid: v.pid, used: v.v8.used_heap_size, total: v.v8.total_heap_size, limit: v.v8.heap_size_limit, external: v.mem.external, arrayBuffers: v.mem.arrayBuffers };
   };
   /* A heap snapshot of the host, written gzipped to `file`; resolves to its size in bytes before compression. */
-  const snapshot = async (file, ms = 600000) => {
-    const gz = zlib.createGzip();
-    const out = fs.createWriteStream(file);
-    gz.pipe(out);
-    let bytes = 0;
-    const off = s.on('HeapProfiler.addHeapSnapshotChunk', (p) => { bytes += Buffer.byteLength(p.chunk); gz.write(p.chunk); });
-    try {
-      await s.send('HeapProfiler.enable');
-      await s.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false }, ms);
-    } finally {
-      off();
-      await new Promise((r) => { out.on('close', r); gz.end(); });
-    }
-    return bytes;
-  };
-  return { pid: Number(pid), heap, snapshot, close: () => s.close() };
+  const snapshot = (file, ms = 600000) => heapSnapshotTo(s, file, ms);
+  /* A CPU profile of the host (cpuProfileTo). */
+  const profile = (file, opts) => cpuProfileTo(s, file, opts);
+  return { pid: Number(pid), heap, snapshot, profile, close: () => s.close() };
 }
 
-module.exports = { attach, PORT };
+/* A heap snapshot through session `s`, written gzipped to `file`; resolves to its size in bytes before compression. */
+async function heapSnapshotTo(s, file, ms = 600000) {
+  const gz = zlib.createGzip();
+  const out = fs.createWriteStream(file);
+  gz.pipe(out);
+  let bytes = 0;
+  const off = s.on('HeapProfiler.addHeapSnapshotChunk', (p) => { bytes += Buffer.byteLength(p.chunk); gz.write(p.chunk); });
+  try {
+    await s.send('HeapProfiler.enable');
+    await s.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false }, ms);
+  } finally {
+    off();
+    await new Promise((r) => { out.on('close', r); gz.end(); });
+  }
+  return bytes;
+}
+
+/* A CPU profile through session `s`: V8's sampling profiler started, a sample every `intervalUs` microseconds, and
+   stopped `seconds` later; the profile (Profiler.stop's, as Chrome DevTools saves a .cpuprofile) is written gzipped to
+   `file`. Resolves to { bytes, samples, ms }: its size before compression, its samples and its length in
+   milliseconds. `wait(ms)` is how the seconds pass (a promise), by default a timer. */
+async function cpuProfileTo(s, file, { seconds = 60, intervalUs = 1000, wait = sleep } = {}) {
+  await s.send('Profiler.enable');
+  let started = false;
+  try {
+    await s.send('Profiler.setSamplingInterval', { interval: Math.max(50, Math.round(intervalUs)) });
+    await s.send('Profiler.start');
+    started = true;
+    await wait(seconds * 1000);
+    const r = await s.send('Profiler.stop', {}, 120000);
+    started = false;
+    const p = (r && r.profile) || {};
+    const text = JSON.stringify(p);
+    fs.writeFileSync(file, zlib.gzipSync(text));
+    return { bytes: Buffer.byteLength(text), samples: Array.isArray(p.samples) ? p.samples.length : 0, ms: Math.round(((Number(p.endTime) || 0) - (Number(p.startTime) || 0)) / 1000) };
+  } finally {
+    if (started) await s.send('Profiler.stop', {}, 30000).catch(() => {});
+    await s.send('Profiler.disable', {}, 30000).catch(() => {});
+  }
+}
+
+module.exports = { attach, heapSnapshotTo, cpuProfileTo, PORT };

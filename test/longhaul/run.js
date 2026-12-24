@@ -8,7 +8,8 @@
  *
  *   CI=true node test/longhaul/run.js --out <folder> [--vsix <.vsix>] [--minutes 240] [--warmup 60] [--every 5]
  *     [--reload-every 60] [--snapshot-at <minutes>] [--limit <minutes>] [--seed 1] [--vscode <executable>]
- *     [--corpus <folder>] [--corpus-size <claude>,<codex>,<opencode>]
+ *     [--corpus <folder>] [--corpus-size <claude>,<codex>,<opencode>] [--profile-seconds 60]
+ *     [--profile-interval <microseconds>] [--page-heap on|off] [--steady <turns>]
  *
  * Not a test of a step, and no runner runs it by itself: the nightly job starts it on a Linux test machine. It packs
  * Agent Tower (build/pack.sh, without the unit checks first) unless --vsix gives the package, downloads the VS Code the
@@ -20,6 +21,20 @@
  * process and heap figures are taken again (kind before-reload and after-reload). At --snapshot-at minutes (the end of
  * the warm-up by default) and at the end the conversation host's heap is kept as a snapshot,
  * <out>/heap-warmup.heapsnapshot.gz and heap-end.heapsnapshot.gz, for a later comparison; nothing reads them here.
+ * Right after them the renderer of the typing probe's page (probes.js; it stays open all the run) is kept the same way,
+ * pages-heap-warmup and pages-heap-end, unless --page-heap is off: a snapshot of the whole renderer, so of every page
+ * that renderer holds.
+ *
+ * CPU profiles (unless --profile-seconds is 0): right after the warm-up's snapshots, and again --profile-seconds before
+ * the load's end, V8's sampling profiler runs for --profile-seconds (60 by default; a sample every --profile-interval
+ * microseconds, 1000 by default) in the conversation host and in the renderer the page snapshots are taken of, both at
+ * once and while the load goes on: <out>/cpu-host-warmup.cpuprofile.gz, cpu-host-end, cpu-pages-warmup and
+ * cpu-pages-end (gzipped .cpuprofile files, which Chrome DevTools opens once unpacked). The report lists the functions
+ * that took the most time in them (cpuprofile.js). The samples taken meanwhile count the profiler's own cost in their CPU.
+ *
+ * --steady <turns> runs the steady load instead (load.js): the conversations replaced every <turns> turns and kept out
+ * of the session list, and the 300-turn copies deleted, so that the conversations and the list stay as long as they
+ * start; what still grows then is not more data.
  *
  * --limit (by default --minutes and 35) is the time from this script's start after which the load stops wherever it
  * is, the last sample and snapshot are taken and the report is written from what was sampled; run.json says it stopped
@@ -59,6 +74,10 @@ const LIMIT = Number(flag('--limit', String(MINUTES + 35)));
 const SEED = flag('--seed', '1');
 const CORPUS = flag('--corpus');
 const CORPUS_SIZE = flag('--corpus-size', '3000,300,100').split(',').map(Number);
+const PROFILE_SECONDS = Number(flag('--profile-seconds', '60'));
+const PROFILE_INTERVAL = Number(flag('--profile-interval', '1000'));
+const PAGE_HEAP = flag('--page-heap', 'on') !== 'off';
+const STEADY = Number(flag('--steady', '0'));
 const STARTED = Date.now();
 
 /* The VS Code version the chat window test downloads, read from its runner so that the two stay the same. */
@@ -91,6 +110,9 @@ function main() {
   for (const [name, v] of [['--minutes', MINUTES], ['--warmup', WARMUP], ['--every', EVERY], ['--reload-every', RELOAD], ['--limit', LIMIT]]) {
     if (!(v >= 0) || !Number.isFinite(v)) throw new Error(`${name} takes a number of minutes`);
   }
+  if (!(PROFILE_SECONDS >= 0) || !Number.isFinite(PROFILE_SECONDS)) throw new Error('--profile-seconds takes a number of seconds');
+  if (!(PROFILE_INTERVAL >= 50) || !Number.isFinite(PROFILE_INTERVAL)) throw new Error('--profile-interval takes a number of microseconds, 50 or more');
+  if (!(STEADY >= 0) || !Number.isInteger(STEADY)) throw new Error('--steady takes a number of turns');
   fs.mkdirSync(OUT, { recursive: true });
   const logFile = fs.createWriteStream(path.join(OUT, 'driver.log'), { flags: 'a' });
   const say = (line) => { const l = `[longhaul] ${new Date().toISOString()} ${line}`; console.log(l); logFile.write(`${l}\n`); };
@@ -99,7 +121,8 @@ function main() {
   const samplesFile = path.join(OUT, 'samples.jsonl');
   const run = { night: path.basename(OUT), started: new Date(STARTED).toISOString(), seed: SEED, minutes: MINUTES, warmupMinutes: WARMUP, everyMinutes: EVERY,
     reloadMinutes: RELOAD, limitMinutes: LIMIT, commit: '', vsix: VSIX, vscode: '', machine: `${os.cpus().length} x ${(os.cpus()[0] || {}).model || '?'}, ${Math.round(os.totalmem() / 2 ** 30)} GB, ${os.release()}`,
-    loadMinutes: 0, stoppedEarly: '', snapshots: [], load: {}, conversations: [] };
+    loadMinutes: 0, stoppedEarly: '', snapshots: [], profiles: [], profileSeconds: PROFILE_SECONDS, profileIntervalUs: PROFILE_INTERVAL, pageHeap: PAGE_HEAP,
+    steadyTurns: STEADY, load: {}, conversations: [] };
   const saveRun = () => fs.writeFileSync(path.join(OUT, 'run.json'), `${JSON.stringify(run, null, 1)}\n`);
   try { run.commit = cp.execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (_) { run.commit = process.env.LONGHAUL_COMMIT || ''; }
   if (process.env.LONGHAUL_COMMIT) run.commit = process.env.LONGHAUL_COMMIT;
@@ -179,6 +202,7 @@ function main() {
       saveRun();
 
       const ctx = { page, call, until, sleep, frameWith, folder: p.folder, home: p.home, agentHome, root, out: OUT, seed: SEED, gates, event,
+        steady: STEADY > 0 ? { turns: STEADY } : null,
         note: (l) => say(l), check: (c, what) => { if (!c) say(`note: ${what}`); return !!c; } };
       L = load.create(w, ctx);
       const set = await L.setup();
@@ -201,15 +225,57 @@ function main() {
       const keep = async (name, minute) => {
         const file = path.join(OUT, `${name}.heapsnapshot.gz`);
         const r = await P.snapshot(file);
-        run.snapshots.push({ file: path.basename(file), minute: Math.round(minute), ...r });
+        run.snapshots.push({ file: path.basename(file), who: 'host', minute: Math.round(minute), ...r });
         say(`heap snapshot ${name}: ${r.error ? r.error : `${Math.round(r.bytes / 1048576)} MB`}`);
         saveRun();
       };
+      /* The renderer of the typing probe's page, which stays open all the run (the churn never closes it), else of the
+         chat page with the most DOM nodes; the same page's for every page snapshot and profile. */
+      let pageOf = P.probeId || '';
+      const keepPage = async (name, minute) => {
+        if (!PAGE_HEAP) return;
+        const file = path.join(OUT, `${name}.heapsnapshot.gz`);
+        const t1 = Date.now();
+        const r = await P.pageSnapshot(file, pageOf);
+        if (r.conversation && !pageOf) pageOf = r.conversation;
+        run.snapshots.push({ file: path.basename(file), who: 'pages', minute: Math.round(minute), seconds: Math.round((Date.now() - t1) / 1000), ...r });
+        say(`page renderer heap snapshot ${name}: ${r.error ? r.error : `${Math.round(r.bytes / 1048576)} MB in ${Math.round((Date.now() - t1) / 1000)} s`}`);
+        saveRun();
+      };
+      /* The two CPU profiles of one moment, at once; resolves when both are written. */
+      const profileNow = (name) => {
+        const minute = Math.round((Date.now() - t0) / 60000);
+        const opts = { seconds: PROFILE_SECONDS, intervalUs: PROFILE_INTERVAL };
+        const one = (who, file, p) => p.then((r) => ({ file, who, name, minute, seconds: PROFILE_SECONDS, intervalUs: PROFILE_INTERVAL, ...r }),
+          (e) => ({ file, who, name, minute, error: String(e.message || e).slice(0, 300) }));
+        say(`CPU profiles ${name}: ${PROFILE_SECONDS} s of the conversation host and of a page renderer`);
+        return Promise.all([
+          one('host', `cpu-host-${name}.cpuprofile.gz`, P.profile(path.join(OUT, `cpu-host-${name}.cpuprofile.gz`), opts)),
+          one('pages', `cpu-pages-${name}.cpuprofile.gz`, P.pageProfile(path.join(OUT, `cpu-pages-${name}.cpuprofile.gz`), opts, pageOf)),
+        ]).then((list) => {
+          run.profiles.push(...list);
+          saveRun();
+          say(`CPU profiles ${name}: ${list.map((x) => `${x.who} ${x.error ? x.error : `${x.samples} samples`}`).join(', ')}`);
+        });
+      };
+      let profiling = null, endProfiling = null;
+      const profileEndAt = MINUTES * 60000 - (PROFILE_SECONDS + 20) * 1000;
       let nextSample = t0, nextReload = RELOAD > 0 ? t0 + RELOAD * 60000 : Infinity, snapped = !(SNAPSHOT_AT < MINUTES);
       while (!stopping && Date.now() - t0 < MINUTES * 60000) {
         /* The snapshot before the sample due at the same time: taking one raises the host's resident memory for a
-           while, and the samples the fit reads (from the end of the warm-up on) are then all taken after it. */
-        if (!snapped && Date.now() - t0 >= SNAPSHOT_AT * 60000) { snapped = true; await keep('heap-warmup', (Date.now() - t0) / 60000); }
+           while, and the samples the fit reads (from the end of the warm-up on) are then all taken after it. The
+           profiles start after the snapshots and run on beside the load. */
+        if (!snapped && Date.now() - t0 >= SNAPSHOT_AT * 60000) {
+          snapped = true;
+          await keep('heap-warmup', (Date.now() - t0) / 60000);
+          await keepPage('pages-heap-warmup', (Date.now() - t0) / 60000);
+          if (PROFILE_SECONDS > 0) profiling = profileNow('warmup');
+        }
+        /* The end's profiles, once the warm-up's are written, so that they end before the load does. */
+        if (PROFILE_SECONDS > 0 && profiling && !endProfiling && Date.now() - t0 >= profileEndAt) {
+          await profiling;
+          endProfiling = profileNow('end');
+        }
         if (Date.now() >= nextSample) {
           await sampleOf('sample');
           while (nextSample <= Date.now()) nextSample += EVERY * 60000;
@@ -229,8 +295,13 @@ function main() {
       }
       run.loadMinutes = Math.round((Date.now() - t0) / 6000) / 10;
       if (stopping) run.stoppedEarly = stopping;
+      /* A run that stopped before the end's profiles had their time takes them now, after its load. */
+      if (profiling) await profiling;
+      if (PROFILE_SECONDS > 0 && profiling && !endProfiling) endProfiling = profileNow('end');
+      if (endProfiling) await endProfiling;
       await sampleOf('sample');
       await keep('heap-end', (Date.now() - t0) / 60000);
+      await keepPage('pages-heap-end', (Date.now() - t0) / 60000);
     } catch (e) {
       run.stoppedEarly = run.stoppedEarly || `failed: ${e.message}`;
       say(`failed: ${e.stack || e.message}`);

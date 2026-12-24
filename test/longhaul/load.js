@@ -26,6 +26,15 @@
  *
  * The window's hourly reload is run.js's. Each action is written to events.jsonl; an action that fails is written there
  * as an error and the load goes on.
+ *
+ * Steady (ctx.steady = { turns }): the same load, with the conversations kept as long and the session list as long as
+ * they start, so that what still grows over a night is not more data. Each conversation of the load, the lead and the
+ * one the churn starts in the sidebar is registered with Agent Tower as temporary right after its first answer
+ * (addTemporary, docs/protocol.md), which keeps it out of the session list and has Agent Tower delete it some minutes
+ * after its tab is closed. Once one of them has had `turns` turns (its own messages, the relays and the messages from
+ * other conversations it is sent), it is replaced: a new conversation of its agent is started under its name, the old
+ * one's tab is closed, and the supervisors' table, its plan file and (for the scheduled task's conversation) the task
+ * are moved to the new one. probes.js deletes the 300-turn copy each sample opens.
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,6 +56,8 @@ const GATE_MS = 5 * 60000;
 const BACKGROUND_PER_HOUR = 4;
 /* A conversation that is not idle this long after its message is noted as stuck. */
 const STUCK_MS = 10 * 60000;
+/* The first message of a new conversation, by agent, and the lead's. */
+const FIRSTS = Object.freeze({ claude: 'Please answer with the single word ready.', codex: 'Look at the project and say hello.', opencode: 'Say: ready', lead: 'Say: ready to lead' });
 
 /* What each agent's turns are, with their weights. `kind` 'background' counts against BACKGROUND_PER_HOUR. */
 const TURNS = Object.freeze({
@@ -105,9 +116,10 @@ function create(w, ctx) {
   const r = rng(ctx.seed, 'longhaul');
   const plans = path.join(ctx.agentHome, 'plans');
   const stats = { turns: { claude: 0, codex: 0, opencode: 0 }, relays: 0, messages: 0, churn: 0, reopened: 0, sidebar: 0, temporary: 0, background: 0,
-    gates: 0, stuck: 0, errors: 0, scheduled: 0, notOpen: 0 };
+    gates: 0, stuck: 0, errors: 0, scheduled: 0, notOpen: 0, ...(ctx.steady && ctx.steady.turns > 0 ? { rotated: 0 } : {}) };
+  const steady = ctx.steady && ctx.steady.turns > 0 ? ctx.steady : null;
   const convs = [];
-  let lead = null, sourceId = 'opencode';
+  let lead = null, sourceId = 'opencode', schedule = null;
   const timers = { relay: 0, message: 0, churn: 0, gate: 0 };
   const bgHour = { hour: -1, n: 0 };
   const event = (e) => ctx.event(e);
@@ -129,7 +141,16 @@ function create(w, ctx) {
      Codex's are their own, src/engines/registry.js) and its id. */
   const SOURCES = Object.fromEntries(require(path.join(ROOT, 'src', 'engines', 'registry.js')).ENGINES.map((d) => [d.id, d.sourceIds[0]]));
   const engineOf = (id) => (lead && lead.id === id ? 'opencode' : (convs.find((c) => c.id === id) || {}).engine || 'opencode');
-  const keyOf = (id) => `${engineOf(id) === 'opencode' ? sourceId : SOURCES[engineOf(id)]}:${id}`;
+  const sourceOf = (engine) => (engine === 'opencode' ? sourceId : SOURCES[engine]);
+  const keyOf = (id) => `${sourceOf(engineOf(id))}:${id}`;
+
+  /* Steady: conversation `id` of `engine`, just started, registered with Agent Tower as temporary. */
+  async function markTemporary(engine, id, name) {
+    if (!steady || !id) return;
+    const r = await call(`${CORE} return await ap.addTemporary(arg.source, arg.id, { by: "source" });`, { source: sourceOf(engine), id }, 15000).catch((e) => ({ ok: false, reason: e.message }));
+    if (!r || r.ok !== true) fail(`making ${name} temporary`, new Error((r && r.reason) || 'no answer'));
+    else event({ type: 'temporary-mark', name, id });
+  }
 
   /* The snapshot of conversation `c`, opened first when this window does not have it open: after a reload, a tab VS
      Code brought back has no page, and the window no conversation for it, until it is shown. */
@@ -220,6 +241,7 @@ function create(w, ctx) {
         box: (document.getElementById('input') || {}).value, log: (document.getElementById('log') || { innerText: '' }).innerText.slice(-600) })).catch((e) => ({ error: e.message }));
       throw new Error(`${name}: its first message was not answered in two minutes: ${JSON.stringify({ last, page: pageNow })}`);
     }
+    await markTemporary(engine, id, name);
     await ext('return api.test.rename(arg.id, arg.title);', { id, title: name }).catch((e) => fail(`renaming ${name}`, e));
     event({ type: 'opened', engine, name, id });
     return id;
@@ -232,15 +254,14 @@ function create(w, ctx) {
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted };`, ctx.folder).catch((e) => ({ error: String(e.message) }));
     event({ type: 'trust', trust });
-    const leadId = await start('opencode', 'Lead', 'Say: ready to lead');
-    lead = { id: leadId, engine: 'opencode', name: 'Lead' };
-    const firsts = { claude: 'Please answer with the single word ready.', codex: 'Look at the project and say hello.', opencode: 'Say: ready' };
+    const leadId = await start('opencode', 'Lead', FIRSTS.lead);
+    lead = { id: leadId, engine: 'opencode', name: 'Lead', len: 0 };
     for (const [engine, n] of Object.entries(CONVERSATIONS)) {
       for (let i = 1; i <= n; i++) {
         const name = `${{ claude: 'Claude', codex: 'Codex', opencode: 'OpenCode' }[engine]} ${i}`;
         try {
-          const id = await start(engine, name, firsts[engine]);
-          convs.push({ id, engine, name, turns: 0, nextAt: 0, sentAt: 0, waiting: false, held: false });
+          const id = await start(engine, name, FIRSTS[engine]);
+          convs.push({ id, engine, name, turns: 0, len: 0, nextAt: 0, sentAt: 0, waiting: false, held: false });
         } catch (e) { fail(`opening ${name}`, e); }
       }
     }
@@ -269,9 +290,10 @@ function create(w, ctx) {
     event({ type: 'supervisors', file, lead: lk, manages: manages.length });
   }
 
-  /* A scheduled task that sends the first OpenCode conversation a prompt every 15 minutes. */
+  /* A scheduled task that sends the first OpenCode conversation a prompt every 15 minutes. Written again, its revision
+     one more, when that conversation is replaced (steady); its state file is written only the first time. */
   async function putSchedule() {
-    const target = convs.find((c) => c.engine === 'opencode');
+    const target = schedule ? schedule.target : convs.find((c) => c.engine === 'opencode');
     if (!target) return;
     const { machineId, machineLabel } = require(path.join(ROOT, 'src', 'schedules', 'machine.js'));
     const { FORMAT, writerStamp } = require(path.join(ROOT, 'src', 'schedules', 'format.js'));
@@ -280,16 +302,43 @@ function create(w, ctx) {
     for (const d of [base, path.join(base, 'schedules'), tasks]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
     const id = 'a1b2c3d4e5f6';
     const at = Date.now();
+    const revision = schedule ? schedule.revision + 1 : 1;
+    const createdAt = schedule ? schedule.createdAt : at;
     const cwd = fs.realpathSync(ctx.folder);
-    const write = (f, doc) => fs.writeFileSync(f, `${JSON.stringify({ ...doc, format: FORMAT, writer: writerStamp() }, null, 1)}\n`, { mode: 0o600 });
-    write(path.join(tasks, `${id}.json`), { id, revision: 1, name: 'Every quarter hour', machine: machineId(), machineLabel: machineLabel(),
+    const write = (f, doc) => fs.writeFileSync(`${f}.tmp`, `${JSON.stringify({ ...doc, format: FORMAT, writer: writerStamp() }, null, 1)}\n`, { mode: 0o600 });
+    const file = path.join(tasks, `${id}.json`);
+    write(file, { id, revision, name: 'Every quarter hour', machine: machineId(), machineLabel: machineLabel(),
       target: { kind: 'conversation', key: `opencode:${target.id}`, engine: 'opencode', sessionId: target.id, cwd, title: target.name },
       prompt: 'Reply with only the word scheduled.', schedule: { type: 'cron', cron: '*/15 * * * *' }, tz: 'UTC', catchUp: false, expiresAt: null, whenClosed: false,
-      permission: { recorded: '' }, maxRunMinutes: 30, createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at }, trust: { trusted: true, realPath: cwd, at },
-      createdAt: at, updatedAt: at });
-    write(path.join(tasks, `${id}.state.json`), { status: 'active', pausedReason: null, nextDueAt: 0, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
+      permission: { recorded: '' }, maxRunMinutes: 30, createdBy: { kind: 'user' }, approval: { state: 'approved', revision, at }, trust: { trusted: true, realPath: cwd, at },
+      createdAt, updatedAt: at });
+    fs.renameSync(`${file}.tmp`, file);
+    if (!schedule) {
+      const state = path.join(tasks, `${id}.state.json`);
+      write(state, { status: 'active', pausedReason: null, nextDueAt: 0, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
+      fs.renameSync(`${state}.tmp`, state);
+    }
+    schedule = { target, revision, createdAt };
     ctx.scheduleRuns = () => { try { return fs.readdirSync(path.join(tasks, `${id}.runs`)).length; } catch (_) { return 0; } };
-    event({ type: 'scheduled', task: id, target: target.name });
+    event({ type: 'scheduled', task: id, target: target.name, revision, conversation: target.id });
+  }
+
+  /* Steady: conversation `c` (or the lead, `c` null) replaced by a new one of its agent under its name; resolves
+     false when the new one did not open, the old one then going on. */
+  async function rotate(c) {
+    const old = c ? c.id : lead.id;
+    const engine = c ? c.engine : 'opencode';
+    const name = c ? c.name : 'Lead';
+    let id = '';
+    try { id = await start(engine, name, c ? FIRSTS[engine] : FIRSTS.lead); } catch (e) { fail(`replacing ${name}`, e); return false; }
+    await closeTab(old);
+    if (c) { c.id = id; c.len = 0; c.sentAt = 0; c.stuck = false; } else lead = { id, engine: 'opencode', name: 'Lead', len: 0 };
+    stats.rotated++;
+    await writeTable().catch((e) => fail('the supervisors\' table', e));
+    if (c) touchPlan(c);
+    if (c && schedule && schedule.target === c) await putSchedule().catch((e) => fail('the scheduled task', e));
+    event({ type: 'rotated', name, from: old, to: id });
+    return true;
   }
 
   /* One conversation's turn, when it is due and idle. */
@@ -301,6 +350,11 @@ function create(w, ctx) {
       return;
     }
     c.stuck = false;
+    if (steady && c.len >= steady.turns) {
+      await rotate(c);
+      c.nextAt = Date.now() + r.int(TURN_MS[0], TURN_MS[1]) / 2;
+      return;
+    }
     const hour = Math.floor(now / 3600000);
     if (bgHour.hour !== hour) { bgHour.hour = hour; bgHour.n = 0; }
     let pick = pickWeighted(r, TURNS[c.engine]);
@@ -309,6 +363,7 @@ function create(w, ctx) {
     c.turns++;
     const text = pick.text(c.turns, r);
     await send(c, text);
+    c.len++;
     c.sentAt = now;
     stats.turns[c.engine]++;
     touchPlan(c);
@@ -323,6 +378,8 @@ function create(w, ctx) {
     if (!ls) throw new Error(`the lead was not idle in a minute: ${JSON.stringify(await snapshot(lead.id))}`.slice(0, 400));
     const t0 = Date.now();
     await send(lead, `Use the supervise_relay tool to pass ${keyOf(c.id)} this message: ${text}`);
+    lead.len++;
+    c.len++;
     stats.relays++;
     event({ type: 'relay', to: c.name, text: text.slice(0, 80) });
     return t0;
@@ -332,6 +389,8 @@ function create(w, ctx) {
   /* Conversation `a` (OpenCode) sends conversation `b` a message with message_conversation. */
   async function message(a, b, n) {
     await send(a, `Use the message_conversation tool to send ${keyOf(b.id)} this message: Message ${n} from ${a.name}; answer with the single word noted.\nReply with only the word noted.`);
+    a.len++;
+    b.len++;
     stats.messages++;
     event({ type: 'message', from: a.name, to: b.name });
   }
@@ -354,6 +413,7 @@ function create(w, ctx) {
       if (sid) {
         await ext('return api.test.send(arg.id, arg.text);', { id: sid, text: 'Say: a word from the sidebar' }, 30000).catch((e) => fail('the sidebar conversation\'s message', e));
         await until(async () => idle(await snapshot(sid)) || null, 30000, 1000);
+        await markTemporary('opencode', sid, 'the sidebar conversation');
       }
       await call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return true;', undefined, 30000).catch(() => {});
       await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
@@ -399,6 +459,7 @@ function create(w, ctx) {
       if (c.held || now < c.nextAt) continue;
       try { await turn(c, Date.now()); } catch (e) { fail(`${c.name}'s turn`, e); c.nextAt = Date.now() + 60000; }
     }
+    if (steady && lead && lead.len >= steady.turns && idle(await ready(lead))) await rotate(null);
     if (now >= timers.relay) {
       timers.relay = now + RELAY_MS;
       const free = convs.filter((c) => !c.held);
@@ -425,4 +486,4 @@ function create(w, ctx) {
   return { setup, due, stats, conversations: convs, relay, relayText, send, snapshot, ready, idle, open, closeTab, keyOf, get lead() { return lead; } };
 }
 
-module.exports = { create, channels, CONVERSATIONS, TURNS, TURN_MS, RELAY_MS, MESSAGE_MS, CHURN_MS, GATE_MS, longReply };
+module.exports = { create, channels, CONVERSATIONS, TURNS, TURN_MS, RELAY_MS, MESSAGE_MS, CHURN_MS, GATE_MS, FIRSTS, longReply };

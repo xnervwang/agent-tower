@@ -13,17 +13,38 @@
  * metric in charts/<metric>.png and REPORT.md, whose first line is the verdict: "flat", "suspected growth: " and the
  * metrics, or "numbers only" during the first week. The verdict compares the night with the summary.json of each other
  * night folder in --history whose name sorts before this one's; with none, it is "numbers only". The report gives the
- * numbers and the charts and names no cause.
+ * numbers and the charts and names no cause. With the run's CPU profiles (run.json profiles), it also lists for each
+ * process profiled the functions that took the most time at the warm-up's end and at the load's (cpuprofile.js
+ * compare()), which summary.json keeps as `profiles`.
  *
  * The second prints each metric's normal variation of its slope over the first week's nights, for trend.js NOISE.
  */
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const T = require('./trend');
 const chart = require('./chart');
+const C = require('./cpuprofile');
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
 const fmt = (x) => (x === null || x === undefined ? '' : typeof x === 'number' ? String(Math.round(x * 1000) / 1000) : String(x));
+
+/* The functions of the CPU profiles in `dir` that run.json lists, by process: { host, pages }, each { warmup, end,
+   rows } (the profiles' entries in run.json and cpuprofile.js compare()'s rows), for the processes profiled. */
+const PROFILED = Object.freeze({ host: 'Conversation host', pages: 'A chat page renderer' });
+function profiles(dir, run, n = 12) {
+  const out = {};
+  const none = { ms: 0, functions: [] };
+  const read = (p) => { try { return C.summarize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, p.file))).toString('utf8'))); } catch (_) { return null; } };
+  for (const who of Object.keys(PROFILED)) {
+    const of = (name) => (Array.isArray(run.profiles) ? run.profiles : []).find((p) => p.who === who && p.name === name) || null;
+    const a = of('warmup'), b = of('end');
+    const sa = a && !a.error ? read(a) : null, sb = b && !b.error ? read(b) : null;
+    if (!a && !b) continue;
+    out[who] = { warmup: a, end: b, rows: sa || sb ? C.compare(sa || none, sb || none, n) : [] };
+  }
+  return out;
+}
 
 /* The summaries of the nights in `dir` whose folder names sort before `before`, oldest first. */
 function history(dir, before = '\uffff') {
@@ -43,6 +64,8 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
   const summary = T.summarize(samples, { warmupHours: warm });
   summary.complete = !run.stoppedEarly && samples.length > 0;
   summary.commit = run.commit || '';
+  const prof = profiles(dir, run);
+  if (Object.keys(prof).length) summary.profiles = Object.fromEntries(Object.entries(prof).map(([k, v]) => [k, v.rows]));
   fs.writeFileSync(path.join(dir, 'summary.json'), `${JSON.stringify(summary, null, 1)}\n`);
   const past = history(historyDir, path.basename(dir));
   const v = T.verdict(summary, past);
@@ -111,13 +134,30 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
     JSON.stringify(load, null, 1),
     '```',
     '',
-    '## Heap snapshots of the conversation host',
+    '## Heap snapshots',
     '',
-    ...(run.snapshots && run.snapshots.length ? run.snapshots.map((s) => `- ${s.file || ''} at ${fmt(s.minute)} min: ${s.error ? `not taken (${s.error})` : `${fmt(Math.round((s.bytes || 0) / 1048576))} MB before compression`}`) : ['None taken.']),
+    ...(run.snapshots && run.snapshots.length ? run.snapshots.map((s) => `- ${s.file || ''} (${s.who === 'pages' ? `the renderer of the chat page of ${s.conversation || 'unknown'}` : 'the conversation host'}) at ${fmt(s.minute)} min: ${s.error ? `not taken (${s.error})` : `${fmt(Math.round((s.bytes || 0) / 1048576))} MB before compression`}`) : ['None taken.']),
     '',
+    ...profileLines(prof),
   ];
   fs.writeFileSync(path.join(dir, 'REPORT.md'), lines.join('\n'));
   return { verdict: v, summary };
+}
+
+/* The report's section on the CPU profiles, from profiles()'s. */
+function profileLines(prof) {
+  if (!Object.keys(prof).length) return [];
+  const said = (p) => (!p ? 'not taken' : p.error ? `${p.file}: not taken (${p.error})` : `${p.file} from ${fmt(p.minute)} min, ${fmt(Math.round((p.ms || 0) / 1000))} s, ${fmt(p.samples)} samples${p.conversation ? `, the renderer of the page of ${p.conversation}` : ''}`);
+  const out = ['## CPU profiles', '',
+    'For each process profiled, the functions among the 12 that took the most time in either profile, by their own time (self) or with what they called (total). Each figure is a share of one core over the profile\'s length: 100 is one core all the time.', ''];
+  for (const [who, v] of Object.entries(prof)) {
+    out.push(`### ${PROFILED[who]}`, '', `- At the warm-up's end: ${said(v.warmup)}`, `- At the load's end: ${said(v.end)}`, '');
+    if (!v.rows.length) { out.push('No profile could be read.', ''); continue; }
+    out.push('| function | self, warm-up | self, end | total, warm-up | total, end |', '| --- | --- | --- | --- | --- |');
+    for (const r of v.rows) out.push(`| ${r.key.replace(/\|/g, '\\|')} | ${fmt(r.a.self)} | ${fmt(r.b.self)} | ${fmt(r.a.total)} | ${fmt(r.b.total)} |`);
+    out.push('');
+  }
+  return out;
 }
 
 function main(argv) {
@@ -139,4 +179,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { write, history, main };
+module.exports = { write, history, profiles, main };
