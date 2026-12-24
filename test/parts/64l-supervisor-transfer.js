@@ -8,8 +8,8 @@
  * src/supervisors/relay.js, service.js transferFor, table.js transfer): those it leads move, one
  * being handed over to another supervisor is refused with why; the target becomes a supervisor and leads them, gets one notice that
  * lists them, and its first message to each says it was handed over at the user's request; they leave the first
- * supervisor's list. A move with --auto takes one conversation New conversations brought, to a supervisor; a Codex
- * supervisor's request is refused. The command line is read back for the check that the supervisor made the call
+ * supervisor's list. A move with --auto takes one conversation New conversations brought, to a supervisor; a request
+ * made with a tool has to name supervise_transfer. The command line is read back for the check that the supervisor made the call
  * (chat/src/host/shell-calls.js). Both lists are right after a move to a conversation that is a supervisor already, and
  * after a move to the conversation the supervisor has just opened with --open, which is on its own list. The script
  * the Claude Code plugin ships moves a conversation through the service end to end and prints what moved.
@@ -64,8 +64,8 @@ module.exports = async ({ eq, tmp, root, wait, claudeData }) => {
       call: { tool: 'steward-relay.py', text: 'It belongs with the weekend work.', to: T, ids: M2, auto: true } });
     eq([a && a.outcome, ((a && a.results) || [])[0] && a.results[0].outcome], ['submitted', 'refused'], 'a move with --auto of one New conversations did not bring is refused');
     const codex = await ask({ action: 'transfer', to: T, ids: [M2], named: [M2], text: '', via: 'tool', call: { tool: 'steward-relay.py', text: '', to: T, ids: M2, auto: false } });
-    eq([codex && codex.outcome, codex && codex.reason], ['refused', 'only a supervisor that runs the relay script (Claude Code or Antigravity) moves conversations to another supervisor'],
-      'a request made with a tool rather than the relay script is refused, naming the supervisors that run the script');
+    eq([codex && codex.outcome, codex && codex.reason], ['refused', 'the call the request carries does not ask for what the request says'],
+      'a request made with a tool whose call names the relay script rather than supervise_transfer is refused');
   } finally { svc.dispose(); }
 
   eq(relayRequest(['--transfer', T, M1, M2, '--said-at', '2026-12-01 09:30:00 UTC'], undefined), { kind: 'transfer', text: '', fields: { to: T, ids: `${M1} ${M2}`, auto: false } },

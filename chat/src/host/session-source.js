@@ -131,8 +131,10 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *                    for a supervisor
  *   firstPlace()     optional: 'sidebar' while a row of the list that names no place, and was not open before, opens in
  *                    the sidebar (agentTower.chat.preferredLocation), else 'tab'
- *   create(where, { temporary })  Promise<string>: starts a conversation here, in a tab or the sidebar, and returns its
- *                    id
+ *   create(where, { temporary, model, effort })  Promise<string>: starts a conversation here, in a tab or the sidebar,
+ *                    with that model and effort when given, and returns its id
+ *   pickModel(engine, { model, effort })  optional: as chat/src/host/engine-source.js takes it; without it a create
+ *                    that names a model is refused
  *   canRename()      whether OpenCode can rename (2.x)
  *   rename(id, t)    Promise
  *   records          optional: title-record.js createTitleRecords. With it the rename action writes who set the
@@ -734,10 +736,18 @@ function createSessionSource(deps) {
         const temporary = !!args && args.temporary === true;
         if (temporary && !canTemporary()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
         try {
-          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args), firstOf(args)));
+          /* A model or effort a supervisor named, checked against what OpenCode lists (deps.pickModel). */
+          const want = { model: args && typeof args.model === 'string' ? args.model : '', effort: args && typeof args.effort === 'string' ? args.effort : '' };
+          let picked = null;
+          if (want.model || want.effort) {
+            picked = typeof deps.pickModel === 'function' ? await deps.pickModel('opencode', want) : null;
+            if (!picked || picked.why) return { results: [{ sessionId: '', outcome: 'refused', reason: (picked && picked.why) || 'OpenCode cannot start a conversation with a chosen model in this window' }] };
+          }
+          const chose = Object.assign(picked && picked.model ? { model: picked.model } : {}, picked && picked.effort ? { effort: picked.effort } : {});
+          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args), firstOf(args), chose));
           if (temporary && id) deps.temporary.answered(id);
           fire();
-          return { results: [{ sessionId: id || '', outcome: 'done' }] };
+          return { results: [Object.assign({ sessionId: id || '', outcome: 'done' }, chose)] };
         } catch (e) { return { results: [{ sessionId: '', outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) }] }; }
       }
       const results = [];

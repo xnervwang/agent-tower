@@ -34,9 +34,19 @@
  * One another machine made, or another conversation holds, is listed and cannot be ticked (`locked`); so is a path no
  * longer there (`missing`).
  *
+ * With `branches` (a deletion's plan, not the Resources view's), a worktree git lists with a local branch checked out
+ * is followed by an item for that branch (branchItem()), ticked when its worktree is and its content is in the default
+ * branch. The default branch is the one origin/HEAD names, else main, else master, whichever exists locally or under
+ * origin; it is compared as the local branch, the local branch's upstream and origin/<name>, and the branch is in it
+ * when it is in any of them (contentIn()): an ancestor, or every file the branch changed since the two parted is the
+ * same there, one it deleted absent there too, so that a squash merge or a cherry-pick counts. The default branch
+ * itself, and one also checked out in another worktree, cannot be ticked; nor can one no longer there.
+ *
  * Removing (remove()): a worktree only with `git -C <repo> worktree remove <path>`, through execFile and without
- * --force, so that git keeps one with changes or untracked files and says why. Anything else is never followed through
- * a symbolic link: a registered link is unlinked, and a folder is moved whole. It goes to the system's trash when the
+ * --force, so that git keeps one with changes or untracked files and says why. A branch only with `git -C <repo> branch
+ * -D -- <name>`, after the same removal has taken its worktree out (removeAll() removes the branches last), and only
+ * while it still points to the commit it did when the list was made; nothing on a remote is touched. Anything else is
+ * never followed through a symbolic link: a registered link is unlinked, and a folder is moved whole. It goes to the system's trash when the
  * window's file system has one; else into Agent Tower's trash folder on the same file system (for one in a temporary
  * folder <that folder>/.agent-tower-trash-<uid>/, elsewhere <chat home>/trash/), which purgeTrash() empties after TRASH_DAYS; and
  * only when neither can take it is it deleted outright, which the result says.
@@ -55,6 +65,8 @@ const sourceIds = require('./source-ids');
 const FORMAT = 1;
 const KINDS = Object.freeze(['file', 'dir', 'worktree']);
 const SCRATCH = 'scratch';
+/* The kind of the item a deletion lists for a worktree's local branch; never a registered kind. */
+const BRANCH = 'branch';
 const LOCK_STALE_MS = 10000;
 const LOCK_WAIT_MS = LOCK_STALE_MS + 1000;
 const LOCK_POLL_MS = 25;
@@ -64,6 +76,10 @@ const DAY_MS = 86400e3;
 const SIZE_MS = 2000;
 const SIZE_ENTRIES = 200000;
 const GIT_MS = 10000;
+/* What a git diff --name-only may print, for a default branch far ahead of the branch compared with it. */
+const DIFF_BYTES = 64 * 1024 * 1024;
+const ORIGIN = 'refs/remotes/origin/';
+const HEADS = 'refs/heads/';
 /* Registrations read at most, over every conversation. */
 const MAX_FILES = 5000;
 const MAX_ENTRIES = 500;
@@ -222,17 +238,121 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     return (every || all()).filter((h) => !except.has(h.key) && h.entries.some((e) => e.path === p)).map((h) => ({ sourceId: h.sourceId, sessionId: h.sessionId, key: h.key }));
   }
 
-  /* Whether git still lists `p` as a worktree of `repo`. */
-  function listedWorktree(repo, p) {
+  /* git -C `repo` with `args`, through execFile and no shell: { ok, code, out, err }; code is git's exit status, or -1
+     when it did not end by itself (a timeout) or could not start. */
+  function git(repo, args, { timeout = GIT_MS, maxBuffer } = {}) {
     return new Promise((resolve) => {
+      const opts = { timeout, windowsHide: true };
+      if (maxBuffer) opts.maxBuffer = maxBuffer;
       try {
-        execFile('git', ['-C', repo, 'worktree', 'list', '--porcelain'], { timeout: GIT_MS, windowsHide: true }, (err, stdout) => {
-          if (err) { resolve(false); return; }
-          const trees = String(stdout || '').split(/\r?\n/).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
-          resolve(trees.slice(1).some((t) => fold(realOr(t)) === fold(realOr(p))));
-        });
-      } catch (_) { resolve(false); }
+        execFile('git', ['-C', repo, ...args], opts, (err, stdout, stderr) => resolve({ ok: !err, code: !err ? 0 : Number.isInteger(err.code) ? err.code : -1,
+          out: String(stdout || ''), err: String(stderr || (err && err.message) || '') }));
+      } catch (e) { resolve({ ok: false, code: -1, out: '', err: String((e && e.message) || e) }); }
     });
+  }
+  const lastLine = (text, or) => String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() || or;
+  const samePath = (a, b) => fold(realOr(a)) === fold(realOr(b));
+
+  /* `git worktree list --porcelain` of `repo`, main work tree first: [{ path, branch }], branch '' for a detached HEAD;
+     null when git could not list them. Read once per repository for each `trees` (a Map) passed. */
+  function worktreesOf(repo, trees = null) {
+    if (trees && trees.has(repo)) return trees.get(repo);
+    const read = git(repo, ['worktree', 'list', '--porcelain']).then((r) => {
+      if (!r.ok) return null;
+      const out = [];
+      for (const l of r.out.split(/\r?\n/)) {
+        if (l.startsWith('worktree ')) out.push({ path: l.slice(9), branch: '' });
+        else if (out.length && l.startsWith(`branch ${HEADS}`)) out[out.length - 1].branch = l.slice(7 + HEADS.length);
+      }
+      return out;
+    });
+    if (trees) trees.set(repo, read);
+    return read;
+  }
+
+  /* The linked worktree of `repo` at `p` as git lists it, or null when git does not list one there. */
+  async function listedWorktree(repo, p, trees = null) {
+    const all = await worktreesOf(repo, trees);
+    return (all || []).slice(1).find((t) => samePath(t.path, p)) || null;
+  }
+
+  /*
+   * The default branch of `repo`: { name, refs: [{ ref, shown }] }, the refs a branch is compared with, the local branch
+   * first; null when there is none. Its name is the one origin/HEAD points to, else main, else master, whichever is a
+   * local branch or one under origin. Read once per repository for each `defaults` (a Map) passed.
+   */
+  function defaultOf(repo, defaults = null) {
+    if (defaults && defaults.has(repo)) return defaults.get(repo);
+    const read = (async () => {
+      const head = await git(repo, ['symbolic-ref', '-q', `${ORIGIN}HEAD`]);
+      const to = head.ok ? head.out.trim() : '';
+      const names = to.startsWith(ORIGIN) && to.length > ORIGIN.length ? [to.slice(ORIGIN.length)] : ['main', 'master'];
+      const r = await git(repo, ['for-each-ref', '--format=%(refname)%00%(upstream)', ...names.flatMap((n) => [`${HEADS}${n}`, `${ORIGIN}${n}`])]);
+      if (!r.ok) return null;
+      const have = new Map(r.out.split(/\r?\n/).filter(Boolean).map((l) => l.split('\0')));
+      const name = names.find((n) => have.has(`${HEADS}${n}`) || have.has(`${ORIGIN}${n}`));
+      if (!name) return null;
+      const refs = [];
+      const add = (ref) => { if (ref && !refs.some((x) => x.ref === ref)) refs.push({ ref, shown: ref.replace(/^refs\/(heads|remotes)\//, '') }); };
+      if (have.has(`${HEADS}${name}`)) { add(`${HEADS}${name}`); add(have.get(`${HEADS}${name}`)); }
+      if (have.has(`${ORIGIN}${name}`)) add(`${ORIGIN}${name}`);
+      return { name, refs };
+    })();
+    if (defaults) defaults.set(repo, read);
+    return read;
+  }
+
+  /*
+   * Whether the commit `tip` is in `target` by its content: { merged, differ }. It is when it is an ancestor of target,
+   * or when each file changed between the two's merge base and tip is the same in target, one deleted absent there as
+   * well; differ counts the files that are not. null when git could not tell, as for histories with nothing in common.
+   */
+  async function contentIn(repo, tip, target) {
+    const anc = await git(repo, ['merge-base', '--is-ancestor', tip, target]);
+    if (anc.ok) return { merged: true, differ: 0 };
+    if (anc.code !== 1) return null;
+    const base = await git(repo, ['merge-base', tip, target]);
+    if (!base.ok || !base.out.trim()) return null;
+    const names = (a, b) => git(repo, ['diff', '--name-only', '-z', '--no-renames', '--no-color', '--no-ext-diff', a, b], { maxBuffer: DIFF_BYTES });
+    const [changed, differs] = await Promise.all([names(base.out.trim(), tip), names(tip, target)]);
+    if (!changed.ok || !differs.ok) return null;
+    const other = new Set(differs.out.split('\0').filter(Boolean));
+    const differ = changed.out.split('\0').filter((f) => f && other.has(f)).length;
+    return { merged: differ === 0, differ };
+  }
+
+  /*
+   * The item a deletion lists after worktree item `wt` for the local branch checked out in it, or null when there is
+   * none to offer: the worktree cannot be removed from here, git does not list it, or its HEAD is detached. The item is
+   * { path: 'branch <name>', kind: BRANCH, branch, repo, tip, worktree: wt, merged, missing, locked, picked, why, holders },
+   * `merged` the default branch's ref (as shown) that has its content, or ''. `ctx` is { trees, defaults } of plan().
+   */
+  async function branchItem(wt, { trees = null, defaults = null } = {}) {
+    const repo = wt.entry && wt.entry.repo;
+    if (wt.kind !== 'worktree' || wt.locked || wt.missing || !repo) return null;
+    const all = await worktreesOf(repo, trees);
+    const here = (all || []).slice(1).find((t) => samePath(t.path, wt.path));
+    if (!here || !here.branch) return null;
+    const name = here.branch;
+    const item = { path: `${BRANCH} ${name}`, kind: BRANCH, entry: null, branch: name, repo, tip: '', worktree: wt, merged: '', missing: false, locked: false, picked: false, why: '', holders: [] };
+    const tip = await git(repo, ['rev-parse', '--verify', '-q', `${HEADS}${name}^{commit}`]);
+    if (!tip.ok || !tip.out.trim()) return Object.assign(item, { missing: true, locked: true, why: 'no longer there' });
+    item.tip = tip.out.trim();
+    const also = all.find((t) => t !== here && t.branch === name);
+    if (also) return Object.assign(item, { locked: true, why: `also checked out in ${realOr(also.path)}` });
+    const d = await defaultOf(repo, defaults);
+    if (!d || !d.refs.length) return Object.assign(item, { why: 'no default branch to compare it with' });
+    if (name === d.name) return Object.assign(item, { locked: true, why: 'it is the default branch' });
+    const told = [];
+    for (const t of d.refs) {
+      const r = await contentIn(repo, item.tip, t.ref);
+      if (r && r.merged) { item.merged = t.shown; break; }
+      if (r) told.push({ shown: t.shown, differ: r.differ });
+    }
+    if (item.merged) return Object.assign(item, wt.picked ? { picked: true } : { why: 'its worktree is not ticked' });
+    if (!told.length) return Object.assign(item, { why: `git could not compare it with ${d.refs[0].shown}` });
+    const least = told.reduce((a, b) => (b.differ < a.differ ? b : a));
+    return Object.assign(item, { why: `${least.differ} ${least.differ === 1 ? 'file differs' : 'files differ'} from ${least.shown}` });
   }
 
   /* The temporary folder `p` is in, resolved, or ''. */
@@ -243,9 +363,9 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
   /*
    * What a deletion offers for one registered entry: { path, kind, entry, missing, locked, picked, why, holders }.
    * `why` is '' or the reason it is not ticked; `holders` the other conversations that hold it. `ctx` is { except:
-   * keys being deleted together, workspace: folders of this window, every: all() read once }.
+   * keys being deleted together, workspace: folders of this window, every: all() read once, trees: worktreesOf()'s Map }.
    */
-  async function judge(entry, { except = new Set(), workspace = [], every = null } = {}) {
+  async function judge(entry, { except = new Set(), workspace = [], every = null, trees = null } = {}) {
     const item = { path: entry.path, kind: entry.kind, entry, missing: false, locked: false, picked: false, why: '', holders: [] };
     const st = lstatOr(entry.path, true);
     if (!st) return Object.assign(item, { missing: true, locked: true, why: 'no longer there' });
@@ -255,7 +375,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     if (!sameThing(entry.stat, st, win)) return Object.assign(item, { why: 'changed since it was registered' });
     if ((workspace || []).some((w) => w && within(realOr(w), realOr(entry.path)))) return Object.assign(item, { why: 'a workspace folder is in it' });
     if (entry.kind === 'worktree') {
-      if (!st.isDirectory() || !entry.repo || !(await listedWorktree(entry.repo, entry.path))) return Object.assign(item, { why: 'git no longer lists it as a worktree' });
+      if (!st.isDirectory() || !entry.repo || !(await listedWorktree(entry.repo, entry.path, trees))) return Object.assign(item, { why: 'git no longer lists it as a worktree' });
       return Object.assign(item, { picked: true });
     }
     if (!inTemp(entry.path)) return Object.assign(item, { why: 'outside the temporary folder' });
@@ -272,18 +392,25 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
   /*
    * What deleting each of `conversations` ([{ sourceId, sessionId, scratch: [paths] }]) offers, in the order given:
    * [{ sourceId, sessionId, key, items, readOnly, files }]. Conversations deleted together do not hold each other's
-   * resources.
+   * resources. With `branches`, each worktree's item is followed by its branch's (branchItem()).
    */
-  async function plan(conversations, { workspace = [] } = {}) {
+  async function plan(conversations, { workspace = [], branches = false } = {}) {
     const list = (Array.isArray(conversations) ? conversations : []).filter((c) => c && c.sourceId && c.sessionId);
     const except = new Set(list.map((c) => keyOf(c.sourceId, c.sessionId)));
     const every = all();
+    const trees = new Map(), defaults = new Map();
     const out = [];
     for (const c of list) {
       const r = read(c.sourceId, c.sessionId);
       const items = [];
       for (const p of Array.isArray(c.scratch) ? c.scratch : []) { const it = typeof p === 'string' && path.isAbsolute(p) ? scratchItem(p) : null; if (it && !items.some((x) => x.path === it.path)) items.push(it); }
-      for (const e of r.entries) if (!items.some((x) => x.path === e.path)) items.push(await judge(e, { except, workspace, every }));
+      for (const e of r.entries) {
+        if (items.some((x) => x.path === e.path)) continue;
+        const it = await judge(e, { except, workspace, every, trees });
+        items.push(it);
+        const b = branches && it.kind === 'worktree' ? await branchItem(it, { trees, defaults }) : null;
+        if (b) items.push(b);
+      }
       out.push({ sourceId: c.sourceId, sessionId: c.sessionId, key: keyOf(c.sourceId, c.sessionId), items, readOnly: r.readOnly, files: r.files });
     }
     return out;
@@ -369,9 +496,29 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     }
   }
 
-  /* Removes item `it` ({ path, kind, entry }): { path, outcome: 'removed' | 'kept', how, reason }. */
+  /*
+   * Deletes the local branch of branch item `it` (branchItem()), once `gone` says its worktree was removed: only while
+   * the branch still points to the commit it did when the item was made, and only by git branch -D, which refuses one
+   * still checked out in a worktree. { path, outcome, how, reason } as remove() gives.
+   */
+  async function removeBranch(it, gone) {
+    const p = it.path;
+    const kept = (reason) => ({ path: p, outcome: 'kept', how: '', reason: String(reason).slice(0, 300) });
+    if (!it.repo || !it.branch) return kept('its repository is not known');
+    if (!gone) return kept('its worktree was not removed');
+    const now = await git(it.repo, ['rev-parse', '--verify', '-q', `${HEADS}${it.branch}^{commit}`]);
+    if (!now.ok && now.code === 1) return { path: p, outcome: 'removed', how: 'gone', reason: '' };
+    if (!now.ok) return kept(lastLine(now.err, 'git could not read it'));
+    if (it.tip && now.out.trim() !== it.tip) return kept('it moved since the list was made');
+    const r = await git(it.repo, ['branch', '-D', '--', it.branch], { timeout: GIT_MS * 6 });
+    return r.ok ? { path: p, outcome: 'removed', how: 'branch', reason: '' } : kept(lastLine(r.err, 'git refused'));
+  }
+
+  /* Removes item `it` ({ path, kind, entry }): { path, outcome: 'removed' | 'kept', how, reason }. A branch item goes only
+     through removeAll(), which knows whether its worktree went. */
   async function remove(it) {
     const p = it.path;
+    if (it.kind === BRANCH) return removeBranch(it, false);
     const st = lstatOr(p, true);
     if (!st) return { path: p, outcome: 'removed', how: 'gone', reason: '' };
     if (it.entry && it.entry.stat && !sameThing(it.entry.stat, st, win)) return { path: p, outcome: 'kept', how: '', reason: 'it changed since it was registered' };
@@ -402,12 +549,17 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     } catch (e) { return { path: p, outcome: 'kept', how: '', reason: String((e && e.message) || e).slice(0, 300) }; }
   }
 
-  /* Removes each of `items`, saying in the output channel what is kept and why. */
+  /* Removes each of `items`, the branches after everything else, saying in the output channel what is kept and why. A
+     branch goes only when its worktree item is among `items` and was removed, its folder no longer there. */
   async function removeAll(items) {
     const out = [];
-    for (const it of items) {
+    const done = new Map();
+    const order = [...items.filter((it) => it.kind !== BRANCH), ...items.filter((it) => it.kind === BRANCH)];
+    for (const it of order) {
       if (it.locked) { out.push({ path: it.path, outcome: 'kept', how: '', reason: it.why || 'it cannot be removed from here' }); continue; }
-      const r = await remove(it);
+      const w = it.kind === BRANCH ? done.get(it.worktree) : null;
+      const r = it.kind === BRANCH ? await removeBranch(it, !!w && w.outcome === 'removed' && !lstatOr(it.worktree.path)) : await remove(it);
+      done.set(it, r);
       out.push(r);
       if (r.outcome === 'kept') say(`resources: kept "${it.path}": ${r.reason}`);
       else if (r.how === 'deleted outright') say(`resources: "${it.path}" was deleted outright: no trash on its file system`);
@@ -463,5 +615,5 @@ function sizeLabel(size) {
   return `${size.capped ? '≥ ' : ''}${sizeText(size.bytes)}`;
 }
 
-module.exports = { createResources, readFile, entryOf, sizeText, sizeLabel, keyOf, chatHome, FORMAT, KINDS, SCRATCH, LOCK_STALE_MS, LOCK_WAIT_MS,
+module.exports = { createResources, readFile, entryOf, sizeText, sizeLabel, keyOf, chatHome, FORMAT, KINDS, SCRATCH, BRANCH, LOCK_STALE_MS, LOCK_WAIT_MS,
   TRASH_DAYS, SIZE_MS, SIZE_ENTRIES };
