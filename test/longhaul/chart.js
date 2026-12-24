@@ -98,8 +98,21 @@ function ticks(lo, hi, want = 5) {
   const p = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || 10 * p;
   const out = [];
-  for (let v = Math.floor(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.round(v / step) * step);
+  /* The last tick is the first one at or above hi, so that the largest value is inside the axis. */
+  for (let v = Math.floor(lo / step) * step; ; v += step) {
+    out.push(Math.round(v / step) * step);
+    if (v >= hi - step * 1e-9) break;
+  }
   return { lo: out[0], hi: out[out.length - 1], step, values: out };
+}
+
+/* The axes' range: hours up to the last sample or reload; values of the samples and of the fitted line at both its ends,
+   the line being drawn from the end of the warm-up to the last hour. */
+function range({ points = [], fit = null, warmupHours = 0, reloads = [] }) {
+  const vals = points.filter((p) => Number.isFinite(p.v)).map((p) => p.v);
+  const hours = Math.max(0.1, ...points.map((p) => p.t), ...reloads);
+  if (vals.length && fit && Number.isFinite(fit.slope)) for (const t of [Math.max(warmupHours, 0), hours]) vals.push(fit.intercept + fit.slope * t);
+  return vals.length ? { lo: Math.min(...vals), hi: Math.max(...vals), hours } : { lo: 0, hi: 1, hours };
 }
 
 const label = (v) => (Math.abs(v) >= 1000 ? String(Math.round(v)) : String(Math.round(v * 100) / 100));
@@ -109,10 +122,10 @@ function draw({ title, unit = '', points = [], warmupHours = 0, fit = null, relo
   const cv = canvas(width, height);
   const L = 110, R = 24, T = 48, B = 64;
   const pw = width - L - R, ph = height - T - B;
-  const vals = points.filter((p) => Number.isFinite(p.v));
-  const hours = Math.max(0.1, ...points.map((p) => p.t), ...reloads);
+  const span = range({ points, fit, warmupHours, reloads });
+  const hours = span.hours;
   const tx = ticks(0, hours, Math.min(10, Math.max(3, Math.ceil(hours))));
-  const ty = ticks(vals.length ? Math.min(...vals.map((p) => p.v)) : 0, vals.length ? Math.max(...vals.map((p) => p.v)) : 1, 5);
+  const ty = ticks(span.lo, span.hi, 5);
   const X = (t) => L + ((t - tx.lo) / (tx.hi - tx.lo)) * pw;
   const Y = (v) => T + ph - ((v - ty.lo) / (ty.hi - ty.lo)) * ph;
   text(cv, L, 12, title.slice(0, Math.floor((width - L) / ADVANCE)));
@@ -148,4 +161,4 @@ function draw({ title, unit = '', points = [], warmupHours = 0, fit = null, relo
   return encode(cv);
 }
 
-module.exports = { draw, ticks, textWidth, GLYPHS };
+module.exports = { draw, ticks, range, textWidth, GLYPHS };
