@@ -74,9 +74,11 @@ const STARTED = new Set(['turnStart', 'userMessage']);
 function unstartedRecord(rec) {
   if (!rec || !rec.conv) return false;
   const c = rec.conv;
-  /* The record has every event of the conversation, its history first, which say more than a title would. */
+  /* The record has every event of the conversation, its history first, which say more than a title would. Its ring
+     tells their types without reading back the events it keeps only in the journal (ring.js has()). */
+  const started = (ring) => (typeof ring.has === 'function' ? [...STARTED].some((t) => ring.has(t)) : ring.all().some((ev) => !!ev && STARTED.has(ev.type)));
   return unstarted(rec.engine, { named: false, lastUserAt: c.lastUserAt, lastReplyAt: c.lastReplyAt },
-    () => !rec.ring || typeof rec.ring.all !== 'function' || rec.ring.all().some((ev) => !!ev && STARTED.has(ev.type)));
+    () => !rec.ring || typeof rec.ring.all !== 'function' || started(rec.ring));
 }
 
 /* The engine of host key `<engine>:<id>`. */

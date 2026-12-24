@@ -24,6 +24,10 @@
  * that takes a folder on (load()'s writer()) writes its own stamp into meta.json, so that the folder names the host
  * that writes it now.
  *
+ * The host's ring of a conversation (ring.js) keeps only its newest events once it holds more than its limit, and
+ * reads the rest back from these files (a writer's earlier()): the history and the events after a number, up to
+ * another, each as it came. A writer also says how large the history is (baseBytes), as the ring counts it.
+ *
  * A conversation a host relays from an earlier host that still runs it (relay.js) keeps no folder: that host writes
  * the conversation's own, and memory() gives a writer of the same calls that keeps the open requests and the
  * operation ids in memory only.
@@ -71,12 +75,14 @@ function foldPending(into, ev, engine) {
 }
 
 /* The value of each line of `file`, up to one that does not parse; null when the file cannot be read. With `more`
-   ({ sizes: [], spans: [] }), each line read also gives what eventSize() reads off it and where it is in the file
-   ([start, end] in bytes, its newline after `end`), and `more.buf` holds the file. */
+   ({ sizes: [], spans: [] }), each line read also gives what eventSize() reads off it (more.sizeOf(), when given, in
+   its place) and where it is in the file ([start, end] in bytes, its newline after `end`), and `more.buf` holds the
+   file. */
 function readLines(file, more = null) {
   let buf;
   try { buf = fs.readFileSync(file); } catch (_) { return null; }
   const out = [];
+  const sizer = more && typeof more.sizeOf === 'function' ? more.sizeOf : eventSize;
   for (let from = 0; from < buf.length;) {
     const nl = buf.indexOf(10, from);
     const start = from;
@@ -87,7 +93,7 @@ function readLines(file, more = null) {
     let v;
     try { v = JSON.parse(line); } catch (_) { /* a line cut by a crash: the ones before it stand */ break; }
     out.push(v);
-    if (more) { more.sizes.push(eventSize(v, line)); more.spans.push([start, end]); }
+    if (more) { more.sizes.push(sizer(v, line)); more.spans.push([start, end]); }
   }
   if (more) more.buf = buf;
   return out;
@@ -122,13 +128,19 @@ function eventSize(v, line) {
   const head = `{"s":${v.s},"e":`;
   return line.startsWith(head) && line.endsWith('}') && Object.keys(v).length === 2 ? line.length - head.length - 1 : undefined;
 }
+/* The same for a line of the history file: one of the history ({"e":<event>}) or one trimmed off the log. */
+function historySize(v, line) {
+  if (v && typeof v === 'object' && Object.keys(v).length === 1 && Object.prototype.hasOwnProperty.call(v, 'e') && line.startsWith('{"e":') && line.endsWith('}')) return line.length - 6;
+  return eventSize(v, line);
+}
 
 /* deps: dir (run/<host>/conversations), maxBytes, log. */
 function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
   const folderOf = (key) => path.join(dir, hashOf(key));
 
-  /* One conversation's files, written as it goes. */
-  function writer(key, meta, { bytes = 0, pending = null, ops = [] } = {}) {
+  /* One conversation's files, written as it goes. `baseBytes`, the size of its history as a ring counts it; `lost`, set
+     when the history could not be written, so that none is read back. */
+  function writer(key, meta, { bytes = 0, pending = null, ops = [], baseBytes, lost = false } = {}) {
     const folder = folderOf(key);
     const files = () => ({ history: path.join(folder, `history-${safeEpoch(meta.epoch)}.jsonl`), events: path.join(folder, `events-${safeEpoch(meta.epoch)}.jsonl`) });
     let fd = null;
@@ -168,6 +180,30 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
     return {
       get epoch() { return meta.epoch; },
       get bytes() { return size; },
+      get baseBytes() { return baseBytes; },
+      /* What the files hold before the ring's entries (ring.js older): { base, events }, `base` the history and any
+         event numbered up to `from`, `events` [{ seq, ev }] numbered from `from` + 1 to `upTo`, each as it was
+         written; null, logged, when the files cannot be read or one of those numbers is missing. */
+      earlier(from, upTo) {
+        const f = files();
+        const hist = lost ? null : readLines(f.history);
+        const logged = lost ? null : readLines(f.events);
+        if (!hist || !logged) { log(`reading the earlier events of ${key} back: ${lost ? 'its history was not written' : 'its journal cannot be read'}`); return null; }
+        const base = [];
+        const events = [];
+        let want = Number(from) + 1;
+        for (const l of [...hist, ...logged]) {
+          if (!l || typeof l !== 'object') continue;
+          if (!Object.prototype.hasOwnProperty.call(l, 's') || Number(l.s) <= from) { if (l.e && typeof l.e === 'object') base.push(l.e); continue; }
+          const s = Number(l.s);
+          if (s > upTo || s < want) continue;
+          if (s > want) break;
+          events.push({ seq: s, ev: l.e });
+          want += 1;
+        }
+        if (want !== Number(upTo) + 1) { log(`reading the earlier events of ${key} back: its journal has no event ${want}`); return null; }
+        return { base, events };
+      },
       /* Writes event `ev`, numbered `seq`, before any window gets it; `json`, when given, is JSON.stringify(ev), which
          the host has worked out already (host.js onEvent). */
       append(seq, ev, json) {
@@ -227,14 +263,19 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       try { fs.rmSync(folder, { recursive: true, force: true }); } catch (_) { /* none */ }
       privateDir(folder);
       const meta = stamped({ format: FORMAT, key, engine, id: String(id), epoch, cwd: String(cwd || ''), at: Date.now() });
+      /* Each line is {"e":<event>} and its newline: the event's JSON and seven characters more. */
+      let baseBytes;
+      let lost = false;
       try {
-        fs.writeFileSync(path.join(folder, `history-${safeEpoch(epoch)}.jsonl`), base.map((e) => `${JSON.stringify({ e })}\n`).join(''), { mode: 0o600 });
+        const lines = base.map((e) => `${JSON.stringify({ e })}\n`).join('');
+        baseBytes = lines.length - 7 * base.length;
+        fs.writeFileSync(path.join(folder, `history-${safeEpoch(epoch)}.jsonl`), lines, { mode: 0o600 });
         fs.writeFileSync(path.join(folder, `events-${safeEpoch(epoch)}.jsonl`), '', { mode: 0o600 });
         writeAtomic(path.join(folder, 'meta.json'), JSON.stringify(meta));
-      } catch (e) { log(`starting the files of ${key}: ${e.message}`); }
+      } catch (e) { lost = true; baseBytes = undefined; log(`starting the files of ${key}: ${e.message}`); }
       const pending = { open: new Map(), background: new Map() };
       for (const ev of base) foldPending(pending, ev, engine);
-      return writer(key, meta, { pending });
+      return writer(key, meta, { pending, baseBytes, lost });
     },
 
     /*
@@ -252,11 +293,16 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const at = path.join(dir, folder);
       const meta = readJson(path.join(at, 'meta.json'));
       if (!meta || meta.format !== FORMAT || !meta.key || !meta.epoch) return null;
-      const hist = readLines(path.join(at, `history-${safeEpoch(meta.epoch)}.jsonl`));
+      const histMore = { sizes: [], spans: [], buf: null, sizeOf: historySize };
+      const hist = readLines(path.join(at, `history-${safeEpoch(meta.epoch)}.jsonl`), histMore);
+      histMore.buf = null;
       const more = { sizes: [], spans: [], buf: null };
       const logged = readLines(path.join(at, `events-${safeEpoch(meta.epoch)}.jsonl`), more);
       if (!hist || !logged) return null;
       const base = hist.map((l) => l.e).filter((e) => e && typeof e === 'object');
+      /* The history's size as a ring counts it, read off its lines; unknown when a line is not in a form append() or
+         start() writes. */
+      const baseBytes = histMore.sizes.every((n) => Number.isSafeInteger(n)) ? histMore.sizes.reduce((n, x) => n + x, 0) : undefined;
       const lastTrimmed = hist.reduce((m, l) => (Number(l.s) > m ? Number(l.s) : m), 0);
       const events = [];
       const spans = [];
@@ -302,7 +348,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const take = () => {
         const own = stamped(m);
         if (own.writer || m.writer || m.handedOver) { try { writeAtomic(path.join(at, 'meta.json'), JSON.stringify(own)); } catch (e) { log(`noting that this host has ${m.key}: ${e.message}`); } }
-        return writer(own.key, own, { bytes, pending, ops });
+        return writer(own.key, own, { bytes, pending, ops, baseBytes });
       };
       return { meta: m, base, start, events: kept, ops, writer: take, ...(cut ? { cut: true } : {}), ...(unplaced ? { unplaced: true } : {}) };
     },
