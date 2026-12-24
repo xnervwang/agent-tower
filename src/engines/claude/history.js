@@ -272,6 +272,11 @@ function addedOf(rec) {
 
 /* Whether a typed record starts a turn: it shows text, an image, a document or a file that went with it. */
 const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0 || addedOf(rec).length > 0;
+/* What activeBranch() asks of a user record: its origin (originOf()) and, for a typed one, whether it starts a turn. A
+   record may carry it worked out already under TURN, as the index of a transcript a copy reads (fork.js) keeps none of
+   a message's content. */
+const TURN = Symbol('turn');
+const turnOf = (rec) => { const origin = originOf(rec); return { origin, starts: origin === 'typed' && startsTurn(rec) }; };
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
 /* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
 const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
@@ -668,14 +673,16 @@ function activeBranch(records, { leaf = '', parents = null, dropped = null } = {
     if (r) return typeof r.parentUuid === 'string' ? r.parentUuid : '';
     return parents && parents.has(u) ? parents.get(u) : '';
   };
-  const beginsTurn = (r) => r.isSidechain !== true && originOf(r) === 'typed' && startsTurn(r);
+  const originHere = (r) => (r[TURN] ? r[TURN].origin : originOf(r));
+  const startsHere = (r) => (r[TURN] ? r[TURN].starts : startsTurn(r));
+  const beginsTurn = (r) => r.isSidechain !== true && originHere(r) === 'typed' && startsHere(r);
   /* A record a turn is made of: a reply, a tool's result, a message that begins a turn or one the program sent in the
      user's place, a compaction's summary, the note of a stopped turn. */
   const ofTurn = (r) => {
     if (r.type === 'assistant') return true;
     if (r.type !== 'user') return false;
-    const o = originOf(r);
-    return o === 'result' || o === 'compact' || o === 'interrupted' || SYNTHETIC.has(o) || (o === 'typed' && startsTurn(r));
+    const o = originHere(r);
+    return o === 'result' || o === 'compact' || o === 'interrupted' || SYNTHETIC.has(o) || (o === 'typed' && startsHere(r));
   };
   /* For a message whose parent is `p`: the place it follows, and the records passed on the way there. */
   const placeOf = (p) => {
@@ -1805,5 +1812,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, TURN, turnOf, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
