@@ -43,7 +43,9 @@
  * both themes and a narrow side bar. One started from the New bar's hourglass is temporary: it has the hourglass on its
  * tab, stays out of that list, and is deleted from the notification that comes when its tab closes (lib/temporary.js).
  * A chat page whose script is missing when it opens is built again and works once the file is back
- * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
+ * (lib/page-rebuild.js). The side bar's page of the conversation shown before, still on the screen while the next one's
+ * page loads, gives the next conversation neither the draft typed on it nor a message sent from it (lib/side-page-id.js).
+ * On the fake backend, one of the chat's conversations messages another with the plugin's
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
  * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens

@@ -176,8 +176,11 @@ test('the inline script reports only the first script that failed to load, and s
   assert.equal(w.acquired(), 0, 'the API is taken only when needed');
   assert.deepEqual(w.listeners.map((l) => [l.type, l.capture]), [['error', true]], 'in the capture phase, since a script\'s error does not bubble');
   assert.equal(typeof w.win.ChatVsCodeApi, 'function');
-  assert.equal(w.win.ChatVsCodeApi(), w.api);
-  assert.equal(w.win.ChatVsCodeApi(), w.api, 'media/chat.js and the inline script get the same object');
+  const shared = w.win.ChatVsCodeApi();
+  assert.equal(w.win.ChatVsCodeApi(), shared, 'media/chat.js and the inline script get the same object');
+  assert.equal(w.acquired(), 1);
+  shared.postMessage({ type: 'alive' });
+  assert.deepEqual(w.posted.splice(0), [{ type: 'alive' }], 'which posts through the API it took');
   w.fire({ tagName: 'LINK', rel: 'icon', href: 'https://x/media/icon.png' });
   w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/media/chat.js?v=1#a' });
   w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/media/kit.js' });

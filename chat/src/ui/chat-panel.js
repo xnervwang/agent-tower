@@ -202,6 +202,11 @@
  * and holds what it would post until the new page is 'ready'. It builds the page again too, twice at most, when the
  * page asked for its view and did not say it took it ('viewTaken'), as a page the editor never shows does not.
  * `log(line)`, optional, gets a line for each of those builds.
+ *
+ * Every message of the page carries the id of the panel that built it (`pageId`, the page's data-page-id), and the panel
+ * takes only those with its own (ownsMessage): in the sidebar one webview holds each conversation in turn, and VS Code
+ * keeps the page of the one shown before on the screen until the next one's page has loaded, so that what that page
+ * sends meanwhile, its draft or a message typed on it, would otherwise reach the next conversation.
  */
 const path = require('path');
 const fs = require('fs');
@@ -1196,6 +1201,12 @@ class ChatPanel {
        first message, told the conversation it shows now ('adopt'), and loads nothing again. */
     const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
     if (adopt) this.panel.adoptsPage = null;
+    /* The id of the pages this panel builds, which each of their messages carries (src/ui/page-rebuild.js pageWatch):
+       the sidebar's conversations share one webview, and VS Code keeps the page shown before on the screen until the
+       next one's page has loaded, so what that page sends meanwhile reaches this panel (ownsMessage). A page taken over
+       (`adopt`) is given this id; until it says it has it, what it sends is taken as this page's (`adopting`). */
+    this.pageId = crypto.randomBytes(12).toString('base64url');
+    this.adopting = !!adopt;
     /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
     this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
       highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle),
@@ -1235,14 +1246,14 @@ class ChatPanel {
       const cwd = (this.conversation && this.conversation.cwd) || '';
       let real = '';
       try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
-      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n') })).catch(() => {});
+      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n'), pageId: this.pageId })).catch(() => {});
     }
 
     acquireDiffProvider(vscode);
     diffKeyVscode = vscode;
     this.subs = [
       subscribe(this.conversation, (ev) => this.dispatch(ev)),
-      toOff(webview.onDidReceiveMessage((msg) => this.onMessage(msg))),
+      toOff(webview.onDidReceiveMessage((msg) => this.onPageMessage(msg))),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);
@@ -1396,7 +1407,7 @@ class ChatPanel {
     /* The day's tip goes in the page's HTML, so that its first frame has it in place of the line under the wordmark. */
     const tipInfo = towerTipOf(this.towerTip);
     return `<!DOCTYPE html>
-<html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
+<html lang="en" data-place="${place}" data-page-id="${this.pageId}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -3407,6 +3418,23 @@ ${files.scripts}
       || rows.find((m) => m.resolvedModel === value || m.resolvedModel === bare);
     const to = row && typeof row.resolvedModel === 'string' ? row.resolvedModel : '';
     if (to !== (this.state.pickResolved || '')) this.dispatch({ type: 'ui.pick', resolvedModel: to });
+  }
+
+  /* Whether `msg` came from a page of this panel's: one that names no page, one with this panel's pageId, or, while the
+     page taken over has not said it has that id, any (constructor, `adopting`). Another id is that of a page another
+     panel built in the same webview, which is still on the screen while this panel's page loads. */
+  ownsMessage(msg) {
+    const id = msg && typeof msg.pageId === 'string' ? msg.pageId : '';
+    return !id || id === this.pageId || this.adopting === true;
+  }
+
+  /* A message from the webview, which goes on to onMessage when it is this panel's page's. When the panel takes a
+     message up again itself (a send once the folder's trust was asked, one sent again), it calls onMessage directly,
+     and the message is not judged a second time. */
+  onPageMessage(msg) {
+    if (!msg || this.disposed || !this.ownsMessage(msg)) return;
+    if (this.adopting && msg.pageId === this.pageId) this.adopting = false;
+    this.onMessage(msg);
   }
 
   onMessage(msg) {
