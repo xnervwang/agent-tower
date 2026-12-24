@@ -305,6 +305,7 @@ const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
+const picksNone = require('../lib/picks-none');
 const shards = require('./lib/shards');
 const reruns = require('./lib/reruns');
 const deadline = require('./lib/run-deadline');
@@ -539,9 +540,14 @@ async function main() {
   }
   if (picked && !picked.size) {
     console.log(`  note  ${pickedBy} picks none of this run's steps; nothing to run`);
+    /* A pattern that picks none of the core window's steps either names no step at all, and fails (lib/picks-none.js). */
+    const mine = SHARD && only ? (stepFilter.chosen(only, RUN) || new Set()).size : 0;
+    const empty = picksNone.emptyPick({ side: 'chat', only: RUN ? '' : only, by: `AGENT_TOWER_CHAT_UI_STEPS (${only})`, mine });
+    for (const line of empty.lines) console.log(line);
     /* The summary line all the same, so that the job's annotations (test/vscode/annotate.js) read a run that ran no
        step as one that ended, not as one cut short before its first step. */
-    console.log('\nVS Code window: 0 passed, 0 failed, 0 skipped; nothing to run');
+    console.log(`\nVS Code window: 0 passed, ${empty.code ? 1 : 0} failed, 0 skipped; nothing to run`);
+    if (empty.code) process.exitCode = 1;
     return;
   }
   if (picked) console.log(`  note  ${pickedBy} picks ${[...picked].join(', ')}`);
