@@ -9,8 +9,8 @@
  * supervisor in front that leads "Cursor quick", whose reply is not read yet, and observes "Prior method context
  * layer", which is working; two other supervisors, "Manage global move note" and "Flag reduce back find allow value";
  * a conversation with a long title, one whose title is "[turn:corpus-wait] acc-closed-running", a new one with no
- * message yet, and an unticked one with a long title that runs in two processes, with its count and Stop the old
- * process. The page's body is set to that width, as in a panel that wide, so that its narrow rules apply. The list
+ * message yet, and three with a long title that run in two processes, with their count and Stop the old process: one
+ * unticked, one ticked and led from here, one ticked and observed. The page's body is set to that width, as in a panel that wide, so that its narrow rules apply. The list
  * drawn WIDE pixels wide (fixture({ wide: true })) adds a ticked "CR-334376217", led from here, and "TupleReader
  * release refresh", observed, each with a reply not read yet and a plan far longer than its line.
  *
@@ -23,7 +23,8 @@
  * title is cut while a state or "a supervisor" on its line is wider than the least of 4em and its own words, and no
  * part of a row is past the right edge; and the same for the wide list from SWEEP's first width to WIDE. At WIDE, each
  * of the two long plans is cut with an ellipsis while its title is whole, on one line, and nothing is past the right
- * edge. The two observed rows and the one in two processes, drawn alone at 300 pixels, run past nothing; in every sweep
+ * edge. The two observed rows and the one in two processes, drawn alone at 300 pixels, run past nothing, and so do the
+ * three rows in two processes (FIXTURE's "c", ticked and led from here, "d", ticked and observed, and 9); in every sweep
  * Lead it from here is on its state's line and Stop the old process on its count's. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
@@ -48,21 +49,23 @@ function fixture({ wide = false, rows = null } = {}) {
   const list = [cl(1, 'Say the single word REPLY'), cl(2, 'Cursor quick', { unseen: true }), cl(3, 'Manage global move note'),
     cl(4, 'Prior method context layer', { activity: 'working' }), cl(5, 'Guess either apply label write reason back expand ahead kind area branch always against.'),
     cl(6, 'New conversation', { empty: true, cwd: '/nowhere' }), cl(7, 'Flag reduce back find allow value'),
-    cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' }), cl(9, 'Rebuild the session index after moving every project folder')];
+    cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' }), cl(9, 'Rebuild the session index after moving every project folder'),
+    cl('c', 'Port the unread marks of every session list to the new attention files', { lastActiveAt: NOW - 10 * 60000, plan: { doing: ['Moving the Codex marks'] } }),
+    cl('d', 'Retire the old plan copies once every window has read the new ones', { lastActiveAt: NOW - 11 * 60000, activity: 'working' })];
   const long = (n, title, doing, ago) => cl(n, title, { unseen: true, activity: 'working', lastActiveAt: NOW - ago * 60000, plan: { doing: [doing] } });
   if (wide) {
     list.push(long('a', 'CR-334376217', 'CR-335378541: the replies to all three reviewers are published; waiting for them to answer the last two threads before the next revision', 2),
       long('b', 'TupleReader release refresh', 'Reading the four TupleReader patches and their tests on the release branch to see which of them the worker still lacks', 4));
   }
   const sup = (manages) => ({ manages, names: {}, all: false, since: {} });
-  const table = { [id(1)]: sup([id(2), id(4)].concat(wide ? [id('a'), id('b')] : [])), [id(3)]: sup([id(4)].concat(wide ? [id('b')] : [])), [id(7)]: sup([id(2)]) };
-  const leads = { [id(2)]: { lead: id(1) }, [id(4)]: { lead: id(3) }, ...(wide ? { [id('a')]: { lead: id(1) }, [id('b')]: { lead: id(3) } } : {}) };
+  const table = { [id(1)]: sup([id(2), id(4), id('c'), id('d')].concat(wide ? [id('a'), id('b')] : [])), [id(3)]: sup([id(4), id('d')].concat(wide ? [id('b')] : [])), [id(7)]: sup([id(2)]) };
+  const leads = { [id(2)]: { lead: id(1) }, [id(4)]: { lead: id(3) }, [id('c')]: { lead: id(1) }, [id('d')]: { lead: id(3) }, ...(wide ? { [id('a')]: { lead: id(1) }, [id('b')]: { lead: id(3) } } : {}) };
   const svc = { sessions: () => list, titleOf: (k) => (list.find((c) => c.key === k) || {}).title || '', roomOf: () => [],
     state: () => ({ table, leads }), now: () => NOW };
   const model = view.model(svc, { sourceId: 'claude-code', sessionId: id(1) }, { windows: [], planOf: (p) => p || null });
-  /* Two processes, the older one in a terminal that can be stopped from here. */
-  const twice = model.groups.flatMap((g) => g.rows).find((r) => r.key === id(9));
-  if (twice) {
+  /* Two processes, the older one in a terminal that can be stopped from here: the unticked row 9, the ticked "c", led
+     from here, and the ticked "d", observed. */
+  for (const twice of model.groups.flatMap((g) => g.rows).filter((r) => [id(9), id('c'), id('d')].includes(r.key))) {
     Object.assign(twice, { processes: 2, processesText: 'Claude Code runs this conversation in 2 processes at once:\npid 4100, in Agent Tower\npid 4200, in tmux session "work"',
       old: { pid: 4200, startedAt: NOW - 3600000, where: 'tmux session "work"' }, stoppable: true });
   }
@@ -209,6 +212,10 @@ async function scrollBack() {
   const de = document.documentElement, own = document.getElementById('body');
   if (typeof apply !== 'function') return { error: 'the page has no apply()' };
   const was = own.innerHTML;
+  /* A list the panel sends meanwhile would replace the probe's; the page holds it back while a press is under way
+     (pressing, release()), so the probe is one, and the list is drawn once it is done. */
+  const hold = typeof pressing === 'boolean';
+  if (hold) pressing = true;
   const settle = () => new Promise((r) => setTimeout(r, 400));
   const bar = () => window.innerWidth - de.clientWidth;
   /* Runs `f` with the scroll bar hidden, to measure the page's room for content. */
@@ -231,8 +238,12 @@ async function scrollBack() {
     apply(`${probe}<div style="height:${Math.max(0, left - 2)}px"></div>`);
     await settle();
     const boxes = [...document.querySelectorAll('#sb-probe span')].map((x) => Math.round(x.getBoundingClientRect().top));
-    return { barWidth, room: Math.round(room), left, barBefore, barAfter: bar(), oneLine: boxes.length === 2 && boxes[0] === boxes[1], overflowY: de.style.overflowY };
-  } finally { apply(was); }
+    return { barWidth, room: Math.round(room), left, barBefore, barAfter: bar(), oneLine: boxes.length === 2 && boxes[0] === boxes[1], overflowY: de.style.overflowY,
+      held: hold && held !== null };
+  } finally {
+    apply(was);
+    if (hold) { pressing = false; release(); }
+  }
 }
 
 /* In the panel's page: puts back its own list, as it was before drawAndRead. */
@@ -300,6 +311,14 @@ async function run(t) {
       expect: 'The bottom panel shows the Supervisor tab, its list 300 pixels wide at the left, with three rows. Prior method context layer and TupleReader release refresh, ticked as Observer, each have on the indented line under the title '
         + 'their state and Lead it from here, TupleReader\'s long plan cut with an ellipsis before the button; Rebuild the session index..., unticked, has its title cut on its line and under it, indented, "2 processes" and Stop the old process. '
         + 'Not: Lead it from here or Stop the old process on a third line at the left, a row running past the right edge.' });
+    const procs = await f.evaluate(drawAndRead, { html: fixture({ rows: ['c', 'd', 9] }).html, width: 300 });
+    read.push(procs);
+    check(procs.rows.length === 3 && !procs.rows.some((r) => r.past), 'supervisor-narrow: at 300px the rows in two processes, ticked and led from here, ticked and observed, and unticked, run past nothing', procs.rows.map((r) => [r.title, r.past]));
+    await shot('supervisor-narrow-procs-300', { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
+      expect: 'The bottom panel shows the Supervisor tab, its list 300 pixels wide at the left, with three rows, each in two processes. Port the unread marks..., ticked with an orange Lead, has its title cut on its line, '
+        + 'its plan, Moving the Codex marks, on the indented line under it, and on a third line, indented the same, "2 processes" and Stop the old process; Retire the old plan copies..., ticked as Observer, has its state, working, and Lead it from here on the second line '
+        + 'and "2 processes" and Stop the old process on the third; Rebuild the session index..., unticked, has "2 processes" and Stop the old process on the indented line under its title. '
+        + 'Not: Stop the old process or Lead it from here on a line of its own at the left, a row running past the right edge.' });
     const sweptWide = await f.evaluate(sweep, { html: wideList, from: SWEEP.from, to: WIDE, step: SWEEP.step });
     read.push({ sweep: { from: SWEEP.from, to: WIDE, step: SWEEP.step, wide: true }, bad: sweptWide });
     check(!sweptWide.length, `supervisor-narrow: the list with two long plans, at every width from ${SWEEP.from} to ${WIDE}px, has every title on one line, no title narrower than the least it keeps, `
