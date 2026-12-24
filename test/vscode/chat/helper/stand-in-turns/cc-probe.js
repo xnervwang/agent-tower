@@ -58,6 +58,12 @@
  *              origin task-notification (the command's end, each of the monitor's events, the end of its stream) and
  *              in its transcript as a queued_command attachment. The model then runs MIDNOTICES.after and ends the turn
  *              with MIDNOTICES.done
+ *   thinkhold  the model opens its answer with a thinking block that shows no words, as the program streams one when
+ *              the model's thinking is not shown, and goes on thinking, with no call and no request, until gate
+ *              `thinkhold` opens, the program giving its running count of the block's tokens as it goes (a
+ *              thinking_tokens system message every THINKHOLD.stepMs); then the block closes, the model says
+ *              THINKHOLD.done and the turn ends. Each page shows its working line, with the word for thinking, as
+ *              long as the gate stays shut
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const crypto = require('crypto');
@@ -181,6 +187,13 @@ const BGCMDS = Object.freeze({
 });
 /* The calls and words of the midnotices turn: a command in the background and a monitor, whose notices come while a
    command in the foreground runs. */
+/* The words, gate and token count of the thinkhold turn: a thought that lasts until its gate opens. */
+const THINKHOLD = Object.freeze({
+  stepMs: 1500,
+  tokensPerStep: 120,
+  done: 'The reader can stream each file a line at a time.',
+  gate: 'thinkhold',
+});
 const MIDNOTICES = Object.freeze({
   background: Object.freeze({ command: 'npm run docs:build', description: 'Build the docs', run_in_background: true }),
   monitor: Object.freeze({ command: 'tail -f logs/app.log | grep --line-buffered ERROR', description: 'Errors in the app log', timeout_ms: 300000 }),
@@ -451,6 +464,18 @@ async function play(ctx, words) {
       if ((await kit.gate(B.gates[2])) === null) return;
       ended(2, 'killed', 'stopped', B.commands[2].description, '');
     })();
+  } else if (what === 'thinkhold') {
+    /* A thinking block that shows no words, as the program streams one when it does not show the model's thinking, with
+       its running count of the block's tokens (a thinking_tokens system message) every THINKHOLD.stepMs. */
+    const close = kit.thinking(ctx, '');
+    let open = true;
+    const ended = kit.gate(THINKHOLD.gate).then(() => { open = false; });
+    for (let n = 1; open; n++) {
+      ctx.out({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: n * THINKHOLD.tokensPerStep, ...ctx.base() });
+      await Promise.race([ended, wait(THINKHOLD.stepMs)]);
+    }
+    close([{ type: 'text', text: THINKHOLD.done }], 'end_turn');
+    ctx.end(THINKHOLD.done);
   } else if (what === 'midnotices') {
     const N = MIDNOTICES;
     const [bgCall, monCall, waitCall, afterCall] = [0, 1, 2, 3].map(() => ctx.id('toolu'));
@@ -518,4 +543,4 @@ async function play(ctx, words) {
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES, THINKHOLD };
