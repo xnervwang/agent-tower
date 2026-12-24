@@ -294,7 +294,7 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
   const without = new Set();
   /* How many pieces of work each of those last said it leaves running (its `pending` events): background subagents and
      commands that a stop of its program would end with it. */
-  const leftRunning = new Map();
+  const leftRunning = new WeakMap();
   const watch = (c) => {
     if (leftRunning.has(c) || typeof c.on !== 'function') return;
     leftRunning.set(c, 0);
@@ -330,6 +330,9 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
   };
   return {
     callNames: ['folderTrust', 'trustFolder'],
+    /* Conversation `c` is no longer the engine's (index.js release()): with no program of it running, there is none
+       to start again once its folder is trusted. */
+    forget: (c) => { without.delete(c); },
     /* Whether Claude Code trusts folder `cwd` on channel `channel` now, a page's acceptance of a home folder included;
        it starts nothing and registers no conversation. */
     trustedNow: (cwd, channel) => { try { return now(cwd, channel).trusted === true; } catch (_) { return false; } },

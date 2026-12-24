@@ -537,7 +537,7 @@ test('a conversation whose changes overlap others has an overlap badge last on i
   const me = r.cards.find((c) => r.nodes[c.id].kind === 'me');
   const last = (c) => c.badges[c.badges.length - 1] || {};
   assert.deepStrictEqual([last(me).kind, last(me).text], ['overlap', '2']);
-  assert.strictEqual(last(me).tip, ['Its changes overlap with 2 other conversations', '', 'Codex dev', 'Same working tree, /work/app: edits and commits there can take in each other\'s',
+  assert.strictEqual(last(me).tip, ['Its changes overlap with 2 other conversations', '', 'Codex dev', 'Same working tree, /work/app: edits and commits there can pick up each other\'s changes',
     'Both changed:', '  src/a.js', '', 'Waiter', 'Branch docs in /work/two: these files meet when the two branches are merged', 'Both changed:', '  src/a.js', '  src/b.js'].join('\n'));
   assert.match(r.nodes[me.id].tip, /Its changes overlap with 2 other conversations$/);
   const codex = r.cards.find((c) => r.nodes[c.id].key === 'codex:t1');

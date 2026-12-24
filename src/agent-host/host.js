@@ -26,7 +26,8 @@
  * after the history it had when it opened, the windows attached to it, and a lease (leases.js). Each event goes into
  * the record's journal (journal.js) before any window gets it. A window attaches with the last number it saw and gets
  * the events after it, then each new one as it comes; when those have left the ring it gets everything again, marked
- * full.
+ * full. The ring keeps the newest events in memory, up to ringBytes (ring.js MAX_BYTES), and reads the rest back from
+ * the journal when everything is asked for.
  *
  * Programs outlive their host. A host that starts finds the runners an earlier one left (runners.js inventory()),
  * whether that host handed over or ended without doing so (a crash): those whose program its engine checkpointed are
@@ -65,8 +66,9 @@
  * is left, it exits. The successor takes no hand-over request of its own while the earlier host runs.
  *
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
- * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
- * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
+ * (reportsPending in contract.js), the conversation's latest `pending` list is empty (before its first one, when no
+ * background command or subagent its events reported runs), and it has had no window attached for idleConversationMs
+ * (30 minutes by default). Closing it disposes its object, and the engine stops the program that
  * runs only that conversation. A conversation that has had no message, sent or handed to it, is closed at once when the
  * last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens it
  * again has the engine open it, as after the idle close. The host uses the `pending` list alone to check for work:
@@ -835,9 +837,14 @@ function createHost(deps) {
     if (!hostTimer && server && !(runners && runners.count()) && !authed().length) reviewHost();
   }
 
+  /* Whether nothing of `rec` is pending, as busy() reads it: its engine's latest `pending` list is empty, or, before it
+     has sent one, no background command or subagent its events reported runs. An engine that reports pending work sends
+     its list once a turn is over, well within the idle time; a conversation that never sends one (one whose program
+     never started, or an engine that does not keep to that) is not kept open for a list that does not come. */
+  const nothingPending = (rec) => (Array.isArray(rec.pending) ? !rec.pending.length : !rec.background.size);
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached. */
   function mayClose(rec) {
-    return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
+    return !rec.clients.size && !rec.receipts.size && reportsPending(rec) && nothingPending(rec) && turnOver(rec.conv);
   }
   /* Whether `rec` can be let go of now (letGo): no window shows it, it has taken every message handed to it, and it
      does nothing, with no work of it ended in the last letGoSettleMs (settling()). A turn that runs is let go of once it
@@ -1094,14 +1101,19 @@ function createHost(deps) {
     for (const [old] of ended.slice(0, Math.max(0, ended.length - MAX_ENDED_WORK))) rec.work.delete(old);
   }
 
+  /* A ring of a conversation's events after `base`, numbered from `start` on, over `writer`, its journal: the events
+     that leave the ring are read back from the journal's files (journal.js earlier()). The journal of one relayed from
+     an earlier host is in memory only, and its ring keeps them in memory. */
+  const ringOver = (writer, base, start = 0) => createRing({ maxBytes: ringBytes, base, start, baseBytes: writer.baseBytes,
+    older: typeof writer.earlier === 'function' ? (from, upTo) => writer.earlier(from, upTo) : null });
   /* `rec`'s events start again from `events`, its whole history read anew, under an epoch of their own; the windows
      attached to it but `except` read it again whole (`reset`). */
   function startAgain(rec, events, except = null) {
-    rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
     rec.epoch = `${instanceId}.${++gen}`;
     rec.journal.close();
     const base = Array.isArray(events) ? events : [];
     rec.journal = rec.relay ? journal.memory({ engine: rec.engine, epoch: rec.epoch, base }) : journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base });
+    rec.ring = ringOver(rec.journal, base);
     for (const o of rec.clients) if (o !== except) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
   }
 
@@ -1179,17 +1191,17 @@ function createHost(deps) {
     let unread = false;
     if (saved) {
       base = saved.base;
-      ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
-      for (const x of saved.events) ring.push(x.ev, x.size);
       epoch = saved.meta.epoch;
       writer = saved.writer();
+      ring = ringOver(writer, base, saved.start);
+      for (const x of saved.events) ring.push(x.ev, x.size);
     } else {
       if (read) { base = read.events; took = read.took; if (read.unread === true) unread = true; } else {
         try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { unread = true; log(`history of ${key}: ${(e && e.message) || e}`); }
       }
       epoch = `${instanceId}.${++gen}`;
-      ring = createRing({ maxBytes: ringBytes, base });
       writer = relayed ? journal.memory({ engine, epoch, base }) : journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
+      ring = ringOver(writer, Array.isArray(base) ? base : []);
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
@@ -1310,15 +1322,15 @@ function createHost(deps) {
 
   /* Hands `text` to the conversation of `rec` as its user's next message (conv.send), with a receipt
      (src/delivery-receipt.js) that says whether the conversation took it; the record keeps the receipt until that is
-     known, and is not closed for being idle meanwhile. */
-  function hand(rec, text, extra, op = '', again = false) {
+     known, and is not closed for being idle meanwhile. `onDecided`, the receipt's (delivery-receipt.js receive()). */
+  function hand(rec, text, extra, op = '', again = false, onDecided = null) {
     /* Noted before the send, which may give the message back at once. */
     const handing = {};
     const at = now();
     handedAt.set(handing, { at, rec });
     /* One relayed from an earlier host goes there with the window's operation id, which that host answers once. */
     const sendIt = () => (rec.relay ? rec.conv.send(text, extra, op ? { op, ...(again ? { again: true } : {}) } : undefined) : extra ? rec.conv.send(text, extra) : rec.conv.send(text));
-    const got = receive(rec.conv, sendIt, { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
+    const got = receive(rec.conv, sendIt, { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`), ...(onDecided ? { onDecided } : {}) });
     rec.receipts.add(got);
     /* Taken and not yet answered: what a hand-over carries (carriedOf()). */
     const entry = { text, ...(extra ? { extra } : {}), at };
@@ -1355,11 +1367,9 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     if (ocEnds && rec.engine === 'opencode') ocEnds.unfollow(rec.id);
+    /* With `keep`, what is known now decides each receipt here, and a window's message the conversation took, or may
+       have, is noted (send()) in the journal the next host takes on before that journal closes below. */
     for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
-    /* A window's message the conversation took, or may have, is noted now in the journal the next host takes on: the
-       send's own note comes after the receipt's answer, once the journal is closed, and the next host would then answer
-       the window's second try at once as over rather than with the end of the turn its program runs. */
-    if (keep) for (const r of rec.receipts) { const x = r.decided; if (r.op && x && (x.taken || x.unsure)) rec.journal.noteOp(r.op); }
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
     if (rec.moveTimer) { clearTimeout(rec.moveTimer); rec.moveTimer = null; }
     endDue(rec);
@@ -1969,10 +1979,11 @@ function createHost(deps) {
     }
   }
   /* The texts in `rec`'s queue, read after its first `queue` event; [] for a conversation that keeps none, null for one
-     whose queue did not come within QUEUE_READ_MS. */
+     whose queue did not come within QUEUE_READ_MS. Whether that event came is the ring's types to tell (ring.js has()),
+     so that a conversation over the ring's limit is not read back from its journal as this host takes it over. */
   async function queueOf(rec) {
     if (typeof rec.conv.queued !== 'function') return [];
-    const seen = () => rec.ring.all().some((ev) => ev && ev.type === 'queue');
+    const seen = () => rec.ring.has('queue');
     if (!seen()) {
       await new Promise((resolve) => {
         const timer = setTimeout(done, QUEUE_READ_MS);
@@ -2186,15 +2197,17 @@ function createHost(deps) {
       /* The message counts as this host's once the conversation took it, or may have (src/delivery-receipt.js), so
          that a window sends it again to the next host when this one stopped before the conversation took it; such a
          message is answered as `stopping`. The window hears `taken` then, before the turn's end, so that it marks the
-         message `again` if it has to send it to a next host, which does not send it to the agent a second time. */
-      const got = hand(rec, String(p.text || ''), extra, op, p.again === true);
-      /* For closeRecord(), which notes it in a journal kept for the next host before that journal closes. */
-      got.op = op;
-      got.done.then((x) => {
+         message `again` if it has to send it to a next host, which does not send it to the agent a second time. The
+         journal notes it and the window hears it within the event by which the conversation took it, ahead of every
+         event of the conversation after that one: a window that has any of those as the host dies has heard `taken`,
+         and the journal a next host takes on has the message from then on. */
+      const got = hand(rec, String(p.text || ''), extra, op, p.again === true, (x) => {
         if (!(x.taken || x.unsure) || !op) return;
         rec.journal.noteOp(op);
         if (c) send(c, { method: 'taken', params: { key: rec.key, op } });
       });
+      /* For carryNow(), which names it among the messages a hand-over leaves. */
+      got.op = op;
       const never = new Promise(() => {});
       /* An end of nothing (null, or none at all) comes with `taken` when the receipt says the conversation took it. */
       const r = Promise.race([got.end.then((end) => (end ? { end } : got.done.then((x) => ({ end: null, ...(x.taken ? { taken: true } : {}) })))),

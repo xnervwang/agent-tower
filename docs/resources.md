@@ -42,6 +42,10 @@ Entries can include a note. For a worktree, the script also records the reposito
 
 Agent Tower can read a registration written by a newer version, but does not change it.
 
+### Worktrees Agent Tower registers
+
+When the supervisor opens a conversation in a new worktree, Agent Tower creates the worktree in `.claude/worktrees/<name>` of the repository's main work tree, on a new branch of the same name. For a conversation of any agent, Agent Tower registers the worktree as the conversation's own, the same kind of entry the `resources` tool writes, before it sends the first message. If you delete the conversation, the deletion list offers to remove the worktree and its branch as described in [What deleting a conversation removes](#what-deleting-a-conversation-removes). If the conversation does not start, Agent Tower takes the worktree back: it runs `git worktree remove` without `--force`, and deletes the branch only if it still points at the commit it was made from. The supervisor's reply says the worktree was taken back.
+
 ## What deleting a conversation removes
 
 When you choose [**Delete...**](archive-and-delete.md#delete-a-conversation) for a conversation with a scratch folder or registered items, the confirmation lists the items with a checkbox for each. The confirmation list is titled `Delete “<title>”?`, or `Delete <N> conversations?` if you select several, and its input box says `You can’t undo this. Checked items go with it.` With no scratch folder and nothing registered, you get the usual dialog.

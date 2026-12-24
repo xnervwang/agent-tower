@@ -1222,6 +1222,8 @@ class ChatPanel {
           .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
       },
     });
+    /* True from taking a page over until that page's 'ready', which reports the rows it shows (keptRows). */
+    this.adoptedPage = !!adopt;
     if (!adopt) webview.html = build();
     else {
       /* The first message shows as it sends, as it did on the page, until the conversation gives it back, at the time it
@@ -1873,7 +1875,7 @@ ${files.scripts}
     this.olderHeld = { events: held, before: held.length };
     this.events = events;
     this.state = state;
-    if (this.ready) this.sendReset(0, drop);
+    if (this.ready) this.sendReset(0, { drop });
     return true;
   }
 
@@ -2495,8 +2497,9 @@ ${files.scripts}
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
      a reply may link to: the page draws the replies with their links the first time, where a list that came after a
-     long conversation's rows would have it draw every reply again. */
-  sendReset(shift = 0, drop = 0) {
+     long conversation's rows would have it draw every reply again. With `inPlace`, the page's rows are the view's
+     first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. */
+  sendReset(shift = 0, { drop = 0, inPlace = false } = {}) {
     this.posted = this.state;
     this.mapKey = '';
     /* The links go after the reset, below. */
@@ -2504,7 +2507,8 @@ ${files.scripts}
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
-    this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}) });
+    if (inPlace) this.post({ type: 'update', items: this.state.items, head: this.pageHead(vm.head(this.state)) });
+    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3505,7 +3509,14 @@ ${files.scripts}
         if (this.onTimeZone && typeof msg.tz === 'string' && msg.tz.length <= 64 && /^[A-Za-z0-9_+\-/]+$/.test(msg.tz)) {
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
-        this.sendReset();
+        {
+          /* A page taken over (adoptsPage) may already show the first message, drawn as it sent by the page of the
+             conversation that waited: the view goes to it as an update where the rows it reports are the view's first
+             ones, so that the row it drew stays the row it shows; a reset would make every row anew. */
+          const inPlace = this.adoptedPage && keptRows(msg.rows, this.state.items);
+          this.adoptedPage = false;
+          this.sendReset(0, { inPlace });
+        }
         /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
            before the page was ready. */
         if (this.depGraph && typeof this.depGraph.takeMapWanted === 'function') {
@@ -4968,6 +4979,14 @@ function toOff(disposable) {
 function rowsIn(state) {
   const items = state && Array.isArray(state.items) ? state.items : [];
   return items.some((it) => !!it && it.kind !== 'permission' && it.kind !== 'question' && it.kind !== 'dialog');
+}
+
+/* Whether `rows`, the rows a page reports it shows ([{ id, kind }], in its order), are the first rows of view `items`,
+   in the same order and each of the same kind: an update of the view's rows then leaves the page none it should not
+   show, and puts the others after them, where they go. */
+function keptRows(rows, items) {
+  if (!Array.isArray(rows) || !Array.isArray(items) || rows.length > items.length) return false;
+  return rows.every((r, i) => !!r && !!items[i] && typeof r.id === 'string' && r.id === items[i].id && r.kind === items[i].kind);
 }
 
 function readOnlyOf(info) {

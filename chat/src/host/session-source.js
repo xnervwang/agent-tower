@@ -57,6 +57,9 @@ const DB_POLL_MS = 3000;
 /* Where a session action's `args` from Agent Tower has a supervisor's conversation open: { background }, a tab behind
    the one in front; { unshown }, no tab; {} as the user opens it. */
 const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : {});
+/* The folder a supervisor's new conversation works in when it is not the window's (Agent Tower's create `folder`, the
+   worktree made for it), absolute; {} for none. */
+const folderOf = (args) => (args && typeof args.folder === 'string' && path.isAbsolute(args.folder) ? { folder: args.folder } : {});
 /* A supervisor's create's `first` { text, supervisor: { sourceId, sessionId } } (docs/protocol.md), passed on as it came
    where it is well formed, for a start the window keeps while the agent is not installed (chat/src/host/kept-starts.js). */
 const firstOf = (args) => {
@@ -131,8 +134,9 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *                    for a supervisor
  *   firstPlace()     optional: 'sidebar' while a row of the list that names no place, and was not open before, opens in
  *                    the sidebar (agentTower.chat.preferredLocation), else 'tab'
- *   create(where, { temporary, model, effort })  Promise<string>: starts a conversation here, in a tab or the sidebar,
- *                    with that model and effort when given, and returns its id
+ *   create(where, { temporary, model, effort, folder })  Promise<string>: starts a conversation here, in a tab or the
+ *                    sidebar, with that model and effort when given, in `folder` instead of the window's when given,
+ *                    and returns its id
  *   pickModel(engine, { model, effort })  optional: as chat/src/host/engine-source.js takes it; without it a create
  *                    that names a model is refused
  *   canRename()      whether OpenCode can rename (2.x)
@@ -744,7 +748,7 @@ function createSessionSource(deps) {
             if (!picked || picked.why) return { results: [{ sessionId: '', outcome: 'refused', reason: (picked && picked.why) || 'OpenCode cannot start a conversation with a chosen model in this window' }] };
           }
           const chose = Object.assign(picked && picked.model ? { model: picked.model } : {}, picked && picked.effort ? { effort: picked.effort } : {});
-          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args), firstOf(args), chose));
+          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args), firstOf(args), folderOf(args), chose));
           if (temporary && id) deps.temporary.answered(id);
           fire();
           return { results: [Object.assign({ sessionId: id || '', outcome: 'done' }, chose)] };

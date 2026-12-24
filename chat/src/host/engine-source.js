@@ -103,7 +103,8 @@
  *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window, and the sidebar's when
  *                           it shows the conversation
  *   create(engine, where, how)  Promise of the new conversation's id, or ''; it opens in a tab or the sidebar; `how`
- *                           may carry the `model` (its id as the engines list it) and `effort` it starts with
+ *                           may carry the `model` (its id as the engines list it) and `effort` it starts with, and the
+ *                           `folder` it works in, an absolute path, in place of the window's
  *   pickModel(engine, { model, effort })  optional: Promise of the model and effort a supervisor's new conversation
  *                           starts with, as chat/src/host/open-choice.js pick() gives them from what the engine lists
  *                           here, or { why }; without it a create that names a model is refused
@@ -249,6 +250,9 @@ const firstOf = (args) => {
 };
 /* The model and effort a supervisor's create names (docs/protocol.md), each '' when it names none. */
 const choiceOf = (args) => ({ model: args && typeof args.model === 'string' ? args.model : '', effort: args && typeof args.effort === 'string' ? args.effort : '' });
+/* The folder a supervisor's new conversation works in when it is not the window's (Agent Tower's create `folder`, the
+   worktree made for it), absolute; {} for none. */
+const folderOf = (args) => (args && typeof args.folder === 'string' && path.isAbsolute(args.folder) ? { folder: args.folder } : {});
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -1108,7 +1112,7 @@ function createEngineSource(agent, deps) {
         }
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args),
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args), folderOf(args),
           picked && picked.model ? { model: picked.model } : {}, picked && picked.effort ? { effort: picked.effort } : {});
         const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
