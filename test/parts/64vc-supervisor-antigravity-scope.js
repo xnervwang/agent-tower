@@ -251,8 +251,8 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
         [0, true, M3, true, 'none'], 'it resumes a conversation that is not running, with no tab');
       const opened = await relay(['--open', folder], 'Write the changelog.');
       eq([opened.code, said1(opened).startsWith('Opened: a new conversation was started and its first message sent.'), opened.out.split('\n').pop(), created.pop()],
-        [0, true, `Session id: ${NEWID}`, ['antigravity', 'tab', { unshown: true }]],
-        'it opens a new conversation of its own agent, an Antigravity one, started through the Antigravity source');
+        [0, true, `Its key: antigravity:${NEWID}`, ['antigravity', 'tab', { unshown: true }]],
+        'it opens a new conversation of its own agent, an Antigravity one, started through the Antigravity source, and names it by its key');
       const shownOpen = await relay(['--open', '--show', folder], 'Read the release checklist.');
       const shownResume = await relay(['--resume', '--tab', M3], 'Pick the release notes up again.');
       eq([shownOpen.code, (did.filter((d) => d[0] === 'open').pop() || [])[4], shownResume.code, (did.filter((d) => d[0] === 'resume').pop() || [])[3]],

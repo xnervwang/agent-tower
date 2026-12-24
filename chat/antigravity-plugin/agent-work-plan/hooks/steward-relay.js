@@ -21,7 +21,8 @@
  *     <why, on one or more lines>
  *     EOF
  *     run-node steward-relay.js --close [--confirmed] <session id or key> [<plugin data directory>]
- *     run-node steward-relay.js --open <folder> [--temp] [--tab | --show] [<plugin data directory>] <<'EOF'
+ *     run-node steward-relay.js --open <folder> [--agent <agent>] [--model <model> [--effort <effort>]] [--temp]
+ *         [--tab | --show] [<plugin data directory>] <<'EOF'
  *     <the new conversation's first message>
  *     EOF
  *     run-node steward-relay.js --resume <session id or key> [--tab | --show] [<plugin data directory>] [<<'EOF'
@@ -95,9 +96,13 @@
  * sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
  * conversation it opens. With --temp the new conversation is temporary: the session list does not show it, and once it is
  * closed Agent Tower deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
- * made temporary from here. The new conversation is one of this steward's own agent, so when that agent's conversations
- * cannot be temporary (plan_agent.TEMPORARY false, as for Antigravity, whose agy cannot delete one), the script refuses
- * --temp before it writes a request, and nothing is opened.
+ * made temporary from here. --agent names the agent of the new conversation, claude, codex, antigravity or opencode
+ * (supervising.AGENTS); without it the conversation is one of this steward's own agent. --model and --effort name the
+ * model and the thinking effort it starts with: Agent Tower checks them against what that agent lists, and refuses one it
+ * does not list with the choices, which the script prints after "Not done:"; --effort needs --model. When the new
+ * conversation's agent cannot have temporary conversations (supervising.NOT_TEMPORARY, or plan_agent.TEMPORARY false for
+ * this steward's own, as for Antigravity, whose agy cannot delete one), the script refuses --temp before it writes a
+ * request, and nothing is opened.
  * --windows prints the open windows and their folders.
  *
  * --list prints this steward's whole list as steward.js --list gives it: a line for each conversation on it, the active
@@ -265,6 +270,8 @@ const SWITCHES = ['--all', '--new'];
 /* Each takes the next argument. */
 const VALUED = SWITCHES;
 const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp', '--tab', '--show'];
+/* What --open takes with a value: the new conversation's agent, model and effort. */
+const OPEN_CHOICE = ['--agent', '--model', '--effort'];
 /* Flags this script no longer takes, without their "--", each with the reason printed when one is passed. */
 const GONE = {
   anyway: 'only a conversation\'s lead sends it messages',
@@ -591,6 +598,17 @@ function written(directory, request) {
     print(fmt('Not done: the request could not be written (%s).%s', os_error_text(e), why));
     return [null, null];
   }
+}
+
+/* What an opened conversation started with, when the command named its agent or model: " It is a Codex conversation,
+   started with <model>, effort <effort>.", from the window's answer, else from the command. */
+function started_with(r, chosen) {
+  if (!own(chosen, 'agent') && !own(chosen, 'model')) return '';
+  const said = (k) => (typeof get(r, k) === 'string' && r[k] ? r[k] : own(chosen, k) ? chosen[k] : '');
+  const name = lookup(supervising.AGENTS, said('agent'), '');
+  const model = said('model');
+  return fmt(' It is %s conversation%s.', name ? fmt('%s %s', 'AEIOU'.includes(name.slice(0, 1)) ? 'an' : 'a', name) : 'a new',
+    model ? fmt(', started with %s%s', model, said('effort') ? fmt(', effort %s', said('effort')) : '') : '');
 }
 
 /* Standard input, read whole as UTF-8, with Python's whitespace stripped from its ends. */
@@ -1084,6 +1102,31 @@ function run(argv) {
   if (args.includes('--archive')) return archive(args);
   if (args.includes('--transfer')) return transfer(args);
   if (args.includes('--suggest-title')) return suggest_title(args);
+  /* --open's --agent, --model and --effort, each with a value and at most once; --model there is not a request of its
+     own. --agent goes with --open alone. */
+  const choice = {};
+  if (args.includes('--open')) {
+    const kept = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (OPEN_CHOICE.includes(a)) {
+        if (i + 1 >= args.length || own(choice, a)) {
+          print(USAGE);
+          return 2;
+        }
+        choice[a] = args[i + 1];
+        i += 1;
+        continue;
+      }
+      kept.push(a);
+    }
+    args = kept;
+  } else if (args.includes('--agent')) {
+    print(USAGE);
+    return 2;
+  }
+  const chosen = {};
+  for (const a of OPEN_CHOICE) if (truthy(choice[a])) chosen[a.slice(2)] = choice[a];
   if (args.includes('--model')) return model(args);
   let said_at_ms = 0;
   if (args.includes('--said-at')) {
@@ -1148,7 +1191,28 @@ function run(argv) {
     print(USAGE);
     return 2;
   }
-  if (temporary && !truthy('TEMPORARY' in A ? A.TEMPORARY : true)) {
+  if (opening) {
+    for (const what of ['agent', 'model', 'effort']) {
+      const why = supervising._model_text(own(chosen, what) ? chosen[what] : '', what);
+      if (why) {
+        print(fmt('Not done: %s', why));
+        return 1;
+      }
+    }
+    if (own(chosen, 'agent') && !own(supervising.AGENTS, chosen.agent)) {
+      print(fmt('Not done: there is no agent "%s"; name one of %s.', chosen.agent, Object.keys(supervising.AGENTS).join(', ')));
+      return 1;
+    }
+    if (own(chosen, 'effort') && !own(chosen, 'model')) {
+      print('Not done: --effort needs --model: the efforts depend on the model.');
+      return 1;
+    }
+  }
+  if (temporary && own(chosen, 'agent') && supervising.NOT_TEMPORARY.includes(chosen.agent)) {
+    print(fmt(NO_TEMPORARY, supervising.AGENTS[chosen.agent]));
+    return 1;
+  }
+  if (temporary && !own(chosen, 'agent') && !truthy('TEMPORARY' in A ? A.TEMPORARY : true)) {
     print(fmt(NO_TEMPORARY, A.AGENT));
     return 1;
   }
@@ -1212,11 +1276,13 @@ function run(argv) {
   if (action === '--close' || action === '--resume') request.source = steward_table.parse(target)[0];
   if (confirmed) request.confirmed = true;
   if (temporary) request.temp = true;
-  /* The call names --tab and --show only when given, as the command's own words have them. */
+  /* The call names --tab and --show only when given, as the command's own words have them, and so --agent, --model and
+     --effort, each only with a value. */
   const shown = Object.assign(tabbing ? { tab: true } : {}, showing ? { show: true } : {});
   Object.assign(request, shown);
+  if (opening) Object.assign(request, chosen);
   stamped(request, me, text, {
-    '--close': { to: target, confirmed }, '--open': Object.assign({ folder: target, temp: temporary }, shown),
+    '--close': { to: target, confirmed }, '--open': Object.assign({ folder: target, temp: temporary }, chosen, shown),
     '--resume': Object.assign({ to: target }, shown), '--handoff': {}, '--draft': { to: target, row },
   }[action]);
   const directory = join_path(sup, RELAY_DIR);
@@ -1260,13 +1326,15 @@ function run(argv) {
       if (outcome === 'submitted') {
         const made = !temporary ? '' : get(r, 'temporary') === true ? TEMPORARY
           : fmt(NOT_TEMPORARY, or(get(r, 'temporaryReason'), 'the window did not say why'));
-        print(lookup(DONE, action, SAID.submitted) + (opening ? lookup(SHOWN, get(r, 'shown'), '') : '')
+        print(lookup(DONE, action, SAID.submitted) + (opening ? started_with(r, chosen) + lookup(SHOWN, get(r, 'shown'), '') : '')
           + (opening ? ticked_said(r) : get(r, 'ticked') === true ? TICKED : '') + made);
         const dropped = iterate(or(get(r, 'dropped'), [])).filter((d) => typeof d === 'string');
         if (dropped.length) print(fmt(DROPPED, dropped.map((d) => fmt('"%s"', d)).join(', ')));
         if (opening) {
           const sid = or(get(r, 'sessionId'), '');
-          print(truthy(sid) ? fmt('Session id: %s', sid) : 'Its session id was not known yet; it is in the Supervisor panel.');
+          /* Another agent's new conversation is named by its key. */
+          const key = typeof get(r, 'key') === 'string' ? r.key : '';
+          print(key ? fmt('Its key: %s', key) : truthy(sid) ? fmt('Session id: %s', sid) : 'Its session id was not known yet; it is in the Supervisor panel.');
         }
         return 0;
       }
@@ -1337,7 +1405,7 @@ function shared(action, me, given, text, data, said_at_ms, asking, other, named 
 
 Object.assign(module.exports, {
   WAIT_SECONDS, OPEN_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
-  TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
+  TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, OPEN_CHOICE, started_with, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
   NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
   windows, SCRIPT, caller, not_run, folders, stamped, window_lines, stewards_table, handoff_check, made_room, ticked_said,
   input_given, resume_said, written, read_input, USAGE, gone, named_key, hinted, archive, said_at, transfer, model,

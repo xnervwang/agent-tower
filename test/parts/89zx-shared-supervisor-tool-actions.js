@@ -12,6 +12,7 @@
  * conversation of Antigravity, a conversation another supervisor leads, a move to another agent's conversation and a row
  * that is not a row number.
  */
+const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { Worker } = require('worker_threads');
@@ -132,6 +133,48 @@ module.exports = async ({ eq, tmp, root }) => {
     const [toCodex, none3] = await ask(false, sup.request_transfer, [CX, 'codex:Other', CXM, {}]);
     const [autoNoReason, none4] = await ask(false, sup.request_transfer, [CX, T, CXM, { auto: true }]);
     eq([toCodex.local.check, none3, autoNoReason.local.check, none4], ['to', null, 'text', null], 'a move to another agent\'s conversation, or with auto and no reason, is refused before anything is written');
+
+    /* steward-relay.js --open with --agent, --model and --effort, run as a Claude Code supervisor runs it. */
+    const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.js');
+    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: LEAD };
+    const command = async (answer, args) => {
+      const seenFile = path.join(path.dirname(windowFile), `seen-${++n}.json`);
+      const worker = answer === false ? null : new Worker(WINDOW, { eval: true, workerData: { relay, answer, seenFile } });
+      /* A here-document reaches the script as a file, not as the socket Node gives a child for `input`, which it does
+         not read. */
+      const inputFile = path.join(path.dirname(windowFile), `input-${n}.txt`);
+      fs.writeFileSync(inputFile, 'Port the lexer.\n');
+      const fd = fs.openSync(inputFile, 'r');
+      let r;
+      try { r = cp.spawnSync(process.execPath, [script, ...args], { stdio: [fd, 'pipe', 'pipe'], env, encoding: 'utf8', timeout: 120000 }); } finally { fs.closeSync(fd); }
+      if (worker) await new Promise((res) => worker.on('exit', res));
+      const seen = worker ? JSON.parse(fs.readFileSync(seenFile, 'utf8')) : null;
+      try { for (const f of fs.readdirSync(relay)) fs.unlinkSync(path.join(relay, f)); } catch (_) { /* none */ }
+      return [r.status, (r.stdout || '').trim(), seen];
+    };
+    const named = ['--open', folder, '--agent', 'codex', '--model', 'gpt-5.1', '--effort', 'high', '--tab'];
+    const [code, out, req] = await command({ outcome: 'submitted', reason: '', sessionId: 'Thread9', key: 'codex:Thread9', shown: 'background', ticked: true,
+      agent: 'codex', model: 'gpt-5.1', effort: 'high' }, named);
+    const { relayRequest } = require(path.join(root, 'chat', 'src', 'host', 'shell-calls.js'));
+    eq([code, req && [req.action, req.to, req.agent, req.model, req.effort, req.tab], req && req.call,
+      relayRequest(named, 'Port the lexer.\n').fields], [0, ['open', folder, 'codex', 'gpt-5.1', 'high', true],
+      { tool: 'steward-relay.js', text: 'Port the lexer.', folder, temp: false, agent: 'codex', model: 'gpt-5.1', effort: 'high', tab: true },
+      { folder, temp: false, agent: 'codex', model: 'gpt-5.1', effort: 'high', tab: true }],
+    '--open writes the agent, model and effort it names into the request and its call, as its command line reads back');
+    eq(out.split('\n'), ['Opened: a new conversation was started and its first message sent. It is a Codex conversation, started with gpt-5.1, effort high. '
+      + "Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button. "
+      + 'It is now ticked for you in the Supervisor panel. You are its lead supervisor.', 'Its key: codex:Thread9'],
+    'and says what it started with, and the new conversation\'s key');
+    const choices = 'Codex cannot start a conversation with gpt-9; it can start with: GPT-5.1 (gpt-5.1; low/medium/high)';
+    const refusedOut = await command({ outcome: 'refused', reason: choices }, ['--open', folder, '--agent', 'codex', '--model', 'gpt-9']);
+    const effortOnly = await command(false, ['--open', folder, '--effort', 'high']);
+    const agyTemp = await command(false, ['--open', folder, '--agent', 'antigravity', '--temp']);
+    const noValue = await command(false, ['--open', folder, '--model']);
+    const elsewhere = await command(false, ['--close', M, '--agent', 'codex']);
+    eq([refusedOut.slice(0, 2), effortOnly.slice(0, 2), [agyTemp[0], /^Not done: Antigravity conversations cannot be temporary/.test(agyTemp[1])], noValue[0], elsewhere[0],
+      [effortOnly[2], agyTemp[2], noValue[2], elsewhere[2]]],
+    [[1, `Not done: ${choices}`], [1, 'Not done: --effort needs --model: the efforts depend on the model.'], [1, true], 2, 2, [null, null, null, null]],
+    'a model the agent does not list is Not done with the choices; an effort alone, a temporary Antigravity conversation, --model with no value and --agent without --open write nothing');
   } finally {
     if (was === undefined) delete process.env.AGENT_TOWER_SUPERVISORS; else process.env.AGENT_TOWER_SUPERVISORS = was;
   }

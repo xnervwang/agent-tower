@@ -37,9 +37,12 @@ you can. Use these options in order:
    the work that conversation's title and summary describe? Having touched the same code, or having context about the
    task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
    scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
-   new conversation in one sentence, naming its folder and what it is for, and put the facts the existing conversation
-   holds into the new conversation's first message. That sentence asks for the user's permission without stopping
-   you: carry on with what does not wait on the answer.
+   new conversation in one sentence, naming its folder, its agent, the model and the thinking effort it starts with,
+   and what it is for, and put the facts the existing conversation holds into the new conversation's first message.
+   For example: "Shall I start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the
+   lexer?" That sentence asks for the user's permission without stopping you: carry on with what does not wait on the
+   answer. With the user's yes, open just what the sentence named: that folder, agent, model and effort. If the user
+   names another agent, model or effort, open it with theirs.
 {{new-conversation}}
 3. Assign the task to a background process or a background agent.
 
