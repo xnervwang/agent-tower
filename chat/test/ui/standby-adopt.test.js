@@ -70,6 +70,6 @@ test('the page told it shows another conversation names it and says its parts ar
   const body = PAGE.slice(at, PAGE.indexOf('} else if (', at + 10));
   assert.match(body, /document\.body\.dataset\.conversation = m\.conversation;/, 'its conversation, under which it keeps its state from now on');
   for (const type of ['cxTimelineReady', 'codexReady', 'codexCmdsReady', 'claudeReady', 'historyReady']) assert.ok(body.includes(`'${type}'`), type);
-  assert.match(body, /api\.postMessage\(\{ type: 'ready', tz: zone, bookmarks: \[\.\.\.marked\] \}\);/, 'and asks for the whole view');
+  assert.match(body, /api\.postMessage\(\{ type: 'ready', tz: zone, bookmarks: \[\.\.\.marked\], rows \}\);/, 'and asks for the whole view, saying which rows it shows (standby-adopt-rows.test.js)');
   assert.match(body, /marked = new Set\(\);/, 'with none of the earlier one\'s bookmarks');
 });

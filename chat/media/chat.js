@@ -20893,8 +20893,10 @@
     } else if (m.type === 'adopt') {
       /* The page now shows `conversation`, started for the first message of the one it was made for, which gave way to
          it (src/ui/chat-panel.js adoptsPage): it names that one, and its parts say they are there as on loading, for
-         that one's parts to answer; the view comes whole with the 'reset' that answers 'ready'. The earlier one's
-         bookmarks are not this one's. */
+         that one's parts to answer; the view comes whole with what answers 'ready'. Its 'ready' says which rows it
+         shows, the first message among them where the earlier one drew it as it sent: a view whose first rows they are
+         comes as an update, which fills them in place, and any other as a reset (chat-panel.js keptRows). The earlier
+         one's bookmarks are not this one's. */
       if (typeof m.conversation === 'string' && m.conversation) document.body.dataset.conversation = m.conversation;
       if (typeof m.cwd === 'string' && m.cwd) document.body.dataset.cwd = m.cwd;
       marked = new Set();
@@ -20903,7 +20905,8 @@
       }
       let zone = '';
       try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
-      api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
+      const rows = ordered.filter((e) => e.item && typeof e.item.id === 'string').map((e) => ({ id: e.item.id, kind: e.item.kind }));
+      api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked], rows });
     } else if (m.type === 'earlier') {
       earlierAsk = m.ok === false && m.none === true ? { busy: false, error: '', none: true }
         : { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
