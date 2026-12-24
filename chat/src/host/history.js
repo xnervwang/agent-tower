@@ -84,4 +84,4 @@ function keepEarlier(saved, older, before) {
   return events ? { ...saved, events } : saved;
 }
 
-module.exports = { historyFor, hasMessages, earlierOf, withEarlier, keepEarlier };
+module.exports = { historyFor, hasMessages, earlierOf, withEarlier, keepEarlier, leftOut };

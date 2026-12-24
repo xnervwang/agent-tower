@@ -196,7 +196,7 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Change a conversation's model or effort | Any |
 | Take over or hand over the lead | Any |
 | Change its own list | Any |
-| Start a new conversation, of any agent, with a model and effort | Any |
+| Start a new conversation, of any agent, with a model and effort, in a new git worktree | Any |
 | Open a conversation that no window shows | Any |
 | Close a conversation's tab | Any |
 | Archive conversations | Any |
@@ -205,6 +205,8 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Record a title to suggest to you | Claude Code, Antigravity |
 
 A new conversation uses your supervisor's agent unless you ask for another: Claude Code, Codex, Antigravity or OpenCode. You can name a starting model and, with a model, a thinking effort. Before anything starts, Agent Tower checks what the agent lists where the conversation will start: it refuses an unlisted model or effort and shows the choices after `Not done:`, but if the model lists no efforts, it passes the effort to the agent to use if the model accepts it. Antigravity conversations cannot be [temporary](temporary-conversations.md), so if you ask for one, the supervisor refuses before it writes the request and nothing starts. When the supervisor asks whether to start a conversation, it names the folder, agent, model and effort, and opens just that conversation if you say yes.
+
+If another conversation is already changing files in the repository, ask the supervisor to give the new conversation its own worktree. Each conversation then has its own folder and branch, so edits and commits stay separate. Skip this if you want the conversation to use your current checkout or branch. The supervisor names the worktree when it proposes the conversation. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`, then starts the conversation there. If nothing in the repository ignores `.claude/worktrees/` yet, it adds the line `**/.claude/worktrees/` to the repository's `.git/info/exclude`, as Claude Code does for its own worktrees, so `git status` in the main work tree leaves them out. It registers the worktree as the conversation's own, so deleting the conversation offers to remove it. See [Resources](resources.md#worktrees-agent-tower-registers).
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -240,7 +242,7 @@ You can still use the **Supervisor** panel while the background process handles 
 
 ### What needs an open window
 
-To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. The new conversation belongs to that window and opens there. It gets a tab only if the supervisor asks for one (see [Tabs a supervisor opens](#tabs-a-supervisor-opens)) and is temporary only on request. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
+To start a conversation through a supervisor, you need an open VS Code window on this machine. Without a new worktree, the window's first folder must be exactly the requested folder. With a new worktree, the first folder can be any working tree of the same git repository: the main work tree or another worktree. The new conversation belongs to that window and opens there. It gets a tab there only if the supervisor asks for one (see [Tabs a supervisor opens](#tabs-a-supervisor-opens)) and is temporary only on request. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
 
 Closing a tab, putting a suggested answer on a plan row and archiving a conversation also need an open VS Code window; without one, the background process skips the request and tells the supervisor why.
 
@@ -254,7 +256,7 @@ This holds for a conversation that wasn't running at all, too: `--resume` starts
 
 The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`, or sets the tool's `tab` or `show` to true:
 
-- `--tab` opens a background tab in a window whose first folder is the conversation's folder. The tab in front of that editor group stays in front, and your keyboard focus and the window in front do not change. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
+- `--tab` opens a background tab in a window whose first folder is the conversation's folder, or, for one in a new worktree, in the window it belongs to. The tab in front of that editor group stays in front, and your keyboard focus and the window in front do not change. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
 - `--show` opens the tab in front and brings its window to the front. A supervisor uses it only when you said you want to go and look at that conversation.
 
 If a window already shows the conversation, the reply to a resume request names that window and refuses the request because a plain message reaches the conversation there. While the conversation waits for your approval or answer, messages from the supervisor aren't delivered, and the supervisor is told why.

@@ -116,7 +116,7 @@ test('a Codex page drawn again from its saved state has the Bookmark of the repl
   const rows = C.outlineRows(items, page.marked(), { rules: true, clock: () => '10:00' });
   assert.deepEqual(rows.map((r) => [r.kind, r.id, r.label]), [['user', 'i1', 'What does the importer do?'], ['bookmark', 'i3', 'The importer reads bank statements.'],
     ['rule', 'i5', 'Context compacted 10:00'], ['user', 'i6', 'And the categories?']], 'the bookmarked reply is listed, with the compaction\'s rule');
-  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), MP \? null : marked,\n\s+LOOK === 'codex' \? \{ rules: true, clock:/,
+  assert.match(PAGE, /const rows = C\.outlineRows\(MP \? entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\) : markedItems\(\), MP \? null : markedAll\(\),\n\s+LOOK === 'codex' \? \{ rules: true, clock:/,
     'a page with no Bookmarks panel lists its own bookmarks with Codex\'s rules');
   assert.doesNotMatch(CHROME_CSS, /\.reply-mark\s*\{[^}]*display:\s*none/, 'nothing hides a Codex reply\'s Bookmark');
 

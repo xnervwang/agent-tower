@@ -162,4 +162,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       await host.close();
     }
   }
+
+  /* ── The host: whether a queue event came is the ring's to tell ── */
+  {
+    /* queueOf() only asks whether a conversation's queue event has come, as a newer host takes conversations over; it
+       asks the ring's types (has()), so that a conversation over the ring's limit is not read back from its journal. */
+    const src = fs.readFileSync(path.join(root, 'src', 'agent-host', 'host.js'), 'utf8');
+    const at = src.indexOf('async function queueOf(');
+    const body = at < 0 ? '' : src.slice(at, src.indexOf('\n  }\n', at));
+    eq([at >= 0, /\.ring\.all\(/.test(body), /\.ring\.has\(\s*'queue'\s*\)/.test(body)], [true, false, true],
+      'the host asks its ring whether a queue event came, without reading the conversation back');
+  }
 };

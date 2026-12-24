@@ -338,6 +338,26 @@ be temporary, so the script refuses `--agent antigravity` with `--temp`. On `Ope
 model and effort the conversation started with. For another agent's conversation it prints its key, `Its key:
 <source id>:<session id>`; name the conversation by that key from then on.
 
+Use `--worktree <name>` when another conversation is editing the repository and the user wants separate edits and
+commits. Omit it for the user's current checkout or branch. Name the worktree with the folder, agent, model and effort
+in your proposal. Choose a short name that describes the task: 1 to 64 letters, digits, dots, underscores or dashes.
+Start with a letter or digit, avoid `..` and never end with `.` or `.lock`. Agent Tower creates
+`.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`, registers it as the new conversation's
+own, then starts the conversation there. `--base <ref>` selects a starting commit, branch or tag instead of the folder's
+current HEAD. Any VS Code window with a working tree of that repository as its first folder qualifies. The conversation
+and any requested tab belong there. Success names the path and new branch and confirms registration: deleting the
+conversation offers to remove the worktree.
+
+```bash
+node <this plugin>/hooks/steward-relay.js --open <folder> --worktree <name> <<'EOF'
+<first message>
+EOF
+```
+
+Tell the user the `Not done:` reason; choose another name only if the folder or branch already exists. Only tracked
+files are present, so when its work needs them, tell the conversation in its first message what to install or build
+there.
+
 To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
 the message, if there is one, in a here-document:
 
