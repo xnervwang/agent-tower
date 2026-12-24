@@ -28,8 +28,10 @@
  *              row has no room for the whole file name, the row is fitted again as the pill turns from a name into
  *              lines, which is noted with how far the parts moved
  *   line       a held turn whose answer is one short line, and a while after it, in the same answer, a Bash call: read
- *              on every frame, the line's words and the time line under them keep their place as the call comes, and
- *              the line stays a reply, with no dot (chat.js markLines)
+ *              on every frame, the line's words and its time line keep their place until the call comes, the line a
+ *              reply with no dot; then, as the Claude Code panel's new look draws a remark on the call after it, the
+ *              line is a step with a dot (chat.js markLines `remark-step`), its words and time line moved once into
+ *              the calls' column, the time line still over the words, and they stay there
  *   queue      a held turn with a message queued behind it, during which the program announces a retry: the working
  *              line grows its note and loses it again, and the queue, read on every frame while it shows, keeps its
  *              top edge (chat.js keepQueuedLast puts it over the working line while it holds a message)
@@ -293,8 +295,8 @@ async function selection(t, c, file) {
 }
 
 /* In the page: from now on reads on every frame (window.__lineSteady) the reply whose words are `words`: where its
-   words and its time line are in the log's content, whether it is a remark and draws a dot, and how many calls the log
-   has. */
+   words and its time line are in the log's content, whether it is a remark step and draws a dot, and how many calls
+   the log has. */
 function startLine(words) {
   const st = { on: true, frames: [] };
   window.__lineSteady = st;
@@ -309,7 +311,7 @@ function startLine(words) {
       const first = (md && md.firstElementChild) || md || r;
       const meta = r.querySelector(':scope > .meta');
       const at = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return [r1(b.left), r1(b.top - top)]; };
-      st.frames.push({ words: at(first), meta: at(meta), remark: r.classList.contains('remark'), dot: getComputedStyle(r, '::before').display,
+      st.frames.push({ words: at(first), meta: at(meta), remark: r.classList.contains('remark-step'), dot: getComputedStyle(r, '::before').display,
         calls: document.querySelectorAll('#log .tool').length });
     }
     requestAnimationFrame(tick);
@@ -354,8 +356,17 @@ async function lineBeforeCall(t, c, say) {
   const last = frames[frames.length - 1];
   console.log(`  note  Claude Code: the line read in ${frames.length} frames, ${before.length} drawn before the call came and ${after.length} after; its words at ${JSON.stringify(words[0] && words[0].words)} (moved in ${movedWords.length}), its time line at ${JSON.stringify(metas[0] && metas[0].meta)} from frame ${frames.indexOf(metas[0])} (moved in ${movedMeta.length})`);
   check(!!shown && !!came && before.length > 0 && after.length > 0, 'Claude Code: the line is drawn first, then the call comes in the same answer', { before: before.length, after: after.length });
-  check(words.length > 0 && !movedWords.length && !movedMeta.length && !!last && !last.remark && last.dot === 'none',
-    "Claude Code: as the call comes, the line's words and time line stay where they are, and the line stays a reply with no dot", { first: words[0], movedWords: movedWords.slice(0, 3), movedMeta: movedMeta.slice(0, 3), last });
+  /* Until the call comes the line is a reply that keeps its place; then it is a remark step, moved once. */
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const placed = before.length ? before[0] : null;
+  check(!!placed && before.every((x) => same(x.words, placed.words) && (!x.meta || !placed.meta || same(x.meta, placed.meta)) && !x.remark && x.dot === 'none'),
+    "Claude Code: until the call comes, the line's words and time line stay where they are, and the line is a reply with no dot", { first: placed, moved: before.filter((x) => !same(x.words, placed && placed.words)).slice(0, 3) });
+  const changes = words.filter((x, i) => i > 0 && !same(x.words, words[i - 1].words)).length;
+  const dx = !!placed && !!last && !!last.words ? last.words[0] - placed.words[0] : null;
+  check(!!last && last.remark && last.dot === 'block' && changes <= 1 && dx !== null && dx >= 15 && dx <= 25 && Math.abs(last.words[1] - placed.words[1]) <= 1
+    && !!last.meta && !!placed.meta && Math.abs(last.meta[0] - placed.meta[0] - dx) <= 1 && last.meta[1] < last.words[1],
+    "Claude Code: as the call comes, the line becomes a remark step with a dot, its words and time line moved once into the calls' column, the time line still over the words",
+    { first: placed, last, changes, dx, movedWords: movedWords.slice(0, 3), movedMeta: movedMeta.slice(0, 3) });
 }
 
 /* The channel picker coming and going on Claude Code page `c`. */
