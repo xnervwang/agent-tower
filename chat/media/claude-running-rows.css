@@ -326,8 +326,8 @@ body[data-agent="Claude Code"] #log .notice.sys-line > .task-event {
   border-radius: 6px;
   background: var(--cc-well);
   color: var(--cc-primary);
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--cc-row-small);
+  font-family: var(--mono);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
