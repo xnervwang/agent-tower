@@ -1310,15 +1310,15 @@ function createHost(deps) {
 
   /* Hands `text` to the conversation of `rec` as its user's next message (conv.send), with a receipt
      (src/delivery-receipt.js) that says whether the conversation took it; the record keeps the receipt until that is
-     known, and is not closed for being idle meanwhile. */
-  function hand(rec, text, extra, op = '', again = false) {
+     known, and is not closed for being idle meanwhile. `onDecided`, the receipt's (delivery-receipt.js receive()). */
+  function hand(rec, text, extra, op = '', again = false, onDecided = null) {
     /* Noted before the send, which may give the message back at once. */
     const handing = {};
     const at = now();
     handedAt.set(handing, { at, rec });
     /* One relayed from an earlier host goes there with the window's operation id, which that host answers once. */
     const sendIt = () => (rec.relay ? rec.conv.send(text, extra, op ? { op, ...(again ? { again: true } : {}) } : undefined) : extra ? rec.conv.send(text, extra) : rec.conv.send(text));
-    const got = receive(rec.conv, sendIt, { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
+    const got = receive(rec.conv, sendIt, { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`), ...(onDecided ? { onDecided } : {}) });
     rec.receipts.add(got);
     /* Taken and not yet answered: what a hand-over carries (carriedOf()). */
     const entry = { text, ...(extra ? { extra } : {}), at };
@@ -1355,11 +1355,9 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     if (ocEnds && rec.engine === 'opencode') ocEnds.unfollow(rec.id);
+    /* With `keep`, what is known now decides each receipt here, and a window's message the conversation took, or may
+       have, is noted (send()) in the journal the next host takes on before that journal closes below. */
     for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
-    /* A window's message the conversation took, or may have, is noted now in the journal the next host takes on: the
-       send's own note comes after the receipt's answer, once the journal is closed, and the next host would then answer
-       the window's second try at once as over rather than with the end of the turn its program runs. */
-    if (keep) for (const r of rec.receipts) { const x = r.decided; if (r.op && x && (x.taken || x.unsure)) rec.journal.noteOp(r.op); }
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
     if (rec.moveTimer) { clearTimeout(rec.moveTimer); rec.moveTimer = null; }
     endDue(rec);
@@ -2186,15 +2184,17 @@ function createHost(deps) {
       /* The message counts as this host's once the conversation took it, or may have (src/delivery-receipt.js), so
          that a window sends it again to the next host when this one stopped before the conversation took it; such a
          message is answered as `stopping`. The window hears `taken` then, before the turn's end, so that it marks the
-         message `again` if it has to send it to a next host, which does not send it to the agent a second time. */
-      const got = hand(rec, String(p.text || ''), extra, op, p.again === true);
-      /* For closeRecord(), which notes it in a journal kept for the next host before that journal closes. */
-      got.op = op;
-      got.done.then((x) => {
+         message `again` if it has to send it to a next host, which does not send it to the agent a second time. The
+         journal notes it and the window hears it within the event by which the conversation took it, ahead of every
+         event of the conversation after that one: a window that has any of those as the host dies has heard `taken`,
+         and the journal a next host takes on has the message from then on. */
+      const got = hand(rec, String(p.text || ''), extra, op, p.again === true, (x) => {
         if (!(x.taken || x.unsure) || !op) return;
         rec.journal.noteOp(op);
         if (c) send(c, { method: 'taken', params: { key: rec.key, op } });
       });
+      /* For carryNow(), which names it among the messages a hand-over leaves. */
+      got.op = op;
       const never = new Promise(() => {});
       /* An end of nothing (null, or none at all) comes with `taken` when the receipt says the conversation took it. */
       const r = Promise.race([got.end.then((end) => (end ? { end } : got.done.then((x) => ({ end: null, ...(x.taken ? { taken: true } : {}) })))),
