@@ -23,7 +23,8 @@
  * title is cut while a state or "a supervisor" on its line is wider than the least of 4em and its own words, and no
  * part of a row is past the right edge; and the same for the wide list from SWEEP's first width to WIDE. At WIDE, each
  * of the two long plans is cut with an ellipsis while its title is whole, on one line, and nothing is past the right
- * edge. Last, in the panel's own page at its own size, a list that fits only without a
+ * edge. The two observed rows and the one in two processes, drawn alone at 300 pixels, run past nothing; in every sweep
+ * Lead it from here is on its state's line and Stop the old process on its count's. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
  * <out>/supervisor-narrow.json; the page then shows its own list again.
@@ -37,8 +38,9 @@ const WIDE = 760;
 const SWEEP = { from: 280, to: 640, step: 2 };
 const BARE_ID = /^\s*(?:[a-z-]+[:/])?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*(?:\([^)]*\))?\s*$/i;
 
-/* The panel's model and body for the fixed list; `wide` adds the two rows with a long plan. */
-function fixture({ wide = false } = {}) {
+/* The panel's model and body for the fixed list; `wide` adds the two rows with a long plan, and `rows`, the suffixes of
+   the ids to keep, leaves only those rows. */
+function fixture({ wide = false, rows = null } = {}) {
   const NOW = Date.now();
   const id = (n) => `5e0a0000-0000-4000-8000-00000000000${n}`;
   const cl = (n, title, extra = {}) => ({ key: id(n), sourceId: 'claude-code', sessionId: id(n), label: 'Claude Code', title, open: true, onPanel: true,
@@ -63,6 +65,11 @@ function fixture({ wide = false } = {}) {
   if (twice) {
     Object.assign(twice, { processes: 2, processesText: 'Claude Code runs this conversation in 2 processes at once:\npid 4100, in Agent Tower\npid 4200, in tmux session "work"',
       old: { pid: 4200, startedAt: NOW - 3600000, where: 'tmux session "work"' }, stoppable: true });
+  }
+  if (rows) {
+    const keep = new Set(rows.map(id));
+    for (const g of model.groups) g.rows = g.rows.filter((r) => keep.has(r.key));
+    model.groups = model.groups.filter((g) => g.rows.length);
   }
   return { model, html: view.body(model), fresh: id(6) };
 }
@@ -182,6 +189,12 @@ function sweep({ html, from, to, step }) {
         const keep = Math.min(4 * em, words(li, el));
         if (r.width > keep + 1) bad.push({ width, title, what: `is cut (${n.width.toFixed(2)}px of ${whole.toFixed(2)}) while "${el.textContent}" beside it has ${r.width.toFixed(2)}px` });
       }
+      /* Lead it from here stays on its state's line, and Stop the old process on its count's. */
+      const mid = (el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      for (const [a, b, what] of [['.doing', '.take', 'Lead it from here'], ['.twice', '.stop-old', 'Stop the old process']]) {
+        const x = li.querySelector(a), y = li.querySelector(b);
+        if (x && y && Math.abs(mid(x) - mid(y)) > 6) bad.push({ width, title, what: `${what} is not on the line of ${x.textContent}` });
+      }
       if ([...li.children].some((c) => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().right > edge + 0.5)) bad.push({ width, title, what: 'runs past the right edge' });
     }
   }
@@ -280,6 +293,13 @@ async function run(t) {
       expect: `The bottom panel shows the Supervisor tab, its list ${WIDE} pixels wide at the left. The row CR-334376217, ticked with an orange Lead, has its title whole on one line, then a bell and a plan `
         + 'beginning "CR-335378541: the replies" cut with an ellipsis before its time; TupleReader release refresh, ticked as Observer, has its title whole, a bell, its plan cut with an ellipsis and Lead it from here. '
         + 'Not: a title on two lines or cut to a few letters while the plan beside it is long, a row running past the right edge.' });
+    const busy = await f.evaluate(drawAndRead, { html: fixture({ wide: true, rows: ['b', 4, 9] }).html, width: 300 });
+    read.push(busy);
+    check(busy.rows.length === 3 && !busy.rows.some((r) => r.past), 'supervisor-narrow: at 300px an observed row with a long plan, one with a short state and an unticked one in two processes run past nothing', busy.rows.map((r) => [r.title, r.past]));
+    await shot('supervisor-narrow-busy-300', { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
+      expect: 'The bottom panel shows the Supervisor tab, its list 300 pixels wide at the left, with three rows. Prior method context layer and TupleReader release refresh, ticked as Observer, each have on the indented line under the title '
+        + 'their state and Lead it from here, TupleReader\'s long plan cut with an ellipsis before the button; Rebuild the session index..., unticked, has its title cut on its line and under it, indented, "2 processes" and Stop the old process. '
+        + 'Not: Lead it from here or Stop the old process on a third line at the left, a row running past the right edge.' });
     const sweptWide = await f.evaluate(sweep, { html: wideList, from: SWEEP.from, to: WIDE, step: SWEEP.step });
     read.push({ sweep: { from: SWEEP.from, to: WIDE, step: SWEEP.step, wide: true }, bad: sweptWide });
     check(!sweptWide.length, `supervisor-narrow: the list with two long plans, at every width from ${SWEEP.from} to ${WIDE}px, has every title on one line, no title narrower than the least it keeps, `
