@@ -44,14 +44,17 @@
  * tools/list leaves them out while the plugin's config.json does not switch them on; a call of one is still answered,
  * and refused.
  *
- * The seven supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel
+ * The thirteen supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel
  * (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Agent Tower's key for the
  * conversation, codex:<thread>. supervise_list prints the conversations the supervisor looks after
  * (steward.js --key <key> --list), and supervise_peek prints one conversation's state, plan and latest reply
- * (peeking.peek()); both read files on this machine only. The other five hand their request to supervising.js
+ * (peeking.peek()); both read files on this machine only. The other eleven hand their request to supervising.js
  * (request_relay and the other request_* functions), which puts it in the supervisors' relay folder and waits for the
- * Agent Tower window that shows this conversation to answer. Before carrying a request out, that window confirms that
- * this conversation's rollout records the call.
+ * Agent Tower window that shows this conversation to answer: passing a message on, changing the list, taking a
+ * conversation over or handing it over, changing its model, and the six a Claude Code supervisor makes with
+ * steward-relay.js: opening a new conversation of any agent with a model and an effort, opening one no window shows,
+ * closing a tab, archiving, moving conversations to another supervisor and suggesting an answer in the Answer view.
+ * Before carrying a request out, that window confirms that this conversation's rollout records the call.
  *
  * Each request is answered before the next one is read, a call that waits included: Codex sends a server's tool calls
  * one at a time unless the server's entry in its config says the server takes them in parallel, which this plugin's
@@ -839,7 +842,64 @@ TOOLS.push(
     thread: THREAD, key: SUPERVISE_KEY,
     model: { type: 'string', description: 'The model id, as supervise_peek lists it, or "".' },
     effort: { type: 'string', description: 'The effort, one the model lists, or "".' } } } },
+  { name: 'supervise_open', description: 'Start a new conversation in the VS Code window whose first folder is `folder` and '
+    + 'send it `text` as its first message, when the user asked for it or agreed to the one you proposed: of `agent` '
+    + '(claude, codex, antigravity or opencode; this agent when left out), with `model` and `effort` from its first '
+    + 'message when given. Agent Tower refuses a model or effort that agent does not list, naming the choices. With '
+    + `temp it is temporary; with tab its tab opens behind the one in front, with show in front; by default it has no tab.${answerIn(55)}`,
+  annotations: { ...ANNOTATIONS, title: 'Open a new conversation' },
+  inputSchema: { type: 'object', required: ['thread', 'folder', 'text'], additionalProperties: false, properties: {
+    thread: THREAD,
+    folder: { type: 'string', description: "The project's folder, an absolute path." },
+    text: { type: 'string', description: 'The first message, worded for that conversation.' },
+    agent: { type: 'string', enum: [...Object.keys(supervising.AGENTS)], description: 'The new conversation\'s agent; leave it out for this agent.' },
+    model: { type: 'string', description: 'The model it starts with, by its id, or "" for its agent\'s default.' },
+    effort: { type: 'string', description: 'The thinking effort it starts with, one the model takes, or "". Needs model.' },
+    temp: { type: 'boolean', description: 'True for a temporary conversation, deleted a while after it is closed.' },
+    tab: { type: 'boolean', description: 'True to open its tab behind the one in front.' },
+    show: { type: 'boolean', description: 'True to open its tab in front, only when the user wants to look at it now.' } } } },
+  { name: 'supervise_resume', description: 'Open a conversation you lead that no VS Code window shows, and send it `text` '
+    + `once it is open, when given. With tab or show it gets a tab, as with supervise_open.${answerIn(55)}`,
+  annotations: { ...ANNOTATIONS, title: 'Open a conversation that is not open' },
+  inputSchema: { type: 'object', required: ['thread', 'to'], additionalProperties: false, properties: {
+    thread: THREAD, to: SUPERVISE_KEY,
+    text: { type: 'string', description: 'A message to send it once it is open, or "".' },
+    tab: { type: 'boolean', description: 'True to open its tab behind the one in front.' },
+    show: { type: 'boolean', description: 'True to open its tab in front.' } } } },
+  { name: 'supervise_close', description: "Close the tab of a conversation you lead, at the user's request; it is not "
+    + 'deleted and can be opened again from the session list. One that is at work is closed only with confirmed true, '
+    + `after the user said to close it anyway.${answerIn(55)}`,
+  annotations: { ...ANNOTATIONS, title: "Close a conversation's tab" },
+  inputSchema: { type: 'object', required: ['thread', 'to'], additionalProperties: false, properties: {
+    thread: THREAD, to: SUPERVISE_KEY,
+    confirmed: { type: 'boolean', description: 'True only when the user said to close it although it is at work.' } } } },
+  { name: 'supervise_archive', description: 'Archive conversations you lead in Agent Tower\'s session list, when the user '
+    + `asked for it in this conversation; at most ${supervising.ARCHIVE_MAX} at a time.${answerIn(55)}`,
+  annotations: { ...ANNOTATIONS, title: 'Archive conversations' },
+  inputSchema: { type: 'object', required: ['thread', 'ids'], additionalProperties: false, properties: {
+    thread: THREAD,
+    ids: { type: 'string', description: "The conversations' session ids or keys, separated by spaces." } } } },
+  { name: 'supervise_transfer', description: 'Move conversations you lead, or that have no lead, to another supervisor, a '
+    + "Claude Code conversation, which then leads them, when the user asked for it in this conversation; at most "
+    + `${supervising.TRANSFER_MAX}. With auto, one that New conversations brought you, without the user's request, its reason in text.${answerIn(55)}`,
+  annotations: { ...ANNOTATIONS, title: 'Move conversations to another supervisor' },
+  inputSchema: { type: 'object', required: ['thread', 'to', 'ids'], additionalProperties: false, properties: {
+    thread: THREAD,
+    to: { type: 'string', description: 'The session id of the Claude Code conversation they move to.' },
+    ids: { type: 'string', description: "The conversations' session ids or keys, separated by spaces." },
+    auto: { type: 'boolean', description: 'True for the one move the supervisor skill allows without the user\'s request.' },
+    text: { type: 'string', description: `With auto, why it belongs to that supervisor, at most ${supervising.MAX_REASON} characters; else "".` } } } },
+  { name: 'supervise_draft', description: "Put an answer you suggest in Agent Tower's Answer view, as the draft for the "
+    + 'question on a row of the work plan of a conversation you lead; nothing is sent, and the user checks it and sends '
+    + `it.${answerIn(55)}`,
+  annotations: { ...ANNOTATIONS, title: 'Suggest an answer in the Answer view' },
+  inputSchema: { type: 'object', required: ['thread', 'to', 'row', 'text'], additionalProperties: false, properties: {
+    thread: THREAD, to: SUPERVISE_KEY,
+    row: { type: 'string', description: 'The row number in that conversation\'s work plan, such as 3 or 2.1.' },
+    text: { type: 'string', description: 'The answer, worded as the user would send it.' } } } },
 );
+/* The six tools of the kinds a Claude Code or Antigravity supervisor makes with steward-relay.js. */
+const ACTION_TOOLS = ['supervise_open', 'supervise_resume', 'supervise_close', 'supervise_archive', 'supervise_transfer', 'supervise_draft'];
 const SCHEDULE_TASK = {
   name: { type: 'string', description: "A short name for the task, shown in Agent Tower's list." },
   prompt: { type: 'string', description: 'What is sent to this conversation each time, written to make sense on '
@@ -890,7 +950,7 @@ const NOT_SENT = ['refused', 'notReceived', 'untaken', 'failed'];
 // The tools whose call can wait for a window or the conversation host to answer (the Python form answers them on
 // threads of their own).
 const WAITING = ['list_conversations', 'message_conversation', 'supervise_list', 'supervise_peek', 'supervise_relay',
-  'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model', ...SCHEDULE_TOOLS];
+  'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model', ...ACTION_TOOLS, ...SCHEDULE_TOOLS];
 // How long supervise_list lets steward.js run.
 const LIST_SECONDS = 30;
 
@@ -1049,7 +1109,9 @@ function supervisor(args) {
 
 const ARG_TEXT = { to: "the conversation's session id or key", key: "the conversation's session id or key, or with supervise_manage "
   + 'its exact title', text: 'the message, the new title or the note', action: 'send or rename',
-op: 'take, drop, all or new', value: 'on or off' };
+op: 'take, drop, all or new', value: 'on or off', folder: "the project's folder, an absolute path",
+ids: "the conversations' session ids or keys, separated by spaces", row: 'the row number, such as 3 or 2.1',
+agent: 'claude, codex, antigravity or opencode' };
 
 function text_arg(args, name, fallback = null) {
   const value = hasOwn(args, name) ? args[name] : fallback;
@@ -1131,6 +1193,28 @@ function supervise_request(name, args) {
     kind = 'model';
     got = supervising.request_model(me, text_arg(args, 'key'), { model: text_arg(args, 'model', ''), effort: text_arg(args, 'effort', ''),
       via: 'tool' });
+  } else if (name === 'supervise_open') {
+    kind = 'open';
+    got = supervising.request_open(me, text_arg(args, 'folder'), text_arg(args, 'text'), { agent: text_arg(args, 'agent', ''),
+      model: text_arg(args, 'model', ''), effort: text_arg(args, 'effort', ''), temp: flag_arg(args, 'temp'), tab: flag_arg(args, 'tab'),
+      show: flag_arg(args, 'show'), via: 'tool' });
+  } else if (name === 'supervise_resume') {
+    kind = 'resume';
+    got = supervising.request_resume(me, text_arg(args, 'to'), text_arg(args, 'text', ''), { tab: flag_arg(args, 'tab'), show: flag_arg(args, 'show'),
+      via: 'tool' });
+  } else if (name === 'supervise_close') {
+    kind = 'close';
+    got = supervising.request_close(me, text_arg(args, 'to'), { confirmed: flag_arg(args, 'confirmed'), via: 'tool' });
+  } else if (name === 'supervise_archive') {
+    kind = 'archive';
+    got = supervising.request_archive(me, text_arg(args, 'ids'), { via: 'tool' });
+  } else if (name === 'supervise_transfer') {
+    kind = 'transfer';
+    got = supervising.request_transfer(me, text_arg(args, 'to'), text_arg(args, 'ids'), { auto: flag_arg(args, 'auto'), text: text_arg(args, 'text', ''),
+      via: 'tool' });
+  } else if (name === 'supervise_draft') {
+    kind = 'draft';
+    got = supervising.request_draft(me, text_arg(args, 'to'), text_arg(args, 'row'), text_arg(args, 'text'), { via: 'tool' });
   } else {
     kind = 'hand-over';
     got = supervising.request_hand_over(me, text_arg(args, 'key'), text_arg(args, 'text'), { via: 'tool' });
@@ -1197,7 +1281,7 @@ function call(name, args) {
   if (SCHEDULE_TOOLS.includes(name)) return schedule(name, args);
   if (name === 'supervise_list') return supervise_list(args);
   if (name === 'supervise_peek') return supervise_peek(args);
-  if (['supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model'].includes(name)) {
+  if (['supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model', ...ACTION_TOOLS].includes(name)) {
     return supervise_request(name, args);
   }
   if (name === 'list_conversations') return list_conversations(args);

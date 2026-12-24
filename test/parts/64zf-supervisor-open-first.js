@@ -19,7 +19,11 @@ module.exports = async ({ eq, root }) => {
     { where: 'tab', background: true, first: { text: 'Go.', supervisor: asker } },
     { where: 'tab', first: { text: 'Go.', supervisor: null } },
   ], "with no tab, behind the tab in front, or in front; each with its first message and the supervisor that asks");
+  eq([createArgs('none', asker, 'Go.', { model: 'opus', effort: 'high' }), createArgs('tab', asker, 'Go.', { model: '', effort: '' })], [
+    { where: 'tab', unshown: true, model: 'opus', effort: 'high', first: { text: 'Go.', supervisor: asker } },
+    { where: 'tab', background: true, first: { text: 'Go.', supervisor: asker } },
+  ], 'and the model and effort the supervisor named, each only when it named one');
   const text = require('fs').readFileSync(path.join(root, 'chat', 'src', 'host', 'engine-source.js'), 'utf8');
-  eq(/const how = Object\.assign\(temporary \? \{ temporary: true \} : \{\}, shownAs\(args\) \|\| \{\}, firstOf\(args\)\);/.test(text), true,
+  eq(/const how = Object\.assign\(temporary \? \{ temporary: true \} : \{\}, shownAs\(args\) \|\| \{\}, firstOf\(args\),/.test(text), true,
     "the engine sources' create gives the window `first` with the place it opens in");
 };

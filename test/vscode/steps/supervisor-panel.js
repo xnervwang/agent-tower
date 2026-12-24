@@ -345,14 +345,12 @@ module.exports = {
       await f.selectOption('select[data-subject]', '');
       const back = await until(async () => (await heading()) === 'Release supervisor', 15000, 300);
       check(!!back, 'choosing The conversation in front again shows the list of the conversation in front', await heading());
-      /* A row's title with no room for all of it on two lines is cut at the end of the second with an ellipsis, drawn by
-         the line clamp, so that its box is two lines high and its words reach further, and its hover gives the whole
-         title before what a click does; a title that fits is whole, with the hover it had. The room is the same in
-         every window: the page is held to 480 px wide while the long title is shown, as a panel that narrow would
-         have it, where these words take many more than two lines. Their length cannot make up for a wide window
-         instead: the core keeps a title to 500 characters (src/sources.js), and a panel as wide as a large screen
-         holds about that many on two lines. Whether a title has room is read from a copy of it at its width with no clamp, not drawn, so not
-         from the panel's own measure: its scroll height is not one (src/supervisors/view.js, fitNames()). The picture
+      /* A row's title is on one line: one with no room for all of it is cut at the end of that line with an ellipsis,
+         so that its box is one line high, as a title that fits is, and its hover gives the whole title before what a
+         click does; a title that fits is whole, with the hover it had. The room is the same in every window: the page
+         is held to 480 px wide while the long title is shown, as a panel that narrow would have it, where these words
+         take many times that width. Whether a title has room is read as the page reads it, its scroll width against its
+         box's (src/supervisors/view.js, fitNames()): the words go on past the box only where they are cut. The picture
          shows the ellipsis. */
       const LONG = ['Port the parser to the streaming tokenizer and keep the old entry points working for one more release',
         'move every error message it writes into the shared catalogue so that the translations pick them up',
@@ -362,14 +360,9 @@ module.exports = {
       const nameOf = (key) => f.evaluate((k) => {
         const a = document.querySelector(`li.row a.name[data-open="${k}"]`);
         if (!a) return null;
-        const s = getComputedStyle(a), r = a.getBoundingClientRect(), c = a.cloneNode(true);
-        c.className = 'name';
-        c.style.cssText = `position:absolute;visibility:hidden;display:block;box-sizing:border-box;width:${r.width}px;-webkit-line-clamp:none;line-clamp:none;overflow:visible`;
-        a.parentNode.append(c);
-        const unclamped = c.getBoundingClientRect().height;
-        c.remove();
-        return { text: a.textContent, clamp: s.webkitLineClamp, display: s.display, overflow: s.overflowY, cut: unclamped > r.height + 1,
-          height: r.height, unclamped, width: r.width, page: document.body.getBoundingClientRect().width, hover: a.title };
+        const s = getComputedStyle(a), r = a.getBoundingClientRect();
+        return { text: a.textContent, wrap: s.whiteSpace, overflow: s.overflowX, ending: s.textOverflow, cut: a.scrollWidth > a.clientWidth,
+          height: r.height, natural: a.scrollWidth, box: a.clientWidth, page: document.body.getBoundingClientRect().width, hover: a.title };
       }, key);
       const holdWidth = (w) => f.evaluate((x) => { document.body.style.maxWidth = x; }, w);
       /* Renamed as a user would, so that its tab, which the stand-in source finds by its title, is renamed with it. */
@@ -381,11 +374,11 @@ module.exports = {
         const cut = (await until(async () => { const x = await nameOf('codex:svp-a'); return x && x.text === LONG && x.cut && x.hover.startsWith(LONG) && x; }, 15000, 300))
           || await nameOf('codex:svp-a');
         const whole = await nameOf('codex:svp-b');
-        check(!!cut && cut.text === LONG && cut.cut && cut.clamp === '2' && cut.overflow === 'hidden' && cut.hover === `${LONG}\nGo to the conversation`
-          && !!whole && whole.text === 'Docs pass' && !whole.cut && Math.abs(cut.height - 2 * whole.height) <= 1 && whole.hover === 'Go to the conversation',
-        'a row\'s title with no room for all of it on two lines ends in an ellipsis at the end of the second, its hover the whole title and then what a click does; one that fits is whole, its hover as it was',
+        check(!!cut && cut.text === LONG && cut.cut && cut.wrap === 'nowrap' && cut.overflow === 'hidden' && cut.ending === 'ellipsis' && cut.hover === `${LONG}\nGo to the conversation`
+          && !!whole && whole.text === 'Docs pass' && !whole.cut && Math.abs(cut.height - whole.height) <= 1 && whole.hover === 'Go to the conversation',
+        'a row\'s title with no room for all of it ends in an ellipsis on its one line, as high as a title that fits, its hover the whole title and then what a click does; one that fits is whole, its hover as it was',
         { renamed, cut: cut && { ...cut, text: `${cut.text.length} characters: ${cut.text.slice(0, 40)}…`, hover: `${cut.hover.length} characters, ending ${JSON.stringify(cut.hover.slice(-30))}` }, whole, length: LONG.length });
-        await look('supervisor-panel-long-title', { expect: 'The Supervisor view, its list held to the left part of the panel, about 480 pixels wide: the title of the row that begins Port the parser to the streaming tokenizer takes two lines, and the second line ends in an ellipsis (…), the rest of the title not drawn; the row Docs pass is on one line, whole, with no ellipsis.' },
+        await look('supervisor-panel-long-title', { expect: 'The Supervisor view, its list held to the left part of the panel, about 480 pixels wide: the title of the row that begins Port the parser to the streaming tokenizer is on one line, as high as the other rows, and ends in an ellipsis (…), the rest of the title not drawn; the row Docs pass is on one line, whole, with no ellipsis.' },
           page.locator('#workbench\\.parts\\.panel'));
       } finally {
         await holdWidth('').catch(() => {});

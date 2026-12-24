@@ -2354,7 +2354,8 @@ function createOpenCode(opts = {}) {
 
     onDidChangeSessions: changed.event,
 
-    async createSession(cwd, { model } = {}) {
+    /* `effort`: the effort to start with, which OpenCode takes once the model offers it (preferEffort). */
+    async createSession(cwd, { model, effort } = {}) {
       const p = await ensure();
       let r;
       try {
@@ -2380,6 +2381,7 @@ function createOpenCode(opts = {}) {
       handles.set(h.id, h);
       armIdle();
       if (model) await h.setModel(model);
+      if (typeof effort === 'string' && effort) h.preferEffort(effort);
       fireChanged(h.id);
       save();
       return h;

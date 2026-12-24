@@ -48,8 +48,70 @@ module.exports = {
     await page.keyboard.press('Enter');
     const gone = await until(async () => await deleted() && !fs.existsSync(made), 10000, 300);
     check(!!gone && !fs.existsSync(file), 'Enter deletes the conversation, then the folder left ticked and the registration go');
-    const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
-    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
-    await slWait((r) => !!slFind(r, SLT.ccStop));
+    const restore = async () => {
+      const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
+      await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
+      await slWait((r) => !!slFind(r, SLT.ccStop));
+    };
+    await restore();
+
+    /* Two registered worktrees of a repository with a remote: one whose branch was squash-merged into main, one whose
+       branch was not. Each worktree is followed by its branch; the merged one is ticked, and once the deletion is
+       confirmed its local branch is gone while the remote's copy and the unmerged branch stay. */
+    const cpx = require('child_process');
+    const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
+    const g = (dir, ...args) => cpx.execFileSync('git', ['-C', dir, '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', env: gitEnv }).trim();
+    const hasRef = (dir, ref) => cpx.spawnSync('git', ['-C', dir, 'rev-parse', '--verify', '-q', ref], { env: gitEnv }).status === 0;
+    const gb = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tower-branch-')));
+    const remote = path.join(gb, 'remote.git'), repo = path.join(gb, 'repo');
+    for (const d of [remote, repo]) fs.mkdirSync(d);
+    g(remote, 'init', '-q', '--bare');
+    g(remote, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+    g(repo, 'init', '-q');
+    g(repo, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'a');
+    g(repo, 'add', '-A');
+    g(repo, 'commit', '-q', '-m', 'a');
+    g(repo, 'remote', 'add', 'origin', remote);
+    g(repo, 'push', '-q', '-u', 'origin', 'main');
+    const done = path.join(gb, 'wt-done'), wip = path.join(gb, 'wt-wip');
+    g(repo, 'worktree', 'add', '-q', '-b', 'tower-done', done);
+    fs.writeFileSync(path.join(done, 'b.txt'), 'b');
+    g(done, 'add', '-A');
+    g(done, 'commit', '-q', '-m', 'b');
+    g(done, 'push', '-q', 'origin', 'tower-done');
+    g(repo, 'merge', '-q', '--squash', 'tower-done');
+    g(repo, 'commit', '-q', '-m', 'b');
+    g(repo, 'worktree', 'add', '-q', '-b', 'tower-wip', wip);
+    fs.writeFileSync(path.join(wip, 'w.txt'), 'w');
+    g(wip, 'add', '-A');
+    g(wip, 'commit', '-q', '-m', 'w');
+    const file2 = registerResources('claude-code', 'cc-2', [[done, 'worktree', { repo }], [wip, 'worktree', { repo }]]);
+    const earlier2 = ((await calls('claude-code')) || []).length;
+    const deleted2 = async () => ((await calls('claude-code')) || []).slice(earlier2).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2']));
+    await open();
+    /* Each row's words and whether its box is ticked, however this VS Code marks it. */
+    const ticks = await until(() => page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')];
+      return rows.length >= 4 ? rows.map((r) => {
+        const box = r.querySelector('input[type=checkbox]');
+        const toggle = r.querySelector('.quick-input-list-checkbox, .monaco-custom-toggle');
+        const on = r.getAttribute('aria-checked') === 'true' || (box && box.checked) || (toggle && (toggle.classList.contains('checked') || toggle.getAttribute('aria-checked') === 'true'));
+        return { text: r.innerText.replace(/\s+/g, ' ').trim(), on: !!on };
+      }) : null;
+    }), 10000, 250);
+    const at = (needle) => (ticks || []).find((r) => r.text.includes(needle)) || null;
+    const rowsOf = [at(done), at('branch tower-done'), at(wip), at('branch tower-wip')];
+    check(rowsOf.every(Boolean) && /local branch · merged into main/.test(rowsOf[1].text) && /local branch · 1 file differs from main/.test(rowsOf[3].text)
+      && sameList(rowsOf.map((r) => r.on), [true, true, true, false]),
+    'each registered worktree is followed by its local branch: the one squash-merged into main ticked, the other not and saying how many files differ', ticks);
+    await look('sessions-delete-branches', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? listing four rows: a worktree path ending in wt-done, ticked, described as worktree with a size and made by this conversation; under it "branch tower-done", ticked, described as "local branch · merged into main"; a worktree path ending in wt-wip, ticked; under it "branch tower-wip", unticked, described as "local branch · 1 file differs from main". A Delete button in its title bar.' },
+      page.locator('.quick-input-widget'));
+    await page.keyboard.press('Enter');
+    const went = await until(async () => await deleted2() && !fs.existsSync(done) && !fs.existsSync(wip) && !hasRef(repo, 'refs/heads/tower-done'), 15000, 300);
+    check(!!went && hasRef(repo, 'refs/heads/tower-wip') && hasRef(remote, 'refs/heads/tower-done') && hasRef(repo, 'refs/remotes/origin/tower-done') && !fs.existsSync(file2),
+      'Enter deletes the conversation and both worktrees, then the merged local branch; the unmerged branch, the remote\'s branch and the remote-tracking one stay',
+      { went, wip: hasRef(repo, 'refs/heads/tower-wip'), remote: hasRef(remote, 'refs/heads/tower-done'), tracking: hasRef(repo, 'refs/remotes/origin/tower-done'), file: fs.existsSync(file2) });
+    await restore();
   })(); },
 };

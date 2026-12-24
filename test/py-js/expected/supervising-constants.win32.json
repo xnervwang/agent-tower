@@ -23,11 +23,17 @@
   },
   {
    "value": {
+    "archive": "supervise_archive",
+    "close": "supervise_close",
+    "draft": "supervise_draft",
     "hand-over": "supervise_hand_over",
     "manage": "supervise_manage",
     "model": "supervise_model",
+    "open": "supervise_open",
     "relay": "supervise_relay",
-    "take-lead": "supervise_take_lead"
+    "resume": "supervise_resume",
+    "take-lead": "supervise_take_lead",
+    "transfer": "supervise_transfer"
    }
   },
   {

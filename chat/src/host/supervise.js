@@ -7,11 +7,13 @@
  * A supervisor's requests (Agent Tower docs/protocol.md, "Supervisors in any agent"), on this extension's side of making
  * them. A conversation the user picked as a supervisor makes them in its agent's way:
  *
- *   OpenCode     the plugin's supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over and
- *                supervise_model tools, which have the shared supervising.js write the request (`via` 'tool')
+ *   OpenCode     the plugin's supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over,
+ *                supervise_model, supervise_open, supervise_resume, supervise_close, supervise_archive,
+ *                supervise_transfer and supervise_draft tools, which have the shared supervising.js write the request
+ *                (`via` 'tool')
  *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
- *   Claude Code  steward-relay.js from its Bash or PowerShell tool, which writes the same requests through
- *                supervising.js (`via` 'command'; src/host/shell-calls.js reads the command back)
+ *   Claude Code  steward-relay.js from its Bash or PowerShell tool, which writes the same requests, through
+ *                supervising.js or itself (`via` 'command'; src/host/shell-calls.js reads the command back)
  *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand()), in PowerShell on
  *                Windows (shellDialect())
  *
@@ -35,28 +37,37 @@ const { relayRequests, asksByCommand, shellCommand, shellDialect } = require('./
 const approvedCalls = require('./approved-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
-const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model))$/;
-/* Per kind: its tool, whether the request's `text` comes from the tool's `text` parameter (else it is ''), the tool's
-   other parameters with their defaults (`undefined` for a required one), and `flags`: the parameters a request carries
-   only when the command gave them, each then `true` (--tab and --show, as steward-relay.js writes them). */
+const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model|open|resume|close|archive|transfer|draft))$/;
+/* Per kind: its tool, whether the request's `text` comes from the tool's `text` parameter (else it is ''; with
+   `textDefault` the tool may leave it out), the tool's other parameters with their defaults (`undefined` for a required
+   one), `flags`: the parameters a request carries only when they are true (--tab and --show, as steward-relay.js writes
+   them), and `optional`: those it carries only when they are non-empty strings (an open's agent, model and effort). A
+   flag or an optional parameter that is false, empty or left out counts the same on both sides. */
 const SHOWN = Object.freeze(['tab', 'show']);
+const CHOICE = Object.freeze(['agent', 'model', 'effort']);
 const KINDS = Object.freeze({
   relay: Object.freeze({ tool: 'supervise_relay', text: true, fields: Object.freeze({ to: undefined, action: 'send', asked: false }) }),
   manage: Object.freeze({ tool: 'supervise_manage', text: false, fields: Object.freeze({ op: undefined, key: '', value: '' }) }),
   'take-lead': Object.freeze({ tool: 'supervise_take_lead', text: false, fields: Object.freeze({ key: undefined, ask: false }) }),
   'hand-over': Object.freeze({ tool: 'supervise_hand_over', text: true, fields: Object.freeze({ key: undefined }) }),
   model: Object.freeze({ tool: 'supervise_model', text: false, fields: Object.freeze({ key: undefined, model: '', effort: '' }) }),
-  /* Only steward-relay.js makes these, run by a Claude Code or an Antigravity supervisor; no tool does. */
-  close: Object.freeze({ tool: 'steward-relay.js', text: false, fields: Object.freeze({ to: undefined, confirmed: false }) }),
-  open: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ folder: undefined, temp: false }), flags: SHOWN }),
-  resume: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ to: undefined }), flags: SHOWN }),
+  /* steward-relay.js makes these for a Claude Code or an Antigravity supervisor, the tool of the same name for the
+     others. */
+  close: Object.freeze({ tool: 'supervise_close', text: false, fields: Object.freeze({ to: undefined, confirmed: false }) }),
+  open: Object.freeze({ tool: 'supervise_open', text: true, fields: Object.freeze({ folder: undefined, temp: false }), flags: SHOWN, optional: CHOICE }),
+  resume: Object.freeze({ tool: 'supervise_resume', text: true, textDefault: '', fields: Object.freeze({ to: undefined }), flags: SHOWN }),
+  /* A conversation's hand-off to its lead, which only the script makes. */
   handoff: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({}) }),
-  draft: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ to: undefined, row: undefined }) }),
-  /* `ids`: the conversations named, each as the script reads its key, joined with single spaces. */
-  archive: Object.freeze({ tool: 'steward-relay.js', text: false, fields: Object.freeze({ ids: undefined }) }),
+  draft: Object.freeze({ tool: 'supervise_draft', text: true, fields: Object.freeze({ to: undefined, row: undefined }) }),
+  /* `ids`: the conversations named, joined with single spaces: each as the script reads its key, or as the tool got
+     them. */
+  archive: Object.freeze({ tool: 'supervise_archive', text: false, fields: Object.freeze({ ids: undefined }) }),
   /* `to`: the conversation they are moved to; `ids` as for archive; `text` the reason of a move with `auto`. */
-  transfer: Object.freeze({ tool: 'steward-relay.js', text: true, fields: Object.freeze({ to: undefined, ids: undefined, auto: false }) }),
+  transfer: Object.freeze({ tool: 'supervise_transfer', text: true, textDefault: '', fields: Object.freeze({ to: undefined, ids: undefined, auto: false }) }),
 });
+/* A flag's or an optional parameter's value with false, empty and left out read alike. */
+const flagOf = (v) => v === true;
+const optionalOf = (v) => (v === undefined || v === null ? '' : v);
 /* Codex reports an MCP tool's call as <server>_<tool>. */
 const CODEX_SERVER = 'work_plan';
 /* The protocol's window: no earlier than 5 minutes before the request was written. */
@@ -134,19 +145,24 @@ function createSuperviseChecks(deps = {}) {
 
   function matches(kind, spec, call, text, details) {
     if (call.via !== details.via) return false;
+    const rest = (have) => (spec.flags || []).every((name) => flagOf(have[name]) === flagOf(details[name]))
+      && (spec.optional || []).every((name) => optionalOf(have[name]) === optionalOf(details[name]));
     if (call.via === 'command') {
       if (call.kind !== kind) return false;
       if (spec.text ? (call.text === null ? !text || !call.command.includes(text) : call.text !== text) : text !== '') return false;
-      return Object.keys(spec.fields).every((name) => call.fields[name] === details[name])
-        && (spec.flags || []).every((name) => call.fields[name] === details[name]);
+      return Object.keys(spec.fields).every((name) => call.fields[name] === details[name]) && rest(call.fields);
     }
     if (call.tool !== spec.tool) return false;
-    if (spec.text ? given(call.input, 'text', undefined) !== text : text !== '') return false;
+    if (spec.text ? given(call.input, 'text', spec.textDefault) !== text : text !== '') return false;
     for (const [name, fallback] of Object.entries(spec.fields)) {
       const v = given(call.input, name, fallback);
       if (v === undefined || v !== details[name]) return false;
     }
-    return (spec.flags || []).every((name) => call.input[name] === details[name]);
+    /* A flag the tool got as anything but a boolean, or an optional parameter as anything but a string, matches
+       nothing. */
+    const typed = (spec.flags || []).every((name) => given(call.input, name, false) !== undefined)
+      && (spec.optional || []).every((name) => given(call.input, name, '') !== undefined);
+    return typed && rest(call.input);
   }
 
   /* Why `details` cannot stand for a call of `spec`'s tool, or '' when it can. */
@@ -154,12 +170,14 @@ function createSuperviseChecks(deps = {}) {
     if (!details || typeof details !== 'object' || Array.isArray(details)) return 'no details';
     if (details.via !== 'tool' && details.via !== 'command') return `via ${JSON.stringify(details.via)}, neither "tool" nor "command"`;
     if (!Number.isFinite(details.at) || details.at <= 0) return 'no time';
-    const flags = spec.flags || [];
+    const flags = spec.flags || [], optional = spec.optional || [];
     for (const name of flags) if (name in details && details[name] !== true) return `${name} ${JSON.stringify(details[name])}, not true`;
+    for (const name of optional) if (name in details && (typeof details[name] !== 'string' || !details[name])) return `${name} ${JSON.stringify(details[name])}, not a non-empty string`;
     const want = Object.keys(spec.fields).sort().join(',');
     const named = Object.keys(details).filter((k) => k !== 'at' && k !== 'via').sort();
-    const got = named.filter((k) => !flags.includes(k)).join(',');
-    return want === got ? '' : `the fields ${named.join(',') || '(none)'}, not ${want}${flags.length ? ` and any of ${flags.join(', ')}` : ''}`;
+    const got = named.filter((k) => !flags.includes(k) && !optional.includes(k)).join(',');
+    const extra = [...flags, ...optional];
+    return want === got ? '' : `the fields ${named.join(',') || '(none)'}, not ${want}${extra.length ? ` and any of ${extra.join(', ')}` : ''}`;
   }
 
   /* A Claude Code or Antigravity conversation asks with a command, the others with a tool. */

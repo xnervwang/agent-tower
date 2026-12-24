@@ -48,6 +48,15 @@ When you choose [**Delete...**](archive-and-delete.md#delete-a-conversation) for
 
 Above the items, a line says what the agent deletes. For example, `Codex: the rollout (91.9 KB)`. If you select several conversations, each has its own line with its items underneath. Each item shows its path followed by its kind, its size and where it came from, such as `worktree · 1.2 GB · made by this conversation`. Shared items show `from “<title>”`, and the list gives a reason for each empty checkbox.
 
+Directly below a registered worktree, Agent Tower lists the local branch checked out there as `branch <name>`, unless its HEAD is detached, git no longer lists the worktree, or you cannot tick the worktree's box.
+
+| Description | When it appears |
+| --- | --- |
+| `local branch · merged into <branch>` | The branch is merged into the default branch, such as `main` or `origin/main`. The box is ticked. |
+| `local branch · merged into <branch> · its worktree is not ticked` | The branch is merged, but Agent Tower leaves its worktree unticked by default, and the branch too. |
+| `local branch · <reason>` | The box is unticked for the reason given; see [What is ticked](#what-is-ticked). |
+| `local branch · kept: <reason>` | You can't tick the box. |
+
 Press Enter, choose **OK** or select **Delete** in the list's title bar to confirm. Closing the list, including with Escape, cancels without deleting anything.
 
 The agent deletes the conversation first. Agent Tower then removes the items you left ticked and deletes the conversation's registration file. If the agent refuses or fails to delete a conversation, its scratch folder, registered items and registration file stay in place. If only the conversations you delete together hold an item, the item is not kept back for being shared.
@@ -56,12 +65,24 @@ The agent deletes the conversation first. Agent Tower then removes the items you
 
 Agent Tower ticks the scratch folder by default. A registered worktree can also be ticked by default if git still lists it for its repository. For a registered file or folder, the resolved path must be inside `/tmp` or the system's temporary folder. In each case, the registered item must be from this machine and its device and inode number must still match those recorded at registration. Agent Tower leaves the box unticked if another conversation holds the item or if the item is or contains a workspace folder.
 
+When Agent Tower ticks a worktree by default, it also ticks the branch if the branch is merged into the default branch. Agent Tower uses the branch that `origin/HEAD` points to as the default. If there is no `origin/HEAD`, Agent Tower uses `main` if it exists locally or under `origin`, then `master` if it exists in either place.
+
+Agent Tower checks the local default branch, its upstream and `origin/<default branch>`, in that order. The description names the first of these branches that contains the checked-out branch's changes. Agent Tower treats the checked-out branch as merged if its tip is an ancestor of any of the tips it checks.
+
+A file comparison also establishes a merge if, since the checked-out branch split from one of these branches, each file it added or changed has the same content on that branch and each file it deleted is absent there. Agent Tower recognizes a squash merge or cherry-pick when the files match this way.
+
 | Reason shown on an unticked item | Can you tick it? |
 | --- | --- |
 | `changed since it was registered` | Yes, but Agent Tower still keeps it |
 | `outside the temporary folder` | Yes |
 | `git no longer lists it as a worktree` | Yes |
 | `a workspace folder is in it` | Yes |
+| `<N> files differ from <branch>` | Yes, and Agent Tower deletes the worktree's checked-out branch even though the default branch lacks some of its changes |
+| `its worktree is not ticked` | Yes, but Agent Tower deletes the branch only if it removes the worktree |
+| `no default branch to compare it with` | Yes |
+| `git could not compare it with <branch>` | Yes |
+| `kept: it is the default branch` | No |
+| `kept: also checked out in <path>` | No |
 | `kept: made on <machine>` | No |
 | `kept: “<title>” also holds it` | No |
 | `no longer there` | No |
@@ -70,7 +91,8 @@ Agent Tower ticks the scratch folder by default. A registered worktree can also 
 
 | Kind | How Agent Tower removes it |
 | --- | --- |
-| Git worktree | Runs `git -C <repository> worktree remove <path>` without `--force` and without a shell. Git refuses to remove a worktree that has changes or untracked files, and Agent Tower then leaves it in place and shows git's reason. The worktree's branch is not deleted. |
+| Git worktree | Runs `git -C <repository> worktree remove <path>` without `--force` and without a shell. Git refuses to remove a worktree that has changes or untracked files, and Agent Tower then leaves it in place and shows git's reason. You can leave the branch unticked to keep it when Agent Tower removes the worktree. |
+| Branch of a worktree | Agent Tower runs `git -C <repository> branch -D -- <branch>` without a shell. The branch stays if you leave the worktree unticked or git refuses to remove it because of changes or untracked files. If the branch now points to a different commit than it did when the list appeared, Agent Tower keeps it. Branches on the remote and remote-tracking branches such as `origin/<branch>` stay. |
 | A registered path that is a symbolic link | Removes only the link. |
 | File or folder | Moves it whole to the system's trash. Links inside a folder move as links, and their targets stay in place. |
 
@@ -78,11 +100,11 @@ If the window has no system trash, as in some remote windows, Agent Tower uses i
 
 Agent Tower deletes the item outright only if no trash on its file system can take it. The **Agent Tower** output channel then says `resources: "<path>" was deleted outright: no trash on its file system`.
 
-An item whose device or inode number no longer matches its registration stays in place, even if you tick it. For each item Agent Tower keeps, the **Agent Tower** output channel shows `resources: kept "<path>": <reason>`. You also see `Couldn’t remove <path>: <reason>` if Agent Tower keeps one item. When it keeps several, the message is `Couldn’t remove <N> items the conversations registered. The Agent Tower output channel lists them with the reasons.`
+An item whose device or inode number no longer matches its registration stays in place, even if you tick it. For each item Agent Tower keeps, the **Agent Tower** output channel shows `resources: kept "<path>": <reason>`. You also see `Couldn’t remove <path>: <reason>` if Agent Tower keeps one item. When it keeps several, the message is `Couldn’t remove <N> items the conversations registered. The Agent Tower output channel lists them with the reasons.` For a branch, Agent Tower shows `branch <name>` in place of `<path>` in the output channel and the single-item notification.
 
 ### Deletions with no list
 
-No list appears when a [temporary conversation](temporary-conversations.md#what-is-deleted) is deleted when the countdown after you close it ends, when you choose **Delete Now**, or when you close it before sending a message. None appears either when [the conversations list deletes an archived conversation](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) after `agentTower.sessions.deleteAfterDays`. After the agent deletes the conversation, Agent Tower removes only the items ticked by default.
+No list appears when a [temporary conversation](temporary-conversations.md#what-is-deleted) is deleted when the countdown after you close it ends, when you choose **Delete Now**, or when you close it before sending a message. None appears either when [the conversations list deletes an archived conversation](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) after `agentTower.sessions.deleteAfterDays`. After the agent deletes the conversation, Agent Tower removes only the items ticked by default. With no list, Agent Tower deletes a worktree's local branch only if it removes the worktree and the branch is merged into the default branch.
 
 ## The Resources view
 
