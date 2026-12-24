@@ -46,6 +46,13 @@
  *     take()                          the findings made since the last take(): [{ kind, pair, a, b, at, files, trees }],
  *                                     `a` the conversation whose turn ended, `pair` the same for either order, `trees`
  *                                     { [key]: { root, branch } }, branch '' for a detached HEAD
+ *     current()                       the pairs that overlap now, for the marks of the Supervisor panel and the graphs
+ *                                     (overlap-marks.js), from the reads already made, with no git run: each pair's
+ *                                     latest finding, kept until a later comparison of the two finds nothing, either
+ *                                     is no longer active within RECENT_MS, or, for `tree`, one of them has touched
+ *                                     nothing there within RECENT_MS. [{ kind, pair, a, b, at, active, trees, files }],
+ *                                     `active` { [key]: when it was last active }; `files` the paths for `branch`, and
+ *                                     for `tree` { [key]: [[path, when touched]] }
  *     idle()                          a promise that resolves once nothing is being read
  *     stats()                         { runs }: the git commands run so far
  *   filesOf(cwd, { maxFiles })        one read of the working tree at `cwd`, or null outside git
@@ -183,6 +190,8 @@ function create(deps = {}) {
   const outside = new Map(), refs = new Map(), bases = new Map(), ancestors = new Map();
   const reading = new Map(), again = new Map();
   let lastSeen = new Map(), findings = [];
+  /* The latest finding of each pair that overlapped when last compared, by pair (current()). */
+  const live = new Map();
 
   const refOf = async (cwd, common) => {
     const k = sameKey(common), had = refs.get(k);
@@ -248,16 +257,25 @@ function create(deps = {}) {
     const xRoot = sameKey(x.w.root), xCommon = sameKey(x.w.common);
     for (const y of [...tables.values()]) {
       if (y.key === x.key || sameKey(y.w.common) !== xCommon || !(at - activeAt(y.key) < RECENT_MS)) continue;
+      const tp = pairOf('tree', x.key, y.key), bp = pairOf('branch', x.key, y.key);
       if (sameKey(y.w.root) === xRoot) {
+        live.delete(bp);
         const mine = [...x.touched].filter(([, t]) => at - t < RECENT_MS).map(([p]) => p).sort();
         const theirs = [...y.touched].filter(([, t]) => at - t < RECENT_MS).map(([p]) => p).sort();
-        if (mine.length && theirs.length) findings.push({ kind: 'tree', pair: pairOf('tree', x.key, y.key), a: x.key, b: y.key, at, files: { [x.key]: mine, [y.key]: theirs }, trees: treesOf(x, y) });
+        if (!mine.length || !theirs.length) { live.delete(tp); continue; }
+        const f = { kind: 'tree', pair: tp, a: x.key, b: y.key, at, files: { [x.key]: mine, [y.key]: theirs }, trees: treesOf(x, y) };
+        findings.push(f);
+        live.set(tp, f);
         continue;
       }
-      if (!both(x.w.files, y.w.files).length) continue;
+      live.delete(tp);
+      if (!both(x.w.files, y.w.files).length) { live.delete(bp); continue; }
       const pb = x.w.head && y.w.head ? await mergeBase(x.w.root, x.w.head, y.w.head) : '';
       const files = both(await ownFrom(x, pb, x.w.root), await ownFrom(y, pb, x.w.root));
-      if (files.length) findings.push({ kind: 'branch', pair: pairOf('branch', x.key, y.key), a: x.key, b: y.key, at, files, trees: treesOf(x, y) });
+      if (!files.length) { live.delete(bp); continue; }
+      const f = { kind: 'branch', pair: bp, a: x.key, b: y.key, at, files, trees: treesOf(x, y) };
+      findings.push(f);
+      live.set(bp, f);
     }
   };
 
@@ -283,9 +301,29 @@ function create(deps = {}) {
     reading.set(row.key, job);
   };
 
+  /* The pairs that overlap now (see current() above): a pair whose two conversations are no longer of one repository,
+     in one working tree for `tree` and two for `branch`, or not both active within RECENT_MS, is dropped. */
+  const current = () => {
+    const at = now(), out = [];
+    for (const [pair, f] of [...live]) {
+      const x = tables.get(f.a), y = tables.get(f.b);
+      const sameRoot = !!x && !!y && sameKey(x.w.root) === sameKey(y.w.root);
+      if (!x || !y || sameKey(x.w.common) !== sameKey(y.w.common) || sameRoot !== (f.kind === 'tree')
+        || !(at - activeAt(f.a) < RECENT_MS) || !(at - activeAt(f.b) < RECENT_MS)) { live.delete(pair); continue; }
+      const active = { [f.a]: activeAt(f.a), [f.b]: activeAt(f.b) };
+      if (f.kind === 'branch') { out.push({ kind: f.kind, pair, a: f.a, b: f.b, at: f.at, active, trees: f.trees, files: f.files.slice() }); continue; }
+      const fresh = (z) => [...z.touched].filter(([, t]) => at - t < RECENT_MS).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
+      const mine = fresh(x), theirs = fresh(y);
+      if (!mine.length || !theirs.length) { live.delete(pair); continue; }
+      out.push({ kind: f.kind, pair, a: f.a, b: f.b, at: f.at, active, trees: treesOf(x, y), files: { [f.a]: mine, [f.b]: theirs } });
+    }
+    return out;
+  };
+
   return {
     ended,
     take: () => { const out = findings; findings = []; return out; },
+    current,
     idle: async () => { while (reading.size) await Promise.all([...reading.values()]); },
     stats: () => ({ runs }),
   };

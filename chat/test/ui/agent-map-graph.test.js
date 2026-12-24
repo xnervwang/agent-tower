@@ -527,3 +527,25 @@ test('a waits-on chip that is no conversation lists on hover the rows that wait 
   assert.strictEqual(tipOf(zh, '别人'), '1. Review the change · the package owner\n2. Sign-off');
   assert.ok(!zh.chips.some((x) => x.text === '某个人'));
 });
+
+test('a conversation whose changes overlap others has an overlap badge last on its card, its hover naming them, the files and where each is', () => {
+  const l = links();
+  const mark = (key, title, kind, files, root, branch) => ({ key, title, kind, files, n: files.length, both: true, root, branch });
+  l.overlaps = [mark('codex:t1', 'Codex dev', 'tree', ['src/a.js'], '/work/app', 'main'), mark('claude-code:cccc3333', 'Waiter', 'branch', ['src/a.js', 'src/b.js'], '/work/two', 'docs')];
+  l.rows[2].awaits.overlaps = [mark('claude-code:aaaa1111', 'Main', 'tree', ['src/a.js'], '/work/app', 'main')];
+  const r = G.build({ map: map(), links: l, me: { title: 'Main', engine: 'claude-code' }, now: 5000 });
+  const me = r.cards.find((c) => r.nodes[c.id].kind === 'me');
+  const last = (c) => c.badges[c.badges.length - 1] || {};
+  assert.deepStrictEqual([last(me).kind, last(me).text], ['overlap', '2']);
+  assert.strictEqual(last(me).tip, ['Its changes overlap with 2 other conversations', '', 'Codex dev', 'Same working tree, /work/app: edits and commits there can take in each other\'s',
+    'Both changed:', '  src/a.js', '', 'Waiter', 'Branch docs in /work/two: these files meet when the two branches are merged', 'Both changed:', '  src/a.js', '  src/b.js'].join('\n'));
+  assert.match(r.nodes[me.id].tip, /Its changes overlap with 2 other conversations$/);
+  const codex = r.cards.find((c) => r.nodes[c.id].key === 'codex:t1');
+  assert.deepStrictEqual([last(codex).kind, last(codex).text], ['overlap', '1']);
+  assert.match(r.nodes[codex.id].tip, /Its changes overlap with 1 other conversation/);
+  const waiter = r.cards.find((c) => r.nodes[c.id].key === 'claude-code:cccc3333');
+  assert.ok(!waiter.badges.some((b) => b.kind === 'overlap'), 'a conversation whose links carry no overlaps has no badge');
+  const zh = G.build({ map: map(), links: l, me: { title: 'Main', engine: 'claude-code' }, now: 5000, lang: 'zh-cn' });
+  const zme = zh.cards.find((c) => zh.nodes[c.id].kind === 'me');
+  assert.match(last(zme).tip, /^\u6539\u52a8\u548c\u53e6\u5916 2 \u4e2a\u5bf9\u8bdd\u91cd\u53e0\n/);
+});

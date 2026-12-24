@@ -45,6 +45,26 @@ module.exports = {
       await look('dep-graph-hover-card', { expect: 'The Conversation dependencies tab, the pointer on the card "Add CSV export", and next to it the page\'s own tip on the raised surface with a thin edge, one fact a line: its title, where it is, its state, its rows doing and waiting, how many of them wait on you and on a conversation not named, and its latest line. No card or line moved.' },
         page.locator('#workbench\\.parts\\.editor'));
     }
+    /* Conversations whose changes overlap now (test/vscode/lib/overlap-marks-file.js, as src/supervisors/overlap-marks.js
+       reads it): the CSV export with the review on another branch and with the flaky test in its working tree. */
+    const marksFile = require(path.join(__dirname, 'lib', 'overlap-marks-file.js'));
+    const writeMarks = () => marksFile.write(profile.shared, [
+      { kind: 'branch', a: DGK('dg-csv'), b: DGK('dg-review'), files: ['src/export/csv.js', 'src/money/round.js'],
+        trees: { [DGK('dg-csv')]: { root: '/work/ledger', branch: 'csv-export' }, [DGK('dg-review')]: { root: '/work/ledger-review', branch: 'rounding' } } },
+      { kind: 'tree', a: DGK('dg-csv'), b: DGK('dg-flaky'), touched: { [DGK('dg-csv')]: ['src/export/csv.js', 'test/date.test.js'], [DGK('dg-flaky')]: ['test/date.test.js'] },
+        trees: { [DGK('dg-csv')]: { root: '/work/ledger', branch: 'csv-export' }, [DGK('dg-flaky')]: { root: '/work/ledger', branch: 'csv-export' } } },
+    ], { [DGK('dg-csv')]: 'Add CSV export', [DGK('dg-review')]: 'Review: currency rounding', [DGK('dg-flaky')]: 'Fix flaky date test' });
+    const ovFile = writeMarks();
+    try {
+      const badge = await until(async () => (await f.$$(`#graph .gc-card[data-key="${DGK('dg-csv')}"] .gc-badge-g-overlap`))[0] || null, 20000, 400);
+      if (check(!!badge, 'the CSV export\'s card has its overlap badge', null)) {
+        const [r] = await steady.pass({ page, sleep }, f, [{ what: 'the CSV export\'s overlap badge', el: badge }]);
+        check(!!r.tip && r.tip.split('\n')[0] === 'Its changes overlap with 2 other conversations' && /Fix flaky date test/.test(r.tip) && /Review: currency rounding/.test(r.tip) && !steady.faults([r]).length,
+          'the pointer on the overlap badge shows its own tip, over the card\'s, naming the two conversations; no card moves', r.tip);
+        await look('dep-graph-hover-overlap', { expect: 'The Conversation dependencies tab, the pointer on the small grey badge of two stacked sheets and 2 at the bottom right of the card "Add CSV export", and next to it the page\'s own tip: Its changes overlap with 2 other conversations; then Fix flaky date test, Same working tree, /work/ledger: edits and commits there can take in each other\'s, Both changed: and test/date.test.js; then Review: currency rounding, Branch rounding in /work/ledger-review: these files meet when the two branches are merged, Both changed: and the two paths src/export/csv.js and src/money/round.js. No card or line moved.' },
+          page.locator('#workbench\\.parts\\.editor'));
+      }
+    } finally { marksFile.remove(ovFile); }
     await page.mouse.move(2, 2);
   })(); },
 };

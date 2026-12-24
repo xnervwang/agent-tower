@@ -78,6 +78,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
 .gc-badge.gc-badge-you { fill: var(--gc-amber); }
 .gc-badge-text.gc-badge-you { fill: var(--gc-amber-ink); }
 .gc-badge-text.gc-badge-ended { fill: var(--gc-dim); }
+/* Changes that overlap another conversation's: the plain pill of a count, with the two sheets in the words' colour,
+   not the amber of waits on you nor the red of waiting on each other. */
+.gc-badge-icon { fill: none; stroke: var(--gc-fg); stroke-width: 1; stroke-linejoin: round; }
 
 .gc-chip { cursor: pointer; }
 .gc-chip .gc-frame { fill: var(--gc-card); stroke: var(--gc-border); stroke-width: 1; }

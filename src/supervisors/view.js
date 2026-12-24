@@ -13,7 +13,8 @@
  * it whole and how many of it are ticked. A ticked row says what its plan has in progress and how many questions it
  * asks the user, and its role, Lead or Observer; the ticked conversations that are not open are counted, with a button
  * that unticks them. Each row says how long ago it was active, with an envelope when it has a reply the user has not
- * seen, an eye listing the other supervisors that manage it, and its title a link that opens it. It shows what the
+ * seen, an eye listing the other supervisors that manage it, two sheets of paper with a count where its changes overlap
+ * another conversation's (src/supervisors/overlap-marks.js), and its title a link that opens it. It shows what the
  * supervisors service has (src/supervisors/service.js) and hands it what the user does. Everything it draws comes from
  * model(), which the tests read too.
  *
@@ -36,6 +37,9 @@ const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const processStop = require('./process-stop');
 const engineRegistry = require('../engines/registry');
 const logo = require('../../chat/src/host/logo');
+const overlapMarks = require('./overlap-marks');
+const overlapText = require('./overlap-text');
+const graphCards = require('../../chat/media/graph-cards');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
@@ -140,6 +144,11 @@ function stewardIcon(key, runs = true) {
    running. */
 const runsOf = (c) => !c || (c.open !== false && c.programStopped !== true);
 const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
+/* Two sheets of paper, one over the other, at the eye's size and in its colour: the changes of the row's conversation
+   overlap another's. */
+const SHEETS = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
+  + 'stroke-width="1.3" stroke-linejoin="round" d="M6 2.5h4.8l2.7 2.7v6.3H6Z"/><path fill="none" stroke="currentColor" stroke-width="1.3" '
+  + 'stroke-linejoin="round" d="M3.8 5v8.5h6.7"/></svg>';
 
 /* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
 const windowLabel = (w) => String((w && w.name) || '').replace(/\s*\[[^\]]*\]\s*$/, '')
@@ -185,13 +194,16 @@ function subjectsOf(svc, list, t, isOpen) {
  * then the last active. For a conversation another supervisor manages (`why` 'managed') the list is drawn with every
  * control greyed out, and `ledBy` names its lead and observers.
  * A row: { key, title, dot, ticked, role, lead: { key, name } | null, pending: { to, name, mine } | null, supervisor,
- * unseen, state, doing, questions, at, ago, eyes: [{ key, name, lead }], processes, processesText, old, stoppable }; `doing`
- * and `questions` are what a ticked one's plan has in progress and asks the user (opts.planOf), `at` when it was last
- * active, `old` the process Stop the old process stops and `stoppable` whether this window can stop it now
- * (opts.canStop(sourceId), or true for every row).
+ * unseen, state, doing, questions, at, ago, eyes: [{ key, name, lead }], overlaps: [{ key, name, kind, files, n, both,
+ * root, branch }], processes, processesText, old, stoppable }; `doing` and `questions` are what a ticked one's plan has
+ * in progress and asks the user (opts.planOf), `at` when it was last active, `overlaps` the conversations whose changes
+ * overlap its own now (opts.overlaps, overlap-marks.js read(), whatever row is ticked), `old` the process Stop the old
+ * process stops and `stoppable` whether this window can stop it now (opts.canStop(sourceId), or true for every row).
+ * `lang` is the language of the overlap mark's words (opts.lang, overlap-text.js).
  */
 function model(svc, front, opts = {}) {
-  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, active: null, closed: 0, observed: 0, full: false, stale: false, groups: [] };
+  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, active: null, closed: 0, observed: 0, full: false, stale: false, groups: [],
+    lang: opts.lang === 'zh-cn' ? 'zh-cn' : 'en' };
   if (!svc) return out;
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
@@ -227,6 +239,11 @@ function model(svc, front, opts = {}) {
   const nowMs = typeof svc.now === 'function' ? svc.now() : Date.now();
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
   const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
+  const overlapsNow = opts.overlaps && typeof opts.overlaps === 'object' ? opts.overlaps : {};
+  /* The other conversation of a mark, named as a row names it, else by the title the marks' file has. */
+  const overlapsOf = (k) => (Array.isArray(overlapsNow[k]) ? overlapsNow[k] : []).filter((m) => m && typeof m.key === 'string' && Array.isArray(m.files))
+    .map((m) => ({ key: m.key, name: titled(svc.titleOf(m.key)) || titled(m.title), kind: m.kind === 'tree' ? 'tree' : 'branch', files: m.files.slice(),
+      n: Number(m.n) || m.files.length, both: m.both !== false, root: String(m.root || ''), branch: String(m.branch || '') }));
   const rows = [];
   /* Past MAX_ROWS, the ticked ones and then the last active are drawn, as each group orders them; a ticked one left out
      counts with those not open. */
@@ -255,7 +272,7 @@ function model(svc, front, opts = {}) {
     /* Named as the Supervisor box names it (listedName), falling back to its session id. */
     rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key], runs: runsOf(c),
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
-      eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
+      eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })), overlaps: overlapsOf(c.key),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
       processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
@@ -313,6 +330,22 @@ function body(m) {
     return (lead ? `<span class="poplead">${named(lead)}<span class="tag">lead</span></span>` : '')
       + (rest.length ? `<span class="popsub">also observing</span>${rest.map(named).join('')}` : '');
   };
+  /* The overlap mark: the count of other conversations, and in its box what the count counts, then each of them (at
+     most graph-cards.js OVERLAP_CONVS) with where it is and its paths (at most OVERLAP_FILES, then how many more), as the
+     graphs' hover says it (overlapLines()). */
+  const ow = overlapText.textFor(m.lang);
+  const overlapMark = (list) => {
+    const head = list.length === 1 ? ow.overlapHeadOne : overlapText.fill(ow.overlapHead, list.length);
+    const name = (o) => o.name || ow.overlapUntitled;
+    const max = graphCards.OVERLAP_FILES, most = graphCards.OVERLAP_CONVS;
+    const one = (o) => `<span class="popconv">${named({ key: o.key, name: name(o) })}</span><span class="popsub">${esc(graphCards.overlapWhere(o, ow))}</span>`
+      + `<span class="popsub">${esc(o.both ? ow.overlapBoth : ow.overlapTheirs)}</span>`
+      + o.files.slice(0, max).map((f) => `<span class="file">${esc(f)}</span>`).join('')
+      + (o.n > max ? `<span class="file more">${esc(overlapText.fill(ow.overlapMore, o.n - max))}</span>` : '');
+    const rest = list.length > most ? `<span class="popsub">${esc(overlapText.fill(ow.overlapMoreConvs, list.length - most))}</span>` : '';
+    return `<span class="ovl" tabindex="0" aria-label="${esc(`${head}: ${list.map(name).join(', ')}`)}">${SHEETS}<span class="n">${list.length}</span>`
+      + `<span class="pop"><span class="pophead">${esc(head)}</span>${list.slice(0, most).map(one).join('')}${rest}</span></span>`;
+  };
   const row = (r) => {
     const why = r.supervisor ? SUPERVISOR_WHY : lockWhy;
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
@@ -322,11 +355,12 @@ function body(m) {
     const when = `<span class="when">${esc(r.ago)}</span>`;
     const eyes = r.eyes.length ? `<span class="eyes" tabindex="0" aria-label="${esc(`${eyesText(r.eyes.length)}: ${r.eyes.map((e) => e.name + (e.lead ? ' (lead)' : '')).join(', ')}`)}">${EYE}<span class="n">${r.eyes.length}</span>`
       + `<span class="pop"><span class="pophead">${esc(eyesText(r.eyes.length))}</span>${eyeList(r.eyes)}</span></span>` : '';
+    const sheets = r.overlaps && r.overlaps.length ? overlapMark(r.overlaps) : '';
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
       + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key, r.runs !== false) : ''}</a>`
-      + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
+      + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${sheets}${eyes}</li>`;
   };
   const group = (g) => {
     const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
@@ -432,11 +466,13 @@ input[type=checkbox]:focus{outline:none}input[type=checkbox]:focus-visible{outli
 .role.lead{font-weight:600;color:var(--vscode-charts-orange,#d18616)}.role.observer{color:var(--vscode-charts-green,#89d185)}
 body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:color-mix(in srgb,var(--vscode-charts-orange,#d18616) 70%,#000)}
 .take{flex:0 0 auto;display:inline-flex}.take button{padding:0 6px;border:1px solid color-mix(in srgb,var(--vscode-foreground) 30%,transparent)}.take button:disabled{pointer-events:none}
-.led{margin:0 0 6px;opacity:.85;overflow-wrap:anywhere}.led a,.stale a,.eyes .pop a{color:var(--vscode-textLink-foreground);text-decoration:none}
-.eyes{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;color:color-mix(in srgb,var(--vscode-foreground) 60%,transparent);cursor:default}
-.eyes .pop{display:none;position:absolute;right:0;top:100%;z-index:10;flex-direction:column;gap:2px;padding:6px 8px;border-radius:4px;width:max-content;max-width:calc(100cqw - 16px);white-space:normal;
+.led{margin:0 0 6px;opacity:.85;overflow-wrap:anywhere}.led a,.stale a,:is(.eyes,.ovl) .pop a{color:var(--vscode-textLink-foreground);text-decoration:none}
+:is(.eyes,.ovl){position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;color:color-mix(in srgb,var(--vscode-foreground) 60%,transparent);cursor:default}
+:is(.eyes,.ovl) .pop{display:none;position:absolute;right:0;top:100%;z-index:10;flex-direction:column;gap:2px;padding:6px 8px;border-radius:4px;width:max-content;max-width:calc(100cqw - 16px);white-space:normal;
 background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
-.eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
+:is(.eyes,.ovl):hover .pop,:is(.eyes,.ovl):focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}:is(.eyes,.ovl) .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
+.ovl:focus{outline:none}.ovl:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:1px}.ovl .pop .popconv{margin-top:6px;font-weight:600}
+.ovl .pop .file{padding-left:8px;font-family:var(--vscode-editor-font-family,monospace);font-size:.9em;overflow-wrap:anywhere}.ovl .pop .file.more{font-family:inherit;opacity:.75}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:min(8em,25cqw);min-width:calc-size(max-content,min(size,8em,25cqw));max-width:max-content;
 overflow:hidden;text-overflow:ellipsis}
@@ -621,8 +657,12 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
     }
     return out;
   };
+  /* The marks of the conversations whose changes overlap now, read at each drawing from the files beside the table
+     (overlap-marks.js), read again only when one changed. */
+  const overlaps = () => { try { return svcDir() ? overlapMarks.read(svcDir()) : {}; } catch (_) { return {}; } };
+  const lang = () => { try { return overlapText.langOf(vscode.env && vscode.env.language); } catch (_) { return 'en'; } };
   const m = () => model(service(), front(), { windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
-    canStop: (sourceId) => processStop.available(sourceId), subject, unreadOf });
+    canStop: (sourceId) => processStop.available(sourceId), subject, unreadOf, overlaps: overlaps(), lang: lang() });
   const paint = () => {
     if (!view || !view.visible) return;
     const html = body(m());
@@ -650,8 +690,10 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
     if (!me || cur.why === 'none' || cur.why === 'cannot') return;
     const rows = cur.groups.flatMap((g) => g.rows);
     if (msg.type === 'open' && typeof msg.key === 'string') {
-      /* A row, a supervisor its eye lists, or one that manages the conversation in front. */
+      /* A row, a supervisor its eye lists, a conversation its overlap mark names, or one that manages the conversation in
+         front. */
       const named = rows.find((r) => r.key === msg.key) || rows.flatMap((r) => r.eyes).find((e) => e.key === msg.key)
+        || rows.flatMap((r) => r.overlaps || []).find((e) => e.key === msg.key)
         || (cur.ledBy ? [cur.ledBy.lead].concat(cur.ledBy.observers).filter(Boolean).find((e) => e.key === msg.key) : null);
       const p = keys.parse(msg.key);
       if (p && named) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId: p.sourceId, sessionId: p.sessionId, title: named.title || named.name || '' })).catch(() => {});

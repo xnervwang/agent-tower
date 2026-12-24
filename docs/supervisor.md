@@ -349,6 +349,8 @@ If one supervisor leads both conversations, the notice covers the pair in one li
 
 A lead gets another notice about the same pair only when Agent Tower has more files to report to it, and that notice lists just those files. If Agent Tower sees no overlap between the two conversations for a day, it clears each lead's list of files already reported for that pair. The next notice lists all files in the new overlap. A window and the background process share the record of what was reported. Neither repeats a notice when it takes over from the other or after a restart. The checks run only while a window or the background process handles notices for a supervisor with conversations on its list.
 
+In the Supervisor panel, a row whose changes overlap other conversations' changes shows two stacked sheets and the number of those conversations, beside the eye; point at it to see each conversation, its working tree or branch, and the files. The mark shows every overlap that holds now, including ones already reported.
+
 ## Limits
 
 An OpenCode supervisor needs OpenCode 2. Without it, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.

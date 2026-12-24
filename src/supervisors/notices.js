@@ -60,7 +60,9 @@
  *              told, a lead of both in one line, with the other's lead named or said to be none; each pair's files
  *              once, and later only the files it was not told of, as its file in OVERLAPS_DIR records once the notice
  *              is sent; a pair not told of or seen overlapping for OVERLAP_KEEP_MS is told again in full. Turn ends
- *              are read only while this place sends the notices of a supervisor with a conversation on its list
+ *              are read only while this place sends the notices of a supervisor with a conversation on its list. What
+ *              overlaps now, told or not, is written after each pass for the marks of the Supervisor panel and the
+ *              graphs (overlap-marks.js), when it changed
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
  * away. A notice whose delivery is `uncertain` counts as sent (src/supervisors/service.js), as it may have reached the
@@ -126,6 +128,7 @@ const keys = require('./keys');
 const supervisorLine = require('../supervisor-line');
 const noticeBatch = require('./notice-batch');
 const overlap = require('./overlap');
+const overlapMarks = require('./overlap-marks');
 
 const NOTICES_DIR = 'steward-notices';
 /* What each supervisor was told of conversations changing the same files: { <pair>: { at, files: { <side>: [path] } } },
@@ -524,6 +527,15 @@ function create(deps) {
     }
     let found = [];
     try { found = overlaps.take() || []; } catch (_) { found = []; }
+    /* What overlaps now, for the marks: written only when it changed, with no git run for it. */
+    if (typeof overlaps.current === 'function') {
+      try {
+        const now2 = overlaps.current() || [];
+        const titles = {};
+        for (const p of now2) for (const k of [p.a, p.b]) { const c = byKey.get(k); if (c && c.title) titles[k] = String(c.title); }
+        overlapMarks.write(deps.dir, now2, { titles, now: at });
+      } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
+    }
     /* When each conversation stopped, followed for every one, so that one stopped before a supervisor ticked it is
        timed from its stop: from the pass that saw it stop, or, for one already stopped when this place first saw it (as
        after a reload), from when it was last active. */

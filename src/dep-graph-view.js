@@ -29,6 +29,7 @@ const crypto = require('crypto');
 const { pageUri } = require('./page-mark');
 const keys = require('./supervisors/keys');
 const { sourceOf } = require('./dep-graph-host');
+const overlapText = require('./supervisors/overlap-text');
 
 const VIEW_TYPE = 'agentTower.dependencyGraph';
 const PAGE_FILES = ['dep-graph-page.js', 'dep-graph-page.css'];
@@ -86,10 +87,12 @@ const WORDS = Object.freeze({
 });
 
 /* The page's words for the editor's language: Chinese for a Chinese editor, else English. Functions become their
-   results for the counts the page needs, so the page gets plain strings and templates. */
+   results for the counts the page needs, so the page gets plain strings and templates. The overlap badge's are the
+   Supervisor panel's (src/supervisors/overlap-text.js). */
 function wordsFor(language) {
-  const w = /^zh/i.test(String(language || '')) ? WORDS.zh : WORDS.en;
-  const out = {};
+  const zh = /^zh/i.test(String(language || ''));
+  const w = zh ? WORDS.zh : WORDS.en;
+  const out = { ...overlapText.textFor(zh ? 'zh-cn' : 'en') };
   for (const [k, v] of Object.entries(w)) out[k] = typeof v === 'function' ? v('{n}', '{y}') : v;
   out.others = w.others('{n}', '{y}');
   out.othersNoYou = w.others('{n}', 0);
