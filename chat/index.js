@@ -981,7 +981,10 @@ function start(context, log, gate, channel, core) {
   const openCodeOn = (key) => vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, key) !== false;
   const ocWakeups = createWakeups({ turns: idleTurns, dir: () => workplan.planDir(), enabled: () => openCodeOn(`${brand.prefix}.opencode.wakeUps`), log });
   /* With the conversations in the conversation host, which tells those no window shows, each end is claimed where the
-     host claims its own, so that one end is told once. */
+     host claims its own, so that one end is told once; one whose notice still waits as its last page here closes, or
+     as this window goes, is given back for the host to tell (detached-ends.js). The page lets go of its gate before
+     the conversation's session here lets go of the host (chat-editor.js attach(), deactivate()), so that the claim is
+     back by the time the host looks. */
   const ocEnds = detaching.supported() ? createDetachedEnds({ turns: idleTurns, enabled: () => openCodeOn(`${brand.prefix}.opencode.detachedEndNotices`), log,
     quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'),
     ...(inHost ? { claim: claimEnd(path.join(require('../src/agent-host/dirs').dirs().run, OPENCODE_TOLD_DIR)) } : {}) }) : null;

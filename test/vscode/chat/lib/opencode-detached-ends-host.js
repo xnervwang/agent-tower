@@ -12,7 +12,11 @@
  * closes, and the host still has it with no window attached. The script is killed: within the host's next reading, the
  * notice's batch and the settling after a turn, the conversation answers a notice with no tab open, its reply time in
  * the host's state file moving on. Opened again, its page shows that one notice, drawn folded as Agent Tower's and
- * naming the script, and no second one comes, from the window or the host. The setting goes back off.
+ * naming the script, and no second one comes, from the window or the host. With the page open, a second script starts
+ * the same way and is killed; the window reads the processes at once (api.test.rescanDetached()) and takes its end,
+ * its claim file in the host's run folder, and the notice waits in the window's batch (AGENT_TOWER_CHAT_TEST_BATCH_MS,
+ * run.js) when the tab closes. The window gives the end back as its page closes, and the conversation answers the
+ * host's notice with no tab open; opened again, one notice names each script. The setting goes back off.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -96,6 +100,56 @@ async function run(t) {
     await sleep(20000);
     const after = f ? await f.evaluate(read).catch(() => null) : null;
     check(!!after && after.notices.length === 1, 'and no second notice comes, from the window or the host', after);
+    if (!f) return;
+
+    // E6. With its page open again, a turn's shell call names a second script, which starts detached; a second turn
+    // with a shell call has the host list it, and the window reads the processes anew.
+    const own2 = path.join(dir, `nightly-index-${tag}.sh`);
+    fs.writeFileSync(own2, '#!/bin/sh\nsleep 600\n', { mode: 0o755 });
+    const call3 = { type: 'toolCall', id: `dh3-${tag}`, name: 'bash', input: { command: `setsid nohup ${own2} > /dev/null 2>&1 &`, description: 'Index overnight' } };
+    await c.play([call3, { type: 'toolResult', id: `dh3-${tag}`, content: '', isError: false }], 'Indexing overnight.', 'Index overnight in the background.');
+    check(!!await c.ended('Indexing overnight.'), 'the turn that starts the indexer ends', await c.state().catch(() => null));
+    const k2 = cp.spawn('/bin/sh', [own2], { detached: true, stdio: 'ignore', env: { ...process.env, OPENCODE_SESSION_ID: c.id } });
+    k2.unref();
+    kids.push(k2.pid);
+    const call4 = { type: 'toolCall', id: `dh4-${tag}`, name: 'bash', input: { command: 'echo indexing', description: 'Check' } };
+    await c.play([call4, { type: 'toolResult', id: `dh4-${tag}`, content: 'indexing', isError: false }], 'It is indexing.', 'Check on the indexer.');
+    check(!!await c.ended('It is indexing.'), 'the turn after it ends', await c.state().catch(() => null));
+    await ext('return api.test.rescanDetached();');
+    await sleep(3000);
+
+    // E7. The indexer is killed while the page shows the conversation: the window takes its end (its claim file in the
+    // host's run folder) and the notice waits in the window's batch; the tab closes before it goes.
+    const claims = path.join(d.run, 'opencode-told-ends');
+    const claimsOf = () => { try { return fs.readdirSync(claims).filter((n) => n.startsWith(`${c.id}.`)); } catch (_) { return []; } };
+    const earlier = new Set(claimsOf());
+    const claimed = () => claimsOf().some((n) => !earlier.has(n));
+    const beforeKill = replyAt(c.id);
+    try { process.kill(-k2.pid, 'SIGTERM'); } catch (_) { try { process.kill(k2.pid, 'SIGTERM'); } catch (e) { /* gone */ } }
+    await until(() => (!alive(k2.pid) ? true : null), 10000, 200);
+    await ext('return api.test.rescanDetached();');
+    const taken = await until(() => (claimed() ? true : null), 20000, 100);
+    const waiting = await c.f.evaluate(read).catch(() => null);
+    check(!!taken && !!waiting && waiting.notices.length === 1 && replyAt(c.id) === beforeKill,
+      'with the page open, the window takes the end of the indexer, and its notice waits in the batch', { taken, waiting, before: beforeKill, now: replyAt(c.id) });
+    await c.mark();
+    await c.close();
+    const atClose = replyAt(c.id);
+    const gone = await until(async () => { const h = await held(c.id); return h.length === 1 && h[0].attached === 0 ? h : null; }, 20000, 300);
+    check(!!gone && atClose === beforeKill, 'the tab closes before that notice went, and the host has the conversation with no window attached', { held: await held(c.id), atClose, before: beforeKill });
+    const woke2 = await until(async () => { const h = await held(c.id); return replyAt(c.id) > atClose && h.length === 1 && h[0].attached === 0 && h[0].state !== 'working' ? h : null; }, 180000, 1000);
+    check(!!woke2, 'the window gave the end back as its page closed, and with no tab open the host tells the conversation, which replies', { atClose, now: replyAt(c.id), held: await held(c.id) });
+
+    // E8. Opened again: one notice names the indexer, after the one that names the first script, and no other comes.
+    await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', c.id).catch(() => {});
+    const f2 = await c.again(30000, { fresh: true });
+    const shown2 = f2 ? await until(async () => { const r = await f2.evaluate(read).catch(() => null); return r && r.notices.length >= 2 && r.status === 'idle' ? r : null; }, 30000, 300) : null;
+    const naming = (r, file) => (r ? r.notices.filter((x) => x.raw.includes(path.basename(file))).length : -1);
+    check(!!shown2 && shown2.notices.length === 2 && shown2.notices.every((x) => x.tower && x.name === CARD_NAME) && naming(shown2, own) === 1 && naming(shown2, own2) === 1,
+      'opened again, its page shows one notice of Agent Tower\'s for each script, the indexer\'s after the first', shown2);
+    await sleep(20000);
+    const after2 = f2 ? await f2.evaluate(read).catch(() => null) : null;
+    check(!!after2 && after2.notices.length === 2 && naming(after2, own2) === 1, 'and no other notice of the indexer comes, from the window or the host', after2);
   } finally {
     for (const pid of kids) { try { process.kill(-pid, 'SIGKILL'); } catch (_) { /* gone */ } }
     if (c) await c.close();

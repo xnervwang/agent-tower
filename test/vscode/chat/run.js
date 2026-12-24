@@ -626,6 +626,10 @@ async function main() {
     AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS: '0', AGENT_TOWER_CHAT_TEST_NOTICE_BATCH_MS: '0', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
     /* While this file is there the window holds each conversation's opening (lib/opening-splash.js); no step leaves it. */
     AGENT_TOWER_CHAT_TEST_HOLD_OPEN: path.join(root, 'hold-open'),
+    /* The batch of the notices that an OpenCode conversation's detached command ended (chat/src/host/detached-ends.js),
+       in the window and its conversation host: long enough that lib/opencode-detached-ends-host.js closes a tab while
+       one waits in it, short enough for the waits of lib/opencode-detached-ends.js. */
+    AGENT_TOWER_CHAT_TEST_BATCH_MS: '30000',
     ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),
     ...(real ? {} : { AGENT_TOWER_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
     /* What OpenCode 2 offers (modes, efforts, commands, attachments, rewinding), for the steps the fake run shares with

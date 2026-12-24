@@ -1332,6 +1332,11 @@ function createHost(deps) {
     });
     return got;
   }
+  /* A window let go of `rec`: with none attached any more, the ends of an OpenCode conversation's detached commands
+     the host left to the windows are its own to tell if no window holds their claims (opencode-ends.js recheck()). */
+  function windowLeft(rec) {
+    if (ocEnds && !closing && rec.engine === 'opencode' && !rec.clients.size && records.get(rec.key) === rec) ocEnds.recheck(rec.id);
+  }
   /* Why a message a record had not taken yet when it closed was not: the host is stopping, or lets go of it. */
   const STOPPING = 'the conversation host stopped before the conversation started on it';
 
@@ -2135,7 +2140,7 @@ function createHost(deps) {
     },
     detach(p, c) {
       const rec = records.get(String((p && p.key) || ''));
-      if (rec) { letGoOf(rec, c); rec.clients.delete(c); c.records.delete(rec); noteState(rec); }
+      if (rec) { letGoOf(rec, c); rec.clients.delete(c); c.records.delete(rec); noteState(rec); windowLeft(rec); }
       return true;
     },
     send(p, c) {
@@ -2604,7 +2609,7 @@ function createHost(deps) {
         if (!closing) { log('the newer host that took the conversations over is gone; waiting for another'); waitForSuccessor(); }
       }
       for (const rec of records.values()) letGoOf(rec, c);
-      for (const rec of c.records) { rec.clients.delete(c); noteState(rec); }
+      for (const rec of c.records) { rec.clients.delete(c); noteState(rec); windowLeft(rec); }
       c.records.clear();
       reviewHost();
     });

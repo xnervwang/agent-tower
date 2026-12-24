@@ -19,13 +19,17 @@
  * each turn starts and ends, a turn that made a shell call reading anew rather than taking a reading of the last
  * detached.js KEEP_MS, which can be from before the call; and every detached.js RECHECK_MS while it has any. An end found while a window is attached
  * (`owns()` false) is left to that window's page, and every end is claimed in the folder the windows claim theirs in
- * (claimDir, detached-ends.js claimer()), so that one end is told once.
+ * (claimDir, detached-ends.js claimer()), so that one end is told once. The ends left to a window are told here after
+ * all, once no window is attached, if no window holds their claim: the page that took one gave it back as it closed
+ * with the notice still in its batch, or the window had no page of the conversation to take it. The host asks for that
+ * as each window lets go of the conversation (recheck()), and each reading after it asks again.
  *
  *   createOpenCodeEnds({ enabled, rootPid, claimDir, log, proc, ticks, scan, quietMs, maxMs, settleMs, everyMs })
  *     follow({ id, conv, owns, send, events })
  *                    starts on one conversation: `conv` its object, `owns()` whether no window is attached to it, `send`
  *                    (text) a Promise of the turn's end, `events()` its events so far, in which its shell calls are
  *                    looked for
+ *     recheck(id)    a window let go of it: the ends left to the windows that are the host's to tell now
  *     unfollow(id)   stops, as the host lets go of it; a notice still waiting is dropped
  *     dispose()
  *
@@ -91,6 +95,7 @@ function createOpenCodeEnds({ enabled = () => false, rootPid = () => 0, claimDir
       f.release = turns.open(face).release;
       setImmediate(() => look(key));
     },
+    recheck(id) { const key = String(id || ''); return followed.has(key) ? ends.recheck(key) : []; },
     unfollow(id) {
       const key = String(id || '');
       const f = followed.get(key);

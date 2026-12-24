@@ -8,7 +8,9 @@
  * conversation host (src/agent-host/opencode-ends.js) to a conversation it has open while no window is attached to it:
  * once, in a turn of its own; not while a window is attached, whose chat page tells it (chat/src/host/detached-ends.js);
  * not when another place claimed that end first; not once the host let go of the conversation; and the host opening a
- * conversation starts no turn. The switch comes from the window's settings (src/agent-host/context.js opencodeSettings,
+ * conversation starts no turn. An end a window's page claimed and gave back as it closed with the notice still in its
+ * batch, and one found while a window was attached with no page of the conversation, the host tells once that window
+ * lets go of it; one the page told, it does not tell again. The switch comes from the window's settings (src/agent-host/context.js opencodeSettings,
  * the OpenCode engine's detachedEndNotices()). With the fake engine of test/fake-host-engine.js, a stand-in reading of
  * the machine's processes and a folder standing in for /proc.
  */
@@ -26,6 +28,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
   const { NOTICE_HEAD } = require(path.join(root, 'chat', 'src', 'opencode', 'tower-turns.js'));
+  const { createIdleTurns } = require(path.join(root, 'chat', 'src', 'host', 'idle-turns.js'));
+  const { createDetachedEnds, claimer } = require(path.join(root, 'chat', 'src', 'host', 'detached-ends.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
 
   /* ── the window's switch reaches the host ── */
@@ -140,6 +144,91 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const taken = await until(() => hostLog.some((l) => /detached command 4103 .*not told here, since another place told it/.test(l)), 3000);
     await wait(600);
     eq([!!taken, notices(C).length], [true, 0], 'an end another place claimed first is not told again');
+
+    /* A window's chat page over its session in the host, as chat/index.js has one: its gate, and its follower of the
+       ends with claims where the host makes its own. The page's readings are the test's. Closing it releases the page,
+       then lets go of the session, as its chat editor does. */
+    const windowPage = async (id, batchMs) => {
+      const s = await w.session(id);
+      s.saved = { events: await s.history() };
+      await until(() => recOf(id) && recOf(id).clients.size > 0);
+      const sent = [];
+      for (const k of ['send', 'sendNotice']) {
+        if (typeof s[k] !== 'function') continue;
+        const was = s[k].bind(s);
+        s[k] = (text, ...rest) => { sent.push(text); return was(text, ...rest); };
+      }
+      const turnsHere = createIdleTurns({ settleMs: 60 });
+      const ends = createDetachedEnds({ turns: turnsHere, proc, quietMs: batchMs, maxMs: batchMs, claim: claimer(claims) });
+      const page = turnsHere.open(s);
+      return { s, sent, ends, close: () => { page.release(); s.dispose(); } };
+    };
+    const leftToWindow = (pid) => until(() => hostLog.some((l) => new RegExp(`detached command ${pid} .*not told here, since another place tells it`).test(l)), 3000);
+
+    /* The page claimed the end and its notice waits in its batch when it closes: the host tells it, once. */
+    const F = await conversation('/w/report.sh', 4106);
+    const pf = await windowPage(F, 60000);
+    const cmdF = listed[F][0];
+    pf.ends.saw(F, [cmdF]);
+    end(4106);
+    listed[F] = [];
+    const tookF = pf.ends.saw(F, []).map((e) => e.pid);
+    const leftF = await leftToWindow(4106);
+    await wait(300);
+    const heldF = [notices(F).length, fs.existsSync(path.join(claims, `${F}.4106-${cmdF.startedAt}`))];
+    pf.close();
+    const toldF = await until(() => notices(F).length > 0, 5000);
+    await wait(800);
+    eq([tookF, !!leftF, heldF, !!toldF, notices(F).length, pf.sent.length], [[4106], true, [0, true], true, 1, 0],
+      'a page that closes while the notice of an end it claimed waits gives the end back, and the host tells it once; the window does not');
+
+    /* The page told it before it closed: the host does not tell it again. */
+    const G = await conversation('/w/index.sh', 4107);
+    const pg = await windowPage(G, 50);
+    pg.ends.saw(G, [listed[G][0]]);
+    end(4107);
+    listed[G] = [];
+    pg.ends.saw(G, []);
+    const leftG = await leftToWindow(4107);
+    const toldG = await until(() => notices(G).length > 0, 5000);
+    await until(() => recOf(G) && recOf(G).conv.status === 'idle');
+    await wait(300);
+    pg.close();
+    await until(() => recOf(G) && recOf(G).clients.size === 0);
+    await wait(900);
+    eq([!!leftG, !!toldG, notices(G).length, pg.sent.length], [true, true, 1, 1], 'the page told it while it showed the conversation; once it closed, the host does not tell it again');
+
+    /* The host had not found the end yet when the page gave it back: it tells it once its reading finds it. */
+    const H2 = await conversation('/w/backup.sh', 4108);
+    const ph = await windowPage(H2, 60000);
+    ph.ends.saw(H2, [listed[H2][0]]);
+    end(4108);
+    /* The host's readings still list the command, as one made before it ended. */
+    ph.ends.saw(H2, []);
+    ph.close();
+    await until(() => recOf(H2) && recOf(H2).clients.size === 0);
+    await wait(600);
+    const beforeH = notices(H2).length;
+    listed[H2] = [];
+    const toldH = await until(() => notices(H2).length > 0, 5000);
+    await wait(800);
+    eq([beforeH, !!toldH, notices(H2).length, ph.sent.length], [0, true, 1, 0], 'an end the host finds after the page gave it back is told once, by the host');
+
+    /* A window attached with no page of the conversation, as one that opens it to hand it a message: the host leaves the
+       end to it, and tells it once that window lets go. */
+    const I = await conversation('/w/deploy.sh', 4109);
+    const si = await w.session(I);
+    await si.history();
+    await until(() => recOf(I) && recOf(I).clients.size > 0);
+    end(4109);
+    listed[I] = [];
+    const leftI = await leftToWindow(4109);
+    await wait(300);
+    const beforeI = notices(I).length;
+    si.dispose();
+    const toldI = await until(() => notices(I).length > 0, 5000);
+    await wait(800);
+    eq([!!leftI, beforeI, !!toldI, notices(I).length], [true, 0, true, 1], 'an end found while a window was attached with no page is told once by the host after that window lets go');
 
     /* Let go of: a conversation the host no longer has open is not told. */
     const D = await conversation('/w/sync.sh', 4104);
