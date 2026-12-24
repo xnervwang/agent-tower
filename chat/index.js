@@ -1646,7 +1646,10 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine }));
+    /* The draft a page keeps as it closes; also one its page sends once its panel is gone, where its webview stays, as
+       the sidebar's does when it goes to another conversation (src/host/kept-drafts.js followDrafts). */
+    const keepDraft = (text) => keepClosedDraft({ chat, chats, drafts, engine: conv.engine, text });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepDraft(), keepDraft);
       chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); if (ocRecent) ocRecent.dispose(); });
     return chat;
   }

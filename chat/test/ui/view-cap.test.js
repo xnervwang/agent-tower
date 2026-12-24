@@ -124,7 +124,7 @@ test('the bookmarks of the replies that went are kept on the page, listed first,
 test('the page tells the row it reads, and holds it in place when the rows above it go', () => {
   assert.match(PAGE, /const r = stick \|\| !drawnOnce \? null : readingAt\(\);[\s\S]{0,200}api\.postMessage\(\{ type: 'reading', id \}\);/);
   assert.match(PAGE, /log\.addEventListener\('scroll', \(\) => \{ if \(!readingTimer\) readingTimer = setTimeout\(tellReading, READING_MS\); \}, \{ passive: true \}\);/);
-  assert.match(PAGE, /if \(toEnd && readingTold !== ''\) \{ readingTold = ''; api\.postMessage\(\{ type: 'reading', id: '' \}\); \}\n\s*api\.postMessage\(msg\);/, 'before a message that takes the log to its end');
+  assert.match(PAGE, /if \(toEnd && readingTold !== ''\) \{ readingTold = ''; api\.postMessage\(\{ type: 'reading', id: '' \}\); \}\n\s*msg\.sendId = sendWait\.start\([^\n]*\n\s*api\.postMessage\(msg\);/, 'before a message that takes the log to its end');
   assert.match(PAGE, /const at = reading && nodes\.get\(drop \? P\.droppedId\(reading\.id, drop\) : P\.shiftedId\(reading\.id, shift\)\);/);
   assert.match(PAGE, /if \(reading && shift && !OLDER\.due/, 'no room made for the button when rows went');
   assert.match(PAGE, /if \(drop\) thoughtsSeen = P\.thoughtsDropped\(thoughtsSeen, drop\);/);

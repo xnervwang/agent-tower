@@ -156,6 +156,7 @@ test('the box\'s input handler does not update the menu while a pick goes in, an
   assert.match(handler, /if \(e && e\.inputType === 'historyUndo' && putFrom\.has\(input\.value\)\) input\.setSelectionRange\(input\.selectionEnd, input\.selectionEnd\);/);
   assert.match(handler, /prunePasteHeld\(\);/);
   assert.match(handler, /if \(!boxPutting\) updateMenu\(\);/);
-  const sent = PAGE.indexOf("    if (CM) CM.sent();\n    input.value = '';\n    putFrom.clear();\n    pasteHeld.clear();");
-  assert.ok(sent > 0, 'sending forgets both');
+  const taken = /function sendTaken\(id\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.ok(taken.includes('    if (left !== null) input.value = left;') && taken.includes('    if (CM) CM.sent();\n    putFrom.clear();\n    pasteHeld.clear();'),
+    'sending forgets both, once the panel took the message');
 });

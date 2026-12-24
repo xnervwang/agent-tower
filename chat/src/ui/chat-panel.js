@@ -281,6 +281,9 @@ const SAVE_MS = 10000;
 /* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
    that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
 const KEEP_AHEAD_MS = 2000;
+/* How many of the ids of the messages its page sent from the box a panel keeps (onPageMessage): a page sends one again
+   under its id only while the box still holds it, a few seconds after it went. */
+const SENDS_KEPT = 50;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -1207,6 +1210,11 @@ class ChatPanel {
        (`adopt`) is given this id; until it says it has it, what it sends is taken as this page's (`adopting`). */
     this.pageId = crypto.randomBytes(12).toString('base64url');
     this.adopting = !!adopt;
+    /* The ids of the messages sent from the box this panel took, the latest SENDS_KEPT (onPageMessage). */
+    this.sendsTaken = [];
+    /* The sidebar asks it too before it takes a first message as that of the empty view's conversation
+       (src/host/chat-sidebar.js attach). */
+    if (this.panel && this.panel.inSidebar === true) this.panel.ownsMessage = (m) => this.ownsMessage(m);
     /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
     this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
       highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle),
@@ -3434,6 +3442,16 @@ ${files.scripts}
   onPageMessage(msg) {
     if (!msg || this.disposed || !this.ownsMessage(msg)) return;
     if (this.adopting && msg.pageId === this.pageId) this.adopting = false;
+    /* A message sent from the page's box is taken: the page keeps its words in the box until it hears so, with the id
+       it gave the message (media/chat.js sendTaken), so that one no panel takes stays there. One the page sent again
+       under that id, as after it waited too long for this answer, is answered again and not sent a second time. */
+    if (msg.type === 'send' && typeof msg.sendId === 'string' && msg.sendId) {
+      const id = msg.sendId.slice(0, 64);
+      this.post({ type: 'sendTaken', id });
+      if (this.sendsTaken.includes(id)) return;
+      this.sendsTaken.push(id);
+      if (this.sendsTaken.length > SENDS_KEPT) this.sendsTaken.shift();
+    }
     this.onMessage(msg);
   }
 
@@ -4981,6 +4999,11 @@ ${files.scripts}
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    /* The page saves at once the draft it saves 300 ms after the last key (media/chat.js draftNow). Where the webview
+       stays, as the sidebar's does when it goes to another conversation, the page is still on the screen for a while,
+       and the draft it sends goes to this conversation's record of drafts (src/host/kept-drafts.js followDrafts). A
+       tab's webview has gone with the tab. */
+    try { Promise.resolve(this.panel.webview.postMessage({ type: 'draftNow' })).catch(() => {}); } catch (_) { /* gone with its tab */ }
     if (this.aheadWatch) this.aheadWatch();
     for (const wake of this.readyWaiters.slice()) wake(false);
     for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);

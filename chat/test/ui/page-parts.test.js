@@ -58,7 +58,7 @@ test('the panel names the parts turned off with the view, and drops what is not 
 });
 
 test('scrollToBottomOnSend off leaves the log where it is when a message is sent', () => {
-  assert.match(PAGE, /const toEnd = !\(document\.body\.dataset\.off \|\| ''\)\.split\(' '\)\.includes\('scrollToBottomOnSend'\);\n[\s\S]{0,400}?api\.postMessage\(msg\);[\s\S]*?if \(toEnd\) stick = true;\n  \}\n\n(?:  const [^\n]*\n)?  input\.addEventListener\('keydown'/);
+  assert.match(PAGE, /const toEnd = !\(document\.body\.dataset\.off \|\| ''\)\.split\(' '\)\.includes\('scrollToBottomOnSend'\);\n[\s\S]{0,400}?api\.postMessage\(msg\);[\s\S]*?if \(toEnd\) stick = true;\n    return true;\n  \}\n\n(?:  const [^\n]*\n)?  input\.addEventListener\('keydown'/);
 });
 
 test('the panel sends the working line\'s words of its conversation\'s agent, and the page picks one for each turn', async () => {
