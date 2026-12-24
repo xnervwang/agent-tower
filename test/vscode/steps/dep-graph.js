@@ -76,7 +76,38 @@ module.exports = {
     check(filled(drawn), 'the graph is fitted to the view: every card in it, filling most of its width or height, or zoomed as far as Fit goes', [drawn.fill, drawn.k]);
     check((drawn.edges['gc-mutual'] || 0) === 2 && (drawn.edges['gc-wait'] || 0) >= 1, 'the two conversations that wait on each other are joined by a pair of red lines, the supervisor by a line to what it waits on', drawn.edges);
     check((drawn.edges['gc-manage'] || 0) >= 1, 'with Supervisor links on, the supervisor\'s line to a conversation it leads is drawn', drawn.edges);
-    await look('dep-graph-dark', { expect: 'The Conversation dependencies tab in a dark theme. Small cards with a thin border: Release supervisor with a small crown and a yellow badge waits on you 2, Add CSV export with a yellow badge waits on you 1 and a ?: 1 badge, Review: currency rounding with a grey border and its window\'s name, and a dashed box saying 4 more or more. Thin lines with small arrows between them: two parallel red lines between Add CSV export and the review, a grey line with a count from the supervisor to Add CSV export, a thin dashed line from the supervisor to what it leads. No line runs under a card, no two cards overlap, no words are cut off at a card\'s edge. A legend along the bottom names each kind of box and line drawn.' },
+    /* Conversations whose changes overlap now (test/vscode/lib/overlap-marks-file.js, as src/supervisors/overlap-marks.js
+       reads it): the CSV export with the review on another branch and with the flaky test in its working tree. */
+    const marksFile = require(path.join(__dirname, 'lib', 'overlap-marks-file.js'));
+    const writeMarks = () => marksFile.write(profile.shared, [
+      { kind: 'branch', a: DGK('dg-csv'), b: DGK('dg-review'), files: ['src/export/csv.js', 'src/money/round.js'],
+        trees: { [DGK('dg-csv')]: { root: '/work/ledger', branch: 'csv-export' }, [DGK('dg-review')]: { root: '/work/ledger-review', branch: 'rounding' } } },
+      { kind: 'tree', a: DGK('dg-csv'), b: DGK('dg-flaky'), touched: { [DGK('dg-csv')]: ['src/export/csv.js', 'test/date.test.js'], [DGK('dg-flaky')]: ['test/date.test.js'] },
+        trees: { [DGK('dg-csv')]: { root: '/work/ledger', branch: 'csv-export' }, [DGK('dg-flaky')]: { root: '/work/ledger', branch: 'csv-export' } } },
+    ], { [DGK('dg-csv')]: 'Add CSV export', [DGK('dg-review')]: 'Review: currency rounding', [DGK('dg-flaky')]: 'Fix flaky date test' });
+    const ovFile = writeMarks();
+    /* Each card whose conversation overlaps others gets, last at its bottom right, a badge of two sheets and how many,
+       in the plain grey of the ?: badge, not the yellow of waits on you; its own hover names them. */
+    const badgesOf = () => f.evaluate((keys) => Object.fromEntries(keys.map((k) => {
+      const card = document.querySelector(`#graph .gc-card[data-key="${k}"]`), g = card && card.querySelector('.gc-badge-g-overlap');
+      if (!g) return [k, null];
+      const rect = g.querySelector('rect'), r = rect.getBoundingClientRect(), c = card.querySelector('.gc-frame').getBoundingClientRect();
+      const all = [...card.querySelectorAll('rect.gc-badge')].map((x) => x.getBoundingClientRect().right);
+      const fillOf = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).fill : ''; };
+      return [k, { text: g.querySelector('text').textContent, icon: !!g.querySelector('path.gc-badge-icon'), last: Math.max(...all) === r.right,
+        corner: [+card.querySelector('.gc-frame').getAttribute('width') - (+rect.getAttribute('x') + +rect.getAttribute('width')),
+          +card.querySelector('.gc-frame').getAttribute('height') - (+rect.getAttribute('y') + +rect.getAttribute('height'))], fill: getComputedStyle(rect).fill, you: fillOf('rect.gc-badge-you'), plain: fillOf('rect.gc-badge-unknown'),
+        tip: g.getAttribute('title') || (g.querySelector('title') || {}).textContent || '' }];
+    })), [DGK('dg-csv'), DGK('dg-review'), DGK('dg-flaky'), DGK('dg-sup')]);
+    const marked = await until(async () => { const b = await badgesOf(); return b[DGK('dg-csv')] && b[DGK('dg-review')] && b[DGK('dg-flaky')] && b; }, 20000, 400);
+    const csvBadge = (marked || {})[DGK('dg-csv')] || {};
+    check(!!marked && csvBadge.text === '2' && marked[DGK('dg-review')].text === '1' && marked[DGK('dg-flaky')].text === '1' && !marked[DGK('dg-sup')]
+      && csvBadge.icon && csvBadge.last && Array.isArray(csvBadge.corner) && csvBadge.corner[0] >= 0 && csvBadge.corner[0] <= 8.5 && csvBadge.corner[1] >= 0 && csvBadge.corner[1] <= 4.5 && csvBadge.fill === csvBadge.plain && csvBadge.fill !== csvBadge.you,
+    'a card whose conversation\'s changes overlap others has, last at its bottom right, two sheets and how many conversations, in the plain badge colour, not the yellow of waits on you; one that overlaps none has none', marked);
+    check(/^Its changes overlap with 2 other conversations\n\nFix flaky date test\nSame working tree, \/work\/ledger: .*\nBoth changed:\n  test\/date\.test\.js\n\nReview: currency rounding\nBranch rounding in \/work\/ledger-review: these files meet when the two branches are merged\nBoth changed:\n  src\/export\/csv\.js\n  src\/money\/round\.js$/.test(csvBadge.tip || ''),
+      'its hover says what the count counts, then each conversation, its working tree or branch and the files', csvBadge.tip);
+    check(dgClean(await dgState(f)), 'with the badges the cards still hold all their words, and nothing overlaps', dgProblems(await dgState(f)));
+    await look('dep-graph-dark', { expect: 'The Conversation dependencies tab in a dark theme. Small cards with a thin border: Release supervisor with a small crown and a yellow badge waits on you 2, Add CSV export with a yellow badge waits on you 1, a ?: 1 badge and, last at its bottom right, a grey badge of two small stacked sheets and 2, Review: currency rounding with a grey border, its window\'s name and the same grey badge with 1, Fix flaky date test with it too, and a dashed box saying 4 more or more. The sheets badges are grey like the ?: badge, not yellow or red. Thin lines with small arrows between them: two parallel red lines between Add CSV export and the review, a grey line with a count from the supervisor to Add CSV export, a thin dashed line from the supervisor to what it leads. No line runs under a card, no two cards overlap, no words are cut off at a card\'s edge. A legend along the bottom names each kind of box and line drawn.' },
       page.locator('#workbench\\.parts\\.editor'));
 
     /* Fit, after the graph was panned away. */
@@ -175,8 +206,9 @@ module.exports = {
     f = await dgFrame();
     const light = await dgState(f);
     check(dgClean(light), 'in a light theme the graph is drawn the same, with no overlap, no words cut and no line under a card', dgProblems(light));
-    await look('dep-graph-light', { expect: 'The same graph in a light theme: light cards with darker borders, dark words, the lines and badges in colours that read on a light background, nothing cut off, the legend along the bottom.' },
+    await look('dep-graph-light', { expect: 'The same graph in a light theme: light cards with darker borders, dark words, the lines and badges in colours that read on a light background, the grey badges of two stacked sheets and a number at the bottom right of Add CSV export (2), the review (1) and the flaky test (1), nothing cut off, the legend along the bottom.' },
       page.locator('#workbench\\.parts\\.editor'));
+    marksFile.remove(ovFile);
     await theme(THEMES.dark);
     await sleep(800);
     await showSessions('agentTower.sessions');

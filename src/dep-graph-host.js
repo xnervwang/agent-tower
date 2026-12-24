@@ -23,6 +23,10 @@
  * parse and was written in the last WRITING_MS is taken to be half-written: its last good parse stays, and it is read
  * again when that moment is over, as the work plan view does (src/views.js).
  *
+ * The conversations whose changes overlap now are read from the files the supervisors' notices write beside the table
+ * (src/supervisors/overlap-marks.js), at each rebuild: one of them written brings a rebuild as the table does, and the
+ * PLACES_MS one lets an overlap that has run out go.
+ *
  * Listeners hear of a rebuild only when the graph's meaning changed, or the relays and messages that of() gives;
  * onDidChangeCounts hears only when the counts on a session list row changed.
  *
@@ -44,6 +48,7 @@ const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const engineRegistry = require('./engines/registry');
 const rules = require('./session-rules');
+const overlapMarks = require('./supervisors/overlap-marks');
 
 const ACTIVE_DAYS = 3;
 const SCAN_MS = 3 * 60e3;
@@ -223,7 +228,7 @@ function createDepGraph(host, opts = {}) {
     if (kind === 'plan') return onPlanEvent(dir);
     if (kind === 'want') return onWant;
     const names = { sup: /^stewards\.json$/, relay: /^sends\.json$/, messages: /^pairs\.json$/ }[kind];
-    return (_, name) => { if (!name || names.test(String(name))) soon(); };
+    return (_, name) => { if (!name || names.test(String(name)) || (kind === 'sup' && overlapMarks.NAME.test(String(name)))) soon(); };
   };
   const unwatch = (d) => { if (d && d.watcher) { try { d.watcher.close(); } catch (_) { /* gone */ } d.watcher = null; } };
   /* Watches `dir` unless a watch on the same folder holds; true when one does. */
@@ -426,7 +431,9 @@ function createDepGraph(host, opts = {}) {
       const ids = keys.parse(k);
       if (ids) convs.set(k, { sourceId: ids.sourceId, sessionId: ids.sessionId, title: p.title, where: p.where, dot: p.dot, plan: null, reply: null, subagents: null });
     }
-    const next = graphs.build({ convs, stewards, leads, titles });
+    let overlaps = {};
+    try { overlaps = overlapMarks.read(supDir, at); } catch (_) { overlaps = {}; }
+    const next = graphs.build({ convs, stewards, leads, titles, overlaps });
     /* A conversation known only from an edge gets its place from the window entries, or the conversation host. */
     for (const n of next.nodes.values()) {
       if (convs.has(n.key)) continue;
@@ -444,7 +451,8 @@ function createDepGraph(host, opts = {}) {
     const line = (...parts) => JSON.stringify(parts);
     const counts = JSON.stringify(nodes.map((n) => [n.key, n.waitsUser, n.waitsOthers + n.waitsUnknown, n.waitedBy]));
     const meaning = JSON.stringify([[...graph.here].sort(), nodes.map((n) => [n.key, n.title, n.where.kind, n.where.label, n.doing, n.waitsUser,
-      n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.dot || '', n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn])]),
+      n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.dot || '', n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn]),
+      (n.overlaps || []).map((m) => [m.key, m.title, m.kind, m.n, m.both, m.root, m.branch, m.files.slice(0, 8)])]),
     graph.edges.map((e) => line(e.kind, e.from, e.to, e.count, e.lead)).sort(),
     relays(at).map((r) => line(r.from, r.to, r.at)).sort(), talks(at).map((t) => line(t.a, t.b, t.count)).sort()]);
     const countsChanged = counts !== countSig;

@@ -9,7 +9,9 @@
  *
  * A card is a small rounded box: the agent's mark (its colour, its letter) and the title on the first line; where it is
  * and what it is doing, smaller, on the second; a status dot at the top right; small badges ("waits on you 2", "?: 1")
- * at the right of the second line. A line is 1 px with a small arrow head, its kind told by its colour and dash; a
+ * at the right of the second line, the last of them, at the card's bottom right, two sheets of paper and a count where
+ * the conversation's changes overlap others' (src/supervisors/overlap-marks.js). A line is 1 px with a small arrow
+ * head, its kind told by its colour and dash; a
  * count sits on it in a small pill. The legend shows a sample of each kind of line beside its words.
  *
  *   GraphCards.defs(svg)                       the arrow heads, once per svg
@@ -19,7 +21,8 @@
  *       engine   a source id or an engine id ('claude-code', 'claude', 'codex', 'opencode', 'antigravity'), or a
  *                short mark of its own for things that are no conversation ({ mark: 'S', tone: 'sub' })
  *       dot      'working' | 'needs' | 'background' | 'idle' | ''
- *       badges   [{ kind: 'you' | 'unknown' | 'count' | 'ended', text }]
+ *       badges   [{ kind: 'you' | 'unknown' | 'count' | 'ended' | 'overlap', text, tip? }], `tip` a badge's own hover;
+ *                an 'overlap' badge has the two sheets before its count (OVERLAP_ICON) and goes last
  *       place    'here' | 'window' | 'background' | 'none' | 'thing': the border (accent, plain, dashed, dimmed)
  *       steward  a small crown before the title
  *   GraphCards.chip(parent, spec)              a one-line pill ({ x, y, text, kind: 'you' | 'unknown' | 'more' | 'row' |
@@ -38,6 +41,13 @@
  *                                              'background' | 'none' for a card border, 'youBadge', or 'text' for
  *                                              words alone
  *   GraphCards.fit(text, width, font)          `text` cut with an ellipsis to fit `width` px
+ *   GraphCards.overlapLines(marks, w)          the hover of an 'overlap' badge as lines, one fact a line: what the
+ *                                              count counts, then each other conversation (the first OVERLAP_CONVS) by
+ *                                              title, where it is and its paths (the first OVERLAP_FILES, then how
+ *                                              many more); `marks` [{ title, kind, files, n, both, root, branch }]
+ *                                              (src/supervisors/overlap-marks.js), `w` the templates of
+ *                                              src/supervisors/overlap-text.js, {n} and {y} filled here
+ *   GraphCards.overlapWhere(mark, w)           the line of those that says where the other conversation is
  *   GraphCards.tip(node, words)                gives `node` its hover: its title where the page draws its own tips
  *                                              (claude-page-tip.js), else an SVG <title> in it; '' takes it away. A
  *                                              card's, chip's, line's and count's `tip` (a count's own `countTip`) is
@@ -103,6 +113,25 @@
     t.textContent = w;
   }
 
+  const OVERLAP_CONVS = 4;
+  const OVERLAP_FILES = 5;
+  const fillIn = (t, n, y) => String(t || '').replace('{n}', String(n)).replace('{y}', String(y));
+  const overlapWhere = (m, w) => (m.kind === 'tree' ? fillIn(w.overlapTree, m.root) : m.branch ? fillIn(w.overlapBranch, m.branch, m.root) : fillIn(w.overlapWorktree, m.root));
+  function overlapLines(marks, w) {
+    const list = Array.isArray(marks) ? marks : [];
+    if (!list.length) return [];
+    const out = [list.length === 1 ? w.overlapHeadOne : fillIn(w.overlapHead, list.length)];
+    for (const m of list.slice(0, OVERLAP_CONVS)) {
+      const files = Array.isArray(m.files) ? m.files : [];
+      out.push('', m.title || w.overlapUntitled, overlapWhere(m, w), m.both === false ? w.overlapTheirs : w.overlapBoth);
+      for (const f of files.slice(0, OVERLAP_FILES)) out.push(`  ${f}`);
+      const n = Math.max(Number(m.n) || 0, files.length);
+      if (n > OVERLAP_FILES) out.push(`  ${fillIn(w.overlapMore, n - OVERLAP_FILES)}`);
+    }
+    if (list.length > OVERLAP_CONVS) out.push('', fillIn(w.overlapMoreConvs, list.length - OVERLAP_CONVS));
+    return out;
+  }
+
   function defs(svg) {
     if (svg.querySelector('defs.gc-defs')) return;
     const d = el('defs', { class: 'gc-defs' }, null);
@@ -121,6 +150,10 @@
     el('rect', { x, y, width: 14, height: 14, rx: 4, class: `gc-mark gc-mark-${tone}` }, g);
     text(g, { x: x + 7, y: y + 10.5, 'text-anchor': 'middle', class: 'gc-mark-letter' }, e.mark || LETTER[e.engine] || '·');
   }
+  /* Two sheets of paper, one over the other, 9 px square: the overlap badge's mark, as the Supervisor panel draws it
+     (src/supervisors/view.js SHEETS); and the room it takes before the count. */
+  const OVERLAP_ICON = 'M3.2 0.6h3.4l1.9 1.9v4.6H3.2Z M1 2.4v6.3h5';
+  const OVERLAP_W = 11;
   /* A small crown, for a supervisor. */
   const crown = (g, x, y) => el('path', { class: 'gc-crown', d: `M${x},${y + 8} L${x + 1},${y + 2} L${x + 3.6},${y + 5} L${x + 5.5},${y} L${x + 7.4},${y + 5} L${x + 10},${y + 2} L${x + 11},${y + 8} Z` }, g);
 
@@ -140,11 +173,17 @@
     /* The badges from the right of the second line, then the line's words in the room they leave. */
     let bx = w - 8;
     const bfont = fontOf(10, 600);
-    for (const b of (spec.badges || []).slice().reverse()) {
-      const bw = Math.ceil(widthOf(b.text, bfont)) + 10;
+    const badges = (spec.badges || []).filter((b) => b.kind !== 'overlap').concat((spec.badges || []).filter((b) => b.kind === 'overlap'));
+    for (const b of badges.reverse()) {
+      const icon = b.kind === 'overlap' ? OVERLAP_W : 0;
+      const bw = Math.ceil(widthOf(b.text, bfont)) + 10 + icon;
       bx -= bw;
-      el('rect', { x: bx, y: h - 17, width: bw, height: 13, rx: 6.5, class: `gc-badge gc-badge-${b.kind}` }, g);
-      text(g, { x: bx + bw / 2, y: h - 7.5, 'text-anchor': 'middle', class: `gc-badge-text gc-badge-${b.kind}` }, b.text);
+      /* A badge with a hover of its own is a group, the hover on it (tip()), so that it shows over the card's. */
+      const at = b.tip ? el('g', { class: `gc-badge-g gc-badge-g-${b.kind}` }, g) : g;
+      el('rect', { x: bx, y: h - 17, width: bw, height: 13, rx: 6.5, class: `gc-badge gc-badge-${b.kind}` }, at);
+      if (icon) el('path', { d: OVERLAP_ICON, transform: `translate(${bx + 4},${h - 15})`, class: 'gc-badge-icon' }, at);
+      text(at, { x: bx + icon + (bw - icon) / 2 - (icon ? 1 : 0), y: h - 7.5, 'text-anchor': 'middle', class: `gc-badge-text gc-badge-${b.kind}` }, b.text);
+      if (b.tip) tip(at, b.tip);
       bx -= 4;
     }
     /* Too little room for the words leaves them out rather than showing a stub of them. */
@@ -345,5 +384,6 @@
     }
   }
 
-  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, tip, anchor, path, pair, hits, cubic, countSpot, crossings };
+  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, tip, anchor, path, pair, hits, cubic, countSpot, crossings,
+    overlapLines, overlapWhere, OVERLAP_CONVS, OVERLAP_FILES };
 }));

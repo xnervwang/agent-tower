@@ -11,7 +11,9 @@
  * apart. The rest are one box, "N more", under the right column, which shows them in a grid beyond it when clicked.
  *
  * Each conversation is a compact card (media/graph-cards.js): its agent's mark, its title, where it is, its status dot,
- * and small badges, "waits on you n" and "?: n" for rows waiting on a conversation they do not name. The card's border
+ * and small badges, "waits on you n" and "?: n" for rows waiting on a conversation they do not name, and at its bottom
+ * right two sheets of paper and the number of conversations whose changes overlap its own, whose hover names them, where
+ * each is and the files (GraphCards.overlapLines, the words the Supervisor panel's). The card's border
  * is the accent for this window, plain for another window, dashed for Agent Tower's background process and dotted for
  * a conversation nothing has open. A line is a wait, with the number of rows on it; red when two conversations wait on
  * each other; dashed and quiet from a supervisor to what it manages, dotted to what it only observes.
@@ -395,9 +397,14 @@
     if (at.kind === 'background') return w.background;
     return w.none;
   }
+  /* With how many conversations its changes overlap, the first line of its overlap badge's own hover; '' for none. */
+  const overlapCount = (n, w) => {
+    const k = (n.overlaps || []).length;
+    return !k ? '' : k === 1 ? w.overlapHeadOne || '' : fill(w.overlapHead, k);
+  };
   /* A card's hover: its whole title, where it is, its state, its rows doing and waiting with the doing ones' titles,
-     what each badge counts, how many rows of others wait on it, its subagents, whether it supervises, and its latest
-     line with its time. */
+     what each badge counts, how many rows of others wait on it, its subagents, whether it supervises, with how many
+     conversations its changes overlap, and its latest line with its time. */
   function cardTip(n, w, now = Date.now()) {
     const rows = n.rows || [];
     const doing = rows.filter((r) => r.state === 'doing');
@@ -407,7 +414,7 @@
       doing.slice(0, 3).map((r) => `${r.number}. ${r.title}`), n.waitsUser > 0 ? fill(w.waitsYouTip, n.waitsUser) : '',
       n.waitsUnknown > 0 ? fill(w.unknownTip, n.waitsUnknown) : '', n.waitedBy > 0 ? fill(w.waitedByTip, n.waitedBy) : '',
       Number.isInteger(n.subagents) && n.subagents > 0 ? fill(w.subagentsTip, n.subagents) : '', n.supervisor ? w.supervisorTip : '',
-      n.last ? (n.lastAt > 0 ? fill(w.latestTip, clockOf(n.lastAt, now), n.last) : `${w.last}: ${n.last}`) : '');
+      overlapCount(n, w), n.last ? (n.lastAt > 0 ? fill(w.latestTip, clockOf(n.lastAt, now), n.last) : `${w.last}: ${n.last}`) : '');
   }
   /* The "N more" box's words, and its hover: those words whole, what a click does, and the titles folded into it. */
   const othersText = (others, w) => fill(others.waitsUser ? w.others : w.othersNoYou, others.count, others.waitsUser);
@@ -535,6 +542,7 @@
     const badges = [];
     if (n.waitsUser > 0) badges.push({ kind: 'you', text: `${words.waitsYou} ${n.waitsUser}` });
     if (n.waitsUnknown > 0) badges.push({ kind: 'unknown', text: `?: ${n.waitsUnknown}` });
+    if (n.overlaps && n.overlaps.length) badges.push({ kind: 'overlap', text: String(n.overlaps.length), tip: GC.overlapLines(n.overlaps, words).join('\n') });
     const card = GC.card(g, { x: p.x, y: p.y, w: W, h: H, title: n.title || n.sessionId.slice(0, 8), meta: metaOf(n), engine: n.sourceId,
       dot: n.dot || '', badges, place: (n.where && n.where.kind) || 'none', steward: !!n.supervisor, key: n.key,
       cls: selected === n.key ? 'gc-selected' : '', tip: cardTip(n, words) });
