@@ -351,8 +351,8 @@
    * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a row's
    * { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown, `toggle(key)`
    * shows or folds them, `post(message)` sends the host a message; `declined`, `blocked` and `exitCode` as foldWords
-   * takes them, `warns` as lineWords takes it; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the calls whose
-   * work still runs in the background, as lineWords takes them.
+   * takes them, `warns` as lineWords takes it; `thinking(key)` whether the model thinks now on that run's row, and
+   * `goOn()` the ids of the calls whose work still runs in the background, as lineWords takes them.
    *
    * place(lines) puts each run's row in front of the run's first row, a Run in background row under it while folded,
    * and a Collapse row after the run's last row while open; lines are the page's focusLines(), by key: { before, last,

@@ -45,6 +45,7 @@ function events(at) {
     { type: 'toolCall', id: 'rs-c2', name: 'Agent', input: { description: 'Review the change', prompt: 'Review it.', subagent_type: 'general-purpose' }, replyId: 'rs-m2', at: at + 400 },
     { type: 'toolResult', id: 'rs-c2', content: RAIL.report, at: at + 500 },
     { type: 'userMessage', synthetic: true, origin: 'subagent-report', from: 'Review the change', agentId: 'rs-c2', text: RAIL.report, at: at + 550 },
+    { type: 'reasoning', delta: 'The review is in; the tests are next.', at: at + 560 },
     { type: 'toolCall', id: 'rs-c3', name: 'Bash', input: { command: 'npm test', description: 'Run the tests' }, replyId: 'rs-m3', at: at + 600 },
     { type: 'toolResult', id: 'rs-c3', content: 'ok', at: at + 700 },
     { type: 'userMessage', synthetic: true, origin: 'task-notification', at: at + 750,

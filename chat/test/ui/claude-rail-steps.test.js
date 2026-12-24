@@ -163,6 +163,10 @@ test('a notice or a folded message the line runs past has the line the whole hei
   const m = of(C, 'body[data-agent="Claude Code"] #log .msg.user.line-msg[data-steps="through"]');
   assert.deepEqual([m['margin-block'], m['padding-block']], ['0', '8px'], "a folded message's room over and under it inside its row, so the line has no gap there");
   assert.equal(of(sheet('chat-box.css'), '#log .msg.user.line-msg').margin, '8px 0', 'the same room it has elsewhere');
+  assert.equal(of(C, 'body[data-agent="Claude Code"] #log .msg.user.line-msg[data-steps="through"] + .tl')['margin-top'], '0',
+    'and the step after it none over it, which would leave a gap in the line');
+  assert.ok(Number.parseFloat(of(C, 'body[data-look="panel"] .msg.user + details.reasoning.tl')['margin-top']) <= 8,
+    "a thinking row's room after your message is no more than the folded message's own, so nothing moves");
 });
 
 test("Focus view's row of a run with a call refused and none failed says blocked and has the warning dot on a Claude Code page", () => {

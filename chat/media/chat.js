@@ -5380,7 +5380,8 @@
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
      ("first", "mid" or "last"; none for a step alone). A narration (createNarration) is a step: the panel keeps out of
      its steps only a message that is all text, and a narration is a thought. The panel also makes a reply's text that
-     remarks on the call after it a step (remarkRows); of Agent Tower's pages only a Claude Code page does (markLines). */
+     remarks on the call after it a step (remarkRows); of Agent Tower's pages only a Claude Code page does
+     (markLines). */
   const NEW_LOOK = !CH;
   /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
   const cardRows = new WeakMap();
@@ -12674,7 +12675,8 @@
        (claude-end-words.js heldWord): one a hook, a rule of the settings or Don't ask mode refused. */
     blocked: (it) => (!!CL && !!CL.blockOf(it)) || (!!CEW && (CEW.heldWord(it) || {}).word === 'Blocked'),
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
-    /* On a Claude Code page a run with a call blocked, declined or stopped and none failed has the panel's warning dot. */
+    /* On a Claude Code page a run with a call blocked, declined or stopped and none failed has the panel's warning
+       dot. */
     warns: AGENT === 'Claude Code',
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
