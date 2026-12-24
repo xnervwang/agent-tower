@@ -3944,9 +3944,9 @@
   const NARRATION_HINT = 'summary';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on a page in the panel's look. The working line goes there too, right after the
-     rows, where the Claude Code panel's new look has its spinner row: over the queue while it is empty, and under it
-     while it holds a message, as the panel draws its spinner row under its queued messages, so that what the line grows
-     (a retry's note under it) pushes nothing down. A Codex page keeps the queue where Codex's own page lists it, in the
+     rows and over the queue, as the Claude Code panel draws its spinner row before the prompts it holds: each message
+     queued joins the end, between the line and the message box, and the line moves up a row with the log's rows over
+     it. A Codex page keeps the queue where Codex's own page lists it, in the
      bottom bar over the message box's panel (the plan bar, Work locally and the goal bar under it), so that it stays in
      sight as the log scrolls (codex-chrome.css #dock > #queued); the working line alone ends its log. The line says
      nothing to a screen reader as it ticks, as it said nothing in the bottom bar. */
@@ -3956,8 +3956,7 @@
       if (log.lastElementChild !== statusEl) log.append(statusEl);
       return;
     }
-    const [a, b] = queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
-    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);
+    if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);
   }
   statusEl.setAttribute('aria-live', 'off');
   keepQueuedLast();

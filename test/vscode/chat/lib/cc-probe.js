@@ -152,7 +152,9 @@
  *   queuedstatus  the long conversation, its turn thinking with no call and no request (the turn thinkhold of the    —
  *                 probes' stand-in): as it thinks, once one message is queued behind it, once two are, and with two
  *                 queued and the log 200px short of its end, where the working line, each queued message, the
- *                 message box and the stack over it stand and in which order the page holds them (queueStatus())
+ *                 message box and the stack over it stand and in which order the page holds them (queueStatus()); with
+ *                 one and with two queued, each page has the working line before the queued messages, and Agent
+ *                 Tower's line ends over the first of them (lineOverQueue())
  *   queuedstatus-side  the same in the side bar, about 300px wide                                             —
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
@@ -1347,9 +1349,20 @@ async function reopened(P, label, { commands, agent, last }) {
 /* The words of the two messages queuedstatus queues behind the thinking turn. */
 const QUEUED_STATUS = Object.freeze(['Then run the slow tests as well, and tell me how long they took.', 'Also note the parser\'s new limits in the release notes.']);
 
+/* Whether reading `got` (queueStatus()) of side `side` with `n` messages queued has the working line before every queued
+   message in the page, as the Claude Code panel draws its spinner row before the prompts it holds, and, on Agent
+   Tower's page, the line's lower edge no lower than the first queued message's top: over it, clear of it. */
+function lineOverQueue(got, side, n) {
+  if (!got || got.error || !got.status || got.queued.length !== n || got.queued.some((q) => !q)) return false;
+  const at = (name) => got.order.indexOf(name);
+  const before = at('status') >= 0 && got.queued.every((_, i) => at(`queued${i + 1}`) > at('status'));
+  return before && (side !== 'tower' || got.status.b <= got.queued[0].t + 0.5);
+}
+
 /* queuedstatus and queuedstatus-side: the long conversation's turn thinks until the probe lets it end; the page is read
    (queueStatus()) and pictured as it thinks, with one message queued, with two, and with two and the log 200px short of
-   its end, into <side>-queuedstatus.json. */
+   its end, into <side>-queuedstatus.json. With one and with two queued at the log's end, the working line has to stand
+   over the queued messages (lineOverQueue()). */
 async function queuedStatusRun(P) {
   if (!(await P.open('long'))) return;
   const out = {};
@@ -1374,7 +1387,10 @@ async function queuedStatusRun(P) {
       await P.send(QUEUED_STATUS[i]);
       await P.waitText(QUEUED_STATUS[i], 15000);
       await P.settle(3000);
-      await read(`q${i + 1}`, 'end', i + 1);
+      const got = await read(`q${i + 1}`, 'end', i + 1);
+      P.t.check(lineOverQueue(got, P.side, i + 1),
+        `cc-probe ${path.basename(P.dir)} ${P.side}: with ${i + 1} queued, the working line stands before the queued messages${P.side === 'tower' ? ', its lower edge no lower than the first one\'s top' : ''}`,
+        got && !got.error ? { order: got.order, status: got.status, queued: got.queued } : got);
     }
     await read('q2-up200', 200, 2);
   } finally {
