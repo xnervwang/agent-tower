@@ -3,6 +3,10 @@
 
 Notices normally wake you (see Notices).
 
+Agent Tower also tells you when a conversation you lead has stopped with rows in progress or has worked a long time in
+one turn with no change to its plan, so you need no alarm of your own to watch the conversations you lead, also while
+the user is away.
+
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
 a point in time, or a long task elsewhere.
 
@@ -24,17 +28,11 @@ Use `schedule` with `DurationSeconds` for a one-shot timer or `CronExpression` f
 times a recurring timer fires. The call returns at once and the timer runs in the background. End your turn to wait for
 it.
 
-Use a timer only when nothing that wakes you can check what one of your `build` or `other` rows waits for, or while the
-user is away and you need to check the conversations you lead at regular intervals. Each time the timer fires, it sends
-your `Prompt` to this conversation and starts a whole turn. In `Prompt`, say that this is a timer, not a message from
-the user, and state what to check. If you have nothing to do, reply only `-`.
+Use a timer only when nothing that wakes you can check what one of your `build` or `other` rows waits for. Each time
+the timer fires, it sends your `Prompt` to this conversation and starts a whole turn. In `Prompt`, say that this is a
+timer, not a message from the user, and state what to check. If you have nothing to do, reply only `-`.
 
 While such a row is open, keep a recurring timer every 15 to 30 minutes. When it fires, check each of those rows and
 move it forward if you can. When the last one closes, stop the timer with `manage_task`.
-
-When the user says they are leaving or going to sleep, stop the 15-to-30-minute timer if it is running, then set a
-recurring timer for every 5 minutes. Each time it fires, check the conversations you lead and any rows waiting on
-`build` or `other`. Stop it when the user tells you to stop. If any of those rows are still open then, set the
-15-to-30-minute timer again.
 
 Keep one timer at a time. Before you set one, check the running timers with `manage_task` and `Action` set to `list`.

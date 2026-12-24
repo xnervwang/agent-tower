@@ -866,7 +866,9 @@ function changes(before, after, manages) {
  * entry has `since`, when its turn ended, `now`, and `rows`, its plan rows in progress as { num, title }. An
  * "unwatched" entry has `row`, a plan row waiting on something outside the conversation as { num, title, waitingOn,
  * note }, `since`, `now`, `told`, when its lead was first told of it (0 for this first notice), and `last`, true for
- * the last notice of that row. A "typed" entry has `said`, the first line of what the user typed in the conversation,
+ * the last notice of that row. A "long" entry, of a turn working long with its plan unchanged, has `from`, when that
+ * stretch of work began, `changed`, since when its plan has been the same, `now`, `told`, when its lead was first told
+ * of it (0 for this first notice), and `last`, true for the last notice of that turn. A "typed" entry has `said`, the first line of what the user typed in the conversation,
  * and `status` ({ doing, progress, next } from its plan's brief) or `reply`, the first lines of its reply; a "done"
  * entry may have either of those two. A "closed"
  * entry has `rows`, the top-level plan rows closed in turns that neither a supervisor nor the user started, as { num,
@@ -920,6 +922,12 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
                     + 'or alarm that would wake it.')
                   : c.what === 'closed' ? `- ${name} (${c.id}) closed ${c.rows.length === 1 ? 'a top-level row' : `${c.rows.length} top-level rows`} `
                     + `of its plan: ${c.rows.map((r) => `${r.num} "${String(r.title || '').slice(0, ROW_TITLE)}" (${r.state})`).join('; ')}.`
+                  : c.what === 'long' ? (c.told
+                    ? `- ${name} (${c.id}) is still working in the same turn, since ${clockOf(c.from)}, and its plan still has not changed since `
+                      + `${clockOf(c.changed)}; you were told ${hoursAgo(c.now - c.told)} ago.` + (c.last ? ' This is the last notice about this turn.' : '')
+                    : `- ${name} (${c.id}) has been working for ${Math.max(1, Math.round((c.now - c.from) / 60000))} minutes in one turn, since `
+                      + `${clockOf(c.from)}, and its plan has not changed since ${clockOf(c.changed)}: the same rows in the same states and the same `
+                      + 'status. Look at its latest reply to see whether it is stuck.')
                     : c.what === 'unwoken' ? `- ${name} (${c.id}): its background work has ended and no turn has run since, so it has not seen how that work ended.`
                       + (c.whys && c.whys.length ? ` Of that work, its ${c.whys.join('; its ')}.` : '')
                       : `- ${name} (${c.id}) finished its turn.` + turnLines(c);

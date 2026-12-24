@@ -6,8 +6,9 @@
 /*
  * The supervisor skill on what Agent Tower reports: no queue for a message, and the notices for a message whose delivery
  * is unclear, a conversation that has stopped with rows in progress,
- * a turn the user started by typing in a conversation directly, and a conversation idle while a row waits on something
- * outside it that nothing watches.
+ * a turn the user started by typing in a conversation directly, a conversation idle while a row waits on something
+ * outside it that nothing watches, and a conversation working a long time in one turn with no change to its plan.
+ * Closed top-level rows come on the batch schedule; withdrawn questions only with another notice.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,8 +30,13 @@ module.exports = async ({ eq, root }) => {
     '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
     '"Its plan says:"', '"Its reply began:"', 'the first turn after a message you sent it, once per message',
     'a row of your own plan that names the conversation brings no notice', 'only once the conversation has gone 5 minutes without starting a turn',
-    '"Of that work, its"', "Closed top-level rows and withdrawn questions don't bring a notice of their own",
-    'waits until 10 minutes after the last notice that reached you', 'you hear about it at once (at most one notice a minute)'].filter((x) => !notices.includes(x)),
+    '"Of that work, its"', 'Closed top-level rows come this way too', "Withdrawn questions don't bring a notice of their own",
+    'waits until 10 minutes after the last notice that reached you', 'you hear about it at once (at most one notice a minute)',
+    'You see those rows in a notice on the schedule above',
+    '"has been working for <N> minutes in one turn, since <HH:MM> UTC, and its plan has not changed since <HH:MM> UTC"',
+    'once the turn has worked 30 minutes with the plan\'s rows, their states and its status as they were', '"is still working in the same turn"',
+    '"This is the last notice about this turn."', 'A change of the plan starts the count again', 'the notices stop when the turn ends',
+    'If it is stuck, send it one message', 'do not set your own alarm to watch a long turn'].filter((x) => !notices.includes(x)),
   ['"has been idle for <N> minutes', 'only to you as the conversation\'s lead', 'If the row waits for a person to act',
     'send nothing, do not tell the user and reply `[[quiet]]`', 'ask it to start one background command that exits when the event happens',
     'ask it to check once now', '"is still idle"', '"This is the last notice about this row."', 'do not set your own alarm or check on a schedule',
@@ -38,5 +44,13 @@ module.exports = async ({ eq, root }) => {
     .filter((x) => !notices.includes(x))],
   [[], [], []],
   'the supervisor skill says nothing of a queued message, and covers the notices about a message, a conversation stopped with rows in progress, the first '
-    + 'turn after a message, background work no turn looked at, and a conversation idle while a row waits on something nothing watches');
+    + 'turn after a message, background work no turn looked at, a conversation idle while a row waits on something nothing watches, closed rows on the '
+    + 'batch schedule, and a long turn with no change to the plan');
+  /* Every agent's skill says when closed rows come and has the long-turn notice. */
+  const flatOf = (agent) => flat((require(path.join(root, 'shared', 'build', 'sync-shared.js')).render(
+    fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(plugin, agent, 'supervisor-skill.txt'), 'utf8'))
+    .split(/^## Notices$/m)[1] || '').split(/^## /m)[0]);
+  const agents = ['claude', 'codex', 'opencode', 'antigravity'];
+  eq(agents.map((a) => [a, flatOf(a).includes('in the next notice you get for another reason'), flatOf(a).includes('"This is the last notice about this turn."')]),
+  agents.map((a) => [a, false, true]), 'no agent\'s skill says closed rows wait for a notice sent for another reason, and every one has the long-turn notice');
 };

@@ -11,12 +11,13 @@
  *     question form, its plan's approval, a held message) or a new question for the user in its plan (`question`), goes
  *     out at the next pass that notices.js lets send, GAP_MS after the last try at the soonest, as it did before.
  *   - Any other change that may ask something of the supervisor (a turn that its message started ended, background
- *     work ended with no turn since, a stall, a row waiting outside with nothing watching, a message limit) goes out
- *     once a batch's length has passed since the last notice that reached the supervisor, with everything gathered
- *     meanwhile. The first one after a quiet batch's length goes out at once. A notice that did not reach the supervisor
- *     woke no one, so it is tried again GAP_MS later.
- *   - Changes that ask nothing of the supervisor or the user, rows the conversation closed (`closed`) and questions no
- *     longer asked (`answered`), wake no one: they wait for the next notice that goes out for another reason.
+ *     work ended with no turn since, a stall, a row waiting outside with nothing watching, a long turn with no change
+ *     to its plan, a message limit, top-level rows the conversation closed) goes out once a batch's length has passed
+ *     since the last notice that reached the supervisor, with everything gathered meanwhile. The first one after a
+ *     quiet batch's length goes out at once. A notice that did not reach the supervisor woke no one, so it is tried
+ *     again GAP_MS later.
+ *   - Questions no longer asked (`answered`) ask nothing of the supervisor or the user and wake no one: they wait for
+ *     the next notice that goes out for another reason.
  *
  * A batch's length is agentTower.supervisors.noticeBatchMinutes. Each window writes it in FILE beside the supervisors'
  * table when it starts keeping them and whenever the setting changes, so that the conversation host, which reads no
@@ -45,7 +46,7 @@ const MAX_MINUTES = 60;
 const BATCH_MS = DEFAULT_MINUTES * 60000;
 const FILE = 'notice-batch.json';
 const URGENT = Object.freeze(['waiting', 'question']);
-const QUIET = Object.freeze(['closed', 'answered']);
+const QUIET = Object.freeze(['answered']);
 
 function due(items, { at, reachedAt = 0, batchMs = BATCH_MS } = {}) {
   const list = (Array.isArray(items) ? items : []).filter((c) => c && typeof c === 'object');

@@ -868,7 +868,7 @@ as the user's own words"). As with any handoff, check the user's own words in th
 
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
-approval), has a new question for the user in its plan, or has background work that
+approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
 ended with no turn run since to look at it, including a `claude --bg` session or `claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes the first turn after a
 message you sent it, once per message. Later turns, such as one its own background work's end started, are not
 reported, and a row of your own plan that names the conversation brings no notice.
@@ -890,8 +890,8 @@ Agent Tower sends you notices on this schedule:
 - When a conversation you lead starts waiting for the user, or its plan gets a new question for them, you hear about it
   at once (at most one notice a minute).
 - Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
-  minutes have already passed, it comes right away.
-- Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+  minutes have already passed, it comes right away. Closed top-level rows come this way too.
+- Withdrawn questions don't bring a notice of their own. They come with the next one.
 
 The 10 minutes are the user's `agentTower.supervisors.noticeBatchMinutes`; with 0, each change comes as it happens.
 
@@ -974,6 +974,20 @@ Respond to each later notice the same way and ask again if the row calls for a m
 set your own alarm or check on a schedule. You receive no more notices about the row after the 4-hour notice, which ends
 with "This is the last notice about this row."
 
+### A long turn with no change to the plan
+
+In "Conversations you manage changed:", a line can say that a conversation "has been working for <N> minutes in one
+turn, since <HH:MM> UTC, and its plan has not changed since <HH:MM> UTC". Agent Tower sends it only to you as the
+conversation's lead, once the turn has worked 30 minutes with the plan's rows, their states and its status as they were.
+It comes again 1, 2 and 4 hours after the first one while the same turn is still working and the plan still has not
+changed. Such a line says the conversation "is still working in the same turn" and "you were told 1 hour ago"; the
+fourth ends with "This is the last notice about this turn." A change of the plan starts the count again, and the notices
+stop when the turn ends or the conversation waits for the user.
+
+Read the conversation's latest reply (see "Reading a conversation"). A long build or test run often keeps a turn going;
+then nothing needs doing. If it is stuck, send it one message, and mark it as your own reminder as step 3 under "Each
+message from the user" directs. The notices wake you, so do not set your own alarm to watch a long turn.
+
 ### Questions the user has already answered
 
 At the start of every turn, check the list to see how many questions each conversation you lead has waiting for the
@@ -990,10 +1004,10 @@ dropped>); ...` refers to a conversation you lead. Its top-level rows are those 
 closed inside another row is not reported.
 
 After the turn ends, whoever started it, Agent Tower checks for closed top-level rows when the conversation is idle, has
-stopped with a reply the user has not read, or has only background work left running. You see those rows in the next
-notice you get for another reason. Agent Tower reports each closed row once, retrying a little later if the notice does
-not reach you. A row closed in a turn you started comes with that turn's "finished its turn." line. `steward-peek.js`
-with the conversation's session id shows its latest reply.
+stopped with a reply the user has not read, or has only background work left running. You see those rows in a notice on
+the schedule above, with the other changes gathered since the last notice. Agent Tower reports each closed row once,
+retrying a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's
+"finished its turn." line. `steward-peek.js` with the conversation's session id shows its latest reply.
 
 
 ## Handoffs
@@ -1062,6 +1076,10 @@ Notices normally wake you. Agent Tower sends one when a conversation you lead st
 new question for the user, or finishes the first turn after a message you sent it
 (see Notices).
 
+Agent Tower also tells you when a conversation you lead has stopped with rows in progress or has worked a long time in
+one turn with no change to its plan, so you need no alarm of your own to watch the conversations you lead, also while
+the user is away.
+
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
 a point in time, or a long task elsewhere.
 
@@ -1075,25 +1093,18 @@ result is in.
 
 ### Recurring alarms
 
-Use a recurring alarm only when you cannot write a command to check what one of your `build` or `other` rows waits for,
-or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time the
-alarm fires, it wakes you for a whole turn. If you have nothing to do, you reply only "-", and your panel keeps a row of
-empty tool calls for that turn. Delete the alarm as soon as you no longer need it.
+Use a recurring alarm only when you cannot write a command to check what one of your `build` or `other` rows waits for.
+Each time the alarm fires, it wakes you for a whole turn. If you have nothing to do, you reply only "-", and your panel
+keeps a row of empty tool calls for that turn. Delete the alarm as soon as you no longer need it.
 
 While any row of your plan waiting on `build` or `other` is open and you cannot check it with a command, keep a
 recurring alarm that wakes you every 15 to 30 minutes. When it fires, check each of those rows and move it forward if
-you can. When the last one closes, delete the 15-to-30-minute alarm with `CronDelete`.
+you can. When the last one closes, delete the 15-to-30-minute alarm with `CronDelete`. Claude Code deletes a recurring
+alarm after a number of days, and the prompt of its last run says so; if such a row is still open then, create the
+alarm again.
 
-When the user says they are leaving or going to sleep, create a recurring alarm for every 5 minutes with `CronCreate`,
-and set `durable` to `true` so the alarm survives a window restart. Each time it fires, check the conversations you lead
-and any rows waiting on `build` or `other`. Delete this alarm when the user tells you to stop. If any of those rows are
-still open then and you cannot check them with a command, create the 15-to-30-minute alarm again. Claude Code deletes a
-recurring alarm after a number of days, and the prompt of its last run says so; if the user is still away, replace it
-with a new 5-minute alarm.
-
-Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
-running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In each alarm's prompt,
-say that this is an alarm, not a message from the user, and state what to check.
+Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. In each alarm's prompt, say that
+this is an alarm, not a message from the user, and state what to check.
 
 ## Scheduled tasks
 
