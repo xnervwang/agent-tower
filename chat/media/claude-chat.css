@@ -84,6 +84,15 @@ body.vscode-high-contrast[data-look="panel"] {
 body.vscode-high-contrast-light[data-look="panel"] {
   --at-fill-hover: var(--vscode-list-hoverBackground);
 }
+/* The line down a turn's steps on a Claude Code page (chat-log.css and chat-look.css .tl::after), as the Claude Code
+   panel's new look draws its rail: the text's colour 12% of the way from nothing, the theme's contrast border in a high
+   contrast theme. It is a token of its own, so that the hairlines of rules and boxes keep theirs (--at-hairline). */
+body[data-agent="Claude Code"] {
+  --step-rail: color-mix(in srgb, var(--cc-primary) 12%, transparent);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] {
+  --step-rail: var(--vscode-contrastBorder);
+}
 /* The lines and fills the page's rules already use, from the tokens. */
 body[data-look="panel"] {
   --line: var(--at-hairline);
@@ -875,7 +884,7 @@ body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[d
   top: 0;
   bottom: auto;
   height: calc(var(--dot-mid) - 7px);
-  background: var(--line);
+  background: var(--step-rail, var(--line));
 }
 body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
   content: '';
@@ -884,7 +893,22 @@ body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[d
   top: calc(5px + .5lh + 7px);
   bottom: 0;
   width: 1px;
-  background: var(--line);
+  background: var(--step-rail, var(--line));
+}
+/* A notice or a message folded to one line that the line down a turn's steps runs past (chat.js markLines marks it
+   `through`), as the Claude Code panel's new look draws its rail past a notice with steps before and after it: the
+   whole height of the row, in the steps' column. A folded message keeps the room over and under it inside its row, so
+   that the line has no gap there, and the step after it none over it: the 8px under the message is the room the two
+   rows' margins made, which is no less than what a step after your message keeps over it (a thinking row's 6.75px). */
+body[data-agent="Claude Code"] #log :is(.notice, .msg.user.line-msg)[data-steps="through"] {
+  background: linear-gradient(var(--step-rail, var(--line)) 0 0) 6px 0 / 1px 100% no-repeat;
+}
+body[data-agent="Claude Code"] #log .msg.user.line-msg[data-steps="through"] {
+  margin-block: 0;
+  padding-block: 8px;
+}
+body[data-agent="Claude Code"] #log .msg.user.line-msg[data-steps="through"] + .tl {
+  margin-top: 0;
 }
 /* On an OpenCode page the dot of a call and of an answered question is level with the row's name, under the line of the
    row's time and figures written over the name, however high the fonts make that line or however many lines it takes,
@@ -912,7 +936,7 @@ body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagen
   top: 0;
   bottom: calc(anchor(--cc-row-name center, calc(100% - var(--cc-meta-h, 0px) - 14.5px)) + 7px);
   height: auto;
-  background: var(--line);
+  background: var(--step-rail, var(--line));
 }
 body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
   content: '';
@@ -921,7 +945,7 @@ body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagen
   top: calc(anchor(--cc-row-name center, calc(var(--cc-meta-h, 0px) + 14.5px)) + 7px);
   bottom: 0;
   width: 1px;
-  background: var(--line);
+  background: var(--step-rail, var(--line));
 }
 /* On a Claude Code or OpenCode page, as the Claude Code panel's new look offers them under the latest reply only: under
    a failed row other than the latest (.last-fail, chat.js markLines) Copy and Bookmark show while the pointer or the

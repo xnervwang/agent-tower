@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.7.0 - 2026-12-24
+
+### New
+
+- In the conversation deletion confirmation, if a registered worktree is on a local branch, you can select `branch <name>` below the worktree. The item is ticked by default if the default branch or its upstream already has the same content for every file the local branch changed since the two diverged. Squash merges and cherry-picks count. Otherwise, the item is unticked and shows why, for example `1 file differs from main`. The worktree is removed before the selected local branch is deleted. Remote branches are never deleted. When there is no confirmation list, as with a temporary conversation deleted when its countdown ends or the cleanup of old archived conversations, the local branch is deleted only if the item would be ticked by default.
+
+### Changes
+
+- In the **Conversations** sidebar, a coloured alarm clock appears before the conversation title when a scheduled task is set to send its prompt there. It replaces a small, thin outline in the text colour that was easy to miss among the row's other marks, matches the size of the agent's letter icon at the start of the row and looks the same in light and dark themes. **Session History** shows the same clock beside conversation titles.
+- On Claude Code pages, the line joining a turn's tool calls and step dots matches the line in the **Claude Code** panel. When a reply comments on the next tool call in a single line, that part of the reply has its own step dot again. Between steps, the line continues through a notice that a background task has ended or through a message folded to one line, such as a subagent's report. The line uses a faint text colour, or the contrast border colour in a high contrast theme.
+- In Focus view on a Claude Code page, a call counts as blocked whenever its row says **Blocked**, whether a hook, a settings rule, Don't ask mode or auto mode refuses it. A blocked, declined or stopped call puts the panel's warning dot on the folded line of its run of calls and on that run's **Collapse** row, unless another call in the run fails.
+
+### Fixes
+
+- In an open Claude Code conversation, Agent Tower now stops keeping each model call's token usage figures once the turn ends. Previously, it held those figures until the conversation closed.
+
 ## 2.6.0 - 2026-12-23
 
 ### New

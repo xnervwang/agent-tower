@@ -60,9 +60,9 @@ test('a Claude Code call\'s and answered question\'s dot is on the middle of the
   const mid = of(RULES, `${CLAUDE}[data-steps="mid"]::after`);
   const low = of(RULES, `${CLAUDE}[data-steps="mid"] > .meta::after`);
   assert.deepEqual({ top: mid.top, bottom: mid.bottom, height: mid.height, background: mid.background },
-    { top: '0', bottom: 'auto', height: 'calc(var(--dot-mid) - 7px)', background: 'var(--line)' }, 'on a step between two others down to 7px over the dot, with no gradient');
+    { top: '0', bottom: 'auto', height: 'calc(var(--dot-mid) - 7px)', background: 'var(--step-rail, var(--line))' }, 'on a step between two others down to 7px over the dot, with no gradient');
   assert.deepEqual({ content: low.content, position: low.position, left: low.left, top: low.top, bottom: low.bottom, width: low.width, background: low.background },
-    { content: "''", position: 'absolute', left: '6px', top: 'calc(5px + .5lh + 7px)', bottom: '0', width: '1px', background: 'var(--line)' }, 'and on from 7px under it, drawn by the time line\'s box');
+    { content: "''", position: 'absolute', left: '6px', top: 'calc(5px + .5lh + 7px)', bottom: '0', width: '1px', background: 'var(--step-rail, var(--line))' }, 'and on from 7px under it, drawn by the time line\'s box');
   assert.ok(compare(specificity(`${CLAUDE}[data-steps="mid"]::after`), specificity('body .tl[data-steps="mid"]::after')) > 0, 'over every page\'s gradient');
   assert.ok(compare(specificity(`${CLAUDE}::before`), specificity('body .tl::before')) > 0, 'and wins over every page\'s dot');
   assert.ok(compare(specificity(`${CLAUDE}::after`), specificity('body .tl::after')) > 0, 'and over every page\'s line');
@@ -89,7 +89,7 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   const low = of(RULES, `${ROW}[data-steps="mid"] > .meta::after`);
   assert.equal(first.top, `calc(${MID} + 7px)`, 'from 7px under the first step\'s dot');
   assert.deepEqual({ top: rest.top, bottom: rest.bottom, height: rest.height, background: rest.background },
-    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - ${META} - 14.5px)) + 7px)`, height: 'auto', background: 'var(--line)' },
+    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - ${META} - 14.5px)) + 7px)`, height: 'auto', background: 'var(--step-rail, var(--line))' },
     'down to 7px over the dot of the others, in one piece');
   assert.deepEqual({ content: low.content, position: low.position, top: low.top, bottom: low.bottom },
     { content: "''", position: 'absolute', top: `calc(${MID} + 7px)`, bottom: '0' }, 'and on from 7px under the dot of a step between two');

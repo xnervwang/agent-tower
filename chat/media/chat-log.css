@@ -754,7 +754,7 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--line);
+  background: var(--step-rail, var(--line));
 }
 .tl > .meta {
   float: left;

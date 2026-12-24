@@ -34,15 +34,33 @@
     restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
     /* A bell, the mark of a reply not read. */
     mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
-    /* An alarm clock, the mark of a conversation a scheduled task will send to. */
-    alarm: ['M8 4a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9z', 'M8 6.5v2l1.5 1', 'M2.5 5l2.5-2.5', 'M13.5 5L11 2.5', 'M5 12l-1.5 1.5', 'M11 12l1.5 1.5'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
   };
+  /* The alarm clock of a conversation a scheduled task will send to, on the same grid but in colour, as the emoji is
+     drawn: its legs, two bells, its body, its face and its hands, each a path of its own that session-row.css fills by
+     its class (.sl-al-*), in the same colours in every theme, as the status dots are. */
+  const ALARM = [
+    ['sl-al-leg', 'M4.9 12.7L3.4 14.4M11.1 12.7l1.5 1.7'],
+    ['sl-al-bell', 'M1.3 5.7A3.4 3.4 0 0 1 5.7 1.3z'],
+    ['sl-al-bell', 'M10.3 1.3A3.4 3.4 0 0 1 14.7 5.7z'],
+    ['sl-al-body', 'M8 3a5.6 5.6 0 1 1 0 11.2a5.6 5.6 0 0 1 0-11.2z'],
+    ['sl-al-face', 'M8 4.6a4 4 0 1 1 0 8a4 4 0 0 1 0-8z'],
+    ['sl-al-hand', 'M8 6.3v2.5l1.7 1.1'],
+  ];
+  /* The alarm clock as an svg element of `doc`. */
+  function alarmClock(doc) {
+    const s = doc.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 16 16');
+    s.setAttribute('class', 'sl-clock');
+    s.setAttribute('aria-hidden', 'true');
+    for (const [cls, d] of ALARM) { const p = doc.createElementNS(SVG, 'path'); p.setAttribute('class', cls); p.setAttribute('d', d); s.appendChild(p); }
+    return s;
+  }
   /* The hover of a supervisor's icon. */
   const STEWARD_WORDS = 'A supervisor: it looks after other conversations';
   /* The hover of the alarm clock before the title of a conversation a scheduled task will send to. The row draws it
-     (ICONS.alarm), as it draws the bell, so that it shows without an emoji font; a chat tab's title, which is text,
+     (ALARM), as it draws the bell, so that it shows without an emoji font; a chat tab's title, which is text,
      has the character instead (src/title-marks.js ALARM). */
   const ALARM_WORDS = 'A scheduled task sends its prompt to this conversation';
   /* The row's buttons, in their order, with their names. */
@@ -91,7 +109,8 @@
   }
 
   /* The building blocks a row is made of, for a page that has none of its own: el(tag, cls, text), icon(name, cls),
-     button(cls, title, ...kids) and setText(e, text), as the session list page has them. */
+     button(cls, title, ...kids) and setText(e, text), as the session list page has them, and the document they make
+     their elements in (doc). */
   function kit(doc) {
     const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const icon = (name, cls = 'sl-icon') => {
@@ -104,12 +123,13 @@
     };
     const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
     const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
-    return { el, icon, button, setText };
+    return { el, icon, button, setText, doc };
   }
 
   /*
    * The row painter of one page. `o`:
    *   el, icon, button, setText   the page's building blocks (kit())
+   *   doc                         the page's document, in which the row's alarm clock is drawn (alarmClock())
    *   themeColor(id)              the CSS colour of a theme colour id, '' for none
    *   setLogo(img, sourceId)      puts the agent's logo in the row's image
    *   rowLogo(img, sourceId, dot, alive, steward)  optional: puts the row's icon for its dot and whether its
@@ -142,7 +162,7 @@
       logo.append(img, dot);
       const name = el('span', 'sl-name');
       const alarm = el('span', 'sl-alarm');
-      alarm.appendChild(icon('alarm'));
+      alarm.appendChild(alarmClock(o.doc));
       alarm.hidden = true;
       alarm.title = ALARM_WORDS;
       alarm.setAttribute('aria-hidden', 'true');
@@ -288,5 +308,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
+  return { ICONS, ALARM, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
 }));

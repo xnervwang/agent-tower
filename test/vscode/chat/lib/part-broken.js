@@ -15,8 +15,10 @@
  * claude program, lib/claude-program.js) and a new OpenCode one,
  * three turns whose remark throws arrive in each order a real conversation can bring them in, update by update as the
  * extension posts a turn's events: all at once; the remark first, its words drawn and thrown before its call comes; and
- * the call in the same moment as the remark, before its words are drawn. On both pages, whose replies' one-line texts
- * before a call stay replies, each card is a box at the column's edge, drawn the same in all three.
+ * the call in the same moment as the remark, before its words are drawn. On the Claude Code page, where a reply's
+ * one-line text before its call is a step, each card is the remark's step, a red dot on the line down to the call; on
+ * the OpenCode page, whose replies' one-line texts before a call stay replies, a box at the column's edge; drawn the
+ * same in all three.
  */
 const fs = require('fs');
 const path = require('path');
@@ -268,10 +270,17 @@ async function arrival(t, agent, take) {
         await sleep(300);
       }
     }
-    /* On either page, a reply's text stays a reply when its call arrives, and its card stays the same box. */
     const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && !!last.callId && last.callId === callOf.get(i + 1) ? last : null; }, 10000, 100);
-    check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
-      `${agent}, ${order.name}: the card is still a box at the column's edge after its call arrives, not on the call's line`, got || (await cards()).slice(before));
+    if (engine === 'claude') {
+      /* On a Claude Code page the remark becomes a step once its call arrives, and its card stands as that step. */
+      const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(String(c || '')); return !!m && Number(m[1]) > 150 && Number(m[1]) > Number(m[2]) + 60 && Number(m[1]) > Number(m[3]) + 40; };
+      check(!!got && got.step && got.steps === 'first' && got.callSteps === 'last' && red(got.dot) && got.line === 'block' && got.indent >= 15,
+        `${agent}, ${order.name}: once its call arrives the card is the remark's step, a red dot on the line down to the call`, got || (await cards()).slice(before));
+    } else {
+      /* On an OpenCode page a reply's text stays a reply when its call arrives, and its card stays the same box. */
+      check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
+        `${agent}, ${order.name}: the card is still a box at the column's edge after its call arrives, not on the call's line`, got || (await cards()).slice(before));
+    }
   }
   const all = await cards();
   const same = (c) => JSON.stringify({ ...c, call: undefined, callId: undefined });
@@ -283,7 +292,7 @@ async function arrival(t, agent, take) {
   await sleep(500);
   await page.mouse.move(2, 450);
   await take({ features: ['part could not be drawn, in the order a turn comes'], part: '#workbench\\.parts\\.editor',
-    expect: `A ${agent} conversation in a tab scrolled to its end: "Turn 2: print a word." and "Turn 3: print a word." whole, with the end of turn 1 above them, each turn drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; the box starts at the column's left edge, where the replies' words do, with no dot and no line, and the ${engine === 'claude' ? 'Bash' : 'bash'} row "echo after1" (after2, after3) under it has its green dot.${engine === 'claude' ? ' No sign-in page over the conversation; a line about the folder not being trusted may show, as the step answered Claude Code\'s question about it with Cancel.' : ''}` });
+    expect: `A ${agent} conversation in a tab scrolled to its end: "Turn 2: print a word." and "Turn 3: print a word." whole, with the end of turn 1 above them, each turn drawn the same: under your message a box with rounded corners, a thin edge and a darker fill holding "Something went wrong" in light red, "Couldn't show this part.", an underlined "Show logs" and "Error rendering content: row made to throw by the window test"; ${engine === 'claude' ? 'the box is indented as the Bash row\'s words are, with a red dot at the left of its first line, and a thin line runs from that dot down to the green dot of the Bash row "echo after1" (after2, after3) under it, the line ending at that dot. No box sits at the column\'s edge without a dot, and no Bash row has its line broken above its dot.' : 'the box starts at the column\'s left edge, where the replies\' words do, with no dot and no line, and the bash row "echo after1" (after2, after3) under it has its green dot.'}${engine === 'claude' ? ' No sign-in page over the conversation; a line about the folder not being trusted may show, as the step answered Claude Code\'s question about it with Cancel.' : ''}` });
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
 }
 

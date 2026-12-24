@@ -139,7 +139,7 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
   const blocked = (it) => !!X.blockOf(it);
   const calls = [{ id: 'a', name: 'Bash', state: 'error', result: 'Exit code 2' }, { ...call, id: 'b' }, { id: 'c', name: 'Bash', state: 'done' }];
   assert.equal(FV.lineWords(calls, { blocked, exitCode: (it) => /Exit code/.test(it.result || '') }).text, 'Ran 2 commands · 1 failed · 1 blocked', 'Focus view\'s line counts it as blocked, after the failures');
-  assert.match(PAGE, /blocked: \(it\) => !!CL && !!CL\.blockOf\(it\),/);
+  assert.match(PAGE, /blocked: \(it\) => \(!!CL && !!CL\.blockOf\(it\)\) \|\| \(!!CEW && \(CEW\.heldWord\(it\) \|\| \{\}\)\.word === 'Blocked'\),/);
   assert.match(PAGE, /else if \(blocked\) entry\.state\.textContent = 'Blocked';/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('auto-blocked', !!blocked\);/);
 });

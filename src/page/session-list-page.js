@@ -211,8 +211,6 @@ function dimShare(fg, bg, least) {
     filter: ['M2.5 3h11L9.5 8v4.5l-3 1V8z'],
     /* A bell, the mark of a reply not read. */
     mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
-    /* An alarm clock, the mark of a conversation a scheduled task will send to. */
-    alarm: ['M8 4a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9z', 'M8 6.5v2l1.5 1', 'M2.5 5l2.5-2.5', 'M13.5 5L11 2.5', 'M5 12l-1.5 1.5', 'M11 12l1.5 1.5'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
     tab: ['M2.5 12.5v-8h4l1 1.5h6v6.5z'],
@@ -457,7 +455,7 @@ function dimShare(fg, bg, least) {
      section's rows are a list and each row an item of it, so that a screen reader reads the name the row is given
      (rowName); the buttons in a row stay buttons of their own. */
   const { makeRow, fillRow, markTitle } = agentTowerSessionRow.createRowPainter({
-    el, icon, button, setText, themeColor, setLogo, rowLogo,
+    el, icon, button, setText, doc: document, themeColor, setLogo, rowLogo,
     term: () => term(),
     restricted: () => !!model.restricted,
     sig: () => [ui.searchOpen && ui.search, logos.version, light(), model.restricted],

@@ -202,7 +202,7 @@
   /* A source's supervisor icon (src/session-history.js stewards), which a supervisor's row has after its title. */
   const stewardOf = (sourceId) => { const l = list && list.stewards && list.stewards[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const painter = Row.createRowPainter({
-    el, icon, button, setText,
+    el, icon, button, setText, doc: document,
     themeColor: (id) => (id ? `var(--vscode-${String(id).replace(/\./g, '-')})` : ''),
     setLogo: (img, sourceId) => { const src = logoOf(sourceId) || Row.letterLogo(labels()[sourceId] || sourceId); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labels()[sourceId] || sourceId; },
     stewardMark: (img, sourceId) => { const src = stewardOf(sourceId); if (!src) return false; if (img.getAttribute('src') !== src) img.setAttribute('src', src); return true; },

@@ -116,7 +116,7 @@ function readHeaded() {
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, mid: (b.top + b.bottom) / 2 }; };
   const ink = (v) => { const x = document.createElement('span'); x.style.color = v; log.append(x); const c = getComputedStyle(x).color; x.remove(); return c; };
   const reply = [...log.querySelectorAll(':scope > .msg.reply:not(.remark)')].pop();
-  const remark = log.querySelector(':scope > .msg.reply.remark');
+  const remark = log.querySelector(':scope > .msg.reply.remark-step');
   const timeOf = (row) => { const m = row && row.querySelector(':scope > .meta'); const t = m && m.querySelector('.time'); return { m, t }; };
   const r = timeOf(reply), k = timeOf(remark);
   const firstWord = (row) => { const md = row && row.querySelector(':scope > .md'); const n = md && document.createTreeWalker(md, NodeFilter.SHOW_TEXT, { acceptNode: (x) => (x.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }).nextNode();
@@ -342,9 +342,13 @@ async function run(t) {
         check(!!h && !!h.meta && h.buttons.length === 2 && h.buttons.every((b) => Math.abs(mid(b) - mid(h.meta)) <= 1),
           `on the ${p.agent} page that time line is level with Copy and Bookmark`, h && { meta: h.meta, buttons: h.buttons });
       }
-      /* No page draws a short reply before a call as a remark: a Codex page's timeline is its own, and on a Claude Code or
-         OpenCode page that reply stays a reply, so its words do not move when the call comes (chat.js markLines). */
-      if (level === 1 && p.engine !== 'codex') {
+      /* A Claude Code page draws a short reply before a call as a remark step, as the Claude Code panel's new look does,
+         its time line still before its words in the reading ink with no letter spacing; an OpenCode page keeps that reply
+         a reply, and a Codex page's timeline is its own (chat.js markLines). */
+      if (level === 1 && p.engine === 'claude') {
+        check(!!h && !!h.remark && h.remark.before && !!h.remark.meta && !!h.remark.word && h.remark.meta.bottom <= h.remark.word.top + 4 && h.remark.color === h.read && h.remark.spacing === 'normal',
+          `on the ${p.agent} page the short reply before a call is a remark step, its time line over its words in the reading ink with no letter spacing`, h && h.remark);
+      } else if (level === 1 && p.engine !== 'codex') {
         check(!!h && !h.remark, `on the ${p.agent} page the short reply before a call is not made a remark`, h && h.remark);
       }
     }
