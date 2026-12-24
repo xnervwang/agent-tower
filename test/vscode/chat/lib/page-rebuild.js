@@ -12,11 +12,12 @@
  * Then, in the secondary side bar, a chat page that VS Code never shows: with one conversation's page shown there,
  * another conversation opens in its place while the page shown gets a load event (lateLoad), as one still loading
  * would. The new page, which asked for its view and did not get it, is built again; that page is shown there and
- * answers a message. The side bar is left as the step found it.
+ * answers a message. The steps' search for a page (frameWith in ./window.js) passes over the one never shown and gives
+ * the one built again. The side bar is left as the step found it.
  */
 const fs = require('fs');
 const path = require('path');
-const { NEW_IN_SIDEBAR } = require('./window');
+const { NEW_IN_SIDEBAR, frameWith, pendingFrame } = require('./window');
 const { sideLeftAsFound } = require('./editor-room');
 
 const PREFIX = 'xnervwang.agent-tower-';
@@ -235,11 +236,20 @@ async function run(t) {
       check(late.conversation === y, 'the page shown gets a load event as the new conversation\'s page is written into its hidden frame', late);
       const hidden = await sidePage(y, false, 2000);
       check(!!hidden, 'VS Code keeps that page in its hidden frame, as when the page before it loads that late', { y });
-      const built = await until(async () => { const b = await builds(y); return b && b.views && b.views.built >= 1 ? b : null; }, 15000, 200);
+      /* That frame has the page and lies in a webview on the screen, all frameWith asked of a frame before it left out
+         the ones a webview has not shown yet; with no other page of conversation y it was the one handed over. */
+      const given = hidden ? await frameWith(page, '#input', 30000, y) : null;
+      const givenPending = given ? await pendingFrame(given).catch(() => null) : null;
+      const built =await until(async () => { const b = await builds(y); return b && b.views && b.views.built >= 1 ? b : null; }, 15000, 200);
       check(!!built && built.views.built === 1 && !built.views.gaveUp, 'the page, which asked for its view and did not take it, is built again once', built || await builds(y));
       const fy = await sidePage(y, true, 30000);
       const yView = fy ? await until(() => viewed(fy), 30000, 300) : null;
       check(!!yView, 'the page built again is shown in the side bar, with its view', { y, model: yView });
+      if (hidden) {
+        check(!!given && given !== hidden && givenPending === false && given === fy,
+          'frameWith passes over the page kept in the hidden frame and gives the page built again, once it is shown',
+          { y, given: !!given, sameAsHidden: given === hidden, pending: givenPending, sameAsShown: !!given && given === fy });
+      }
       if (fy && yView) {
         await fy.fill('#input', 'Say: shown at last');
         await fy.press('#input', 'Enter');
