@@ -314,3 +314,20 @@ body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .
 body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-end.failed {
   color: var(--cc-error-text, var(--vscode-errorForeground));
 }
+/* Another notice of a task's (a monitor's event, the end of its stream): its words in the line's quiet ink. */
+body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-words {
+  overflow-wrap: anywhere;
+}
+/* What a monitor saw, under its line: the panel's well with its edge, in the code font, each line as it came. */
+body[data-agent="Claude Code"] #log .notice.sys-line > .task-event {
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--cc-well-border);
+  border-radius: 6px;
+  background: var(--cc-well);
+  color: var(--cc-primary);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--cc-row-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

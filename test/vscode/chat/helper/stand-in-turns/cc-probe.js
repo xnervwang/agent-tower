@@ -51,6 +51,13 @@
  *              the same way; once `bgcmds-2` opens the third is stopped as the app's stop_task stops it, with no record
  *              of its notice and no turn. Each notice says how long its command ran (BGCMDS.ran), as Claude Code
  *              2.1.351 gives it
+ *   midnotices the model runs MIDNOTICES.background in the background, starts MIDNOTICES.monitor and runs
+ *              MIDNOTICES.wait in the foreground; while that command runs the background one completes and the monitor
+ *              sees its lines and its stream ends, and once its result is in the program takes up the notices that came
+ *              meanwhile into the turn, as Claude Code 2.1.357 does: each on its output as a replayed user message of
+ *              origin task-notification (the command's end, each of the monitor's events, the end of its stream) and
+ *              in its transcript as a queued_command attachment. The model then runs MIDNOTICES.after and ends the turn
+ *              with MIDNOTICES.done
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const crypto = require('crypto');
@@ -171,6 +178,18 @@ const BGCMDS = Object.freeze({
   started: 'Started all three.',
   answers: Object.freeze(['The docs build finished.', 'The link check failed with exit code 1.']),
   gates: Object.freeze(['bgcmds-0', 'bgcmds-1', 'bgcmds-2']),
+});
+/* The calls and words of the midnotices turn: a command in the background and a monitor, whose notices come while a
+   command in the foreground runs. */
+const MIDNOTICES = Object.freeze({
+  background: Object.freeze({ command: 'npm run docs:build', description: 'Build the docs', run_in_background: true }),
+  monitor: Object.freeze({ command: 'tail -f logs/app.log | grep --line-buffered ERROR', description: 'Errors in the app log', timeout_ms: 300000 }),
+  events: Object.freeze(['ERROR upload timed out', 'ERROR retry failed', 'ERROR disk full']),
+  wait: Object.freeze({ command: 'npm test', description: 'Run the tests' }),
+  waitOutput: 'All 12 tests passed.',
+  after: Object.freeze({ command: 'git status --short', description: 'Show the changes' }),
+  afterOutput: ' M src/retry.js',
+  done: 'The tests pass, and the app log shows three errors.',
 });
 /* The notice the program gives the model once a command it ran in the background (task `taskId`, call `toolId`,
    output in `file`) has ended with `status` and `summary`, as its transcript writes it. */
@@ -432,10 +451,71 @@ async function play(ctx, words) {
       if ((await kit.gate(B.gates[2])) === null) return;
       ended(2, 'killed', 'stopped', B.commands[2].description, '');
     })();
+  } else if (what === 'midnotices') {
+    const N = MIDNOTICES;
+    const [bgCall, monCall, waitCall, afterCall] = [0, 1, 2, 3].map(() => ctx.id('toolu'));
+    const [bgTask, monTask, waitTask] = [0, 1, 2].map(() => ctx.id('task'));
+    const [bgRun, monRun] = [0, 1].map(() => ctx.id('run'));
+    const bgFile = kit.fileOf(`${bgTask}.output`);
+    const monFile = kit.fileOf(`${monTask}.output`);
+    try { fs.writeFileSync(bgFile, 'built 12 pages\n'); fs.writeFileSync(monFile, `${N.events.join('\n')}\n`); } catch (_) { /* no file */ }
+    const away = new Map();
+    const listed = () => kit.sys(ctx, 'background_tasks_changed', { tasks: [...away.values()] });
+    const ran = (id, out) => ctx.result(id, out, { stdout: out, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    ctx.answer([{ type: 'tool_use', id: bgCall, name: 'Bash', input: N.background }], 'tool_use');
+    away.set(bgTask, { task_id: bgTask, run_id: bgRun, task_type: 'local_bash', description: N.background.description, start_time: Date.now() });
+    listed();
+    kit.sys(ctx, 'task_started', { task_id: bgTask, run_id: bgRun, tool_use_id: bgCall, description: N.background.description, is_backgrounded: true, task_type: 'local_bash' });
+    kit.backgroundResult(ctx, bgCall, bgTask, bgFile);
+    ctx.answer([{ type: 'tool_use', id: monCall, name: 'Monitor', input: N.monitor }], 'tool_use');
+    away.set(monTask, { task_id: monTask, run_id: monRun, task_type: 'local_bash', description: N.monitor.description, start_time: Date.now() });
+    listed();
+    kit.sys(ctx, 'task_started', { task_id: monTask, run_id: monRun, tool_use_id: monCall, description: N.monitor.description, is_backgrounded: true, task_type: 'local_bash' });
+    ctx.result(monCall, `Monitor started (task ${monTask}, expires in 5m unless the source ends first; you get one notice at expiry \u2014 re-arm if you still need the watch). `
+      + 'You will be notified on each event. Keep working \u2014 do not poll or sleep. Events may arrive while you are waiting for the user \u2014 an event is not their reply.',
+    { taskId: monTask, timeoutMs: N.monitor.timeout_ms, persistent: false });
+    ctx.answer([{ type: 'tool_use', id: waitCall, name: 'Bash', input: N.wait }], 'tool_use');
+    kit.sys(ctx, 'task_started', { task_id: waitTask, run_id: ctx.id('run'), tool_use_id: waitCall, description: N.wait.description, is_backgrounded: false, task_type: 'local_bash' });
+    await new Promise((r) => setTimeout(r, 800));
+    /* While the command runs: the background command completes, and the monitor's stream ends. */
+    const bgSummary = `Background command "${N.background.description}" completed (exit code 0)`;
+    kit.sys(ctx, 'task_updated', { task_id: bgTask, run_id: bgRun, patch: { status: 'completed', end_time: Date.now() } });
+    kit.sys(ctx, 'task_notification', { task_id: bgTask, run_id: bgRun, tool_use_id: bgCall, status: 'completed', output_file: bgFile, summary: bgSummary, duration_ms: 5020 });
+    away.delete(bgTask);
+    listed();
+    await new Promise((r) => setTimeout(r, 800));
+    const monSummary = `Monitor "${N.monitor.description}" stream ended`;
+    kit.sys(ctx, 'task_updated', { task_id: monTask, run_id: monRun, patch: { status: 'completed', end_time: Date.now() } });
+    kit.sys(ctx, 'task_notification', { task_id: monTask, run_id: monRun, tool_use_id: monCall, status: 'completed', output_file: monFile, summary: monSummary, duration_ms: 9022 });
+    away.delete(monTask);
+    listed();
+    await new Promise((r) => setTimeout(r, 800));
+    kit.sys(ctx, 'task_notification', { task_id: waitTask, status: 'completed', output_file: '', summary: N.wait.description, duration_ms: 2400 });
+    ran(waitCall, N.waitOutput);
+    /* The notices the program takes up after that result, in the order they came: replayed on its output and kept as
+       queued_command attachments. */
+    const notices = [
+      { run: bgRun, text: commandNotice(bgTask, bgCall, bgFile, 'completed', bgSummary) },
+      ...N.events.slice(0, -1).map((e) => ({ run: '', text: ['<task-notification>', `<task-id>${monTask}</task-id>`, `<summary>Monitor event: "${N.monitor.description}"</summary>`, `<event>${e}</event>`, '</task-notification>'].join('\n') })),
+      { run: monRun, text: ['<task-notification>', `<task-id>${monTask}</task-id>`, `<tool-use-id>${monCall}</tool-use-id>`, `<output-file>${monFile}</output-file>`, '<status>completed</status>',
+        `<summary>${monSummary}</summary>`, `<event>${N.events[N.events.length - 1]}</event>`, '</task-notification>'].join('\n') },
+    ];
+    for (const n of notices) {
+      const uuid = crypto.randomUUID();
+      const at = new Date().toISOString();
+      const origin = { kind: 'task-notification', producer: 'session-task', ...(n.run ? { runId: n.run } : {}) };
+      ctx.out({ type: 'user', message: { role: 'user', content: n.text }, parent_tool_use_id: null, ...ctx.base(), uuid, timestamp: at, isReplay: true, origin });
+      ctx.keep({ type: 'attachment', attachment: { type: 'queued_command', prompt: n.text, source_uuid: uuid, delivery_id: crypto.randomUUID(), commandMode: 'task-notification', origin,
+        rowSource: 'recorded', timestamp: at }, timestamp: at });
+    }
+    ctx.answer([{ type: 'tool_use', id: afterCall, name: 'Bash', input: N.after }], 'tool_use');
+    ran(afterCall, N.afterOutput);
+    ctx.answer([{ type: 'text', text: N.done }], 'end_turn');
+    ctx.end(N.done, { num_turns: 5 });
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES };
