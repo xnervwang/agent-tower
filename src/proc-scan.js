@@ -27,8 +27,8 @@
  *
  * A process whose file the child had open when it was killed, while one of the child's threads slept uninterruptibly,
  * is left out of the reads of the runs that follow for `skipMs` (by pid and start time, so that a pid since given to
- * another process is read again): one stuck process does not keep every later reading from finishing, and once that
- * time is up it is read again.
+ * another process is read again), and of the reads this process makes on its own thread (readable()): one stuck
+ * process does not keep every later reading from finishing, and once that time is up it is read again.
  *
  * Only this user's processes are read (readable()). A process's /proc folder belongs to its effective user; another
  * user's environment cannot be read anyway, but its command line can, and its read takes the same lock. A process of
@@ -53,12 +53,22 @@ const ownerIn = (dir) => { try { return fs.statSync(dir).uid; } catch (_) { retu
 /*
  * Whether the command line and environment of process `pid` in `proc` may be read: it is user `uid`'s (its folder's
  * owner, as `ownerOf(dir)` gives it, a stat of the folder that takes no lock of the process) and it is not one of
- * `skip` (a Set of pids found stuck). Where there are no user ids (Windows) every process is.
+ * `skip` (a Set of pids found stuck; null for none). Without `skip`, as in a read on this process's own thread, the
+ * processes this process's runner found stuck are left out, each while its pid still has the start time it had then.
+ * Where there are no user ids (Windows) every process is.
  */
-function readable(proc, pid, { uid = ownUid(), ownerOf = ownerIn, skip = null } = {}) {
-  if (skip && skip.has(Number(pid))) return false;
+function readable(proc, pid, { uid = ownUid(), ownerOf = ownerIn, skip } = {}) {
+  const n = Number(pid);
+  if (skip === undefined ? leftOut(proc, n) : skip && skip.has(n)) return false;
   if (!(uid >= 0)) return true;
   return ownerOf(path.join(proc, String(pid))) === uid;
+}
+
+/* Whether the runner of this process found process `pid` in `proc` stuck, and it has not been replaced since: its
+   stat line, which takes no lock of the process, is read only for a pid on that list. */
+function leftOut(proc, pid) {
+  const list = shared ? shared.skipped() : [];
+  return list.some((s) => s.pid === pid && String(startOf(proc, pid)) === String(s.start));
 }
 
 /* Field 22 of process `pid`'s stat line in `proc`, its start time in clock ticks after boot, or ''. A stat line takes

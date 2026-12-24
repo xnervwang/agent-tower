@@ -116,6 +116,53 @@ module.exports = {
         page.locator('#workbench\\.parts\\.panel'));
       await f.hover('.who');
       check(!!(await until(() => f.evaluate(() => !document.querySelector('[data-sup-why]')), 5000, 200)), 'and moving off takes the box away');
+      /* Conversations whose changes overlap now, as the place that sends the notices writes it beside the table
+         (src/supervisors/overlap-marks.js): Port the parser with Release supervisor in one working tree and with Docs pass
+         on another branch. A row that overlaps has two sheets and the count of those conversations, after its time, in
+         the eye's fainter colour, focusable, its box saying what the count counts, then each conversation, where it is and
+         the files; in a dark and a light theme. The file stays through the widths below, then goes. */
+      const ovFile = path.join(profile.shared, 'supervisors', 'overlaps-now.check.1.json');
+      const ovAt = Date.now(), A = 'codex:svp-a', B = 'codex:svp-b', LEAD = 'codex:svp-lead';
+      fs.writeFileSync(ovFile, JSON.stringify({ v: 1, at: ovAt, titles: { [A]: 'Port the parser', [B]: 'Docs pass', [LEAD]: 'Release supervisor' }, pairs: [
+        { kind: 'branch', a: A, b: B, at: ovAt, active: { [A]: ovAt, [B]: ovAt }, trees: { [A]: { root: '/work/parser', branch: 'parser' }, [B]: { root: '/work/docs', branch: 'docs' } },
+          files: ['src/lexer.js', 'src/parser.js', 'src/tokens.js'], n: 3 },
+        { kind: 'tree', a: A, b: LEAD, at: ovAt, active: { [A]: ovAt, [LEAD]: ovAt }, trees: { [A]: { root: '/work/parser', branch: 'parser' }, [LEAD]: { root: '/work/parser', branch: 'parser' } },
+          touched: { [A]: [['src/parser.js', ovAt]], [LEAD]: [['docs/notes.md', ovAt], ['src/parser.js', ovAt]] } }] }));
+      const marksNow = () => f.evaluate(() => Object.fromEntries([...document.querySelectorAll('li.row')].map((li) => {
+        const o = li.querySelector('.ovl'), when = li.querySelector('.when'), name = li.querySelector('.name');
+        if (!o) return [name.textContent, null];
+        const svg = o.querySelector('svg').getBoundingClientRect(), r = o.getBoundingClientRect();
+        return [name.textContent, { n: o.querySelector('.n').textContent, label: o.getAttribute('aria-label'), tab: o.getAttribute('tabindex'), after: r.left >= when.getBoundingClientRect().right - 1,
+          icon: [Math.round(svg.width), Math.round(svg.height)], colour: getComputedStyle(o).color, link: getComputedStyle(name).color, text: getComputedStyle(li).color }];
+      })));
+      const ov = await until(async () => { const x = await marksNow(); return x['Port the parser'] && x['Docs pass'] && x; }, 15000, 300);
+      const pa = (ov || {})['Port the parser'] || {}, pb = (ov || {})['Docs pass'] || {};
+      check(!!ov && pa.n === '2' && pb.n === '1' && pa.tab === '0' && pa.after && pa.icon[0] >= 12 && pa.icon[0] <= 18 && pa.icon[0] === pa.icon[1]
+        && pa.label === 'Its changes overlap with 2 other conversations: Release supervisor, Docs pass' && pb.label === 'Its changes overlap with 1 other conversation: Port the parser'
+        && pa.colour !== pa.link && pa.colour !== pa.text,
+      'a row whose changes overlap others has two sheets at the text\'s size and the count of those conversations after its time, focusable, named for a screen reader, in a fainter colour than the row\'s words and not the link colour', ov);
+      const popOf = () => f.evaluate(() => { const p = [...document.querySelectorAll('li.row .ovl .pop')].find((x) => getComputedStyle(x).display !== 'none'); const li = p && p.closest('li'); const r = p && p.getBoundingClientRect();
+        return p ? { row: li.querySelector('.name').textContent, text: p.innerText, inside: r.right <= innerWidth + 0.5 && r.left >= -0.5 } : null; });
+      /* Port the parser's mark, found by its own name: Docs pass's box names Port the parser too. */
+      const ovMark = f.locator('li.row .ovl[aria-label^="Its changes overlap with 2 other conversations"]');
+      await ovMark.focus();
+      const byKey = await until(popOf, 5000, 200);
+      check(!!byKey && byKey.row === 'Port the parser', 'the keyboard focus on it opens its box as the pointer does', byKey);
+      await ovMark.hover();
+      const pop = await until(popOf, 5000, 200);
+      const lines = pop ? pop.text.split('\n').map((l) => l.trim()).filter(Boolean) : [];
+      check(!!pop && pop.inside && sameList(lines, ['Its changes overlap with 2 other conversations', 'Release supervisor', 'Same working tree, /work/parser: edits and commits there can pick up each other\'s changes',
+        'Both changed:', 'src/parser.js', 'Docs pass', 'Branch docs in /work/docs: these files meet when the two branches are merged', 'Both changed:', 'src/lexer.js', 'src/parser.js', 'src/tokens.js']),
+      'its box says first what the count counts, then each conversation with its working tree or branch and the files both changed, inside the panel', pop);
+      const ovSpec = (tone) => ({ expect: `The Supervisor view in a ${tone} theme with the pointer on a small mark at the right end of Port the parser's row, after its time: two sheets of paper, one over the other, and the number 2, in the same faint grey as the time, not yellow, orange or red. Docs pass's row has the same mark with 1. Under Port the parser's mark a box in the theme's hover colours reads Its changes overlap with 2 other conversations; then Release supervisor in the link colour, Same working tree, /work/parser: edits and commits there can pick up each other's changes, Both changed: and src/parser.js; then Docs pass, Branch docs in /work/docs: these files meet when the two branches are merged, Both changed: and src/lexer.js, src/parser.js, src/tokens.js, each path on a line of its own. Nothing is cut off at the panel's edge.` });
+      await look('supervisor-panel-overlap-dark', ovSpec('dark'), page.locator('#workbench\\.parts\\.panel'));
+      await theme(THEMES.light);
+      await sleep(800);
+      await ovMark.hover();
+      await until(popOf, 5000, 200);
+      await look('supervisor-panel-overlap-light', ovSpec('light'), page.locator('#workbench\\.parts\\.panel'));
+      await theme(THEMES.dark);
+      await f.hover('.who');
       /* The background work a conversation of this window's chat pages started that ended without finishing, as those
          pages hear of it from its events (src/supervisors/window-events.js, src/views.js), with the conversation host not
          carrying the supervisors out, while the conversation is still in its turn: its lead is not told of it, as that
@@ -189,7 +236,7 @@ module.exports = {
           place: parts.every((r) => Math.abs(mid(r) - mid(w)) < 4) ? 'beside' : parts.every((r) => r.top >= w.bottom - 1) ? 'under' : 'split',
           over: Math.round((right - (document.body.getBoundingClientRect().right - parseFloat(getComputedStyle(document.body).paddingRight))) * 10) / 10 };
       }), 'reading the heading of the panel');
-      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor: 1 with the title in full, not cut short by an ellipsis, and a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows.` });
+      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor: 1 with the title in full, not cut short by an ellipsis, and a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows, each on one line ending with its time and a small mark of two sheets of paper with a number (2 for Port the parser, 1 for Docs pass), inside the view; where the line is short of room the row's title is cut with an ellipsis, not the mark.` });
       const seenAt = [];
       let stuck = null;
       try {
@@ -211,7 +258,18 @@ module.exports = {
           if (h) seenAt.push(h);
           const box = await panelBox.boundingBox({ timeout: WAIT_MS }).catch(() => null);
           if (box) await page.screenshot({ path: path.join(widthsDir, `${String(got).padStart(4, '0')}.png`), clip: box, animations: 'disabled', timeout: WAIT_MS }).catch(() => {});
-          if (want === 290) await bounded(look('supervisor-panel-heading-290', headSpec(got), panelBox), `the picture of the panel at ${got} px`);
+          if (want === 290) {
+            /* The rows with an overlap mark, about 300 px wide: inside the panel, on one line where the row's title is
+               cut before the mark and the time. */
+            const narrowRows = await bounded(f.evaluate(() => [...document.querySelectorAll('li.row')].filter((li) => li.querySelector('.ovl')).map((li) => {
+              const a = li.querySelector('.name'), o = li.querySelector('.ovl').getBoundingClientRect(), r = li.getBoundingClientRect();
+              return { title: a.textContent, cut: a.scrollWidth > a.clientWidth, whole: a.scrollWidth <= a.clientWidth, right: Math.round(Math.max(r.right, o.right)), edge: Math.round(document.body.getBoundingClientRect().right),
+                oneLine: Math.abs((o.top + o.bottom) / 2 - (a.getBoundingClientRect().top + a.getBoundingClientRect().bottom) / 2) < 4 };
+            })), 'reading the rows with an overlap mark');
+            check(narrowRows.length === 2 && narrowRows.every((x) => x.right <= x.edge && x.oneLine),
+              `at ${got} px the two rows with an overlap mark stay inside the panel, the mark on the title's line, the title cut first where it has no room`, narrowRows);
+            await bounded(look('supervisor-panel-heading-290', headSpec(got), panelBox), `the picture of the panel at ${got} px`);
+          }
           else if (want === 410) await bounded(look('supervisor-panel-heading-410', headSpec(got), panelBox), `the picture of the panel at ${got} px`);
         }
         check(seenAt.length >= 3 && seenAt.some((h) => h.width <= 320) && seenAt.every((h) => h.title === h.full && h.full === 'Release supervisor' && h.place !== 'split' && h.over <= 0.5),
@@ -228,6 +286,7 @@ module.exports = {
           `${e.message}; the window's page reads ${shown}; measured so far: ${seenAt.map((h) => h.width).join(', ') || 'none'}; `
           + `${pictures.length ? `pictures in shots/supervisor-widths/: ${pictures.join(', ')}` : 'no picture could be taken'}`);
       } finally {
+        try { fs.unlinkSync(ovFile); } catch (_) { /* gone */ }
         await exec('workbench.action.positionPanelBottom').catch(() => {});
         await sleep(500);
         if (sideOpen) await exec('workbench.action.toggleSidebarVisibility').catch(() => {});

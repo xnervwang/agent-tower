@@ -846,7 +846,10 @@ TOOLS.push(
     + 'send it `text` as its first message, when the user asked for it or agreed to the one you proposed: of `agent` '
     + '(claude, codex, antigravity or opencode; this agent when left out), with `model` and `effort` from its first '
     + 'message when given. Agent Tower refuses a model or effort that agent does not list, naming the choices. With '
-    + `temp it is temporary; with tab its tab opens behind the one in front, with show in front; by default it has no tab.${answerIn(55)}`,
+    + 'temp it is temporary; with tab its tab opens behind the one in front, with show in front; by default it has no tab. '
+    + 'With worktree, Agent Tower first makes a git worktree of that name, on a new branch of that name from base (else '
+    + "the folder's HEAD), in the main work tree of the folder's repository, registers it as the new conversation's and "
+    + `opens the conversation in it; a window whose first folder is in that repository is then enough.${answerIn(55)}`,
   annotations: { ...ANNOTATIONS, title: 'Open a new conversation' },
   inputSchema: { type: 'object', required: ['thread', 'folder', 'text'], additionalProperties: false, properties: {
     thread: THREAD,
@@ -857,7 +860,9 @@ TOOLS.push(
     effort: { type: 'string', description: 'The thinking effort it starts with, one the model takes, or "". Needs model.' },
     temp: { type: 'boolean', description: 'True for a temporary conversation, deleted a while after it is closed.' },
     tab: { type: 'boolean', description: 'True to open its tab behind the one in front.' },
-    show: { type: 'boolean', description: 'True to open its tab in front, only when the user wants to look at it now.' } } } },
+    show: { type: 'boolean', description: 'True to open its tab in front, only when the user wants to look at it now.' },
+    worktree: { type: 'string', description: 'The name of a new git worktree and branch for it to work in, 1 to 64 letters, digits, dots, underscores and dashes, or "" for none.' },
+    base: { type: 'string', description: 'The commit, branch or tag the new worktree starts from, or "" for the folder\'s HEAD. Needs worktree.' } } } },
   { name: 'supervise_resume', description: 'Open a conversation you lead that no VS Code window shows, and send it `text` '
     + `once it is open, when given. With tab or show it gets a tab, as with supervise_open.${answerIn(55)}`,
   annotations: { ...ANNOTATIONS, title: 'Open a conversation that is not open' },
@@ -1197,7 +1202,7 @@ function supervise_request(name, args) {
     kind = 'open';
     got = supervising.request_open(me, text_arg(args, 'folder'), text_arg(args, 'text'), { agent: text_arg(args, 'agent', ''),
       model: text_arg(args, 'model', ''), effort: text_arg(args, 'effort', ''), temp: flag_arg(args, 'temp'), tab: flag_arg(args, 'tab'),
-      show: flag_arg(args, 'show'), via: 'tool' });
+      show: flag_arg(args, 'show'), worktree: text_arg(args, 'worktree', ''), base: text_arg(args, 'base', ''), via: 'tool' });
   } else if (name === 'supervise_resume') {
     kind = 'resume';
     got = supervising.request_resume(me, text_arg(args, 'to'), text_arg(args, 'text', ''), { tab: flag_arg(args, 'tab'), show: flag_arg(args, 'show'),

@@ -18,7 +18,10 @@
  *     no supervisor leads is named to the other's lead, and nobody is told on its behalf; a conversation last active
  *     more than an hour ago, and one whose folder is in no repository, take no part;
  *   - git runs only when a turn ends, with no shell, a timeout and no index lock, and a list of files is cut at its
- *     limit.
+ *     limit;
+ *   - what overlaps now, told or not, is written beside the table (src/supervisors/overlap-marks.js) and read back as
+ *     each conversation's marks, which the Supervisor panel draws as two sheets with the count of conversations and the
+ *     dependency graph's model carries; they go once the two are no longer active within the hour.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -133,6 +136,32 @@ module.exports = async ({ eq, tmp, root, wait, note }) => {
     const tree2 = lines(SUP).slice(3);
     eq(tree2.length === 1 && new RegExp(`^- "Parser" \\(${P}\\) and "Lexer" \\(${Q}\\) are still changing files in the same working tree, ${esc(real(repo))}: since you were told, "Parser" changed sub/keep\\.txt\\.$`).test(tree2[0]),
       true, 'a file one of them changes later is told alone', tree2);
+
+    /* ── The marks of what overlaps now ── */
+    const marksMod = require(path.join(root, 'src', 'supervisors', 'overlap-marks.js'));
+    const files = fs.readdirSync(dir).filter((n) => marksMod.NAME.test(n));
+    eq(files, [marksMod.ownName()], 'the place that sends the notices writes what overlaps now in one file of its own beside the table');
+    const marks = marksMod.read(dir, box.clock);
+    const brief = (k) => (marks[k] || []).map((m) => [m.key, m.kind, m.files, m.both, m.root, m.branch, m.title]);
+    eq([brief(M), brief(N)], [[[N, 'branch', ['a.js', 'c.js'], true, real(w2), 'two', 'Docs']], [[M, 'branch', ['a.js', 'c.js'], true, real(w1), 'one', 'Build']]],
+      'the two worktrees have each other as a mark, with every file both branches changed, though both were told already, and where the other one is');
+    eq([brief(P), brief(Q)], [[[Q, 'tree', ['sub/g.js'], false, real(repo), 'main', 'Lexer']], [[P, 'tree', ['e.js', 'sub/keep.txt'], false, real(repo), 'main', 'Parser']]],
+      'the two in one working tree have each other, with no file in common: the other\'s files');
+    const view = require(path.join(root, 'src', 'supervisors', 'view.js'));
+    const keysMod = require(path.join(root, 'src', 'supervisors', 'keys.js'));
+    const html = view.body(view.model(svc, keysMod.parse(SUP), { isOpen: () => true, overlaps: marks }));
+    const markOf = (title) => { const li = html.split('<li ').find((x) => x.includes(`>${title}</a>`)) || ''; const m = /<span class="ovl" tabindex="0" aria-label="([^"]*)">.*?<span class="n">(\d+)<\/span>/.exec(li); return m ? [m[1], m[2]] : null; };
+    eq([markOf('Build'), markOf('Parser'), markOf('Router')], [['Its changes overlap with 1 other conversation: Docs', '1'], ['Its changes overlap with 1 other conversation: Lexer', '1'], null],
+      'the Supervisor panel draws two sheets and the count on the rows that overlap, focusable and named for a screen reader, and none on a row that does not');
+    eq(/<span class="pophead">Its changes overlap with 1 other conversation<\/span><span class="popconv"><a href="#" data-open="[^"]+">Docs<\/a><\/span><span class="popsub">Branch two in [^<]+: these files meet when the two branches are merged<\/span><span class="popsub">Both changed:<\/span><span class="file">a\.js<\/span><span class="file">c\.js<\/span>/.test(html),
+      true, 'its box says what the count counts first, then the other conversation, its branch and folder, and the files');
+    const zh = view.body(view.model(svc, keysMod.parse(SUP), { isOpen: () => true, overlaps: marks, lang: 'zh-cn' }));
+    eq(zh.includes('aria-label="\u6539\u52a8\u548c\u53e6\u5916 1 \u4e2a\u5bf9\u8bdd\u91cd\u53e0: Docs"'), true, 'in a Chinese editor its words are Chinese');
+    const graphs = require(path.join(root, 'src', 'dep-graph.js'));
+    const g = graphs.build({ convs: new Map([[M, { title: 'Build' }], [N, { title: 'Docs' }]]), overlaps: marks });
+    eq([g.nodes.get(M).overlaps.map((m) => [m.key, m.title, m.n]), graphs.linksOf(g, M).overlaps.length], [[[N, 'Docs', 2]], 1],
+      'the dependency graph\'s model and the agent map\'s links carry the same marks');
+    eq(Object.keys(marksMod.read(dir, box.clock + 61 * MIN)), [], 'and once neither is active within the hour, no conversation has a mark');
 
     /* ── Two leads, no lead, too old, outside git ── */
     const before = lines(SUP).length;

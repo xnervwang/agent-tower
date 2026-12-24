@@ -36,6 +36,11 @@
  * map and the links have of it (an other conversation's state, latest line and rows doing come with the links); an
  * edge's `tip` says what the line is from what to what by name and the rows it stands for, its `countTip` what its count
  * counts; a heading's and a curve's `tip` say how many items the section holds and which row waits on which.
+ *
+ * A conversation whose changes overlap others' now (the links' `overlaps`, of this conversation and of each other one,
+ * src/supervisors/overlap-marks.js) has an 'overlap' badge at its card's bottom right: two sheets of paper and how many
+ * conversations, its own hover naming them, where each is and the files (media/graph-cards.js overlapLines, read when
+ * build() runs, as the page loads graph-cards.js after this file); its card's hover says how many.
  */
 (function (root, factory) {
   const api = factory();
@@ -68,6 +73,12 @@
       sub: 'sub-agent', bgTask: 'background task', detached: 'left running', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: 'scheduled prompt', wakeup: 'wake-up', goal: 'goal', task: 'scheduled task', waits: 'waits', failed: 'failed',
       endedWord: 'ended', every: (m) => `every ${m}m`, build: 'CI or a build', someone: 'someone else', other: 'something else', messagesCount: (n) => `${n} messages`,
+      /* The overlap badge's hover, templates whose {n} and {y} graph-cards.js overlapLines() fills: the Supervisor
+         panel's words (src/supervisors/overlap-text.js). */
+      overlap: Object.freeze({ overlapHead: 'Its changes overlap with {n} other conversations', overlapHeadOne: 'Its changes overlap with 1 other conversation',
+        overlapTree: 'Same working tree, {n}: edits and commits there can pick up each other\'s changes', overlapBranch: 'Branch {n} in {y}: these files meet when the two branches are merged',
+        overlapWorktree: 'Another worktree, {n}: these files meet when the two are merged', overlapBoth: 'Both changed:', overlapTheirs: 'No file in common; it changed:',
+        overlapMore: 'and {n} more', overlapMoreConvs: 'and {n} more conversations', overlapUntitled: 'a conversation with no title' }),
       legend: { manage: 'supervises', observe: 'observes', start: 'started here', relay: 'relayed or messaged', wait: 'waits on',
         mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'timer', here: 'this window',
         window: 'another window', background: 'Agent Tower background', none: 'not open' },
@@ -108,6 +119,10 @@
       sub: '子 agent', bgTask: '后台任务', detached: '遗留进程', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: '定时提示', wakeup: '唤醒', goal: '目标', task: '定时任务', waits: '在等', failed: '失败',
       endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '别人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
+      overlap: Object.freeze({ overlapHead: '改动和另外 {n} 个对话重叠', overlapHeadOne: '改动和另外 1 个对话重叠',
+        overlapTree: '同一个工作区 {n}：在那里的编辑和提交可能带上对方的改动', overlapBranch: '分支 {n}，在 {y}：两个分支合并时这些文件会碰上',
+        overlapWorktree: '另一个工作树 {n}：合并时这些文件会碰上', overlapBoth: '两边都改了：', overlapTheirs: '没有共同的文件；它改了：',
+        overlapMore: '还有 {n} 个', overlapMoreConvs: '还有 {n} 个对话', overlapUntitled: '没有标题的对话' }),
       legend: { manage: '主管', observe: '旁观', start: '本对话起的', relay: '转话或消息', wait: '在等', mutual: '互相等',
         you: '在等你', row: '在等另一行', timer: '定时', here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开' },
       tips: Object.freeze({
@@ -135,6 +150,9 @@
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
+  /* media/graph-cards.js, which the page loads after this file and node gets by require(). */
+  const graphCards = () => (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./graph-cards')
+    : typeof self !== 'undefined' ? self.GraphCards : null);
 
   const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
@@ -460,7 +478,17 @@
       asksN ? [X.waitsYou, rows.filter((r) => r.state === 'waiting' && r.waitingOn === 'user').map((r) => rowLine(r, str(r.question)))] : [],
       unnamedN ? [X.unnamed, rows.filter((r) => r.state === 'waiting' && r.waitingOn === 'session' && !(r.awaits && r.awaits.kind === 'session')).map((r) => rowLine(r))] : [],
       Number(me.turnStartedAt) > 0 ? X.turn(when(Number(me.turnStartedAt))) : '') };
-    const meBadges = [...(asksN ? [{ kind: 'you', text: `${W.waitsYou} ${asksN}` }] : []), ...(unnamedN ? [{ kind: 'unknown', text: `?: ${unnamedN}` }] : [])];
+    /* An 'overlap' badge for the conversations whose changes overlap `marks`, with its own hover; none without any. */
+    const overlapsOf = (v) => list(v).filter((m) => Array.isArray(m.files));
+    const overlapHead = (n) => (n === 1 ? W.overlap.overlapHeadOne : W.overlap.overlapHead.replace('{n}', String(n)));
+    const overlapBadge = (marks) => {
+      const GC = graphCards();
+      return marks.length ? [{ kind: 'overlap', text: String(marks.length), tip: GC && GC.overlapLines ? GC.overlapLines(marks, W.overlap).join('\n') : overlapHead(marks.length) }] : [];
+    };
+    const meOverlaps = overlapsOf(l && l.overlaps);
+    if (meOverlaps.length) nodes[meId].tip = lines(nodes[meId].tip, overlapHead(meOverlaps.length));
+    const meBadges = [...(asksN ? [{ kind: 'you', text: `${W.waitsYou} ${asksN}` }] : []), ...(unnamedN ? [{ kind: 'unknown', text: `?: ${unnamedN}` }] : []),
+      ...overlapBadge(meOverlaps)];
     sectionOf('mid', 'me', W.thisConversation).items.push({ id: meId, type: 'card', spec: {
       title: meTitle, meta: [W.activity[meDot] || '', doingN ? `${W.doing} ${doingN}` : ''].filter(Boolean).join(' · '),
       engine: meEngine, dot: meDot, badges: meBadges, place: 'here', cls: 'gc-me' } });
@@ -486,6 +514,7 @@
       const badges = [];
       if (badged && Number(c.waitsUser) > 0) badges.push({ kind: 'you', text: `${W.waitsYou} ${Number(c.waitsUser)}` });
       else if (badged && Number(c.doing) > 0) badges.push({ kind: 'count', text: `${W.doing} ${Number(c.doing)}` });
+      badges.push(...overlapBadge(overlapsOf(c.overlaps)));
       s.items.push({ id: nid, type: 'card', spec: { title: str(c.title) || '(untitled)', meta: [metaWords, whereWords(c.where, W)].filter(Boolean).join(' · '),
         engine: str(c.sourceId), dot: '', badges, place, steward: !!c.steward } });
       placed.set(k, nid);
@@ -637,7 +666,8 @@
       nodes[nid].tip = lines(str(c.title) || '(untitled)', [ENGINE_NAMES[str(c.sourceId)] || str(c.sourceId), whereWords(c.where, W)].filter(Boolean).join(' · '),
         [dot ? W.activity[dot] : '', Number(c.doing) > 0 ? `${W.doing} ${Number(c.doing)}` : '', Number(c.subagents) > 0 ? X.subs(Number(c.subagents)) : ''].filter(Boolean).join(' · '),
         str(c.last) ? X.latest(when(Number(c.lastAt)), clip(c.last, 200)) : '', told.get(k) || [],
-        waitsOnIt.has(k) ? [X.waitsOnIt, waitsOnIt.get(k)] : [], mutual.has(k) ? X.eachOther : '');
+        waitsOnIt.has(k) ? [X.waitsOnIt, waitsOnIt.get(k)] : [], mutual.has(k) ? X.eachOther : '',
+        overlapsOf(c.overlaps).length ? overlapHead(overlapsOf(c.overlaps).length) : '');
     }
 
     /* Rows that wait on the same thing share one line, as a bus: a short stub out of each row into one lane, and one

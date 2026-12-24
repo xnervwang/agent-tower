@@ -191,7 +191,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     off();
   }
 
-  /* Closing when idle: only once the engine has said nothing is pending, and no window shows it. */
+  /* Closing when idle: only once the engine's pending list is empty, and no window shows it. */
   {
     const c3 = await w2.createSession(base, {});
     await c3.history();

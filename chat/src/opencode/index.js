@@ -1046,7 +1046,7 @@ function createOpenCode(opts = {}) {
     }
     /* What the conversation still waits for once its turn is over (src/engines/contract.js `pending`): its commands
        in the background and its subagents that run, sent again whenever that list changes, and at the end of each
-       turn (`always`). The conversation host closes one only after it has such a list, empty. */
+       turn (`always`). The conversation host closes an idle one once its latest such list is empty. */
     let pendingKey = '';
     function pendingNow() {
       const items = [];

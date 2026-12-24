@@ -38,6 +38,8 @@
  * its ids go on from. An app-server started later with the same file, as after a window's reload, reads them back:
  * thread/resume and thread/read give a thread it knows as it is, turns and all, and the ids it makes are none of the
  * kept ones. Without it, each app-server starts knowing no thread, and resumes one with the one earlier turn below.
+ * FAKE_CODEX_START_MS is how many milliseconds thread/start takes to answer, as Codex takes a while to make a thread
+ * (at once without it).
  */
 const fs = require('fs');
 const path = require('path');
@@ -186,7 +188,14 @@ function handle(msg) {
       { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT Mini', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
         supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }] },
     ], nextCursor: null });
-    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...asking(t.cwd) }); }
+    case 'thread/start': {
+      const t = thread(uuid(), params.cwd || '/w');
+      threads.set(t.id, t);
+      const answer = () => reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...asking(t.cwd) });
+      const ms = Number(process.env.FAKE_CODEX_START_MS) || 0;
+      if (ms > 0) { setTimeout(answer, ms); return undefined; }
+      return answer();
+    }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
       if (params.threadId === releasing && !released) {

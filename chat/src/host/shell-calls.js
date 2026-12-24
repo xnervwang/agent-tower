@@ -409,8 +409,9 @@ const FLAGS = ['--rename', '--close', '--open', '--resume', '--handoff', '--take
   '--take-lead', '--hand-over', '--transfer', '--draft', '--suggest-title', '--model'];
 const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp', '--tab', '--show'];
 const SWITCHES = ['--all', '--new'];
-/* What --open takes with a value: the new conversation's agent, model and effort. */
-const OPEN_CHOICE = ['--agent', '--model', '--effort'];
+/* What --open takes with a value: the new conversation's agent, model and effort, and its new worktree and the commit
+   that starts from. */
+const OPEN_CHOICE = ['--agent', '--model', '--effort', '--worktree', '--base'];
 /* Python's str.strip() and " ".join(s.split()). */
 const pyStrip = (s) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
 const pyWords = (s) => s.split(/[\s\u0085]+/).filter(Boolean).join(' ');
@@ -488,8 +489,8 @@ function transferRequest(args, stdin) {
  * here-document on its line.
  */
 function relayRequest(args, stdin) {
-  /* --open takes --agent, --model and --effort, each with a value and at most once; the call names each only when its
-     value is not empty, and --model there is not a request of its own. */
+  /* --open takes --agent, --model, --effort, --worktree and --base, each with a value and at most once; the call names
+     each only when its value is not empty, and --model there is not a request of its own. */
   const choice = {};
   if (args.includes('--open')) {
     const kept = [];

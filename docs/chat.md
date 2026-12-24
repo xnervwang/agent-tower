@@ -491,6 +491,8 @@ The map draws small cards connected by lines in three columns:
 
 The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. A conversation appears only once, in the first section where it belongs. Every section shows all of its conversations, all the work plan rows that are doing work or waiting appear under the conversation's card, and **Started here** shows all running work and timers. A map larger than the page is drawn smaller, down to three quarters of its size, and scrolls past that. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
 
+If a conversation changes files that other conversations also change, its card shows a badge at the bottom right: two stacked sheets and the number of those conversations. The [dependency graph](conversations.md#see-who-waits-on-whom) shows the same badge. Point at the badge to see which conversations and files.
+
 Click another conversation's card to open that conversation. Click a subagent or a piece of background work to see its details beside the drawing. Click a work plan row to highlight its lines. At the top of the map, a line shows how many requests in this conversation are waiting for your answer. Click **Answer** to open the conversation at the first request.
 
 If Agent Tower cannot show how this conversation connects to others in this window through supervision, waiting rows, or messages, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.

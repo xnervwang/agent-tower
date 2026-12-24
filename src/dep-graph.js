@@ -94,13 +94,14 @@ function firstLine(text) {
  *   - `subagents` how many sub-agents run in it, or null when not known.
  * `stewards` is the supervisors' table (src/supervisors/table.js read), `leads` its "leads" (key -> { lead, ... }).
  * `titles` is a Map of key -> a title for a conversation `convs` has none for (one an `awaits` or the supervisors'
- * table gave).
+ * table gave). `overlaps` is { key: [mark] } of the conversations whose changes overlap now
+ * (src/supervisors/overlap-marks.js read()); a mark's other conversation is named by its node's title where it has one.
  * Returns { nodes: Map key -> node, edges: [edge] }; a node is
  *   { key, sourceId, sessionId, title, where, doing, waitsUser, waitsUnknown, waitsOthers, waitedBy, rows, last,
- *     subagents, supervisor, managed },
+ *     subagents, supervisor, managed, overlaps },
  * an edge { from, to, kind, count, mutual, lead, rows }.
  */
-function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map() } = {}) {
+function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(), overlaps = {} } = {}) {
   const nodes = new Map();
   const nodeOf = (key) => {
     if (nodes.has(key)) return nodes.get(key);
@@ -109,7 +110,7 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
     const n = { key, sourceId: ids.sourceId, sessionId: ids.sessionId, title: clean(c.title) || clean(titles.get(key)) || '',
       where: c.where || { kind: 'none', label: '' }, dot: c.dot || '', doing: 0, waitsUser: 0, waitsUnknown: 0, waitsOthers: 0, waitedBy: 0,
       rows: [], last: c.reply ? firstLine(c.reply.text) : '', lastAt: c.reply ? +c.reply.at || 0 : 0,
-      subagents: Number.isInteger(c.subagents) ? c.subagents : null, supervisor: false, managed: false, active: false };
+      subagents: Number.isInteger(c.subagents) ? c.subagents : null, supervisor: false, managed: false, active: false, overlaps: [] };
     nodes.set(key, n);
     return n;
   };
@@ -161,13 +162,18 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
     nodes.get(e.from).waitsOthers += e.count;
     nodes.get(e.to).waitedBy += e.count;
   }
+  for (const n of nodes.values()) {
+    const marks = overlaps && Array.isArray(overlaps[n.key]) ? overlaps[n.key] : [];
+    n.overlaps = marks.map((m) => ({ key: m.key, title: (nodes.get(m.key) && nodes.get(m.key).title) || clean(m.title), kind: m.kind, files: m.files.slice(),
+      n: m.n, both: m.both, root: m.root, branch: m.branch }));
+  }
   return { nodes, edges: list };
 }
 
 /* A node as the pages draw it. */
 const shown = (n) => ({ key: n.key, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title, where: n.where, dot: n.dot || '', doing: n.doing,
   waitsUser: n.waitsUser, waitsUnknown: n.waitsUnknown, waitsOthers: n.waitsOthers, waitedBy: n.waitedBy, last: n.last, lastAt: n.lastAt,
-  subagents: n.subagents, supervisor: n.supervisor, rows: n.rows.map((r) => ({ number: r.number, title: r.title, state: r.state, waitingOn: r.waitingOn,
+  subagents: n.subagents, supervisor: n.supervisor, overlaps: (n.overlaps || []).map((m) => Object.assign({}, m, { files: m.files.slice() })), rows: n.rows.map((r) => ({ number: r.number, title: r.title, state: r.state, waitingOn: r.waitingOn,
     question: r.question, awaits: r.awaits && r.awaits.kind === 'session' ? { kind: 'session', key: awaitedKey(r.awaits), title: r.awaits.title }
       : r.awaits && r.awaits.kind === 'row' ? { kind: 'row', row: r.awaits.row } : null })) });
 
@@ -239,8 +245,9 @@ function countsOf(graph, key) {
  * conversations it manages, its own rows under way with what each waits on, the conversations whose rows wait on it,
  * and the relays and messages between it and others. `relays` is [{ from, to, at }] and `talks` [{ a, b, count }],
  * both keyed as the graph is. null for a conversation the graph does not know. Each other conversation in them is
- * { key, sourceId, sessionId, title, where, dot, last, lastAt, doing, subagents }: its state, its latest line and
- * when, its rows doing and its subagents (null where not known), for its hover on the map.
+ * { key, sourceId, sessionId, title, where, dot, last, lastAt, doing, subagents, overlaps }: its state, its latest line
+ * and when, its rows doing and its subagents (null where not known), for its hover on the map, and the conversations
+ * whose changes overlap its own now, as `overlaps` is for this conversation.
  */
 function linksOf(graph, key, { relays = [], talks = [], at = Date.now() } = {}) {
   const n = graph && graph.nodes.get(key);
@@ -252,7 +259,8 @@ function linksOf(graph, key, { relays = [], talks = [], at = Date.now() } = {}) 
     const o = nodes.get(k);
     const ids = keys.parse(k) || { sourceId: '', sessionId: k };
     return { key: k, sourceId: o ? o.sourceId : ids.sourceId, sessionId: o ? o.sessionId : ids.sessionId, title: (o && o.title) || '', where: (o && o.where) || { kind: 'none', label: '' },
-      dot: (o && o.dot) || '', last: (o && o.last) || '', lastAt: (o && o.lastAt) || 0, doing: o ? o.doing : 0, subagents: o && Number.isInteger(o.subagents) ? o.subagents : null };
+      dot: (o && o.dot) || '', last: (o && o.last) || '', lastAt: (o && o.lastAt) || 0, doing: o ? o.doing : 0, subagents: o && Number.isInteger(o.subagents) ? o.subagents : null,
+      overlaps: o && o.overlaps ? o.overlaps.map((m) => Object.assign({}, m, { files: m.files.slice() })) : [] };
   };
   const waitsBack = new Set(graph.edges.filter((e) => e.kind === WAIT && e.to === key).map((e) => e.from));
   const rows = n.rows.map((r) => {
@@ -289,7 +297,8 @@ function linksOf(graph, key, { relays = [], talks = [], at = Date.now() } = {}) 
     if (t.a !== key && t.b !== key) continue;
     talkList.push(Object.assign(who(t.a === key ? t.b : t.a), { count: +t.count || 0 }));
   }
-  return { key, title: n.title, at, where: n.where, supervisors, manages, rows, waitedBy, relays: [...relayMap.values()], talks: talkList };
+  return { key, title: n.title, at, where: n.where, supervisors, manages, rows, waitedBy, relays: [...relayMap.values()], talks: talkList,
+    overlaps: (n.overlaps || []).map((m) => Object.assign({}, m, { files: m.files.slice() })) };
 }
 
 module.exports = { build, viewOf, countsOf, linksOf, planPart, firstLine, walk, WAIT, MANAGE, MAX_RING };

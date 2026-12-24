@@ -187,6 +187,17 @@ from disk after a grace period (`agentTower.temporaryConversations.deleteAfterMi
 Antigravity conversation cannot be temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes
 an existing conversation temporary, in the session list.
 
+When another conversation is editing the repository, set `worktree` in `supervise_open` to keep edits and commits
+separate. Omit it for the user's current checkout or branch. Propose the worktree name with the folder, agent, model and
+effort. Choose a short, descriptive name: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or
+digit, avoid `..` and never end with `.` or `.lock`. In that call, `base` selects a starting commit, branch or tag
+instead of the folder's current HEAD. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new
+branch named `<name>`, registers it as the new conversation's own and starts the conversation there. Any VS Code window
+whose first folder is a working tree of that repository can host it and any requested tab. Success names the path and
+new branch and confirms registration: deleting the conversation offers to remove the worktree. Tell the user the `Not
+done:` reason; choose another name only for an existing folder or branch. Only tracked files are present, so when its
+work needs them, say in the first message what to install or build there.
+
 To open a conversation that is not open, so that you can pass something to it, call `supervise_resume` with `to` set to
 its session id or key and `text` set to the message, or leave `text` out for none. Use it when a plain send says the
 conversation is not open. A conversation that is not running at all starts again this way, with no tab, and runs its
