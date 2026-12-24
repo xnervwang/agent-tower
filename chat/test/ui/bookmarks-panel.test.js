@@ -229,8 +229,10 @@ test('in a page 500px wide or less it lies under the conversation, its edge on i
 
 test('the page makes the panel with the header\'s Bookmarks on every agent\'s page in a tab, and paints it with the rest of the side', () => {
   assert.match(PAGE, /const MP = headMarks && window\.BookmarksPanel \? window\.BookmarksPanel\.create\(\{ api, el, icon, button: headMarks, middle: \$\('middle'\), bottom,/);
-  assert.match(PAGE, /items: \(\) => ordered\.map\(\(e\) => e\.item\)\.filter\(Boolean\),\n\s+marks: \(\) => marked, now: hostNow, jump: \(id\) => jumpTo\(nodes\.get\(id\)\),/, 'Show in session is the page\'s own jump');
-  assert.match(PAGE, /unmark: \(id\) => \{ const e = nodes\.get\(id\); if \(e && e\.item && marked\.has\(id\)\) toggleMark\(e\); \}/, 'Remove bookmark is the reply\'s Bookmark');
+  assert.match(PAGE, /items: markedItems,\n\s+marks: markedAll, now: hostNow, jump: \(id\) => jumpToId\(id\),/, 'Show in session is the page\'s own jump');
+  assert.match(PAGE, /const markedItems = \(\) => \[\.\.\.awayList\.map\(\(a\) => a\.item\), \.\.\.ordered\.map\(\(e\) => e\.item\)\.filter\(Boolean\)\];/,
+    'the replies whose turns went back behind Show older messages first');
+  assert.match(PAGE, /unmark: \(id\) => \{\n\s*if \(awayOf\(id\)\) \{ bringBack\(id, \(e\) => \{ if \(e && e\.item && marked\.has\(e\.item\.id\)\) toggleMark\(e\); \}\); return; \}\n\s*const e = nodes\.get\(id\);\n\s*if \(e && e\.item && marked\.has\(id\)\) toggleMark\(e\);/, 'Remove bookmark is the reply\'s Bookmark, once its turn is back when it went');
   assert.match(PAGE, /\} else toggleMark\(entry\);/, 'which the reply\'s button runs too');
   assert.match(PAGE, /navBtn\.setAttribute\('aria-pressed', outlineOpen \? 'true' : 'false'\);\n {4}if \(MP\) MP\.paint\(\);/);
   assert.doesNotMatch(PAGE, /headMarks\.(addEventListener|disabled)/, 'the panel takes Bookmarks over');

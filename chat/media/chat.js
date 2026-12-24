@@ -2076,6 +2076,8 @@
   }
   /* The same once earlier turns came in above the rows and every id moved on by `shift` (shiftedId). */
   const thoughtsShifted = (s, shift) => (shift > 0 ? { ...s, byKey: new Map([...s.byKey].map(([id, own]) => [shiftedId(id, shift), own])) } : s);
+  /* And once the view's first `drop` items went (droppedId): theirs are forgotten. */
+  const thoughtsDropped = (s, drop) => (drop > 0 ? { ...s, byKey: new Map([...s.byKey].map(([id, own]) => [droppedId(id, drop), own]).filter(([id]) => id)) } : s);
   /* Whether a call's IN or OUT box shows only part of its text: one of its `pres` cut by its height or width, or its
      long output `folded` behind a button. */
   const partCut = (pres, folded) => folded || pres.some((p) => p.scrollHeight - p.clientHeight > 1 || p.scrollWidth - p.clientWidth > 1);
@@ -2758,6 +2760,36 @@
   function shiftedId(id, shift) {
     const m = /^i(\d+)$/.exec(String(id || ''));
     return m && shift > 0 ? `i${Number(m[1]) + shift}` : id;
+  }
+  /* The id of a row once the view's first `drop` items went back behind Show older messages (chat-panel.js trimView):
+     '' for one of them, which the view no longer has. */
+  function droppedId(id, drop) {
+    const m = /^i(\d+)$/.exec(String(id || ''));
+    if (!m || !(drop > 0)) return id;
+    const n = Number(m[1]) - drop;
+    return n >= 1 ? `i${n}` : '';
+  }
+  /*
+   * The bookmarked replies that went back behind Show older messages as the page kept them, `list` [{ key, place, item }]
+   * (`place` where the reply would be among the view's items, 0 or less above its first, `item` the reply as it was
+   * drawn, under `key`), after a reset: with `drop`, the bookmarks `marked` names among the first `drop` items join
+   * them, taken from `items` (by id); with `shift`, those whose place comes into the view leave them, as `back`
+   * [{ key, id }], the ids they have now. { list, marked, back }: `marked` the bookmarks of the view after the reset.
+   */
+  function awayMarks(list, { marked = [], items = new Map(), drop = 0, shift = 0, next = () => '' } = {}) {
+    let out = (Array.isArray(list) ? list : []).map((a) => ({ ...a, place: a.place - (drop > 0 ? drop : 0) + (shift > 0 ? shift : 0) }));
+    const kept = [];
+    for (const id of marked) {
+      const m = /^i(\d+)$/.exec(String(id || ''));
+      const n = m ? Number(m[1]) : 0;
+      if (drop > 0 && n >= 1 && n <= drop) {
+        const it = items.get(id);
+        if (it) { const key = next(); out.push({ key, place: n - drop, item: { ...it, id: key } }); }
+      } else kept.push(drop > 0 ? droppedId(id, drop) : shift > 0 ? shiftedId(id, shift) : id);
+    }
+    const back = out.filter((a) => a.place >= 1).map((a) => ({ key: a.key, id: `i${a.place}` }));
+    out = out.filter((a) => a.place < 1).sort((a, b) => a.place - b.place);
+    return { list: out, marked: [...new Set([...kept, ...back.map((b) => b.id)])], back };
   }
 
   /* The row being read: the first of `rows` ({ id, top, bottom }, in the log's order, measured from the log's top)
@@ -3520,6 +3552,7 @@
     askedBoxes,
     askedQuestion,
     attachmentCard,
+    awayMarks,
     badgeLanguage,
     bareOver,
     blankRuns,
@@ -3550,6 +3583,7 @@
     denyWords,
     dragKinds,
     dropPaths,
+    droppedId,
     earlierView,
     endedOut,
     enterAnswers,
@@ -3672,6 +3706,7 @@
     thoughtShownOpen,
     thoughtsAfterClick,
     thoughtsAfterKey,
+    thoughtsDropped,
     thoughtsKey,
     thoughtsOpen,
     thoughtsShifted,
@@ -4128,6 +4163,8 @@
      a slice at a time, so that no frame lays out or draws all of a long conversation. */
   const staged = document.createElement('div');
   const SLICE_MS = 25;
+  /* How long after the log stops moving the page tells the row it reads (tellReading). */
+  const READING_MS = 200;
   /* A long conversation's transcript is read from its end. While there are turns before the first one shown
      (head.earlier) and the extension can read them (caps.earlier), the log starts with Show older messages, which asks
      for them ('loadEarlier'), and says what became of them. They come back in a reset with `shift`, a failure as
@@ -5882,6 +5919,51 @@
   function letGo() {
     held = null;
     log.classList.remove('holding');
+  }
+  /* The row the reader is on, told to the extension as it changes, '' while the log follows its end ('reading'
+     { id }): the view's earliest turns do not go back behind Show older messages while it is among them
+     (chat-panel.js trimView). Told a moment after the log stops moving, after a reset, and before a message goes. */
+  let readingTold = null;
+  let readingTimer = 0;
+  function tellReading() {
+    clearTimeout(readingTimer);
+    readingTimer = 0;
+    const r = stick || !drawnOnce ? null : readingAt();
+    const id = r && /^i\d+$/.test(String(r.id)) ? String(r.id) : '';
+    if (id === readingTold) return;
+    readingTold = id;
+    api.postMessage({ type: 'reading', id });
+  }
+  log.addEventListener('scroll', () => { if (!readingTimer) readingTimer = setTimeout(tellReading, READING_MS); }, { passive: true });
+  /* The bookmarked replies that went back behind Show older messages, still listed in the Bookmarks panel and among
+     your messages (P.awayMarks): each { key, place, item }, the reply as it was drawn under `key`. A jump to one brings
+     the older rows back until it is among them (bringBack). What waits for the next older rows to come in, run once
+     they are drawn: `afterOlder`. */
+  let awayList = [];
+  let awaySeq = 0;
+  let afterOlder = null;
+  /* The ids the replies that came back have now, by their keys. */
+  const awayBack = new Map();
+  const awayOf = (key) => awayList.find((a) => a.key === key) || null;
+  /* The bookmarked replies as the lists show them: those that went first, as they are older, then the view's. */
+  const markedItems = () => [...awayList.map((a) => a.item), ...ordered.map((e) => e.item).filter(Boolean)];
+  const markedAll = () => (awayList.length ? new Set([...awayList.map((a) => a.key), ...marked]) : marked);
+  /* Brings the older rows back, a page at a time, until the reply `key` names is among them, then runs `then` with
+     its entry; or stops, when no more come. */
+  function bringBack(key, then) {
+    if (!awayOf(key)) { const e = nodes.get(awayBack.get(key) || key); if (e && then) then(e); return; }
+    if (!(head && head.earlier === true && caps.earlier === true)) return;
+    afterOlder = () => {
+      if (awayOf(key)) { bringBack(key, then); return; }
+      const e = nodes.get(awayBack.get(key) || '');
+      if (e && then) then(e);
+    };
+    loadEarlier();
+  }
+  /* A jump to the row `id` names: one in the view, or a bookmarked reply that went, once it is back. */
+  function jumpToId(id) {
+    if (awayOf(id)) bringBack(id, (e) => jumpTo(e));
+    else jumpTo(nodes.get(id));
   }
 
   /* ---------- items ---------- */
@@ -9778,10 +9860,15 @@
   /* The header's Bookmarks opens the Bookmarks panel (media/bookmarks-panel.js) on every agent's page in a tab, and on a
      Claude Code or OpenCode page in the sidebar. */
   const MP = headMarks && window.BookmarksPanel ? window.BookmarksPanel.create({ api, el, icon, button: headMarks, middle: $('middle'), bottom,
-    render: (target, text) => renderMarkdown(target, text), items: () => ordered.map((e) => e.item).filter(Boolean),
-    marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
-    shown: (id) => { const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
-    unmark: (id) => { const e = nodes.get(id); if (e && e.item && marked.has(id)) toggleMark(e); } }) : null;
+    render: (target, text) => renderMarkdown(target, text), items: markedItems,
+    marks: markedAll, now: hostNow, jump: (id) => jumpToId(id),
+    /* A reply that went back behind Show older messages is gone to all the same: it comes back first (bringBack). */
+    shown: (id) => { if (awayOf(id)) return true; const e = nodes.get(id); return !!e && !!e.el && e.el.isConnected && !e.el.hidden; },
+    unmark: (id) => {
+      if (awayOf(id)) { bringBack(id, (e) => { if (e && e.item && marked.has(e.item.id)) toggleMark(e); }); return; }
+      const e = nodes.get(id);
+      if (e && e.item && marked.has(id)) toggleMark(e);
+    } }) : null;
   /* The hover of a Bookmark button that is not pressed on a Codex page, which says where the page lists the bookmarks.
      A Claude Code or OpenCode page uses the Claude Code panel's words, with the same text for its hover and its name for
      a screen reader: Bookmark response, and Remove bookmark once pressed (paintMark, claude-chat.js markTip). */
@@ -12822,7 +12909,7 @@
        only the messages you typed (`own`): none a supervisor passed on, another conversation, a subagent or a
        background session sent, and no scheduled prompt.
        A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
-    const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
+    const rows = C.outlineRows(MP ? entries.map((e) => e.item).filter(Boolean) : markedItems(), MP ? null : markedAll(),
       LOOK === 'codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : AGENT === 'Claude Code' ? { own: true } : undefined);
     /* The rail's buttons step through every message in the log, those the list leaves out too. */
     const users = entries.filter((e) => e.item && e.item.kind === 'user' && e.item.hidden !== true).length;
@@ -13404,7 +13491,23 @@
       }
       return e.el.getBoundingClientRect().top - top - 8;
     };
-    const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0]
+    const above = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() : null;
+    /* Your messages before the first one in the view went back behind Show older messages, or were not drawn yet: they
+       come in first, and the step goes to the last of them before that one, drawn or still staged (jumpTo), or, with
+       none among them, is made again. */
+    if (dir < 0 && !above && head && head.earlier === true && caps.earlier === true && !earlierAsk.busy && !earlierAsk.none) {
+      const from = users.length ? users[0].item.id : '';
+      afterOlder = (shift) => {
+        const now = from ? P.shiftedId(from, shift) : '';
+        const all = [...nodes.values()].filter((e) => !e.el.classList.contains('sub-out') && e.item && e.item.kind === 'user' && !e.el.hidden);
+        const i = all.findIndex((e) => e.item.id === now);
+        if (i > 0) jumpTo(all[i - 1]);
+        else stepTo(-1, toEnd);
+      };
+      loadEarlier();
+      return;
+    }
+    const target = dir < 0 ? above || users[0]
       : users.find((e) => off(e) > 4) || (toEnd ? null : users[users.length - 1]);
     if (target) jumpTo(target);
     else scrollEnd();
@@ -13626,7 +13729,7 @@
       else { scrollEnd(); stick = true; }
       return;
     }
-    jumpTo(nodes.get(row.dataset.item));
+    jumpToId(row.dataset.item);
   });
 
   /* ---------- head ---------- */
@@ -19705,6 +19808,10 @@
     if (selections.length) msg.selections = selections.map((s) => ({ path: s.path, name: s.name, text: s.text, startLine: s.startLine, endLine: s.endLine }));
     const mentions = CX ? CX.take(text) : [];
     if (mentions.length) msg.mentions = mentions;
+    /* agentTower.chat.scrollToBottomOnSend off leaves the log where it is. */
+    const toEnd = !(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend');
+    /* The log goes to its end: the extension knows no row is read before the message goes (tellReading). */
+    if (toEnd && readingTold !== '') { readingTold = ''; api.postMessage({ type: 'reading', id: '' }); }
     api.postMessage(msg);
     recall.at = -1;
     if (CM) CM.sent();
@@ -19722,8 +19829,7 @@
     closeMenu();
     saveDraft();
     paintSend();
-    /* agentTower.chat.scrollToBottomOnSend off leaves the log where it is. */
-    if (!(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend')) stick = true;
+    if (toEnd) stick = true;
   }
 
   const MAC_KEYS = /Mac/.test(navigator.platform || '');
@@ -20797,10 +20903,14 @@
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */
       const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
-      const reading = shift && !stick ? readingAt() : null;
+      /* With `drop`, the view's earliest turns went back behind Show older messages (chat-panel.js trimView), and every
+         row's id moved back by that much: the row the reader is on stays where it is on the screen, and the bookmarks
+         of the replies that went are kept here, still listed, and brought back when gone to (awayList). */
+      const drop = !shift && Number.isInteger(m.drop) && m.drop > 0 ? m.drop : 0;
+      const reading = (shift || drop) && !stick ? readingAt() : null;
       /* The page's first view of its conversation, which a Codex page shows at the place it was left (savedPlace). */
       const firstDraw = !drawnOnce;
-      if (reading && !OLDER.due && earlierEl.parentNode === log && !earlierEl.hidden) {
+      if (reading && shift && !OLDER.due && earlierEl.parentNode === log && !earlierEl.hidden) {
         reading.offset += P.olderReveal(earlierEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top, log.clientHeight);
       }
       if (held) letGo();
@@ -20808,11 +20918,21 @@
       if (shift && earlierAsk.busy) sayToReader('Older messages shown');
       earlierAsk = { busy: false, error: '' };
       if (shift) thoughtsSeen = P.thoughtsShifted(thoughtsSeen, shift);
-      if (shift && marked.size) {
-        marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
+      if (drop) thoughtsSeen = P.thoughtsDropped(thoughtsSeen, drop);
+      if ((shift || drop) && (marked.size || awayList.length)) {
+        const was = marked.size;
+        const moved = P.awayMarks(awayList, { marked: [...marked], items: new Map([...nodes].map(([id, e]) => [id, e.item])), drop, shift, next: () => `away${++awaySeq}` });
+        awayList = moved.list;
+        awayBack.clear();
+        for (const b of moved.back) awayBack.set(b.key, b.id);
+        marked = new Set(moved.marked);
         keep({ bookmarks: [...marked].slice(-200) });
-        api.postMessage({ type: 'bookmarks', ids: [...marked] });
+        if (was || moved.back.length) api.postMessage({ type: 'bookmarks', ids: [...marked] });
       }
+      /* A view drawn anew has no place for the replies that went: the extension keeps their bookmarks, as those of
+         turns never drawn (chat-panel.js postKeptMarks). */
+      if (!shift && !drop) { awayList = []; afterOlder = null; }
+      readingTold = null;
       heard = null;
       foldWatch.disconnect();
       /* Clears what the previous view put at the message box, before its rows are forgotten (reset-dock.js). */
@@ -20852,7 +20972,7 @@
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
-        const at = reading && nodes.get(P.shiftedId(reading.id, shift));
+        const at = reading && nodes.get(drop ? P.droppedId(reading.id, drop) : P.shiftedId(reading.id, shift));
         const back = !at && firstDraw ? savedPlace() : null;
         /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
            later, when nothing would keep the row in place. */
@@ -20866,6 +20986,9 @@
         }
         /* The latest rows are in the log by now, so a page that came without its empty page shows none. */
         letWelcomeShow();
+        tellReading();
+        /* What waited for the older rows to come in: a jump to a bookmark or to your message before them. */
+        if (shift) { const then = afterOlder; afterOlder = null; if (then) then(shift); }
       });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
@@ -20905,6 +21028,8 @@
       try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { zone = ''; }
       api.postMessage({ type: 'ready', tz: zone, bookmarks: [...marked] });
     } else if (m.type === 'earlier') {
+      /* None came in: nothing waits for them any more. */
+      if (m.ok === false) afterOlder = null;
       earlierAsk = m.ok === false && m.none === true ? { busy: false, error: '', none: true }
         : { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
       /* A screen reader hears what the top of the log now says, as Claude Code's panel tells it. */
