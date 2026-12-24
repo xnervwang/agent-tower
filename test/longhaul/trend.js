@@ -86,6 +86,8 @@ const METRICS = Object.freeze([
   { key: 'latency.relay', label: "A supervisor's message reaching its conversation", unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'latency', 'relay', 'ms')) },
   { key: 'counts.probeDom', label: 'DOM nodes of the 600-row page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'probeDom')) },
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },
+  /* All the chat pages' together: the largest is the 600-row page most of a night, which does not grow. */
+  { key: 'counts.chatDomSum', label: 'DOM nodes of all the chat pages', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomSum')) },
   { key: 'counts.listRows', label: 'Rows of the conversation list', unit: 'rows', who: 'list', judged: true, get: (s) => num(at(s, 'counts', 'listRows')) },
   /* probes.js pages(): the largest figure over the chat pages, each the whole renderer's of its page. */
   { key: 'pages.heapUsed', label: "The busiest page renderer's JS heap used", unit: 'MB', who: 'pages', judged: true, get: (s) => mbOf(at(s, 'pages', 'heapUsedMax')) },
