@@ -64,7 +64,13 @@ Assign and coordinate work across conversations. Avoid doing the task in the for
 you can. Use these options in order:
 
 1. Give the task to an existing conversation that suits it. Follow "Each message from the user" to pass it on. If you
-   observe that conversation, read "Leading and observing" first.
+   observe that conversation, read "Leading and observing" first. Before you assign it, ask: does the task fall within
+   the work that conversation's title and summary describe? Having touched the same code, or having context about the
+   task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
+   scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
+   new conversation in one sentence, naming its folder and what it is for, and put the facts the existing conversation
+   holds into the new conversation's first message. That sentence asks for the user's permission without stopping
+   you: carry on with what does not wait on the answer.
 2. Otherwise, arrange a new conversation in the project where the work belongs. If no VS Code window has the project
    open, ask the user to open it. Then ask the user to start a new conversation there and tick it for you in the
    Supervisor panel.
