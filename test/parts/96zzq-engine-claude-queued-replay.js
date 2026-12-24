@@ -207,11 +207,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       say(51000, 'pa-5', 'Tests pass.'),
     ].join('\n') + '\n');
     const replay = await H.historyOf(file);
-    eq(shape(replay), ['start turn-p-1', 'user: Fix the parser.', 'result tu_p1', 'user: Keep the old API.', 'result tu_p2', 'user: This part.', 'text Fixed.', 'end turn-p-1 endTurn',
+    const buildNotice = '<task-notification>\n<task-id>bfake01</task-id>\n<status>completed</status>\n<summary>Background command "Build" completed (exit code 0)</summary>\n</task-notification>';
+    eq(shape(replay), ['start turn-p-1', 'user: Fix the parser.', 'result tu_p1', 'user: Keep the old API.', `task-notification: ${buildNotice}`, 'result tu_p2', 'user: This part.', 'text Fixed.', 'end turn-p-1 endTurn',
       'start turn-ps-3', 'user: One more thing.', 'text Sure.', 'end turn-ps-3 endTurn',
       'start turn-p-2', 'user: Then run the tests.', 'text Tests pass.', 'end turn-p-2 endTurn'],
     'the user\'s messages sent from the panel while a turn ran are in that turn where the model read them, each once; one kept also as a user record is given as that record; '
-      + 'an older program\'s task notice, a note for the model, a coordinator\'s words and an empty one are not the user\'s; one read once the turn was over begins a turn as a typed message does');
+      + 'an older program\'s task notice is the task\'s notice where the model read it, not the user\'s, and a note for the model, a coordinator\'s words and an empty one are not the user\'s either; '
+      + 'one read once the turn was over begins a turn as a typed message does');
     const at = (text) => users(replay).find((e) => e.text === text);
     eq([at('Keep the old API.'), at('This part.'), at('One more thing.')], [
       { type: 'userMessage', text: 'Keep the old API.', at: T0 + 20000, messageId: 'ps-1' },

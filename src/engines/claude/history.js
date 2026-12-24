@@ -273,8 +273,10 @@ function addedOf(rec) {
 /* Whether a typed record starts a turn: it shows text, an image, a document or a file that went with it. */
 const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0 || addedOf(rec).length > 0;
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
-/* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
-const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
+/* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words,
+   and a task's notice (a background command's or subagent's end, a monitor's event), which the Claude Code panel draws
+   as a line of its own where the model read it when it opens the transcript. */
+const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
 
 /*
  * Whether `q`, queued_command attachment `rec` as mapper.js queuedUserOf() gives it, is a message the user sent while a
@@ -1178,7 +1180,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const own = !!q && !q.isSidechain && sentWhileRunning(r, q);
       const qo = q && !q.isSidechain ? originOf(q) : '';
       /* A task's notice the program took up while a turn ran, often kept only so: the commands and monitors it ends, and
-         the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript. */
+         the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript;
+         then the notice itself (SPOKEN). */
       if (qo === 'task-notification') {
         out.push(...noticedEnds(q));
         const done = recordIds.has(q.uuid) ? null : backgroundEnd(q, lastAt);

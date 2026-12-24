@@ -13,14 +13,18 @@
  * as a notice, and the queue is empty. With Focus view on both still show, and after a reload the page redrawn from
  * the transcript shows the same. A command run in the background that ends between two turns, before your next
  * message, shows its end as the Claude Code panel does, on its row alone: no Running there and the success mark's dot,
- * and no line of the end in the log. Its notice does not move the start of that message's turn. The settings go back
- * as they were.
+ * and no line of the end in the log. Its notice does not move the start of that message's turn. Notices the program
+ * takes up while a turn runs (the turn midnotices of helper/stand-in-turns/cc-probe.js: a background command's end, a
+ * monitor's two events and the end of its stream), which it replays where the model reads them, are a line each
+ * there, a monitor's event with what it saw in a box, the turn's line running past them, live and after the reload.
+ * The settings go back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { MID } = require('../helper/stand-in-turns/claude-midturn');
 const { FOCUS } = require('../helper/stand-in-turns/claude-focus-text');
+const { MIDNOTICES: NOTICED } = require('../helper/stand-in-turns/cc-probe');
 
 const ASK = 'Fix the retry in the upload client.';
 const MINE = 'Also keep the retry count in the log.';
@@ -41,6 +45,25 @@ function readRows() {
   const q = document.getElementById('queued');
   return { focus: document.body.classList.contains('focus-view'), status: document.body.dataset.status || '', rows,
     queued: q && shown(q) ? q.textContent.replace(/\s+/g, ' ').trim() : '' };
+}
+
+/* In the page: the rows of the log from the call row described as `from` to the one described as `to`, each
+   { k: 'tool' | 'notice' | 'other', steps, words, event }: a notice's words on its line, what the box under it shows,
+   and its place on its turn's line (data-steps). Null when either row is missing. */
+function midRows([from, to]) {
+  const shown = (n) => n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
+  const rows = [...document.querySelectorAll('#log > *')].filter((n) => n.id !== 'status' && n.id !== 'queued' && shown(n));
+  const summary = (n) => { const s = n.querySelector(':scope > .tool-head .tool-summary'); return s ? s.textContent : ''; };
+  const a = rows.findIndex((n) => n.classList.contains('tool') && summary(n).includes(from));
+  const b = rows.findIndex((n, i) => i > a && n.classList.contains('tool') && summary(n).includes(to));
+  if (a < 0 || b < 0) return null;
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  return rows.slice(a, b + 1).map((n) => {
+    const words = n.querySelector(':scope .sys-words');
+    const event = n.querySelector(':scope > .task-event');
+    return { k: n.classList.contains('tool') ? 'tool' : n.classList.contains('notice') ? 'notice' : 'other', steps: n.dataset.steps || '',
+      words: words ? tidy(words.innerText) : '', event: event && shown(event) ? tidy(event.innerText) : '' };
+  });
 }
 
 /* In the page: whether the Bash call row described as `words` runs in the background, whether its Running pill shows,
@@ -102,6 +125,20 @@ async function steps(t, reloaded) {
   const c = await common.open(t, 'midturn', { CLAUDE_STAND_IN_TRANSCRIPT: '1', T7_BG_GATES: gates, CLAUDE_STAND_IN_PROFILE: 'claude-midturn' });
   if (!c) return null;
   const read = () => c.f.evaluate(readRows).catch(() => null);
+  /* MT6's rows, once both its calls show, and whether they are as the Claude Code panel draws them. */
+  const midNow = () => c.f.evaluate(midRows, [NOTICED.wait.description, NOTICED.after.description]).catch(() => null);
+  const midAt = async () => (await until(async () => { const r = await midNow(); return midOk(r) ? r : null; }, 15000, 200)) || midNow();
+  const midOk = (rows) => {
+    if (!Array.isArray(rows) || rows.length !== 6) return false;
+    const n = rows.slice(1, 5);
+    const ev = NOTICED.events;
+    return rows[0].k === 'tool' && rows[5].k === 'tool' && n.every((x) => x.k === 'notice' && x.steps === 'through')
+      && n[0].words.includes(NOTICED.background.description) && n[0].words.includes('Finished') && n[0].words.startsWith('Command') && n[0].event === ''
+      && n[1].words === `Monitor event: "${NOTICED.monitor.description}"` && n[1].event === ev[0]
+      && n[2].words === `Monitor event: "${NOTICED.monitor.description}"` && n[2].event === ev[1]
+      && n[3].words === `Monitor "${NOTICED.monitor.description}" stream ended` && n[3].event === ''
+      && rows[0].steps !== '' && rows[5].steps === 'last';
+  };
   const when = (ok, ms = 30000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 200);
   const toggle = () => call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
   const inPlace = (p) => p.mine.length === 1 && p.notices.length === 1 && p.second >= 0 && p.third > p.second && p.m > p.second && p.m < p.third
@@ -165,6 +202,12 @@ async function steps(t, reloaded) {
     const ends = ((await read()) || { rows: [] }).rows.filter((x) => x.k !== 'tool' && x.text.includes(FOCUS.watch.description));
     check(!!timed && ends.length === 0, 'no end line for the command appears in the log; the Claude Code panel draws none while the conversation runs', ends);
 
+    // MT6. Notices the program takes up while a turn runs, which it replays where the model reads them.
+    await c.send('[turn:cc-probe] midnotices');
+    await c.ended(NOTICED.done, 30000);
+    const mid = await midAt();
+    check(midOk(mid), `while the conversation runs, the background command's end, each of the monitor's two events with what it saw in a box, and the end of its stream are a line each between "${NOTICED.wait.description}" and "${NOTICED.after.description}", the turn's line running past them, as the Claude Code panel draws them`, mid);
+
     // MT5. After a reload.
     await reloaded();
     let f = await c.again(30000);
@@ -177,6 +220,8 @@ async function steps(t, reloaded) {
     const back = await when((r) => r.rows.some((x) => x.k === 'user' && x.text.includes(AGAIN)), 30000);
     const q = placed(back || await read(), ASK);
     check(!!back && inPlace(q) && q.mine[0] === 'user' && q.notices[0] !== 'user', 'redrawn from the transcript, your message and the notice each show once in the same place, the notice still drawn as a notice', q);
+    const midBack = await midAt();
+    check(midOk(midBack), 'redrawn from the transcript, the four notices taken up in that turn are the same lines in the same place, the line running past them', midBack);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
   }
