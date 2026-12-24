@@ -72,6 +72,9 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     await until(() => !host.records.has(key(c.id)));
     for (const x of [a, b, c]) { try { process.kill(-x.pid, 'SIGTERM'); } catch (_) { try { process.kill(x.pid, 'SIGTERM'); } catch (__) { /* gone */ } } }
     const both = await until(() => told(a.events).length > 0 && told(b.events).length > 0, 90000, 200);
+    /* The turn the notice begins and the window's copy of its notice come after the notice; the pause after them is for
+       a notice that should not come. */
+    await until(() => a.events.filter((e) => e.type === 'turnStart').length >= 2 && told(b.seen).length > 0, 90000, 200);
     await wait(3000);
     eq([!!both, told(a.events).length, a.rec.clients.size, a.events.filter((e) => e.type === 'turnStart').length >= 2], [true, 1, 0, true],
       'with no window attached, the conversation running in the host is told once that its detached command ended, in a turn of its own');

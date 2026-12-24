@@ -249,10 +249,11 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
     eq(stampsOf(), made.map(() => [hostA.instanceId, true]), 'each journal the first host leaves names it, handed over');
 
     /* The next host: OpenCode's adopt() answers only once Claude Code's engine started on its conversations (or after a
-       while), so that a host that takes the engines one after another shows it. */
+       while), so that a host that takes the engines one after another shows it. The while only ends a host that never
+       starts Claude Code's engine; one that does starts it well before. */
     let release = () => {};
     fakes.opencode.adoptWaits = new Promise((r) => { release = r; });
-    const fallback = setTimeout(() => release(), 3000);
+    const fallback = setTimeout(() => release(), 30000);
     let claudeFirst = null;
     const probes = counting(isProbe);
     fakes.claude.onStart = () => {

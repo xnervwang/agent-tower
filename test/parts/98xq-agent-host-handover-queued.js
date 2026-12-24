@@ -85,14 +85,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     try {
       const s = await queuedBehind(k, 'the paused words');
       eq(s.asked, { yielding: false }, 'a paused queue: the host waits while the turn runs');
-      const at = Date.now();
       k.convOf(s.h1, s.c.id).abort();
       /* The host hands over at once; the conversation's dispose() answers the queued send with null, as Codex's does, so
-         the host does not wait its ANSWERS_WAIT_MS (3 s) for that answer before it closes. */
+         the host does not wait its ANSWERS_WAIT_MS (3 s) for that answer before it closes, which it would say it does. */
       await until(() => s.h1.exited, 5000);
-      const took = Date.now() - at;
+      const waited = k.logs.some((l) => /writing the answers to \d+ send\(s\) of the windows before closing/.test(l));
       const queuedEnd = await late(s.queued, 2000);
-      eq([s.h1.exited === true, k.counts.queuedStarted, took < 2500, what(queuedEnd)], [true, 0, true, 'sent'],
+      eq([s.h1.exited === true, k.counts.queuedStarted, waited, what(queuedEnd)], [true, 0, false, 'sent'],
         'once the user stops the turn, the host hands over at once, nothing starts, and the queued send is answered');
     } catch (e) {
       bad(`a paused queue at a hand-over: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
@@ -116,7 +115,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* ── An engine with suspendDropsHeld and takenSignal ── */
   {
-    const k = setUp('held-taken-up', { suspends: true, dropsHeld: true, taken: true, holdsBack: true, replyMs: 2000 });
+    /* The turn that takes the held message answers only once the check lets it (holdsReply). */
+    const k = setUp('held-taken-up', { suspends: true, dropsHeld: true, taken: true, holdsBack: true, holdsReply: true });
     try {
       const s = await queuedBehind(k, 'the held words');
       eq(s.asked, { yielding: false }, 'a message held behind the turn of an engine whose suspend() drops it: the host waits');
@@ -126,7 +126,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(150);
       eq([s.h1.exited || false, k.counts.suspended], [false, 0], 'the program has taken the message for the next turn but not yet reported it: the host still waits');
       conv.giveTaken();
-      await until(() => s.h1.exited, 3000);
+      conv.endOwn();
+      await late(s.queued, 5000);
+      await until(() => s.h1.exited, 5000);
       eq([s.h1.exited === true, k.counts.suspended], [true, 1], 'once the program took it, the host hands over and suspends its engine');
     } catch (e) {
       bad(`a held message taken up at a hand-over: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
@@ -178,15 +180,21 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   for (const own of [true, false]) {
     const label = own ? 'the window\'s own queued message' : 'another window\'s queued message';
     /* The queued turn starts 600 ms after the previous turn ends; the window looks every 40 ms. With its
-       own message it waits for that message's turn even when the wait for the conversation to stay idle is shorter. */
+       own message it waits for that message's turn even when the wait for the conversation to stay idle is shorter.
+       With another window's message the window's clock stands still from the end of the turn until the queued turn has
+       started, so that the gap is shorter than the window's wait however slow this machine is. */
     const k = setUp(own ? 'older-gap-own' : 'older-gap-other', { capabilities: ['yield'], startMs: 600 });
+    let frozen = null;
+    const clock = () => (frozen !== null ? frozen : Date.now());
     try {
-      const s = await olderHostQueue(k, `the words in the gap (${own ? 'own' : 'other'})`, own, { oldYieldCheckMs: 40, oldYieldSettleMs: own ? 100 : 1000 });
+      const s = await olderHostQueue(k, `the words in the gap (${own ? 'own' : 'other'})`, own, { oldYieldCheckMs: 40, oldYieldSettleMs: own ? 100 : 1000, now: clock });
       eq(asks(k), 0, `${label}: the window does not ask the older host while the turn ahead of the message runs`);
+      if (!own) frozen = Date.now();
       k.convOf(s.h1, s.c1.id).endHeld();
       await until(() => k.counts.queuedStarted === 1, 3000);
       eq([k.counts.queuedStarted, asks(k), s.h1.exited || false], [1, 0, false],
         `${label}: in the gap before the queued message's turn, the window does not ask the older host to hand over`);
+      frozen = null;
       const queuedEnd = await late(s.queued, 5000);
       await until(() => s.h1.exited, 5000);
       eq([what(queuedEnd), k.counts.queuedAnswered, k.counts.queuedCut, asks(k), s.h1.exited === true], ['turnEnd', 1, 0, 1, true],

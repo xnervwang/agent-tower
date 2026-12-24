@@ -35,7 +35,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const base = tmp('host-vermix-unsent');
   const d = dirs(base);
   const fake = createFakeEngine();
-  const host = createHost({ d, version: 't', log: () => {}, idleConversationMs: 60000, idleHostMs: 60000, keptWithinMs: WITHIN, keptSentMs: SENT,
+  /* The host's clock: the time, except while a round below holds it still, so that the sender letting go and the copy
+     coming count as at once whatever this machine's speed; the cases where they come too late wait in real time. */
+  let frozen = null;
+  const clock = () => (frozen !== null ? frozen : Date.now());
+  const host = createHost({ d, version: 't', log: () => {}, now: clock, idleConversationMs: 60000, idleHostMs: 60000, keptWithinMs: WITHIN, keptSentMs: SENT,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
     onExit: () => {} });
   const window = () => createClient({ d, version: 't', connectMs: 3000 });
@@ -59,6 +63,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const newer = window();
       clients.push(newer);
       await newer.request('attach', { key: rec.key });
+      frozen = Date.now();
       newer.request('send', { key: rec.key, text, extra, op: op() }).catch(() => {});
       await until(() => reached(text) >= 1);
       newer.close();
@@ -66,6 +71,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       clients.push(older);
       await older.request('attach', { key: rec.key });
       const r = await older.request('send', { key: rec.key, text, extra, op: op() });
+      frozen = null;
       await settled(text, 1);
       await wait(30);
       if (reached(text) === 1) once++;

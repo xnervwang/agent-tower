@@ -12,6 +12,8 @@
  *   "askform"      asks a question with a form, answered through respondQuestion(), and ends the turn then
  *   "stream <n>"   sends n text deltas 20 ms apart
  *   "streamask <n>"  the same, then asks for a permission as "ask" does, as a turn that runs a while before it asks
+ *   "hold"         sends one text delta and runs until the check calls release(id) or the turn is aborted
+ *   "holdask"      the same, then asks for a permission as "ask" does
  *   "pend"         ends with a `pending` event of one timer; "unpend" with an empty one
  *   "leave"        leaves a detached command running, and a background command that ends in the same turn; "unleave"
  *                  ends the detached command
@@ -28,6 +30,8 @@
  * Given `processId(id)`, each conversation also has processId(), as a Claude Code conversation does, where it is the
  * pid of the program that runs only that conversation; Codex and OpenCode conversations share a program and have none.
  * emitTo(id, ev) gives event `ev` as conversation `id`'s, for a check that scripts a conversation's events itself.
+ * release(id) lets the turn "hold" or "holdask" holds in conversation `id` go on (false when none holds), and
+ * holding(id) says whether one holds.
  * `store` ({ records: Map, n: 0 }), when given, is where the conversations' records and the count behind their ids and
  * turn ids are kept, so that two engines, as two hosts each have one, share them as two programs share the files on disk.
  */
@@ -40,6 +44,8 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
   const live = new Map();
   const answers = [];
   const emitters = new Map();
+  /* The turns "hold" holds, by conversation id: what lets each go on. */
+  const holds = new Map();
   const next = () => ++shared.n;
 
   function conversation(id, cwd) {
@@ -57,7 +63,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
       },
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
       setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
-      abort() { for (const a of asks.values()) a(false); asks.clear(); },
+      abort() { for (const a of asks.values()) a(false); asks.clear(); const h = holds.get(id); if (h) { holds.delete(id); h(); } },
       respondQuestion(requestId, answer) {
         const a = asks.get(requestId);
         if (!a) return false;
@@ -88,7 +94,19 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
           const cmd = String(text).split('\n').pop();
           const m = /^stream (\d+)$/.exec(cmd);
           const later = /^streamask (\d+)$/.exec(cmd);
-          if (later) {
+          if (cmd === 'hold' || cmd === 'holdask') {
+            emit({ type: 'text', delta: 'working on it', at: Date.now() });
+            await new Promise((r) => holds.set(id, r));
+          }
+          if (cmd === 'holdask') {
+            const requestId = `p${shared.n}`;
+            c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
+            const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
+            c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
+            emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
+          } else if (cmd === 'hold') {
+            /* Let go on: the turn ends below. */
+          } else if (later) {
             for (let i = 0; i < Number(later[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
             const requestId = `p${shared.n}`;
             c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
@@ -190,7 +208,8 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
     renameSession: async (id, title) => { records.get(id).title = title; },
     dispose: async () => { for (const c of [...live.values()]) c.dispose(); },
   };
-  return { engine, records, live, answers, emitTo: (id, ev) => { const e = emitters.get(id); if (e) e(ev); } };
+  const release = (id) => { const h = holds.get(id); if (!h) return false; holds.delete(id); h(); return true; };
+  return { engine, records, live, answers, emitTo: (id, ev) => { const e = emitters.get(id); if (e) e(ev); }, release, holding: (id) => holds.has(id) };
 }
 
 module.exports = { createFakeEngine };

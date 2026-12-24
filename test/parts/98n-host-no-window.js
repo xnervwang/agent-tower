@@ -96,11 +96,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* A window first: nothing is loaded without one. */
   {
     let calls = 0;
-    const t = await hostWith('nowin-window-first', async () => { calls += 1; return { params: KEPT }; }, { waitMs: 400 });
+    /* The wait is long enough for a window to configure the host within it; the check then lets it pass, by which time
+       the host would have loaded the engines without a window had the window's configure not ended the wait. */
+    const WAIT = 5000;
+    const t = await hostWith('nowin-window-first', async () => { calls += 1; return { params: KEPT }; }, { waitMs: WAIT });
+    const listened = Date.now();
     try {
       const w = t.window();
       await w.listSessions({});
-      await wait(700);
+      await until(() => t.made.length === 1, WAIT);
+      await wait(Math.max(0, listened + WAIT + 300 - Date.now()));
       eq([calls, t.made.length, t.heard.every((h) => !h.alone), t.host.noWindowLoad().state], [0, 1, true, 'window'], 'a window that configures within the wait leaves nothing to load without one');
       await w.dispose();
     } finally { await t.host.close(); }

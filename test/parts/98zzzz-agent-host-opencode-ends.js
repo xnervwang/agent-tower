@@ -30,6 +30,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { NOTICE_HEAD } = require(path.join(root, 'chat', 'src', 'opencode', 'tower-turns.js'));
   const { createIdleTurns } = require(path.join(root, 'chat', 'src', 'host', 'idle-turns.js'));
   const { createDetachedEnds, claimer } = require(path.join(root, 'chat', 'src', 'host', 'detached-ends.js'));
+  /* The host reads the machine's processes again only once its last reading is detached.js KEEP_MS old, so what a
+     reading after an end brings comes up to that long after the end: each wait for it is for the event itself, its
+     limit well past that. */
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
 
   /* ── the window's switch reaches the host ── */
@@ -106,7 +109,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await api.send(`opencode:${id}`, `call ${JSON.stringify({ name: 'bash', input: { command: `setsid nohup ${script} > /dev/null 2>&1 &` } })}`);
     await until(() => recOf(id) && recOf(id).conv.status === 'idle');
     /* The reading the end of its turn makes, and one after it. */
-    await until(() => readings > seen + 1, 3000);
+    await until(() => readings > seen + 1);
     return id;
   };
   try {
@@ -130,7 +133,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await until(() => recOf(B) && recOf(B).clients.size > 0);
     end(4102);
     listed[B] = [];
-    const left = await until(() => hostLog.some((l) => /detached command 4102 .*not told here, since another place tells it/.test(l)), 3000);
+    const left = await until(() => hostLog.some((l) => /detached command 4102 .*not told here, since another place tells it/.test(l)));
     await wait(600);
     eq([recOf(B).clients.size > 0, !!left, notices(B).length], [true, true, 0], 'while a window is attached the host leaves the end to the window\'s page');
 
@@ -141,7 +144,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     fs.writeFileSync(path.join(claims, `${C}.4103-${listed[C][0].startedAt}`), '');
     end(4103);
     listed[C] = [];
-    const taken = await until(() => hostLog.some((l) => /detached command 4103 .*not told here, since another place told it/.test(l)), 3000);
+    const taken = await until(() => hostLog.some((l) => /detached command 4103 .*not told here, since another place told it/.test(l)));
     await wait(600);
     eq([!!taken, notices(C).length], [true, 0], 'an end another place claimed first is not told again');
 
@@ -163,7 +166,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const page = turnsHere.open(s);
       return { s, sent, ends, close: () => { page.release(); s.dispose(); } };
     };
-    const leftToWindow = (pid) => until(() => hostLog.some((l) => new RegExp(`detached command ${pid} .*not told here, since another place tells it`).test(l)), 3000);
+    const leftToWindow = (pid) => until(() => hostLog.some((l) => new RegExp(`detached command ${pid} .*not told here, since another place tells it`).test(l)));
 
     /* The page claimed the end and its notice waits in its batch when it closes: the host tells it, once. */
     const F = await conversation('/w/report.sh', 4106);

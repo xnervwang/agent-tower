@@ -14,7 +14,8 @@ const path = require('path');
 /*
  * The stand-in. A message is a list of steps separated by ';': `write <file> <word>` writes the word and a newline to
  * the file in the program's folder, `rm <file>` removes it, anything else does nothing; `slow` takes a second and a
- * half, `wait <ms>` that long; a message with `nocheck` in it keeps no checkpoint. Each message and its reply go to the session's transcript
+ * half, `wait <ms>` that long, `gate <name>` until a file of that name is in the folder FAKE_GATE names (the check
+ * writes it to let the turn go on); a message with `nocheck` in it keeps no checkpoint. Each message and its reply go to the session's transcript
  * as forkingProgram in 96r does it, --resume, --resume-session-at and --fork-session included. Before a message's
  * steps run, the program keeps a checkpoint of the files it has written so far; a file it writes for the first time
  * joins the checkpoints of every earlier message with what it held then. The checkpoints are kept in the transcript
@@ -83,6 +84,10 @@ function rewindingProgram() {
       if (step[0] === 'rm' && step[1]) { const f = path.join(process.cwd(), step[1]); touch(f); try { fs.unlinkSync(f); } catch (_) { /* gone */ } }
       if (step[0] === 'slow') await new Promise((r) => setTimeout(r, 1500));
       if (step[0] === 'wait') await new Promise((r) => setTimeout(r, Number(step[1]) || 0));
+      if (step[0] === 'gate' && step[1] && process.env.FAKE_GATE) {
+        const g = path.join(process.env.FAKE_GATE, step[1]);
+        while (!fs.existsSync(g)) await new Promise((r) => setTimeout(r, 20));
+      }
     }
     const msgId = `msg_fake_${crypto.randomUUID().slice(0, 8)}`;
     const reply = `done: ${text}`;
@@ -164,7 +169,10 @@ module.exports = async ({ eq, tmp, root }) => {
   const log = path.join(tmp('claude-rewind-log'), 'log.jsonl');
   const cwd = tmp('claude-rewind-cwd');
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
-  const channels = () => [{ name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_LOG: log } }];
+  /* The folder whose files let a turn held at a `gate` step go on (open()). */
+  const gates = tmp('claude-rewind-gates');
+  const open = (name) => fs.writeFileSync(path.join(gates, name), '');
+  const channels = () => [{ name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_LOG: log, FAKE_GATE: gates } }];
   const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
   const proj = path.join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
   const transcript = (id) => (fs.existsSync(path.join(proj, `${id}.jsonl`)) ? fs.readFileSync(path.join(proj, `${id}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
@@ -379,7 +387,7 @@ module.exports = async ({ eq, tmp, root }) => {
       await withTimeout(c.send('write a.txt alpha'), 20000, 'the first message');
 
       /* Rewind code to here, while the message's own turn runs */
-      const running = c.send('write a.txt beta; write b.txt one; wait 3000; write c.txt late');
+      const running = c.send('write a.txt beta; write b.txt one; gate second; write c.txt late');
       await until(() => typed2(sid).length === 2 && disk2()['b.txt'] === 'one\n', 10000, 'the second message\'s first steps');
       const m2 = typed2(sid)[1].uuid;
       const status = c.status;
@@ -389,21 +397,23 @@ module.exports = async ({ eq, tmp, root }) => {
       const notice = events.slice(from).find((ev) => ev.type === 'other' && ev.kind === 'codeRewind');
       const back = disk2();
       const still = c.status;
+      open('second');
       await withTimeout(running, 20000, 'the second message');
       eq([status, staged.files.map((f) => f.file).sort(), staged.modes, done, back, notice && notice.title, still, disk2()],
         ['working', ['a.txt', 'b.txt'], ['both', 'code', 'conversation'], undefined, { 'a.txt': 'alpha\n' }, 'Code rewind successful', 'working', { 'a.txt': 'alpha\n', 'c.txt': 'late\n' }],
         'while a turn runs, the code is rewound to before its message as when none runs, and the turn goes on: what it writes after that stays');
 
       /* Fork session from here, and Fork session and rewind code, while the message's own turn runs */
-      const running2 = c.send('write d.txt four; wait 3000');
+      const running2 = c.send('write d.txt four; gate third');
       await until(() => typed2(sid).length === 3 && disk2()['d.txt'] === 'four\n', 10000, 'the third message\'s first step');
       const m3 = typed2(sid)[2].uuid;
       const plain = await mid.forkBefore(sid, m3);
       const withCode = await mid.forkBefore(sid, m3, { code: true });
       const after = disk2();
       const busy = c.status;
+      open('third');
       await withTimeout(running2, 20000, 'the third message');
-      const firstTwo = ['write a.txt alpha', 'write a.txt beta; write b.txt one; wait 3000; write c.txt late'];
+      const firstTwo = ['write a.txt alpha', 'write a.txt beta; write b.txt one; gate second; write c.txt late'];
       eq([busy, plain.id !== sid && withCode.id !== sid && plain.id !== withCode.id, await shown(plain), await shown(withCode), withCode.codeRewind, after, typed2(sid).length],
         ['working', true, firstTwo, firstTwo, { skippedLinks: 0, text: 'Code rewind successful' }, { 'a.txt': 'alpha\n', 'c.txt': 'late\n' }, 3],
         'while a turn runs, a copy is made from before its message, with the files rewound first when asked; the original keeps the message and its turn');
@@ -411,10 +421,11 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([(await shown(c)).length, disk2()['e.txt']], [4, 'five\n'], 'the original goes on after its copies were made');
 
       /* The conversation alone is not rewound in place while a turn runs */
-      const running3 = c.send('wait 1500');
+      const running3 = c.send('gate fifth');
       await until(() => typed2(sid).length === 5, 10000, 'the fifth message');
       await mid.rewindStage(sid, m2);
       const refused = await refusal(mid.rewindCommit(sid));
+      open('fifth');
       await withTimeout(running3, 20000, 'the fifth message');
       eq(refused, 'busy: Stop the turn that runs before rewinding the conversation.', 'rewinding the conversation in place waits for the turn to end');
       await mid.rewindClear(sid);
