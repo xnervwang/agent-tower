@@ -812,9 +812,9 @@ const NOT_TICKED_UNSAID_TOOL = ' It was not ticked for you in the Supervisor pan
 const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
   + 'your list held 1000 conversations, the most it can hold.';
 const TEMPORARY = ' It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed.';
-// The name of a new worktree a supervisor opens a conversation in, one folder and branch name, and the most its start
-// may have (Agent Tower's src/supervisors/open-worktree.js NAME and MAX_BASE).
-const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+// The name of a new worktree a supervisor opens a conversation in, one folder and branch name (git refuses a branch
+// name that ends in .lock), and the most its start may have (Agent Tower's src/supervisors/open-worktree.js NAME and MAX_BASE).
+const WORKTREE_NAME = /^(?!.*\.lock$)[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const MAX_BASE = 200;
 const IN_WORKTREE = ' It works in the new worktree %s, on the new branch %s; the worktree is registered as its own, so deleting the conversation offers to remove it.';
 const NOT_TEMPORARY_SAID = ' It could not be made temporary (%s).';
@@ -869,7 +869,7 @@ function worktree_fault(worktree, base) {
   if (typeof worktree !== 'string' || typeof base !== 'string') return 'the worktree and its start are text.';
   if (base && !worktree) return 'a start needs a new worktree to start: name the worktree too.';
   if (!worktree) return '';
-  if (!WORKTREE_NAME.test(worktree) || worktree.includes('..') || worktree.endsWith('.') || worktree.endsWith('.lock')) {
+  if (!WORKTREE_NAME.test(worktree) || worktree.includes('..') || worktree.endsWith('.')) {
     return pct('the worktree name %r is not one branch and folder name: 1 to 64 letters, digits, dots, underscores and dashes, starting with a letter or a digit.', worktree.slice(0, 80));
   }
   if (base && ([...base].length > MAX_BASE || /[\s\u0000-\u001f\u007f]/.test(base) || base.startsWith('-'))) {
