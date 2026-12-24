@@ -104,6 +104,31 @@ module.exports = async ({ eq, tmp, root }) => {
     t.list.dispose();
   }
 
+  /* ── A reading asked after the source's last change is still on its way when the tab closes ── */
+  {
+    const t = setup([blank('after')]);
+    await shown(t, 'after');
+    t.s.sessions = [answered('after', 'Asked after')];
+    t.s.changed();
+    let first = null, later = null;
+    t.s.gate = new Promise((r) => { first = r; });
+    const reading = t.list.refresh({ relist: true });
+    clock = now0 + 2000;
+    close(t);
+    /* Every reading asked from now on waits: only the one on its way can decide. */
+    t.s.gate = new Promise((r) => { later = r; });
+    first();
+    await until(() => (closedOf(t, 'after') || {}).closedAt > 0);
+    const decided = closedOf(t, 'after');
+    t.s.gate = null;
+    later();
+    await reading;
+    await until(() => notices(t, 'Asked after').length);
+    eq([decided, deletes(t.s), notices(t, 'Asked after').length], [{ closedAt: now0 + 2000, deleteAt: now0 + 2000 + 10 * MIN }, [], 1],
+      'the answer to a reading asked after the change it said of decides as it comes, with no reading after it');
+    t.list.dispose();
+  }
+
   /* ── Never sent a message, while the source said something changed: the next reading no longer lists it ── */
   {
     const t = setup([blank('empty')]);

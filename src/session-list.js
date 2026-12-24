@@ -1180,7 +1180,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   };
   /* The temporary conversations found closed whose rows said they never had a message while those rows could be behind
      (rowsBehind): key -> { row, at, told, why, need }, `at` when it was found closed, `need` the number of the first
-     reading of its source asked after that, whose rows decide. */
+     reading of its source asked after the last change it had said of by then, whose rows decide: the reading asked
+     last, when there has been none since, else the next. The next is asked in any case, in case that one does not
+     come. */
   const tempHeld = new Map();
   /* Closes temporary row `r` now: its closing time, due time and title go into the record that keeps it; one never sent
      a message is due at once and deleted without a word, as there is nothing in it to keep. A row that says it never
@@ -1194,7 +1196,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (empty && (held ? !((builtFrom.get(r.sourceId) || 0) >= held.need) : rowsBehind(r.sourceId))) {
       if (!held) {
         const st = lists.get(r.sourceId);
-        tempHeld.set(r.key, { row: r, at: now(), told, why, need: st.seq + 1 });
+        tempHeld.set(r.key, { row: r, at: now(), told, why, need: st.dirty ? st.seq + 1 : st.seq });
         st.dirty = true;
         say(`session list: temporary conversation "${r.title || r.sessionId}" closed; its source changed since the list last read it, so whether it had a message waits for the next reading (${why})`);
       }
