@@ -78,6 +78,13 @@ const METRICS = Object.freeze([
   { key: 'heap.host.used', label: 'Conversation host JS heap used', unit: 'MB', who: 'host', judged: true, get: (s) => mbOf(at(s, 'heap', 'host', 'used')) },
   { key: 'heap.host.total', label: 'Conversation host JS heap total', unit: 'MB', who: 'host', judged: true, get: (s) => mbOf(at(s, 'heap', 'host', 'total')) },
   { key: 'heap.host.limit', label: 'Conversation host JS heap limit', unit: 'MB', who: 'host', judged: false, get: (s) => mbOf(at(s, 'heap', 'host', 'limit')) },
+  /* probes.js loopDelay(): the conversation host's event loop delay over the time since the regular sample before, each
+     delay the time between two turns of a 10 ms timer (inspector.js LOOP_DELAY), so a loop with nothing to do reads about
+     10. The longest is not judged: one pause decides it, such as the heap snapshot taken just before the sample at the
+     warm-up's end. */
+  { key: 'loop.host.p99', label: 'Conversation host event loop delay, 99th percentile', unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'loop', 'host', 'p99')) },
+  { key: 'loop.host.max', label: 'Conversation host event loop delay, longest', unit: 'ms', who: 'host', judged: false, get: (s) => num(at(s, 'loop', 'host', 'max')) },
+  { key: 'loop.host.mean', label: 'Conversation host event loop delay, mean', unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'loop', 'host', 'mean')) },
   { key: 'heap.extHost.used', label: 'Extension host JS heap used', unit: 'MB', who: 'extHost', judged: true, get: (s) => mbOf(at(s, 'heap', 'extHost', 'used')) },
   { key: 'heap.extHost.total', label: 'Extension host JS heap total', unit: 'MB', who: 'extHost', judged: true, get: (s) => mbOf(at(s, 'heap', 'extHost', 'total')) },
   { key: 'latency.typing.median', label: 'Typing on a 600-row page, median', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'median')) },

@@ -8,7 +8,7 @@
  *
  *   CI=true node test/longhaul/run.js --out <folder> [--vsix <.vsix>] [--minutes 240] [--warmup 60] [--every 5]
  *     [--reload-every 60] [--snapshot-at <minutes>] [--limit <minutes>] [--seed 1] [--vscode <executable>]
- *     [--corpus <folder>] [--corpus-size <claude>,<codex>,<opencode>] [--profile-seconds 60]
+ *     [--corpus <folder>] [--corpus-size <claude>,<codex>,<opencode>] [--profile-seconds 300]
  *     [--profile-interval <microseconds>] [--page-heap on|off] [--steady <turns>]
  *
  * Not a test of a step, and no runner runs it by itself: the nightly job starts it on a Linux test machine. It packs
@@ -25,12 +25,16 @@
  * pages-heap-warmup and pages-heap-end, unless --page-heap is off: a snapshot of the whole renderer, so of every page
  * that renderer holds.
  *
- * CPU profiles (unless --profile-seconds is 0): right after the warm-up's snapshots, and again --profile-seconds before
- * the load's end, V8's sampling profiler runs for --profile-seconds (60 by default; a sample every --profile-interval
- * microseconds, 1000 by default) in the conversation host and in the renderer the page snapshots are taken of, both at
- * once and while the load goes on: <out>/cpu-host-warmup.cpuprofile.gz, cpu-host-end, cpu-pages-warmup and
- * cpu-pages-end (gzipped .cpuprofile files, which Chrome DevTools opens once unpacked). The report lists the functions
- * that took the most time in them (cpuprofile.js). The samples taken meanwhile count the profiler's own cost in their CPU.
+ * CPU profiles (unless --profile-seconds is 0): right after the warm-up's snapshots, and again --profile-seconds and 20
+ * more before the load's end, V8's sampling profiler runs for --profile-seconds (300 by default, long enough that the
+ * turns streaming in that time even out; a sample every --profile-interval microseconds, 1000 by default) in the
+ * conversation host and in the renderer the page snapshots are taken of, both at once and while the load goes on:
+ * <out>/cpu-host-warmup.cpuprofile.gz, cpu-host-end, cpu-pages-warmup and cpu-pages-end (gzipped .cpuprofile files,
+ * which Chrome DevTools opens once unpacked). The report lists the functions that took the most time in them
+ * (cpuprofile.js). The samples taken meanwhile count the profiler's own cost in their CPU. A reload due while the
+ * profiles run waits for their end: the page renderer being profiled goes with the reload, and the host would take in
+ * the windows' reconnecting; the reloads after it keep their times, and one that would come in the last minute is left
+ * out as the others are.
  *
  * --steady <turns> runs the steady load instead (load.js): the conversations replaced every <turns> turns and kept out
  * of the session list, and the 300-turn copies deleted, so that the conversations and the list stay as long as they
@@ -74,7 +78,7 @@ const LIMIT = Number(flag('--limit', String(MINUTES + 35)));
 const SEED = flag('--seed', '1');
 const CORPUS = flag('--corpus');
 const CORPUS_SIZE = flag('--corpus-size', '3000,300,100').split(',').map(Number);
-const PROFILE_SECONDS = Number(flag('--profile-seconds', '60'));
+const PROFILE_SECONDS = Number(flag('--profile-seconds', '300'));
 const PROFILE_INTERVAL = Number(flag('--profile-interval', '1000'));
 const PAGE_HEAP = flag('--page-heap', 'on') !== 'off';
 const STEADY = Number(flag('--steady', '0'));
@@ -243,13 +247,15 @@ function main() {
         say(`page renderer heap snapshot ${name}: ${r.error ? r.error : `${Math.round(r.bytes / 1048576)} MB in ${Math.round((Date.now() - t1) / 1000)} s`}`);
         saveRun();
       };
-      /* The two CPU profiles of one moment, at once; resolves when both are written. */
+      /* The two CPU profiles of one moment, at once; resolves when both are written. `profilingNow` says they run. */
+      let profilingNow = false;
       const profileNow = (name) => {
         const minute = Math.round((Date.now() - t0) / 60000);
         const opts = { seconds: PROFILE_SECONDS, intervalUs: PROFILE_INTERVAL };
         const one = (who, file, p) => p.then((r) => ({ file, who, name, minute, seconds: PROFILE_SECONDS, intervalUs: PROFILE_INTERVAL, ...r }),
           (e) => ({ file, who, name, minute, error: String(e.message || e).slice(0, 300) }));
         say(`CPU profiles ${name}: ${PROFILE_SECONDS} s of the conversation host and of a page renderer`);
+        profilingNow = true;
         return Promise.all([
           one('host', `cpu-host-${name}.cpuprofile.gz`, P.profile(path.join(OUT, `cpu-host-${name}.cpuprofile.gz`), opts)),
           one('pages', `cpu-pages-${name}.cpuprofile.gz`, P.pageProfile(path.join(OUT, `cpu-pages-${name}.cpuprofile.gz`), opts, pageOf)),
@@ -257,8 +263,9 @@ function main() {
           run.profiles.push(...list);
           saveRun();
           say(`CPU profiles ${name}: ${list.map((x) => `${x.who} ${x.error ? x.error : `${x.samples} samples`}`).join(', ')}`);
-        });
+        }).finally(() => { profilingNow = false; });
       };
+      let reloadWaits = false;
       let profiling = null, endProfiling = null;
       const profileEndAt = MINUTES * 60000 - (PROFILE_SECONDS + 20) * 1000;
       let nextSample = t0, nextReload = RELOAD > 0 ? t0 + RELOAD * 60000 : Infinity, snapped = !(SNAPSHOT_AT < MINUTES);
@@ -281,15 +288,20 @@ function main() {
           await sampleOf('sample');
           while (nextSample <= Date.now()) nextSample += EVERY * 60000;
         }
-        if (Date.now() >= nextReload && Date.now() - t0 < MINUTES * 60000 - 60000) {
+        if (Date.now() >= nextReload && profilingNow && Date.now() - t0 < MINUTES * 60000 - 60000 && !reloadWaits) {
+          reloadWaits = true;
+          say(`the reload due at ${Math.round((nextReload - t0) / 60000)} min waits for the CPU profiles to end`);
+        }
+        if (Date.now() >= nextReload && !profilingNow && Date.now() - t0 < MINUTES * 60000 - 60000) {
           reloads++;
           await sampleOf('before-reload');
-          event({ type: 'reload', n: reloads });
+          event({ type: 'reload', n: reloads, due: Math.round((nextReload - t0) / 1000) });
           await w.reload();
           await until(() => call(`${CHAT} return !!(api && api.test);`).catch(() => false), 120000);
           await sleep(60000);
           await sampleOf('after-reload');
-          nextReload += RELOAD * 60000;
+          reloadWaits = false;
+          while (nextReload <= Date.now()) nextReload += RELOAD * 60000;
         }
         await L.due(Date.now());
         await sleep(2000);

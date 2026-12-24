@@ -75,6 +75,20 @@ test('the CPU share is taken between two regular samples of the same process', (
   assert.deepStrictEqual(ser['host.cpu'].map((x) => x.v), [null, 2]);
 });
 
+test("the conversation host's event loop delay is a metric: its 99th percentile and mean judged, its longest shown", () => {
+  const loop = (p99, max, mean) => ({ host: { pid: 9, count: 30000, p99, max, mean, min: 10.05, ms: 300000 } });
+  const ser = T.series([
+    { at: 0, t: 0, kind: 'sample', loop: { host: { pid: 9, started: true } } },
+    { at: 300000, t: 300, kind: 'sample', loop: loop(12.5, 480.25, 10.3) },
+    { at: 360000, t: 360, kind: 'sample', loop: { error: 'no conversation host is running' } },
+  ]);
+  assert.deepStrictEqual(['loop.host.p99', 'loop.host.max', 'loop.host.mean'].map((k) => ser[k].map((x) => x.v)),
+    [[null, 12.5, null], [null, 480.25, null], [null, 10.3, null]], 'a record just started, and a sample that could not read it, give no value');
+  const m = Object.fromEntries(T.METRICS.map((x) => [x.key, x]));
+  assert.deepStrictEqual(['loop.host.p99', 'loop.host.max', 'loop.host.mean'].map((k) => [m[k].unit, m[k].who, m[k].judged]),
+    [['ms', 'host', true], ['ms', 'host', false], ['ms', 'host', true]]);
+});
+
 test('samples.jsonl: lines that do not parse are left out', () => {
   assert.strictEqual(T.parseSamples('{"at":1,"t":0}\n{"at":2,\n\n{"at":3,"t":5}\n').length, 2);
 });

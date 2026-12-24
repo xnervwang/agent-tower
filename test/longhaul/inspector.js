@@ -9,6 +9,7 @@
  * SIGUSR1 (Linux and macOS), after which it listens on 127.0.0.1:PORT. The run then reads, through the DevTools protocol
  * over a WebSocket (Node 22's own), V8's heap statistics (used, total and the limit) and nothing else; a heap snapshot is
  * taken only when snapshot() is asked for, and a CPU profile only when profile() is, at the moments the run keeps one.
+ * loopDelay() reads the host's event loop delay (LOOP_DELAY), which the first such call starts recording in the host.
  *
  * attach(pid) opens it once per process; a host that was replaced (another pid) is attached afresh. The target is the
  * one whose url names src/agent-host/main.js, so that another Node with an inspector on the port is not read.
@@ -22,6 +23,34 @@ const http = require('http');
 const zlib = require('zlib');
 
 const PORT = 9229;
+
+/*
+ * The expression that reads the event loop delay of the process it is evaluated in, through Runtime.evaluate with the
+ * command line API (for require). The first evaluation starts perf_hooks' monitorEventLoopDelay() there, at
+ * LOOP_RESOLUTION_MS, and gives { started: true }. Each later one gives what it recorded since the one before, in
+ * milliseconds, { count, p99, max, mean, min, ms } (ms: the time that covers; with nothing recorded, count 0 and the
+ * figures null), and starts the record over (reset()). Node records a delay as the time between two turns of its timer,
+ * so a loop with nothing to do reads about the resolution.
+ */
+const LOOP_RESOLUTION_MS = 10;
+const LOOP_KEY = '__agentTowerLonghaulLoopDelay';
+const LOOP_DELAY = `(() => {
+  const key = ${JSON.stringify(LOOP_KEY)};
+  const kept = globalThis[key];
+  if (!kept) {
+    const h = require('perf_hooks').monitorEventLoopDelay({ resolution: ${LOOP_RESOLUTION_MS} });
+    h.enable();
+    globalThis[key] = { h, since: Date.now() };
+    return JSON.stringify({ started: true });
+  }
+  const { h } = kept;
+  const n = Number(h.count) || 0;
+  const ms = (ns) => (n ? Math.round(ns / 1e4) / 100 : null);
+  const out = { count: n, p99: ms(h.percentile(99)), max: ms(h.max), mean: ms(h.mean), min: ms(h.min), ms: Date.now() - kept.since };
+  h.reset();
+  kept.since = Date.now();
+  return JSON.stringify(out);
+})()`;
 
 function getJson(url, ms = 3000) {
   return new Promise((resolve) => {
@@ -103,7 +132,18 @@ async function attach(pid, { port = PORT, match = /agent-host[\\/]+main\.js/ } =
   const snapshot = (file, ms = 600000) => heapSnapshotTo(s, file, ms);
   /* A CPU profile of the host (cpuProfileTo). */
   const profile = (file, opts) => cpuProfileTo(s, file, opts);
-  return { pid: Number(pid), heap, snapshot, profile, close: () => s.close() };
+  /* The host's event loop delay since the call before (loopDelayOf). */
+  const loopDelay = async () => ({ pid: Number(pid), ...(await loopDelayOf(s)) });
+  return { pid: Number(pid), heap, snapshot, profile, loopDelay, close: () => s.close() };
+}
+
+/* The event loop delay through session `s` (LOOP_DELAY): { started: true } the first time, then { count, p99, max, mean,
+   min, ms }. */
+async function loopDelayOf(s) {
+  const r = await s.send('Runtime.evaluate', { expression: LOOP_DELAY, includeCommandLineAPI: true, returnByValue: true });
+  const v = r && r.result && typeof r.result.value === 'string' ? JSON.parse(r.result.value) : null;
+  if (!v) throw new Error(`the host gave no event loop delay${r && r.exceptionDetails ? `: ${String(r.exceptionDetails.text || '').slice(0, 200)}` : ''}`);
+  return v;
 }
 
 /* A heap snapshot through session `s`, written gzipped to `file`; resolves to its size in bytes before compression. */
@@ -147,4 +187,4 @@ async function cpuProfileTo(s, file, { seconds = 60, intervalUs = 1000, wait = s
   }
 }
 
-module.exports = { attach, heapSnapshotTo, cpuProfileTo, PORT };
+module.exports = { attach, heapSnapshotTo, cpuProfileTo, loopDelayOf, LOOP_DELAY, LOOP_KEY, LOOP_RESOLUTION_MS, PORT };
