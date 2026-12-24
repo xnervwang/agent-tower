@@ -178,7 +178,7 @@ function create(t) {
     if (!L.lead) return { error: 'no lead' };
     const free = L.conversations.filter((c) => c.engine === 'claude' && !c.held);
     let c = null;
-    for (const x of free) { if (L.idle(await L.snapshot(x.id))) { c = x; break; } }
+    for (const x of free) { if (L.idle(await L.ready(x))) { c = x; break; } }
     if (!c) return { error: 'no idle Claude Code conversation' };
     c.held = true;
     try {

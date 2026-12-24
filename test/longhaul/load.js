@@ -131,6 +131,17 @@ function create(w, ctx) {
   const engineOf = (id) => (lead && lead.id === id ? 'opencode' : (convs.find((c) => c.id === id) || {}).engine || 'opencode');
   const keyOf = (id) => `${engineOf(id) === 'opencode' ? sourceId : SOURCES[engineOf(id)]}:${id}`;
 
+  /* The snapshot of conversation `c`, opened first when this window does not have it open: after a reload, a tab VS
+     Code brought back has no page, and the window no conversation for it, until it is shown. */
+  async function ready(c) {
+    let s = await snapshot(c.id);
+    if (s) return s;
+    stats.notOpen++;
+    await open(c.id);
+    s = await until(() => snapshot(c.id), 30000, 500);
+    return s || null;
+  }
+
   /* Sends conversation `c` `text`; a conversation this window does not have open (a tab VS Code brought back after a
      reload has no page until it is shown) is opened first. */
   async function send(c, text) {
@@ -190,14 +201,14 @@ function create(w, ctx) {
     }
     /* Its id: the tab's, or the one its page shows once the first message has gone (a Codex page moves to its
        thread's id), whichever no conversation opened before has, once it has answered. */
-    const known = new Set([...convs.map((c) => c.id), lead ? lead.id : ''].filter(Boolean));
+    const taken = new Set([...convs.map((c) => c.id), lead ? lead.id : ''].filter(Boolean));
     let last = null;
     const id = await until(async () => {
       const ids = [tab.id];
       for (const fr of ctx.page.frames()) {
         try { const v = await fr.evaluate(() => (document.getElementById('input') ? document.body.dataset.conversation || '' : '')); if (v && !ids.includes(v)) ids.push(v); } catch (_) { /* not a page */ }
       }
-      for (const cid of ids.filter((x) => !known.has(x))) {
+      for (const cid of ids.filter((x) => !taken.has(x))) {
         const s = await snapshot(cid);
         if (s) last = { id: cid, activity: s.activity, lastReplyAt: s.lastReplyAt, waitingFor: s.waitingFor };
         if (s && idle(s) && s.lastReplyAt) return cid;
@@ -283,7 +294,7 @@ function create(w, ctx) {
 
   /* One conversation's turn, when it is due and idle. */
   async function turn(c, now) {
-    const s = await snapshot(c.id);
+    const s = await ready(c);
     if (!idle(s)) {
       if (c.sentAt && now - c.sentAt > STUCK_MS && !c.stuck) { c.stuck = true; stats.stuck++; event({ type: 'stuck', name: c.name, activity: s && s.activity, waitingFor: s && s.waitingFor }); }
       c.nextAt = now + 30000;
@@ -307,8 +318,9 @@ function create(w, ctx) {
 
   /* The lead passes `text` to conversation `c` with supervise_relay; resolves once the lead's turn has ended. */
   async function relay(c, text) {
-    const ls = await until(async () => { const s = await snapshot(lead.id); return idle(s) ? s : null; }, 120000, 1000);
-    if (!ls) throw new Error('the lead was not idle in two minutes');
+    await ready(lead);
+    const ls = await until(async () => { const s = await snapshot(lead.id); return idle(s) ? s : null; }, 60000, 1000);
+    if (!ls) throw new Error(`the lead was not idle in a minute: ${JSON.stringify(await snapshot(lead.id))}`.slice(0, 400));
     const t0 = Date.now();
     await send(lead, `Use the supervise_relay tool to pass ${keyOf(c.id)} this message: ${text}`);
     stats.relays++;
@@ -401,7 +413,7 @@ function create(w, ctx) {
       const a = senders.length ? r.pick(senders) : null;
       const others = convs.filter((c) => a && c !== a && !c.held);
       if (a && others.length) {
-        const s = await snapshot(a.id);
+        const s = await ready(a);
         if (idle(s)) { try { await message(a, r.pick(others), stats.messages + 1); } catch (e) { fail(`${a.name}'s message`, e); } }
       }
     }
@@ -410,7 +422,7 @@ function create(w, ctx) {
     if (ctx.scheduleRuns) stats.scheduled = ctx.scheduleRuns();
   }
 
-  return { setup, due, stats, conversations: convs, relay, relayText, send, snapshot, idle, open, closeTab, keyOf, get lead() { return lead; } };
+  return { setup, due, stats, conversations: convs, relay, relayText, send, snapshot, ready, idle, open, closeTab, keyOf, get lead() { return lead; } };
 }
 
 module.exports = { create, channels, CONVERSATIONS, TURNS, TURN_MS, RELAY_MS, MESSAGE_MS, CHURN_MS, GATE_MS, longReply };
