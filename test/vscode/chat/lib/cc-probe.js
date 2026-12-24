@@ -149,6 +149,11 @@
  *                 end, 40px and 200px short of it and in its middle, where the request, each queued
  *                 message, the message box and the stack over it stand (stackRect()); then a fourth
  *                 message sent with the log at its end, read again
+ *   queuedstatus  the long conversation, its turn thinking with no call and no request (the turn thinkhold of the    —
+ *                 probes' stand-in): as it thinks, once one message is queued behind it, once two are, and with two
+ *                 queued and the log 200px short of its end, where the working line, each queued message, the
+ *                 message box and the stack over it stand and in which order the page holds them (queueStatus())
+ *   queuedstatus-side  the same in the side bar, about 300px wide                                             —
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -178,7 +183,7 @@ const REPLY_WIDTH = require('../helper/stand-in-turns/cc-reply-width');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates, ...TURNS.BGCMDS.gates];
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', TURNS.THINKHOLD.gate, ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates, ...TURNS.BGCMDS.gates];
 /* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
@@ -646,6 +651,49 @@ async function stackRect({ where, words = [] }) {
   const stack = tower ? document.getElementById('bottom') : document.querySelector('[class*="inputContainer_"]');
   return { w: innerWidth, h: innerHeight, away: r1(log.scrollHeight - log.scrollTop - log.clientHeight), log: R(log), card: R(card),
     queued: words.map((w) => R(rowOf(w))), box: R(box), stack: R(stack) };
+}
+
+/* Where the working line and the queue stand once the log is scrolled to `where` ('end', a number of pixels short of
+   its end, or null to leave it): the working line (Agent Tower's #status, Claude Code's spinner row, the one laid out
+   with words), the message of each of `words` (its smallest row that shows them, as stackRect() finds it), Agent
+   Tower's queue (#queued), the message box and the stack over it, each { l, r, t, b } or null; their order in the page (`order`, the names of those found, first in the
+   document first) and the parent each sits in; the working line's words; the log's place; and Claude Code's look
+   (body[data-look]). */
+async function queueStatus({ where = null, words = [] }) {
+  const tower = !!document.getElementById('log');
+  const log = tower ? document.getElementById('log') : document.querySelector('[class*="messagesContainer_"]');
+  if (!log) return null;
+  const max = () => log.scrollHeight - log.clientHeight;
+  if (where === 'end') log.scrollTop = log.scrollHeight;
+  else if (typeof where === 'number') log.scrollTop = Math.max(0, max() - where);
+  for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => r()));
+  await new Promise((r) => setTimeout(r, 80));
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const R = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: r1(b.left), r: r1(b.right), t: r1(b.top), b: r1(b.bottom) }; };
+  const laid = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const status = tower ? (laid(document.getElementById('status')) ? document.getElementById('status') : null)
+    : [...document.querySelectorAll('[class*="spinnerRow_"]')].filter((e) => laid(e) && tidy(e.innerText))[0] || null;
+  const rowOf = (w) => {
+    const all = [...log.querySelectorAll('*')].filter((e) => laid(e) && (e.innerText || '').includes(w));
+    all.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.width * x.height - y.width * y.height; });
+    const e = all[0];
+    if (!e) return null;
+    return e.closest(tower ? '.queued-msg, .msg' : '[class*="userMessageContainer_"]') || e;
+  };
+  const queue = tower ? document.getElementById('queued') : null;
+  const edit = [...document.querySelectorAll(tower ? '#input' : '[contenteditable]:not([contenteditable="false"]), textarea')].filter(laid)
+    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+  const box = tower ? document.getElementById('composer') : edit;
+  const stack = tower ? document.getElementById('bottom') : document.querySelector('[class*="inputContainer_"]');
+  const queued = words.map(rowOf);
+  const named = [['status', status], ...queued.map((e, i) => [`queued${i + 1}`, e]), ['queue', queue && laid(queue) ? queue : null], ['box', box]].filter(([, e]) => e);
+  const order = named.slice().sort(([, a], [, b]) => (a === b ? 0 : a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).map(([n]) => n);
+  const where_ = (e) => (e ? { parent: `${e.parentElement.tagName.toLowerCase()}${e.parentElement.id ? `#${e.parentElement.id}` : ''}.${String(e.parentElement.className || '').split(/\s+/)[0]}`, inLog: log.contains(e) } : null);
+  return { w: innerWidth, h: innerHeight, look: document.body.dataset.look || '', away: r1(log.scrollHeight - log.scrollTop - log.clientHeight), log: R(log),
+    status: R(status), statusText: status ? tidy(status.innerText) : '', statusCls: status ? String(status.className).slice(0, 120) : '', queued: queued.map(R),
+    queue: queue && laid(queue) ? R(queue) : null, queueText: queue && laid(queue) ? tidy(queue.innerText) : '', box: R(box), stack: R(stack), order,
+    parents: Object.fromEntries(named.map(([n, e]) => [n, where_(e)])) };
 }
 
 function findText({ text, up = '', last = false, exact = false }) {
@@ -1294,6 +1342,44 @@ async function reopened(P, label, { commands, agent, last }) {
   await P.scrollTo(last);
   await sleep(600);
   await P.snap(`${label}-ends`);
+}
+
+/* The words of the two messages queuedstatus queues behind the thinking turn. */
+const QUEUED_STATUS = Object.freeze(['Then run the slow tests as well, and tell me how long they took.', 'Also note the parser\'s new limits in the release notes.']);
+
+/* queuedstatus and queuedstatus-side: the long conversation's turn thinks until the probe lets it end; the page is read
+   (queueStatus()) and pictured as it thinks, with one message queued, with two, and with two and the log 200px short of
+   its end, into <side>-queuedstatus.json. */
+async function queuedStatusRun(P) {
+  if (!(await P.open('long'))) return;
+  const out = {};
+  const save = () => { fs.mkdirSync(P.dir, { recursive: true }); fs.writeFileSync(path.join(P.dir, `${P.side}-queuedstatus.json`), JSON.stringify(out, null, 1)); };
+  const span = (x) => (x ? `${x.t}-${x.b}` : '-');
+  const read = async (label, where, n) => {
+    const got = await P.frame.evaluate(queueStatus, { where, words: QUEUED_STATUS.slice(0, n) }).catch((e) => ({ error: e.message }));
+    out[label] = got;
+    save();
+    P.note('queue status', { label, ...(got && !got.error ? { status: span(got.status), text: got.statusText, queued: got.queued.map(span).join(' '), box: span(got.box), order: got.order.join(' < '), away: got.away } : { got }) });
+    await P.snap(label);
+    return got;
+  };
+  try {
+    await P.send('[turn:cc-probe] thinkhold');
+    const shown = await until(() => P.frame.evaluate(queueStatus, {}).then((r) => (r && r.status ? r : null)).catch(() => null), 30000, 300);
+    P.note('working line shown', { shown: !!shown, text: shown && shown.statusText });
+    if (!shown) return;
+    await P.settle(3000);
+    await read('q0', 'end', 0);
+    for (let i = 0; i < QUEUED_STATUS.length; i++) {
+      await P.send(QUEUED_STATUS[i]);
+      await P.waitText(QUEUED_STATUS[i], 15000);
+      await P.settle(3000);
+      await read(`q${i + 1}`, 'end', i + 1);
+    }
+    await read('q2-up200', 200, 2);
+  } finally {
+    P.gate(TURNS.THINKHOLD.gate);
+  }
 }
 
 const PROBES = {
@@ -2479,6 +2565,8 @@ const PROBES = {
     fs.writeFileSync(path.join(P.dir, `${P.side}-stack.json`), JSON.stringify(out, null, 1));
     await P.snap('w700-q4-after');
   } },
+  queuedstatus: { place: 'mid', items: [], run: (P) => queuedStatusRun(P) },
+  'queuedstatus-side': { place: 'side', items: [], run: (P) => queuedStatusRun(P) },
   ownmark: { place: 'side', items: [], run: async (P) => {
     if (!(await P.open('empty'))) return;
     await P.send(OWN_MARK);
