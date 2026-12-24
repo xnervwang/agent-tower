@@ -52,7 +52,8 @@ function profiles(dir, run, n = 12) {
     const a = of('warmup'), b = of('end');
     const sa = a && !a.error ? read(a) : null, sb = b && !b.error ? read(b) : null;
     if (!a && !b) continue;
-    out[who] = { warmup: a, end: b, rows: sa || sb ? C.compare(sa || none, sb || none, n) : [] };
+    const shares = (s) => (s && s.ms > 0 && s.buckets ? Object.fromEntries(Object.entries(s.buckets).map(([k, v]) => [k, Math.round((v / s.ms) * 100 * 100) / 100])) : null);
+    out[who] = { warmup: a, end: b, buckets: { warmup: shares(sa), end: shares(sb) }, rows: sa || sb ? C.compare(sa || none, sb || none, n) : [] };
   }
   return out;
 }
@@ -76,7 +77,7 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
   summary.complete = !run.stoppedEarly && samples.length > 0;
   summary.commit = run.commit || '';
   const prof = profiles(dir, run);
-  if (Object.keys(prof).length) summary.profiles = Object.fromEntries(Object.entries(prof).map(([k, v]) => [k, v.rows]));
+  if (Object.keys(prof).length) summary.profiles = Object.fromEntries(Object.entries(prof).map(([k, v]) => [k, { buckets: v.buckets, rows: v.rows }]));
   fs.writeFileSync(path.join(dir, 'summary.json'), `${JSON.stringify(summary, null, 1)}\n`);
   const past = history(historyDir, path.basename(dir));
   const v = T.verdict(summary, past);
@@ -161,8 +162,10 @@ function profileLines(prof) {
   const said = (p) => (!p ? 'not taken' : p.error ? `${p.file}: not taken (${p.error})` : `${p.file} from ${fmt(p.minute)} min, ${fmt(Math.round((p.ms || 0) / 1000))} s, ${fmt(p.samples)} samples${p.conversation ? `, the renderer of the page of ${p.conversation}` : ''}`);
   const out = ['## CPU profiles', '',
     'For each process profiled, the functions among the 12 that took the most time in either profile, by their own time (self) or with what they called (total). Each figure is a share of one core over the profile\'s length: 100 is one core all the time.', ''];
+  const parts = (b) => (b ? `product ${fmt(b.product)}, stand-ins ${fmt(b.standins)}, garbage collector ${fmt(b.gc)}, (program) ${fmt(b.program)}, idle ${fmt(b.idle)}` : 'not read');
   for (const [who, v] of Object.entries(prof)) {
-    out.push(`### ${PROFILED[who]}`, '', `- At the warm-up's end: ${said(v.warmup)}`, `- At the load's end: ${said(v.end)}`, '');
+    out.push(`### ${PROFILED[who]}`, '', `- At the warm-up's end: ${said(v.warmup)}`, `- At the load's end: ${said(v.end)}`,
+      `- Where the time went, as a share of a core (stand-ins: samples with a test stand-in's frame on the stack, such as the fake OpenCode backend's): at the warm-up's end ${parts(v.buckets.warmup)}; at the load's end ${parts(v.buckets.end)}`, '');
     if (!v.rows.length) { out.push('No profile could be read.', ''); continue; }
     out.push('| function | self, warm-up | self, end | total, warm-up | total, end |', '| --- | --- | --- | --- | --- |');
     for (const r of v.rows) out.push(`| ${r.key.replace(/\|/g, '\\|')} | ${fmt(r.a.self)} | ${fmt(r.b.self)} | ${fmt(r.a.total)} | ${fmt(r.b.total)} |`);

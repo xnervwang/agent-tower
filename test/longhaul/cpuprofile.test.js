@@ -69,8 +69,19 @@ test('a frame of a bundle is named by the place its source map gives', () => {
   assert.strictEqual(C.label(url), 'chat/bundle/page.js', 'the query is left out');
 });
 
+test('the time is split into idle, the stand-ins and the product', () => {
+  const p = profile();
+  /* main calls the fake backend's read once: a stand-in's frame on the stack. */
+  p.nodes[1].children = [3, 6];
+  p.nodes.push({ id: 6, callFrame: frame('read', 'file:///w/agent-tower/chat/test/vscode/fake-backend.js', 756), children: [] });
+  p.samples = [4, 4, 3, 6, 5, 5];
+  assert.deepStrictEqual(C.summarize(p).buckets, { idle: 2, gc: 0, program: 0, standins: 1, product: 3 });
+  const run = { ...profile(), nodes: [...profile().nodes.slice(0, 4), { id: 5, callFrame: frame('tick', 'file:///w/agent-tower/test/longhaul/run.js', 9), children: [] }] };
+  assert.strictEqual(C.summarize(run).buckets.standins, 0, 'the long run\'s own scripts are not stand-ins');
+});
+
 test('an empty or missing profile gives no functions', () => {
-  assert.deepStrictEqual(C.summarize(null), { ms: 0, functions: [] });
+  assert.deepStrictEqual(C.summarize(null), { ms: 0, buckets: { idle: 0, gc: 0, program: 0, standins: 0, product: 0 }, functions: [] });
   assert.deepStrictEqual(C.compare(null, {}), []);
 });
 

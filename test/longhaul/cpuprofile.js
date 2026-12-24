@@ -10,7 +10,11 @@
  * sample's time is the time until the next sample (the last one's until endTime), as DevTools counts it.
  *
  *   summarize(profile, { resolve })
- *                            { ms, functions: [{ key, self, total }] }: the profile's length and, for each function
+ *                            { ms, buckets, functions: [{ key, self, total }] }: the profile's length, its time in
+ *                            buckets { idle, gc, program, standins, product } (milliseconds; standins: the samples with
+ *                            a frame of the stand-ins on their stack, a script under chat/test/ or test/ but the long
+ *                            run's own, such as the fake OpenCode backend the conversation host loads; product: the
+ *                            rest) and, for each function
  *                            (its name, file and line: key()), the milliseconds of the samples it was running in (self)
  *                            and of those it was on the stack in (total, a sample counted once however many times the
  *                            function is on its stack), heaviest self first. V8's own entries keep their names:
@@ -28,6 +32,9 @@
 
 const path = require('path');
 const SM = require('./sourcemap');
+
+/* A stand-in's script: one under chat/test/ or test/ of the repository, the long run's own (test/longhaul/) left out. */
+const STANDIN = /\/(chat\/)?test\/(?!longhaul\/)/;
 
 /* The last part of a path that says which script it is, its query and fragment left out. */
 function label(url) {
@@ -83,7 +90,17 @@ function summarize(profile, { resolve = null } = {}) {
     stacks.set(id, list);
     return list;
   };
+  /* Whether a stand-in's frame is on the stack of node `id`. */
+  const stands = new Map();
+  const standIn = (id) => {
+    if (stands.has(id)) return stands.get(id);
+    let yes = false;
+    for (let x = id; x !== undefined && byId.has(x) && !yes; x = parent.get(x)) yes = STANDIN.test(String((byId.get(x).callFrame || {}).url || '').replace(/[?#].*$/, ''));
+    stands.set(id, yes);
+    return yes;
+  };
   const self = new Map(), total = new Map();
+  const buckets = { idle: 0, gc: 0, program: 0, standins: 0, product: 0 };
   let t = Number(p.startTime) || 0;
   const times = samples.map((_, i) => (t += Number(deltas[i]) || 0));
   const end = Number(p.endTime) || (times.length ? times[times.length - 1] : 0);
@@ -94,12 +111,14 @@ function summarize(profile, { resolve = null } = {}) {
     const k = keys.get(leaf);
     self.set(k, (self.get(k) || 0) + us);
     for (const s of stackOf(leaf)) total.set(s, (total.get(s) || 0) + us);
+    const name = (byId.get(leaf).callFrame || {}).functionName;
+    buckets[name === '(idle)' ? 'idle' : name === '(garbage collector)' ? 'gc' : name === '(program)' ? 'program' : standIn(leaf) ? 'standins' : 'product'] += us;
   }
   const ms = Math.max(0, end - (Number(p.startTime) || 0)) / 1000;
   const functions = [...new Set([...self.keys(), ...total.keys()])]
     .map((k) => ({ key: k, self: (self.get(k) || 0) / 1000, total: (total.get(k) || 0) / 1000 }))
     .sort((x, y) => y.self - x.self || y.total - x.total);
-  return { ms, functions };
+  return { ms, buckets: Object.fromEntries(Object.entries(buckets).map(([k, v]) => [k, v / 1000])), functions };
 }
 
 const share = (ms, of) => (of > 0 ? Math.round((ms / of) * 100 * 100) / 100 : null);
