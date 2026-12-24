@@ -52,7 +52,8 @@
  * params), every notification as it comes; onSuccessor(answer), the answer to `successor` on each connection;
  * reconnect(), whether to connect again after a drop }. Its conversations name the calls and fields their snap gives
  * (remoteCalls, remoteFields), as an engine's conversation does, hostRequest(method, params) sends any request, and
- * caughtUp() resolves once the conversations that catch up after a drop have.
+ * caughtUp() resolves once a connection is up and the conversations that catch up on it after a drop have, which they
+ * do one at a time.
  *
  * connectWindow() is the window's other link to the host, for what the host's modules need of a window
  * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
@@ -431,11 +432,37 @@ function connectHost(options = {}) {
     });
   }
   client.onNotification((method, params) => onNote(client, method, params));
+  /* The conversations catching up on the connection that came back last (onReconnect), and how many have come back.
+     The next host's connection to an earlier one (relay) catches them up one at a time: that host ends a connection
+     whose unsent answers grow past its limit (wire.js write()), and an answer that came behind a long one would find it
+     still unsent. */
+  let catching = Promise.resolve();
+  let comebacks = 0;
   client.onReconnect(() => {
-    for (const p of proxies.values()) if (!p.disposed && p.attached) p.resync();
+    const behind = [...proxies.values()].filter((p) => !p.disposed && p.attached);
+    if (relay) {
+      const n = ++comebacks;
+      catching = (async () => {
+        for (const p of behind) {
+          if (n !== comebacks || !client.connected) return;
+          await p.resync();
+        }
+      })();
+    } else for (const p of behind) p.resync();
     fireSessions({});
     fireReached();
   });
+  /* Resolves once a connection is up and the conversations that catch up on it have, so that what is asked next has
+     nothing ahead of it on the line; a connection that drops meanwhile is waited for again. */
+  async function caughtUp() {
+    for (;;) {
+      await client.ensure();
+      const n = comebacks;
+      await catching;
+      await Promise.all([...proxies.values()].map((p) => p.resyncing).filter(Boolean));
+      if (client.connected && n === comebacks) return;
+    }
+  }
 
   /* A window of an older build started a host of its build, as this window's copy was gone (handoff.js behind.json):
      this window reaches that host, and asks it to hand over as it connects (considerHandover()). */
@@ -1215,8 +1242,7 @@ function connectHost(options = {}) {
     hostStarts: () => starts,
     /* Any request, for the next host's relay (options.relay). */
     ...(relay ? { hostRequest: (method, params) => client.request(method, params), onDisconnect: (fn) => client.onDisconnect(fn), connect: () => client.ensure(),
-      /* Resolves once each conversation that catches up after the connection came back (onReconnect) has caught up. */
-      caughtUp: () => Promise.all([...proxies.values()].map((p) => p.resyncing).filter(Boolean)).then(() => {}) } : {}),
+      caughtUp } : {}),
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }

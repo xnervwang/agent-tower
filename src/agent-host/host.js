@@ -406,6 +406,8 @@ function pendingItems(ev) {
  *   stopsEarlier           whether a host that relays from an earlier build's host has it stop all it has
  *                          (stopEarlier(); true unless false: test seam)
  *   homeWaitMs, homeStepMs HOME_WAIT_MS, HOME_STEP_MS (test seams)
+ *   connectEarlier         the connection to an earlier host that hands its conversations over one at a time
+ *                          (relay.js createRelay() connectHost; test seam)
  *   bufferMax              what a connection may keep unsent before it is ended (wire.js BUFFER_MAX; test seam)
  *   turnDueMs              TURN_DUE_MS (test seam)
  *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS), keptWithinMs (KEPT_WITHIN_MS),
@@ -1609,9 +1611,14 @@ function createHost(deps) {
     else if (rec.historyUnread) rereadRelayed(rec);
     return rec;
   }
-  /* `fn()`, a request to the earlier host, once those asked before it have their answers (earlierTurn). */
+  /* `fn()`, a request to the earlier host, once those asked before it have their answers (earlierTurn) and the
+     connection to that host is up with nothing ahead of it on the line (relay.js caughtUp()). That host ends a
+     connection whose unsent answers grow past its limit (wire.js write()), and one conversation's history can be past
+     it alone: any answer it writes behind such a history, before the history has gone out, ends the connection. A
+     connection that cannot be had leaves `fn()` to fail as its request does. */
   function earlierInTurn(fn) {
-    const run = earlierTurn.then(() => fn());
+    const rl = relay;
+    const run = earlierTurn.then(() => (rl ? rl.caughtUp().catch(() => {}) : undefined)).then(() => fn());
     earlierTurn = run.then(() => {}, () => {});
     return run;
   }
@@ -1625,20 +1632,15 @@ function createHost(deps) {
   }
   /* Reads again the history of relayed record `rec`, which the earlier host did not give, and puts a record with it in
      its place, whose windows read it again whole (makeRecord() `from`, as swapRecord() does). Not while it goes on here
-     (homing): that reads the conversation whole from its engine. After the conversations that catch up as the
-     connection comes back (relay.js caughtUp()), whose answers would come after the long one otherwise. */
+     (homing): that reads the conversation whole from its engine. In turn, after the conversations that catch up as the
+     connection comes back (earlierInTurn()), whose answers would come after the long one otherwise. */
   function rereadRelayed(rec) {
     if (rec.rereading || !rec.relay || rec.homing || !rec.historyUnread || !relay) return rec.rereading || null;
     const w = rec.relay;
-    const rl = relay;
     rec.rereading = (async () => {
       let read;
       try {
-        read = await earlierInTurn(async () => {
-          await new Promise((r) => setImmediate(r));
-          await rl.caughtUp();
-          return historyFrom(w.conv);
-        });
+        read = await earlierInTurn(() => historyFrom(w.conv));
       } catch (e) {
         log(`history of ${rec.key}: ${(e && e.message) || e}; it is read again once the earlier host answers`);
         return null;
@@ -2074,14 +2076,16 @@ function createHost(deps) {
     broadcast('meta', m);
     tellEarlier();
   }
-  /* Tells the earlier host whether this one runs an OpenCode program of its own (retire() leavesNow()). */
+  /* Tells the earlier host whether this one runs an OpenCode program of its own (retire() leavesNow()), in turn with
+     the histories read there (earlierInTurn()): it changes as a window configures this host, whenever that is. */
   let toldOpenCode = null;
   function tellEarlier() {
     if (!relay || !relay.alive) return;
     const runs = runsOpenCode();
     if (runs === toldOpenCode) return;
     toldOpenCode = runs;
-    relay.request('successorState', { opencode: runs }).catch(() => { toldOpenCode = null; });
+    const rl = relay;
+    earlierInTurn(() => rl.request('successorState', { opencode: runs })).catch(() => { toldOpenCode = null; });
   }
   const runsOpenCode = () => {
     let info = null;
@@ -3088,7 +3092,7 @@ function createHost(deps) {
      host's entry and relays each conversation it lists until it lets go of it (relay.js). */
   function startRelay(info) {
     log(`an earlier host (instance ${info.instanceId}, process ${info.pid}, build ${info.build || 'unknown'}) hands its conversations over to this one; relaying them until it lets go of each`);
-    const rl = relays.createRelay({ d, info, version: self.version, build: self.build, installed: self.installed, log,
+    const rl = relays.createRelay({ d, info, version: self.version, build: self.build, installed: self.installed, log, connectHost: deps.connectEarlier || null,
       onList: (list) => { relayAll(list); tellEarlier(); stopEarlier(rl, list); },
       onMoved: (key, ops) => { homeRecord(key, ops); },
       onClosed: (key) => {
