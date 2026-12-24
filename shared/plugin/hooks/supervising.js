@@ -10,7 +10,10 @@
  * (request_manage), take a conversation over (request_take_lead), hand one over (request_hand_over) and change the model
  * or effort a conversation uses (request_model). steward-relay.js runs them for a Claude Code or an Antigravity
  * supervisor, with "command" as `via`; the Codex plugin's MCP tools and the OpenCode plugin's tools call them with "tool"
- * and the caller's key, "codex:<thread>" or "opencode:<session id>".
+ * and the caller's key, "codex:<thread>" or "opencode:<session id>". Those tools also start a new conversation of any
+ * agent, with a model and an effort (request_open), open one no window shows (request_resume), close its tab
+ * (request_close), archive conversations (request_archive), move them to another supervisor (request_transfer) and
+ * suggest an answer in the Answer view (request_draft), which steward-relay.js writes itself for its supervisors.
  *
  * Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():
  * Agent Tower's supervisors folder), which the VS Code window where Agent Tower shows the supervisor takes by renaming it
@@ -58,7 +61,8 @@ const RELAY_CLAIMED_WAIT = 50.0;
 const CLAIMED_WAIT = 25.0;
 const POLL = 0.25;
 const TOOLS = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-lead': 'supervise_take_lead',
-  'hand-over': 'supervise_hand_over', model: 'supervise_model' };
+  'hand-over': 'supervise_hand_over', model: 'supervise_model', open: 'supervise_open', resume: 'supervise_resume',
+  close: 'supervise_close', archive: 'supervise_archive', transfer: 'supervise_transfer', draft: 'supervise_draft' };
 const ACTIONS = ['send', 'rename'];
 const OPS = ['take', 'drop', 'all', 'new'];
 const SWITCH_VALUES = ['on', 'off'];
@@ -772,6 +776,344 @@ function request_model(caller, key, ...rest) {
   return _send(data, _request('model', k, '', me, local.via, call, more), local, me, wait, claimed_wait);
 }
 
+/* ---- open, resume, close, archive, transfer and draft: the kinds steward-relay.js writes itself for a Claude Code or
+   an Antigravity supervisor, here for the others' supervise_* tools, with the script's checks ---- */
+
+// The agents a supervisor can open a conversation of, by the engine id an open names (Agent Tower's
+// src/engines/registry.js), with their names.
+const AGENTS = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode' };
+// The source id of each agent's conversations, and the agents whose conversations cannot be temporary: agy cannot
+// delete a conversation.
+const AGENT_SOURCE = { claude: 'claude-code', codex: 'codex', antigravity: 'antigravity', opencode: 'opencode' };
+const NOT_TEMPORARY = ['antigravity'];
+const ROW = /^[0-9]+(\.[0-9]+)*$/;
+// Agent Tower archives at most this many in one request, and moves at most this many.
+const ARCHIVE_MAX = 50;
+const TRANSFER_MAX = 100;
+const MAX_REASON = 500;
+// Agent Tower takes a request's text up to this length (src/supervisors/relay.js MAX_TEXT).
+const MAX_TEXT = 4000;
+// A tool call ends within about a minute: the window goes on with a resume that takes longer.
+const ACTION_CLAIMED_WAIT = 40.0;
+const SHOWN = {
+  none: ' No tab was opened for it: it runs in the background, and the user sees it when they open it.',
+  background: " Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user"
+    + ' where it opened, with a Show button.',
+  front: ' Its tab opened in front, and its window was brought to the front.',
+};
+const OPENED = 'Opened: a new conversation was started and its first message sent.';
+const LEADS = ' You are its lead supervisor.';
+const NOT_TICKED_TOOL = ' It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in '
+  + 'brackets, then tick it with supervise_manage, op take; when your list has 100 active conversations, untick another '
+  + 'with op drop first.';
+const NOT_TICKED_UNSAID_TOOL = ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no '
+  + 'reason. If your list has 100 active conversations, untick another with supervise_manage, op drop, then tick this one '
+  + 'with op take.';
+const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
+  + 'your list held 1000 conversations, the most it can hold.';
+const TEMPORARY = ' It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed.';
+const NOT_TEMPORARY_SAID = ' It could not be made temporary (%s).';
+const CLOSED = "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.";
+const DRAFTED_HERE = "Drafted: it is now the draft of that question in Agent Tower's Answer view, in the VS Code window that "
+  + 'shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one '
+  + 'line that it is there.';
+
+const ACTION_KINDS = ['open', 'resume', 'close', 'archive', 'transfer', 'draft'];
+
+const _tool_name = (kind) => TOOLS[kind];
+
+/* The key of a conversation named by `given` over the caller's list (steward_table.key_for), recorded in `local`:
+   [key, refusal or null]. */
+function _named(local, table, me, given) {
+  if (typeof given !== 'string' || !strip(given)) return ['', _refused(local, 'key', 'no conversation was named.')];
+  const [key, why] = steward_table.key_for(table, me, strip(given));
+  if (why) return ['', _refused(local, 'key', `${why}.`)];
+  if (!key) return ['', _not_a_key(local, given)];
+  local.key = key;
+  local.name = title(table, key);
+  const refused = _source_refused(local, key);
+  return refused ? ['', refused] : [key, null];
+}
+
+/* The keys `ids` names, words separated by white space, each once: [keys, refusal or null]. */
+function _named_all(local, table, me, ids, most) {
+  if (typeof ids !== 'string') return [[], _refused(local, 'ids', 'ids is the conversations\' keys, separated by spaces, as text.')];
+  const keys = [];
+  for (const n of ids.split(/\s+/).filter(Boolean)) {
+    const [key, why] = steward_table.key_for(table, me, n);
+    if (why) return [[], _refused(local, 'ids', `${why}.`)];
+    if (!key) return [[], _not_a_key(local, n)];
+    if (steward_table.is_other(key) && !steward_table.allowed(key)) {
+      return [[], _refused(local, 'source', pct('a supervisor cannot act on conversations of %s.', steward_table.label_of(key)))];
+    }
+    if (!keys.includes(key)) keys.push(key);
+  }
+  if (!keys.length) return [[], _refused(local, 'ids', 'no conversation was named.')];
+  if (keys.length > most) return [[], _refused(local, 'ids', pct('%d conversations were named; give at most %d at a time.', keys.length, most))];
+  return [keys, null];
+}
+
+/* `title (key)` of `key`, or the key alone. */
+function _who(table, key) {
+  const t = steward_table.title_of(table, key);
+  return t ? pct('"%s" (%s)', t, key) : key;
+}
+
+/**
+ * Asks to start a new conversation in `folder`, the VS Code window whose first folder it is, and to send it `text` as
+ * its first message: of `agent` (claude, codex, antigravity or opencode; the caller's own when ''), with `model` and
+ * `effort` from its first message when given, which Agent Tower checks against what that agent lists. With `temp` it is
+ * temporary, with `tab` its tab opens behind the one in front, with `show` in front; by default it has no tab.
+ *   request_open(caller, folder, text, { agent = '', model = '', effort = '', temp = false, tab = false, show = false,
+ *                via = 'tool', data = null, wait = WAIT, claimed_wait = ACTION_CLAIMED_WAIT })
+ */
+function request_open(caller, folder, text, ...rest) {
+  const { agent, model, effort, temp, tab, show, via, data: given, wait, claimed_wait } = params(rest, {
+    agent: '', model: '', effort: '', temp: false, tab: false, show: false, via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const [me, local, data] = _start('open', caller, via, given);
+  local.action = 'open';
+  if (!me) return _no_caller(local, caller);
+  for (const [value, what] of [[agent, 'agent'], [model, 'model'], [effort, 'effort']]) {
+    const why = _model_text(value, what);
+    if (why) return _refused(local, what, why);
+  }
+  const chosen = {};
+  for (const [k, v] of [['agent', agent], ['model', model], ['effort', effort]]) if (v) chosen[k] = v;
+  const call = Object.assign({ tool: _tool_name('open'), text, folder, temp: truthy(temp) }, chosen, truthy(tab) ? { tab: true } : {}, truthy(show) ? { show: true } : {});
+  if (typeof folder !== 'string' || !os_path.isabs(folder)) return _refused(local, 'folder', pct('the folder is an absolute path, not %r.', folder));
+  const body = typeof text === 'string' ? strip(text) : '';
+  if (!body) return _refused(local, 'text', 'the first message is empty.');
+  if ([...body].length > MAX_TEXT) return _refused(local, 'text', pct('the first message is longer than %d characters.', MAX_TEXT));
+  if (agent && !own(AGENTS, agent)) return _refused(local, 'agent', pct('there is no agent %r; name one of %s.', agent, Object.keys(AGENTS).join(', ')));
+  if (effort && !model) return _refused(local, 'effort', 'an effort needs a model: the efforts depend on the model.');
+  if (truthy(tab) && truthy(show)) return _refused(local, 'show', 'give tab or show, not both.');
+  const own_source = steward_table.parse(me)[0];
+  const opens = agent || Object.keys(AGENT_SOURCE).find((a) => AGENT_SOURCE[a] === own_source) || '';
+  if (truthy(temp) && NOT_TEMPORARY.includes(opens)) {
+    return _refused(local, 'temp', pct('%s conversations cannot be temporary, so nothing was opened. Tell the user, and open it '
+      + 'without temp only if they want an ordinary conversation.', AGENTS[opens]));
+  }
+  local.agent = opens;
+  local.temp = truthy(temp);
+  const more = Object.assign(truthy(temp) ? { temp: true } : {}, truthy(tab) ? { tab: true } : {}, truthy(show) ? { show: true } : {}, chosen);
+  return _send(data, _request('open', folder, body, me, local.via, call, more), local, me, wait, claimed_wait);
+}
+
+/**
+ * Asks to open conversation `to`, which no VS Code window shows, and to send it `text` once it is open, when given.
+ *   request_resume(caller, to, text = '', { tab = false, show = false, via = 'tool', data = null, wait = WAIT,
+ *                  claimed_wait = ACTION_CLAIMED_WAIT })
+ */
+function request_resume(caller, to, ...rest) {
+  const { text, tab, show, via, data: given, wait, claimed_wait } = params(rest, {
+    text: '', tab: false, show: false, via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const call = Object.assign({ tool: _tool_name('resume'), text, to }, truthy(tab) ? { tab: true } : {}, truthy(show) ? { show: true } : {});
+  const [me, local, data] = _start('resume', caller, via, given);
+  local.action = 'resume';
+  if (!me) return _no_caller(local, caller);
+  if (typeof text !== 'string') return _refused(local, 'text', 'the message is text.');
+  const table = steward_table.read(data);
+  const [key, refused] = _named(local, table, me, to);
+  if (refused) return refused;
+  if (truthy(tab) && truthy(show)) return _refused(local, 'show', 'give tab or show, not both.');
+  const why = not_lead(table, me, key, local.via);
+  if (why) return _refused(local, 'lead', why);
+  local.text = strip(text);
+  const more = Object.assign({ term: steward_table.term_of(table, key), source: steward_table.parse(key)[0] }, truthy(tab) ? { tab: true } : {}, truthy(show) ? { show: true } : {});
+  return _send(data, _request('resume', key, strip(text), me, local.via, call, more), local, me, wait, claimed_wait);
+}
+
+/**
+ * Asks to close the tab of conversation `to`; one that is at work only with `confirmed`.
+ *   request_close(caller, to, { confirmed = false, via = 'tool', data = null, wait = WAIT, claimed_wait = ACTION_CLAIMED_WAIT })
+ */
+function request_close(caller, to, ...rest) {
+  const { confirmed, via, data: given, wait, claimed_wait } = params(rest, {
+    confirmed: false, via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const call = { tool: _tool_name('close'), text: '', to, confirmed: truthy(confirmed) };
+  const [me, local, data] = _start('close', caller, via, given);
+  local.action = 'close';
+  if (!me) return _no_caller(local, caller);
+  const table = steward_table.read(data);
+  const [key, refused] = _named(local, table, me, to);
+  if (refused) return refused;
+  const why = not_lead(table, me, key, local.via);
+  if (why) return _refused(local, 'lead', why);
+  const more = Object.assign({ term: steward_table.term_of(table, key), source: steward_table.parse(key)[0] }, truthy(confirmed) ? { confirmed: true } : {});
+  return _send(data, _request('close', key, '', me, local.via, call, more), local, me, wait, claimed_wait);
+}
+
+/**
+ * Asks to archive the conversations `ids` names (keys or Claude Code session ids separated by spaces, at most
+ * ARCHIVE_MAX) in Agent Tower's session list: those this supervisor leads; the user has to have asked for it there.
+ *   request_archive(caller, ids, { via = 'tool', data = null, wait = WAIT, claimed_wait = ACTION_CLAIMED_WAIT })
+ */
+function request_archive(caller, ids, ...rest) {
+  const { via, data: given, wait, claimed_wait } = params(rest, { via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const call = { tool: _tool_name('archive'), text: '', ids };
+  const [me, local, data] = _start('archive', caller, via, given);
+  local.action = 'archive';
+  if (!me) return _no_caller(local, caller);
+  const table = steward_table.read(data);
+  const [named, refused] = _named_all(local, table, me, ids, ARCHIVE_MAX);
+  if (refused) return refused;
+  local.named = named;
+  local.skipped = named.filter((k) => not_lead(table, me, k, local.via)).map((k) => pct('Not archived: %s: %s', _who(table, k), not_lead(table, me, k, local.via)));
+  const keys = named.filter((k) => !not_lead(table, me, k, local.via));
+  if (!keys.length) return _refused(local, 'lead', 'you lead none of them.');
+  const terms = {};
+  for (const k of keys) terms[k] = steward_table.term_of(table, k);
+  const more = { ids: keys, named, terms, term: steward_table.term_of(table, keys[0]) };
+  return _send(data, _request('archive', keys[0], '', me, local.via, call, more), local, me, wait, claimed_wait);
+}
+
+/**
+ * Asks to move the conversations `ids` names (at most TRANSFER_MAX) to `to`, a Claude Code conversation, which then
+ * leads them; the user has to have asked for it there. With `auto`, one that New conversations brought this supervisor,
+ * to a supervisor, without the user's request, `text` giving the reason.
+ *   request_transfer(caller, to, ids, { auto = false, text = '', via = 'tool', data = null, wait = WAIT,
+ *                    claimed_wait = ACTION_CLAIMED_WAIT })
+ */
+function request_transfer(caller, to, ids, ...rest) {
+  const { auto, text, via, data: given, wait, claimed_wait } = params(rest, {
+    auto: false, text: '', via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const call = { tool: _tool_name('transfer'), text, to, ids, auto: truthy(auto) };
+  const [me, local, data] = _start('transfer', caller, via, given);
+  local.action = 'transfer';
+  if (!me) return _no_caller(local, caller);
+  const target = typeof to === 'string' ? steward_table.managed_id(strip(to)) : '';
+  if (!target || steward_table.is_other(target)) {
+    return _refused(local, 'to', pct('%s is not a Claude Code session id; conversations move only to a Claude Code conversation.', typeof to === 'string' && to ? to : py_repr(to)));
+  }
+  if (target === me) return _refused(local, 'to', 'the target is this supervisor itself.');
+  if (typeof text !== 'string') return _refused(local, 'text', 'the reason is text.');
+  const reason = strip(text);
+  if (truthy(auto) && !reason) return _refused(local, 'text', 'a move with auto needs its reason in text.');
+  if (truthy(auto) && [...reason].length > MAX_REASON) return _refused(local, 'text', pct('the reason is longer than %d characters.', MAX_REASON));
+  if (!truthy(auto) && reason) return _refused(local, 'text', 'only a move with auto takes a reason.');
+  const table = steward_table.read(data);
+  const [named, refused] = _named_all(local, table, me, ids, TRANSFER_MAX);
+  if (refused) return refused;
+  if (truthy(auto) && named.length !== 1) return _refused(local, 'auto', 'a move with auto takes exactly one conversation.');
+  if (truthy(auto) && !own(table, target)) return _refused(local, 'auto', pct('%s is not a supervisor.', target));
+  local.named = named;
+  const joined = truthy(auto) ? steward_table.by_new(table, me) : [];
+  const why = (key) => {
+    const lead = steward_table.lead_of(table, key);
+    if (key === target) return 'it is the target';
+    if (own(table, key)) return 'it is a supervisor';
+    if (!steward_table.manages(table, me, key)) return 'it is not on your list';
+    if (truthy(lead) && lead !== me) return pct('it is led by %s; you observe it', steward_table.name_of(table, lead));
+    if (truthy(auto) && !joined.includes(key)) {
+      return 'it did not join your list through New conversations, or the user ticked, unticked or moved it since; move it only at the user\'s request';
+    }
+    return '';
+  };
+  local.skipped = named.filter(why).map((k) => pct('Not moved: %s: %s.', _who(table, k), why(k)));
+  const keys = named.filter((k) => !why(k));
+  if (!keys.length) return _refused(local, 'lead', 'none of them can be moved.');
+  const terms = {};
+  for (const k of keys) terms[k] = steward_table.term_of(table, k);
+  const more = Object.assign({ ids: keys, named, saidAt: 0, terms }, truthy(auto) ? { auto: true } : {});
+  return _send(data, _request('transfer', target, truthy(auto) ? reason : '', me, local.via, call, more), local, me, wait, claimed_wait);
+}
+
+/**
+ * Asks to put `text` in Agent Tower's Answer view as the draft answer to the question on row `row` of conversation
+ * `to`'s work plan.
+ *   request_draft(caller, to, row, text, { via = 'tool', data = null, wait = WAIT, claimed_wait = ACTION_CLAIMED_WAIT })
+ */
+function request_draft(caller, to, row, text, ...rest) {
+  const { via, data: given, wait, claimed_wait } = params(rest, { via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const call = { tool: _tool_name('draft'), text, to, row };
+  const [me, local, data] = _start('draft', caller, via, given);
+  local.action = 'draft';
+  if (!me) return _no_caller(local, caller);
+  const table = steward_table.read(data);
+  const [key, refused] = _named(local, table, me, to);
+  if (refused) return refused;
+  if (typeof row !== 'string' || !ROW.test(row)) return _refused(local, 'row', pct('the row is a row number such as 3 or 2.1, not %r.', row));
+  const body = typeof text === 'string' ? strip(text) : '';
+  if (!body) return _refused(local, 'text', 'the answer is empty.');
+  const why = not_lead(table, me, key, local.via);
+  if (why) return _refused(local, 'lead', why);
+  return _send(data, _request('draft', key, body, me, local.via, call, { term: steward_table.term_of(table, key), row }), local, me, wait, claimed_wait);
+}
+
+/* The line on whether a conversation a supervisor opened or resumed was ticked for it. */
+function _ticked(result) {
+  if (get(result, 'ticked') === true) {
+    const m = is_dict(get(result, 'madeRoom')) ? get(result, 'madeRoom') : {};
+    const key = typeof get(m, 'key') === 'string' ? m.key : '';
+    const room = key ? pct(MADE_ROOM, typeof get(m, 'title') === 'string' && m.title ? pct('"%s" (%s)', m.title, key) : key) : '';
+    return TICKED + room + LEADS;
+  }
+  if (get(result, 'ticked') === false) {
+    const why = get(result, 'tickedReason');
+    return typeof why === 'string' && strip(why) ? pct(NOT_TICKED_TOOL, why.replace(/\.+$/, '')) : NOT_TICKED_UNSAID_TOOL;
+  }
+  return '';
+}
+
+/* [the lines describe() gives for the six kinds above, whether it was done]. */
+function _action_said(result, kind, local, lines, outcome, reason) {
+  const fail = () => [[...lines, `${outcome === 'uncertain' ? 'Unclear whether it was done' : 'Not done'}: ${end(reason || outcome || 'no answer')}`], false];
+  if (kind === 'open') {
+    if (outcome !== 'submitted') return fail();
+    const agent = typeof get(result, 'agent') === 'string' && result.agent ? result.agent : '';
+    const model = typeof get(result, 'model') === 'string' && result.model ? result.model : '';
+    const effort = typeof get(result, 'effort') === 'string' && result.effort ? result.effort : '';
+    const what = agent || model ? pct(' It is a%s %s conversation%s.', /^[AEIOU]/.test(AGENTS[agent] || 'a') ? 'n' : '', AGENTS[agent] || 'new',
+      model ? pct(', started with %s%s', model, _effort_words(effort)) : '') : '';
+    const made = get(local, 'temp') !== true ? '' : get(result, 'temporary') === true ? TEMPORARY
+      : pct(NOT_TEMPORARY_SAID, or(get(result, 'temporaryReason'), 'the window did not say why'));
+    lines.push(OPENED + what + (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') + _ticked(result) + made);
+    const sid = py_str(or(get(result, 'sessionId'), ''));
+    const key = py_str(or(get(result, 'key'), ''));
+    lines.push(key ? pct('Its key: %s', key) : sid ? pct('Session id: %s', sid) : 'Its key was not known yet; it is in the Supervisor panel.');
+    return [lines, true];
+  }
+  if (kind === 'resume') {
+    const place = get(result, 'shown') === 'none' ? 'with no tab' : 'in a VS Code window';
+    const shown = get(result, 'shown') !== 'none' ? (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '')
+      : ' It runs in the background, and the user sees it when they open it.';
+    const sent = truthy(get(local, 'text'));
+    if (outcome === 'submitted') {
+      return [[...lines, pct('Opened: the conversation was opened %s%s%s%s', place, sent ? ", and the message was sent as the user's message." : '.', shown, _ticked(result))], true];
+    }
+    if (get(result, 'opened') === true) {
+      return [[...lines, pct('Opened %s, but %s the message was sent: %s.%s', place, outcome === 'uncertain' ? 'it is unclear whether' : 'not',
+        end(reason || outcome).replace(/\.+$/, ''), _ticked(result))], false];
+    }
+    return fail();
+  }
+  if (kind === 'close') return outcome === 'submitted' ? [[...lines, CLOSED], true] : fail();
+  if (kind === 'draft') {
+    if (outcome === 'drafted') return [[...lines, DRAFTED_HERE], true];
+    if (outcome === 'kept') return [[...lines, 'Not drafted: the user has written their own answer to it there, and that stays.'], false];
+    return [[...lines, `Not drafted: ${end(reason || outcome || 'no answer')}`], false];
+  }
+  /* archive and transfer: a line for each conversation, those refused before the request first. */
+  const skipped = iter_of(or(get(local, 'skipped'), [])).filter((s) => typeof s === 'string');
+  const each = iter_of(or(get(result, 'results'), [])).filter(is_dict);
+  if (kind === 'transfer') {
+    const said = _said_line(result);
+    if (said) lines.push(said);
+  }
+  if (!each.length) return [[...lines, ...skipped, `Not done: ${end(reason || outcome || 'no answer')}`], false];
+  const done = kind === 'archive' ? 'archived' : 'moved';
+  for (const e of each) {
+    const who = py_str(or(get(e, kind === 'archive' ? 'sessionId' : 'key'), ''));
+    const name = truthy(get(e, 'title')) ? pct('"%s" (%s)', get(e, 'title'), who) : who;
+    lines.push(get(e, 'outcome') === done ? pct('%s: %s.', kind === 'archive' ? 'Archived' : 'Moved', name)
+      : pct('Not %s: %s: %s', done, name, end(or(get(e, 'reason'), or(get(e, 'outcome'), 'no reason given')))));
+  }
+  lines.push(...skipped);
+  if (kind === 'transfer' && typeof get(result, 'targetLine') === 'string' && result.targetLine) lines.push(result.targetLine);
+  const all = each.every((e) => get(e, 'outcome') === done) && !skipped.length;
+  return [lines, all];
+}
+
 /* [the lines describe() gives for a model change the window answered, whether it was done]. */
 function _model_said(result, local, name) {
   const outcome = py_str(or(get(result, 'outcome'), ''));
@@ -820,10 +1162,17 @@ function _said(result, kind) {
   const tool = _tool(get(local, 'via'));
   if (!truthy(get(local, 'answered'))) {
     if (outcome === 'already') return [[...lines, reason], true];
+    if (outcome === 'unclear' && kind === 'resume') {
+      return [[...lines, pct('Still opening: the VS Code window took the request, and Agent Tower is opening the conversation; a long '
+        + 'one can take a few minutes to load, and %s. Check later with supervise_peek, key %s, whether it is open.',
+      truthy(get(local, 'text')) ? 'the message is sent once it has' : 'nothing more is needed', key)], false];
+    }
     if (outcome === 'unclear') return [[...lines, `Unclear whether it was done: ${reason}`], false];
     const head = kind === 'relay' && action === 'send' && get(local, 'check') === 'lead' ? 'Not sent' : 'Not done';
-    return [[...lines, `${head}: ${reason}`], false];
+    const skipped = iter_of(or(get(local, 'skipped'), [])).filter((s) => typeof s === 'string');
+    return [[...lines, ...skipped, `${head}: ${reason}`], false];
   }
+  if (ACTION_KINDS.includes(kind)) return _action_said(result, kind, local, lines, outcome, reason);
   if (kind === 'relay') {
     if (action === 'rename') {
       const said = _said_line(result);
@@ -884,8 +1233,9 @@ function _said(result, kind) {
   return [[...lines, `${outcome || 'Not done'}: ${reason}`], false];
 }
 
-/* `result` of the request function for `kind` ("relay", "manage", "take-lead", "hand-over" or "model") in the words the
-   model is given: one or two sentences. */
+/* `result` of the request function for `kind` ("relay", "manage", "take-lead", "hand-over", "model", "open", "resume",
+   "close", "archive", "transfer" or "draft") in the words the model is given: one or two sentences, or a line for each
+   conversation of an archive or a move. */
 function describe(result, kind) {
   return _said(is_dict(result) ? result : {}, kind)[0].join('\n');
 }
@@ -903,4 +1253,6 @@ module.exports = {
   _result, _refused, _send, _start, _request, _target, _not_a_key, _no_caller, _source_refused, request_relay,
   request_manage, request_take_lead, request_hand_over, MAX_MODEL_TEXT, MODEL_CLAIMED_WAIT, SAID_FIRST, _model_text,
   _effort_words, request_model, _model_said, _said_line, _said, describe, succeeded,
+  AGENTS, AGENT_SOURCE, NOT_TEMPORARY, ARCHIVE_MAX, TRANSFER_MAX, MAX_REASON, ACTION_CLAIMED_WAIT, ACTION_KINDS,
+  request_open, request_resume, request_close, request_archive, request_transfer, request_draft,
 };

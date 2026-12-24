@@ -102,7 +102,11 @@
  *                           opened. Without it, the rows offer no Fork Conversation
  *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window, and the sidebar's when
  *                           it shows the conversation
- *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
+ *   create(engine, where, how)  Promise of the new conversation's id, or ''; it opens in a tab or the sidebar; `how`
+ *                           may carry the `model` (its id as the engines list it) and `effort` it starts with
+ *   pickModel(engine, { model, effort })  optional: Promise of the model and effort a supervisor's new conversation
+ *                           starts with, as chat/src/host/open-choice.js pick() gives them from what the engine lists
+ *                           here, or { why }; without it a create that names a model is refused
  *   shownIn(id)             optional: 'sidebar' for the conversation the sidebar shows, else 'tab'
  *   programRuns(id)         optional: whether the program of a conversation open in this window runs now, or null
  *                           when that is not known (chat/index.js programRunsHere): its row's `alive`
@@ -243,6 +247,8 @@ const firstOf = (args) => {
     ? { sourceId: f.supervisor.sourceId, sessionId: f.supervisor.sessionId } : null;
   return { first: { text: f.text, supervisor: s } };
 };
+/* The model and effort a supervisor's create names (docs/protocol.md), each '' when it names none. */
+const choiceOf = (args) => ({ model: args && typeof args.model === 'string' ? args.model : '', effort: args && typeof args.effort === 'string' ? args.effort : '' });
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -1090,12 +1096,24 @@ function createEngineSource(agent, deps) {
       const temporary = !!args && args.temporary === true;
       if (temporary && !canTemp()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
       try {
+        /* A model or effort a supervisor named, checked against what this agent lists (deps.pickModel), the refusal
+           naming the choices; the conversation starts with them. */
+        const want = choiceOf(args);
+        let picked = null;
+        if (want.model || want.effort) {
+          picked = typeof deps.pickModel === 'function' ? await deps.pickModel(agent.engine, want) : null;
+          if (!picked || picked.why) {
+            return { results: [{ sessionId: '', outcome: 'refused', reason: (picked && picked.why) || `${agent.label} cannot start a conversation with a chosen model in this window` }] };
+          }
+        }
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args));
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args),
+          picked && picked.model ? { model: picked.model } : {}, picked && picked.effort ? { effort: picked.effort } : {});
         const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
-        return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
+        const chose = Object.assign(picked && picked.model ? { model: engineRegistry.bareModel(picked.model) } : {}, picked && picked.effort ? { effort: picked.effort } : {});
+        return { results: [Object.assign({ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }, chose)] };
       } catch (e) {
         return { results: [{ sessionId: '', outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) }] };
       }

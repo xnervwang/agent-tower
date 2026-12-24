@@ -147,12 +147,12 @@ const OTHERS_HINT = 'While one of the conversations of other agents above waits 
   + 'question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
 const RELAYED = 'A message you pass on with steward-relay.js to a conversation you lead is the user\'s own message there, '
   + 'approvals included. Do not ask the user to say it there themselves.';
-// RELAYED and ONLY_SENDS for a supervisor that asks with the supervise_* tools (steward_table.uses_tools): ONLY_SENDS as
-// docs/protocol.md, "Claude Code and Antigravity supervisors only", has it.
+// RELAYED and BY_TOOLS for a supervisor that asks with the supervise_* tools (steward_table.uses_tools): BY_TOOLS as
+// docs/protocol.md, "Any supervisor", has it.
 const RELAYED_ELSEWHERE = 'A message you pass on with supervise_relay to a conversation you lead is the user\'s own message '
   + 'there, approvals included. Do not ask the user to say it there themselves.';
-const ONLY_SENDS = 'From here you pass on messages and renames only; closing, opening and resuming a conversation are left to '
-  + 'supervisors in Claude Code or Antigravity.';
+const BY_TOOLS = 'From here you also open, resume, close and archive conversations, move them to another supervisor and suggest '
+  + 'answers, each with its supervise_* tool, as the supervisor skill says.';
 const NO_PROMPT = 'While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a '
   + 'question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
 const OBSERVED = 'Read and report on a conversation you observe; do not act on it until the user agrees that you take it '
@@ -1058,7 +1058,7 @@ function block(ids, names, now, seen, lines, ...rest) {
   }
   let text = `${lead(ids, roles, tools)} Where they stand now:\n${lines.join('\n')}`;
   const others = ids.some((m) => steward_table.is_other(m));
-  if (py_truthy(tools)) text += `\n${ONLY_SENDS}${others ? ` ${NO_PROMPT}` : ''}`;
+  if (py_truthy(tools)) text += `\n${BY_TOOLS}${others ? ` ${NO_PROMPT}` : ''}`;
   else if (others) {
     // OTHERS_HINT's "other agents" are agents other than Claude Code, which a supervisor of another agent would
     // read as agents other than its own.
@@ -1267,7 +1267,7 @@ if (!EARLY) load();
 module.exports = {
   nothing_to_say, SEEN_SUFFIX, MAX_LISTED, ACTIVE_MS, BUSY_WORDS, BUSY_ACTIVITIES, INACTIVE, SEE_ALL, SEE_ALL_TOOLS, IDLE_PART, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED,
   HOOKS, RELAY, SKILLS, SKILL_CHANGED,
-  SKILL_CHANGED_ELSEWHERE, WORKING_FILE, OTHERS_HINT, RELAYED, RELAYED_ELSEWHERE, ONLY_SENDS, NO_PROMPT, OBSERVED, TOLD_DIR, NO_LEAD,
+  SKILL_CHANGED_ELSEWHERE, WORKING_FILE, OTHERS_HINT, RELAYED, RELAYED_ELSEWHERE, BY_TOOLS, NO_PROMPT, OBSERVED, TOLD_DIR, NO_LEAD,
   DECISIONS, FIRST_LINE, FIRST_LINE_KEY, TOLD_NOTE, JOINED, ROUTE_NEW, NO_OTHERS, NO_SUMMARY, MAX_SUMMARY, MAX_ROUTED, claude_dir, states,
   background, plan_summary, managed_by, plan_of, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
   managed_note, roles_of, model_words, lines_of, folder_of, summary_of, route_note, skill_version, lead, block, compacted_mark,

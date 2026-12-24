@@ -2473,6 +2473,13 @@ function start(context, log, gate, channel, core) {
   }
   /* What a source passes on of where a supervisor's conversation opens ({ background } or { unshown }, Agent Tower's). */
   const placeHow = (how) => (how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : {});
+  /* The model and effort a supervisor's new conversation starts with, as the sources picked them (pickModel). */
+  const chosenHow = (how) => Object.assign(how && typeof how.model === 'string' && how.model ? { model: how.model } : {},
+    how && typeof how.effort === 'string' && how.effort ? { effort: how.effort } : {});
+  /* The sources' check of a model and effort a supervisor named for a new conversation, against what the engine lists
+     here (src/host/open-choice.js). */
+  const pickModel = (engine, want) => backend.listModels().catch(() => [])
+    .then((listed) => { const choice = require('./src/host/open-choice'); return choice.pick(choice.ofEngine(listed, engine), engine, want); });
   /* openSession()'s `background`: a chat tab of `id` behind the one in front of its group, and the conversation open
      with no page. A tab of it already there, as one VS Code restored, stays where it is. */
   async function openBehind(id) {
@@ -4424,7 +4431,8 @@ function start(context, log, gate, channel, core) {
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
-    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
+    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...chosenHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
+    pickModel,
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -4726,7 +4734,8 @@ function start(context, log, gate, channel, core) {
         sidebarStandby: () => sidebar.standbyOne(),
         bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => listCreate(engine, !!(opts && opts.temporary === true),
-          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts), ...chosenHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        pickModel,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
