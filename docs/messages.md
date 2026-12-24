@@ -34,7 +34,7 @@ If a Claude Code or Codex conversation's work plan has asked you a question sinc
 
 You need to send the first message in a new Codex conversation yourself. Until then, the sender sees `it has had no message yet, and Codex keeps no thread of it until its user sends the first one`.
 
-A message reaches a conversation only through the agent that conversation belongs to, so the key has to be the one the list gives. If the key names another agent for a conversation this window lists, the sender sees `"<title>" is <agent>'s conversation: send to <key>, the key the list gives`.
+A message reaches a conversation only through that conversation's own agent, so the key has to be the one the list gives. If the key names another agent for a conversation this window lists, the sender sees `"<title>" is <agent>'s conversation: send to <key>, the key the list gives`.
 
 ## A conversation can only send as itself
 
