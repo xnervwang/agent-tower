@@ -8,7 +8,8 @@
  *
  * Turns what test/check.js printed, run by itself or by build/pack.sh, into GitHub annotations (test/lib/annotate.js):
  * its first ten FAIL lines under the part they came in, and, when it stopped before its summary line, the part it was
- * in. Prints nothing for a run that reached its summary with no FAIL line. Always exits 0.
+ * in (for a split run, the last part that ended). Prints nothing for a run that reached its summary with no FAIL line.
+ * Always exits 0.
  */
 const lib = require('./lib/annotate.js');
 
