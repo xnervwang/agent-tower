@@ -94,11 +94,12 @@ function cases({ cwd, now }) {
     { send: 'One more, the other way.', keys: ['Control+Enter'] }, { wait: 'One more, the other way.' }, { picture: 'opposite-key' },
     { release: true }, { requests: 2 }, { wait: 'Done.' }, { picture: 'after' }] });
   /* One and then two messages sent while a turn works: where the page lists them, and where its working line is. */
-  const queuedParts = { line: { official: ['Thinking', 'Working'], tower: { selector: '#status' } }, first: 'Also check the tests.', second: 'Then update the docs.' };
+  const lineAndFirst = { line: { official: ['Thinking', 'Working'], tower: { selector: '#status' } }, first: 'Also check the tests.' };
+  const lineAndBoth = { ...lineAndFirst, second: 'Then update the docs.' };
   add('queue-two-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { hold: true }, { send: 'Look at the build.' }, { requests: 1 }, { wait: { official: 'Thinking', tower: 'Working' } },
-    { send: 'Also check the tests.' }, { wait: 'Also check the tests.' }, { measure: 'q1', parts: queuedParts }, { picture: 'q1' },
-    { send: 'Then update the docs.' }, { wait: 'Then update the docs.' }, { measure: 'q2', parts: queuedParts }, { picture: 'q2' },
+    { send: 'Also check the tests.' }, { wait: 'Also check the tests.' }, { measure: 'q1', parts: lineAndFirst }, { picture: 'q1' },
+    { send: 'Then update the docs.' }, { wait: 'Then update the docs.' }, { measure: 'q2', parts: lineAndBoth }, { picture: 'q2' },
     { release: true }, { wait: 'Done.' }] });
 
   /* Hooks. */
