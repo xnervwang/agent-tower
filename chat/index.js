@@ -4952,7 +4952,9 @@ function start(context, log, gate, channel, core) {
       newInSidebar: () => newConversationId({ where: 'sidebar', waits: true, user: true }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
-      pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
+      /* Each chat page's builds for a missing script, and in `views` those for a view it asked for and did not take
+         (src/ui/page-rebuild.js). */
+      pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds(), views: c.viewBuilds() })),
       /* The HTML last given to the chat page of conversation `id`, which the page starts from, or ''. */
       pageHtml: (id) => { const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id); return c && c.panel ? String(c.panel.webview.html || '') : ''; },
       /* How many chat pages this extension host built for conversation `id` since it started. */

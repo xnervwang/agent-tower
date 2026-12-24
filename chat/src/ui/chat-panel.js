@@ -192,7 +192,9 @@
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
- * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * and holds what it would post until the new page is 'ready'. It builds the page again too, twice at most, when the
+ * page asked for its view and did not say it took it ('viewTaken'), as a page the editor never shows does not.
+ * `log(line)`, optional, gets a line for each of those builds.
  */
 const path = require('path');
 const fs = require('fs');
@@ -2354,7 +2356,9 @@ ${files.scripts}
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
      a reply may link to: the page draws the replies with their links the first time, where a list that came after a
      long conversation's rows would have it draw every reply again. */
-  sendReset(shift = 0) {
+  /* `asked`, when not 0, the number of the view the page's 'ready' asked for, which the page names back once it has the
+     reset ('viewTaken'). */
+  sendReset(shift = 0, asked = 0) {
     this.posted = this.state;
     this.mapKey = '';
     /* The links go after the reset, below. */
@@ -2362,7 +2366,7 @@ ${files.scripts}
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
-    this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}) });
+    this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(asked > 0 ? { asked } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3329,6 +3333,10 @@ ${files.scripts}
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
         break;
+      /* The page took the view its 'ready' asked for. */
+      case 'viewTaken':
+        this.rebuild.took(msg.asked);
+        break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
       case 'partBroke': {
@@ -3359,7 +3367,8 @@ ${files.scripts}
         if (this.onTimeZone && typeof msg.tz === 'string' && msg.tz.length <= 64 && /^[A-Za-z0-9_+\-/]+$/.test(msg.tz)) {
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
-        this.sendReset();
+        /* With the number of the view, which a page the editor never shows does not take (src/ui/page-rebuild.js). */
+        this.sendReset(0, this.rebuild.asked(msg.tellsTaken === true));
         /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
            before the page was ready. */
         if (this.depGraph && typeof this.depGraph.takeMapWanted === 'function') {
@@ -4777,6 +4786,9 @@ ${files.scripts}
 
   /* How the page was built again: { reports, built, waiting, gaveUp } (src/ui/page-rebuild.js). */
   rebuilds() { return this.rebuild.state(); }
+
+  /* How the page was built again for a view it asked for and did not take: { asked, built, gaveUp }. */
+  viewBuilds() { return this.rebuild.views(); }
 
   dispose() {
     if (this.disposed) return;
