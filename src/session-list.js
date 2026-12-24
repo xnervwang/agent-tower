@@ -40,9 +40,9 @@
  *
  * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
  * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
- * them in a confirmation that ticks those resources.js ticks by default; a temporary conversation, and an archived one
- * deleted on its own, lose only those. Nothing is removed for a conversation its source did not delete, and its
- * registration goes once its resources are removed.
+ * them in a confirmation that ticks those resources.js ticks by default, each registered worktree followed by the local
+ * branch checked out in it; a temporary conversation, and an archived one deleted on its own, lose only those. Nothing
+ * is removed for a conversation its source did not delete, and its registration goes once its resources are removed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -1691,7 +1691,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
     }
     const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
-      { workspace: folders() }).catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return null; }) : null;
+      { workspace: folders(), branches: true }).catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return null; }) : null;
     let chosen = [];
     if (planned && planned.some((p) => p.items.length)) {
       const sizes = await sizesOf(planned.flatMap((p) => p.items));
@@ -1761,7 +1761,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!resources || !ids.length) return runAction(e, 'delete', ids, args);
     const said = await deletionOf(e, ids);
     const keep = !!said && ids.every((id) => said.has(id));
-    const planned = await resources.plan(ids.map((id) => ({ sourceId: e.id, sessionId: id, scratch: keep ? said.get(id).scratch : [] })), { workspace: folders() })
+    const planned = await resources.plan(ids.map((id) => ({ sourceId: e.id, sessionId: id, scratch: keep ? said.get(id).scratch : [] })), { workspace: folders(), branches: true })
       .catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return []; });
     const results = await runAction(e, 'delete', ids, keep ? Object.assign({}, args, { keepScratch: true }) : args);
     for (const res of results) {
@@ -1780,10 +1780,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   async function sizesOf(items) {
     const out = new Map();
-    await Promise.all(items.filter((it) => !it.missing).map((it) => resources.sizeOf(it.path).then((s) => out.set(it.path, s), () => {})));
+    await Promise.all(items.filter((it) => !it.missing && it.kind !== 'branch').map((it) => resources.sizeOf(it.path).then((s) => out.set(it.path, s), () => {})));
     return out;
   }
-  const KIND_WORDS = Object.freeze({ scratch: 'scratch folder', worktree: 'worktree', dir: 'dir', file: 'file' });
+  const KIND_WORDS = Object.freeze({ scratch: 'scratch folder', worktree: 'worktree', dir: 'dir', file: 'file', branch: 'local branch' });
   /* A title for the conversation of `sourceId` and `sessionId`, quoted, from its row, else its id. */
   function titleOf(sourceId, sessionId) {
     const lower = String(sessionId).toLowerCase();
@@ -1792,10 +1792,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /* The same for a plan key: a Claude Code session id alone, or <source id>:<session id>. */
   const titleOfKey = (key) => { const s = String(key || ''); const i = s.indexOf(':'); return i > 0 ? titleOf(s.slice(0, i), s.slice(i + 1)) : titleOf('claude-code', s); };
-  /* "worktree · 1.2 GB · made by this conversation", as the confirmation describes an item. */
+  /* "worktree · 1.2 GB · made by this conversation", as the confirmation describes an item; a worktree's branch
+     "local branch · merged into main", or with the reason it is not ticked. */
   function itemWords(it, sizes) {
     const parts = [KIND_WORDS[it.kind] || it.kind];
     if (it.missing) return [...parts, 'no longer there'].join(' · ');
+    if (it.kind === 'branch') {
+      if (it.merged) parts.push(`merged into ${it.merged}`);
+      if (it.locked) parts.push(`kept: ${it.why}`);
+      else if (!it.picked && it.why) parts.push(it.why);
+      return parts.join(' · ');
+    }
     if (sizes && sizes.get(it.path)) parts.push(sizeLabel(sizes.get(it.path)));
     if (it.holders && it.holders.length) parts.push(`kept: ${listed(it.holders.map((h) => titleOf(h.sourceId, h.sessionId)))} also ${it.holders.length === 1 ? 'holds' : 'hold'} it`);
     else if (it.locked) parts.push(`kept: ${it.why}`);
