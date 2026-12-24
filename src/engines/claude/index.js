@@ -175,7 +175,7 @@ const { createChoices, userSetting, userSettingOf, plusFolderOf } = require('./c
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { mergeEntries } = require('./data-merge');
 const retention = require('./retention');
-const { follow } = require('./follow');
+const { follow, unfollow } = require('./follow');
 const { recordStopped } = require('./notices');
 const temporary = require('./temporary');
 const fork = require('./fork');
@@ -613,8 +613,9 @@ function createEngine(ctx = {}) {
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models, locked, listedFor) => keepModels(c.channel(), models, locked, listedFor),
       /* Its row's `live` follows whether its program runs; ctx.idleStopMs and ctx.relaunchSettleMs, for checks, shorten
-         the idle stop and the wait after background work before a relaunch. */
-      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
+         the idle stop and the wait after background work before a relaunch. A conversation let go of while its program
+         ran is no longer kept once that program has exited (release()). */
+      onProcess: () => { changed({ sessionId: c.id }); release(c); }, idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
@@ -725,12 +726,32 @@ function createEngine(ctx = {}) {
        the next message. */
     c.runsNow = () => c.running();
     c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus', 'runsNow'])];
-    /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
-       it again gets the same object back from conversationOf(), with them attached again. */
+    /* A chat tab or the conversation host lets the conversation go with dispose(), which also drops the engine's own
+       listeners. With no program of it left running it is no longer kept (release()); while its program finishes what
+       it runs, a tab that opens it again gets the same object back from conversationOf(), with them attached again.
+       An older object of an id opened again since leaves what the engine has of the newer one as it is. */
     const dispose = c.dispose;
-    c.dispose = (o) => { c.letGo = true; account.closed(c.id); dispose(o); };
+    c.dispose = (o) => { c.letGo = true; if (keptOrNone(c)) account.closed(c.id); dispose(o); release(c); };
     attach(c, !o.sessionId || o.unsent === true);
     return c;
+  };
+  /* Whether `c` is the conversation kept for its id, or none is. */
+  const keptOrNone = (c) => !open.has(c.id) || open.get(c.id) === c;
+  /*
+   * Conversation `c`, let go of (dispose()) and with no program of it running, is no longer kept: it leaves the
+   * conversations open here, with its follower (follow.js unfollow()), its object in Account & usage
+   * (account.js release()) and the programs to start again once their folder is trusted (trust.js forget()). The next
+   * that opens its id gets a new one, made from its transcript and what is kept for it.
+   * One whose program still runs (a turn it finishes, work being stopped) stays until that program exits (onProcess),
+   * so that the engine's dispose() waits for it, the process is known as this engine's own, and a tab that opens it
+   * meanwhile takes that program up again. Nothing is taken out for an object that is not the one kept for its id.
+   */
+  const release = (c) => {
+    if (!c.letGo || c.running() || !keptOrNone(c)) return;
+    open.delete(c.id);
+    unfollow(c, { followers });
+    account.release(c);
+    folders.forget(c);
   };
   /* The engine's listeners on a conversation, and Account & usage's: `first` while no turn has started in it yet. */
   const attach = (c, first) => {
@@ -808,11 +829,11 @@ function createEngine(ctx = {}) {
      of them comes, the list is read again (sessions.js windowsAncestry). */
   const tableSub = process.platform === 'win32' ? sessions.windowsAncestry().onTable(() => changed({})) : null;
   /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp), one
-     look at a time each. */
+     look at a time each; one let go of, which no tab shows, is not looked at. */
   const catching = new Set();
   const catchUp = () => {
     for (const c of open.values()) {
-      if (typeof c.catchUp !== 'function' || c.status !== 'idle' || catching.has(c.id)) continue;
+      if (c.letGo || typeof c.catchUp !== 'function' || c.status !== 'idle' || catching.has(c.id)) continue;
       catching.add(c.id);
       c.catchUp().then((n) => { if (n) { log(`${n} turn(s) another process added to ${c.id} are shown`); changed({ sessionId: c.id }); } }, () => {})
         .finally(() => catching.delete(c.id));
@@ -1578,6 +1599,7 @@ function createEngine(ctx = {}) {
         if (c.running()) { await new Promise((resolve) => { const t = setTimeout(resolve, 5000); c.stopped().then(() => { clearTimeout(t); resolve(); }); c.stop('the conversation is being deleted'); }); }
         c.dispose();
         open.delete(id);
+        unfollow(c, { followers });
       }
       /* Every copy of its transcript, in every project folder of every Claude Code folder: one continued from another
          folder has a copy in each, and one left behind would bring the conversation back to the list. */
@@ -1805,6 +1827,9 @@ function createEngine(ctx = {}) {
       return r;
     },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
+    /* For the checks: the ids of the conversations the engine keeps an object of (`open`), of those it keeps a follower
+       for (follow.js), and of those whose Account & usage entry holds the object (account.js holding()). */
+    kept: () => ({ open: [...open.keys()], followers: [...followers.keys()], account: account.holding() }),
     /* A window signed the program in or out (claude auth login, logout): those that show the account read it again
        (onDidChangeAccountInfo), which accountInfo() reads from the files anew, a running conversation's too until its
        process answers initialize again. */

@@ -717,9 +717,9 @@ function detailsOf({ sessionId, title = '', login, info = null, report = null, o
  *   home, platform, managed, now   for checks
  *
  * The engine calls track(conv) for each Conversation it makes, and again each time it hands out one it made before
- * (subscribing again, as a disposed conversation drops its listeners); closed(id) when a chat tab lets one go, forget(id)
- * when one is deleted, changed() when the channels change, and accountChanged() when a window signed the program in or
- * out.
+ * (subscribing again, as a disposed conversation drops its listeners); closed(id) when a chat tab lets one go,
+ * release(conv) once it no longer keeps one that was let go, forget(id) when one is deleted, changed() when the channels
+ * change, and accountChanged() when a window signed the program in or out.
  */
 function createAccount(deps = {}) {
   const channelsOf = () => {
@@ -962,6 +962,19 @@ function createAccount(deps = {}) {
       return ask(e);
     },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
+    /* The engine no longer keeps conversation `conv`, closed (index.js release()): its entry keeps what it has learnt
+       for the conversation made for the same id next (track()), and in place of the object only what it reads of one
+       that is not open, so that the object can go. An entry that holds another object, or one open again, is left. */
+    release(conv) {
+      const e = conv && typeof conv.id === 'string' ? entries.get(conv.id) : null;
+      if (!e || e.conv !== conv || e.open) return;
+      try { e.unsub(); } catch (_) { /* gone */ }
+      e.unsub = () => {};
+      const channel = channelOf(conv);
+      e.conv = { id: conv.id, cwd: String(conv.cwd || ''), title: String(conv.title || ''), channel: () => channel, running: () => false, released: true };
+    },
+    /* For the checks: the ids whose entry holds the conversation object itself. */
+    holding: () => [...entries.values()].filter((e) => !e.conv.released).map((e) => e.conv.id),
     changed: fire,
     /* Conversation `id`'s process is to be started otherwise (conversation.js launchChanged): its answer to initialize
        no longer says how its next program signs in, which the files say until that one answers. */
