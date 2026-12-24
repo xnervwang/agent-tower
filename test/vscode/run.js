@@ -70,6 +70,7 @@ const path = require('path');
 
 const steps = require('./lib/steps');
 const shards = require('./lib/shards');
+const picksNone = require('./lib/picks-none');
 const common = require('../lib/shards');
 const corpusHome = require('./lib/corpus');
 const { windowStage } = require('./lib/stage');
@@ -132,7 +133,13 @@ async function fetchStage() {
     if (note) console.log(`  note  ${note}`);
     if (!picked.size) {
       console.log(`  note  ${by} picks none of the window test's steps; nothing to run`);
-      console.log(`\n${LOOK ? 'look run' : 'VS Code window'}: 0 passed, 0 failed, 1 notes; nothing to run`);
+      /* A pattern that picks none of the chat page window's steps either names no step at all, and fails
+         (lib/picks-none.js). */
+      const mine = SHARD && only ? shards.choose({ only, look: LOOK }).picked.size : 0;
+      const empty = picksNone.emptyPick({ side: 'core', only, by: `AGENT_TOWER_UI_STEPS (${only})`, mine });
+      for (const line of empty.lines) console.log(line);
+      console.log(`\n${LOOK ? 'look run' : 'VS Code window'}: 0 passed, ${empty.code ? 1 : 0} failed, 1 notes; nothing to run`);
+      if (empty.code) process.exitCode = 1;
       return;
     }
     /* The window stage takes the shard's steps by name, with no records to read. */

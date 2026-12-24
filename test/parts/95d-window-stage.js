@@ -71,9 +71,11 @@ module.exports = ({ eq, tmp, root }) => {
   const env = { ...process.env, AGENT_TOWER_UI_STEPS: '^(no-such-step)$', HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9' };
   delete env.CI;
   const none = node([path.join(vscode, 'run.js'), path.join(root, 'package.json'), '--local'], { env, cwd: dir });
-  eq([none.status, none.stdout.split('\n').filter(Boolean), annotations(none.stdout, 'core')],
-    [0, ['  note  AGENT_TOWER_UI_STEPS (^(no-such-step)$) picks none of the window test\'s steps; nothing to run', 'VS Code window: 0 passed, 0 failed, 1 notes; nothing to run'], []],
-    'run.js with a step pattern that picks none of the steps opens no window, prints its summary line and passes, and its annotations are empty');
+  eq([none.status, none.stdout.split('\n').filter(Boolean), annotations(none.stdout, 'core').length > 0],
+    [1, ['  note  AGENT_TOWER_UI_STEPS (^(no-such-step)$) picks none of the window test\'s steps; nothing to run',
+      '  FAIL  AGENT_TOWER_UI_STEPS (^(no-such-step)$) picks no step of either window: none of the core window\'s or the chat page window\'s steps match it',
+      'VS Code window: 0 passed, 1 failed, 1 notes; nothing to run'], true],
+    'run.js with a step pattern that picks no step of either window opens no window, prints its summary line and fails, and its annotations report it');
   const run = fs.readFileSync(path.join(vscode, 'run.js'), 'utf8');
   eq([/process\.exitCode = await windowStage\(__filename, \['--stage', 'test'/.test(run), /spawnSync\(process\.execPath/.test(run)], [true, false],
     'run.js runs its window stage through windowStage(), so that the stage\'s exit status alone does not pass the run');
