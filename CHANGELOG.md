@@ -6,6 +6,7 @@
 
 - After an Agent Tower update on a busy machine, a VS Code window running the new version could miss a note from a window still running the older version saying that it was behind, leaving the background process that runs conversations on the older version. The new window now sees the note regardless of when the older window writes it, and the background process switches to the new version.
 - When the new background process takes over conversations still running in the older process after an update, it reads their histories from the older process. A very long history could break the connection between the two processes on each reconnect and leave the conversation without its earlier messages until the older process exited. After a reconnect, the new process reads one history at a time, and each conversation shows its full history.
+- In an OpenCode conversation, if the background process and OpenCode both stopped unexpectedly while a turn waited for permission, the replacement background process could resend the user's message to a new OpenCode process, which asked for the same permission again. The window now receives confirmation that OpenCode accepted the message before anything else from that turn.
 
 ## 2.8.0 - 2026-12-24
 

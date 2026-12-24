@@ -30,8 +30,10 @@
  * section, in every project's list on the machine. When this window stops showing one that no other window or program
  * has open, its closing time goes into the store at once, without waiting for the sources to be read again, and it is
  * due for deletion agentTower.temporaryConversations.deleteAfterMinutes later; one never sent a message is due at
- * once. What still runs in it does not hold that back: closing its page stopped its turn, and deleting it stops the
- * rest. Every refresh asks the sources to delete those past due. The window that closed it tells the user and offers
+ * once. A row saying it never had one waits for the sources only when its source has changed since the row was read,
+ * as the row can be from before its first message: a reading asked after the tab closed decides then. What still runs
+ * in it does not hold that back: closing its page stopped its turn, and deleting it stops the rest. Every refresh asks
+ * the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
  * One a scheduled task's run started (`by` 'schedule') the conversation host counts down and deletes while no window
  * has shown it (src/agent-host/schedule-temps.js): the list leaves it out as any temporary conversation and leaves it
@@ -313,6 +315,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
+  /* sourceId -> the reading of its list (its `from`, listOne) that build() last made its rows of. */
+  const builtFrom = new Map();
   /* source -> the ids last given to its sessionsInView, one string, so that it is told only of a change. */
   const toldInView = new WeakMap();
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
@@ -480,18 +484,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const agoText = (ms) => { const sec = Math.max(0, Math.floor(ms / 1000)); return sec < 60 ? `${sec} second${sec === 1 ? '' : 's'}` : `${Math.floor(sec / 60)} minute${Math.floor(sec / 60) === 1 ? '' : 's'}`; };
   /*
    * Reads source `e`'s list into its state: { sessions, problem, complete, at, dirty, misses, since, waiting, late,
-   * seq, readSeq }. `at` is when a reading last came in time, `since` when the rows it shows were read (when its first
-   * reading began, before one came), `misses` how many readings in a row did not. `waiting` is the ask of a reading
-   * that missed and has not answered yet, { seq, at, where }: the source is not asked again until relistMs after it, and
-   * an answer of one page it gives later is kept as `late`, with that reading's `seq`, for the next reading to take in
-   * place of asking, unless a reading made after it has come in time since (`readSeq`). Both are for the folders the
-   * window had then (`where`): once it has others, the source is asked for those at once. `dirty` stays set while the
-   * source is not asked.
+   * seq, readSeq, from }. `at` is when a reading last came in time, `since` when the rows it shows were read (when its
+   * first reading began, before one came), `misses` how many readings in a row did not. `seq` numbers the readings as
+   * they are asked, and `from` is the number of the one whose answer `sessions` holds: a late answer's own, not that of
+   * the reading that took it. `waiting` is the ask of a reading that missed and has not answered yet, { seq, at,
+   * where }: the source is not asked again until relistMs after it, and an answer of one page it gives later is kept as
+   * `late`, with that reading's `seq`, for the next reading to take in place of asking, unless a reading made after it
+   * has come in time since (`readSeq`). Both are for the folders the window had then (`where`): once it has others, the
+   * source is asked for those at once. `dirty` stays set while the source is not asked.
    */
   async function listOne(e) {
     const fn = gated(e.source, 'sessions', 'listSessions');
     if (!fn) return;
-    const st = lists.get(e.id) || { sessions: [], problem: '', complete: false, at: 0, dirty: true, misses: 0, since: 0, waiting: null, late: null, seq: 0, readSeq: 0 };
+    const st = lists.get(e.id) || { sessions: [], problem: '', complete: false, at: 0, dirty: true, misses: 0, since: 0, waiting: null, late: null, seq: 0, readSeq: 0, from: 0 };
     lists.set(e.id, st);
     const where = folders(), whereKey = JSON.stringify(where);
     const late = st.late && st.late.seq > st.readSeq && st.late.where === whereKey ? st.late : null;
@@ -538,6 +543,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     st.since = st.at;
     st.misses = 0;
     st.readSeq = seq;
+    st.from = late ? late.seq : seq;
     await importOnce(e);
   }
   /* The ask of reading `seq` of source `e` that missed its time: while it has not answered, the source is not asked
@@ -635,8 +641,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const s = settings();
     let waitOf = null;
     try { waitOf = host.waits ? host.waits() : null; } catch (_) { waitOf = null; }
+    builtFrom.clear();
     for (const e of entries()) {
       const st = lists.get(e.id);
+      if (st) builtFrom.set(e.id, st.from);
       for (const x of (st && st.sessions) || []) {
         const k = keyOf(e.id, x.sessionId);
         const rec = store.record(e.id, x.sessionId);
@@ -1163,12 +1171,40 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* A scheduled run's temporary conversation that no window has shown: the conversation host's to count down and
      delete. */
   const hostHeld = (t) => !!t && t.by === 'schedule';
+  /* Whether the rows of source `sourceId` can be older than what it has said since: it changed after it was last asked,
+     a reading asked since has not been taken yet (one on its way, one that missed or failed, a late answer), or the last
+     reading taken is not the one the rows were made of. */
+  const rowsBehind = (sourceId) => {
+    const st = lists.get(sourceId);
+    return !!st && (st.dirty || !!st.late || st.seq !== st.from || builtFrom.get(sourceId) !== st.from);
+  };
+  /* The temporary conversations found closed whose rows said they never had a message while those rows could be behind
+     (rowsBehind): key -> { row, at, told, why, need }, `at` when it was found closed, `need` the number of the first
+     reading of its source asked after the last change it had said of by then, whose rows decide: the reading asked
+     last, when there has been none since, else the next. The next is asked in any case, in case that one does not
+     come. */
+  const tempHeld = new Map();
   /* Closes temporary row `r` now: its closing time, due time and title go into the record that keeps it; one never sent
-     a message is due at once and deleted without a word, as there is nothing in it to keep. `told`: this window showed
-     it, and tells the user. `why` is for the log. */
+     a message is due at once and deleted without a word, as there is nothing in it to keep. A row that says it never
+     had one is taken at its word only when it is up to date: its source may have said otherwise since the rows were
+     made, as when its first message came just before its tab closed, and then the decision waits for a reading asked
+     after (tempHeld), and the closing time is the one found then. `told`: this window showed it, and tells the user.
+     `why` is for the log. */
   function closeTemp(r, { told, why }) {
-    const at = now(), ms = graceMs();
+    const held = tempHeld.get(r.key);
     const empty = !(r.lastUserAt > 0) && !(r.lastReplyAt > 0) && !rules.busy(r);
+    if (empty && (held ? !((builtFrom.get(r.sourceId) || 0) >= held.need) : rowsBehind(r.sourceId))) {
+      if (!held) {
+        const st = lists.get(r.sourceId);
+        tempHeld.set(r.key, { row: r, at: now(), told, why, need: st.dirty ? st.seq + 1 : st.seq });
+        st.dirty = true;
+        say(`session list: temporary conversation "${r.title || r.sessionId}" closed; its source changed since the list last read it, so whether it had a message waits for the next reading (${why})`);
+      }
+      schedule(0);
+      return;
+    }
+    if (held) { tempHeld.delete(r.key); told = told || held.told; why = held.why; }
+    const at = held ? held.at : now(), ms = graceMs();
     /* The row from the last build still says it is shown here; closeTempsNow() has just found it is not. */
     r.here = false;
     r.temp = Object.assign({}, r.temp, hostHeld(r.temp) ? { by: 'user' } : {}, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
@@ -1252,11 +1288,20 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         }
         continue;
       }
-      if (tempOpen(r)) continue;
+      if (tempOpen(r)) { tempHeld.delete(r.key); continue; }
       const seen = tempSeenHere.delete(r.key), before = was.here.has(r.key);
-      const closedHere = seen || before;
+      const closedHere = seen || before || tempHeld.has(r.key);
       if (!closedHere && now() - startedAt < TEMP_SETTLE_MS) continue;
       closeTemp(r, { told: closedHere, why: `shown here: ${seen ? 'yes' : 'no'}; open here at the last look: ${before ? 'yes' : 'no'}; held elsewhere by: ${r.elsewhere.map((x) => x.kind).join(', ') || 'nothing'}` });
+    }
+    /* One waiting for a reading asked after it was found closed that the reading, complete, no longer lists: a source
+       lists a conversation with no message only while it is open, so it never had one. */
+    for (const [k, h] of [...tempHeld]) {
+      const r = rows.get(k);
+      if (r) { if (!r.temp || r.temp.closedAt) tempHeld.delete(k); continue; }
+      const st = lists.get(h.row.sourceId);
+      if (!st || !tempRecordOf(h.row.sourceId, h.row.sessionId)) { tempHeld.delete(k); continue; }
+      if (st.complete && (builtFrom.get(h.row.sourceId) || 0) >= h.need) closeTemp(h.row, { told: h.told, why: h.why });
     }
     for (const [sourceId, sessionId, t] of store.temps()) {
       const st = lists.get(sourceId);

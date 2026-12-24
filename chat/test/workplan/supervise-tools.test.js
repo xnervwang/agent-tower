@@ -173,7 +173,7 @@ test('the thirteen tools are registered only while a session seen here supervise
   const props = Object.fromEntries(TOOLS.map((n) => [n, Object.keys(f.tool(n).input.properties)]));
   assert.deepEqual(props, { supervise_list: [], supervise_peek: ['key', 'said'], supervise_relay: ['to', 'text', 'action', 'asked'],
     supervise_manage: ['op', 'key', 'value'], supervise_take_lead: ['key', 'ask'], supervise_hand_over: ['key', 'text'], supervise_model: ['key', 'model', 'effort'],
-    supervise_open: ['folder', 'text', 'agent', 'model', 'effort', 'temp', 'tab', 'show'], supervise_resume: ['to', 'text', 'tab', 'show'],
+    supervise_open: ['folder', 'text', 'agent', 'model', 'effort', 'temp', 'tab', 'show', 'worktree', 'base'], supervise_resume: ['to', 'text', 'tab', 'show'],
     supervise_close: ['to', 'confirmed'], supervise_archive: ['ids'], supervise_transfer: ['to', 'ids', 'auto', 'text'], supervise_draft: ['to', 'row', 'text'] });
   const six = TOOLS.slice(7);
   assert.deepEqual(Object.fromEntries(six.map((n) => [n, f.tool(n).input.required])), { supervise_open: ['folder', 'text'], supervise_resume: ['to'],
@@ -182,7 +182,7 @@ test('the thirteen tools are registered only while a session seen here supervise
   assert.deepEqual(f.tool('supervise_open').input.properties.agent.enum,
     Object.keys(require('../../opencode-plugin/agent-work-plan/hooks/supervising.js').AGENTS), 'the agents an open names: those of the plugin\'s own supervising.js');
   const types = Object.fromEntries(six.map((n) => [n, Object.values(f.tool(n).input.properties).map((p) => p.type)]));
-  assert.deepEqual(types, { supervise_open: ['string', 'string', 'string', 'string', 'string', 'boolean', 'boolean', 'boolean'], supervise_resume: ['string', 'string', 'boolean', 'boolean'],
+  assert.deepEqual(types, { supervise_open: ['string', 'string', 'string', 'string', 'string', 'boolean', 'boolean', 'boolean', 'string', 'string'], supervise_resume: ['string', 'string', 'boolean', 'boolean'],
     supervise_close: ['string', 'boolean'], supervise_archive: ['string'], supervise_transfer: ['string', 'string', 'boolean', 'string'], supervise_draft: ['string', 'string', 'string'] });
   for (const n of TOOLS) {
     const out = await f.tool(n).execute({ key: OC, to: OC, text: 'x', op: 'take', folder: env.root, ids: OC, row: '1' }, { sessionID: OTHER });

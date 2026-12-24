@@ -27,10 +27,13 @@
  *                      the model and effort it named when that agent lists them (module API models()), started in the
  *                      host and given its first message the same way, only while a window has `folder` as its first
  *                      folder: a supervisor's new
- *                      conversation is one the user is to see. The new conversation a scheduled task starts each run
- *                      does not come here and needs no window (src/agent-host/schedule-dispatch.js, the host's
- *                      create()); the user finds it in the session list and from the task's run in the Scheduled
- *                      tasks view
+ *                      conversation is one the user is to see. With a worktree (--worktree), the host first makes it
+ *                      in the folder's repository (src/supervisors/open-worktree.js), only while a window has a working
+ *                      tree of that repository first, starts the conversation in it, registers it as the
+ *                      conversation's before the first message, and takes it back when the conversation does not
+ *                      start. The new conversation a scheduled task starts each run does not come here and needs no
+ *                      window (src/agent-host/schedule-dispatch.js, the host's create()); the user finds it in the
+ *                      session list and from the task's run in the Scheduled tasks view
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -61,6 +64,7 @@ const { sharedHome } = require('../files');
 const sessionStore = require('../session-store');
 const engineRegistry = require('../engines/registry');
 const openChoice = require('../../chat/src/host/open-choice');
+const openWorktree = require('../supervisors/open-worktree');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
@@ -92,6 +96,10 @@ function createHostSupervisors(api, deps) {
   const typedLast = createLastTyped({ onEvent: api.onEvent });
 
   const parse = (k) => keys.parse(k);
+  /* What conversations registered as their own (src/resources.js), where the worktree of one a supervisor opens is
+     recorded. */
+  let ownResources = null;
+  const resources = () => deps.resources || ownResources || (ownResources = require('../resources').createResources({ say }));
   const hostKey = (k) => { const p = parse(k); return p ? api.hostKeyOf(p.sourceId, p.sessionId) : ''; };
   const ours = (k) => { const p = parse(k); return !!p && engines.includes(api.engineOfSource(p.sourceId)); };
   const rowOf = (k) => (svc ? svc.sessions().find((c) => c.key === k) : null) || null;
@@ -179,7 +187,7 @@ function createHostSupervisors(api, deps) {
     return api.deliver(hostKey(k), text);
   }
 
-  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '' } = {}) {
+  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '' } = {}) {
     const p = parse(asker);
     /* The agent the supervisor named, else its own. */
     const engine = agent ? String(agent) : p ? api.engineOfSource(p.sourceId) : '';
@@ -188,9 +196,15 @@ function createHostSupervisors(api, deps) {
     let isDir = false;
     try { isDir = fs.statSync(folder).isDirectory(); } catch (_) { isDir = false; }
     if (!isDir) return { outcome: 'refused', reason: `${folder} is not a folder on this machine` };
-    /* A supervisor's new conversation is opened only where a window can show it; a scheduled task's does not pass here. */
-    if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
-      return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
+    /* With a worktree, everything is checked before it is made (open-worktree.js prepare()). */
+    const prep = worktree ? await openWorktree.prepare(folder, { name: worktree, base }) : null;
+    if (prep && prep.why) return { outcome: 'refused', reason: prep.why };
+    /* A supervisor's new conversation is opened only where a window can show it; a scheduled task's does not pass here.
+       One in a new worktree belongs to a window whose first folder is in the same repository, and its tab opens there. */
+    const shownBy = entries().map((e) => (Array.isArray(e.folders) ? e.folders[0] : '')).find((f) => f && (prep ? openWorktree.sameRepo(f, folder) : sameFolder(f, folder))) || '';
+    if (!shownBy) {
+      return { outcome: 'refused', reason: prep ? `no VS Code window has a folder of the git repository of ${folder} as its first folder, so no window would show the new conversation; the user opens the repository in VS Code first`
+        : `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }
     /* The model and effort it starts with, from what that agent lists here (chat/src/host/open-choice.js). */
     let picked = { model: '', effort: '' };
@@ -220,12 +234,27 @@ function createHostSupervisors(api, deps) {
     };
     let here = null;
     try { here = typeof api.programHere === 'function' ? await api.programHere(engine) : null; } catch (_) { here = null; }
+    /* A start kept until the agent is installed would make the worktree's conversation later, with no one to register
+       the worktree as its own: with a worktree, the agent has to be here now. */
+    const notHere = () => ({ outcome: 'refused', reason: `${label} is not installed here, so no worktree was made and nothing was started; open it without a worktree to have the user install ${label}, or ask the user to install it first` });
     if (here === false) {
+      if (prep) return notHere();
       const kept = await keepIn();
       if (kept) return kept;
     }
+    const tree = prep ? await openWorktree.make(prep) : null;
+    if (tree && tree.why) return no(tree.why);
+    const takeBack = async (why) => {
+      const u = await openWorktree.undo(prep);
+      return `${why}; ${u.removed ? `the worktree ${prep.dir} was taken back${u.why ? `, but ${u.why}` : ''}` : u.why}`;
+    };
     let made;
-    try { made = await api.create(folder, Object.assign({ engine }, chose)); } catch (e) {
+    try { made = await api.create(tree ? tree.dir : folder, Object.assign({ engine }, chose)); } catch (e) {
+      if (tree) {
+        const missing = !!e && e.notInstalled === true;
+        const why = missing ? `${label} is not installed here, so nothing was started` : `the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`;
+        return { outcome: missing ? 'refused' : 'notReceived', reason: await takeBack(why) };
+      }
       if (e && e.notInstalled === true) {
         const kept = await keepIn();
         if (kept) return kept;
@@ -233,9 +262,16 @@ function createHostSupervisors(api, deps) {
       return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`);
     }
     const sourceId = api.sourceIdOf(made.engine || engine);
-    if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, folder, made.key, { open: place, by });
+    /* The worktree is the new conversation's before it is given anything to do, so that deleting the conversation
+       removes it; one that cannot be registered is taken back. */
+    if (tree) {
+      const why = await openWorktree.register(resources(), sourceId, made.id, prep, tree);
+      if (why) return Object.assign(no(await takeBack(`the worktree could not be registered as the new conversation's (${why}), so the conversation was not given its message`)), { sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) });
+    }
+    if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, shownBy, made.key, { open: place, by });
     const d = await api.deliver(made.key, String(text || ''));
-    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) }, said);
+    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) }, said,
+      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {});
     if (temp) {
       const t = await api.windowAction('temporary', { sourceId, sessionId: made.id }, { key: made.key }).catch(() => null);
       out.temporary = !!(t && t.ok === true);

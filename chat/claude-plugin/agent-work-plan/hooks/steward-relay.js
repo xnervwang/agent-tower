@@ -21,8 +21,8 @@
  *     <why, on one or more lines>
  *     EOF
  *     run-node steward-relay.js --close [--confirmed] <session id or key> [<plugin data directory>]
- *     run-node steward-relay.js --open <folder> [--agent <agent>] [--model <model> [--effort <effort>]] [--temp]
- *         [--tab | --show] [<plugin data directory>] <<'EOF'
+ *     run-node steward-relay.js --open <folder> [--agent <agent>] [--model <model> [--effort <effort>]]
+ *         [--worktree <name> [--base <ref>]] [--temp] [--tab | --show] [<plugin data directory>] <<'EOF'
  *     <the new conversation's first message>
  *     EOF
  *     run-node steward-relay.js --resume <session id or key> [--tab | --show] [<plugin data directory>] [<<'EOF'
@@ -102,7 +102,14 @@
  * does not list with the choices, which the script prints after "Not done:"; --effort needs --model. When the new
  * conversation's agent cannot have temporary conversations (supervising.NOT_TEMPORARY, or plan_agent.TEMPORARY false for
  * this steward's own, as for Antigravity, whose agy cannot delete one), the script refuses --temp before it writes a
- * request, and nothing is opened.
+ * request, and nothing is opened. --worktree <name> has Agent Tower make a git worktree for the new conversation first,
+ * in the main work tree of <folder>'s repository at .claude/worktrees/<name>, on a new branch <name> from --base <ref>
+ * or else <folder>'s HEAD, register it as the conversation's own resource, so that deleting the conversation offers to
+ * remove it, and open the conversation in it; the window's first folder then need only be in that repository. The
+ * script refuses a name that is not one folder and branch name, a --base without --worktree and a --base that cannot
+ * name a commit, before it writes a request (supervising.worktree_fault); Agent Tower refuses a worktree or a branch
+ * that exists, a folder in no repository and a start that is no commit, before it makes anything, and takes the
+ * worktree back when the conversation does not start.
  * --windows prints the open windows and their folders.
  *
  * --list prints this steward's whole list as steward.js --list gives it: a line for each conversation on it, the active
@@ -247,6 +254,8 @@ const mod = module.exports;
 /* Agent Tower stops taking a request after 60 seconds (src/supervisors/relay.js MAX_AGE_MS). */
 const WAIT_SECONDS = 40;
 const OPEN_WAIT_SECONDS = 50;
+/* An open in a new worktree waits for git to check the worktree out as well. */
+const OPEN_WORKTREE_WAIT_SECONDS = 110;
 /* A resume waits for a tab to show the conversation (30 seconds), for a long one to load (up to 3 minutes) and then for
    it to take the message (20 seconds more). The script waits less, to stay inside a tool call's time; the window goes on. */
 const RESUME_WAIT_SECONDS = 110;
@@ -270,8 +279,9 @@ const SWITCHES = ['--all', '--new'];
 /* Each takes the next argument. */
 const VALUED = SWITCHES;
 const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp', '--tab', '--show'];
-/* What --open takes with a value: the new conversation's agent, model and effort. */
-const OPEN_CHOICE = ['--agent', '--model', '--effort'];
+/* What --open takes with a value: the new conversation's agent, model and effort, and its new worktree and the commit
+   that starts from. */
+const OPEN_CHOICE = ['--agent', '--model', '--effort', '--worktree', '--base'];
 /* Flags this script no longer takes, without their "--", each with the reason printed when one is passed. */
 const GONE = {
   anyway: 'only a conversation\'s lead sends it messages',
@@ -1102,8 +1112,8 @@ function run(argv) {
   if (args.includes('--archive')) return archive(args);
   if (args.includes('--transfer')) return transfer(args);
   if (args.includes('--suggest-title')) return suggest_title(args);
-  /* --open's --agent, --model and --effort, each with a value and at most once; --model there is not a request of its
-     own. --agent goes with --open alone. */
+  /* --open's --agent, --model, --effort, --worktree and --base, each with a value and at most once; --model there is not
+     a request of its own. --agent, --worktree and --base go with --open alone. */
   const choice = {};
   if (args.includes('--open')) {
     const kept = [];
@@ -1121,7 +1131,7 @@ function run(argv) {
       kept.push(a);
     }
     args = kept;
-  } else if (args.includes('--agent')) {
+  } else if (['--agent', '--worktree', '--base'].some((a) => args.includes(a))) {
     print(USAGE);
     return 2;
   }
@@ -1207,6 +1217,15 @@ function run(argv) {
       print('Not done: --effort needs --model: the efforts depend on the model.');
       return 1;
     }
+    if (own(chosen, 'base') && !own(chosen, 'worktree')) {
+      print('Not done: --base needs --worktree: it names the commit the new worktree starts from.');
+      return 1;
+    }
+    const tree_why = supervising.worktree_fault(own(chosen, 'worktree') ? chosen.worktree : '', own(chosen, 'base') ? chosen.base : '');
+    if (tree_why) {
+      print(fmt('Not done: %s', tree_why));
+      return 1;
+    }
   }
   if (temporary && own(chosen, 'agent') && supervising.NOT_TEMPORARY.includes(chosen.agent)) {
     print(fmt(NO_TEMPORARY, supervising.AGENTS[chosen.agent]));
@@ -1289,7 +1308,8 @@ function run(argv) {
   const [request_file, result] = written(directory, request);
   if (request_file === null) return 1;
   /* An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation. */
-  const deadline = now() + (resuming ? mod.RESUME_WAIT_SECONDS : opening ? mod.OPEN_WAIT_SECONDS : mod.OTHER_WAIT_SECONDS);
+  const deadline = now() + (resuming ? mod.RESUME_WAIT_SECONDS : opening ? (own(chosen, 'worktree') ? mod.OPEN_WORKTREE_WAIT_SECONDS : mod.OPEN_WAIT_SECONDS)
+    : mod.OTHER_WAIT_SECONDS);
   while (now() < deadline) {
     const got = answer(result);
     if (got === null) {
@@ -1326,7 +1346,7 @@ function run(argv) {
       if (outcome === 'submitted') {
         const made = !temporary ? '' : get(r, 'temporary') === true ? TEMPORARY
           : fmt(NOT_TEMPORARY, or(get(r, 'temporaryReason'), 'the window did not say why'));
-        print(lookup(DONE, action, SAID.submitted) + (opening ? started_with(r, chosen) + lookup(SHOWN, get(r, 'shown'), '') : '')
+        print(lookup(DONE, action, SAID.submitted) + (opening ? started_with(r, chosen) + supervising.in_worktree(r) + lookup(SHOWN, get(r, 'shown'), '') : '')
           + (opening ? ticked_said(r) : get(r, 'ticked') === true ? TICKED : '') + made);
         const dropped = iterate(or(get(r, 'dropped'), [])).filter((d) => typeof d === 'string');
         if (dropped.length) print(fmt(DROPPED, dropped.map((d) => fmt('"%s"', d)).join(', ')));
@@ -1356,8 +1376,8 @@ function run(argv) {
     return 1;
   }
   if (opening) {
-    print('Not done: no VS Code window whose first folder is that folder took the request. Run --windows to see the '
-      + 'open ones.');
+    print(fmt('Not done: no VS Code window whose first folder is %s took the request. Run --windows to see the open ones.',
+      own(chosen, 'worktree') ? 'in that folder\'s git repository' : 'that folder'));
   } else if (other || drafting) {
     print(fmt('Not done: nothing took the request. %s.', fmt(steward_table.CARRIED_BY, 'this supervisor')) + old_build(sup, me));
   } else if (handing) {
@@ -1404,7 +1424,7 @@ function shared(action, me, given, text, data, said_at_ms, asking, other, named 
 }
 
 Object.assign(module.exports, {
-  WAIT_SECONDS, OPEN_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
+  WAIT_SECONDS, OPEN_WAIT_SECONDS, OPEN_WORKTREE_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
   TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, OPEN_CHOICE, started_with, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
   NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
   windows, SCRIPT, caller, not_run, folders, stamped, window_lines, stewards_table, handoff_check, made_room, ticked_said,

@@ -36,11 +36,13 @@ function hover(MP, on, agent = 'Codex', named = false, given = false) {
   return run(MP, new Set(on ? ['i3'] : []), agent, named, given, pageHook({ AGENT: agent }));
 }
 
-/* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`. */
+/* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`, none of
+   the replies bookmarked having gone back behind Show older messages (markedItems, markedAll). */
 function listed(items, marked, MP, agent) {
-  const run = new Function('C', 'entries', 'marked', 'MP', 'AGENT', 'KIT', 'stamp',
+  const run = new Function('C', 'entries', 'marked', 'MP', 'AGENT', 'KIT', 'stamp', 'markedItems', 'markedAll',
     `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${grab(/\n {4}const rows = C\.outlineRows\([\s\S]*?\);\n/)} return rows;`);
-  return run(C, items.map((item) => ({ item })), marked, MP, agent, null, () => '10:00');
+  const entries = items.map((item) => ({ item }));
+  return run(C, entries, marked, MP, agent, null, () => '10:00', () => entries.map((e) => e.item), () => marked);
 }
 
 const ITEMS = [

@@ -2490,6 +2490,9 @@ function start(context, log, gate, channel, core) {
   }
   /* What a source passes on of where a supervisor's conversation opens ({ background } or { unshown }, Agent Tower's). */
   const placeHow = (how) => (how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : {});
+  /* The folder a supervisor's new conversation works in when it is not the window's: the worktree Agent Tower made for
+     it (src/supervisors/open-worktree.js). */
+  const folderHow = (how) => (how && typeof how.folder === 'string' && path.isAbsolute(how.folder) ? { folder: how.folder } : {});
   /* The model and effort a supervisor's new conversation starts with, as the sources picked them (pickModel). */
   const chosenHow = (how) => Object.assign(how && typeof how.model === 'string' && how.model ? { model: how.model } : {},
     how && typeof how.effort === 'string' && how.effort ? { effort: how.effort } : {});
@@ -2745,6 +2748,10 @@ function start(context, log, gate, channel, core) {
   /* One a supervisor asks for (`first`, its first message and the supervisor, docs/protocol.md) of an agent a fresh look
      finds not installed is not started: it is kept with that message until the agent is installed from the
      notification that says so, then started, given the message, and the supervisor told (src/host/kept-starts.js). */
+  /* A source's create as listCreate() runs it; one in a folder of its own, a supervisor's in the worktree made for it,
+     runs at once whatever the agent's install, and answers '' when it could not start: the worktree is taken back
+     then, and a start kept for later or run in the background would be in a folder that is gone. */
+  const createFor = (engine, opts, run) => (folderHow(opts).folder ? run() : listCreate(engine, !!(opts && opts.temporary === true), run, opts && opts.first));
   const listCreate = (engine, temporary, run, first) => {
     if (first && typeof first.text === 'string' && first.text.trim()) {
       return installs.look([engine]).then(() => {
@@ -4448,7 +4455,7 @@ function start(context, log, gate, channel, core) {
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
-    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...chosenHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
+    create: (where, opts) => createFor('opencode', opts, () => newConversationId({ ...placeHow(opts), ...chosenHow(opts), ...folderHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where })),
     pickModel,
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
@@ -4750,8 +4757,8 @@ function start(context, log, gate, channel, core) {
         /* The sidebar's conversation for its empty view, before its first message: neither list has it. */
         sidebarStandby: () => sidebar.standbyOne(),
         bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
-        create: (engine, where, opts) => listCreate(engine, !!(opts && opts.temporary === true),
-          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts), ...chosenHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        create: (engine, where, opts) => createFor(engine, opts,
+          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts), ...chosenHow(opts), ...folderHow(opts) })), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         pickModel,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */

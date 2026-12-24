@@ -37,6 +37,7 @@ const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
 const engineRegistry = require('../engines/registry');
+const openWorktree = require('./open-worktree');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
@@ -64,12 +65,14 @@ const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return 
    (`first`), which a source that cannot start it now, as one whose agent is not installed here, may keep, to start it
    once it can and tell the supervisor (docs/protocol.md). `asker` is the supervisor's key as keys.js parse() gives it.
    `choice` is the model and effort the supervisor named, each only when it named one, which the source checks against
-   what its agent lists and starts the conversation with. */
+   what its agent lists and starts the conversation with. `folder`, the worktree made for the conversation, is the folder
+   it works in instead of the window's; it takes no `first`, since a start kept until its agent is installed would make
+   the conversation in a worktree already taken back. */
 const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
 const choiceArgs = (choice = {}) => Object.assign(typeof choice.model === 'string' && choice.model ? { model: choice.model } : {},
   typeof choice.effort === 'string' && choice.effort ? { effort: choice.effort } : {});
-const createArgs = (open, asker, text, choice) => ({ ...placeArgs(open), ...choiceArgs(choice),
-  first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } });
+const createArgs = (open, asker, text, choice, folder = '') => ({ ...placeArgs(open), ...choiceArgs(choice),
+  ...(folder ? { folder } : { first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } }) });
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -109,6 +112,10 @@ function create(deps) {
   const parse = (key) => keys.parse(key);
   const showsKey = (key) => { const p = parse(key); return !!p && deps.showsHere(p.sourceId, p.sessionId) === true; };
   const folders = () => ((vscode.workspace.workspaceFolders || []).map((f) => f.uri && f.uri.fsPath).filter(Boolean));
+  /* What conversations registered as their own (src/resources.js), where the worktree of one a supervisor opens is
+     recorded. */
+  let ownResources = null;
+  const resources = () => deps.resources || ownResources || (ownResources = require('../resources').createResources({ say }));
 
   const archivedOf = (sourceId, sessionId) => {
     try { return typeof deps.archivedOf === 'function' && deps.archivedOf(sourceId, sessionId) === true; } catch (_) { return false; }
@@ -287,10 +294,14 @@ function create(deps) {
   /* A new conversation of the agent supervisor `asker` named (`agent`, its own agent's when it named none), in this
      window, when its first folder is `folder`: with no tab unless `open` asks for one, and with the model and effort it
      named, which only this extension's own sources take. */
-  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '' } = {}) => {
+  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '' } = {}) => {
     const p = parse(asker);
     const first = folders()[0];
-    if (!first || foldCase(realPath(first)) !== foldCase(realPath(folder))) {
+    /* One in a new worktree belongs to this window when its first folder is in the same repository. */
+    if (worktree && (!first || !openWorktree.sameRepo(first, folder))) {
+      return { outcome: 'refused', reason: `the VS Code window that shows this supervisor does not have a folder of the git repository of ${folder} as its first folder; open it there, or open that repository in this window first` };
+    }
+    if (!worktree && (!first || foldCase(realPath(first)) !== foldCase(realPath(folder)))) {
       return { outcome: 'refused', reason: `the VS Code window that shows this supervisor does not have ${folder} as its first folder; open it there, or open that folder in this window first` };
     }
     const sourceId = agent ? engineRegistry.sourceIdOf(agent) : p ? p.sourceId : '';
@@ -300,22 +311,44 @@ function create(deps) {
     if ((model || effort) && !ownSource(sourceId)) {
       return { outcome: 'refused', reason: `${label}'s conversations here come from another extension, which cannot start one with a model chosen for it; open it without a model` };
     }
+    if (worktree && !ownSource(sourceId)) {
+      return { outcome: 'refused', reason: `${label}'s conversations here come from another extension, which cannot start one in another folder; open it without a worktree` };
+    }
+    /* Everything is checked before the worktree is made (open-worktree.js prepare()); one whose conversation does not
+       start is taken back. */
+    const prep = worktree ? await openWorktree.prepare(folder, { name: worktree, base }) : null;
+    if (prep && prep.why) return { outcome: 'refused', reason: prep.why };
+    const tree = prep ? await openWorktree.make(prep) : null;
+    if (tree && tree.why) return no(tree.why);
+    const takeBack = async (why) => {
+      if (!tree) return why;
+      const u = await openWorktree.undo(prep);
+      return `${why}; ${u.removed ? `the worktree ${prep.dir} was taken back${u.why ? `, but ${u.why}` : ''}` : u.why}`;
+    };
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text, { model, effort })], null)), sleep(ACTION_MS).then(() => null)]);
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text, { model, effort }, tree ? tree.dir : '')], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
-    if (made && made.outcome === 'refused') return { outcome: 'refused', reason: made.reason || 'the new conversation was not started' };
-    if (!made || made.outcome !== 'done') return no((made && made.reason) || 'the new conversation was not started');
+    if (made && made.outcome === 'refused') return { outcome: 'refused', reason: await takeBack(made.reason || 'the new conversation was not started') };
+    if (!made || made.outcome !== 'done') return no(await takeBack((made && made.reason) || 'the new conversation was not started'));
+    if (!sid && tree) return no(await takeBack('the new conversation was not started'));
     if (!sid) return { outcome: 'uncertain', reason: 'a new conversation was started, but its id was not known' };
+    /* The worktree is the new conversation's before it is given anything to do, so that deleting the conversation
+       removes it; one that cannot be registered is taken back. */
+    if (tree) {
+      const why = await openWorktree.register(resources(), sourceId, sid, prep, tree);
+      if (why) return Object.assign(no(await takeBack(`the worktree could not be registered as the new conversation's (${why}), so the conversation was not given its message`)), { sessionId: sid, sessionKey: keys.keyOf(sourceId, sid) });
+    }
     const until = now() + READY_MS;
     while (now() < until && sources.call(source, 'canDeliver', [sid], false) !== true) await sleep(250);
     const d = await call('deliver', { sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
     opened(sourceId, sid, { by, open: place });
     /* What it started with, as the source says: the agent named, and the model and effort it took. */
     const said = Object.assign(agent ? { agent } : {}, ...['model', 'effort'].map((k) => (typeof made[k] === 'string' && made[k] ? { [k]: made[k] } : {})));
-    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(sourceId, sid) }, said);
+    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(sourceId, sid) }, said,
+      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {});
     if (temp) {
       let t = null;
       try { t = await api().addTemporary(sourceId, sid, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
