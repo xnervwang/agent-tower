@@ -921,36 +921,47 @@
   const SEND_TAKEN_MS = 3000;
 
   /*
-   * The messages the page's box sent that wait for their panel to take them. start(what) gives the id the message goes
-   * with ('send' { sendId }), the page's own by `tag`; `waiting` says whether the latest still waits, for `ms` at most;
-   * take(id) gives back `what` of the message with that id, once, also after it waited no longer, as for a panel that
-   * took it late; null for an id this page did not give. The `keep` latest are known.
+   * The message the page's box sent last, until its panel takes it. start(what) gives the id the message goes with
+   * ('send' { sendId }), the page's own by `tag`; `waiting` says whether it still waits, for `ms` at most; take(id) gives
+   * back `what` of that message once, also after it waited no longer, as for a panel that took it late, and null for any
+   * other id. One sent again unanswered, the same as it went (`same`), goes with the id it went with: a panel that took
+   * it already, late, only answers it (src/ui/chat-panel.js onPageMessage), and the conversation gets it once.
    */
-  function sendWaits({ tag = '', ms = SEND_TAKEN_MS, keep = 8, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  function sendWaits({ tag = '', ms = SEND_TAKEN_MS, same = sameSend, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
     let seq = 0;
-    let latest = '';
+    let last = null;
     let timer = null;
-    const sent = new Map();
-    const stop = () => { if (timer) clearTimer(timer); timer = null; latest = ''; };
+    const stop = () => { if (timer) clearTimer(timer); timer = null; };
     return {
       start(what) {
         stop();
-        const id = `s${tag}${++seq}`;
-        sent.set(id, what);
-        while (sent.size > keep) sent.delete(sent.keys().next().value);
-        latest = id;
-        timer = setTimer(() => { timer = null; latest = ''; }, ms);
+        const id = last && same(last.what, what) ? last.id : `s${tag}${++seq}`;
+        last = { id, what };
+        timer = setTimer(() => { timer = null; }, ms);
         return id;
       },
-      get waiting() { return latest !== ''; },
+      get waiting() { return timer !== null; },
       take(id) {
-        if (typeof id !== 'string' || !sent.has(id)) return null;
-        const what = sent.get(id);
-        sent.delete(id);
-        if (id === latest) stop();
+        if (!last || typeof id !== 'string' || id !== last.id) return null;
+        const { what } = last;
+        last = null;
+        stop();
         return what;
       },
     };
+  }
+
+  /* Whether two messages the box sent, { text, images, ... }, hold the same: each string the same, and each list the
+     same objects in the same order. */
+  function sameSend(a, b) {
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const x = a[k], y = b[k];
+      if (Array.isArray(x) || Array.isArray(y)) {
+        if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length || x.some((v, i) => v !== y[i])) return false;
+      } else if (x !== y) return false;
+    }
+    return true;
   }
 
   /* What the box holds once the message it sent with the words `sent` was taken, the box holding `now` then: what was

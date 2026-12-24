@@ -99,6 +99,45 @@ test('the page\'s record of what it sent waits for the panel\'s answer, for a wh
   assert.ok(P.SEND_TAKEN_MS >= 1000 && P.SEND_TAKEN_MS <= 5000, String(P.SEND_TAKEN_MS));
 });
 
+test('a message sent twice with one id, as one the page sends again after it waited for its answer, goes once and is answered twice', async (t) => {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const y = panelOn(vscode, panel, 'ses_y');
+  t.after(() => y.dispose());
+  const yId = idOf(panel.webview.html);
+  const since = panel.posted.length;
+  panel.fromPage({ type: 'send', text: 'hello', sendId: 'sy1', pageId: yId });
+  await turns();
+  panel.fromPage({ type: 'send', text: 'hello', sendId: 'sy1', pageId: yId });
+  await turns();
+  assert.deepEqual(y.conversation.sent.map(String), ['hello'], 'the conversation gets it once');
+  assert.deepEqual(panel.posted.slice(since).filter((m) => m.type === 'sendTaken').map((m) => m.id), ['sy1', 'sy1'], 'and the page hears both times that it was taken');
+  panel.fromPage({ type: 'send', text: 'hello', sendId: 'sy2', pageId: yId });
+  await turns();
+  assert.deepEqual(y.conversation.sent.map(String), ['hello', 'hello'], 'the same words sent anew, with an id of their own, go again');
+});
+
+test('the page sends a message again with its id once it waited no longer, while the box still holds it as it went', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const w = P.sendWaits({ tag: 'p' });
+  const pic = { name: 'a.png' };
+  const a = w.start({ text: 'one', images: [pic], documents: [], selections: [], picked: [] });
+  t.mock.timers.tick(P.SEND_TAKEN_MS);
+  assert.equal(w.waiting, false);
+  const again = w.start({ text: 'one', images: [pic], documents: [], selections: [], picked: [] });
+  assert.equal(again, a, 'the same words with the same picture go with the same id');
+  assert.equal(w.waiting, true, 'and wait for the answer again');
+  t.mock.timers.tick(P.SEND_TAKEN_MS);
+  const changed = w.start({ text: 'one more', images: [pic], documents: [], selections: [], picked: [] });
+  assert.notEqual(changed, a, 'other words are another message');
+  t.mock.timers.tick(P.SEND_TAKEN_MS);
+  assert.notEqual(w.start({ text: 'one more', images: [{ name: 'a.png' }], documents: [], selections: [], picked: [] }), changed, 'so is another picture of the same name');
+  t.mock.timers.tick(P.SEND_TAKEN_MS);
+  const c = w.start({ text: 'two', images: [], documents: [], selections: [], picked: [] });
+  assert.ok(w.take(c));
+  assert.notEqual(w.start({ text: 'two', images: [], documents: [], selections: [], picked: [] }), c, 'one that was taken is not sent again under its id');
+});
+
 test('once a message is taken the box lets go of its words and keeps what was typed after them', () => {
   assert.equal(typeof P.boxAfterTaken, 'function');
   assert.equal(P.boxAfterTaken('hello', 'hello'), '');
