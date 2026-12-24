@@ -5380,20 +5380,25 @@
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
      ("first", "mid" or "last"; none for a step alone). A narration (createNarration) is a step: the panel keeps out of
      its steps only a message that is all text, and a narration is a thought. The panel also makes a reply's text that
-     remarks on the call after it a step (remarkRows); Agent Tower does not, on any agent's page (markLines), so that the
-     call's coming moves none of the words. */
+     remarks on the call after it a step (remarkRows); of Agent Tower's pages only a Claude Code page does (markLines). */
   const NEW_LOOK = !CH;
   /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
   const cardRows = new WeakMap();
   /* The replies' texts that are remarks on a Claude Code or OpenCode page, as the Claude Code panel's new look draws
      one with a dot on the line of the calls (P.remarkPicks of the rows shown). A card is read as the row it hides, so
-     that it is a remark where that row would be one. */
+     that it is a remark where that row would be one, and Focus view's row of a run of calls as the run's first call,
+     the first row of an entry after it (focus-view.js place()). */
   function remarkRows(shown) {
     const list = [];
     const rows = [];
     for (let at = LB.first(); at; at = LB.next(at)) {
       if (at === earlierEl || !shown(at)) continue;
-      const n = cardRows.get(at) || at;
+      let n = cardRows.get(at) || at;
+      if (n.classList.contains('focus-line')) {
+        let x = LB.next(n);
+        while (x && !(x.dataset.id && nodes.has(x.dataset.id))) x = LB.next(x);
+        if (x) n = x;
+      }
       const e = nodes.get(n.dataset.id);
       const item = e && e.item;
       list.push(at);
@@ -5432,10 +5437,21 @@
       });
       steps = [];
     };
-    /* A reply's text stays a reply when a call comes after it, on every agent's page, as Claude Code Plus and OpenCode
-       Agent Plus drew it: made a step, its words would move right under the step's dot once the call came, after they
-       had been read. */
-    const remarks = new Set();
+    /* On a Claude Code page a reply's text that remarks on the call after it is a step (remarkRows, marked
+       `remark-step`), as the Claude Code panel's new look draws one: a grey dot in the middle of its words' first line,
+       under its time line, its words where a call's are, on the line down to that call. The panel too reads a text as a
+       remark only once a call of its reply comes after it, so the words move under the dot then, as there. On the other
+       pages a reply's text stays a reply when a call comes after it, as Claude Code Plus and OpenCode Agent Plus drew
+       it. */
+    const remarks = AGENT === 'Claude Code' ? remarkRows(shown) : new Set();
+    /* On a Claude Code page a notice or a message folded to one line (line-msg.js) that comes between two steps, the
+       end of a background task or a subagent's report among them, is no step: the line goes on past it, drawn beside it
+       (`through`), as the Claude Code panel draws its line past a notice with steps before and after it. A wake-up's
+       line begins a turn, a compaction's ends the steps before it. */
+    const bridges = AGENT === 'Claude Code'
+      ? (n) => !n.classList.contains('tl') && !n.classList.contains('compaction') && (n.classList.contains('notice')
+        || (n.classList.contains('line-msg') && !n.classList.contains('line-mark') && n.dataset.line !== 'wake'))
+      : () => false;
     /* On a Claude Code page Focus view's rows under a run's row, those of the subagents that run (claude-focus-agents.js)
        and Run in background's, are no steps: the line passes them by, drawn beside them (`through`) only where it goes
        on to a step after them, the run's calls once it is opened, as the Claude Code panel's line runs past its rows of
@@ -5470,7 +5486,7 @@
       if (row) run.push(n);
       else close();
       const remark = row && remarks.has(n);
-      if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
+      if (n.classList.contains('reply')) n.classList.toggle('remark-step', remark);
       /* A reply keeps its time line before its words, as over each row of a turn's work, on every page. A Codex reply
          keeps the heading only a screen reader reads right before its words (codex-messages.js roleHeading), so there
          the line goes before that heading: put between them, the line and the heading would trade places each time one
@@ -5482,6 +5498,8 @@
       if (stampLine && stampLine.nextElementSibling !== head) head.before(stampLine);
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark || (row && n.classList.contains('narration'))) steps.push(n);
+      /* After a step, a notice or a folded message waits for the row after it: the line runs past it only to a step. */
+      else if (steps.length && bridges(n)) { passed.push(n); continue; }
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
       if (passed.length) pass(steps.length > 1 && steps[steps.length - 1] === n);
     }
@@ -12652,9 +12670,12 @@
     },
     post: (m) => api.postMessage(m),
     declined: (it) => { const o = P.outcomeOf(AGENT, it); return !!o && o.label === 'Declined'; },
-    /* A call auto mode refused is blocked on the line, as the panel counts it. */
-    blocked: (it) => !!CL && !!CL.blockOf(it),
+    /* A call auto mode refused is blocked on the line, as the panel counts it, and so is one whose row says Blocked
+       (claude-end-words.js heldWord): one a hook, a rule of the settings or Don't ask mode refused. */
+    blocked: (it) => (!!CL && !!CL.blockOf(it)) || (!!CEW && (CEW.heldWord(it) || {}).word === 'Blocked'),
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
+    /* On a Claude Code page a run with a call blocked, declined or stopped and none failed has the panel's warning dot. */
+    warns: AGENT === 'Claude Code',
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),

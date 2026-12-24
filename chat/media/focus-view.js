@@ -272,7 +272,9 @@
    *   states  [count, word] of the calls that failed, were blocked, declined or stopped, each written after the words with
    *           " · ": the word alone when the run is that one call, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
-   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; `goesOn`
+   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; with
+   *           `opts.warns`, 'warning' for a run none of whose calls failed but one was blocked, declined or stopped, as
+   *           the Claude Code panel's new look draws the dot of such a folded row in its warning colour; `goesOn`
    *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
    *   collapse the Collapse row's name for a screen reader;
    *   text    the whole row as one string.
@@ -286,7 +288,7 @@
     const states = statesOf(all, opts.declined, opts.blocked);
     const running = all.filter((it) => it.state === 'running');
     const failed = states.some(([, w]) => w === 'failed');
-    const state = running.length ? 'running' : failed ? 'error' : 'done';
+    const state = running.length ? 'running' : failed ? 'error' : opts.warns === true && states.length ? 'warning' : 'done';
     const statesText = (sep, alone) => states.map(([a, w]) => `${sep}${alone && n === 1 && a === 1 ? w : `${counted(a)} ${w}`}`).join('');
     if (running.length) {
       const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
@@ -349,7 +351,7 @@
    * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a row's
    * { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown, `toggle(key)`
    * shows or folds them, `post(message)` sends the host a message; `declined`, `blocked` and `exitCode` as foldWords
-   * takes them; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the calls whose
+   * takes them, `warns` as lineWords takes it; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the calls whose
    * work still runs in the background, as lineWords takes them.
    *
    * place(lines) puts each run's row in front of the run's first row, a Run in background row under it while folded,
@@ -371,7 +373,7 @@
    * words); `dot` false in them draws the row with no dot (`no-dot`). `stamp(key, box)`, optional, writes the run's one
    * time line into `box`, a .meta first in its row, each time the row is drawn.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, wordsOf = null, stamp = null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, warns = false, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, wordsOf = null, stamp = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -449,7 +451,7 @@
     function paint(r) {
       const list = calls(r);
       const sub = typeof subCalls === 'function' ? subCalls(r.run) : null;
-      const o = { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub };
+      const o = { declined, blocked, exitCode, warns, thinking: thinking(r.run) === true, goOn: goOn(), sub };
       const w = (typeof wordsOf === 'function' && wordsOf(r.run, list, o)) || lineWords(list, o);
       const open = isOpen(r.run);
       /* `has-subs` while the page puts rows of its own under the row (`under`). */

@@ -1,0 +1,18 @@
+{
+  "id": "claude-rail-steps",
+  "what": "The line down a turn's steps on a Claude Code page, as the Claude Code panel's new look draws its rail: a one-line remark said with the call after it is a step, its dot in the resting ink on the line and its words right of it; the line runs from the first step to the last without a break, past a subagent's report folded to a line and past the end of a background command the program told the model of while the turn ran, drawn the whole height of each; a call a PreToolUse hook refused has the warning dot, not a failed call's; a reply of more than a line stays off the line. With Focus view on, the remarks and the folded rows of the calls are joined by the line, and the folded row of the run with the refused call says it was blocked, not failed, and has the warning dot",
+  "steps": [
+    "claude-rail-steps"
+  ],
+  "looks": [
+    "claude-rail-steps-01-focus-off",
+    "claude-rail-steps-02-focus-on"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

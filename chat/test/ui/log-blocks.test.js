@@ -450,6 +450,7 @@ const JOINED = new Map([
   ['.msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child)', 'nor before your message'],
   ['.msg.user + .msg.reply.tl', 'nor after your message'],
   ['.msg.user + .msg.reply.tl.narration', 'nor after your message'],
+  ['.msg.user + .msg.reply.tl.remark-step', 'nor after your message'],
   ['.msg.reply + .switch-line', 'nor before a switch line'],
 ]);
 const ROW_CLASS = /\.(msg|user|reply|tool|notice|reasoning|permission|question|compaction|switch-line|cc-perch|next-notice|figures-row|interrupted-row|focus-line|focus-sub|focus-bg|turn-broken|said-note|log-block)(?![\w-])|#(status|queued|loadBar)(?![\w-])|\[hidden\]/;

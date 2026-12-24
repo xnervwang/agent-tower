@@ -41,19 +41,19 @@ test('a remark is one line of at most 240 characters that starts no block, as th
   assert.equal(P.remarkShape(null), false);
 });
 
-test("remarkRows() would make a reply's text a remark once a call of its turn follows it, as the panel does", () => {
-  const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 1400);
+test("remarkRows() makes a reply's text a remark once a call of its turn follows it, as the panel does, on a Claude Code page alone", () => {
+  const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 2000);
   assert.ok(fn.startsWith('function remarkRows('), 'the page finds them');
   assert.match(fn, /call: n\.matches\('\.tool, \.question'\), reply: \(item && item\.replyId\) \|\| '', turn: item \? item\.turn : undefined,/, 'calls and questions, with their reply and turn');
   assert.match(fn, /!streaming\(e\) && P\.remarkShape\(item\.text\)/, 'written out, and of the shape');
   assert.match(fn, /return new Set\(P\.remarkPicks\(rows\)\.map\(\(i\) => list\[i\]\)\);/, 'picked as P.remarkPicks reads them');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't1' }]), [0], 'a call of its turn right after it');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't2' }]), [], 'a call of another turn');
-  assert.match(PAGE, /const remarks = new Set\(\);/,
-    "no page makes a reply's text a remark, whatever its agent or look, so a call that follows one does not move its text");
-  assert.equal((PAGE.match(/remarkRows\(/g) || []).length, 1, 'remarkRows runs on no page: only its own definition names it');
-  assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
-  assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark \|\| \(row && n\.classList\.contains\('narration'\)\)\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
+  assert.match(PAGE, /const remarks = AGENT === 'Claude Code' \? remarkRows\(shown\) : new Set\(\);/,
+    "a Claude Code page makes a reply's text a remark as the panel does; the other pages keep it a reply");
+  assert.equal((PAGE.match(/remarkRows\(/g) || []).length, 2, 'remarkRows runs once, where the lines are drawn');
+  assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark-step', remark\);/);
+  assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark \|\| \(row && n\.classList\.contains\('narration'\)\)\) steps\.push\(n\);\n[^\n]*\n\s*else if \(steps\.length && bridges\(n\)\) \{ passed\.push\(n\); continue; \}\n\s*else \{ closeSteps\(\);/,
     'it joins the steps the line runs through, as a narration does, where any other reply ends them');
 });
 

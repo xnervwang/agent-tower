@@ -35,9 +35,14 @@ body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out pre {
 body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out .auto-lead {
   font-weight: 600;
 }
-/* Its count on Focus view's line of the run ("1 blocked") is in the warning colour too. */
+/* Its count on Focus view's line of the run ("1 blocked") is in the warning colour too, and so is the dot of that
+   line and of its Collapse row where none of the run's calls failed (focus-view.js lineWords `warning`: a call blocked,
+   declined or stopped), as the panel's new look draws such a folded row's. */
 body[data-agent="Claude Code"] .focus-state.blocked {
   color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+}
+body[data-agent="Claude Code"] :is(.focus-line, .focus-end).tl.state-warning::before {
+  background: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
 }
 /* A command that ran on in the background until a TaskStop stopped it (`bg-stop-word`, chat.js fill) says Stopped at
    the right of its row, in the same pill as a call that ended Stopped (claude-row-look.css), as the panel marks it. */
