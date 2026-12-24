@@ -1,7 +1,7 @@
 {
  "files": {
   "data/config.json": "{}\n",
-  "sup/antigravity__c0ffee00-0000-4000-8000-0000000000c3.steward-seen": "{\"states\": {}, \"digest\": \"<masked>51a74e96\", \"compacted\": \"\", \"skill\": \"950e564c\", \"roles\": {\"antigravity:c0ffee00-0000-4000-8000-0000000000a1\": \"lead\"}}",
+  "sup/antigravity__c0ffee00-0000-4000-8000-0000000000c3.steward-seen": "{\"states\": {}, \"digest\": \"<masked>51a74e96\", \"compacted\": \"\", \"skill\": \"97c41420\", \"roles\": {\"antigravity:c0ffee00-0000-4000-8000-0000000000a1\": \"lead\"}}",
   "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"antigravity:c0ffee00-0000-4000-8000-0000000000c3\": {\n   \"manages\": [\n    \"antigravity:c0ffee00-0000-4000-8000-0000000000a1\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"antigravity:c0ffee00-0000-4000-8000-0000000000a1\": \"Fix the parser\"\n   }\n  }\n },\n \"leads\": {\n  \"antigravity:c0ffee00-0000-4000-8000-0000000000a1\": {\n   \"lead\": \"antigravity:c0ffee00-0000-4000-8000-0000000000c3\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n"
  },
  "status": 0,
