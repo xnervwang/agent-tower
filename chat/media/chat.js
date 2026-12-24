@@ -20911,6 +20911,8 @@
          bookmarks are not this one's. */
       if (typeof m.conversation === 'string' && m.conversation) document.body.dataset.conversation = m.conversation;
       if (typeof m.cwd === 'string' && m.cwd) document.body.dataset.cwd = m.cwd;
+      /* The id of the panel that has the page now, which every message from here on carries (page-rebuild.js pageWatch). */
+      if (typeof m.pageId === 'string' && m.pageId) document.documentElement.dataset.pageId = m.pageId;
       marked = new Set();
       for (const [part, type] of [[CT, 'cxTimelineReady'], [CX, 'codexReady'], [CC, 'codexCmdsReady'], [CL, 'claudeReady'], [window.ChatHistory, 'historyReady']]) {
         if (part) api.postMessage({ type });

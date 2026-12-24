@@ -121,7 +121,9 @@ function followDrafts({ chat, panel, record, chats, askMs = ASK_MS }) {
   let sub = null;
   if (id && record && panel && panel.webview && typeof panel.webview.onDidReceiveMessage === 'function') {
     sub = panel.webview.onDidReceiveMessage((m) => {
-      if (!m || typeof m.type !== 'string') return;
+      /* Not the draft of a page another panel built in the same webview, as the sidebar's page of the conversation shown
+         before (src/ui/chat-panel.js ownsMessage). */
+      if (!m || typeof m.type !== 'string' || (typeof chat.ownsMessage === 'function' && !chat.ownsMessage(m))) return;
       if (m.type === 'draftKept') record.set(id, typeof m.text === 'string' ? m.text : '');
       else if (m.type === 'ready') restore();
     });

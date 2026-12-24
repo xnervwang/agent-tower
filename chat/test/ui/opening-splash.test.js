@@ -106,7 +106,7 @@ test("the chat page has the block first in its body, styled before the page's st
   const side = Object.assign(createFakePanel(), { inSidebar: true });
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel: side, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
-  try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash"/, "in the sidebar, on its background"); } finally { chat.dispose(); }
+  try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar" data-page-id="[\w-]+">[\s\S]*<div id="atSplash"/, "in the sidebar, on its background"); } finally { chat.dispose(); }
 });
 
 /* Runs chat.js's `opening` block on a body that holds `parts` back, with a setTimeout the test fires by hand, as

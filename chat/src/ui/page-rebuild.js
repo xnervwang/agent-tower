@@ -62,13 +62,27 @@ function marked(html, n) {
  * Runs in the page, inline and before the page's other scripts, as `(${pageWatch})(window, acquireVsCodeApi)`. Reports
  * the first of the page's <script src> and style sheet <link> elements that fails to load ('scriptNotDelivered'
  * { file, waited }, `waited` the milliseconds since the page started loading). A page may take its VS Code API object
- * only once, so this shares it with media/chat.js as window.ChatVsCodeApi(), taken when either first needs it. Its
- * source text is what the page runs, so it uses nothing from this module.
+ * only once, so this shares it with media/chat.js as window.ChatVsCodeApi(), taken when either first needs it. Each
+ * message posted through it carries the id of the page (`pageId`, its root element's data-page-id when it has one),
+ * so that a panel can tell its own page's messages from those of a page another panel built in the same webview
+ * (src/ui/chat-panel.js ownsMessage). Its source text is what the page runs, so it uses nothing from this module.
  */
 function pageWatch(win, acquire) {
   if (!win || typeof acquire !== 'function') return;
   let api = null;
-  const get = () => api || (api = acquire());
+  const idNow = () => {
+    try { const root = win.document && win.document.documentElement; return root && root.dataset ? root.dataset.pageId || '' : ''; } catch (_) { return ''; }
+  };
+  const named = (real) => ({
+    postMessage(message, transfer) {
+      const id = idNow();
+      const m = id && message && typeof message === 'object' && !Array.isArray(message) ? { ...message, pageId: id } : message;
+      return transfer === undefined ? real.postMessage(m) : real.postMessage(m, transfer);
+    },
+    getState: () => real.getState(),
+    setState: (state) => real.setState(state),
+  });
+  const get = () => api || (api = named(acquire()));
   win.ChatVsCodeApi = get;
   let told = false;
   win.addEventListener('error', (e) => {
