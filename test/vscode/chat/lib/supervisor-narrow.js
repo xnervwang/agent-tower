@@ -50,8 +50,8 @@ function fixture({ wide = false, rows = null } = {}) {
     cl(4, 'Prior method context layer', { activity: 'working' }), cl(5, 'Guess either apply label write reason back expand ahead kind area branch always against.'),
     cl(6, 'New conversation', { empty: true, cwd: '/nowhere' }), cl(7, 'Flag reduce back find allow value'),
     cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' }), cl(9, 'Rebuild the session index after moving every project folder'),
-    cl('c', 'Port the unread marks of every session list to the new attention files', { lastActiveAt: NOW - 10 * 60000, plan: { doing: ['Moving the unread marks of the Codex list'] } }),
-    cl('d', 'Retire the old plan copies once every window has read the new ones', { lastActiveAt: NOW - 11 * 60000, activity: 'working', plan: { doing: ['Waiting for the last window to reload'] } })];
+    cl('c', 'Port the unread marks of every session list to the new attention files', { lastActiveAt: NOW - 10 * 60000, plan: { doing: ['Moving the Codex marks'] } }),
+    cl('d', 'Retire the old plan copies once every window has read the new ones', { lastActiveAt: NOW - 11 * 60000, activity: 'working' })];
   const long = (n, title, doing, ago) => cl(n, title, { unseen: true, activity: 'working', lastActiveAt: NOW - ago * 60000, plan: { doing: [doing] } });
   if (wide) {
     list.push(long('a', 'CR-334376217', 'CR-335378541: the replies to all three reviewers are published; waiting for them to answer the last two threads before the next revision', 2),
@@ -308,7 +308,7 @@ async function run(t) {
     check(procs.rows.length === 3 && !procs.rows.some((r) => r.past), 'supervisor-narrow: at 300px the rows in two processes, ticked and led from here, ticked and observed, and unticked, run past nothing', procs.rows.map((r) => [r.title, r.past]));
     await shot('supervisor-narrow-procs-300', { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
       expect: 'The bottom panel shows the Supervisor tab, its list 300 pixels wide at the left, with three rows, each in two processes. Port the unread marks..., ticked with an orange Lead, has its title cut on its line, '
-        + 'its plan on the indented line under it, and on a third line, indented the same, "2 processes" and Stop the old process; Retire the old plan copies..., ticked as Observer, has its plan and Lead it from here on the second line '
+        + 'its plan, Moving the Codex marks, on the indented line under it, and on a third line, indented the same, "2 processes" and Stop the old process; Retire the old plan copies..., ticked as Observer, has its state, working, and Lead it from here on the second line '
         + 'and "2 processes" and Stop the old process on the third; Rebuild the session index..., unticked, has "2 processes" and Stop the old process on the indented line under its title. '
         + 'Not: Stop the old process or Lead it from here on a line of its own at the left, a row running past the right edge.' });
     const sweptWide = await f.evaluate(sweep, { html: wideList, from: SWEEP.from, to: WIDE, step: SWEEP.step });
