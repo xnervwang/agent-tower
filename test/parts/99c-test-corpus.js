@@ -26,31 +26,86 @@
  *   Window tests  manifest.json is what test/vscode/lib/corpus.js reads (format, home, folders, counts, the shapes the
  *                 window steps name, listed), and a copy that its install() makes in another home lists the same
  *                 Claude Code conversations, with the window's folders still trusted and the list state still found
+ *
+ * Each step that waits, on a child process or on a promise, has a time limit, and one that does not finish by then
+ * fails the part with a FAIL line naming that step; nothing after it runs. The whole part takes about 2.5 s on GitHub's
+ * runner, so a step still waiting after STEP_MS will not finish; Codex's and OpenCode's own programs, which start an
+ * app-server, have PROGRAM_MS, and the generator its two minutes. AGENT_TOWER_CORPUS_STEP_SECONDS sets the first two
+ * (99c-test-corpus-stuck.js does, to check them).
  */
 const crypto = require('crypto');
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, ok, note, tmp, root }) => {
+const GIVEN_SECONDS = Number(process.env.AGENT_TOWER_CORPUS_STEP_SECONDS) > 0 ? Number(process.env.AGENT_TOWER_CORPUS_STEP_SECONDS) : 0;
+const STEP_MS = (GIVEN_SECONDS || 60) * 1000;
+const PROGRAM_MS = (GIVEN_SECONDS || 120) * 1000;
+const GENERATOR_MS = 120000;
+
+/* A step that did not finish within its limit. */
+class Stuck extends Error {}
+
+/* `promise`, or a Stuck naming `what` once `ms` have passed without it settling. */
+function within(what, promise, ms = STEP_MS) {
+  let timer = null;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Stuck(`${what} did not finish within ${ms / 1000} s`)), ms); });
+  return Promise.race([Promise.resolve(promise).finally(() => clearTimeout(timer)), late]);
+}
+
+/* Node run with `args` as step `what`, waited for up to `ms`: spawnSync's result, or a Stuck once the limit ended it. */
+function runNode(what, args, ms) {
+  const r = cp.spawnSync(process.execPath, args, { encoding: 'utf8', timeout: ms });
+  if (r.error && r.error.code === 'ETIMEDOUT') throw new Stuck(`${what} did not finish within ${ms / 1000} s`);
+  return r;
+}
+
+/* `body(x)`, then x.dispose() as step `what`; the first of the two to fail is what is thrown. A dispose() that fails
+   otherwise than by its limit is let be, as before: what it lets go of is gone. */
+async function using(x, what, body) {
+  let failed = null;
+  try { return await body(x); } catch (e) { failed = e; throw e; } finally {
+    try { await within(what, x.dispose()); } catch (e) { if (!failed && e instanceof Stuck) throw e; }
+  }
+}
+
+/* Whether node:sqlite loads in this process; where it does not, it needs --experimental-sqlite (Node 22 before 22.13). */
+function sqliteHere() {
+  const warn = process.emitWarning;
+  try { process.emitWarning = () => {}; require('node:sqlite'); return true; } catch (_) { return false; } finally { process.emitWarning = warn; }
+}
+
+module.exports = async (h) => {
+  try {
+    await corpus(h);
+  } catch (e) {
+    if (!(e instanceof Stuck)) throw e;
+    h.bad(`stuck: ${e.message}; the checks after it did not run`);
+  }
+};
+
+async function corpus({ eq, ok, note, tmp, root }) {
   const gen = path.join(root, 'test', 'corpus', 'generate.js');
   const { SHAPES } = require(path.join(root, 'test', 'corpus', 'plan.js'));
   const hasOpenCode = fs.existsSync(path.join(root, 'test', 'corpus', 'opencode.js'));
+  /* Where node:sqlite needs its flag, the generator and the reader of opencode.db below are started with it, so that
+     the generator does not start itself again with it: a time limit ends the process it started, not that one. */
+  const sqliteFlags = sqliteHere() ? [] : ['--experimental-sqlite', '--no-warnings'];
   /* Every shape of each agent an equal share, so that a small corpus has each a few times. */
   const mix = Object.entries(SHAPES).filter(([a]) => a !== 'opencode' || hasOpenCode).flatMap(([a, s]) => Object.keys(s).map((k) => `${a}:${k}=1`)).join(',');
   const base = tmp('corpus');
   const ws = path.join(base, 'ws');
   const args = (out) => ['--out', out, '--seed', '7', '--now', '2026-12-10T12:00:00Z', '--claude', '40', '--codex', '27', '--opencode', hasOpenCode ? '18' : '0',
     '--folder', path.join(ws, 'alpha'), '--folder', path.join(ws, 'beta'), '--others', '4', '--mix', mix];
-  const run = (out) => cp.spawnSync(process.execPath, [gen, ...args(out)], { encoding: 'utf8', timeout: 120000 });
+  const run = (what, out) => runNode(what, [...(hasOpenCode ? sqliteFlags : []), gen, ...args(out)], GENERATOR_MS);
   const out = path.join(base, 'one');
-  const made = run(out);
+  const made = run('making the corpus with test/corpus/generate.js', out);
   eq([made.status, made.stderr.trim()], [0, ''], 'the generator makes a small corpus with every shape');
   if (made.status !== 0) return;
   /* ---------- determinism, before anything reads the corpus: Codex's app-server adds files of its own to CODEX_HOME ---------- */
   {
     const again = path.join(base, 'two');
-    const second = run(again);
+    const second = run('making the corpus again with the same arguments', again);
     const digest = (dir) => {
       const h = crypto.createHash('sha256');
       const walk = (d) => {
@@ -102,15 +157,16 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
     const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(out, '.claude') };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
     const engine = createEngine({ env, storageDir: tmp('corpus-claude-storage'), channels: () => [{ name: 'Default', program: process.execPath, args: [], env: {} }], log: () => {} });
-    try {
-      const list = await engine.listSessions({ folders: [alpha] });
+    await using(engine, 'letting go of the Claude Code engine (dispose)', async () => {
+      const list = await within(`listing ${path.basename(alpha)}'s Claude Code conversations through the engine (listSessions)`, engine.listSessions({ folders: [alpha] }));
       /* A folder's list has the conversations started in the folder itself and in the worktrees Claude Code makes in it,
          not those of the folders below it (src/engines/claude/sessions.js folderProjects). */
       const own = (f) => f === alpha || inside(f, path.join(alpha, '.claude', 'worktrees'));
       const want = transcripts.filter((r) => own(r.folder)).map((r) => [r.id, r.title, r.kind === 'user' ? 'user' : 'background', 'idle']).sort();
       const got = list.map((x) => [x.id, x.title, x.kind || 'user', x.status]).sort();
       eq(got, want, `the folder's Claude Code list has its ${want.length} conversations, each once, with its title and kind, idle, and no empty one`);
-      const replay = async (shape) => H.historyOf(path.join(out, mine.find((r) => r.shape === shape).file), {});
+      const replayFile = (file, shape) => within(`replaying the ${shape} Claude Code conversation (historyOf)`, H.historyOf(path.join(out, file), {}));
+      const replay = (shape) => replayFile(mine.find((r) => r.shape === shape).file, shape);
       const count = (ev, type) => ev.filter((e) => e.type === type).length;
       const long = await replay('compacted');
       /* Up to WHOLE_MAX bytes it opens whole, every compaction in it; longer, from its last compaction. */
@@ -120,7 +176,7 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
       eq([count(long, 'earlierHistory'), whole ? count(long, 'compaction') : count(long, 'compaction') >= 1], [whole ? 0 : 1, whole ? boundaries : true],
         whole ? 'a compacted conversation of up to 5 MiB opens whole, with every compaction in it' : 'a compacted conversation over 5 MiB opens from its last compaction, with earlier history before it');
       const mid = mine.find((r) => r.shape === 'mid-turn');
-      const midEv = await H.historyOf(path.join(out, mid.file), {});
+      const midEv = await replayFile(mid.file, 'mid-turn');
       eq(count(midEv, 'userMessage') - count(midEv, 'turnStart'), 1, 'the message typed while a turn ran replays inside that turn, as one more user message than turns');
       const sub = await replay('subagent');
       eq(sub.filter((e) => e.type === 'subagent').slice(-1).map((e) => e.status), ['done'], 'a subagent replays from its own transcript and ends done');
@@ -137,7 +193,7 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
       const cmd = await replay('commands-only');
       eq([count(cmd, 'turnStart') > 0, mine.filter((r) => r.shape === 'commands-only').every((r) => r.title === '')], [true, true],
         'a conversation of slash commands only replays its commands and has no title');
-    } finally { try { await engine.dispose(); } catch (_) { /* gone */ } }
+    });
   }
 
   /* ---------- Codex ---------- */
@@ -164,12 +220,12 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
     else {
       const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
       const home = tmp('corpus-codex-home');
+      /* One listing, which waits for the fields of every row as long as this step may take (rowFieldsWaitMs), so that
+         its rows are whole when it ends: none of them comes later with a change of the list. */
       const engine = createEngine({ env: { PATH: process.env.PATH, HOME: home, CODEX_HOME: path.join(out, '.codex') }, storageDir: tmp('corpus-codex-storage'),
-        channels: () => [{ name: 'Default', program: codex, args: [], env: {} }], log: () => {} });
-      try {
-        await engine.listSessions({ folders: [alpha] });
-        await new Promise((r) => setTimeout(r, 3000));
-        const list = await engine.listSessions({ folders: [alpha] });
+        channels: () => [{ name: 'Default', program: codex, args: [], env: {} }], log: () => {}, rowFieldsWaitMs: PROGRAM_MS });
+      await using(engine, 'letting go of the Codex engine (dispose)', async () => {
+        const list = await within(`listing ${path.basename(alpha)}'s Codex conversations through Codex's app-server (listSessions)`, engine.listSessions({ folders: [alpha] }), PROGRAM_MS);
         /* The engine's rows are the folder's and the newest of the machine besides; the session list keeps the folder's. */
         const byId = new Map(mine.map((r) => [r.id, r]));
         const got = new Map(list.map((x) => [x.id, x]));
@@ -177,10 +233,10 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
         eq([want.filter((r) => !got.has(r.id)).map((r) => r.key), list.filter((x) => !byId.has(x.id) || byId.get(x.id).title !== x.title || byId.get(x.id).kind !== (x.kind || 'user')
           || byId.get(x.id).shape === 'empty').map((x) => x.id)], [[], []],
         `Codex's app-server lists the folder's ${want.length} Codex conversations through the engine, each row with its title and kind, and no empty one`);
-        const imported = await engine.importSessions({ folders: [alpha] });
+        const imported = await within('importing the Codex conversations of the folder (importSessions)', engine.importSessions({ folders: [alpha] }), PROGRAM_MS);
         eq(((imported && imported.archived) || []).map((a) => a.sessionId).sort(), mine.filter((r) => r.archived && inside(r.folder, alpha)).map((r) => r.id).sort(),
           'the conversations Codex archived come to the session list\'s import as archived');
-      } finally { try { await engine.dispose(); } catch (_) { /* gone */ } }
+      });
     }
   }
 
@@ -191,8 +247,7 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
     /* node:sqlite, behind --experimental-sqlite on the Node versions that have it under that flag. */
     const read = `const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(process.argv[1], { readOnly: true });
       console.log(JSON.stringify(d.prepare('select id, title, directory, parent_id, time_archived from session_v2').all()));`;
-    let q = cp.spawnSync(process.execPath, ['-e', read, db], { encoding: 'utf8' });
-    if (q.status !== 0) q = cp.spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', '-e', read, db], { encoding: 'utf8' });
+    const q = runNode(`reading opencode.db in a child process with node:sqlite${sqliteFlags.length ? ' and --experimental-sqlite' : ''}`, [...sqliteFlags, '-e', read, db], STEP_MS);
     if (q.status !== 0) note(`opencode.db could not be read here: ${q.stderr.split('\n')[0]}`);
     else {
       const byId = new Map(JSON.parse(q.stdout).map((x) => [x.id, x]));
@@ -211,8 +266,8 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
         XDG_STATE_HOME: path.join(iso, 'state'), XDG_CACHE_HOME: path.join(iso, 'cache'), OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_MODELS_FETCH: 'true' };
       const { createOpenCode } = require(path.join(root, 'chat', 'src', 'opencode'));
       const oc = createOpenCode({ binaryPath: opencode, env, baseEnv: () => env, root: path.join(iso, 'tower'), log: () => {}, exportWaitMs: 30000 });
-      try {
-        const rows = await oc.listSessions({ cwd: alpha, limit: 500 });
+      await using(oc, 'letting go of the OpenCode module (dispose)', async () => {
+        const rows = await within(`listing ${path.basename(alpha)}'s OpenCode conversations through OpenCode (listSessions)`, oc.listSessions({ cwd: alpha, limit: 500 }), PROGRAM_MS);
         const roots = rows.filter((x) => !oc.isChild(x.id));
         /* OpenCode's session/list takes a folder exactly; the ones below it come to the list another way. */
         const want = mine.filter((r) => r.kind === 'user' && r.folder === alpha);
@@ -221,11 +276,11 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
           [[], []], `OpenCode lists the folder's ${want.length} OpenCode conversations to Agent Tower, each with its title`);
         const sub = mine.find((r) => r.shape === 'subagent' && inside(r.folder, alpha));
         if (sub) {
-          const h = await oc.openSession(sub.id, { cwd: sub.folder });
+          const h = await within('opening a conversation with a subagent through OpenCode (openSession)', oc.openSession(sub.id, { cwd: sub.folder }), PROGRAM_MS);
           eq(h.events.some((e) => e.type === 'userMessage') && h.events.some((e) => e.type === 'toolCall'), true, 'a conversation with a subagent opens in Agent Tower through OpenCode, with its messages and calls');
           h.dispose();
         }
-      } finally { try { await oc.dispose(); } catch (_) { /* gone */ } }
+      });
     }
   }
 
@@ -242,12 +297,13 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
     const pristine = path.join(base, 'two');
     const copy = path.join(tmp('corpus-copy'), 'home');
     const c = C.install(pristine, copy);
-    const listOf = async (home) => {
+    const listOf = async (home, which) => {
       const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude') };
       const engine = createEngine({ env, storageDir: tmp('corpus-copy-storage'), channels: () => [{ name: 'Default', program: process.execPath, args: [], env: {} }], log: () => {} });
-      try { return (await engine.listSessions({ folders: [alpha] })).map((x) => [x.id, x.title, x.kind || 'user']).sort(); } finally { try { await engine.dispose(); } catch (_) { /* gone */ } }
+      return using(engine, `letting go of the Claude Code engine of the ${which} (dispose)`, async () => (await within(`listing ${path.basename(alpha)}'s Claude Code conversations in the ${which} (listSessions)`,
+        engine.listSessions({ folders: [alpha] }))).map((x) => [x.id, x.title, x.kind || 'user']).sort());
     };
-    const here = await listOf(pristine), there = await listOf(copy);
+    const here = await listOf(pristine, 'second corpus'), there = await listOf(copy, 'copy install() made');
     const listed = man.listed[alpha];
     eq([c.binary, c.folders, there, here.filter((x) => x[2] === 'user').length >= listed.claude], [0, man.folders, here, true],
       'a copy install() makes in another home lists the same Claude Code conversations of the folder, as many as listed says at least, and has no binary file holding the old home');
@@ -285,9 +341,9 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
       store.dispose();
     }
     const earlier = require(path.join(root, 'src', 'engines', 'claude', 'earlier-lists.js'));
-    const got = await earlier.read({ storageDir: path.join(out, m.userDataDir, 'User', 'globalStorage', 'xnervwang.agent-tower', 'claude'), folders: [alpha], ids: null });
+    const got = await within('reading Claude Code Plus\'s lists back (earlier-lists.js read)',
+      earlier.read({ storageDir: path.join(out, m.userDataDir, 'User', 'globalStorage', 'xnervwang.agent-tower', 'claude'), folders: [alpha], ids: null }));
     const plus = m.lists.written.claudeCodePlus;
     eq(got && [got.lists.pinned.slice().sort(), got.lists.colors], [plus.pinned.slice().sort(), plus.colors], 'the Claude Code engine\'s import reads back Claude Code Plus\'s pins and colours');
   }
-
-};
+}
