@@ -9,6 +9,8 @@
  * the conversation host to run conversations in it. A prompt's text says what the turn does:
  *
  *   "ask"              asks permission for a command, then says "allowed" or "denied" as answered
+ *   "ask at once"      as "ask", with the command's tool_call update and the request in one write, which whatever
+ *                      reads the output takes in as one piece
  *   "stream <n> <ms>"  n text deltas "0," "1," ... <ms> apart
  *   anything else      one reply "you said <text>"
  *
@@ -41,10 +43,13 @@ const keep = () => {
 const waiting = new Map();
 let agentId = 9000;
 let n = sessions.size;
-const send = (msg) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`);
-const update = (sessionId, u) => send({ method: 'session/update', params: { sessionId, update: u } });
+const line = (msg) => `${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`;
+const send = (msg) => process.stdout.write(line(msg));
+const updateOf = (sessionId, u) => ({ method: 'session/update', params: { sessionId, update: u } });
+const update = (sessionId, u) => send(updateOf(sessionId, u));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const ask = (method, params) => new Promise((resolve) => { const id = agentId++; waiting.set(id, resolve); send({ id, method, params }); });
+/* `before`, messages written in the same write as the request. */
+const ask = (method, params, before = []) => new Promise((resolve) => { const id = agentId++; waiting.set(id, resolve); process.stdout.write(before.map(line).join('') + line({ id, method, params })); });
 const newId = () => `ses_fake${String(++n).padStart(6, '0')}`;
 /* `id` and the sessions of its subagents and theirs. */
 const withSubagents = (id) => {
@@ -60,10 +65,13 @@ async function prompt(id, p) {
   s.turns.push({ user: text, reply: '' });
   const say = (t) => { s.turns[s.turns.length - 1].reply += t; update(p.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t } }); };
   const m = /^stream (\d+) (\d+)$/.exec(text);
-  if (text === 'ask') {
+  if (text === 'ask' || text === 'ask at once') {
     const toolCall = { toolCallId: `call_${++n}`, title: 'echo hi', kind: 'execute', status: 'pending', rawInput: { command: 'echo hi' } };
-    update(p.sessionId, { sessionUpdate: 'tool_call', ...toolCall });
-    const r = await ask('session/request_permission', { sessionId: p.sessionId, toolCall, options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'no', kind: 'reject_once', name: 'Reject' }] });
+    const told = updateOf(p.sessionId, { sessionUpdate: 'tool_call', ...toolCall });
+    const together = text === 'ask at once';
+    if (!together) send(told);
+    const r = await ask('session/request_permission', { sessionId: p.sessionId, toolCall, options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'no', kind: 'reject_once', name: 'Reject' }] },
+      together ? [told] : []);
     const yes = r && r.outcome && r.outcome.outcome === 'selected' && r.outcome.optionId === 'once';
     update(p.sessionId, { sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, status: yes ? 'completed' : 'failed', content: [{ type: 'content', content: { type: 'text', text: yes ? 'hi' : 'rejected' } }] });
     say(yes ? 'allowed' : 'denied');
