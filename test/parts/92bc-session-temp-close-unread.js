@@ -7,7 +7,8 @@
  * A temporary conversation whose tab closes after its source said its conversations changed and before the list has
  * read them again (src/session-list.js closeTemp): the row the list has of it can be the one from before its first
  * message, so that row does not decide that it never had one. Whether it is deleted at once with no notice, or counts
- * down with the notice, waits for a reading of the source asked after its tab closed; one that reading no longer lists
+ * down with the notice, waits for a reading of the source asked after the last change it had said of when the tab
+ * closed: one already on its way when that was before it was asked, else the next. One that reading no longer lists
  * had no message and is deleted then, with no notice.
  */
 const path = require('path');
@@ -126,6 +127,28 @@ module.exports = async ({ eq, tmp, root }) => {
     await until(() => notices(t, 'Asked after').length);
     eq([decided, deletes(t.s), notices(t, 'Asked after').length], [{ closedAt: now0 + 2000, deleteAt: now0 + 2000 + 10 * MIN }, [], 1],
       'the answer to a reading asked after the change it said of decides as it comes, with no reading after it');
+    t.list.dispose();
+  }
+
+  /* ── Never sent a message, and a reading asked after the source's last change is on its way when the tab closes ── */
+  {
+    const t = setup([blank('quiet')]);
+    await shown(t, 'quiet');
+    t.s.changed();
+    let first = null, later = null;
+    t.s.gate = new Promise((r) => { first = r; });
+    const reading = t.list.refresh({ relist: true });
+    clock = now0 + 2000;
+    close(t);
+    t.s.gate = new Promise((r) => { later = r; });
+    first();
+    await until(() => deletes(t.s).length);
+    const gone = deletes(t.s);
+    t.s.gate = null;
+    later();
+    await reading;
+    eq([gone, notices(t, 'New conversation').length], [[['quiet']], 0],
+      'that reading, listing it with no message, has it deleted as it comes, with no notice and no reading after it');
     t.list.dispose();
   }
 
