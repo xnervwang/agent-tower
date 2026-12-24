@@ -6,7 +6,7 @@
 /*
  * Two notices a lead supervisor gets (src/supervisors/notices.js). The first lists the top-level rows a conversation
  * closed, whoever started the turn; they are looked for once the conversation has stopped, each row is named one time,
- * and since they ask nothing of the lead they come with its next notice rather than on their own. The second
+ * and they go out by the batch rule like the other changes, here at the next pass since there is no batch. The second
  * names a claude --bg session or claude -p worker the conversation started that ended without finishing, as its row's
  * `work` says. It names each one time, in the line saying its background work ended and no turn ran since, and only
  * after UNWOKEN_GRACE_MS has passed with no turn of its own.
@@ -49,11 +49,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const shipped = Math.floor((clock + 1000) / 1000) * 1000;
     fs.writeFileSync(planFile, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'done', closed: shipped }, { title: 'Docs', state: 'todo' }] }));
     row.activity = 'stopped'; await step(3000); await step(3000); await step(61000);
-    eq(notices().filter((t) => /closed a top-level row/.test(t)).length, 0, 'a closed row alone sends no notice');
-    await waits();
     const closed = notices().filter((t) => /closed a top-level row/.test(t));
-    eq([closed.length, /1 "Ship it" \(done\)/.test(closed[0] || ''), /permission prompt for Bash/.test(closed[0] || '')], [1, true, true],
-      'a row closed in a turn a task notification started is told to the lead with its next notice, here the wait that followed');
+    eq([closed.length, /1 "Ship it" \(done\)/.test(closed[0] || '')], [1, true],
+      'a row closed in a turn a task notification started is told to the lead, in a notice of its own when nothing else changed');
+    await waits();
+    eq(notices().filter((t) => /closed a top-level row/.test(t)).length, 1, 'and is not told again with the next notice');
     turns.push({ at: clock + 1000, why: '' });
     row.activity = 'working'; await step(3000);
     fs.writeFileSync(planFile, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'done', closed: shipped },

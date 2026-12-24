@@ -303,7 +303,7 @@ Background work can keep running after a turn. When that work ends and the conve
 
 The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
 
-After a turn ends, whoever started it, Agent Tower checks for top-level plan rows the conversation marked done or dropped. The lead hears about each closed row once, in the next notice it gets for another reason. That notice also includes questions in the plan that no longer need an answer from you. Nested rows aren't reported.
+After a turn ends, whoever started it, Agent Tower checks for top-level plan rows the conversation marked done or dropped. It does not report nested rows. The lead hears about each closed row once. If the lead has received no notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, Agent Tower reports the closed rows at once. Otherwise, it reports them when that interval ends, along with any other changes since the last notice. Closed rows can bring a notice of their own. Questions in the plan that no longer need an answer from you come only with the next notice the lead gets for another reason.
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 
@@ -314,6 +314,14 @@ A conversation's plan row can wait on a build, another person or something else 
 The notice suggests starting one background command that exits when the wait is over, so its exit wakes the conversation. If no command can tell when the wait is over, it suggests checking now. For a row waiting on a person, it says to leave the row alone.
 
 For a conversation that isn't on any chat page, Agent Tower sends the idle notice only when the agent's program reports the conversation's background work.
+
+### When a turn keeps working without a change to the plan
+
+The lead gets a notice after a conversation works for 30 minutes in the same turn without a change to its plan. The plan is unchanged if it has the same rows in the same states and the same status text. Saving the plan again with the same content does not count as a change. A conversation without a plan gets no such notice.
+
+The notice names the conversation and says since when the turn has been working and since when its plan has stayed the same. It suggests looking at the conversation's latest reply to see whether it is stuck. Agent Tower groups the notice with other changes. If the turn ends while the notice waits, Agent Tower does not send it.
+
+The notice repeats 1, 2 and 4 hours after the first notice while the same turn keeps working and the plan stays the same. A plan change starts the count again from that change. A wait for your permission, answer or approval ends the count. It starts again when the conversation goes back to work. The notices stop when the turn ends. The fourth notice says it is the last, and the lead gets no more for that turn.
 
 ### When two conversations message each other too often
 
