@@ -59,6 +59,12 @@ function create({ page, call, until, sleep }) {
       alarm: !!r.querySelector('.sl-alarm') && !r.querySelector('.sl-alarm').hidden && !!r.querySelector('.sl-alarm svg'),
       alarmTip: (r.querySelector('.sl-alarm') || {}).title || '' };
   }));
+  /* Each alarm clock shown before a row's title: its size, the fill of its body, and whether the page is in a light
+     theme. */
+  h.clocks = () => h.sl.evaluate(() => [...document.querySelectorAll('.sl-row .sl-alarm:not([hidden]) svg.sl-clock')].map((s) => {
+    const b = s.getBoundingClientRect(), body = s.querySelector('.sl-al-body');
+    return { w: Math.round(b.width), h: Math.round(b.height), body: body ? getComputedStyle(body).fill : '', light: document.body.classList.contains('vscode-light') };
+  }));
   h.wait = (fn, ms = 15000) => until(async () => { const r = await h.rows().catch(() => null); return r && fn(r) ? r : null; }, ms);
   h.find = (rs, id, section) => (rs || []).find((r) => r.id === id && (!section || r.section === section));
   h.row = (id, section) => h.sl.locator(SOURCES.map((s) => `${section ? `.sl-section[data-key="${section}"]` : '.sl-section:not([data-key="closed"])'} .sl-row[data-key='${JSON.stringify([s, id])}']`).join(', ')).first();

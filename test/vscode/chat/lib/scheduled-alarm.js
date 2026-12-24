@@ -21,7 +21,8 @@
  * - A conversation of each agent with a turn of its own, and one more OpenCode conversation no task sends to: a task
  *   made in the form for each of the four gives its session list row the clock before its title, in an element of its
  *   own with its hover, the title itself without it, and its tab's title the clock first; the other conversation has
- *   none.
+ *   none. The row's clock is a drawing in colour as large as the letter icon, in the same colours in the light theme,
+ *   which the list has a picture of too before the window goes back to the dark one.
  * - The Conversations view in the bottom panel (lib/conversations-panel.js) has the clock as the badge at the end of
  *   each of the four rows, before the bell of a reply not read, and none on the other conversation's row; the two
  *   OpenCode conversations are renamed first, so that their titles tell their rows apart there.
@@ -222,6 +223,24 @@ async function run(t) {
     await shot('scheduled-alarm-01-list', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: SIDEBAR,
       expect: `The side bar shows Agent Tower's Conversations list. The rows titled ${titles.map((x) => `"${x}"`).join(', ')} (OpenCode, Claude Code, Codex and Antigravity, each with its letter icon) `
         + `each have a small alarm clock right before the title, drawn in colour like the emoji (a red body with a light face, two amber bells and two legs), as large as the letter icon; the row titled "${rowOf(all.rs, plain.id).title.trim()}" has none. No title is cut so short that the clock overlaps it.` });
+    /* The clock is a drawing in colour, as large as the letter icon, its body red in the dark theme and in the light one,
+       whose picture follows; the window then goes back to the dark theme for the pictures after it. */
+    const clocks = () => h.clocks().catch(() => []);
+    const drawn = (light) => async () => { const c = await clocks(); return c.length === convs.length && c.every((x) => x.light === light && x.w === 16 && x.h === 16 && x.body === 'rgb(239, 68, 68)') ? c : null; };
+    check(!!await until(drawn(false), 5000, 200), `${NAME}: each row's clock is drawn in colour, 16 px square with a red body`, await clocks());
+    const theme = (id, cls) => w.call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id)
+      .then(() => until(() => w.page.evaluate((c) => { const wb = document.querySelector('.monaco-workbench'); return !!wb && wb.classList.contains(c); }, cls), 20000)).catch(() => false);
+    if (check(!!await theme('Default Light Modern', 'vs'), `${NAME}: the window switches to the light theme`)) {
+      check(!!await until(drawn(true), 15000, 300), `${NAME}: in the light theme the clocks keep their colours and size`, await clocks());
+      await calm();
+      await k.toastsAway();
+      await h.away();
+      await shot('scheduled-alarm-01-list-light', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: SIDEBAR,
+        expect: `The side bar in a light theme shows Agent Tower's Conversations list with the same rows: the rows titled ${titles.map((x) => `"${x}"`).join(', ')} `
+          + `each have the alarm clock right before the title in the same colours as in the dark theme (a red body with a light face, two amber bells and two legs), standing out from the light background; `
+          + `the row titled "${rowOf(all.rs, plain.id).title.trim()}" has none.` });
+    }
+    check(!!await theme('Default Dark Modern', 'vs-dark') && !!await until(drawn(false), 15000, 300), `${NAME}: the window is back in the dark theme, its clocks as before`, await clocks());
     await front(convs[0].id);
     await shot('scheduled-alarm-02-tabs', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: EDITOR,
       expect: `The editor area, its row of tabs showing the chat tabs titled ${all.labels.map((x) => `"${x}"`).join(', ')}: each starts with the alarm clock emoji (⏰), drawn in colour, not as a box, `
