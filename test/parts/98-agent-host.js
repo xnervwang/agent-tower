@@ -426,6 +426,43 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     await host.close();
   }
 
+  /* The chat's fake OpenCode backend, which the window tests and the long run use, says what each conversation waits
+     for as OpenCode does: a conversation of it that no window shows is closed after the idle time, and one that left a
+     command in the background is kept. */
+  {
+    const saved = { home: process.env.AGENT_TOWER_CHAT_HOME, backend: process.env.AGENT_TOWER_CHAT_TEST_BACKEND, plain: process.env.AGENT_TOWER_CHAT_FAKE_PLAIN };
+    const chatHome = tmp('fake-backend-chat');
+    Object.assign(process.env, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(root, 'chat', 'test', 'vscode', 'fake-backend.js'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1' });
+    const fd = dirs(tmp('host-fake-backend'));
+    const fh = createHost({ d: fd, version: 't', log: () => {}, idleConversationMs: 300, idleHostMs: 60000, makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } } }) });
+    const fw = remote.createBackend({ dirs: fd, version: 't', start: () => {}, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: chatHome } } });
+    try {
+      eq(await fh.listen(), { listening: true }, 'a host whose OpenCode engine is the fake backend listens');
+      const turn = async (text) => {
+        const c = await fw.createSession(chatHome, {});
+        await c.history();
+        const types = [];
+        c.on((ev) => types.push(ev.type));
+        await c.send(text);
+        await until(() => types.includes('turnEnd'), 5000);
+        c.dispose();
+        return c.id;
+      };
+      const kept = await turn('Demo: background');
+      const said = await turn('Say: done');
+      const closed = await until(() => !fh.records.has(`opencode:${said}`), 3000);
+      eq(!!closed, true, 'once no window shows it, a conversation of the fake backend with nothing left running is closed after the idle time');
+      await wait(600);
+      eq(fh.records.has(`opencode:${kept}`), true, 'one that left a command running in the background stays open past it');
+    } finally {
+      await fw.dispose();
+      await fh.close();
+      for (const [k, v] of [['AGENT_TOWER_CHAT_HOME', saved.home], ['AGENT_TOWER_CHAT_TEST_BACKEND', saved.backend], ['AGENT_TOWER_CHAT_FAKE_PLAIN', saved.plain]]) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
+  }
+
   /* ── How a window starts the host (launch.js) ── */
   {
     const seen = [];
