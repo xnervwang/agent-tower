@@ -373,6 +373,8 @@ const TOOL_NAMES = TOOLS.map((t) => t.name);
    OpenCode has no skill for it, so its description says when to call it. */
 const RESOURCE_ACTIONS = ['add', 'drop', 'list', 'share'];
 const RESOURCE_KINDS = ['file', 'dir', 'worktree'];
+/* The agents supervise_open can start a conversation of: supervising.js AGENTS' engine ids, which this file cannot load. */
+const OPEN_AGENTS = ['claude', 'codex', 'antigravity', 'opencode'];
 const RESOURCES_TOOL = {
   name: 'resources',
   description: 'Register a file, folder or git worktree you made on this machine for this conversation\'s work alone, right after you make it, '
@@ -898,7 +900,7 @@ const SUPERVISE_TOOLS = [
     input: { type: 'object', required: ['folder', 'text'], additionalProperties: false, properties: {
       folder: { type: 'string', description: 'The absolute path of the folder it works in, the first folder of the VS Code window it opens in.' },
       text: { type: 'string', description: 'Its first message, at most 4000 characters.' },
-      agent: { type: 'string', enum: ['claude', 'codex', 'opencode', 'antigravity'], description: 'The agent of the new conversation; left out, your own.' },
+      agent: { type: 'string', enum: OPEN_AGENTS, description: 'The agent of the new conversation; left out, your own.' },
       model: { type: 'string', description: 'The model to start with, as that agent names it: opus for Claude Code, a slug such as gpt-5.1-codex for Codex, <provider>/<model> for OpenCode. Left out, the agent\'s default.' },
       effort: { type: 'string', description: 'The effort to start with; only with a model, as the efforts depend on the model.' },
       temp: { type: 'boolean', description: 'true for a temporary conversation, which the session list does not show and which is deleted a while after it is closed. Antigravity conversations cannot be temporary.' },

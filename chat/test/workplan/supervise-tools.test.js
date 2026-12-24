@@ -179,7 +179,8 @@ test('the thirteen tools are registered only while a session seen here supervise
   assert.deepEqual(Object.fromEntries(six.map((n) => [n, f.tool(n).input.required])), { supervise_open: ['folder', 'text'], supervise_resume: ['to'],
     supervise_close: ['to'], supervise_archive: ['ids'], supervise_transfer: ['to', 'ids'], supervise_draft: ['to', 'row', 'text'] }, 'the parameters each requires');
   assert.deepEqual(six.map((n) => f.tool(n).input.additionalProperties), six.map(() => false));
-  assert.deepEqual(f.tool('supervise_open').input.properties.agent.enum, ['claude', 'codex', 'opencode', 'antigravity'], 'the four agents an open names');
+  assert.deepEqual(f.tool('supervise_open').input.properties.agent.enum,
+    Object.keys(require('../../opencode-plugin/agent-work-plan/hooks/supervising.js').AGENTS), 'the agents an open names: those of the plugin\'s own supervising.js');
   const types = Object.fromEntries(six.map((n) => [n, Object.values(f.tool(n).input.properties).map((p) => p.type)]));
   assert.deepEqual(types, { supervise_open: ['string', 'string', 'string', 'string', 'string', 'boolean', 'boolean', 'boolean'], supervise_resume: ['string', 'string', 'boolean', 'boolean'],
     supervise_close: ['string', 'boolean'], supervise_archive: ['string'], supervise_transfer: ['string', 'string', 'boolean', 'string'], supervise_draft: ['string', 'string', 'string'] });
