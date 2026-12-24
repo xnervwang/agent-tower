@@ -26,7 +26,7 @@ const EN = Object.freeze({
   overlapHeadOne: 'Its changes overlap with 1 other conversation',
   /* Where the other conversation is: the same working tree ({n} its folder), another branch ({n} the branch, {y} its
      folder), or another worktree with no branch checked out ({n} its folder). */
-  overlapTree: 'Same working tree, {n}: edits and commits there can take in each other\'s',
+  overlapTree: 'Same working tree, {n}: edits and commits there can pick up each other\'s changes',
   overlapBranch: 'Branch {n} in {y}: these files meet when the two branches are merged',
   overlapWorktree: 'Another worktree, {n}: these files meet when the two are merged',
   /* What the paths under it are. */

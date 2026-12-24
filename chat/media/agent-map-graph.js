@@ -76,7 +76,7 @@
       /* The overlap badge's hover, templates whose {n} and {y} graph-cards.js overlapLines() fills: the Supervisor
          panel's words (src/supervisors/overlap-text.js). */
       overlap: Object.freeze({ overlapHead: 'Its changes overlap with {n} other conversations', overlapHeadOne: 'Its changes overlap with 1 other conversation',
-        overlapTree: 'Same working tree, {n}: edits and commits there can take in each other\'s', overlapBranch: 'Branch {n} in {y}: these files meet when the two branches are merged',
+        overlapTree: 'Same working tree, {n}: edits and commits there can pick up each other\'s changes', overlapBranch: 'Branch {n} in {y}: these files meet when the two branches are merged',
         overlapWorktree: 'Another worktree, {n}: these files meet when the two are merged', overlapBoth: 'Both changed:', overlapTheirs: 'No file in common; it changed:',
         overlapMore: 'and {n} more', overlapMoreConvs: 'and {n} more conversations', overlapUntitled: 'a conversation with no title' }),
       legend: { manage: 'supervises', observe: 'observes', start: 'started here', relay: 'relayed or messaged', wait: 'waits on',
