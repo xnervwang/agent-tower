@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.1 - 2026-12-24
+
+### Fixes
+
+- After an Agent Tower update on a busy machine, a VS Code window running the new version could miss a note from a window still running the older version, leaving the background process that runs conversations on the older version. The new window now sees the note regardless of when the older window writes it, and the background process switches to the new version.
+
 ## 2.8.0 - 2026-12-24
 
 ### New
