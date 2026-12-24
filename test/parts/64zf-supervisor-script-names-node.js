@@ -15,9 +15,11 @@ const path = require('path');
 module.exports = async ({ eq, root }) => {
   const relay = require(path.join(root, 'src', 'supervisors', 'relay.js'));
   const { KINDS } = require(path.join(root, 'chat', 'src', 'host', 'supervise.js'));
+  /* A handoff only the script makes; the other kinds it makes, the supervise_* tool of the same name makes for the
+     other agents' supervisors. */
   const scripted = ['close', 'open', 'resume', 'handoff', 'draft', 'archive', 'transfer'];
   eq([relay.SCRIPT, [...relay.SCRIPT_TOOLS].sort(), scripted.map((k) => KINDS[k] && KINDS[k].tool)],
-    ['steward-relay.js', ['steward-relay.js', 'steward-relay.py'], scripted.map(() => 'steward-relay.js')],
+    ['steward-relay.js', ['steward-relay.js', 'steward-relay.py'], scripted.map((k) => (k === 'handoff' ? 'steward-relay.js' : `supervise_${k}`))],
     'the relay names its script steward-relay.js, and still takes the requests the Python script of an older copy wrote');
 
   const stats = require(path.join(root, 'build', 'plan-injection-stats.js'));

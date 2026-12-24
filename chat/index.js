@@ -188,7 +188,7 @@ const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
 const { createIdleTurns } = require('./src/host/idle-turns');
 const { createWakeups } = require('./src/host/wakeups');
-const { createDetachedEnds } = require('./src/host/detached-ends');
+const { createDetachedEnds, claimer: claimEnd, TOLD_DIR: OPENCODE_TOLD_DIR } = require('./src/host/detached-ends');
 const agentStop = require('./src/host/agent-stop');
 const fs = require('fs');
 const childProcess = require('child_process');
@@ -457,10 +457,19 @@ function start(context, log, gate, channel, core) {
     ask('Reload the window to change where conversations run.', 'Reload Window')
       .then((pick) => { if (pick === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
   }));
-  /* The fields of an engine's context beyond engineContext()'s: OpenCode's launch options, and Claude Code's and Codex's
-     own settings objects (src/engines/registry.js ownSettings) with the event of their change. */
+  /* The fields of an engine's context beyond engineContext()'s: OpenCode's launch options, and the engines' own settings
+     objects (src/engines/registry.js ownSettings) with the event of their change. OpenCode's says only whether the
+     conversation host tells a conversation no window shows that a command it left detached ended
+     (src/agent-host/opencode-ends.js), as this window's pages tell those they show (ocEnds below). */
+  const OPENCODE_ENDS = `${brand.prefix}.opencode.detachedEndNotices`;
   const OWN_CONTEXT = {
-    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) }),
+    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }),
+      opencodeSettings: () => ({ detachedEndNotices: vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, OPENCODE_ENDS) !== false }),
+      onDidChangeSettings: (fn) => {
+        const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(OPENCODE_ENDS)) fn(); })];
+        if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
+        return { dispose: () => { for (const x of subs) x.dispose(); } };
+      } }),
     /* `watchFolder`, for the engine that runs in this window: VS Code's file watcher on macOS and Windows, which keeps a
        recursive watch as one stream (src/engines/claude/transcript-watch.js). On Linux the engine's own watch of each
        project folder stays, as VS Code's would watch every folder below them and does not say when it cannot. */
@@ -801,12 +810,14 @@ function start(context, log, gate, channel, core) {
       /* What the user types in a Claude Code, OpenCode or Codex conversation, for Up on a page of the same kind
          (src/host/prompt-recall.js); in a Codex conversation, the first message of one that waited for it among them. */
       if (PROMPT_KINDS.includes(inner.engine)) { const kind = inner.engine; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
-      /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
-         window carries out (src/supervisors/window-events.js). */
+      /* The messages it gets, its background work with the Bash calls that may stop it, and its turns' starts and ends,
+         which say whether its latest turn ended with an error, for the supervisors this window carries out
+         (src/supervisors/window-events.js). */
       {
         const key = require('../src/supervisors/keys').keyOf(require('../src/agent-host/module-api').sourceIdOf(inner.engine), id);
         const windowEvents = require('../src/supervisors/window-events');
-        const wanted = (ev) => !!ev && (ev.type === 'userMessage' || ev.type === 'background' || (ev.type === 'toolCall' && ev.name === 'Bash'));
+        const wanted = (ev) => !!ev && (ev.type === 'userMessage' || ev.type === 'background' || ev.type === 'turnStart' || ev.type === 'turnEnd'
+          || (ev.type === 'toolCall' && ev.name === 'Bash'));
         if (key) conv.on((ev) => { if (wanted(ev)) windowEvents.emit({ key, ev }); });
       }
       replies.track(id, conv, events);
@@ -971,8 +982,14 @@ function start(context, log, gate, channel, core) {
     canSend: (id) => ![...chats].some((c) => !c.disposed && c.conversation && c.conversation.id === id && c.readOnly && c.readOnly.outside) });
   const openCodeOn = (key) => vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, key) !== false;
   const ocWakeups = createWakeups({ turns: idleTurns, dir: () => workplan.planDir(), enabled: () => openCodeOn(`${brand.prefix}.opencode.wakeUps`), log });
+  /* With the conversations in the conversation host, which tells those no window shows, each end is claimed where the
+     host claims its own, so that one end is told once; one whose notice still waits as its last page here closes, or
+     as this window goes, is given back for the host to tell (detached-ends.js). The page lets go of its gate before
+     the conversation's session here lets go of the host (chat-editor.js attach(), deactivate()), so that the claim is
+     back by the time the host looks. */
   const ocEnds = detaching.supported() ? createDetachedEnds({ turns: idleTurns, enabled: () => openCodeOn(`${brand.prefix}.opencode.detachedEndNotices`), log,
-    quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS') }) : null;
+    quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'),
+    ...(inHost ? { claim: claimEnd(path.join(require('../src/agent-host/dirs').dirs().run, OPENCODE_TOLD_DIR)) } : {}) }) : null;
   subs.push(ocWakeups, ...(ocEnds ? [ocEnds] : []), idleTurns);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(`${brand.prefix}.opencode.wakeUps`)) ocWakeups.refresh();
@@ -2473,6 +2490,13 @@ function start(context, log, gate, channel, core) {
   }
   /* What a source passes on of where a supervisor's conversation opens ({ background } or { unshown }, Agent Tower's). */
   const placeHow = (how) => (how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : {});
+  /* The model and effort a supervisor's new conversation starts with, as the sources picked them (pickModel). */
+  const chosenHow = (how) => Object.assign(how && typeof how.model === 'string' && how.model ? { model: how.model } : {},
+    how && typeof how.effort === 'string' && how.effort ? { effort: how.effort } : {});
+  /* The sources' check of a model and effort a supervisor named for a new conversation, against what the engine lists
+     here (src/host/open-choice.js). */
+  const pickModel = (engine, want) => backend.listModels().catch(() => [])
+    .then((listed) => { const choice = require('./src/host/open-choice'); return choice.pick(choice.ofEngine(listed, engine), engine, want); });
   /* openSession()'s `background`: a chat tab of `id` behind the one in front of its group, and the conversation open
      with no page. A tab of it already there, as one VS Code restored, stays where it is. */
   async function openBehind(id) {
@@ -4424,7 +4448,8 @@ function start(context, log, gate, channel, core) {
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
-    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
+    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...chosenHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
+    pickModel,
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -4726,7 +4751,8 @@ function start(context, log, gate, channel, core) {
         sidebarStandby: () => sidebar.standbyOne(),
         bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => listCreate(engine, !!(opts && opts.temporary === true),
-          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts), ...chosenHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        pickModel,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),

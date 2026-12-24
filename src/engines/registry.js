@@ -67,8 +67,8 @@ const FIELDS = Object.freeze({
   /* agentTower.chat.commentCodeLens offers it: the link over a TODO comment can start its conversation
      (chat/src/host/codex-cmds.js LENS_AGENTS). Only an engine package.json declares can be offered. */
   commentLens: 'boolean',
-  /* The field of its EngineContext that gives its own settings object (claudeSettings, codexSettings), which the
-     conversation host carries for each window (src/agent-host/context.js); '' for none. */
+  /* The field of its EngineContext that gives its own settings object (claudeSettings, codexSettings,
+     opencodeSettings), which the conversation host carries for each window (src/agent-host/context.js); '' for none. */
   ownSettings: 'string',
   /* The file a folder's instructions are in for it (Open Instructions, chat/src/host/page-entries.js). */
   instructions: 'string',
@@ -291,7 +291,9 @@ const ENGINES_GIVEN = [
     inHost: true,
     settingsDeclared: true,
     commentLens: true,
-    ownSettings: '',
+    /* Only what the conversation host needs of the window's OpenCode settings: whether it tells a conversation no window
+       shows that a command it left detached ended (src/agent-host/opencode-ends.js). */
+    ownSettings: 'opencodeSettings',
     instructions: 'AGENTS.md',
     officialExtension: '',
     ownSource: null,

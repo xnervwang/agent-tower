@@ -24,7 +24,7 @@ const path = require('path');
 /* The tables the scan leaves, by file and the name they are given, each with why it is not made from the registry. */
 const KEPT = Object.freeze({
   'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
-  'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, the engines' own settings objects): code, not facts; the engines loaded are the registry's",
   'chat/media/graph-cards.js ENGINES': "a conversation's source id to the agent whose mark its card draws, in a page script the dependency graph's tab and the chat page's agent map load, neither of which loads the registry",
   'chat/media/graph-cards.js LETTER': "each agent's letter on a card's mark, the letters logo.js draws on its tab icon; the icons are not in the registry yet",
   'chat/media/agent-map-graph.js ENGINE_NAMES': "each agent's name by its engine or source id, which the agent map's hovers say of a card, in a page script the chat page loads and its tests load alone, neither of which loads the registry",
@@ -40,6 +40,7 @@ const KEPT = Object.freeze({
   'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
   'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
   'src/schedules/permission.js UNASKED_STEP': "the steps of each agent's permission modes at which its program runs every tool without asking: what its modes mean, not who it is",
+  'chat/opencode-plugin/agent-work-plan/index.js OPEN_AGENTS': "the agents supervise_open takes, in the plugin's entry, which OpenCode loads without the registry or the shared scripts; the plugin's tests compare it with its hooks' supervising.js AGENTS, which this part compares with the registry",
   'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity), and for the entry that starts the conversation host with no window: code, not facts",
 });
 
@@ -250,6 +251,7 @@ module.exports = async ({ eq, ok, bad, note, root }) => {
       [`agent_states.${form} HOST_SOURCE`]: [sortedOf(t.HOST_SOURCE), sortedOf(Object.fromEntries(ENGINES.filter((d) => d.inHost).map((d) => [d.id, d.sourceIds[0]]))),
         'each engine that runs in the host (inHost) with its first source id'],
       [`hook_runner.${form} HOSTS`]: [t.HOSTS, registry.ids((d) => d.planHooks).slice().sort(), 'the engines whose plan plugin runs the shared hooks (planHooks)'],
+      [`supervising.${form} AGENTS`]: [sortedOf(t.AGENTS), sortedOf(Object.fromEntries(ENGINES.map((d) => [d.id, d.label]))), 'every engine id with its label, the agents a supervisor can open'],
     };
   };
   const compare = (want) => {
@@ -262,15 +264,15 @@ module.exports = async ({ eq, ok, bad, note, root }) => {
   /* ── The shared scripts' tables of the agents, in their Node form ── */
   {
     const hooks = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks');
-    const names = ['source_ids', 'steward_table', 'agent_states', 'hook_runner'];
+    const names = ['source_ids', 'steward_table', 'agent_states', 'hook_runner', 'supervising'];
     const missing = names.filter((n) => !fs.existsSync(path.join(hooks, `${n}.js`)));
     if (missing.length) note(`no Node form of ${missing.join(', ')} in the Claude Code plugin's hooks: their tables in Node were not compared with the registry`);
     else {
       const body = [
         `const at = (n) => require(require('path').join(${JSON.stringify(hooks)}, n + '.js'));`,
-        "const s = at('source_ids'), t = at('steward_table'), a = at('agent_states'), h = at('hook_runner');",
+        "const s = at('source_ids'), t = at('steward_table'), a = at('agent_states'), h = at('hook_runner'), u = at('supervising');",
         'process.stdout.write(JSON.stringify({ OPENCODE_IDS: [...s.OPENCODE_IDS], CLAUDE: t.CLAUDE, OTHER_SOURCES: [...t.OTHER_SOURCES],',
-        '  LABELS: t.LABELS, HOST_SOURCE: a.HOST_SOURCE, HOSTS: Object.keys(h.HOSTS).sort() }));',
+        '  LABELS: t.LABELS, HOST_SOURCE: a.HOST_SOURCE, HOSTS: Object.keys(h.HOSTS).sort(), AGENTS: u.AGENTS }));',
       ].join('\n');
       const env = { ...process.env };
       delete env.ELECTRON_RUN_AS_NODE;

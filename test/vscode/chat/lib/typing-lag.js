@@ -1090,4 +1090,7 @@ async function runOfficial(t) {
    run() so that lib/step-guard.js guards all three. */
 const run = (t) => (t && t.official ? runOfficial(t) : t && t.long ? runLong(t) : runOwn(t));
 
-module.exports = { run, stats, summarize, topOf, overLimits, overLong, grownKeys, traceLayouts, roomCosts, withRequest, openPage: open, LIMITS, LONG_LIMITS, LONG_SIZES, LONG_JUDGED, LONG_KEYS, LONG_GROW, PACED, TYPED, LONG, CASES, GROW };
+/* startLag, stopLag, markBox, boxState, clearBox and longLog are also what the long run's typing probe uses
+   (test/longhaul/probes.js). */
+module.exports = { run, stats, summarize, topOf, overLimits, overLong, grownKeys, traceLayouts, roomCosts, withRequest, openPage: open, startLag, stopLag, markBox,
+  boxState, clearBox, longLog, LIMITS, LONG_LIMITS, LONG_SIZES, LONG_JUDGED, LONG_KEYS, LONG_GROW, PACED, TYPED, LONG, CASES, GROW };

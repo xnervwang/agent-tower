@@ -17,10 +17,11 @@
  *                                the host began to hold it
  *     engineOf(sessionId)        the engine of the conversation the host has open under that id, or ''
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
- *                                quietAt?, waitingFor?, endedWork?, empty? }], `state` 'working', 'waiting', 'background' or
- *                                'stopped', `attached` the number of windows that show it, `quietAt` when its latest turn
- *                                ended, when that turn answered with quiet replies only, and `endedWork` the background
- *                                work it started that ended without finishing (state.js); not one made for a page
+ *                                quietAt?, waitingFor?, endedWork?, failed?, empty? }], `state` 'working', 'waiting',
+ *                                'background' or 'stopped', `attached` the number of windows that show it, `quietAt` when
+ *                                its latest turn ended, when that turn answered with quiet replies only, `endedWork` the
+ *                                background work it started that ended without finishing, and `failed` { at, error } when
+ *                                its latest turn ended with an error (state.js); not one made for a page
  *                                that waits for its first message (state.js `standby`), which is no conversation yet,
  *                                though has() and engineOf() still name it. `empty` is true for one that has had no
  *                                message yet (state.js `empty`): a list of the user's conversations leaves it out while
@@ -34,7 +35,7 @@
  */
 const sourceIds = require('../source-ids');
 const engineRegistry = require('../engines/registry');
-const { mergeEnded } = require('../supervisors/turn-ends');
+const { mergeEnded, newerFailed } = require('../supervisors/turn-ends');
 
 const EVERY_MS = 2000;
 /* What state.json says a conversation does (state.js); anything else reads as stopped. */
@@ -65,6 +66,8 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
         if (r.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') r.waitingFor = c.waitingFor;
         const ended = mergeEnded(c.endedWork);
         if (ended.length) r.endedWork = ended;
+        const failed = newerFailed(c.failed);
+        if (failed) r.failed = failed;
         if (c.standby === true) r.standby = true;
         if (c.empty === true) r.empty = true;
         return r;

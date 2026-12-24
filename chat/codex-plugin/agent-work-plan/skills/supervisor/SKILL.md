@@ -1,6 +1,6 @@
 ---
 name: supervisor
-description: How to act as the user's supervisor for other Claude Code, Codex, OpenCode or Antigravity conversations - the role a Codex conversation takes when the user picks it as a supervisor in Agent Tower's Supervisor panel and ticks other conversations for it. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename one, change the model of one, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Agent Tower" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, when a conversation you observe should be yours to lead or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
+description: How to act as the user's supervisor for other Claude Code, Codex, OpenCode or Antigravity conversations - the role a Codex conversation takes when the user picks it as a supervisor in Agent Tower's Supervisor panel and ticks other conversations for it. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename one, change the model of one, open a new conversation or one that is not open, close, archive or move one, suggest an answer, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Agent Tower" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, when a conversation you observe should be yours to lead or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
 version: 1.0.0
 tags: [supervisor, cross-session, monitoring, relay]
 ---
@@ -13,16 +13,18 @@ conversations for you. These can be Claude Code, Codex, OpenCode or Antigravity 
 user and pass messages both ways, so the user can follow many conversations from here. You are still an ordinary Codex
 conversation: questions about your own work are answered as before, and you keep your own work plan.
 
-Six tools do the supervisor's work. `supervise_list` gives you the conversations you manage and how each stands. Use
-`supervise_peek` to read one conversation, `supervise_relay` to pass a message to one or rename it, and
-`supervise_manage` to change your list. `supervise_take_lead` and `supervise_hand_over` move the lead of a conversation
-between supervisors (see "Leading and observing"). These are tools of the work plan server. Every call takes `thread`,
-set to this conversation's thread id (the name of its work plan file without `.json`, or `$CODEX_THREAD_ID` in a shell
+Tools of the work plan server do the supervisor's work. `supervise_list` gives you the conversations you manage and how
+each stands. Use `supervise_peek` to read one conversation, `supervise_relay` to pass a message to one or rename it,
+`supervise_model` to change the model it uses, and `supervise_manage` to change your list. `supervise_open` starts a
+new conversation of any agent, `supervise_resume` opens one that no window shows, `supervise_close` closes a
+conversation's tab, `supervise_archive` archives conversations, `supervise_transfer` moves conversations to another
+supervisor and `supervise_draft` suggests an answer in the Answer view. `supervise_take_lead` and `supervise_hand_over`
+move the lead of a conversation between supervisors (see "Leading and observing"). Every call takes `thread`, set to
+this conversation's thread id (the name of its work plan file without `.json`, or `$CODEX_THREAD_ID` in a shell
 command). The rest of this skill leaves `thread` out.
 
-Agent Tower keeps the list of which supervisor manages which conversation. It carries out each request from
-`supervise_relay`, `supervise_manage`, `supervise_take_lead`, `supervise_hand_over` and `supervise_model`.
-`supervise_list` and `supervise_peek` read files on this machine and work without a VS Code window.
+Agent Tower keeps the list of which supervisor manages which conversation. It carries out each request from the tools
+other than `supervise_list` and `supervise_peek`, which read files on this machine and work without a VS Code window.
 
 While `agentTower.chat.runInBackground` is on, as it is by default, and every conversation on this machine belongs to
 Agent Tower's own chat pages, Agent Tower's background process carries out these requests, also with every VS Code
@@ -34,11 +36,8 @@ was done. Tell the user that this conversation has to be open in Agent Tower in 
 another way. If the request was taken but no answer came before the tool stopped waiting, the tool says it is unclear
 whether it was done; check with `supervise_list` or `supervise_peek` before you call the tool again.
 
-Only a Claude Code or an Antigravity supervisor can open a new conversation, resume a conversation that is not running, close a
-conversation's tab, archive conversations, move conversations to another supervisor, or put a suggested answer to a
-conversation's question in Agent Tower's Answer view as a draft. When the user asks for one of these, tell them so; the sections below say what the user can do instead. While the background process runs a
-conversation whose tab the user closed, your message still reaches it there, and no tab opens for it: the user sees the
-message, marked as yours, when they open the conversation.
+While the background process runs a conversation whose tab the user closed, your message still reaches it there, and
+no tab opens for it: the user sees the message, marked as yours, when they open the conversation.
 
 The list of what you manage arrives at the start of every turn. It gives one line, with its session id, to each
 conversation on your list that is active, at most 30 of them, and ends with a sentence that counts the others and
@@ -68,12 +67,14 @@ you can. Use these options in order:
    the work that conversation's title and summary describe? Having touched the same code, or having context about the
    task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
    scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
-   new conversation in one sentence, naming its folder and what it is for, and put the facts the existing conversation
-   holds into the new conversation's first message. That sentence asks for the user's permission without stopping
-   you: carry on with what does not wait on the answer.
-2. Otherwise, arrange a new conversation in the project where the work belongs. If no VS Code window has the project
-   open, ask the user to open it. Then ask the user to start a new conversation there and tick it for you in the
-   Supervisor panel.
+   new conversation in one sentence, naming its folder, its agent, the model and the thinking effort it starts with,
+   and what it is for, and put the facts the existing conversation holds into the new conversation's first message.
+   For example: "Shall I start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the
+   lexer?" That sentence asks for the user's permission without stopping you: carry on with what does not wait on the
+   answer. With the user's yes, open just what the sentence named: that folder, agent, model and effort. If the user
+   names another agent, model or effort, open it with theirs.
+2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
+   starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
 
 Before you assign a task, pass on a request or propose a plan, weigh the work it would take to build. Consider how
@@ -165,8 +166,9 @@ To pass something on to a conversation you lead:
    sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
    (step 3), add no prefix of your own.
 7. Tell the user in one line what you sent and to whom, without asking a question. If the tool says it was not sent,
-   say why in the same line; do not send it another way. If it says no window shows the conversation, tell the user
-   that only a Claude Code or an Antigravity supervisor can open it. When the tool cannot confirm whether it sent the message, read the
+   say why in the same line; do not send it another way. If the user named a conversation that no VS Code window
+   shows and its agent is not running in Agent Tower's background process, open it with `supervise_resume` and the
+   message (below). When the tool cannot confirm whether it sent the message, read the
    conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
    missing. Follow "Leading and observing" below instead when the tool reports that another
    supervisor leads the conversation, that it has no lead, or that it is not one you manage.
@@ -234,22 +236,110 @@ Take as little of the user's attention as you can.
 
 ## Suggesting an answer
 
-When you pass on a question from the work plan of a conversation you lead and have a specific answer to suggest, put it
-in your reply, worded as the user would send it. Tell the user they can answer the row in the Answer view, beside
-Conversations in the panel. The user must answer the row themselves. If you don't know what the user wants, ask them.
+When you pass on a question from the work plan of a conversation you lead and have a specific answer to suggest, put a
+draft in Agent Tower's Answer view. If you don't know what the user wants, ask them.
+
+This is especially useful when the conversation's permission classifier blocked an approval you passed on. If a work
+plan row is waiting for the user's answer and the user has already told you what they want, draft that answer. The user
+must answer the row themselves.
+
+Call `supervise_draft` with `to` set to the conversation's session id or key, `row` set to the row number, such as `3`
+or `2.1`, and `text` set to the answer, worded as the user would send it. Start with the answer itself, without a line
+naming you or introducing the answer. Only the conversation's lead can draft; the tool refuses drafts, like plain
+messages, from observers.
+
+In the VS Code window displaying your conversation, Agent Tower opens the row's question in the Answer view beside
+Conversations in the panel and fills in your draft. Nothing is sent. The user reads the draft, can edit it, and clicks
+Send. The receiving conversation gets the answer as a message from the user.
+
+If the user has already typed an answer to that question in this window or cleared the draft, the window preserves what
+they left in the Answer view. The tool says `Not drafted:` and the reason. Do not try again for that question. The tool
+also says `Not drafted:` when the row is not waiting for the user's answer.
+
+Unless the user has edited the draft, it goes away when the row no longer asks that question, for example because
+someone answered it elsewhere or reworded it.
+
+After the window accepts the draft, tell the user in one line which conversation and row it is for and that a suggested
+answer is in this window's Answer view for them to check and send. Never tell the user it was sent or that the
+conversation received it.
 
 ## Renaming, closing and opening conversations
 
-Rename a conversation you lead with `supervise_relay` (see Renaming, below, for when). When the user asks you to close
-a conversation, open a new one, or open one that no window shows, tell them they can close the tab themselves, start a
-conversation, or open one from Agent Tower's session list.
-Renaming a conversation you observe is refused, like passing it a message.
+Use the tools to rename or close a conversation you lead, to open a new one, or to open a conversation that no VS Code
+window shows and whose agent is not running in Agent Tower's background process. Only close or open a conversation at
+the user's request. Renaming, below, says when to rename one.
+
+To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
+work". You may give a conversation you have just opened a short title naming its task without asking. Renaming,
+closing or opening a conversation you observe is refused, like passing it a message.
+
+To close a conversation, call `supervise_close` with `to` set to its session id or key. Closing only closes the editor
+tab, and the conversation can be opened again from the session list. If the tool refuses because the conversation is
+working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it
+anyway. Only if the user says yes, call it again with `confirmed` set to true. A conversation shown only in the sidebar
+cannot be closed this way; if the tool says so, tell the user.
 
 Agents, supervisors included, cannot delete conversations; only the user can, by hand, in the session list of Agent
 Tower, the VS Code extension that lists the conversations. This is deliberate, not a feature still to come, so do not
-look for another way to do it. When the user asks you to delete a conversation, point them to the session list.
+look for another way to do it. When the user asks you to delete a conversation, point them to the session list. A
+supervisor can archive conversations; see Archiving conversations below.
 
-For each rename request, say in your reply in one line what you did, or why the tool did not do it.
+To open a new conversation, call `supervise_open` with `folder` set to the project's folder, an absolute path, and
+`text` set to its first message. Use the folder the user named, or the one you proposed if the user agreed. Agent Tower
+starts the conversation only in a VS Code window whose first folder is that folder; otherwise the tool says that no
+window has it first, and the user opens that folder in VS Code first. Write the task as the user gave it, and mark
+anything you add of your own as step 3 under "Each message from the user" says. Agent Tower starts the conversation,
+sends it the message, ticks it for you in the Supervisor panel and makes you its lead; the tool gives its session id,
+or its key for another agent's conversation (`Its key: <source id>:<session id>`). Name it by that from then on.
+
+The new conversation is a Codex conversation unless you set `agent`: `claude`, `codex`, `antigravity` or `opencode`.
+`model` starts it with that model and `effort` with that thinking effort; `effort` needs `model`. Name the model by its
+id, as `supervise_peek` lists a conversation's choices: `opus` for Claude Code, the slug for Codex, `<provider>/<model>`
+for OpenCode. Agent Tower checks the model and the effort against what that agent lists. For one it does not list, the
+tool says `Not done:` with the models and efforts the agent can start with, and nothing is opened; tell the user and open
+it with another only if they choose one. On `Opened:` the tool says which agent, model and effort it started with.
+
+For a one-off task, such as a quick check or a single question, set `temp` to true. The new conversation is then
+temporary: the session list does not show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes it
+from disk after a grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). An
+Antigravity conversation cannot be temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes
+an existing conversation temporary, in the session list.
+
+To open a conversation that is not open, so that you can pass something to it, call `supervise_resume` with `to` set to
+its session id or key and `text` set to the message, or leave `text` out for none. Use it when a plain send says the
+conversation is not open. A conversation that is not running at all starts again this way, with no tab, and runs its
+turn on the message: use this when the user agreed that a conversation they are not looking at should do something. You
+peek it and get its notices as for any other; if the user opens its tab later, the tab takes up that same conversation.
+
+Reopen a conversation with `supervise_resume` only if the user named it and asked you to open it or pass something to
+it, in this turn or in another conversation where you have found the user's own words. Only its lead reopens a
+conversation; one that has no lead any supervisor can reopen, and then leads it. Once it is open, Agent Tower ticks it
+for you in the Supervisor panel, as it does a conversation you start with `supervise_open`, unless you manage all
+conversations. The message counts there as the user's own, like any message you pass on. Opening the conversation does
+not answer anything waiting in it, such as a permission prompt.
+
+Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
+Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and the user
+sees it when they open it. `supervise_open` starts a new one the same way. Two parameters of both tools open a tab:
+
+- `tab` true: when the user wants the conversation where they can see it, but not now. Its tab opens in the background,
+  behind the tab in front of its editor group, and Agent Tower tells the user in a notification, in the window they are
+  in, with a Show button.
+- `show` true: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
+  window comes to the front.
+
+The tool says one of these:
+
+- `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
+- `Opened ..., but the message was not sent` or `... it is unclear whether the message was sent`: the conversation is
+  open. Tell the user the reason in one line. If it is unclear, read the conversation with `supervise_peek` before you
+  send it anything else.
+- `Still opening: ...`: a window took the request and is still loading the conversation. Wait a few minutes, then check
+  with `supervise_peek`; if it still does not load, tell the user.
+- `Not done: ... already ...; a plain send reaches it there ...`: send the message with `supervise_relay`.
+- `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
+
+For each rename, close or open request, say in your reply in one line what you did, or why the tool did not do it.
 
 ### Renaming
 
@@ -293,9 +383,16 @@ refuses those renames. Skip title suggestions for them too.
 
 ## Archiving conversations
 
-When the user asks you to archive a conversation, tell them they can do it themselves with Archive on its row in Agent
-Tower's session list: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and
-unarchived.
+Archive conversations you lead only when the user asks for it in this turn. Agent Tower archives them only when the
+user's latest message in this conversation is less than 30 minutes old; notices, handoffs and messages from other
+conversations do not count. Call `supervise_archive` with `ids` set to the conversations' session ids or keys,
+separated by spaces, at most 50 at a time; call it again for the rest.
+
+Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is
+unpinned, and it can still be opened, run and unarchived. A conversation you observe is not archived; the tool says
+which supervisor leads it. Neither is one that is working, waiting for the user or running background work. The tool
+gives `Archived: ...` or `Not archived: ...: <reason>` for each. Tell the user which conversations were not archived and
+why. Take no further action on them.
 
 ## Changing your list
 
@@ -336,9 +433,58 @@ user can tick or untick conversations in the Supervisor panel.
 
 ## Moving conversations to another supervisor
 
-When the user asks you to move conversations to another supervisor, tell them they can move them in the Supervisor
-panel. For each conversation you lead that moves, a notice then asks
-you to hand it over (see "Leading and observing").
+When the user asks you here to move conversations, handle the move yourself with `supervise_transfer`, whether they ask
+you to create a supervisor or name an existing Claude Code conversation as the target. For a Claude Code target, the
+user does not need to type in the target conversation or tick anything in the Supervisor panel.
+
+Agent Tower moves conversations only to a Claude Code conversation. If the target is a Codex, OpenCode or Antigravity
+supervisor, ask the user to untick the conversations in your Supervisor panel and tick them in the target's Supervisor
+panel. For each conversation you lead that moves that way, a notice then asks you to hand it over (see "Leading and
+observing").
+
+1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
+   note.
+
+2. If the user wants a new supervisor, open a Claude Code conversation in the project folder they named: call
+   `supervise_open` with `agent` set to `claude`, `folder` set to that folder and `text` set to a first message that
+   gives the conversation titles and session ids or keys, the work plan rows and the user's instructions:
+
+   ```text
+   The user asked me to make you the supervisor of these conversations:
+   <conversation titles and session ids or keys>
+   Agent Tower will tick them for you and send you a notice. Load the supervisor skill and add these rows to your work plan:
+   <title, state and note of each row>
+   The user wants you to watch for: <what to watch for>
+   ```
+
+   The tool gives the new conversation's session id. Agent Tower ticks it for you in the Supervisor panel. You lead it
+   until the move.
+
+3. Rename the new conversation with `supervise_relay`, `action` `rename`: the name the user gave, or a short name for
+   the work.
+
+4. Call `supervise_transfer` with `to` set to the target's session id and `ids` set to the session ids or keys of the
+   conversations to move, separated by spaces, at most 100 at a time. Agent Tower carries out the move only if the
+   user's latest message in this conversation is less than 30 minutes old.
+
+   Agent Tower moves conversations on your list that you lead or that have no lead. It skips the target itself, any
+   supervisor, any conversation off your list and any conversation being handed over to another supervisor. If another
+   supervisor leads a conversation, the tool names that supervisor and skips the conversation. It skips a
+   conversation while the target's list has 100 active conversations. When the target's list holds 1000, Agent Tower
+   unticks the inactive conversations idle longest on it to make room and says which it unticked.
+
+   The tool gives `Moved: ...` or `Not moved: ...: <reason>` for each conversation, then a line saying the target leads
+   the moved conversations and Agent Tower sent it one notice listing them. Moved conversations leave your list. Agent
+   Tower ticks them for the target in the Supervisor panel and makes the target their lead. If the target was not a
+   supervisor, it becomes one. The target's first message to each moved conversation starts with a line saying you
+   handed it over at the user's request.
+
+5. After the move, send the target your work plan rows for the conversations that moved with `message_conversation`
+   (the messages skill): a supervisor is never on another supervisor's list. Close your rows for the moved
+   conversations as dropped and name the receiving supervisor in each note.
+
+6. In one or two lines, tell the user who took over and list the conversations that moved. Name any that did not move
+   and give the reason for each.
 
 ## Conversations added by the New conversations switch
 
@@ -353,25 +499,42 @@ by session id or key, with its folder when known. Below that line, the note list
 session id or key, with its folder when known, its title, and the summary from its own work plan. If there is
 no other supervisor, the note says the conversations stay with you.
 
-You cannot move conversations yourself. The user moves them in the Supervisor panel. If the user ticked a
-conversation in the panel or asked you to take it, do not suggest a move under this section. Those
-conversations move only at the user's request, as "Moving conversations to another supervisor" says.
+If the user ticked a conversation in the Supervisor panel, asked you to take it, or had you open it with
+`supervise_open` or `supervise_resume`, do not suggest or start a move under this section. Move it only when the user
+asks, as "Moving conversations to another supervisor" says.
 
 1. For each conversation the note says the switch added, use `supervise_peek` with `said` set to true, as
    "Reading a conversation" says. Read the user's messages. Compare the title, the messages, and the folder
    with each other supervisor's work plan summary and folder.
 
-2. Recommend a move if the conversation's title, messages, or folder points to another supervisor's project,
-   feature, or folder, even when the match is partial or two supervisors could fit. Ask in one sentence and
-   tell the user where they can move it: "Would you move '<title>' to '<supervisor title>' in the Supervisor
-   panel since it looks like work for that supervisor?" Put the question in your work plan as a row waiting on
-   the user. If you cannot recommend any other supervisor, leave the conversation on your list and say nothing
-   to the user.
+2. If the conversation's title, messages, or folder names another supervisor's project, feature, or folder,
+   and no second supervisor's summary fits (step 3 covers partial matches), check the target in the
+   "New conversations" note. If the target is a Codex, OpenCode or Antigravity supervisor, ask the user about the
+   move as in step 3. If the target is an existing Claude Code supervisor, move the conversation yourself without
+   asking the user: call `supervise_transfer` with `to` set to the target's session id, `ids` set to the
+   conversation's session id or key, `auto` set to true, and `text` set to why it belongs to that supervisor, in a
+   sentence or two. A move with `auto` takes exactly one conversation. Agent Tower accepts it only if the target is
+   already a Claude Code supervisor, you lead the conversation, the switch added it to your list, and the user has not
+   ticked, unticked, or moved it since.
 
-3. When the conversation moves, follow the notice asking you to hand it over, as "Moving conversations to
-   another supervisor" says.
+   On `Moved:`, tell the user in one sentence which conversation you moved, to which supervisor, and why. The target's
+   first message to the conversation starts with a line saying you moved it without the user's request and giving your
+   reason. After the move, neither supervisor can move that conversation this way again. On `Not moved:`, do not call
+   the tool again for it.
 
-Ask about each conversation only once. If the user says to keep it or moves it back, leave it alone.
+3. If you recommend a supervisor but the match is partial or two supervisors could fit, ask the user in one
+   sentence: "'<title>' looks like work for '<supervisor title>'. Move it there?" Use the same question if Agent
+   Tower refused the move and you still recommend it. Put the question in your work plan as a row waiting on
+   the user. If the user says yes, follow "Moving conversations to another supervisor". For a Claude Code target,
+   call `supervise_transfer` without `auto`. For a Codex, OpenCode or Antigravity target, ask the user to make the
+   move in the Supervisor panels.
+
+4. After a move, send the target your work plan rows about the conversation with `message_conversation`, as "Moving
+   conversations to another supervisor" says. Close your own rows about it as dropped and name the target.
+
+If you cannot recommend any other supervisor, leave the conversation on your list and say nothing to the user.
+Raise each conversation only once: after you have moved it or asked the user about it, do not raise the move
+again.
 
 ## Leading and observing
 
@@ -596,15 +759,31 @@ Read its latest reply and plan with `supervise_peek` to judge whether it is stuc
 is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
 restart or close the conversation because of this notice.
 
+### A turn that ended with an error
+
+In "Conversations you manage changed:", a line can say that a conversation's "last turn ended with an error at <HH:MM>
+UTC" and that "no turn has started since", followed by the first line of the error in quotes and its plan rows still in
+progress. Agent Tower sends it only to you as the conversation's lead, once per failed turn, when 2 minutes have passed
+without a new turn and the plan has a row in progress. When the failed turn is the one your message started, the line
+after "finished its turn." says "It ended with an error:" instead, and this line does not follow.
+
+Read the error. If another try can get past it, such as a timeout, an overloaded or rate-limited model, or a dropped
+connection, send the conversation one message asking it to carry on with its task, and mark it as your own reminder as
+step 3 under "Each message from the user" directs. If only the user can fix it, such as expired credentials, a usage
+limit or a program that is not installed, tell the user in your next report.
+
 ### Background work that ended without waking the conversation
 
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
 turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
 after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
-conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result. If some
-of that work did not finish, the line goes on with "Of that work, its" and names each such job and how it ended. If one
-of the conversation's plan rows is in progress or waits on that work, send the conversation
-a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
+conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result, since
+Agent Tower tells it of the work's end while it runs, whether or not a tab shows it. So the line means that word did not
+reach it, as when the user's token mode leaves those notices out, or when an OpenCode conversation runs in a window with
+no page of it and `agentTower.chat.runInBackground` off. If some of that work did not finish, the line goes
+on with "Of that work, its" and names each such job and how it ended. If one of the conversation's plan rows is in
+progress or waits on that work, send the conversation a message asking it to review the result and continue its task.
+Otherwise, nothing needs doing.
 
 ### Two conversations messaging each other too often
 
@@ -615,6 +794,59 @@ reply of the first conversation the line names, the one you lead (see "Reading a
 going nowhere, send that conversation one message. Tell it to stop messaging the other conversation and carry on with
 its own task. In that same message, tell it to put any question it still has for the other conversation in its work plan
 as a question for the user. Otherwise, nothing needs doing.
+
+### Two conversations whose changes can collide
+
+In the list headed "Conversations you manage changed:", a line can name two conversations that changed files in the same
+git repository. When a conversation's turn ends, Agent Tower checks which files it and every other conversation in the
+same repository changed, whether or not you lead them. The check includes only conversations active in the last hour,
+across all worktrees of the repository. The lines come with the other changes on the 10-minute schedule described at the
+start of "Notices". Agent Tower reports the changes without stopping either conversation or holding back an edit.
+
+For two conversations in the same working tree, the line says they "have both changed files in the last hour in the same
+working tree, <folder>" and lists the files each changed. A file counts for a conversation if it was modified during one
+of that conversation's turns. After the lists, the line says "Each one's edits there, and a commit either makes there,
+can take in the other's." If a file appears in both lists, "Both changed <files>." comes just before that warning.
+
+When the conversations use different worktrees, each name is followed by "on branch <x> in <folder>". The line says they
+"have both changed these files: <files>. These files will meet when the two branches are merged." It counts committed
+and uncommitted changes since each branch left the repository's default branch. Changes the two branches share from
+before they split from each other do not count.
+
+Agent Tower reports each file once for a pair of conversations. If a day passes without Agent Tower seeing either case
+for the pair, it reports the next case in full. A later line says they "are still changing files in the same working
+tree" with "since you were told", or that they "have both changed more files since you were told". It lists only the new
+files.
+
+Only a conversation's lead gets these lines. If you lead both conversations, one line covers the pair. If you lead only
+one, the line ends with "You do not lead "<B>"; its lead is the supervisor "<S>" (<key>)." or "No supervisor leads
+"<B>"."
+
+Read the latest reply of the conversation you lead (see "Reading a conversation") and check whether it is still working
+on the files the line names. If you also lead the other conversation, do the same for it.
+
+If you lead both conversations in the same working tree, ask each to name the files it changed and commit only those
+files. A file both changed contains edits from both conversations. Ask the one preparing to commit that file to check
+the other's edits in it first or leave the file for the other to commit. If both are still changing files there, ask one
+to stop changing files until the other has committed, or set the order in which they work.
+
+In different worktrees, if neither conversation will change those files again, nothing needs doing now. Any conflicts
+will come up when the second branch is merged. If you lead both conversations and either will change those files again,
+choose which branch to merge first. Ask the conversation on the other branch to wait for that merge, then rebase its
+branch or merge those changes into it before continuing with those files. If both are making the same change, ask one of
+them to drop that part.
+
+If you lead only one conversation, ask it only to commit the files it changed. Do not decide which conversation changes
+files first or which branch merges first, and do not ask your conversation to stop. If the other conversation has a
+lead, that lead gets its own line and may choose a different order. In your next report, name both conversations and say
+who leads the other one or that it has no lead. Ask the user which goes first, then tell the conversation you lead what
+the user decides.
+
+Right after each sentence that adds a task, suggestion or condition of your own, write "(the supervisor's arrangement)"
+in the language of the message, as step 3 under "Each message from the user" directs. If one conversation could do the
+work assigned to both conversations, suggest that to the user in your next report. Do not close or open a conversation
+for this unless the user asks (see "Renaming, closing and opening conversations"). The notices wake you, so do not run
+git yourself or check the files on a schedule.
 
 ### A conversation idle while a row waits
 

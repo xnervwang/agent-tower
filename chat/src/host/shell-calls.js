@@ -409,6 +409,8 @@ const FLAGS = ['--rename', '--close', '--open', '--resume', '--handoff', '--take
   '--take-lead', '--hand-over', '--transfer', '--draft', '--suggest-title', '--model'];
 const MODIFIERS = ['--confirmed', '--windows', '--ask', '--temp', '--tab', '--show'];
 const SWITCHES = ['--all', '--new'];
+/* What --open takes with a value: the new conversation's agent, model and effort. */
+const OPEN_CHOICE = ['--agent', '--model', '--effort'];
 /* Python's str.strip() and " ".join(s.split()). */
 const pyStrip = (s) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
 const pyWords = (s) => s.split(/[\s\u0085]+/).filter(Boolean).join(' ');
@@ -486,6 +488,23 @@ function transferRequest(args, stdin) {
  * here-document on its line.
  */
 function relayRequest(args, stdin) {
+  /* --open takes --agent, --model and --effort, each with a value and at most once; the call names each only when its
+     value is not empty, and --model there is not a request of its own. */
+  const choice = {};
+  if (args.includes('--open')) {
+    const kept = [];
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (OPEN_CHOICE.includes(a)) {
+        if (i + 1 >= args.length || a in choice) return null;
+        choice[a] = args[++i];
+        continue;
+      }
+      kept.push(a);
+    }
+    args = kept;
+  }
+  const chosen = Object.fromEntries(OPEN_CHOICE.filter((a) => choice[a]).map((a) => [a.slice(2), choice[a]]));
   /* A resume's message is optional, and without a here-document the script reads none. */
   if (args.includes('--resume') && stdin === null) stdin = '';
   if (args.includes('--archive')) return archiveRequest(args, stdin);
@@ -570,7 +589,7 @@ function relayRequest(args, stdin) {
   if (action === '--take-lead') return { kind: 'take-lead', text: '', fields: { key: target, ask: asking } };
   if (action === '--hand-over') return { kind: 'hand-over', text: read(), fields: { key: target } };
   if (action === '--close') return { kind: 'close', text: '', fields: { to: target, confirmed: list.includes('--confirmed') } };
-  if (action === '--open') return isAbs(target) ? { kind: 'open', text: read(), fields: Object.assign({ folder: target, temp: list.includes('--temp') }, shown) } : null;
+  if (action === '--open') return isAbs(target) ? { kind: 'open', text: read(), fields: Object.assign({ folder: target, temp: list.includes('--temp') }, chosen, shown) } : null;
   if (action === '--resume') return { kind: 'resume', text: read(), fields: Object.assign({ to: target }, shown) };
   if (action === '' || action === '--rename') {
     return { kind: 'relay', text: read(), fields: { to: target, action: action ? 'rename' : 'send', asked: saidAt } };

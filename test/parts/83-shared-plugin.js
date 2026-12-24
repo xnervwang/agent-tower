@@ -62,7 +62,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     for (const agent of AGENTS) {
       try { made[agent] = sync.render(template, fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8')); } catch (e) { made[agent] = ''; }
     }
-    const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model'];
+    const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model',
+      'supervise_open', 'supervise_resume', 'supervise_close', 'supervise_archive', 'supervise_transfer', 'supervise_draft'];
     const CLAUDE_ONLY = ['steward-relay.js', 'steward-peek.js', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
       '--close', '--archive', '--transfer', '--draft', '--suggest-title'];
     const front = (s) => /^---\nname: supervisor\ndescription: ([^\n]+)\nversion: (\S+)\ntags: \[[^\]\n]*\]\n---\n/.exec(s) || [];
@@ -117,15 +118,17 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       const [, description, version] = front(s);
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
         missing(s, TOOLS), CLAUDE_ONLY.filter((w) => s.includes(w)), /`thread`/.test(s),
-        missing(s, ['Only a Claude Code or an Antigravity supervisor can', 'open a new conversation', 'archive conversations', 'move conversations to another supervisor',
-          'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done', 'only a Claude Code or an Antigravity supervisor can open one',
+        missing(s, ['open a new conversation', 'archive conversations', 'moves conversations to another supervisor', 'suggested answer',
+          'The new conversation is a', 'unless you set `agent`', '`effort` needs `model`', 'with the models and efforts the agent can start with',
+          'open it with `supervise_resume`', OPEN[agent], 'no window took it', 'it is unclear whether it was done',
           'and an OpenCode one can also hand you a message', 'that are not OpenCode ones cannot hand you a message this way']),
-        UNNAMED.filter((w) => s.includes(w))],
-      [true, true, true, [], [], agent === 'codex', [], []],
-      `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the seven supervise tools`
+        UNNAMED.filter((w) => s.includes(w)), ['Only a Claude Code or an Antigravity supervisor can', 'only a Claude Code or an Antigravity supervisor can'].filter((w) => s.includes(w))],
+      [true, true, true, [], [], agent === 'codex', [], [], []],
+      `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the thirteen supervise tools`
         + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
-        + 'and says what only a Claude Code or an Antigravity supervisor can do, that the supervisor has to be open in Agent Tower and that only '
-        + 'an OpenCode conversation hands off to it, naming no other extension');
+        + 'says how it opens a conversation of any agent with a model and an effort, resumes, closes, archives, moves and drafts with them, '
+        + 'that the supervisor has to be open in Agent Tower and that only '
+        + 'an OpenCode conversation hands off to it, naming no other extension, and no longer that only a Claude Code or an Antigravity supervisor does those');
     }
     /* Antigravity's works through the same scripts as Claude Code's, run with run_command from the plugin's folder, and
        covers the relay options a Claude Code supervisor has; it says the script refuses --temp, since the conversation it

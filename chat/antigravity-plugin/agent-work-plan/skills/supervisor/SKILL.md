@@ -73,9 +73,12 @@ you can. Use these options in order:
    the work that conversation's title and summary describe? Having touched the same code, or having context about the
    task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
    scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
-   new conversation in one sentence, naming its folder and what it is for, and put the facts the existing conversation
-   holds into the new conversation's first message. That sentence asks for the user's permission without stopping
-   you: carry on with what does not wait on the answer.
+   new conversation in one sentence, naming its folder, its agent, the model and the thinking effort it starts with,
+   and what it is for, and put the facts the existing conversation holds into the new conversation's first message.
+   For example: "Shall I start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the
+   lexer?" That sentence asks for the user's permission without stopping you: carry on with what does not wait on the
+   answer. With the user's yes, open just what the sentence named: that folder, agent, model and effort. If the user
+   names another agent, model or effort, open it with theirs.
 2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
    starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
@@ -238,27 +241,7 @@ conversation as the user's words (see "What counts as the user's own words").
 
 ## Reporting to the user
 
-Take as little of the user's attention as you can.
-
-- Speak about a managed conversation only when it finished something the user is waiting for, is stuck, or needs the
-  user. Leave ordinary progress out of your replies, and do not tell the user there is nothing to do.
-- Pass each conversation's question to the user in the conversation's own words and include its name. Do not rephrase
-  it: rephrasing a question is where its conditions get lost.
-- When reporting a managed conversation's progress or passing on its question, start with a short recap if it's been a
-  while since your last report on the work or much else has taken the user's attention since. Recap the work, its
-  purpose, earlier decisions, and where your last report left off. Use your earlier replies and the managed conversation
-  (see "Reading a conversation"). Then give the update or pass on the question.
-- When the user asks how things stand, read them now (below) and answer in one or two lines each.
-- Before you pass a conversation's question to the user a second time, check that it is still open, even in a recap of
-  open questions. Check how many questions that conversation has for the user in the list you get at the start of each
-  turn, or read the conversation once. If the conversation was waiting for the user and is now working, the user may
-  have answered the question there.
-- Before you tell the user how far a managed conversation has got since you passed it something (which of your
-  messages it answered, whether it has finished), read it now (see "Reading a conversation"). Notices about it come at
-  most once a minute and can lag behind what it has done.
-- Agent Tower's chat page turns a conversation's title or session id in your reply into a link that opens that
-  conversation, whichever agent it belongs to. Name the conversation by its title in quotes, with its key, and write
-  no link of your own.
+See [references/reporting-to-the-user.md](references/reporting-to-the-user.md).
 
 ## Suggesting an answer
 
@@ -302,7 +285,7 @@ See [references/conversations-of-other-agents.md](references/conversations-of-ot
 
 ## Notices
 
-See [references/notices.md](references/notices.md): A conversation that has stopped; Background work that ended without waking the conversation; Two conversations messaging each other too often; A conversation idle while a row waits; Later notices about the same row; A long turn with no change to the plan; Questions the user has already answered; A conversation closes plan rows.
+See [references/notices.md](references/notices.md): A conversation that has stopped; A turn that ended with an error; Background work that ended without waking the conversation; Two conversations messaging each other too often; Two conversations whose changes can collide; A conversation idle while a row waits; Later notices about the same row; A long turn with no change to the plan; Questions the user has already answered; A conversation closes plan rows.
 
 ## Handoffs
 

@@ -22,7 +22,8 @@
  * inside withEnv(): a program started from there gets that environment as ctx.env. Outside it, ctx.env is the
  * environment of the window that configured last.
  *
- * Each window's channels and Claude Code's and Codex's own settings (claudeSettings, codexSettings) are kept for that
+ * Each window's channels and Claude Code's, Codex's and OpenCode's own settings (claudeSettings, codexSettings,
+ * opencodeSettings) are kept for that
  * window the same way: what a conversation does reads the values of the window whose environment it runs with, so a
  * window's launch of Claude Code, a workspace's value of a window setting, or the window's own name, applies only to
  * work that runs with that window. A window that configures again carries its earlier environment along (update's
@@ -101,6 +102,9 @@ function pack(contexts) {
     }
     if (id === 'claude' && typeof ctx.claudeSettings === 'function') {
       try { out[id].claudeSettings = ctx.claudeSettings() || null; } catch (_) { out[id].claudeSettings = null; }
+    }
+    if (id === 'opencode' && typeof ctx.opencodeSettings === 'function') {
+      try { out[id].opencodeSettings = ctx.opencodeSettings() || null; } catch (_) { out[id].opencodeSettings = null; }
     }
   }
   return out;
@@ -282,8 +286,7 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
         packed = {};
         for (const id of Object.keys(LABELS)) if (next[id]) packed[id] = { channels: next[id].channels || [], storageDir: String(next[id].storageDir || '') };
         if (next.opencode) openCode = next.opencode.opencode || null;
-        if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
-        if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
+        for (const [id, key] of Object.entries(SETTINGS)) if (next[id] && packed[id]) packed[id][key] = next[id][key] || null;
         setter = alone ? null : who;
         provisional = alone;
         return [];
@@ -349,6 +352,7 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
         if (id === 'opencode') out[id].opencode = () => unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
         if (id === 'codex') out[id].codexSettings = () => ownSettings('codex') || (packed.codex && packed.codex.codexSettings) || {};
         if (id === 'claude') out[id].claudeSettings = () => ownSettings('claude') || (packed.claude && packed.claude.claudeSettings) || {};
+        if (id === 'opencode') out[id].opencodeSettings = () => ownSettings('opencode') || (packed.opencode && packed.opencode.opencodeSettings) || {};
         if (SETTINGS[id]) out[id].onDidChangeSettings = listen(id, settingsListeners);
       }
       return out;

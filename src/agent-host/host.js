@@ -221,9 +221,12 @@ const { closedTemporary } = require('./closed-temps');
 const { historyFrom } = require('../../chat/src/host/history-from');
 const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
+const { createOpenCodeEnds } = require('./opencode-ends');
+const detaching = require('../../chat/src/host/detached');
+const { TOLD_DIR: OPENCODE_TOLD_DIR } = require('../../chat/src/host/detached-ends');
 const { receive } = require('../delivery-receipt');
 const { createListings } = require('./listings');
-const { createEndedWork } = require('../supervisors/turn-ends');
+const { createEndedWork, createFailedTurns } = require('../supervisors/turn-ends');
 const procStart = require('../supervisors/proc-start');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
@@ -477,6 +480,15 @@ function createHost(deps) {
 
   let secret = '';
   let backend = null;
+  /* The notices of OpenCode's detached commands for the conversations here that no window is attached to
+     (opencode-ends.js), where /proc lists those commands; `openCodeEnds` gives the checks' stand-ins and waits. */
+  const openCodeEngine = () => (backend && typeof backend.engine === 'function' ? backend.engine('opencode') : null);
+  const ocEndsOpts = deps.openCodeEnds && typeof deps.openCodeEnds === 'object' ? deps.openCodeEnds : {};
+  const ocEnds = deps.openCodeEnds === false || !(ocEndsOpts.scan || detaching.supported()) ? null : createOpenCodeEnds({
+    log: (l) => log(`OpenCode: ${l}`), claimDir: path.join(d.run, OPENCODE_TOLD_DIR),
+    enabled: () => { try { const e = openCodeEngine(); return !!e && typeof e.detachedEndNotices === 'function' && e.detachedEndNotices() === true; } catch (_) { return false; } },
+    rootPid: () => { try { const e = openCodeEngine(); const i = e && typeof e.info === 'function' ? e.info() : null; return (i && Number(i.pid)) || 0; } catch (_) { return 0; } },
+    ...ocEndsOpts });
   let server = null;
   let closing = null;
   let hostTimer = null;
@@ -501,6 +513,8 @@ function createHost(deps) {
   /* The background work each conversation started that ended without finishing (src/supervisors/turn-ends.js), for the
      state file, from which a window that carries the supervisors out tells their leads of it. */
   const unfinished = createEndedWork();
+  /* And whether each one's latest turn ended with an error, for the same notices. */
+  const failedTurns = createFailedTurns({ now: () => now() });
   let backendSub = null;
   const moduleSubs = [];
   /* The error each module's holdsHost() threw last, logged once until it changes (moduleHolds()). */
@@ -805,6 +819,8 @@ function createHost(deps) {
     if (rec.lastTurnBySupervisor === true) row.lastTurnBySupervisor = true;
     const ended = unfinished.of(rec.key);
     if (ended.length) row.endedWork = ended;
+    const failed = failedTurns.of(rec.key);
+    if (failed) row.failed = failed;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
@@ -1126,6 +1142,7 @@ function createHost(deps) {
     rec.lastActiveAt = now();
     const ended = endsWork(rec, ev);
     unfinished.event(rec.key, ev);
+    failedTurns.event(rec.key, ev);
     track(rec, ev);
     noteHeld(rec, ev);
     noteDue(rec, ev);
@@ -1219,6 +1236,11 @@ function createHost(deps) {
     const off = conv.on((ev) => onEvent(rec, ev));
     rec.unsub = typeof off === 'function' ? off : () => { if (off && typeof off.dispose === 'function') off.dispose(); };
     for (const ev of gap) onEvent(rec, ev);
+    /* One relayed from an earlier host is that host's to tell. */
+    if (ocEnds && engine === 'opencode') {
+      ocEnds.unfollow(id);
+      if (!relayed) ocEnds.follow({ id, conv, owns: () => records.get(key) === rec && !rec.clients.size, send: (text) => hand(rec, text).end, events: () => rec.ring.all() });
+    }
     freshSnap(rec);
     /* The windows of the record this one takes the place of read it again whole. */
     if (from) for (const c of rec.clients) send(c, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
@@ -1315,6 +1337,11 @@ function createHost(deps) {
     });
     return got;
   }
+  /* A window let go of `rec`: with none attached any more, the ends of an OpenCode conversation's detached commands
+     the host left to the windows are its own to tell if no window holds their claims (opencode-ends.js recheck()). */
+  function windowLeft(rec) {
+    if (ocEnds && !closing && rec.engine === 'opencode' && !rec.clients.size && records.get(rec.key) === rec) ocEnds.recheck(rec.id);
+  }
   /* Why a message a record had not taken yet when it closed was not: the host is stopping, or lets go of it. */
   const STOPPING = 'the conversation host stopped before the conversation started on it';
 
@@ -1325,6 +1352,7 @@ function createHost(deps) {
   function closeRecord(rec, { abort = false, keep = false, why = '', moved = false } = {}) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
+    if (ocEnds && rec.engine === 'opencode') ocEnds.unfollow(rec.id);
     for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
     /* A window's message the conversation took, or may have, is noted now in the journal the next host takes on: the
        send's own note comes after the receipt's answer, once the journal is closed, and the next host would then answer
@@ -2117,7 +2145,7 @@ function createHost(deps) {
     },
     detach(p, c) {
       const rec = records.get(String((p && p.key) || ''));
-      if (rec) { letGoOf(rec, c); rec.clients.delete(c); c.records.delete(rec); noteState(rec); }
+      if (rec) { letGoOf(rec, c); rec.clients.delete(c); c.records.delete(rec); noteState(rec); windowLeft(rec); }
       return true;
     },
     send(p, c) {
@@ -2586,7 +2614,7 @@ function createHost(deps) {
         if (!closing) { log('the newer host that took the conversations over is gone; waiting for another'); waitForSuccessor(); }
       }
       for (const rec of records.values()) letGoOf(rec, c);
-      for (const rec of c.records) { rec.clients.delete(c); noteState(rec); }
+      for (const rec of c.records) { rec.clients.delete(c); noteState(rec); windowLeft(rec); }
       c.records.clear();
       reviewHost();
     });
@@ -3349,6 +3377,7 @@ function createHost(deps) {
         }
       }
       for (const rec of [...records.values()]) closeRecord(rec, { abort: true, keep: suspended.has(rec.engine), why: STOPPING });
+      if (ocEnds) ocEnds.dispose();
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
       if (backend && suspended.size) {
         for (const x of backend.engines()) {

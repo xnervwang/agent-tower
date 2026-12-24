@@ -44,8 +44,9 @@
  *   setOption(hostKey, id, value)
  *                          changes one of them from the next turn on, as its page's menu does: { outcome: 'set' }, or
  *                          'refused' with the reason
- *   models(engine)         the models the host's engines list for `engine`: [{ id, name }], `id` without the engine's
- *                          prefix as createSession() takes it
+ *   models(engine)         the models the host's engines list for `engine`: [{ id, name, efforts? }], `id` without the
+ *                          engine's prefix as createSession() takes it, `efforts` the efforts the model lists, when it
+ *                          lists any
  *   runsUnasked(engine)    whether the engine's conversations run tools without asking by a setting of the engine's
  *                          own (OpenCode's permission prompts off), null when that cannot be told
  *   deliver(hostKey, text, extra)
@@ -556,8 +557,9 @@ function createModuleApi(inner) {
     if (!b || typeof b.listModels !== 'function') return [];
     let list = [];
     try { list = await b.listModels(); } catch (e) { log(`the models for ${engine}: ${(e && e.message) || e}`); list = []; }
+    const efforts = (m) => (Array.isArray(m.efforts) ? m.efforts.filter((e) => typeof e === 'string' && e) : []);
     return (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && engineRegistry.ofModel(m) === engine)
-      .map((m) => ({ id: engineRegistry.bareModel(m), name: String(m.name || m.id) })).slice(0, 500);
+      .map((m) => Object.assign({ id: engineRegistry.bareModel(m), name: String(m.name || m.id) }, efforts(m).length ? { efforts: efforts(m) } : {})).slice(0, 500);
   }
   const runsUnasked = (engine) => { try { return inner.runsUnasked ? inner.runsUnasked(String(engine || '')) : null; } catch (_) { return null; } };
   async function programHere(engine) {

@@ -23,7 +23,12 @@
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
  * hand-over change the lead.
  *
- * Moving conversations to another supervisor (steward-relay.js --transfer): a Claude Code or Antigravity supervisor moves
+ * A supervisor of any agent makes every kind but a handoff: a Claude Code or Antigravity one with steward-relay.js, the
+ * others with the supervise_* tool of that kind (TOOL_OF), and the call has to name the one `via` says. An open names the
+ * agent of the new conversation (`agent`, one of AGENTS; the supervisor's own when left out), and may name the model and
+ * effort it starts with, which the place that opens it checks against what that agent lists (deps.open).
+ *
+ * Moving conversations to another supervisor (steward-relay.js --transfer, supervise_transfer): a supervisor moves
  * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
@@ -56,6 +61,7 @@ const typed = require('./typed');
 const { withLock, writeLocked } = require('./lock');
 const sessionStore = require('../session-store');
 const tempWords = require('../temp-words');
+const engineRegistry = require('../engines/registry');
 
 const RELAY_DIR = 'relay';
 const REQUEST = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.v4)?\.json$/i;
@@ -86,8 +92,14 @@ const ARCHIVE_MAX = 50;
 const KIND_OF = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead',
   'hand-over': 'hand-over', model: 'model', close: 'close', open: 'open', resume: 'resume', handoff: 'handoff', draft: 'draft', archive: 'archive',
   transfer: 'transfer' };
+/* The tool a supervisor that does not run steward-relay.js makes each kind with; a handoff, a conversation's own, has
+   none. */
 const TOOL_OF = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-lead': 'supervise_take_lead', 'hand-over': 'supervise_hand_over',
-  model: 'supervise_model' };
+  model: 'supervise_model', open: 'supervise_open', resume: 'supervise_resume', close: 'supervise_close', archive: 'supervise_archive',
+  transfer: 'supervise_transfer', draft: 'supervise_draft' };
+/* The agents a supervisor can open a conversation of (an open's `agent`): the engines' ids. */
+const AGENTS = Object.freeze(engineRegistry.ENGINES.map((d) => d.id));
+const MAX_CHOICE = 200;
 /* What only the user may ask for, typing in the supervisor conversation. */
 const USER_ONLY = [...LIST, 'archive', 'model', 'transfer'];
 /* How many conversations one move takes, as steward-relay.js --transfer gives at most. */
@@ -105,17 +117,24 @@ const tabbed = (req) => Object.assign(req.tab === true ? { tab: true } : {}, req
    conversation host or with no page in a window; 'tab' (--tab), a tab behind the one in front, and the user is told
    where it is; 'show' (--show), a tab in front and its window brought to the front. */
 const openOf = (req) => (req.show === true ? 'show' : req.tab === true ? 'tab' : 'none');
+/* An open's agent, model and effort, each only when the request names it. */
+const chosen = (req) => Object.fromEntries(['agent', 'model', 'effort'].filter((k) => typeof req[k] === 'string' && req[k]).map((k) => [k, req[k]]));
+/* The conversations a request names (`named`), of which the script or the shared function writes those it did not
+   refuse itself (`ids`). */
+const namedOf = (req) => (Array.isArray(req.named) ? req.named : Array.isArray(req.ids) ? req.ids : []).map((x) => keys.managedId(String(x)) || String(x));
+/* The fields of the call of the kinds steward-relay.js makes, or the tool of the same name, worked out from the request. */
 const SCRIPT_FIELDS = {
   close: (req, to) => ({ to, confirmed: req.confirmed === true }),
-  /* `tab` and `show` only when the command had --tab or --show, so that a command without them reads as before. */
-  open: (req) => Object.assign({ folder: String(req.to || ''), temp: req.temp === true }, tabbed(req)),
+  /* `tab`, `show`, `agent`, `model` and `effort` only when given, so that a command without them reads as before. */
+  open: (req) => Object.assign({ folder: String(req.to || ''), temp: req.temp === true }, chosen(req), tabbed(req)),
   resume: (req, to) => Object.assign({ to }, tabbed(req)),
   handoff: () => ({}),
   draft: (req, to) => ({ to, row: String(req.row || '') }),
-  archive: (req) => ({ ids: Array.isArray(req.ids) ? req.ids.join(' ') : '' }),
-  /* The conversations the command named (`named`), of which the script writes those it did not refuse itself (`ids`). */
-  transfer: (req, to) => ({ to, ids: (Array.isArray(req.named) ? req.named : Array.isArray(req.ids) ? req.ids : []).join(' '), auto: req.auto === true }),
+  archive: (req) => ({ ids: namedOf(req).join(' ') }),
+  transfer: (req, to) => ({ to, ids: namedOf(req).join(' '), auto: req.auto === true }),
 };
+/* The keys in a call's `ids` as a request names them: each read as a key, each once, in order. */
+const idsOf = (v) => [...new Set(String(v || '').split(/\s+/).filter(Boolean).map((x) => keys.managedId(x) || x))].join(' ');
 const askerOf = (req) => keys.managedId(req.action === 'handoff' ? req.from : req.steward);
 const targetOf = (req) => {
   const action = req.action === undefined ? 'send' : req.action;
@@ -185,8 +204,6 @@ const handoffText = (from, title, text) => `Handoff from ${title ? `"${title}"` 
 /* How the supervisor named by `who` asks for each of these: a Claude Code or an Antigravity supervisor with
    steward-relay.js, one of another agent with that agent's supervise_* tool (keys.usesTools). */
 const toolUser = (who) => keys.usesTools(who);
-/* The agents whose supervisors run steward-relay.js, as a refusal names them: "Claude Code or Antigravity". */
-const SCRIPT_AGENTS = ['Claude Code', ...keys.SCRIPT_SOURCES.map((s) => keys.LABELS[s] || s)].join(' or ');
 const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${keys.relayScript(who)} --take-lead ${key} --ask`);
 const askUser = (who, key) => (toolUser(who) ? askHow(who, key) : `${askHow(who, key)} and ask the user`);
 const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${keys.relayScript(who)} --take ${key}`);
@@ -222,7 +239,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
- *   open(asker, folder, text, { temp, open, by }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *   open(asker, folder, text, { temp, open, by, agent, model, effort }), setModel(key, { model, effort, by }), draft(key, row, text, from),
  *   archive(asker, keys)  -> Promise of the core's results
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
  *   tickOpened(asker, key) -> true, { unticked, title }, a reason or false: ticks a conversation the supervisor opened
@@ -293,12 +310,14 @@ function create(deps) {
     if (kind === 'take-lead') return keys.managedId(trimmed(c.key)) === to && (c.ask === true) === (req.ask === true);
     if (kind === 'model') return keys.managedId(trimmed(c.key)) === to && trimmed(c.model) === trimmed(req.model) && trimmed(c.effort) === trimmed(req.effort);
     if (kind === 'hand-over') return keys.managedId(trimmed(c.key)) === to && trimmed(c.text) === trimmed(req.text);
-    /* The kinds only steward-relay.js makes carry these fields, each always given. */
+    /* The kinds steward-relay.js makes carry these fields, with the script's name for a command and the tool's for a
+       tool; a handoff only from the script. */
     const want = SCRIPT_FIELDS[action] ? SCRIPT_FIELDS[action](req, to) : null;
-    if (!want || !SCRIPT_TOOLS.includes(c.tool) || trimmed(c.text) !== trimmed(req.text)) return false;
+    const tool = req.via === 'tool' ? c.tool === TOOL_OF[kind] && !!TOOL_OF[kind] : SCRIPT_TOOLS.includes(c.tool);
+    if (!want || !tool || trimmed(c.text) !== trimmed(req.text)) return false;
     const have = Object.keys(c).filter((k) => k !== 'tool' && k !== 'text').sort();
     if (have.join(',') !== Object.keys(want).sort().join(',')) return false;
-    return have.every((k) => (k === 'to' ? keys.managedId(String(c.to || '')) === want.to : c[k] === want[k]));
+    return have.every((k) => (k === 'to' ? keys.managedId(String(c.to || '')) === want.to : k === 'ids' ? idsOf(c.ids) === want.ids : c[k] === want[k]));
   };
 
   /* { call: { id } } when the asking conversation's own source confirms that it made the call the request carries, or
@@ -457,7 +476,7 @@ function create(deps) {
   /* Why supervisor `s`'s list takes no more conversations now (deps.full, service.js fullFor), which keeps it from opening
      one, since what it opens is ticked for it; '' when this place cannot tell. */
   const fullFor = (s) => { try { return typeof deps.full === 'function' ? String(deps.full(s) || '') : ''; } catch (_) { return ''; } };
-  const fullRefusal = (why) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}, or wait until one is no longer active` });
+  const fullRefusal = (why, who) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so untick one first with ${toolUser(who) ? 'supervise_manage and op drop' : FLAGS.drop}, or wait until one is no longer active` });
 
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
@@ -494,7 +513,6 @@ function create(deps) {
     } else if (!mine) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
     } else if (transferring) {
-      if (req.via !== 'command') return { outcome: 'refused', reason: `only a supervisor that runs the relay script (${SCRIPT_AGENTS}) moves conversations to another supervisor` };
       if (!keys.isClaude(to)) return { outcome: 'refused', reason: 'conversations are moved only to a Claude Code conversation' };
       if (to === asker) return { outcome: 'refused', reason: 'a supervisor cannot move conversations to itself' };
       if (!ids.length) return { outcome: 'refused', reason: 'the request names no conversations' };
@@ -505,8 +523,13 @@ function create(deps) {
       if (auto && !t0[to]) return { outcome: 'refused', reason: `${titled(to)} is not a supervisor, and a move without the user's request does not make one` };
     } else if (action === 'open') {
       if (!path.isAbsolute(String(to || ''))) return { outcome: 'refused', reason: 'the folder is not an absolute path' };
+      const pick = Object.assign({ agent: '', model: '', effort: '' }, chosen(req));
+      if (['agent', 'model', 'effort'].some((k) => req[k] !== undefined && typeof req[k] !== 'string')) return { outcome: 'refused', reason: 'the agent, the model and the effort are strings' };
+      if (pick.agent && !AGENTS.includes(pick.agent)) return { outcome: 'refused', reason: `there is no agent "${pick.agent.slice(0, MAX_CHOICE)}"; name one of ${AGENTS.slice(0, -1).join(', ')} or ${AGENTS[AGENTS.length - 1]}` };
+      if ([pick.model, pick.effort].some((v) => v.length > MAX_CHOICE || /[\u0000-\u001f\u007f]/.test(v))) return { outcome: 'refused', reason: `the model and the effort are strings of at most ${MAX_CHOICE} characters` };
+      if (pick.effort && !pick.model) return { outcome: 'refused', reason: 'an effort needs a model: the efforts depend on the model' };
       const full = mine.all ? '' : fullFor(asker);
-      if (full) return fullRefusal(full);
+      if (full) return fullRefusal(full, asker);
     } else if (archiving) {
       if (!ids.length || ids[0] !== to || ids.some((x) => !keys.isClaude(x) && !keys.allowed(x))) return { outcome: 'refused', reason: 'the request names something that is not a conversation a supervisor can archive' };
       if (ids.length > ARCHIVE_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${ARCHIVE_MAX} go in one request` };
@@ -517,7 +540,7 @@ function create(deps) {
     } else if (action !== 'take-lead' && action !== 'hand-over' && action !== 'resume' && !table.manages(t0, asker, to)) {
       return { outcome: 'refused', reason: 'that conversation is not one this supervisor manages' };
     } else if (action === 'resume' && !table.manages(t0, asker, to) && fullFor(asker)) {
-      return fullRefusal(fullFor(asker));
+      return fullRefusal(fullFor(asker), asker);
     }
     const model = action === 'model' ? trimmed(req.model) : '', effort = action === 'model' ? trimmed(req.effort) : '';
     if (action === 'model') {
@@ -590,8 +613,9 @@ function create(deps) {
         r = got && got.outcome === 'done' ? { outcome: 'submitted', reason: '' } : got;
       } else if (action === 'close') {
         const got = await deps.close(to, confirmed) || {};
+        const anyway = toolUser(asker) ? 'call supervise_close again with confirmed true' : 'run --close --confirmed';
         r = got.outcome === 'closed' ? { outcome: 'submitted', reason: '' } : got.outcome === 'notShown' ? { outcome: 'notReceived', reason: got.reason || '' }
-          : got.outcome === 'busy' ? { outcome: 'refused', reason: `busy: ${got.reason || 'it is at work'}; ask the user, and run --close --confirmed if they still want it closed` } : got;
+          : got.outcome === 'busy' ? { outcome: 'refused', reason: `busy: ${got.reason || 'it is at work'}; ask the user, and ${anyway} if they still want it closed` } : got;
       } else if (action === 'resume') {
         const got = await deps.resume(to, signed, { open, by: title }) || {};
         r = got.outcome === 'opened' ? { outcome: 'submitted', reason: '', opened: true }
@@ -599,7 +623,7 @@ function create(deps) {
             : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: got.reason || 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
               : Object.assign({}, got, { opened: got.opened === true });
       }
-      else if (action === 'open') r = await deps.open(asker, to, signed, { temp: req.temp === true, open, by: title });
+      else if (action === 'open') r = await deps.open(asker, to, signed, Object.assign({ temp: req.temp === true, open, by: title, agent: '', model: '', effort: '' }, chosen(req)));
       else if (transferring) {
         r = deps.transfer ? await deps.transfer(asker, to, ids, { auto, reason: text })
           : { outcome: 'refused', reason: 'this place cannot move conversations to another supervisor' };
@@ -637,6 +661,8 @@ function create(deps) {
     const out = { outcome: r.outcome || 'uncertain', reason: r.reason || '' };
     const opened = action === 'open' ? (r.outcome === 'submitted' ? r.sessionKey || '' : '') : action === 'resume' && r.opened === true ? to : '';
     if (action === 'open' && typeof r.sessionId === 'string' && r.sessionId) out.sessionId = r.sessionId;
+    /* Another agent's new conversation is named by its key, `<source id>:<session id>`. */
+    if (action === 'open' && opened && opened !== out.sessionId) out.key = opened;
     if (r.opened === true) out.opened = true;
     /* How its tab was opened, for the script's answer. */
     if (opened) out.shown = open === 'show' ? 'front' : open === 'tab' ? 'background' : 'none';
@@ -658,7 +684,9 @@ function create(deps) {
     if (Array.isArray(r.results)) out.results = r.results.concat(others);
     else if (others.length) out.results = others;
     for (const k of ['steward', 'stewardTitle', 'lead', 'leadTitle', 'question', 'targetLine']) if (typeof r[k] === 'string' && r[k]) out[k] = r[k];
-    if (['label', 'model', 'effort'].some((k) => typeof r[k] === 'string')) for (const k of ['label', 'model', 'effort']) out[k] = typeof r[k] === 'string' ? r[k] : '';
+    if (action === 'model' && ['label', 'model', 'effort'].some((k) => typeof r[k] === 'string')) for (const k of ['label', 'model', 'effort']) out[k] = typeof r[k] === 'string' ? r[k] : '';
+    /* What a new conversation started with, as the place that opened it says. */
+    if (action === 'open' && out.sessionId) for (const k of ['agent', 'model', 'effort']) if (typeof r[k] === 'string' && r[k]) out[k] = r[k].slice(0, MAX_CHOICE);
     if (r.from && typeof r.from === 'object') out.from = { model: String(r.from.model || ''), effort: String(r.from.effort || '') };
     if (action === 'rename' && !said.why && (req.asked === true || Number(req.saidAt) > 0)) out.said = { at: said.at, text: '' };
     return out;

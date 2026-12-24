@@ -40,7 +40,7 @@ const engineRegistry = require('../engines/registry');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
-const { mergeEnded } = require('./turn-ends');
+const { mergeEnded, newerFailed } = require('./turn-ends');
 const noticeBatch = require('./notice-batch');
 
 const CONTEXT = 'agentTower.supervisorsKept';
@@ -62,9 +62,14 @@ const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return 
 /* The session action's arguments for a supervisor's new conversation (src/supervisors/relay.js openOf): 'none' opens it
    with no page, 'tab' behind the tab in front, 'show' in front; and its first message with the supervisor that asks
    (`first`), which a source that cannot start it now, as one whose agent is not installed here, may keep, to start it
-   once it can and tell the supervisor (docs/protocol.md). `asker` is the supervisor's key as keys.js parse() gives it. */
+   once it can and tell the supervisor (docs/protocol.md). `asker` is the supervisor's key as keys.js parse() gives it.
+   `choice` is the model and effort the supervisor named, each only when it named one, which the source checks against
+   what its agent lists and starts the conversation with. */
 const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
-const createArgs = (open, asker, text) => ({ ...placeArgs(open), first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } });
+const choiceArgs = (choice = {}) => Object.assign(typeof choice.model === 'string' && choice.model ? { model: choice.model } : {},
+  typeof choice.effort === 'string' && choice.effort ? { effort: choice.effort } : {});
+const createArgs = (open, asker, text, choice) => ({ ...placeArgs(open), ...choiceArgs(choice),
+  first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } });
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -77,6 +82,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
  * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * failedOf(sourceId, sessionId) (optional: { at, error } when its latest turn ended with an error, as this window's chat
+ * pages heard it, or null, src/views.js);
  * madeAhead(sourceId, sessionId) (optional: whether its source says it made the conversation ahead of one the user has
  * not started, as a chat sidebar's for its empty view, docs/protocol.md madeAhead);
  * wakes (optional: src/schedules/wakes.js createWakes(), which says which conversations a scheduled task will wake);
@@ -119,6 +126,9 @@ function create(deps) {
   };
   const endedWorkOf = (sourceId, sessionId) => {
     try { const w = typeof deps.endedWorkOf === 'function' ? deps.endedWorkOf(sourceId, sessionId) : []; return Array.isArray(w) ? w : []; } catch (_) { return []; }
+  };
+  const failedOf = (sourceId, sessionId) => {
+    try { return typeof deps.failedOf === 'function' ? deps.failedOf(sourceId, sessionId) || null : null; } catch (_) { return null; }
   };
   /* The conversations a scheduled task will wake, which count as having an alarm of their own. */
   const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
@@ -207,6 +217,9 @@ function create(deps) {
          the other windows (their attention files) and the conversation host (its state file, below) heard of it. */
       const ended = mergeEnded(had.endedWork, it && it.endedWork, endedWorkOf(sourceId, sessionId));
       if (ended.length) out.get(key).endedWork = ended;
+      /* Its latest turn ended with an error (the notices' `failed`), as the same places heard it, the newest winning. */
+      const failed = newerFailed(had.failed, it && it.failed, failedOf(sourceId, sessionId));
+      if (failed) out.get(key).failed = failed;
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
@@ -224,6 +237,8 @@ function create(deps) {
         c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0);
         const ended = mergeEnded(c.endedWork, h.endedWork);
         if (ended.length) c.endedWork = ended;
+        const failed = newerFailed(c.failed, h.failed);
+        if (failed) c.failed = failed;
         if (h.empty === true) c.empty = true;
         /* A window shows it, as the host counts the windows attached to it, before that window's own report says so. */
         if (Number(h.attached) > 0) c.onPanel = true;
@@ -233,7 +248,8 @@ function create(deps) {
          message, is left out; the host keeps it for a while like any conversation no window shows. */
       if (h.empty === true && !(Number(h.attached) > 0)) continue;
       add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: engineRegistry.labelOf(h.engine), empty: h.empty === true },
-        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork,
+          failed: h.failed || null });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
     }
     const elsewhere = aheadElsewhere();
@@ -268,32 +284,41 @@ function create(deps) {
     try { if (typeof deps.opened === 'function') deps.opened({ sourceId, sessionId, title: String(o.title || ''), by: String(o.by || ''), show: o.open === 'show' }); }
     catch (e) { say(`supervisors: after opening ${sessionId}: ${(e && e.message) || e}`); }
   };
-  /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`: with no tab
-     unless `open` asks for one. */
-  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) => {
+  /* A new conversation of the agent supervisor `asker` named (`agent`, its own agent's when it named none), in this
+     window, when its first folder is `folder`: with no tab unless `open` asks for one, and with the model and effort it
+     named, which only this extension's own sources take. */
+  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '' } = {}) => {
     const p = parse(asker);
     const first = folders()[0];
     if (!first || foldCase(realPath(first)) !== foldCase(realPath(folder))) {
       return { outcome: 'refused', reason: `the VS Code window that shows this supervisor does not have ${folder} as its first folder; open it there, or open that folder in this window first` };
     }
-    const source = p ? host.registry.get(p.sourceId) : null;
-    if (!source || !sources.supports(source, 'sessions')) return no(`${keys.labelOf(asker) || 'its agent'} cannot start a conversation in this window`);
+    const sourceId = agent ? engineRegistry.sourceIdOf(agent) : p ? p.sourceId : '';
+    const label = agent ? engineRegistry.labelOf(agent) || agent : keys.labelOf(asker) || 'its agent';
+    const source = sourceId ? host.registry.get(sourceId) : null;
+    if (!source || !sources.supports(source, 'sessions')) return no(`${label} cannot start a conversation in this window`);
+    if ((model || effort) && !ownSource(sourceId)) {
+      return { outcome: 'refused', reason: `${label}'s conversations here come from another extension, which cannot start one with a model chosen for it; open it without a model` };
+    }
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text)], null)), sleep(ACTION_MS).then(() => null)]);
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text, { model, effort })], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
+    if (made && made.outcome === 'refused') return { outcome: 'refused', reason: made.reason || 'the new conversation was not started' };
     if (!made || made.outcome !== 'done') return no((made && made.reason) || 'the new conversation was not started');
     if (!sid) return { outcome: 'uncertain', reason: 'a new conversation was started, but its id was not known' };
     const until = now() + READY_MS;
     while (now() < until && sources.call(source, 'canDeliver', [sid], false) !== true) await sleep(250);
-    const d = await call('deliver', { sourceId: p.sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
-    opened(p.sourceId, sid, { by, open: place });
-    const out = { outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(p.sourceId, sid) };
+    const d = await call('deliver', { sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
+    opened(sourceId, sid, { by, open: place });
+    /* What it started with, as the source says: the agent named, and the model and effort it took. */
+    const said = Object.assign(agent ? { agent } : {}, ...['model', 'effort'].map((k) => (typeof made[k] === 'string' && made[k] ? { [k]: made[k] } : {})));
+    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(sourceId, sid) }, said);
     if (temp) {
       let t = null;
-      try { t = await api().addTemporary(p.sourceId, sid, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
+      try { t = await api().addTemporary(sourceId, sid, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
       out.temporary = !!(t && t.ok);
       if (!out.temporary) out.temporaryReason = (t && t.reason) || 'Agent Tower did not say why';
     }
@@ -502,14 +527,15 @@ function create(deps) {
        create's arguments), which a source whose agent is not installed keeps until the user installs it here; 'kept'
        then. Where this window finds the agent and the source starts the conversation, its first message is delivered,
        and the answer names it. */
-    keepStart: async ({ sourceId, folder, text, open: place = 'none', supervisor }) => {
+    keepStart: async ({ sourceId, folder, text, open: place = 'none', supervisor, model = '', effort = '' }) => {
       if (!firstIs(folder)) return notHere('another folder is this window\'s first');
       const source = host.registry.get(sourceId);
       if (!source || !sources.supports(source, 'sessions')) return notHere('this window cannot start a conversation of that agent');
       const asker = supervisor && typeof supervisor.sourceId === 'string' && typeof supervisor.sessionId === 'string' ? supervisor : null;
       let r = null;
-      try { r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, asker, text)], null)), sleep(ACTION_MS).then(() => null)]); } catch (_) { r = null; }
+      try { r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, asker, text, { model, effort })], null)), sleep(ACTION_MS).then(() => null)]); } catch (_) { r = null; }
       const made = r && Array.isArray(r.results) ? r.results[0] : null;
+      if (made && made.outcome === 'refused') return { outcome: 'refused', reason: made.reason || 'the new conversation was not started' };
       if (!made || made.outcome !== 'done') return { outcome: 'notReceived', reason: (made && made.reason) || 'the new conversation was not started' };
       if (!made.sessionId) return { outcome: 'kept', reason: '' };
       const d = await call('deliver', { sourceId, sessionId: made.sessionId, text: String(text || '') }, no('nothing in this window delivers it'));
@@ -562,4 +588,4 @@ function create(deps) {
   };
 }
 
-module.exports = { create, createArgs, CONTEXT };
+module.exports = { create, createArgs, choiceArgs, CONTEXT };

@@ -102,6 +102,10 @@ const COPIED = Object.freeze([
   'chat/src/host/record-tail.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
+  /* What opencode-ends.js runs for the notices of OpenCode's detached commands, beside detached.js below: the follower
+     of their ends and the gates of the turns it starts. */
+  'chat/src/host/detached-ends.js',
+  'chat/src/host/idle-turns.js',
   'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
@@ -116,6 +120,8 @@ const COPIED = Object.freeze([
   'chat/src/host/model-file.js',
   /* What module-api.js requires to refuse a Claude Code conversation's model change while its pick would not stay with it. */
   'chat/src/host/set-model.js',
+  /* What host-supervisors.js requires to check the model and effort a supervisor's new conversation starts with. */
+  'chat/src/host/open-choice.js',
   /* What engine-source.js and module-api.js require for the Codex conversations not open in a window, and what
      engine-source.js requires for their title records. */
   'chat/src/host/codex-listed.js',

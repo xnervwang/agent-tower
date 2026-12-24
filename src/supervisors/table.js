@@ -863,7 +863,10 @@ function changes(before, after, manages) {
  * lists { text, steward, title } for a question or a wait another supervisor of the conversation was given, so that the
  * user is asked once. On an "ended" entry of `list`, `why` is the notice's words for the work that stopped; on an
  * "answered" one, `questions` are those the supervisor was told of and the conversation no longer asks. A "stalled"
- * entry has `since`, when its turn ended, `now`, and `rows`, its plan rows in progress as { num, title }. An
+ * entry has `since`, when its turn ended, `now`, and `rows`, its plan rows in progress as { num, title }. A "failed"
+ * entry, of a turn that ended with an error and no turn since, has `failedAt`, when that turn ended, `now`, `error`, the
+ * first line of the error's message, and `rows` as a "stalled" one has; a "done" entry with `failedAt` and `error` is of
+ * a turn that ended so. An
  * "unwatched" entry has `row`, a plan row waiting on something outside the conversation as { num, title, waitingOn,
  * note }, `since`, `now`, `told`, when its lead was first told of it (0 for this first notice), and `last`, true for
  * the last notice of that row. A "long" entry, of a turn working long with its plan unchanged, has `from`, when that
@@ -879,6 +882,7 @@ const clockOf = (ms) => new Date(ms).toISOString().slice(11, 16) + ' UTC';
 /* What an "unwatched" row waits on, as its notice says it. */
 const WAITS_ON = { build: 'the build', someone: 'someone else', other: 'something outside the conversation' };
 const hoursAgo = (ms) => { const h = Math.max(1, Math.round(ms / 3600000)); return h === 1 ? '1 hour' : `${h} hours`; };
+const minutesOf = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m === 1 ? '1 minute' : `${m} minutes`; };
 const ROW_TITLE = 120;
 /* Said once after the "unwatched" lines of a notice; the lines themselves give only the facts. */
 const UNWATCHED_WAYS = 'For each of these: if a command can tell when the wait is over, ask the conversation to start one background '
@@ -891,6 +895,38 @@ const turnLines = (c) => (c.status ? `\n  Its plan says: ${['doing', 'progress',
 const PEEK_TOOLS = '\nRead one with supervise_peek only if you need its latest reply. If none of it needs the user, reply with a single dash.';
 const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.js only if you need its latest reply. If none of it needs the'
   + ' user, reply with exactly [[quiet]] or a single dash.';
+/* The most paths one list of an "overlap" line names; the rest are counted. */
+const MAX_PATHS = 10;
+const pathsWords = (list) => {
+  const l = Array.isArray(list) ? list : [];
+  return l.length > MAX_PATHS ? `${l.slice(0, MAX_PATHS).join(', ')} and ${l.length - MAX_PATHS} more` : l.join(', ');
+};
+const treeWords = (tr) => (tr ? `${tr.branch ? `on branch ${tr.branch}` : 'with a detached HEAD'} in ${tr.root}` : 'in another working tree');
+/*
+ * The line of an "overlap" entry: two conversations of one repository that changed the same files. `kind` "branch"
+ * has `files`, the paths both branches changed; "tree" has `mine` and `theirs`, what the conversation and the other one
+ * changed in the working tree they share, and `same`, those both changed. `trees` gives each one's { root, branch },
+ * `again` says the lead was told of this pair before (the lists hold only what is new since), and `both` that it leads
+ * the other one too; otherwise `otherLead` (and `otherLeadTitle`) names the other's lead, '' for none.
+ */
+function overlapLine(c, name, other) {
+  const trees = c.trees || {};
+  const lead = c.both ? '' : c.otherLead ? ` You do not lead ${other}; its lead is the supervisor ${c.otherLeadTitle ? `"${c.otherLeadTitle}" ` : ''}(${c.otherLead}).`
+    : ` No supervisor leads ${other}.`;
+  if (c.kind === 'tree') {
+    const root = (trees[c.id] || trees[c.other] || {}).root || '';
+    const said = [c.mine && c.mine.length ? `${name} changed ${pathsWords(c.mine)}` : '', c.theirs && c.theirs.length ? `${other} changed ${pathsWords(c.theirs)}` : '']
+      .filter(Boolean).join('; ');
+    const same = c.same && c.same.length ? ` Both changed ${pathsWords(c.same)}.` : '';
+    return c.again
+      ? `- ${name} (${c.id}) and ${other} (${c.other}) are still changing files in the same working tree, ${root}: since you were told, ${said}.${same}${lead}`
+      : `- ${name} (${c.id}) and ${other} (${c.other}) have both changed files in the last hour in the same working tree, ${root}: ${said}.${same} `
+        + `Each one's edits there, and a commit either makes there, can take in the other's.${lead}`;
+  }
+  return `- ${name} (${c.id}), ${treeWords(trees[c.id])}, and ${other} (${c.other}), ${treeWords(trees[c.other])}, have both changed `
+    + (c.again ? `more files since you were told: ${pathsWords(c.files)}. These files will meet when the two branches are merged too.`
+      : `these files: ${pathsWords(c.files)}. These files will meet when the two branches are merged.`) + lead;
+}
 
 function noticeText(list, names, details = {}, { tools = false } = {}) {
   const said = new Set();
@@ -930,7 +966,13 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
                       + 'status. Look at its latest reply to see whether it is stuck.')
                     : c.what === 'unwoken' ? `- ${name} (${c.id}): its background work has ended and no turn has run since, so it has not seen how that work ended.`
                       + (c.whys && c.whys.length ? ` Of that work, its ${c.whys.join('; its ')}.` : '')
-                      : `- ${name} (${c.id}) finished its turn.` + turnLines(c);
+                      : c.what === 'failed' ? `- ${name} (${c.id}): its last turn ended with an error at ${clockOf(c.failedAt)}, `
+                        + `${minutesOf(c.now - c.failedAt)} ago, `
+                        + `and no turn has started since: "${c.error}". Rows of its plan still in progress: `
+                        + `${c.rows.map((r) => `${r.num} "${String(r.title || '').slice(0, ROW_TITLE)}"`).join('; ')}. `
+                        + 'See whether it should try again.'
+                        : c.what === 'overlap' ? overlapLine(c, name, other)
+                          : `- ${name} (${c.id}) finished its turn.` + (c.error ? ` It ended with an error: "${c.error}".` : '') + turnLines(c);
     if (!d || said.has(c.id)) return head;
     said.add(c.id);
     const more = [`  Now: ${d.state}${d.doing && d.doing.length ? '; doing: ' + d.doing.join(' · ') : ''}`];

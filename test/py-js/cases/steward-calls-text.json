@@ -1014,7 +1014,7 @@
       "get": "RELAYED_ELSEWHERE"
     },
     {
-      "get": "ONLY_SENDS"
+      "get": "BY_TOOLS"
     },
     {
       "get": "NO_PROMPT"

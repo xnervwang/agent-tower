@@ -31,6 +31,8 @@
  *                        for a message another place relayed; or null
  *   limits()             optional: the refusal records of conversation pairs at their message limit
  *                        (src/messages.js limitNotices()), as notices.js takes them
+ *   overlaps             optional: the reader of the files each conversation changed (overlap.js create()), as
+ *                        notices.js takes it
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
@@ -358,6 +360,8 @@ function create(deps) {
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
     /* How long the changes that wait for a batch wait (notice-batch.js); a unit test gives 0 to see each one at once. */
     ...(Number.isFinite(deps.noticeBatchMs) ? { batchMs: deps.noticeBatchMs } : {}),
+    /* The reader of the files each conversation changed (overlap.js); a unit test gives its own to wait on its reads. */
+    ...(deps.overlaps ? { overlaps: deps.overlaps } : {}),
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. One that another place relayed, or
