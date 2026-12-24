@@ -57,6 +57,18 @@ test('two profiles side by side give each function as a share of a core', () => 
   assert.ok(rows.some((r) => r.key === '(idle)'));
 });
 
+test('a frame of a bundle is named by the place its source map gives', () => {
+  /* Line 0 column 0 of page.js is ../media/chat.js line 4 (from 0), named makeRows. */
+  const resolve = C.resolver([{ bundle: 'page.js', dir: 'chat/bundle', map: { version: 3, sources: ['../media/chat.js'], names: ['makeRows'], mappings: 'AAIAA' } }]);
+  const url = 'vscode-webview://abc/chat/bundle/page.js?b%3D1798';
+  assert.deepStrictEqual(resolve({ url, lineNumber: 0, columnNumber: 3, functionName: 'ke' }), { name: 'makeRows', file: 'chat/media/chat.js', line: 4 });
+  assert.strictEqual(resolve({ url: 'file:///x/other.js', lineNumber: 0, columnNumber: 0 }), null);
+  const s = C.summarize({ nodes: [{ id: 1, callFrame: frame('(root)'), children: [2] }, { id: 2, callFrame: { functionName: 'ke', url, lineNumber: 0, columnNumber: 3 }, children: [] }],
+    startTime: 0, endTime: 2000, samples: [2, 2], timeDeltas: [0, 1000] }, { resolve });
+  assert.strictEqual(s.functions[0].key, 'makeRows chat/media/chat.js:5');
+  assert.strictEqual(C.label(url), 'chat/bundle/page.js', 'the query is left out');
+});
+
 test('an empty or missing profile gives no functions', () => {
   assert.deepStrictEqual(C.summarize(null), { ms: 0, functions: [] });
   assert.deepStrictEqual(C.compare(null, {}), []);

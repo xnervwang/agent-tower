@@ -15,7 +15,8 @@
  * night folder in --history whose name sorts before this one's; with none, it is "numbers only". The report gives the
  * numbers and the charts and names no cause. With the run's CPU profiles (run.json profiles), it also lists for each
  * process profiled the functions that took the most time at the warm-up's end and at the load's (cpuprofile.js
- * compare()), which summary.json keeps as `profiles`.
+ * compare()), which summary.json keeps as `profiles`; a function of the chat pages' bundle is named by the file and line
+ * of chat/ it came from, through the bundle's source map run.js kept in maps/.
  *
  * The second prints each metric's normal variation of its slope over the first week's nights, for trend.js NOISE.
  */
@@ -32,10 +33,20 @@ const fmt = (x) => (x === null || x === undefined ? '' : typeof x === 'number' ?
 /* The functions of the CPU profiles in `dir` that run.json lists, by process: { host, pages }, each { warmup, end,
    rows } (the profiles' entries in run.json and cpuprofile.js compare()'s rows), for the processes profiled. */
 const PROFILED = Object.freeze({ host: 'Conversation host', pages: 'A chat page renderer' });
+/* The source maps run.js kept of the package's bundles, under <dir>/maps/ at their folders from the extension's:
+   [{ bundle, dir, map }] (cpuprofile.js resolver()). */
+function maps(dir) {
+  const root = path.join(dir, 'maps');
+  const out = [];
+  const walk = (d) => { let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; } for (const e of list) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (e.name.endsWith('.map')) { const map = readJson(f); if (map) out.push({ bundle: e.name.slice(0, -4), dir: path.relative(root, d).split(path.sep).join('/'), map }); } } };
+  walk(root);
+  return out;
+}
 function profiles(dir, run, n = 12) {
   const out = {};
   const none = { ms: 0, functions: [] };
-  const read = (p) => { try { return C.summarize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, p.file))).toString('utf8'))); } catch (_) { return null; } };
+  const resolve = C.resolver(maps(dir));
+  const read = (p) => { try { return C.summarize(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, p.file))).toString('utf8')), { resolve }); } catch (_) { return null; } };
   for (const who of Object.keys(PROFILED)) {
     const of = (name) => (Array.isArray(run.profiles) ? run.profiles : []).find((p) => p.who === who && p.name === name) || null;
     const a = of('warmup'), b = of('end');

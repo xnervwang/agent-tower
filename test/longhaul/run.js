@@ -42,8 +42,8 @@
  *
  * At the end the window is closed, the processes still running with the run's temporary root in their command line
  * are ended, and report.js writes <out>/REPORT.md, summary.json and charts/. Also in <out>: run.json (what ran: commit,
- * package, VS Code, the load's counts, why it stopped), events.jsonl (each action of the load, each error), driver.log
- * and vscode.log. Exits 0 when the run reached its planned end with samples, 1 otherwise. Linux only: the figures come
+ * package, VS Code, the load's counts, why it stopped), events.jsonl (each action of the load, each error), driver.log,
+ * vscode.log and maps/ (the source maps of the installed package's chat/bundle/, which name the page bundle's functions). Exits 0 when the run reached its planned end with samples, 1 otherwise. Linux only: the figures come
  * from /proc.
  */
 const cp = require('child_process');
@@ -193,6 +193,7 @@ function main() {
       const cli = path.join(path.dirname(exe), 'bin', 'code');
       const inst = cp.spawnSync(cli, ['--install-extension', vsix, `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`, '--force'], { env, encoding: 'utf8' });
       if (inst.status !== 0) throw new Error(`installing ${vsix} failed: ${`${inst.stdout || ''}${inst.stderr || ''}`.slice(-1500)}`);
+      say(keepMaps(p.exts));
       writeSettings(p.user, load.channels({ gates, logs }));
       w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log') });
       const { page, call } = w;
@@ -319,6 +320,19 @@ function main() {
     const samples = fs.existsSync(samplesFile) ? fs.readFileSync(samplesFile, 'utf8').split('\n').filter(Boolean).length : 0;
     return run.stoppedEarly || !samples ? 1 : 0;
   })();
+}
+
+/* The source maps of the installed package's chat/bundle/, copied to <out>/maps/chat/bundle/, for the report to name the
+   functions of the page renderer's profile by the files they came from; returns a line saying what it kept. */
+function keepMaps(exts) {
+  const ext = (fs.readdirSync(exts).find((n) => n.startsWith('xnervwang.agent-tower-')) || '');
+  const from = ext ? path.join(exts, ext, 'chat', 'bundle') : '';
+  let kept = [];
+  try { kept = fs.readdirSync(from).filter((n) => n.endsWith('.map')); } catch (_) { return `no source maps in ${from || exts}`; }
+  const to = path.join(OUT, 'maps', 'chat', 'bundle');
+  fs.mkdirSync(to, { recursive: true });
+  for (const n of kept) fs.copyFileSync(path.join(from, n), path.join(to, n));
+  return `kept the source maps ${kept.join(', ') || '(none)'} of chat/bundle`;
 }
 
 /* Ends the processes still running with `root` in their command line or environment, as the conversation host the

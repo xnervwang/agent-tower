@@ -9,11 +9,15 @@
  * url, lineNumber, columnNumber }, children }], startTime, endTime, samples, timeDeltas }, times in microseconds. A
  * sample's time is the time until the next sample (the last one's until endTime), as DevTools counts it.
  *
- *   summarize(profile)       { ms, functions: [{ key, self, total }] }: the profile's length and, for each function
+ *   summarize(profile, { resolve })
+ *                            { ms, functions: [{ key, self, total }] }: the profile's length and, for each function
  *                            (its name, file and line: key()), the milliseconds of the samples it was running in (self)
  *                            and of those it was on the stack in (total, a sample counted once however many times the
  *                            function is on its stack), heaviest self first. V8's own entries keep their names:
- *                            (idle), (program), (garbage collector).
+ *                            (idle), (program), (garbage collector). resolve(callFrame), when given, names a frame of a
+ *                            bundle by the place it came from ({ name, file, line } or null; resolver() makes one)
+ *   resolver(maps)           resolve() from source maps: [{ bundle, dir, map }], `bundle` the bundle's file name
+ *                            (page.js), `dir` its folder from the extension's (chat/bundle), `map` the parsed map
  *   compare(a, b, n)         rows for the functions among the n heaviest of a or b by self time or by total time:
  *                            [{ key, a: { self, total }, b: { self, total } }], each as a share of a core over its
  *                            profile's length (100 is one core all the time), heaviest self in b first
@@ -22,9 +26,12 @@
  *                            the repository on, else the last three parts of its path
  */
 
-/* The last part of a path that says which script it is. */
+const path = require('path');
+const SM = require('./sourcemap');
+
+/* The last part of a path that says which script it is, its query and fragment left out. */
 function label(url) {
-  const u = String(url || '').replace(/^file:\/\//, '');
+  const u = String(url || '').replace(/^file:\/\//, '').replace(/[?#].*$/, '');
   if (!u) return '';
   const ext = /\/extensions\/[^/]+\/(.*)$/.exec(u);
   if (ext) return ext[1];
@@ -40,7 +47,19 @@ function key(cf) {
   return `${name} ${label(c.url)}:${(Number(c.lineNumber) || 0) + 1}`;
 }
 
-function summarize(profile) {
+function resolver(maps) {
+  const by = new Map((Array.isArray(maps) ? maps : []).map((m) => [m.bundle, { dir: m.dir || '', at: SM.create(m.map).at }]));
+  return (cf) => {
+    const m = /\/([^/?#]+)(?:[?#].*)?$/.exec(String((cf && cf.url) || ''));
+    const b = m ? by.get(m[1]) : null;
+    if (!b) return null;
+    const r = b.at(Number(cf.lineNumber) || 0, Number(cf.columnNumber) || 0);
+    if (!r || !r.source) return null;
+    return { name: r.name, file: path.posix.normalize(path.posix.join(b.dir, r.source)), line: r.line };
+  };
+}
+
+function summarize(profile, { resolve = null } = {}) {
   const p = profile || {};
   const nodes = Array.isArray(p.nodes) ? p.nodes : [];
   const samples = Array.isArray(p.samples) ? p.samples : [];
@@ -48,7 +67,12 @@ function summarize(profile) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const parent = new Map();
   for (const n of nodes) for (const c of n.children || []) parent.set(c, n.id);
-  const keys = new Map(nodes.map((n) => [n.id, key(n.callFrame)]));
+  /* A frame of a bundle is named by its source's place, with the source's name for it where the map has one. */
+  const keyOf = (cf) => {
+    const r = resolve && cf && cf.url ? resolve(cf) : null;
+    return r ? `${r.name || cf.functionName || '(anonymous)'} ${r.file}:${r.line + 1}` : key(cf);
+  };
+  const keys = new Map(nodes.map((n) => [n.id, keyOf(n.callFrame)]));
   /* The functions on the stack of each leaf, each once, the root left out. */
   const stacks = new Map();
   const stackOf = (id) => {
@@ -92,4 +116,4 @@ function compare(a, b, n = 15) {
   }).sort((x, y) => (y.b.self || 0) - (x.b.self || 0) || (y.b.total || 0) - (x.b.total || 0));
 }
 
-module.exports = { summarize, compare, key, label };
+module.exports = { summarize, compare, resolver, key, label };
