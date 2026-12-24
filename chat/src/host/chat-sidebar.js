@@ -1123,7 +1123,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
        it the conversation shown; or, `anew`, the conversation started for that message is opened in the view (open()),
        and this one is never kept as the one shown. */
     p.waitsToStart = () => holder === p && standing;
-    if (standing && !anew) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p) promote(); });
+    /* Its own page's first message, not one sent on the page shown before, which stays on the screen while this one's
+       loads (its ChatPanel's ownsMessage, src/ui/chat-panel.js). */
+    if (standing && !anew) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p && (typeof p.ownsMessage !== 'function' || p.ownsMessage(m))) promote(); });
     flag();
     /* Taken out from elsewhere, as by a takeover from another window: the view goes back to its empty page, which does
        not show the empty view's conversation again. */

@@ -108,6 +108,19 @@ test('its first message makes it the conversation shown, with Close, and the nex
   assert.strictEqual(s.standbyOne(), 'ses_n2');
 });
 
+test('a message of the page shown before, still on the screen as its page loads, does not make it the conversation shown', async () => {
+  const { s, view, opened, build } = make();
+  build();
+  await until(() => opened.length);
+  const p = opened[0].panel;
+  /* As its ChatPanel says which messages are its page's (src/ui/chat-panel.js ownsMessage). */
+  p.ownsMessage = (m) => !m.pageId || m.pageId === 'mine';
+  view.fromPage({ type: 'send', text: 'sent on the page before', pageId: 'before' });
+  assert.deepStrictEqual([s.standbyOne(), p.waitsToStart()], ['ses_n1', true], 'still the empty view\'s, its program waiting');
+  view.fromPage({ type: 'send', text: 'hello', pageId: 'mine' });
+  assert.deepStrictEqual([s.current(), s.standbyOne(), p.waitsToStart()], ['ses_n1', '', false]);
+});
+
 test('kept while it has had no message: shown again after another conversation, after the view comes back and after a reload', async () => {
   const memo = memento();
   const { s, view, opened, starts, build } = make({ memo });

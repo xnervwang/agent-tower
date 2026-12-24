@@ -311,6 +311,9 @@ async function run(t) {
 
     // TM4. A program's command lit by the words typed goes with Enter; one clicked goes too; the box is left empty.
     const turnsDone = () => f.evaluate((w) => (document.getElementById('log').textContent.split(w).length - 1), TURN.closing);
+    /* The box once a command sent from it is taken: it keeps the words until the panel says it took the message
+       (media/chat.js sendTaken), at once. */
+    const emptied = async () => (await until(async () => { const x = await f.evaluate(readMenu); return x.input === '' ? x : null; }, 2000, 20)) || f.evaluate(readMenu);
     const sentThen = async (before, ends) => {
       const went = await until(() => (sentIn(log).length > before ? sentIn(log) : null), 15000);
       const idle = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && (await turnsDone()) > ends ? x : null; }, 60000, 500);
@@ -320,7 +323,7 @@ async function run(t) {
     const lit = await k.menuFor(f, '/ini', (x) => x.open && (litRow(x) || {}).name === '/init', 5000);
     check(!!lit, '"/ini" lights /init, the program\'s command', lit || await f.evaluate(readMenu));
     await f.press('#input', 'Enter');
-    const box1 = await f.evaluate(readMenu);
+    const box1 = await emptied();
     let r = await sentThen(before, ends);
     check(!!r.went && r.went[r.went.length - 1] === '/init' && box1.input === '' && !box1.open,
       'Enter on the lit row sends /init to the program at once and leaves the box empty, as Claude Code\'s panel sends the command picked', { sent: r.went || sentIn(log), box: box1.input, open: box1.open });
@@ -328,7 +331,7 @@ async function run(t) {
     before = sentIn(log).length; ends = await turnsDone();
     await k.menuFor(f, '/ini', (x) => x.open && !!rowOf(x, 'Slash commands', '/init'), 5000);
     await f.locator('#menu .menu-item', { hasText: '/init' }).first().click({ timeout: 5000 });
-    const box2 = await f.evaluate(readMenu);
+    const box2 = await emptied();
     r = await sentThen(before, ends);
     check(!!r.went && r.went.length === before + 1 && r.went[r.went.length - 1] === '/init' && box2.input === '' && !box2.open,
       'a click on /init sends it at once too, and leaves the box empty', { sent: r.went || sentIn(log), box: box2.input });

@@ -57,8 +57,9 @@ test("the last page of a Codex conversation to close leaves its draft for the ne
 
 test('the window keeps the draft of a closing Codex page, and the next page of it opens with it', () => {
   const dispose = INDEX.slice(INDEX.indexOf('panel.onDidDispose(() => { off();'), INDEX.indexOf('panel.onDidDispose(() => { off();') + 400);
-  assert.match(dispose, /keepClosedDraft\(\{ chat, chats, drafts, engine: conv\.engine \}\)/, 'its page closing hands the draft over before the page leaves the window\'s list');
-  assert.ok(dispose.indexOf('keepClosedDraft(') < dispose.indexOf('chats.delete(chat)'));
+  assert.match(INDEX, /const keepDraft = \(text\) => keepClosedDraft\(\{ chat, chats, drafts, engine: conv\.engine, text \}\);/);
+  assert.match(dispose, /keptDraft\.close\(keepDraft\(\), keepDraft\)/, 'its page closing hands the draft over before the page leaves the window\'s list');
+  assert.ok(dispose.indexOf('keepDraft(') < dispose.indexOf('chats.delete(chat)'));
   assert.match(INDEX, /const draft = drafts\.get\(entry\.id\);\n\s+const pastes = restoredPastes\.get\(entry\.id\);\n\s+if \(draft \|\| pastes\) \{ drafts\.delete\(entry\.id\); restoredPastes\.delete\(entry\.id\); chat\.compose\(\{ draft: draft \|\| '', /,
     'a page that opens takes the draft left for it, with the Pasted text cards a restored tab held');
   assert.equal(C.appendDraft('unsent words', 'unsent words'), 'unsent words', 'a box VS Code restored with the same text gets it once');

@@ -914,6 +914,53 @@
     return m && m.type === 'reset' && Number.isInteger(m.asked) && m.asked > 0 ? { type: 'viewTaken', asked: m.asked } : null;
   }
 
+  /* How long a message sent from the box waits for its panel to say it took it ('sendTaken'), the box keeping its words
+     meanwhile. A panel says so as soon as the message comes, one round trip after it went; one that has not by then was
+     taken by no panel, as one sent on the page of a conversation the sidebar left, which stays on the screen until the
+     next one's page is shown (src/ui/page-rebuild.js), and Enter sends it again. */
+  const SEND_TAKEN_MS = 3000;
+
+  /*
+   * The messages the page's box sent that wait for their panel to take them. start(what) gives the id the message goes
+   * with ('send' { sendId }), the page's own by `tag`; `waiting` says whether the latest still waits, for `ms` at most;
+   * take(id) gives back `what` of the message with that id, once, also after it waited no longer, as for a panel that
+   * took it late; null for an id this page did not give. The `keep` latest are known.
+   */
+  function sendWaits({ tag = '', ms = SEND_TAKEN_MS, keep = 8, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+    let seq = 0;
+    let latest = '';
+    let timer = null;
+    const sent = new Map();
+    const stop = () => { if (timer) clearTimer(timer); timer = null; latest = ''; };
+    return {
+      start(what) {
+        stop();
+        const id = `s${tag}${++seq}`;
+        sent.set(id, what);
+        while (sent.size > keep) sent.delete(sent.keys().next().value);
+        latest = id;
+        timer = setTimer(() => { timer = null; latest = ''; }, ms);
+        return id;
+      },
+      get waiting() { return latest !== ''; },
+      take(id) {
+        if (typeof id !== 'string' || !sent.has(id)) return null;
+        const what = sent.get(id);
+        sent.delete(id);
+        if (id === latest) stop();
+        return what;
+      },
+    };
+  }
+
+  /* What the box holds once the message it sent with the words `sent` was taken, the box holding `now` then: what was
+     typed after those words, '' for none; null when the box was changed otherwise, and is left as it is. */
+  function boxAfterTaken(now, sent) {
+    const box = typeof now === 'string' ? now : '';
+    const words = typeof sent === 'string' ? sent : '';
+    return box.startsWith(words) ? box.slice(words.length) : null;
+  }
+
   /* A path: an optional drive, ./, ../ or root, folders, and a name; then :line, :line:column or #Lline. */
   const SEG = '[A-Za-z0-9_@+\\-][A-Za-z0-9_@+.\\-]*';
   const PATH = new RegExp(`(?<![\\w@+.\\-/\\\\:])((?:[A-Za-z]:[\\\\/]|\\.{1,2}[\\\\/]|[\\\\/])?(?:${SEG}[\\\\/])*${SEG})(?::(\\d{1,7})(?::(\\d{1,5}))?(?:-\\d{1,7})?|#L(\\d{1,7}))?(?![\\w/\\\\])`, 'g');
@@ -3546,6 +3593,7 @@
     PLAN_ROW_MAX,
     REPLY_STREAMING,
     SENDER_COLORS,
+    SEND_TAKEN_MS,
     TOWER_CARD,
     TOWER_NOTICE,
     TYPING_MS,
@@ -3565,6 +3613,7 @@
     blankRuns,
     blockCuts,
     boundedCache,
+    boxAfterTaken,
     callDialect,
     cardsBesideWords,
     changesSpot,
@@ -3695,6 +3744,7 @@
     resultShown,
     reviewResult,
     runWords,
+    sendWaits,
     senderName,
     senderWords,
     shiftedId,
@@ -19337,8 +19387,8 @@
     const held = alone ? { images: images.splice(0), documents: documents.splice(0), selections: selections.splice(0), picked } : null;
     if (held) picked = [];
     input.value = command;
-    submit();
-    const sent = !input.value;
+    /* One that went keeps the command in the box until the panel takes it (sendTaken), which then leaves `rest`. */
+    const sent = submit() === true || !input.value;
     if (held) {
       images.push(...held.images);
       documents.push(...held.documents);
@@ -19702,13 +19752,45 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) draftNow(); });
   window.addEventListener('pagehide', draftNow);
 
+  /* The messages sent from the box until their panel says it took them: the box keeps their words and what goes with
+     them meanwhile (sendTaken), so that one no panel takes, as one sent on the page of a conversation the sidebar left
+     while that page is still on the screen, is still there to send again. The ids name this page. */
+  const sendWait = P.sendWaits({ tag: Math.random().toString(36).slice(2, 10) });
+  /* The panel took the message sent with `id` (src/ui/chat-panel.js onPageMessage): the box lets go of its words,
+     keeping what was typed after them, and of what went with it, the pictures, files and selections added since
+     staying. */
+  function sendTaken(id) {
+    const went = sendWait.take(id);
+    if (!went) return;
+    const left = P.boxAfterTaken(input.value, went.text);
+    if (left !== null) input.value = left;
+    for (const [list, sent] of [[images, went.images], [documents, went.documents], [selections, went.selections]]) {
+      const kept = list.filter((x) => !sent.includes(x));
+      list.length = 0;
+      list.push(...kept);
+    }
+    picked = picked.filter((x) => !went.picked.includes(x));
+    if (CM) CM.sent();
+    putFrom.clear();
+    pasteHeld.clear();
+    dropped.clear();
+    renderAttachments();
+    /* Sending takes away the banner of the files left out, as on Claude Code's panel. */
+    showLeftOut('');
+    saveDraft();
+    paintSend();
+  }
+
+  /* Returns true when a message went to the panel, whose words the box keeps until the panel takes it (sendTaken). */
   function submit(how) {
     const text = input.value;
     if (!text.trim() && !attached()) {
       /* With the box empty, Codex's own page steers the first message of its queue into the turn in progress. */
       if (caps.queue && head && head.status !== 'idle' && agentQueueNow && agentQueueNow.items.length && !agentQueueNow.paused) api.postMessage({ type: 'queueAction', action: 'steer' });
-      return;
+      return false;
     }
+    /* The words of a message that waits to be taken are not sent a second time. */
+    if (sendWait.waiting) return false;
     noteSent();
     /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
        (send-blocked.js). */
@@ -19820,24 +19902,12 @@
     const toEnd = !(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend');
     /* The log goes to its end: the extension knows no row is read before the message goes (tellReading). */
     if (toEnd && readingTold !== '') { readingTold = ''; api.postMessage({ type: 'reading', id: '' }); }
+    msg.sendId = sendWait.start({ text, images: images.slice(), documents: documents.slice(), selections: selections.slice(), picked: picked.slice() });
     api.postMessage(msg);
     recall.at = -1;
-    if (CM) CM.sent();
-    input.value = '';
-    putFrom.clear();
-    pasteHeld.clear();
-    images.length = 0;
-    documents.length = 0;
-    selections.length = 0;
-    picked = [];
-    dropped.clear();
-    renderAttachments();
-    /* Sending takes away the banner of the files left out, as on Claude Code's panel. */
-    showLeftOut('');
     closeMenu();
-    saveDraft();
-    paintSend();
     if (toEnd) stick = true;
+    return true;
   }
 
   const MAC_KEYS = /Mac/.test(navigator.platform || '');
@@ -20895,6 +20965,11 @@
     const m = e.data || {};
     const took = P.viewTaken(m);
     if (took) api.postMessage(took);
+    /* A message sent from the box is told taken as it comes too (sendTaken), its words leaving the box then; and the
+       draft not saved yet is saved at once as the panel closes (src/ui/chat-panel.js dispose), before the sidebar puts
+       another conversation's page in this one's place. */
+    if (m.type === 'sendTaken') { sendTaken(m.id); return; }
+    if (m.type === 'draftNow') { draftNow(); return; }
     gate.put(m);
   });
   function takeMessage(m) {

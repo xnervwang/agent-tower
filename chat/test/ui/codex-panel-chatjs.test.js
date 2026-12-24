@@ -113,7 +113,7 @@ test('on a Codex page a command of the agent\'s own picked from the / menu is se
   const pick = body('accept');
   assert.match(pick, /const sendsPick = menu\.kind === 'slash' && !it\.page && it\.args !== true\n\s*&& \(LOOK === 'codex' \|\| /);
   assert.match(pick, /if \(sendsPick\) \{\n\s*const rest = \(input\.value\.slice\(0, menu\.token\.start\) \+ input\.value\.slice\(menu\.token\.end\)\.replace\(\/\^ \/, ''\)\)\.trim\(\);\n\s*closeMenu\(\);\n\s*sendPicked\(`\/\$\{it\.name\}`, rest, AGENT === 'Claude Code'\);/);
-  assert.match(body('sendPicked'), /input\.value = command;\n\s*submit\(\);/);
+  assert.match(body('sendPicked'), /input\.value = command;\n(?:\s*\/\*[^*]*\*\/\n)?\s*const sent = submit\(\) === true \|\| !input\.value;/);
   assert.ok(pick.indexOf('const sendsPick') < pick.indexOf("r = C.insertToken(input.value, menu.token, `/${it.name}`)"), 'before the command would be put in the box');
   assert.ok(pick.indexOf("it.name === 'review' && caps.reviewBranches") < pick.indexOf('const sendsPick'), '/review still opens its two ways first');
 });

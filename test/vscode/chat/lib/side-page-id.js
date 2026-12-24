@@ -10,11 +10,14 @@
  * conversation (chat/src/ui/chat-panel.js ownsMessage).
  *
  * First the page shown before is kept on the screen as page-rebuild.js does it (its load event late, so that VS Code
- * keeps the next page in its hidden frame until that page is built again): a draft typed on it is not kept as the
- * next conversation's draft, a message sent on it does not reach the next conversation, and the page gets none of the
- * next conversation's messages. Then, with no such help, a draft typed into the side bar's conversation just before a
- * new conversation takes the side bar: neither the new conversation's box nor its draft, in the side bar or once it
- * opens in a tab, has the words. The side bar is left as the step found it.
+ * keeps the next page in its hidden frame until that page is built again): a draft typed on it is kept as its own
+ * conversation's draft and not as the next one's, a message sent on it does not reach the next conversation and stays
+ * in its box (no panel takes it, media/chat.js sendTaken), and the page gets none of the next conversation's messages;
+ * the next conversation's own page then sends, its box empty again at once. Then, with no such help, a draft typed
+ * into the side bar's conversation 0, 100 and 200 ms before a new conversation takes the side bar, within the 300 ms
+ * the page waits before it saves a draft: the conversation typed into keeps it as its draft, which its box has when it
+ * opens in a tab, and neither the new conversation's box nor its draft, in the side bar or once it opens in a tab, has
+ * the words. The side bar is left as the step found it.
  */
 const { NEW_IN_SIDEBAR } = require('./window');
 const { sideLeftAsFound } = require('./editor-room');
@@ -145,19 +148,28 @@ async function run(t) {
     await sleep(700);
     const draft = await kept(y);
     check(!String(draft || '').includes(tok), 'a draft typed on the page shown before is not kept as the new conversation\'s', { draft });
+    const xDraft = await kept(x.id);
+    check(String(xDraft || '').includes(tok), 'it is kept as the draft of the conversation that page is for', { draft: xDraft });
     await x.f.press('#input', 'Enter');
     await sleep(800);
     const received = await x.f.evaluate((at) => (window.__atReceived || []).filter((m) => m.t >= at), opened).catch(() => null);
     check(Array.isArray(received) && !received.some((m) => m.type === 'reset' || m.type === 'update' || m.self === y),
       'the page shown before gets none of the new conversation\'s messages', received);
+    const heldBox = await boxOf(x.f);
+    check(String(heldBox || '').includes(tok), 'a message sent on it, which no panel takes, stays in its box', { box: heldBox });
     const fy = await sidePage(y, true, 30000);
     const yView = fy ? await until(() => viewed(fy), 30000, 300) : null;
     if (!check(!!yView, 'the new conversation\'s page is shown in the side bar, with its view', { y })) return;
     await sleep(3000);
     check(!(await logOf(fy)).includes(tok), 'a message sent on the page shown before does not reach the new conversation');
+    const xAfter = await kept(x.id);
+    check(String(xAfter || '').includes(tok), 'and its words are still that conversation\'s draft once the page before has gone', { draft: xAfter });
     const own = `own page ${tok}`;
     await fy.fill('#input', `Say: ${own}`);
+    const pressed = Date.now();
     await fy.press('#input', 'Enter');
+    const emptied = await until(async () => ((await boxOf(fy)) === '' ? Date.now() - pressed : null), 2000, 20);
+    check(emptied !== null, 'the new conversation\'s own page takes its message: the box is empty again at once', { ms: emptied, box: await boxOf(fy) });
     const answered = await until(() => fy.evaluate((w) => ((document.getElementById('log') || {}).textContent.split(w).length > 2 ? true : null), own), 30000);
     check(!!answered, 'the new conversation\'s own page sends a message and shows the reply');
     await shot('sp1-side-own-page', { features: ['the side bar\'s page takes only its own page\'s messages'], part: SIDE,
@@ -166,7 +178,7 @@ async function run(t) {
 
   /* A draft typed into the side bar's conversation, then a new conversation at once, `wait` ms after the last key. */
   async function typedJustBefore() {
-    for (const wait of [0, 200]) {
+    for (const wait of [0, 100, 200]) {
       await showSide();
       const x = await sideNew();
       if (!check(!!x, `a new conversation opens in the side bar with its view (${wait} ms)`)) return;
@@ -180,6 +192,8 @@ async function run(t) {
       const box = await boxOf(next.f);
       const draft = await kept(next.id);
       check(box === '' && !String(draft || '').includes(tok), `the new conversation's box and draft do not have the words typed into the one before (${wait} ms)`, { box, draft });
+      const own = await kept(x.id);
+      check(String(own || '').includes(tok), `the one before keeps them as its own draft (${wait} ms)`, { draft: own });
       await closeSide();
       await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', next.id).catch(() => {});
       const tab = await tabPage(next.id, 20000);
@@ -189,6 +203,13 @@ async function run(t) {
         check(inTab === '', `and its box there does not have them either (${wait} ms)`, { box: inTab });
       }
       await closeTab(next.id);
+      await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x.id).catch(() => {});
+      const xTab = await tabPage(x.id, 20000);
+      if (check(!!xTab, `the one before opens in a tab (${wait} ms)`)) {
+        const back = await until(async () => (String((await boxOf(xTab)) || '').includes(tok) ? await boxOf(xTab) : null), 5000, 200);
+        check(!!back, `and its box there has the words typed into it (${wait} ms)`, { box: back || await boxOf(xTab) });
+      }
+      await closeTab(x.id);
     }
   }
 }
