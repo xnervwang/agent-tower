@@ -49,10 +49,10 @@ function fixture({ wide = false, rows = null } = {}) {
     cl(4, 'Prior method context layer', { activity: 'working' }), cl(5, 'Guess either apply label write reason back expand ahead kind area branch always against.'),
     cl(6, 'New conversation', { empty: true, cwd: '/nowhere' }), cl(7, 'Flag reduce back find allow value'),
     cl(8, '[turn:corpus-wait] acc-closed-running', { activity: 'working' }), cl(9, 'Rebuild the session index after moving every project folder')];
-  const long = (n, title, doing) => cl(n, title, { unseen: true, activity: 'working', plan: { doing: [doing] } });
+  const long = (n, title, doing, ago) => cl(n, title, { unseen: true, activity: 'working', lastActiveAt: NOW - ago * 60000, plan: { doing: [doing] } });
   if (wide) {
-    list.push(long('a', 'CR-334376217', 'CR-335378541: the replies to all three reviewers are published; waiting for them to answer the last two threads before the next revision'),
-      long('b', 'TupleReader release refresh', 'Reading the four TupleReader patches and their tests on the release branch to see which of them the worker still lacks'));
+    list.push(long('a', 'CR-334376217', 'CR-335378541: the replies to all three reviewers are published; waiting for them to answer the last two threads before the next revision', 2),
+      long('b', 'TupleReader release refresh', 'Reading the four TupleReader patches and their tests on the release branch to see which of them the worker still lacks', 4));
   }
   const sup = (manages) => ({ manages, names: {}, all: false, since: {} });
   const table = { [id(1)]: sup([id(2), id(4)].concat(wide ? [id('a'), id('b')] : [])), [id(3)]: sup([id(4)].concat(wide ? [id('b')] : [])), [id(7)]: sup([id(2)]) };
