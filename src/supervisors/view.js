@@ -55,10 +55,6 @@ function agoOf(ms, at) {
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-/* A row's title as HTML that may also wrap after a colon, slash, backslash or underscore, as it does after a space or a
-   hyphen: otherwise a title such as "[turn:corpus-wait]" or a path is one long word, which a narrow row can break only
-   between two of its letters. */
-const breakable = (s) => esc(s).replace(/([:/\\_])(?=\S)/g, '$1<wbr>');
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
@@ -329,7 +325,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key, r.runs !== false) : ''}</a>`
+      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key, r.runs !== false) : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -383,30 +379,27 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
    where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
-   A ticked row's state or plan after its title keeps its width while the title has room to wrap: the title gives way
-   first, down to its 4em, and only then is the state cut, with an ellipsis. For that the title has the large
-   flex-shrink (100000 against the state's 1); a state with a factor below 1 would not do: once the title is down to 4em
-   the state is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of what is
-   left, so the row would run past the panel's edge. The factor is that large because the state's share while the title
-   gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
-   supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
-   room on its line with its gold icon keeps them there. It takes the room the line leaves after the title (a
-   flex basis of 0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any
-   shrinking would wrap the title's last word. The icon takes no room of its own on the title's lines, so that it never
-   wraps onto a line by itself: the title keeps room for it at its right (.name.sup), its 16px and the 6px before it,
-   and the icon reaches into that room from the end of the last word. Where the panel is 420px or narrower, that and
-   the row's questions and Lead it from here go on a line of their own under the row, starting below its title: the
-   indent is the box, the role (its 4.6em in its .85em font), the dot and the gaps between them, so that they get the
-   panel's width less that indent:
-   beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
-   wrapping, so that the row's time stays at the end of its first line. A title wraps onto two lines at most: one with
-   no room on them ends in an ellipsis at the end of the second (the line clamp), and its hover is then the whole title
-   (fitNames() in the page). A supervisor's title is not clamped, since the clamp would hide its icon with the words
-   after the second line; it wraps onto as many lines as it needs. A row's dot is in the fixed colours of the chat
-   tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme, and at full strength in
-   an unticked row too. The buttons have the border VS Code draws round its own, with the padding a pixel smaller for
-   it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast theme marks
-   a button only with its contrast border. */
+   A row's title is always on one line: one with no room is cut with an ellipsis, and its hover is then the whole title
+   (fitNames() in the page). It keeps at least 8em, or a quarter of the panel's width where that is less, so that it is
+   not squeezed to a few letters, and never more than its own width, so that a short title leaves no gap before what
+   follows it; the second min-width is that, and an engine without calc-size() keeps the first. A ticked row's state
+   or plan, and a supervisor's "a supervisor", give way before the title: each takes the room the line leaves after the
+   title's whole width (a flex basis of 0, grown up to its own width) and keeps at least 4em, or its own width where
+   that is less, so the title is shrunk only once the words after it are down to that. The title is the only item that
+   shrinks; the words after it have a basis of 0 and nothing to give back, and the boxes, buttons, counts and the time
+   keep their width. A supervisor's gold icon is in the title's room at its right (.name.sup), its 16px and the 6px
+   before it, placed against the end of that room rather than after the words, so that the ellipsis cuts the words and
+   never the icon, and the icon never goes onto a line of its own. Where the panel is 420px or narrower, a row's state
+   or "a supervisor", its questions and Lead it from here go on a line of their own under the row, starting below its
+   title: the indent is the box, the role (its 4.6em in its .85em font), the dot and the gaps between them, so that
+   they get the panel's width less that indent; beside the title they would be squeezed to a letter or two. A row
+   with questions or Lead it from here does the same up to 40em: on one line those leave less than the title's 8em and
+   the state's 4em below about that width, and in em the width scales with the panel's font as theirs do. The title
+   then takes what its first line leaves, up to its own width, so that the row's time stays at the end of that line.
+   A row's dot is in the fixed colours of the chat tabs' dots (chat/src/host/logo.js DOTS) and of the session list's,
+   the same in every theme, and at full strength in an unticked row too. The buttons have the border VS Code draws
+   round its own, with the padding a pixel smaller for it: Dark Modern gives a secondary button no background of its
+   own, only that border, and a high-contrast theme marks a button only with its contrast border. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
@@ -438,19 +431,21 @@ body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:co
 background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
-.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
-.name:not(.sup){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.name.whole{display:block;-webkit-line-clamp:none;line-clamp:none}
-.name.sup{padding-right:22px}.name .steward{margin-right:-22px}
+.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:min(8em,25cqw);min-width:calc-size(max-content,min(size,8em,25cqw));max-width:max-content;
+overflow:hidden;text-overflow:ellipsis}
+.name.sup{position:relative;padding-right:22px}.name .steward{position:absolute;right:0;top:50%;margin:0;transform:translateY(-50%)}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
-.doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
+.doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:4em;min-width:calc-size(max-content,min(size,4em));max-width:max-content;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:#22c55e}
 .dot.background{border:2px solid #22c55e}.dot.waiting{background:#ef4444}
 .env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions,.row .take{order:2}}`;
+.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions,.row .take{order:2}}
+@container (max-width:40em){.row:has(.take,.questions){flex-wrap:wrap;row-gap:2px}.row:has(.take,.questions)::before{content:'';order:1;flex-basis:100%;height:0}
+.row:has(.take,.questions) .name{flex:1 1 0}.row:has(.take,.questions) .doing{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}
+.row:has(.take,.questions) :is(.questions,.take){order:2}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */
@@ -511,21 +506,16 @@ const fitTitle = () => {
   t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
   t.title = t.dataset.full;
 };
-/* A row's title that the line clamp cuts at the end of its second line has the whole title as its hover, before what a
-   click does, which is the hover of one that is whole. The clamp cuts a title that is taller with the clamp lifted
-   (.name.whole) than with it. Both heights are measured in place, so at the title's own width and in its own font, and
-   the clamp is back before anything is drawn. The title's scroll height is not a measure of it: by CSS Overflow 4 (the
-   continue property) what the clamp hides does not extend the scrollable overflow area, so a browser that follows it
-   gives a cut title the scroll height of a whole one. All the titles are measured lifted and then all clamped, two
-   layouts however many rows there are. Run after fitScroll(), so that lifting the clamps does not bring a scroll bar
-   that would narrow the titles while they are measured. */
+/* A row's title cut short on its line has the whole title as its hover, before what a click does, which is the hover of
+   one that is whole. The style cuts it, so the title is cut where its words are wider than its box. All are read before
+   any hover is set, one layout however many rows there are. Run after fitScroll(), as the scroll bar that settles
+   changes the titles' room. */
 const fitNames = () => {
   const names = Array.from(document.querySelectorAll('li.row a.name'));
-  for (const a of names) { if (a.dataset.go === undefined) a.dataset.go = a.title; a.classList.add('whole'); }
-  const lifted = names.map((a) => a.getBoundingClientRect().height);
-  for (const a of names) a.classList.remove('whole');
+  const cut = names.map((a) => a.scrollWidth > a.clientWidth);
   names.forEach((a, i) => {
-    const hover = lifted[i] > a.getBoundingClientRect().height + 1 ? a.textContent + '\\n' + a.dataset.go : a.dataset.go;
+    if (a.dataset.go === undefined) a.dataset.go = a.title;
+    const hover = cut[i] ? a.textContent + '\\n' + a.dataset.go : a.dataset.go;
     if (a.title !== hover) a.title = hover;
   });
 };
