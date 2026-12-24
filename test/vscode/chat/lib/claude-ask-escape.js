@@ -20,7 +20,7 @@ const { NEW_IN_SIDEBAR } = require('./window');
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
-const { helpers } = require('./window');
+const { helpers, pendingFrame } = require('./window');
 const { pointerAway } = require('./pointer-away');
 const { sideLeftAsFound } = require('./editor-room');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-escape');
@@ -86,8 +86,7 @@ async function run(t) {
     for (const fr of page.frames()) {
       try {
         if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.conversation || '')) !== id) continue;
-        const own = fr.parentFrame() ? await fr.frameElement() : null;
-        if (own && !(await own.isVisible())) continue;
+        if (await pendingFrame(fr)) continue;
         let top = fr;
         while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
         const el = top.parentFrame() ? await top.frameElement() : null;
