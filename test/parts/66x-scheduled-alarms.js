@@ -171,19 +171,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const R = page.agentTowerSessionRow;
     const paint = R.createRowPainter({ ...R.kit(document), themeColor: () => '', setLogo() {}, term: () => '', restricted: () => false, sig: () => '' });
     const find = (n, cls) => (n.className && String(n.className).split(' ').includes(cls) ? n : n.children.filter((c) => typeof c === 'object').map((c) => find(c, cls)).find(Boolean) || null);
-    const clock = JSON.stringify(R.ICONS.alarm);
+    const clock = JSON.stringify(R.ALARM);
     const drawn = () => rowsNow().filter((row) => {
       const r = paint.makeRow();
       paint.fillRow(r, row, 'ungrouped');
       const c = find(r, 'sl-alarm'), svg = c && c.children.find((x) => x.tagName === 'svg');
-      return !!c && !c.hidden && !!svg && JSON.stringify(svg.children.map((p) => p.attrs.d)) === clock && c.title === 'A scheduled task sends its prompt to this conversation';
+      return !!c && !c.hidden && !!svg && svg.attrs.class === 'sl-clock' && JSON.stringify(svg.children.map((p) => [p.attrs.class, p.attrs.d])) === clock && c.title === 'A scheduled task sends its prompt to this conversation';
     }).map((r) => r.id).sort();
     const titled = () => rowsNow().filter((row) => { const r = paint.makeRow(); paint.fillRow(r, row, 'ungrouped'); return find(r, 'sl-title').textContent.includes(ALARM); }).length;
     const kept = () => rowsNow().filter((r) => page.keeps(r, page.filterOf({ scheduled: true }), false)).map((r) => r.id).sort();
     const count = () => page.filterCounts(rowsNow(), () => true).scheduled;
     const same = () => [drawn(), kept(), count(), b.api.scheduledTasks.targets().map((k) => k.slice(k.indexOf(':') + 1)).sort()];
     eq([same(), titled()], [[['x-1'], ['x-1'], 1, ['x-1']], 0],
-      'the row draws the clock (a drawing, as the bell is, needing no emoji font) before its title, in an element of its own with its hover, for the rows the filter\'s Scheduled keeps and counts, which are the conversations the core gives the tab titles');
+      'the row draws the clock (a drawing in colour, its parts filled by their classes, needing no emoji font) before its title, in an element of its own with its hover, for the rows the filter\'s Scheduled keeps and counts, which are the conversations the core gives the tab titles');
     const more = async (what, want) => { what(); return until(() => (marked().join() === want ? same() : null)) || same(); };
     eq(await more(() => { sch.tasks[0].state.status = 'paused'; sch.note('c00000000001'); }, ''), [[], [], 0, []], 'paused: no row draws it, the filter keeps none, and the tabs have none');
     eq(await more(() => { sch.tasks[0].state.status = 'active'; sch.tasks[1].state.status = 'active'; sch.note('c00000000001'); }, 'x-1,x-2'),
