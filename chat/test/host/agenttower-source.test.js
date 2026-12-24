@@ -330,6 +330,68 @@ test('reveal brings forward a chat tab VS Code restored and has not shown since,
   assert.strictEqual(await broken.source.reveal(B), false, 'a check that fails reveals nothing');
 });
 
+/* The window's session manager has every engine's conversations, with their pages: one of another engine (B here) is
+   that engine's source's to show, bring forward, open, fill in, change and act on, as a key naming this source with its
+   session id would ask of this one. */
+test("another engine's conversation open in the same session manager is not shown, brought forward, opened, filled in, given a model, acted on or answered by this source", async () => {
+  const manager = fakeManager({ [A]: { sessionId: A }, [B]: { sessionId: B } });
+  manager.panels.set(A, {});
+  manager.panels.set(B, {});
+  const prefilled = [], models = [], acted = [];
+  const sessions = {
+    features: [],
+    listSessions: async () => ({ sessions: [], cursor: null }),
+    runSessionAction: async (action, ids, args) => { acted.push([action, ids]); return { results: action === 'create' ? [{ sessionId: 'ses_new', outcome: 'done' }] : ids.map((id) => ({ sessionId: id, outcome: 'done' })) }; },
+  };
+  const made = make(manager, {
+    isOwn: (id) => id !== B,
+    prefill: async (id, text) => { prefilled.push([id, text]); return { outcome: 'drafted' }; },
+    setModel: async (id, args) => { models.push([id, args]); return { outcome: 'set', reason: '', model: 'p/b', effort: '', label: 'B', from: { model: '', effort: '' } }; },
+    sessions,
+  });
+  const { source } = made;
+  assert.deepStrictEqual([source.shows(B), source.shownIn(B), source.shows(A), source.shownIn(A)], [false, '', true, 'tab']);
+  assert.deepStrictEqual([await source.reveal(B), await source.reveal(A)], [false, true]);
+  assert.deepStrictEqual([await source.openHere(B), await source.openHere(A)], [false, true]);
+  assert.deepStrictEqual([made.calls.reveal, made.calls.openHere], [[A], [A]], 'only its own conversation was brought forward or opened');
+  assert.deepStrictEqual(await source.prefill(B, 'Run it.'), { outcome: 'notReceived', reason: 'no such conversation' });
+  assert.deepStrictEqual(await source.prefill(A, 'Run it.'), { outcome: 'drafted' });
+  assert.deepStrictEqual(prefilled, [[A, 'Run it.']]);
+  const args = { model: 'p/b', effort: '', by: { key: 'codex:s1', title: 'Lead' }, shown: true };
+  assert.deepStrictEqual(await source.setModel(B, args), { outcome: 'refused', reason: 'this is not an OpenCode conversation', model: '', effort: '', label: '', from: { model: '', effort: '' } });
+  assert.strictEqual((await source.setModel(A, args)).outcome, 'set');
+  assert.deepStrictEqual(models, [[A, args]]);
+  for (const action of ['open', 'rename', 'delete', 'close', 'fork']) {
+    acted.length = 0;
+    const r = await source.runSessionAction(action, [B, A], { title: 'New name' });
+    assert.deepStrictEqual(r.results, [{ sessionId: B, outcome: 'refused', reason: 'this is not an OpenCode conversation' }, { sessionId: A, outcome: 'done' }], action);
+    assert.deepStrictEqual(acted, [[action, [A]]], `${action}: the session source was asked for its own conversation only`);
+  }
+  acted.length = 0;
+  assert.deepStrictEqual((await source.runSessionAction('close', [B], {})).results, [{ sessionId: B, outcome: 'refused', reason: 'this is not an OpenCode conversation' }]);
+  assert.deepStrictEqual(acted, [], 'with none of its own, the session source is not asked');
+  assert.deepStrictEqual((await source.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: 'ses_new', outcome: 'done' }], 'a create names no conversation');
+  assert.deepStrictEqual([source.canDeliver(B), await source.deliverAnswer(B, 'yes', { deliveryId: 'b1' }), manager.sent],
+    [false, { outcome: 'notReceived', reason: 'the conversation is not open in this window' }, []], 'nor is an answer typed into it');
+});
+
+/* A request made by another engine's conversation is that engine's source's to confirm (engine-source.js checks mine()):
+   confirmed here, a key naming this source with that conversation's session id would stand in for it as a sender, with
+   a count of messages of its own (src/messages.js). */
+test("a request made by another engine's conversation is not confirmed by this source, neither a message nor a supervisor's request", async () => {
+  const asked = [];
+  const yes = { madeRequest: async (id, kind) => { asked.push([id, kind]); return true; } };
+  const { source } = make(fakeManager({ [A]: { sessionId: A }, [B]: { sessionId: B } }), {
+    isOwn: (id) => id !== B,
+    messages: { ...yes, bypasses: () => false, draft: async () => ({ outcome: 'drafted' }) },
+    supervise: yes,
+  });
+  assert.deepStrictEqual([await source.madeRequest(B, 'send', 'Hello', {}), await source.madeRequest(B, 'close', '', {})], [false, false]);
+  assert.deepStrictEqual(asked, [], 'neither check is asked about it');
+  assert.deepStrictEqual([await source.madeRequest(A, 'send', 'Hello', {}), await source.madeRequest(A, 'close', '', {})], [true, true]);
+  assert.deepStrictEqual(asked, [[A, 'send'], [A, 'close']], 'its own conversation is still confirmed');
+});
+
 test('deliverAnswer sends each delivery id once, and a delivery that was not received can be sent again', async () => {
   const rows = { [A]: { sessionId: A } };
   const manager = fakeManager(rows);

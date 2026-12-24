@@ -174,9 +174,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listConversations: async () => [conv('ses-a', 'Sender \u{1F4E9}'), conv('liar', 'Liar'), conv('slow', 'Slow')],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) }, over);
   let answer = { outcome: 'submitted' };
+  /* With takesAny, OpenCode's source takes a session id it does not list, as one would that has every engine's
+     conversations in its window and does not tell them apart. */
+  let takesAny = false;
   const sourceB = { protocol: 1, id: 'opencode-plus', label: 'OpenCode', features: ['messages'], messaging: { generic: true, channels: [] },
     listConversations: async () => [conv('ses_B1', 'Receiver "B"')],
-    canDeliver: (id) => id === 'ses_B1', deliverAnswer: async (id, text) => { typed.push([id, text]); return answer; } };
+    canDeliver: (id) => id === 'ses_B1' || takesAny, deliverAnswer: async (id, text) => { typed.push([id, text]); return answer; } };
   const sourceOld = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o1', 'Old one')],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) };
   /* The clock the window uses to count the pairs' messages. */
@@ -262,6 +265,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     byKey.get('old:o1') && byKey.get('old:o1').channel, list && list.max],
   ['listed', false, CHANNEL, 'Send it with SendMessage to "name-c2".', 'agent-tower', 'OpenCode', true, '', 2],
   'the list leaves out the sender and says for each conversation which agent it is, whether a window shows it, and how a message would go');
+
+  /* A key that names one agent's source with the session id of another agent's conversation in the list. */
+  {
+    takesAny = true;
+    const before = typed.length;
+    const wrong = [];
+    for (const to of ['opencode-plus:c2', 'opencode:c2']) wrong.push(await send('ses-a', to, 'Run the deploy.'));
+    const said = '"Two" is Claude Code\'s conversation: send to claude-code:c2, the key the list gives';
+    eq([wrong.map((r) => r && r.outcome), wrong.map((r) => r && r.reason), typed.length - before], [['refused', 'refused'], [said, said], 0],
+      'is refused, under either of OpenCode\'s ids, with the key the list gives, and nothing reaches the source the key names');
+    takesAny = false;
+  }
 
   /* Who takes a request. */
   {

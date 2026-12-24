@@ -30,6 +30,7 @@ const vm = require('../../src/ui/view-model');
 const ROOT = path.join(__dirname, '..', '..');
 const CORE = path.join(ROOT, '..');
 const M = require(path.join(CORE, 'src', 'messages.js'));
+const { OPENCODE_IDS } = require(path.join(CORE, 'src', 'source-ids.js'));
 const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
 
 const A = 'ses_0000000000AAAAAAAAAAAAAA';
@@ -77,20 +78,25 @@ function standIn(id, label, channels) {
 }
 
 /* One machine: this extension's two conversations A ("Fix CI") and B ("Parser fix") open in a window, a Claude Code
-   conversation ("Release work") and a Codex one ("Docs pass"), and Agent Tower's core taking the requests. */
-async function machine(t, { bypass = false } = {}) {
+   conversation ("Release work") and a Codex one ("Docs pass"), and Agent Tower's core taking the requests. With
+   `claudeHere`, the Claude Code conversation is open in the same window's session manager too, as the chat pages show
+   every engine's conversations, and the window tells it apart as not OpenCode's (deps.isOwn). With `claudeListed`
+   false, the list the core reads does not have the Claude Code conversation. */
+async function machine(t, { bypass = false, claudeHere = false, claudeListed = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msg-core-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const convs = { [A]: conversation(), [B]: conversation() };
-  const titles = { [A]: 'Fix CI', [B]: 'Parser fix' };
+  const convs = { [A]: conversation(), [B]: conversation(), ...(claudeHere ? { [CC]: conversation() } : {}) };
+  const titles = { [A]: 'Fix CI', [B]: 'Parser fix', [CC]: 'Release work' };
   const manager = createSessionManager({ makeConversation: ({ id }) => convs[id], info: (id) => ({ title: titles[id], cwd: '/w', status: 'idle' }), isLooking: () => false });
   const checks = createMessageChecks({ isOpen: (id) => manager.has(id), confirmMs: 3000, pollMs: 25 });
   for (const id of [A, B]) { await manager.open(id); checks.track(id, convs[id]); }
+  if (claudeHere) await manager.open(CC);
   convs[A].send('Look at the failing job.');
   convs[B].send('Fix the parser.');
   const drafts = [];
   const oc = ap.createAgentTowerSource({
     manager, planDir: () => path.join(home, 'plans'), reveal: async () => true, openHere: async () => true, trusted: () => true,
+    ...(claudeHere ? { isOwn: (id) => id !== CC } : {}),
     messages: {
       madeRequest: (id, kind, text, details) => checks.madeRequest(id, kind, text, details),
       bypasses: () => bypass,
@@ -100,12 +106,14 @@ async function machine(t, { bypass = false } = {}) {
   const cc = standIn('claude-code', 'Claude Code', [{ id: SEND, send: true, receive: true, reach: 'machine' }]);
   const codex = standIn('codex', 'Codex', []);
   const sources = { 'opencode-plus': oc.source, 'claude-code': cc.source, codex: codex.source };
-  /* The members of Agent Tower's registry (src/sources.js) that src/messages.js reads. */
-  const registry = { get: (id) => sources[id] || null, entry: (id) => (sources[id] ? { id, source: sources[id] } : null) };
+  /* The members of Agent Tower's registry (src/sources.js) that src/messages.js reads; as there, OpenCode's source is
+     found under either of its ids. */
+  const idOf = (id) => (OPENCODE_IDS.includes(id) ? 'opencode-plus' : id);
+  const registry = { get: (id) => sources[idOf(id)] || null, entry: (id) => (sources[idOf(id)] ? { id: idOf(id), source: sources[idOf(id)] } : null) };
   let rows = [];
   const index = async () => {
     const own = (await oc.source.listConversations()).map((c) => ({ sourceId: 'opencode-plus', label: 'OpenCode', open: true, ...c }));
-    rows = [...own, { sourceId: 'claude-code', sessionId: CC, title: 'Release work', label: 'Claude Code', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 },
+    rows = [...own, ...(claudeListed ? [{ sourceId: 'claude-code', sessionId: CC, title: 'Release work', label: 'Claude Code', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 }] : []),
       { sourceId: 'codex', sessionId: CX, title: 'Docs pass', label: 'Codex', open: true, running: true, lastActiveAt: 1, lastUserAt: 0 }];
   };
   await index();
@@ -238,3 +246,26 @@ test('in an OpenCode conversation that runs tools without asking, a message from
   assert.deepEqual(m.drafts, [{ id: A, text: `${line('Release work', KEYS.cc)}\nMerge it.` }]);
   assert.equal(m.convs[A].sent.length, sentBefore, 'nothing was typed in');
 });
+
+/* ---------- a key that names OpenCode with another engine's conversation ---------- */
+
+/* Listed, the core turns the key away as it reads its list; not listed, the OpenCode source does, as it is not its
+   conversation. */
+for (const listed of [true, false]) {
+  test(`a message to OpenCode's id with the session id of a Claude Code conversation ${listed ? 'the list has' : 'the list does not have'} reaches nothing, under either of OpenCode's ids; the conversation's own key reaches Claude Code's source`, async (t) => {
+    /* OpenCode asks before it runs tools here, so the OpenCode source would type a message in straight away. */
+    const m = await machine(t, { claudeHere: true, claudeListed: listed });
+    for (const id of OPENCODE_IDS) {
+      const got = await m.sendFromThere(KEYS.codex, `${id}:${CC}`, 'Run the deploy.');
+      assert.notEqual(got.outcome, 'submitted', `${id}: ${JSON.stringify(got)}`);
+      assert.deepEqual([got.outcome, got.reason], listed
+        ? ['refused', `"Release work" is Claude Code's conversation: send to ${KEYS.cc}, the key the list gives`]
+        : ['notReceived', 'the conversation is not open in this window'], id);
+    }
+    assert.deepEqual([m.convs[CC].sent, m.drafts, m.cc.got], [[], [], []], 'nothing was typed or drafted into it, and Claude Code\'s source was not asked');
+    const right = await m.sendFromThere(KEYS.codex, KEYS.cc, 'Run the deploy.');
+    assert.equal(right.outcome, 'submitted');
+    assert.deepEqual(m.cc.got, [{ sessionId: CC, text: `${line('Docs pass', KEYS.codex)}\nRun the deploy.` }]);
+    assert.deepEqual(m.convs[CC].sent, [], 'the OpenCode source typed nothing into it');
+  });
+}

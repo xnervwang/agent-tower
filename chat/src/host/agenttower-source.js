@@ -12,7 +12,10 @@
  *   conversations   the OpenCode ones open in this window (src/host/session-manager.js); one not open here is not
  *                   running; listAllConversations() adds those of the other windows on this machine
  *                   (src/host/window-states.js). src/host/engine-source.js lists the Claude Code and Codex ones, for
- *                   which deps.isOwn is false
+ *                   which deps.isOwn is false. The session manager has those open too, with their pages, but every
+ *                   member that names a conversation leaves them to their own source: a key that names this source with
+ *                   the session id of one of them would otherwise have it shown, opened, changed or typed into here,
+ *                   past the checks of its own source
  *   focus           reported by the chat editor when its panel comes to the front (focus())
  *   on the screen   with deps.sidebarFront, the one the sidebar shows while the sidebar is open, whatever tab is in
  *                   front (onScreen), so that the session list counts its replies seen
@@ -66,6 +69,8 @@ const LABEL = 'OpenCode';
 const PREFILL_MS = 9500;
 /* How long draft() may take to put a message in the box. */
 const DRAFT_MS = 9500;
+/* The refusal of a change to a conversation of another engine, as engine-source.js words its own. */
+const NOT_OURS = 'this is not an OpenCode conversation';
 
 /* What a session id in a tab's resource may be. */
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -246,6 +251,9 @@ function emitter() {
  *   setModel(sessionId, { model, effort, by, shown })  optional, and needed for the 'setModel' feature: Promise of
  *                      { outcome, reason, model, effort, label, from } (src/host/set-model.js)
  *   steward(sessionId) optional: true while that conversation is a supervisor
+ *   isOwn(sessionId)   optional: false for a conversation of another engine (Claude Code's, Codex's); without it, or
+ *                      when it throws, every conversation counts as OpenCode's, as a new one does whose engine the window
+ *                      does not know yet
  *   log(line)          optional
  */
 function createAgentTowerSource(deps) {
@@ -323,7 +331,9 @@ function createAgentTowerSource(deps) {
 
   async function deliver(sessionId, text) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
-    if (!(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
+    /* A conversation of another engine takes text through its own source, which decides whether a message waits in its
+       box (src/host/engine-source.js); this source's setting is OpenCode's. */
+    if (!ownsId(sessionId) || !(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
     const busy = waitReason(typeof deps.manager.snapshot === 'function' ? deps.manager.snapshot(sessionId) : null);
     if (busy) return { outcome: 'notReceived', reason: busy };
     /* Another conversation's message is not the user's. Where tools run unasked nothing would stop what it asks for,
@@ -434,11 +444,11 @@ function createAgentTowerSource(deps) {
     /* Also one that a chat tab of this window holds without having shown it since VS Code restored it (deps.restored):
        deps.reveal brings that tab to the front, which opens the conversation. */
     reveal(sessionId) {
-      if (!deps.manager.has(sessionId) && !(ownsId(sessionId) && restored(sessionId))) return Promise.resolve(false);
+      if (!ownsId(sessionId) || (!deps.manager.has(sessionId) && !restored(sessionId))) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.reveal(sessionId)).then((r) => r === true, () => false);
     },
 
-    shows(sessionId) { return typeof sessionId === 'string' && !!deps.manager.panelOf(sessionId); },
+    shows(sessionId) { return typeof sessionId === 'string' && ownsId(sessionId) && !!deps.manager.panelOf(sessionId); },
 
     shownIn(sessionId) {
       if (!source.shows(sessionId)) return '';
@@ -447,18 +457,18 @@ function createAgentTowerSource(deps) {
 
     /* `how` as in the list of members above, for a supervisor. */
     openHere(sessionId, _row, how) {
-      if (!trusted() || !sessionOfUri(uriOf(String(sessionId || '')))) return Promise.resolve(false);
+      if (!trusted() || !sessionOfUri(uriOf(String(sessionId || ''))) || !ownsId(String(sessionId))) return Promise.resolve(false);
       const place = how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : undefined;
       return Promise.resolve().then(() => deps.openHere(sessionId, place)).then((r) => r === true, () => false);
     },
 
-    canDeliver(sessionId) { return trusted() && (deps.manager.has(sessionId) || (ownsId(sessionId) && (restored(sessionId) || opensUnshown(sessionId)))); },
+    canDeliver(sessionId) { return trusted() && ownsId(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)); },
 
     /* Never rejects, as Agent Tower requires. */
     prefill(sessionId, text) {
       if (!canPrefill) return Promise.resolve({ outcome: 'notReceived', reason: 'this window cannot fill in a message box' });
       if (!trusted()) return Promise.resolve({ outcome: 'notReceived', reason: 'the workspace is not trusted' });
-      if (typeof sessionId !== 'string' || sessionOfUri(uriOf(sessionId)) !== sessionId) return Promise.resolve({ outcome: 'notReceived', reason: 'no such conversation' });
+      if (typeof sessionId !== 'string' || sessionOfUri(uriOf(sessionId)) !== sessionId || !ownsId(sessionId)) return Promise.resolve({ outcome: 'notReceived', reason: 'no such conversation' });
       if (typeof text !== 'string' || !text) return Promise.resolve({ outcome: 'notReceived', reason: 'there is no text to put in' });
       const deadline = Date.now() + PREFILL_MS;
       let timer = null;
@@ -492,9 +502,11 @@ function createAgentTowerSource(deps) {
   }
   if (messages || supervise) {
     /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise. Never rejects; anything but true
-       refuses the request. */
+       refuses the request. A request of another engine's conversation is that engine's source's to confirm, as for
+       everything this source does with a conversation (ownsId). */
     source.madeRequest = (sessionId, kind, text, details) => Promise.resolve()
       .then(() => {
+        if (!ownsId(sessionId)) return false;
         const by = kind === 'send' ? messages : supervise;
         return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
       })
@@ -506,6 +518,7 @@ function createAgentTowerSource(deps) {
     source.setModel = (sessionId, args) => {
       const end = sourceAnswer;
       if (!trusted()) return Promise.resolve(end({ outcome: 'refused', reason: 'the workspace is not trusted' }));
+      if (!ownsId(sessionId)) return Promise.resolve(end({ outcome: 'refused', reason: NOT_OURS }));
       return Promise.resolve().then(() => deps.setModel(sessionId, args)).then(end,
         (e) => end({ outcome: 'failed', reason: String((e && e.message) || e) }));
     };
@@ -519,6 +532,19 @@ function createAgentTowerSource(deps) {
     for (const k of ['listSessions', 'runSessionAction', 'describeDeletion', 'wantSessionDetail', 'importSessions', 'noteSeen', 'accountInfo', 'sessionsNotice']) {
       source[k] = (...a) => s[k](...a);
     }
+    /* An action on a conversation of another engine (open, rename, delete, close, fork) is refused here, and the
+       session source is asked about this source's own only; a create names none. */
+    source.runSessionAction = async (action, sessionIds, args) => {
+      const ids = action !== 'create' && Array.isArray(sessionIds) ? sessionIds : null;
+      const ours = ids ? ids.map((id) => ownsId(String(id))) : null;
+      if (!ids || ours.every(Boolean)) return s.runSessionAction(action, sessionIds, args);
+      const mine = ids.filter((_, i) => ours[i]);
+      const done = mine.length ? await s.runSessionAction(action, mine, args) : null;
+      const got = done && Array.isArray(done.results) ? done.results : [];
+      let next = 0;
+      const results = ids.map((id, i) => (ours[i] ? got[next++] : { sessionId: String(id), outcome: 'refused', reason: NOT_OURS })).filter(Boolean);
+      return { ...(done || {}), results };
+    };
     /* What the list marks read or unread reaches the tabs of the conversations open here too (deps.seenInList). */
     if (typeof deps.seenInList === 'function') {
       source.noteSeen = (sessionIds, seen) => {

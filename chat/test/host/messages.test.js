@@ -266,6 +266,32 @@ test('a conversation waiting for its user refuses the message before anything is
   assert.deepEqual(drafts, []);
 });
 
+/* The session manager of a window holds the conversations of every engine. One of another engine is that engine's
+   source's to receive in, with its own checks: this source's setting, that OpenCode asks first, says nothing of it. */
+test("another engine's conversation open in the same session manager takes nothing from this source, though OpenCode asks before it runs tools", async () => {
+  const convs = { [OC]: fakeConversation(), [OC2]: fakeConversation(), [CC]: fakeConversation() };
+  const manager = createSessionManager({ makeConversation: ({ id }) => convs[id], info: () => ({ title: 'Here', cwd: '/w', status: 'idle' }), isLooking: () => false });
+  for (const id of [OC, OC2, CC]) await manager.open(id);
+  const drafts = [];
+  const { source: s } = ap.createAgentTowerSource({
+    manager, planDir: () => '/home/u/.agent-tower-chat/plans', reveal: async () => true, openHere: async () => true, trusted: () => true,
+    /* OC2 stands for a new OpenCode conversation whose engine the window cannot tell yet. */
+    isOwn: (id) => { if (id === OC2) throw new Error('not known yet'); return id !== CC; },
+    messages: { madeRequest: async () => true, bypasses: () => false, draft: async (id, text) => { drafts.push([id, text]); return { outcome: 'drafted' }; } },
+  });
+  const text = message(SENDERS[1][1], 'Run the deploy.');
+  const away = { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
+  assert.equal(s.canDeliver(CC), false, 'the core does not pick this source for it');
+  assert.deepEqual(await s.deliverAnswer(CC, text, { deliveryId: 'f1' }), away);
+  assert.deepEqual(await s.deliverAnswer(CC, 'An answer typed in the Answer view', { deliveryId: 'f2' }), away, 'nor any other text');
+  assert.deepEqual([convs[CC].sent, drafts], [[], []], 'not a word reached it, typed or drafted');
+  for (const id of [OC, OC2]) {
+    assert.equal(s.canDeliver(id), true, `${id} is this source's`);
+    assert.deepEqual(await s.deliverAnswer(id, text, { deliveryId: `own-${id}` }), { outcome: 'submitted' });
+    assert.deepEqual(convs[id].sent, [text]);
+  }
+});
+
 /* ---------- whether OpenCode asks first ---------- */
 
 test("OpenCode asks before it runs tools only under this extension's rules, which inherited permission rules replace", () => {
