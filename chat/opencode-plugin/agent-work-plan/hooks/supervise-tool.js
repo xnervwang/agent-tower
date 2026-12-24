@@ -81,7 +81,7 @@ function main(argv, io) {
   } else if (kind === 'open') {
     got = request_open(caller, given(asked, 'folder', ''), given(asked, 'text', ''), { agent: given(asked, 'agent', ''),
       model: given(asked, 'model', ''), effort: given(asked, 'effort', ''), temp: given(asked, 'temp', false),
-      tab: given(asked, 'tab', false), show: given(asked, 'show', false), via: 'tool' });
+      tab: given(asked, 'tab', false), show: given(asked, 'show', false), worktree: given(asked, 'worktree', ''), base: given(asked, 'base', ''), via: 'tool' });
   } else if (kind === 'resume') {
     got = request_resume(caller, given(asked, 'to', ''), given(asked, 'text', ''), { tab: given(asked, 'tab', false),
       show: given(asked, 'show', false), via: 'tool' });

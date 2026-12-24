@@ -812,6 +812,11 @@ const NOT_TICKED_UNSAID_TOOL = ' It was not ticked for you in the Supervisor pan
 const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
   + 'your list held 1000 conversations, the most it can hold.';
 const TEMPORARY = ' It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed.';
+// The name of a new worktree a supervisor opens a conversation in, one folder and branch name, and the most its start
+// may have (Agent Tower's src/supervisors/open-worktree.js NAME and MAX_BASE).
+const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const MAX_BASE = 200;
+const IN_WORKTREE = ' It works in the new worktree %s, on the new branch %s; the worktree is registered as its own, so deleting the conversation offers to remove it.';
 const NOT_TEMPORARY_SAID = ' It could not be made temporary (%s).';
 const CLOSED = "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.";
 const DRAFTED_HERE = "Drafted: it is now the draft of that question in Agent Tower's Answer view, in the VS Code window that "
@@ -859,17 +864,40 @@ function _who(table, key) {
   return t ? pct('"%s" (%s)', t, key) : key;
 }
 
+/* Why `worktree` and `base` cannot name a new worktree and the commit it starts from, or ""; "" for neither. */
+function worktree_fault(worktree, base) {
+  if (typeof worktree !== 'string' || typeof base !== 'string') return 'the worktree and its start are text.';
+  if (base && !worktree) return 'a start needs a new worktree to start: name the worktree too.';
+  if (!worktree) return '';
+  if (!WORKTREE_NAME.test(worktree) || worktree.includes('..') || worktree.endsWith('.') || worktree.endsWith('.lock')) {
+    return pct('the worktree name %r is not one branch and folder name: 1 to 64 letters, digits, dots, underscores and dashes, starting with a letter or a digit.', worktree.slice(0, 80));
+  }
+  if (base && ([...base].length > MAX_BASE || /[\s\u0000-\u001f\u007f]/.test(base) || base.startsWith('-'))) {
+    return pct('the start %r is not a commit, branch or tag name.', base.slice(0, 80));
+  }
+  return '';
+}
+
+/* " It works in the new worktree <path>, on the new branch <branch>; ..." from an open's answer, or "". */
+function in_worktree(result) {
+  const w = is_dict(get(result, 'worktree')) ? get(result, 'worktree') : null;
+  return w && typeof get(w, 'path') === 'string' && w.path ? pct(IN_WORKTREE, w.path, typeof get(w, 'branch') === 'string' && w.branch ? w.branch : '(unknown)') : '';
+}
+
 /**
  * Asks to start a new conversation in `folder`, the VS Code window whose first folder it is, and to send it `text` as
  * its first message: of `agent` (claude, codex, antigravity or opencode; the caller's own when ''), with `model` and
  * `effort` from its first message when given, which Agent Tower checks against what that agent lists. With `temp` it is
- * temporary, with `tab` its tab opens behind the one in front, with `show` in front; by default it has no tab.
+ * temporary, with `tab` its tab opens behind the one in front, with `show` in front; by default it has no tab. With
+ * `worktree` Agent Tower first makes a git worktree of that name, on a new branch of that name, in the main work tree
+ * of `folder`'s repository (.claude/worktrees/<name>), from `base` or else the folder's HEAD, registers it as the new
+ * conversation's and opens the conversation there; then the window's first folder need only be in that repository.
  *   request_open(caller, folder, text, { agent = '', model = '', effort = '', temp = false, tab = false, show = false,
- *                via = 'tool', data = null, wait = WAIT, claimed_wait = ACTION_CLAIMED_WAIT })
+ *                worktree = '', base = '', via = 'tool', data = null, wait = WAIT, claimed_wait = ACTION_CLAIMED_WAIT })
  */
 function request_open(caller, folder, text, ...rest) {
-  const { agent, model, effort, temp, tab, show, via, data: given, wait, claimed_wait } = params(rest, {
-    agent: '', model: '', effort: '', temp: false, tab: false, show: false, via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
+  const { agent, model, effort, temp, tab, show, worktree, base, via, data: given, wait, claimed_wait } = params(rest, {
+    agent: '', model: '', effort: '', temp: false, tab: false, show: false, worktree: '', base: '', via: 'tool', data: null, wait: WAIT, claimed_wait: ACTION_CLAIMED_WAIT });
   const [me, local, data] = _start('open', caller, via, given);
   local.action = 'open';
   if (!me) return _no_caller(local, caller);
@@ -878,7 +906,7 @@ function request_open(caller, folder, text, ...rest) {
     if (why) return _refused(local, what, why);
   }
   const chosen = {};
-  for (const [k, v] of [['agent', agent], ['model', model], ['effort', effort]]) if (v) chosen[k] = v;
+  for (const [k, v] of [['agent', agent], ['model', model], ['effort', effort], ['worktree', worktree], ['base', base]]) if (v) chosen[k] = v;
   const call = Object.assign({ tool: _tool_name('open'), text, folder, temp: truthy(temp) }, chosen, truthy(tab) ? { tab: true } : {}, truthy(show) ? { show: true } : {});
   if (typeof folder !== 'string' || !os_path.isabs(folder)) return _refused(local, 'folder', pct('the folder is an absolute path, not %r.', folder));
   const body = typeof text === 'string' ? strip(text) : '';
@@ -886,6 +914,8 @@ function request_open(caller, folder, text, ...rest) {
   if ([...body].length > MAX_TEXT) return _refused(local, 'text', pct('the first message is longer than %d characters.', MAX_TEXT));
   if (agent && !own(AGENTS, agent)) return _refused(local, 'agent', pct('there is no agent %r; name one of %s.', agent, Object.keys(AGENTS).join(', ')));
   if (effort && !model) return _refused(local, 'effort', 'an effort needs a model: the efforts depend on the model.');
+  const tree_why = worktree_fault(worktree, base);
+  if (tree_why) return _refused(local, 'worktree', tree_why);
   if (truthy(tab) && truthy(show)) return _refused(local, 'show', 'give tab or show, not both.');
   const own_source = steward_table.parse(me)[0];
   const opens = agent || Object.keys(AGENT_SOURCE).find((a) => AGENT_SOURCE[a] === own_source) || '';
@@ -1067,7 +1097,7 @@ function _action_said(result, kind, local, lines, outcome, reason) {
       model ? pct(', started with %s%s', model, _effort_words(effort)) : '') : '';
     const made = get(local, 'temp') !== true ? '' : get(result, 'temporary') === true ? TEMPORARY
       : pct(NOT_TEMPORARY_SAID, or(get(result, 'temporaryReason'), 'the window did not say why'));
-    lines.push(OPENED + what + (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') + _ticked(result) + made);
+    lines.push(OPENED + what + in_worktree(result) + (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') + _ticked(result) + made);
     const sid = py_str(or(get(result, 'sessionId'), ''));
     const key = py_str(or(get(result, 'key'), ''));
     lines.push(key ? pct('Its key: %s', key) : sid ? pct('Session id: %s', sid) : 'Its key was not known yet; it is in the Supervisor panel.');
@@ -1255,4 +1285,5 @@ module.exports = {
   _effort_words, request_model, _model_said, _said_line, _said, describe, succeeded,
   AGENTS, AGENT_SOURCE, NOT_TEMPORARY, ARCHIVE_MAX, TRANSFER_MAX, MAX_REASON, ACTION_CLAIMED_WAIT, ACTION_KINDS,
   request_open, request_resume, request_close, request_archive, request_transfer, request_draft,
+  WORKTREE_NAME, MAX_BASE, IN_WORKTREE, worktree_fault, in_worktree,
 };
