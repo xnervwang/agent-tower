@@ -11,7 +11,8 @@
  * Each state of BUBBLES (doing, waiting, discussing, todo) that has open rows gets a bubble counting them, except rows
  * waiting for the user's answer: they are counted in a solid "N to decide" part, so the numbers add up to the open rows
  * that are not parked. The waiting rows handed to another conversation (`waitingOn: session`, `handoff` in the summary)
- * are counted in a bubble of their own, `handoff`, before the clock of the other waiting rows and in doing's blue. Narrower
+ * are counted in a bubble of their own, `handoff`, before the clock of the other waiting rows: doing's blue as a 1px
+ * outline with no fill, its icon and number in that blue, so it stands apart from the solid doing bubble. Narrower
  * than COMPACT_BELOW (400 CSS pixels), the bar leaves out the word Plan at its start and the arrow at its end, and "to
  * decide" shows only its number.
  *
@@ -73,6 +74,8 @@ var agentTowerPlanBar = (function () {
   /* A bubble that is not a state is drawn in the colours of this state: the handed-off rows in doing's blue, darkened
      in a light theme as doing is. */
   var LIKE = { handoff: 'doing' };
+  /* Bubbles drawn as an outline in their colour with no tint: the edge, the icon and the number all in it. */
+  var OUTLINE = { handoff: true };
   var hue = function (state) { return LIKE[state] || state; };
   /* In a light theme, the percentage of black mixed into the icon of these states, in the bubbles and the hover list:
      without it the doing and discussing icons read at under 3:1 against their bubble's tint, and the discussing one at
@@ -231,6 +234,7 @@ var agentTowerPlanBar = (function () {
     + '.apb-plan{display:flex;align-items:center;gap:6px;flex:none;align-self:stretch;margin-left:-' + LEFT + 'px;padding-left:' + LEFT + 'px}'
     + '.apb-name{flex:none;font-weight:700}'
     + '.apb-b{' + pill + 'padding:0 calc(7px - var(--apb-edge)) 0 calc(5px - var(--apb-edge))}'
+    + '.apb-b[data-outline]{--apb-edge:1px}'
     + '.apb-text{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.apb-dim{color:' + MUTED + '}'
     + '.apb-gap{flex:1 1 0;min-width:0}'
@@ -600,7 +604,15 @@ var agentTowerPlanBar = (function () {
         b.setAttribute('data-state', m.bubbles[i].state);
         b.setAttribute('data-key', m.bubbles[i].state);
         var tone = hue(m.bubbles[i].state);
-        b.style.background = 'color-mix(in srgb, ' + COLOR[tone] + (QUIET[tone] ? ' var(--apb-quiet)' : ' var(--apb-tint)') + ', transparent)';
+        if (OUTLINE[m.bubbles[i].state]) {
+          /* Its edge is taken out of the padding (data-outline sets --apb-edge), so the bubble keeps its size. */
+          b.setAttribute('data-outline', '');
+          b.style.border = '1px solid ' + ink(m.bubbles[i].state);
+          b.style.color = ink(m.bubbles[i].state);
+          b.style.background = 'transparent';
+        } else {
+          b.style.background = 'color-mix(in srgb, ' + COLOR[tone] + (QUIET[tone] ? ' var(--apb-quiet)' : ' var(--apb-tint)') + ', transparent)';
+        }
         b.appendChild(icon(doc, m.bubbles[i].state, ink(m.bubbles[i].state)));
         b.appendChild(part(doc, 'span', '', String(m.bubbles[i].n)));
         el.appendChild(b);
@@ -768,7 +780,7 @@ var agentTowerPlanBar = (function () {
     return bar;
   }
 
-  return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET, LIKE: LIKE, ICON: ICON,
+  return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET, LIKE: LIKE, OUTLINE: OUTLINE, ICON: ICON,
     DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_MIX: LEAD_MIX, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
     langOf: langOf, waitOf: waitOf, model: model, create: create };
 })();

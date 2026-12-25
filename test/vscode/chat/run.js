@@ -2270,7 +2270,9 @@ async function main() {
                 const bubbles = {};
                 for (const x of bar.querySelectorAll('.apb-b')) {
                   const s = x.dataset.state;
-                  const fill = over(parse(getComputedStyle(x).backgroundColor), under);
+                  /* A bubble drawn as an outline has no fill: its edge is what stands out from the bar. */
+                  const outline = x.hasAttribute('data-outline');
+                  const fill = over(parse(outline ? getComputedStyle(x).borderTopColor : getComputedStyle(x).backgroundColor), under);
                   const glyph = x.querySelector('.apb-icon');
                   const icon = parse(getComputedStyle(glyph).color);
                   const drawn = over(icon, under);
@@ -2278,7 +2280,8 @@ async function main() {
                      --apb-deep-<state>. */
                   const deep = getComputedStyle(glyph).getPropertyValue(`--apb-deep-${tone(s)}`).trim() || '0%';
                   bubbles[s] = { icon: drawn.map(Math.round), off: off(icon, probe(`color-mix(in srgb, var(--vscode-${theme[tone(s)]}), black ${deep})`)), deep,
-                    grey: Math.max(...drawn) - Math.min(...drawn) <= 16,
+                    grey: Math.max(...drawn) - Math.min(...drawn) <= 16, outline,
+                    number: outline ? off(parse(getComputedStyle(x).color), icon) : 0,
                     fill: fill.map(Math.round), apart: Math.round(Math.hypot(...fill.map((v, i) => v - under[i]))) };
                 }
                 const q = bar.querySelector('.apb-q');
@@ -2321,7 +2324,7 @@ async function main() {
                 if (name) {
                   const hc = /High Contrast/.test(theme);
                   await shot(name, { features: ['plan bar', 'plan bar bubbles', ...(hc ? ['context ring in high contrast'] : [])],
-                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then five small rounded bubbles, each with an icon and a number on a light tint of the icon's colour: a blue triangle 1, a blue arrow leaving an open box 1, a grey clock 1, an amber speech bubble 1 and a purple circle 2; the two grey bubbles have the same tint, the palest of the five. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The five bubbles must be easy to tell apart, the two grey ones by their icons, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
+                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then five small rounded bubbles, each with an icon and a number: a blue triangle 1, an arrow leaving an open box and 1 both in that blue inside a thin blue outline with no fill, a grey clock 1, an amber speech bubble 1 and a purple circle 2, the four filled ones on a light tint of the icon's colour, the grey one's the palest. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The five bubbles must be easy to tell apart, the two blue ones by the outline and their icons, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
                     part: '#workbench\\.parts\\.editor' });
                 }
                 if (status) {
@@ -2332,10 +2335,11 @@ async function main() {
               }
               await setTheme('Default Dark Modern', 'vs-dark');
               const good = (l) => l.themed && l.colours && Object.values(l.colours.bubbles).every((b) => b.off <= 2 && b.apart >= 12)
-                && l.colours.bubbles.waiting.grey && !l.colours.bubbles.handoff.grey && !l.colours.bubbles.doing.grey && !l.colours.bubbles.discussing.grey
+                && l.colours.bubbles.waiting.grey && !l.colours.bubbles.handoff.grey && l.colours.bubbles.handoff.outline && l.colours.bubbles.handoff.number <= 2
+                && !l.colours.bubbles.doing.outline && !l.colours.bubbles.doing.grey && !l.colours.bubbles.discussing.grey
                 && l.colours.ask.off <= 2 && l.colours.ask.words >= 4.5;
               check(looks.every((l) => !/High Contrast/.test(l.theme) || good(l)) && looks.filter((l) => !/High Contrast/.test(l.theme)).every(good),
-                "each bubble's icon has its state's theme colour, darkened by the plan bar's share of black in a light theme (waiting's a neutral grey, the handed-off rows' the blue of doing), and its tint stands out from the bar, and \"to decide\" is the amber of discussing with text at a contrast of 4.5:1 or more, in every theme", looks.map((l) => [l.theme, l.colours]));
+                "each bubble's icon has its state's theme colour, darkened by the plan bar's share of black in a light theme (waiting's a neutral grey, the handed-off rows' the blue of doing, as an outline with no fill and its number in that blue), and its tint stands out from the bar, and \"to decide\" is the amber of discussing with text at a contrast of 4.5:1 or more, in every theme", looks.map((l) => [l.theme, l.colours]));
               check(looks.filter((l) => /High Contrast/.test(l.theme)).every((l) => parseFloat(l.send.width) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(l.send.colour)),
                 'in the high contrast themes the send button has an outline, like VS Code\'s own buttons', looks.map((l) => [l.theme, l.send]));
               /* rgb() has channels of 0 to 255; color(srgb …), which color-mix() resolves to, has them from 0 to 1. */
@@ -2367,7 +2371,7 @@ async function main() {
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 5 && narrow.ask === '2',
                 'narrower than 400 pixels the bar drops Plan and the arrow, keeps its bubbles, and "to decide" keeps only its number', narrow);
               await shot('04b8-plan-bar-bubbles-narrow', { features: ['plan bar', 'plan bar bubbles'],
-                expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the five bubbles (blue 1, blue arrow 1, grey clock 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Plan" and no arrow.',
+                expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the five bubbles (blue 1, blue outlined arrow 1, grey clock 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Plan" and no arrow.',
                 part: '#workbench\\.parts\\.editor' });
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = ''; });
               await until(async () => { const p = await parts(); return p && p.compact === '0' ? p : null; }, 10000);
