@@ -11,6 +11,9 @@
  *              resident memory, CPU time, open file handles and threads; the host's and the extension host's
  *              descendants, with the zombies among them (procs.js)
  *   heaps      V8's heap statistics of the conversation host (inspector.js) and of the extension host (a call())
+ *   loop       the conversation host's event loop delay since the regular sample before (inspector.js LOOP_DELAY): its
+ *              99th percentile, longest and mean, in ms; setup() starts recording it, and the samples around a reload
+ *              do not read it, so that each regular sample's covers the time since the one before
  *   typing     30 letters typed into the message box of a Claude Code page given a 600-row log, the way
  *              test/vscode/chat/lib/typing-lag.js times a key (key down to the end of the frame that shows it): the
  *              median and the 95th percentile
@@ -141,6 +144,8 @@ function create(t) {
     await until(async () => { const s = await ext('return api.test.snapshot(arg);', id).catch(() => null); return s && s.lastReplyAt && s.activity === 'stopped' ? s : null; }, 60000, 1000);
     await ext('return api.test.rename(arg.id, arg.title);', { id, title: 'Typing probe' }).catch(() => {});
     probe = { id };
+    /* The host's event loop delay is recorded from here on, so that the first sample has it too. */
+    await loopDelay();
     return id;
   }
 
@@ -311,6 +316,7 @@ function create(t) {
     const out = {};
     try { out.procs = await processes(); } catch (e) { out.procs = err(e); }
     try { out.heap = await heaps(out.procs && out.procs.host ? out.procs.host.pid : 0); } catch (e) { out.heap = err(e); }
+    out.loop = { host: await loopDelay() };
     out.latency = {};
     try { out.latency.typing = await typing(); } catch (e) { out.latency.typing = err(e); }
     try { out.latency.openLong = await openLong(); } catch (e) { out.latency.openLong = err(e); }
@@ -336,6 +342,15 @@ function create(t) {
     if (!insp || insp.pid !== pid || insp.error) { if (insp && insp.close) insp.close(); insp = await inspector.attach(pid); }
     if (insp.error) return { error: insp.error };
     return { insp, pid };
+  }
+
+  /* The conversation host's event loop delay since the regular sample before (inspector.js LOOP_DELAY): { pid, count,
+     p99, max, mean, min, ms }, { pid, started: true } from a host this asks for the first time, or { error }. */
+  async function loopDelay() {
+    try {
+      const h = await hostInspector();
+      return h.error ? h : await h.insp.loopDelay();
+    } catch (e) { return err(e); }
   }
 
   /* A heap snapshot of the conversation host, gzipped into `file`: { bytes } or { error }. */

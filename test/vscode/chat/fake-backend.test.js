@@ -54,6 +54,13 @@ const folder = () => {
 };
 const texts = (c) => c.events.filter((e) => e.type === 'text').map((e) => e.delta).join('');
 const db = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8'));
+/* `fn()` with the chat pages' folder at a new folder of its own, which the backends it makes keep their sessions in,
+   away from the timers the other tests leave; resolves to what `fn(home)` resolves to. */
+async function apart(fn) {
+  const home = fs.mkdtempSync(path.join(HOME, 'apart-'));
+  process.env.AGENT_TOWER_CHAT_HOME = home;
+  try { return await fn(home); } finally { process.env.AGENT_TOWER_CHAT_HOME = HOME; }
+}
 
 test('a turn stopped by closing its window is ended in the history a new window loads, as OpenCode\'s history does', async () => {
   const oc = createOpenCode();
@@ -446,3 +453,102 @@ test('Send now on a message held behind a wait for that file stops the turn at o
     await oc.dispose();
   }
 });
+
+test('the sessions are read from their file only once it has changed: listing them, isChild and the events of a turn read it no more, and a change another process makes is read once', () => apart(async (home) => {
+  const file = path.join(home, 'fake-backend.json');
+  const oc = createOpenCode();
+  const c = await oc.createSession(folder());
+  /* Every read of the file, whichever call it goes through. */
+  const real = { readFileSync: fs.readFileSync, openSync: fs.openSync };
+  let reads = 0;
+  fs.readFileSync = function readFileSync(p, ...rest) { if (p === file) reads++; return real.readFileSync.call(this, p, ...rest); };
+  fs.openSync = function openSync(p, ...rest) { if (p === file) reads++; return real.openSync.call(this, p, ...rest); };
+  let afterTurn = -1, afterChange = -1, child = null;
+  try {
+    for (let i = 0; i < 50; i++) oc.isChild(c.id);
+    await oc.listSessions();
+    await c.send('Say: kept in memory');
+    await until(() => c.events.some((e) => e.type === 'turnEnd'));
+    await oc.listSessions();
+    afterTurn = reads;
+    /* A window test writes the file in place, as one that sets up a session for a step does. */
+    const d = JSON.parse(real.readFileSync(file, 'utf8'));
+    d.sessions.ses_outside = { id: 'ses_outside', title: 'Written outside', cwd: home, parent: c.id, lastActiveAt: 1, lastUserAt: 0, lastReplyAt: 0, events: [] };
+    fs.writeFileSync(file, JSON.stringify(d));
+    child = [oc.isChild('ses_outside'), oc.isChild('ses_outside')];
+    afterChange = reads;
+  } finally {
+    Object.assign(fs, real);
+  }
+  assert.equal(afterTurn, 0, 'nothing read the file while it stayed as this backend wrote it');
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).sessions[c.id].events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'kept in memory', 'each event still went to the file');
+  assert.deepEqual([child, afterChange], [[true, true], 1], 'the file another process changed was read once, and what it says counts');
+  await oc.dispose();
+}));
+
+test('two backends on one file, as the window and the conversation host each have one: each reads what the other wrote, and neither write loses the other\'s', () => apart(async (home) => {
+  const a = createOpenCode();
+  const b = createOpenCode();
+  const ca = await a.createSession(folder());
+  assert.deepEqual((await b.listSessions()).map((r) => r.id), [ca.id], 'b lists the session a made');
+  const cb = await b.createSession(folder());
+  assert.deepEqual((await a.listSessions()).map((r) => r.id).sort(), [ca.id, cb.id].sort(), 'and a the one b made');
+  await ca.send('Say: from a');
+  await until(() => ca.events.some((e) => e.type === 'turnEnd'));
+  await b.renameSession(ca.id, 'Renamed by b');
+  await a.renameSession(cb.id, 'Renamed by a');
+  await ca.send('Say: again');
+  await until(() => ca.events.filter((e) => e.type === 'turnEnd').length === 2);
+  const saved = JSON.parse(fs.readFileSync(path.join(home, 'fake-backend.json'), 'utf8')).sessions;
+  assert.deepEqual([saved[ca.id].title, saved[cb.id].title], ['Renamed by b', 'Renamed by a'], "each rename is kept, whichever backend wrote last");
+  assert.equal(saved[ca.id].events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'from aagain', "a's events are kept around b's rename");
+  assert.deepEqual((await b.listSessions()).map((r) => r.title).sort(), ['Renamed by a', 'Renamed by b']);
+  await a.dispose();
+  await b.dispose();
+}));
+
+test('a conversation tells what it still waits for, as OpenCode does: a listener that comes while no turn runs at once, a change of its commands and subagents running, and the end of each turn', () => apart(async (home) => {
+  const fake = require('../../../chat/test/vscode/fake-backend');
+  assert.equal(fake.REPORTS_PENDING, true, 'the module says its conversations report it');
+  const before = process.env.AGENT_TOWER_CHAT_TEST_BACKEND;
+  process.env.AGENT_TOWER_CHAT_TEST_BACKEND = require.resolve('../../../chat/test/vscode/fake-backend');
+  let engine;
+  try { engine = require('../../../src/engines/opencode').createEngine({}); } finally { if (before === undefined) delete process.env.AGENT_TOWER_CHAT_TEST_BACKEND; else process.env.AGENT_TOWER_CHAT_TEST_BACKEND = before; }
+  assert.equal(engine.reportsPending, true, 'so the conversation host closes one of them once it is idle (src/engines/contract.js reportsPending)');
+  await engine.dispose();
+
+  const oc = createOpenCode();
+  const c = await oc.createSession(folder());
+  const said = (x) => `${x.kind}:${x.label}`;
+  const heard = [];
+  c.on((ev) => { if (ev.type === 'pending') heard.push(ev.items.map(said)); });
+  await until(() => heard.length);
+  assert.deepEqual(heard, [[]], 'a listener that comes while no turn runs is told that nothing is left');
+  await c.send('Demo: page-bg-ends');
+  const during = [];
+  const off = c.on((ev) => { if (ev.type === 'pending') during.push(ev.items.map(said)); });
+  await c.idle();
+  off();
+  assert.deepEqual(heard.slice(1, 3), [['command:npm run watch'], ['command:npm run watch', 'command:npm test']], 'each command that goes to the background is told as it starts');
+  assert.deepEqual(heard[heard.length - 1], ['command:npm run watch'], 'the end of the turn tells the one still running');
+  assert.deepEqual(during[0], ['command:npm run watch'], 'a listener that comes while a turn runs hears of it with the next change, not at once');
+  heard.length = 0;
+  await c.send('Demo: page-bg-last');
+  await c.idle();
+  assert.deepEqual(heard, [[], []], 'its end, and the end of the turn, each say nothing is left');
+  heard.length = 0;
+  await c.send('Demo: helper');
+  await c.idle();
+  assert.deepEqual(heard[heard.length - 1], ['subagent:Look through the notes'], 'a subagent that runs is told by its title');
+  assert.equal(c.events.some((e) => e.type === 'pending'), false, "it goes to the listeners alone, not among the conversation's own events");
+  const saved = JSON.parse(fs.readFileSync(path.join(home, 'fake-backend.json'), 'utf8')).sessions[c.id];
+  assert.equal(saved.events.some((e) => e.type === 'pending'), false, "nor into the session's record, as OpenCode's history has none");
+  c.dispose();
+  const again = await createOpenCode().openSession(c.id);
+  const told = [];
+  again.on((ev) => { if (ev.type === 'pending') told.push(ev.items.map(said)); });
+  await until(() => told.length);
+  assert.deepEqual(told, [['subagent:Look through the notes']], 'opened again, it tells the work its history left running');
+  again.dispose();
+  await oc.dispose();
+}));
