@@ -8,12 +8,17 @@
  * (run.js ownWindow), on a home made here with the files of a few agents in it, never the real one:
  *   ~/.claude/skills/at-summarize (Claude Code's, and OpenCode's), ~/.claude/CLAUDE.md, ~/.claude/rules/at-style.md,
  *   ~/.agents/skills/at-shared (Codex's, Antigravity's and OpenCode's), ~/.gemini/skills a link to ~/shelf/skills with
- *   at-linked in it, an Antigravity plugin in ~/.gemini/config/plugins/at-tools with its skill at-deploy-check, and in the
- *   window's workspace folder .claude/skills/at-build, taken away again at the end.
+ *   at-linked in it, an Antigravity plugin in ~/.gemini/config/plugins/at-tools with its skill at-deploy-check, Agent
+ *   Tower's work plan plugin agent-work-plan for Claude Code registered as Claude Code registers it (installed_plugins.json
+ *   and known_marketplaces.json, a directory marketplace at-market in ~/markets, of another name and folder than the
+ *   copy Agent Tower stages in ~/.agent-tower/marketplace/claude), and in the window's workspace folder
+ *   .claude/skills/at-build, taken away again at the end.
  *
  * AF1. The activity bar has the container's entry, Agent Tower - Agent Files, drawn as the library codicon.
- * AF2. Its view lists the three groups, User, Workspace and Plugins; a folder several agents read names them, and the
- *   linked one says where it points; a skill's hover gives its description.
+ * AF2. Its view lists the three groups, User, Workspace and Plugins; under Plugins, agent-work-plan has a row described
+ *   Claude Code and, with the copy Agent Tower installs in ~/.gemini/config/plugins, one described Antigravity, as
+ *   at-tools is; a folder several agents read names them, and the linked one says where it points; a skill's hover gives
+ *   its description.
  * AF3. New Skill from the title bar: a pick of the skills folders, the name and the description; the SKILL.md made with
  *   both opens. New Rule on the rules folder makes the rule.
  * AF4. Rename on the new skill renames its folder and the name in its SKILL.md; Delete asks first, Cancel keeps it, Move
@@ -50,6 +55,21 @@ async function run(t) {
   const plugin = path.join(home, '.gemini', 'config', 'plugins', 'at-tools');
   put(path.join(plugin, 'plugin.json'), JSON.stringify({ name: 'at-tools' }));
   const pluginSkill = put(path.join(plugin, 'skills', 'at-deploy-check', 'SKILL.md'), fm('at-deploy-check', 'Checks a deploy'));
+  /* Agent Tower's work plan plugin for Claude Code as Claude Code registers it, which the Claude stand-in does not:
+     installed_plugins.json and known_marketplaces.json name a plugin of a directory marketplace, loaded in place. Agent
+     Tower stages its own copy in ~/.agent-tower/marketplace/claude as the window starts, so this one's marketplace has a
+     name and a folder of its own. */
+  const claudeMarket = path.join(home, 'markets', 'at-market');
+  put(path.join(claudeMarket, '.claude-plugin', 'marketplace.json'), JSON.stringify({ name: 'at-market', owner: { name: 'at' },
+    plugins: [{ name: 'agent-work-plan', source: './agent-work-plan', version: '1.0.0' }] }));
+  put(path.join(claudeMarket, 'agent-work-plan', '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'agent-work-plan', version: '1.0.0' }));
+  put(path.join(claudeMarket, 'agent-work-plan', 'skills', 'at-keep-plan', 'SKILL.md'), fm('at-keep-plan', 'Keeps the work plan'));
+  const claudePlugins = path.join(home, '.claude', 'plugins');
+  put(path.join(claudePlugins, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'agent-work-plan@at-market': [{ scope: 'user',
+    installPath: path.join(claudePlugins, 'cache', 'at-market', 'agent-work-plan', '1.0.0'), version: '1.0.0' }] } }));
+  put(path.join(claudePlugins, 'known_marketplaces.json'), JSON.stringify({ 'at-market': { source: { source: 'directory', path: claudeMarket }, installLocation: claudeMarket } }));
+  /* Agent Tower's own copy for Antigravity, which it installs as the window starts. */
+  const agyWorkPlan = path.join(home, '.gemini', 'config', 'plugins', 'agent-work-plan');
   /* The workspace folder is the first window's: what is made in it here is taken away at the end. */
   const wsClaude = path.join(prof.folder, '.claude');
   const hadClaude = fs.existsSync(wsClaude);
@@ -124,7 +144,15 @@ async function run(t) {
     await exec('agentTower.agentFiles.focus');
     const groups = await until(async () => { const r = await rows(); return r && ['User', 'Workspace', 'Plugins'].every((g) => r.some((x) => x.title === g && x.level === 1)) ? r : null; }, 20000, 300);
     check(!!groups, `${NAME}: the view lists three groups, User, Workspace and Plugins`, groups || await rows());
-    const at = (...p) => path.join('~', ...p);
+    /* The plugin rows, level 2 under Plugins as the folders are under User: title and description. agent-work-plan has a
+       row for each agent it is installed for. */
+    const pluginsOf = (r) => (r || []).filter((x) => x.level === 2 && (x.title === 'agent-work-plan' || x.title === 'at-tools')).map((x) => `${x.title} (${x.description})`).sort();
+    const pluginsWanted = () => ['agent-work-plan (Claude Code)', 'at-tools (Antigravity)', ...(fs.existsSync(agyWorkPlan) ? ['agent-work-plan (Antigravity)'] : [])].sort();
+    const plugins = await until(async () => { const got = pluginsOf(await rows()); return JSON.stringify(got) === JSON.stringify(pluginsWanted()) ? got : null; }, 20000, 300);
+    check(!!plugins, `${NAME}: under Plugins each plugin is described by its agent: agent-work-plan as Claude Code registered it says Claude Code, those in ~/.gemini/config/plugins say Antigravity, one row each`,
+      { got: pluginsOf(await rows()), wanted: pluginsWanted() });
+    if (!fs.existsSync(agyWorkPlan)) console.log(`  note  ${NAME}: Agent Tower did not install its Antigravity copy here; agent-work-plan has the Claude Code row only`);
+    const at =(...p) => path.join('~', ...p);
     const shared = await rowNamed(at('.agents', 'skills'));
     check(!!shared && ['Codex', 'Antigravity', 'OpenCode'].every((a) => shared.description.includes(a)), `${NAME}: ~/.agents/skills is described by the three agents that read it`, shared);
     const claudeSkills = await rowNamed(at('.claude', 'skills'));
@@ -152,7 +180,7 @@ async function run(t) {
     check(!!hover && hover.includes('Summarizes the day\'s changes'), `${NAME}: a skill's hover gives the description in its front matter`, hover);
     await page.mouse.move(2, 300).catch(() => {});
     await shot('agent-files-02-sidebar', { on: page, part: SIDEBAR, features: ['agent-files'],
-      expect: 'The side bar titled AGENT TOWER - AGENT FILES, with buttons for a new folder, a new file and refresh at its top right. Three groups: User (described ~), Workspace and Plugins. Under User, folders named by their paths from ~, such as ~/.claude/skills described "Claude Code, OpenCode", ~/.agents/skills described with Codex, Antigravity and OpenCode, and ~/.gemini/skills described "Antigravity → ~/shelf/skills"; some folders are open, showing skills with a book icon (at-summarize, at-shared) and a rule file at-style.md. Under Plugins, at-tools (Antigravity) with its skill at-deploy-check. No error.' });
+      expect: 'The side bar titled AGENT TOWER - AGENT FILES, with buttons for a new folder, a new file and refresh at its top right. Three groups: User (described ~), Workspace and Plugins. Under User, folders named by their paths from ~, such as ~/.claude/skills described "Claude Code, OpenCode", ~/.agents/skills described with Codex, Antigravity and OpenCode, and ~/.gemini/skills described "Antigravity → ~/shelf/skills"; some folders are open, showing skills with a book icon (at-summarize, at-shared) and a rule file at-style.md. Under Plugins, agent-work-plan described "Claude Code", agent-work-plan described "Antigravity" (Agent Tower\'s own copy for each agent), and at-tools (Antigravity) open with its skill at-deploy-check. No error.' });
 
     // AF3. New Skill from the title bar, New Rule on the rules folder.
     const making = exec('agentTower.agentFiles.newSkill');
