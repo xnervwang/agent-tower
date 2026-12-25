@@ -178,7 +178,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
-const { createRecentPicks, settleRecentPicks, openCodeEffortOf } = require('./src/host/recent-models');
+const { createRecentPicks, settleRecentPicks, openCodeEffortOf, lastOpenCodeModel, keepOpenCodePick } = require('./src/host/recent-models');
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -4895,9 +4895,10 @@ function start(context, log, gate, channel, core) {
          mode instead ('' to forget it), so that a test step can start from the state a window has when nothing was
          chosen before it. */
       claudeLastMode: (mode) => (mode === undefined ? String(context.globalState.get(CLAUDE_MEMO.lastMode) || '') : Promise.resolve(context.globalState.update(CLAUDE_MEMO.lastMode, mode || undefined)).then(() => true)),
-      /* The same for the OpenCode model new OpenCode conversations take while the model setting names none of OpenCode's
-         (src/host/models.js KEPT_KEY). */
-      openCodeKept: (model) => (model === undefined ? String(context.globalState.get(OPENCODE_KEPT) || '') : Promise.resolve(context.globalState.update(OPENCODE_KEPT, model || undefined)).then(() => true)),
+      /* The same for the OpenCode model new OpenCode conversations take while the model setting names none of OpenCode's,
+         the first of Recent models (src/host/models.js KEPT_KEY): a model given goes first, '' empties the list. */
+      openCodeKept: (model) => (model === undefined ? lastOpenCodeModel(context.globalState)
+        : Promise.resolve(model ? keepOpenCodePick(context.globalState, { model }) : context.globalState.update(OPENCODE_KEPT, undefined)).then(() => true)),
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
