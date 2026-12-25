@@ -541,7 +541,9 @@ async function onePage(t, p, theme) {
     // Table: the map's tables in the picture's place, no dialog; Graph: the picture again. A subagent's card: its
     // details beside the picture.
     await press(f, PILL, `${label}: the pill`);
-    await when((r) => r.on && r.things.length >= 10);
+    /* The view asks the extension for the conversation's own map as it shows, whose answer can come after the step's
+       map and links: they are given again until the view draws them (a Codex page's turn kept ended). */
+    await fed(f, engine, when, engine !== 'codex');
     await press(f, '#mapView .mv-side .mv-mode-table', `${label}: Table`);
     const tabled = await when((r) => r.on && !!r.tables && r.tables.length >= 4 && !r.canvas);
     const keys = tabled ? tabled.tables.map((t) => t.key).join(',') : '';
