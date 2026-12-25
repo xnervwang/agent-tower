@@ -3809,6 +3809,15 @@
   const shared = typeof window === 'object' && window && typeof window.ChatVsCodeApi === 'function' ? window.ChatVsCodeApi : null;
   if (!shared && typeof acquireVsCodeApi !== 'function') return;
   const api = shared ? shared() : acquireVsCodeApi();
+  /* A page VS Code built again from the HTML it first came with, after the conversation started for its first message
+     took it over ('adopt'): the inline script gave it that conversation's panel's id again from what the page kept, and
+     it names that conversation and its folders again, before anything here reads them (src/ui/page-rebuild.js
+     pageWatch). */
+  const takeover = typeof window === 'object' && window && window.ChatTakeover;
+  if (takeover && document.body) {
+    if (takeover.conversation) document.body.dataset.conversation = takeover.conversation;
+    if (takeover.cwd) document.body.dataset.cwd = takeover.cwd;
+  }
   const C = window.ChatComposer;
   /* The keys that start a new line where Enter would send (media/enter-keys.js). chordSecond says whether the key being
      pressed is the second key of one of VS Code's chords; a capture listener sets it before anything on the page
@@ -21109,6 +21118,11 @@
       if (typeof m.cwd === 'string' && m.cwd) document.body.dataset.cwd = m.cwd;
       /* The id of the panel that has the page now, which every message from here on carries (page-rebuild.js pageWatch). */
       if (typeof m.pageId === 'string' && m.pageId) document.documentElement.dataset.pageId = m.pageId;
+      /* Kept in the page's saved state, for the page VS Code builds again from the HTML the page came with, which names
+         the panel and the conversation it was built for (page-rebuild.js pageWatch). */
+      if (typeof window.ChatKeepTakeover === 'function') {
+        window.ChatKeepTakeover({ pageId: document.documentElement.dataset.pageId || '', conversation: document.body.dataset.conversation || '', cwd: document.body.dataset.cwd || '' });
+      }
       marked = new Set();
       for (const [part, type] of [[CT, 'cxTimelineReady'], [CX, 'codexReady'], [CC, 'codexCmdsReady'], [CL, 'claudeReady'], [window.ChatHistory, 'historyReady']]) {
         if (part) api.postMessage({ type });
