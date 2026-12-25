@@ -177,7 +177,17 @@ const shots = [
   },
 ];
 
-/* The agent map view of each kind of chat page, by the toggle beside Focus view. */
+/* Shows the agent map view on chat page `f`: by the pill under the message box where it shows, or else as the extension
+   shows it when the dependency graph asks for this conversation on its map (chat-panel.js wantMap, 'mapView'). */
+const showMap = (f) => f.evaluate(() => {
+  if (document.body.classList.contains('map-view')) return true;
+  const bg = document.getElementById('background');
+  const pill = bg && !bg.hidden ? bg.querySelector(':scope > summary') : null;
+  if (pill) pill.click(); else window.postMessage({ type: 'mapView', on: true }, '*');
+  return true;
+}).catch(() => false);
+
+/* The agent map view of each kind of chat page. */
 for (const kind of ['claude', 'codex', 'opencode']) {
   shots.push({
     /* The Claude Code page's is the handbook's picture of the view (docs/chat.md). */
@@ -187,8 +197,7 @@ for (const kind of ['claude', 'codex', 'opencode']) {
       const f = await t.open(kind, 0);
       if (!f) { t.log(`depgraph-map-${kind}: the page did not open`); return; }
       await t.sleep(1500);
-      const ok = await f.evaluate(() => { const b = document.getElementById('mapBtn'); if (b && !b.hidden) { b.click(); return true; } return false; });
-      if (!ok) t.log(`depgraph-map-${kind}: no map view button`);
+      if (!(await showMap(f))) t.log(`depgraph-map-${kind}: the page did not take the map view`);
       await t.sleep(3000);
     },
     area: (t) => t.editor(),
@@ -204,7 +213,7 @@ shots.push({
     const f = await t.open('claude', 0);
     if (!f) { t.log('depgraph-map-claude-light: the page did not open'); return; }
     await t.sleep(1500);
-    await f.evaluate(() => { const b = document.getElementById('mapBtn'); if (b && !b.hidden && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+    await showMap(f);
     await t.sleep(3000);
   },
   area: (t) => t.editor(),

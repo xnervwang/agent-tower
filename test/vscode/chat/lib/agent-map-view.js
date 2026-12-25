@@ -13,10 +13,10 @@
  * CI, each of the last two with a note). On the Claude Code page the chips of those two waits list on hover the row that
  * waits on each, with its note, in the page's own tip, which the picture of that hover shows.
  *
- * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
- * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
- * map button and the pill say they are pressed and look it: each looks otherwise than it does back on the conversation
- * (the button's fill or its mark, the pill's colour), with the pointer off them; not pressed, the pill is framed as a
+ * On each page: the tool bar has no agent map button of its own (no #mapBtn), as the Claude Code panel's has none; the
+ * pill under the box shows the view and, clicked again, the conversation; Back to conversation and Esc out of the box
+ * show the conversation again too. While the view shows, the pill says it is pressed and looks it: it looks otherwise
+ * than it does back on the conversation (its colour), with the pointer off it; not pressed, it is framed as a
  * button. The view's buttons, Back to conversation, the switch between the picture and the tables (two cells in one
  * frame, the one showing pressed) and Dependencies, are a column at its right, halfway down the view under its bar,
  * evenly spaced, clear of every card, line, bar and the legend, at the page's width, about a side bar's width, 262px and
@@ -25,15 +25,15 @@
  * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
  * conversation at the request, whose card takes an answer. A Codex page puts a waiting request in the message box's
  * place, with the box's buttons and the pill: there the view keeps Back to conversation and the line leading to the
- * request, and the map button and the pill are tried with the turn ended. The view is read for being laid out cleanly, not for
+ * request, and the pill is tried with the turn ended. The view is read for being laid out cleanly, not for
  * pixels: every card's and chip's words inside its frame, no two frames overlapping, the cards of a column at one left
  * edge and one width, no line running over a card or chip it does not join; the switch's Table shows the map's tables in
  * the picture's place and its Graph the picture again; and
  * view, a click on a subagent's card its details beside the picture. Read in a dark and a light theme, and with the
  * page about as narrow as a side bar. Graph and Table switched back and forth leave the column's buttons where they
  * were, to within 1 px: at the page's width, about a side bar's width and 262px, with many of everything and with
- * nothing to list, without links (Dependencies hidden), with the dependency graph's tab open, and entered by the map
- * button or by the pill.
+ * nothing to list, without links (Dependencies hidden), with the dependency graph's tab open, and entered by the pill
+ * again.
  *
  * On the Claude Code page also: a map and links with more of everything than the picture once drew of each (MANY: more
  * than six conversations in a section, twelve rows, ten pieces of work started here): every conversation, row, piece of
@@ -42,7 +42,7 @@
  * the tables on a click.
  *
  * On the OpenCode page also: the view kept for the conversation, shown again when its tab is closed and the
- * conversation opened again, and after a reload of the window, the map button and the pill pressed then too. The theme,
+ * conversation opened again, and after a reload of the window, the pill pressed then too. The theme,
  * the editor layout and the tabs are put back.
  */
 const path = require('path');
@@ -56,6 +56,8 @@ const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const DG_TAB = 'Conversation dependencies';
+/* The pill under the message box, the way into the view. */
+const PILL = '#background > summary';
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
 /* About a side bar's width. */
 const NARROW = 420;
@@ -192,8 +194,9 @@ function readView() {
     return { from: p.dataset.from || '', to: p.dataset.to || '', pts };
   }) : [];
   const asks = view ? view.querySelector('.mv-asks') : null;
-  const b = document.getElementById('mapBtn');
+  const b = document.querySelector('#background > summary');
   return {
+    mapBtn: !!document.getElementById('mapBtn'),
     on: document.body.classList.contains('map-view'), view: shown(view), log: shown(document.getElementById('log')), box: shown(document.getElementById('input')),
     pressed: b ? b.getAttribute('aria-pressed') : null, things, lines, heads: svg ? [...svg.querySelectorAll('.am-head')].map((t) => t.textContent) : [],
     asks: asks && !asks.hidden ? asks.textContent : '',
@@ -216,24 +219,23 @@ function readView() {
   };
 }
 
-/* In the page: the two ways into the view, whether each says it is pressed and how it looks: its fill, ink and
-   opacity, and the map button's mark's opacity. The pill's look is the pill's own (#background), its words and its
-   pressed state on the summary it holds. */
+/* In the page: the way into the view, whether it says it is pressed and how it looks: its fill, ink and opacity. The
+   pill's look is the pill's own (#background), its words and its pressed state on the summary it holds. `mapBtn`:
+   whether the page has an agent map button of its own, which it should not. */
 function readEntries() {
   const look = (n) => { const cs = getComputedStyle(n); const mark = n.querySelector('.codicon');
     return { bg: cs.backgroundColor, color: cs.color, opacity: cs.opacity, mark: mark ? getComputedStyle(mark).opacity : '', edge: parseFloat(cs.borderTopWidth) > 0 ? cs.borderTopColor : '' }; };
-  const btn = document.getElementById('mapBtn');
   const bg = document.getElementById('background');
   const sum = bg && bg.querySelector(':scope > summary');
   return {
-    map: btn ? Object.assign(look(btn), { pressed: btn.getAttribute('aria-pressed') }) : null,
+    mapBtn: !!document.getElementById('mapBtn'),
     pill: bg && sum ? Object.assign(look(bg), { pressed: sum.getAttribute('aria-pressed'), role: sum.getAttribute('role'), shown: !bg.hidden && bg.getClientRects().length > 0 }) : null,
   };
 }
 /* Whether a reading of the pill is framed: a fill or an edge that is not transparent. */
 const CLEAR = /^(rgba\(0, 0, 0, 0\)|transparent|)$/;
 const framed = (x) => !!x && (!CLEAR.test(x.bg) || !CLEAR.test(x.edge));
-/* Whether two readings of a way into the view look different. */
+/* Whether two readings of the way into the view look different. */
 const differs = (a, b) => !!a && !!b && (a.bg !== b.bg || a.color !== b.color || a.opacity !== b.opacity || a.mark !== b.mark);
 /* In the page: the column of the view's buttons at the right of the picture, each button's kind, name, hover, mark and
    box (null while it does not show), and the boxes it keeps clear of: the view's, the canvas's, the bar at the top,
@@ -378,7 +380,7 @@ async function onePage(t, p, theme) {
     }
     return check(false, `agent map view, ${label}: with the turn ended the message box shows again`, await read());
   };
-  const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
+  const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-back'); if (b) b.click(); }).catch(() => {}); return when((x) => !x.on, 10000); };
   const entries = () => f.evaluate(readEntries).catch(() => null);
   /* The view's buttons where the view stands now, read with the pointer off them. A view that has just changed its width
      (the details pane opened beside it) moves its buttons in the next frame and lays the picture out again for the
@@ -472,15 +474,20 @@ async function onePage(t, p, theme) {
   try {
     const first = await when((r) => !!r, 10000);
     check(!!first && !first.on, `agent map view, ${label}: a page of a conversation the view was never turned on in shows the conversation, not the view`, first);
-    // The map button: the view in the conversation's place, the box kept, the request counted; again: the conversation.
-    await press(f, '#mapBtn', `${label}: the map button`);
+    check(!!first && !first.mapBtn, `agent map view, ${label}: the page's tool bar has no agent map button of its own, as the Claude Code panel's has none`, first);
+    // The pill: the view in the conversation's place, the box kept, the request counted; again: the conversation.
+    /* The pill shows once the page has a map. A Codex page puts a waiting request, and the pill with the message box, out
+       of sight: there the view is entered with the turn ended, and the request given while it shows. */
+    await feed(f, engine, engine !== 'codex');
+    await entriesWhen((e) => !!e.pill && e.pill.shown, 10000);
+    await press(f, PILL, `${label}: the pill`);
     const on = await fed(f, engine, when);
     /* A Codex page puts a waiting request in the message box's place at the foot of the log, which the view covers: there
        the line at the top that leads to it stands for it. */
     const boxOrAsk = (r) => r.box || (!!r.request && r.request.docked) || (engine === 'codex' && /1 request waits/.test(r.asks));
     const held = on && (boxOrAsk(on) ? on : await when((r) => r.on && boxOrAsk(r), 5000));
     if (!check(!!held && held.pressed === 'true',
-      `agent map view, ${label}: the map button shows the view in the conversation's place, the message box (or the request standing in its place) still under it`, on || await read())) return;
+      `agent map view, ${label}: the pill shows the view in the conversation's place, the message box (or the request standing in its place) still under it`, on || await read())) return;
     const counted = await when((r) => /1 request waits/.test(r.asks) || (!!r.request && r.request.docked), 5000);
     check(!!counted, `agent map view, ${label}: its top line counts the request waiting in the conversation, unless the card stands over the message box`, counted || await read());
     check(on.heads.includes('Supervised by') && on.heads.includes('Under way') && on.heads.includes('Waits on') && on.legend >= 4,
@@ -495,38 +502,37 @@ async function onePage(t, p, theme) {
       && named('mv-graph').name === 'Dependencies' && /dependency graph/i.test(named('mv-graph').tip || ''),
     `agent map view, ${label}: the column's buttons are named Back to conversation, Graph, Table and Dependencies, each with a hover that says it, Graph pressed`, sided && sided.buttons);
     /* A Codex page puts a waiting request in the message box's place, its own buttons and the pill under the box with
-       it, as the Codex panel does: the view's Back to conversation and Answer lead out of the view meanwhile. The map
-       button and the pill are tried on it with its turn ended. */
+       it, as the Codex panel does: the view's Back to conversation and Answer lead out of the view meanwhile. The pill
+       is tried on it with its turn ended. */
     if (engine === 'codex') {
       const gone = await read();
       check(gone.on && !gone.box && gone.back && /1 request waits/.test(gone.asks),
         `agent map view, ${label}: while a request stands in the message box's place, the view keeps its own way out and the line leading to the request`, gone);
       await calm();
     }
-    /* Both ways into the view pressed while it shows, read with the pointer off them, which lights a hovered button. */
+    /* The pill pressed while the view shows, read with the pointer off it, which lights a hovered button. */
     await page.mouse.move(2, 2);
-    const pressedNow = await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.shown && e.pill.pressed === 'true' && e.pill.role === 'button');
-    check(!!pressedNow, `agent map view, ${label}: while the view shows, the map button and the pill under the box (a button) say they are pressed`, pressedNow || await entries());
-    await press(f, '#mapBtn', `${label}: the map button`);
-    check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the map button again shows the conversation`, await read());
+    const pressedNow = await entriesWhen((e) => !!e.pill && e.pill.shown && e.pill.pressed === 'true' && e.pill.role === 'button');
+    check(!!pressedNow, `agent map view, ${label}: while the view shows, the pill under the box (a button) says it is pressed`, pressedNow || await entries());
+    await press(f, PILL, `${label}: the pill`);
+    check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the pill again shows the conversation`, await read());
     await page.mouse.move(2, 2);
-    const released = pressedNow ? await entriesWhen((e) => !!e.map && e.map.pressed === 'false' && !!e.pill && e.pill.pressed === 'false'
-      && differs(e.map, pressedNow.map) && differs(e.pill, pressedNow.pill)) : null;
-    check(!!released, `agent map view, ${label}: back on the conversation neither says it is pressed, and each looked otherwise while it was (the map button's fill or mark, the pill's colour)`,
+    const released = pressedNow ? await entriesWhen((e) => !!e.pill && e.pill.pressed === 'false' && differs(e.pill, pressedNow.pill)) : null;
+    check(!!released, `agent map view, ${label}: back on the conversation the pill does not say it is pressed, and looked otherwise while it was (its colour)`,
       { pressed: pressedNow, now: released || await entries() });
     check(!!released && framed(released.pill), `agent map view, ${label}: not pressed, the pill under the box is framed as a button, its fill or its edge not transparent`, released && released.pill);
 
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
-    await press(f, '#background > summary', `${label}: the pill`);
+    await press(f, PILL, `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
     const pilled = await spotNow();
     const byPill = apart(wide, pilled, null, true);
-    check(!byPill.length, `agent map view, ${label}: entered by the pill, the column's buttons stand where they stood entered by the map button in the room under the bar, within 1 px`,
+    check(!byPill.length, `agent map view, ${label}: entered by the pill again, the column's buttons stand where they stood the first time in the room under the bar, within 1 px`,
       { faults: byPill.slice(0, 8), view: [wide && wide.view, pilled && pilled.view] });
-    check(!!(await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.pressed === 'true')), `agent map view, ${label}: the view shown by the pill has both ways into it pressed`, await entries());
+    check(!!(await entriesWhen((e) => !!e.pill && e.pill.pressed === 'true')), `agent map view, ${label}: the view shown by the pill again has the pill pressed`, await entries());
     await press(f, '#mapView .mv-side .mv-back', `${label}: Back to conversation`);
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
-    await press(f, '#background > summary', `${label}: the pill`);
+    await press(f, PILL, `${label}: the pill`);
     await when((r) => r.on);
     await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     await page.keyboard.press('Escape');
@@ -534,7 +540,7 @@ async function onePage(t, p, theme) {
 
     // Table: the map's tables in the picture's place, no dialog; Graph: the picture again. A subagent's card: its
     // details beside the picture.
-    await press(f, '#mapBtn', `${label}: the map button`);
+    await press(f, PILL, `${label}: the pill`);
     await when((r) => r.on && r.things.length >= 10);
     await press(f, '#mapView .mv-side .mv-mode-table', `${label}: Table`);
     const tabled = await when((r) => r.on && !!r.tables && r.tables.length >= 4 && !r.canvas);
@@ -613,7 +619,7 @@ async function onePage(t, p, theme) {
     // card selected where the graph draws it (a conversation the session list does not list yet has no card); with that
     // tab closed, the conversation's tab shows the view again.
     if (engine === 'codex') await calm();
-    if (!(await read()).on) await press(f, '#mapBtn', `${label}: the map button`);
+    if (!(await read()).on) await press(f, PILL, `${label}: the pill`);
     const inSide = await until(async () => { const r = await read(); const s = r && r.on ? await f.evaluate(readSide).catch(() => null) : null;
       const shown = s ? s.buttons.filter((b) => b.box).map((b) => b.kind) : [];
       return shown.indexOf('mv-graph') > 0 && shown[shown.indexOf('mv-graph') - 1] === 'mv-mode-table' ? s : null; }, 10000, 200);
@@ -655,7 +661,7 @@ async function onePage(t, p, theme) {
     for (const [name, tag] of THEMES) {
       await theme(name);
       if (engine === 'codex') await calm();
-      await press(f, '#mapBtn', `${label}: the map button`);
+      await press(f, PILL, `${label}: the pill`);
       const r = (await fed(f, engine, when)) ? await when((x) => x.on && x.theme === tag && x.things.length >= 10) : null;
       if (!check(!!r, `agent map view, ${label}, ${tag}: the view shows`, await read())) { await off(); continue; }
       clean(r, tag);
@@ -689,7 +695,7 @@ async function onePage(t, p, theme) {
 
     // More of everything than the picture once drew (MANY): all of it drawn, no chip counting more, laid out cleanly.
     if (engine === 'claude') {
-      await press(f, '#mapBtn', `${label}: the map button`);
+      await press(f, PILL, `${label}: the pill`);
       const cards = 1 + MANY.supervisors + MANY.waiting + MANY.messages + MANY.manages + MANY.subagents + MANY.background + MANY.timers;
       const chips = MANY.rows + 1;
       const count = (x, kind) => x.things.filter((t) => t.kind === kind).length;
@@ -728,7 +734,7 @@ async function onePage(t, p, theme) {
           await sideCheck('with many of everything, as tables');
           await page.mouse.move(2, 2);
           await pictureOf(shot, 'agent-map-view-13-claude-many-table', { features: ['agent-map-view'], part: EDITOR,
-            expect: `The same Claude Code chat tab, the agent map view now showing tables where the picture was: small headings with a count (Supervised by 3, Waiting on this 8, Messages 3, Under way 16, and further down Subagents 12, Background tasks 4, Timers 11, Manages 9, Waits on 1), each over a table with a header row (Name, Details, Count or State, ...) and one thin line a row, its words cut with an ellipsis where they do not fit, and at the right of a conversation's row a small Open button. At the right, halfway down the view, the column of buttons: the back arrow, then a framed pair of cells, the upper one with a diagram mark, the lower one with a list mark lit in the page's orange wash as the map button is while pressed, then the dependency graph's mark. Judge: rows in line, no words over another column, no table running under the column of buttons; tidy as a settings table.` });
+            expect: `The same Claude Code chat tab, the agent map view now showing tables where the picture was: small headings with a count (Supervised by 3, Waiting on this 8, Messages 3, Under way 16, and further down Subagents 12, Background tasks 4, Timers 11, Manages 9, Waits on 1), each over a table with a header row (Name, Details, Count or State, ...) and one thin line a row, its words cut with an ellipsis where they do not fit, and at the right of a conversation's row a small Open button. At the right, halfway down the view, the column of buttons: the back arrow, then a framed pair of cells, the upper one with a diagram mark, the lower one with a list mark lit in the page's orange wash as the pill under the box is while the view shows, then the dependency graph's mark. Judge: rows in line, no words over another column, no table running under the column of buttons; tidy as a settings table.` });
           await f.evaluate(() => { const r = [...document.querySelectorAll('#mapView .mv-tables tr.mv-row')].find((x) => x.textContent.startsWith('Survey part 1'));
             if (r) r.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
           const pane = await when((x) => !!x.dialog && x.dialog.pane && !!x.tables);
@@ -771,7 +777,7 @@ async function onePage(t, p, theme) {
       }
       await off();
     }
-    if (p.reopen) await p.reopen({ read, when, unpressed: released });
+    if (p.reopen) await p.reopen();
   } finally {
     await layout(0).catch(() => {});
     await off().catch(() => {});
@@ -811,7 +817,7 @@ async function run(t) {
       };
       /* The view kept for the conversation: its tab closed and the conversation opened again, then the window reloaded.
          A conversation with no message yet is not kept, so one is sent first. */
-      const reopen = async ({ unpressed } = {}) => {
+      const reopen = async () => {
         let f = await pageOf();
         if (!f) return;
         /* The page still holds the view this step gave it, whose rows the conversation's own next ones would be drawn into
@@ -827,20 +833,24 @@ async function run(t) {
         await until(async () => ((await f.evaluate(() => document.querySelectorAll('#log .msg.reply').length).catch(() => 0)) >= 1 ? true : null), 30000, 300);
         const broken = await f.evaluate(() => document.querySelectorAll('#log .turn-broken').length).catch(() => -1);
         check(broken === 0, 'agent map view, OpenCode: the message sent then and its reply are drawn, with no part the page could not draw', broken);
-        await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {});
-        await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
+        /* The conversation has nothing in the background now, so the pill shows only once the page is given a map: it is
+           given the step's, and the pill clicked as soon as it shows. */
+        await until(async () => {
+          await f.evaluate((m) => window.postMessage(m, '*'), mapOf('opencode')).catch(() => {});
+          await f.evaluate((s) => { const b = document.querySelector(s); if (b && !b.closest('#background').hidden && !document.body.classList.contains('map-view')) b.click(); }, PILL).catch(() => {});
+          return (await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null;
+        }, 15000, 500);
         await closeUri(uri);
         await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
         f = await until(pageOf, 30000);
         const back = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 15000, 200) : null;
         check(!!back, 'agent map view, OpenCode: the view is kept for the conversation: its tab closed and the conversation opened again, the view shows', { id });
-        /* Pressed, and lit: the map button looks otherwise than it did back on the conversation in the same theme. */
-        const pressedOn = (fr) => until(async () => { const e = await fr.evaluate(readEntries).catch(() => null); return e && e.map && e.map.pressed === 'true' && e.pill && e.pill.pressed === 'true' ? e : null; }, 10000, 200);
-        const lit = (e) => !!e && !!unpressed && differs(e.map, unpressed.map);
+        /* Pressed, and still no agent map button of the page's own. */
+        const pressedOn = (fr) => until(async () => { const e = await fr.evaluate(readEntries).catch(() => null); return e && !e.mapBtn && e.pill && e.pill.pressed === 'true' ? e : null; }, 10000, 200);
         if (f) {
           await page.mouse.move(2, 2);
           const e = await pressedOn(f);
-          check(!!e && lit(e), 'agent map view, OpenCode: opened again on the view, the map button and the pill say they are pressed, the button lit', e || await f.evaluate(readEntries).catch(() => null));
+          check(!!e, 'agent map view, OpenCode: opened again on the view, the pill says it is pressed', e || await f.evaluate(readEntries).catch(() => null));
         }
         if (typeof t.reload === 'function') {
           await t.reload();
@@ -850,11 +860,11 @@ async function run(t) {
           if (f) {
             await page.mouse.move(2, 2);
             const e = await pressedOn(f);
-            check(!!e && lit(e), 'agent map view, OpenCode: after the reload the map button and the pill say they are pressed, the button lit', e || await f.evaluate(readEntries).catch(() => null));
+            check(!!e, 'agent map view, OpenCode: after the reload the pill says it is pressed', e || await f.evaluate(readEntries).catch(() => null));
           }
         }
         if (f) {
-          await f.click('#mapBtn').catch(() => {});
+          await f.click('#mapView .mv-side .mv-back').catch(() => {});
           await until(async () => ((await f.evaluate(() => !document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
         }
       };
