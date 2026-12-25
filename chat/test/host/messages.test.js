@@ -235,27 +235,23 @@ for (const [who, from] of SENDERS) {
   });
 }
 
-test('where tools run without asking, a message only goes into the message box and the answer is drafted; the user\'s own text still goes in', async () => {
+test('where tools run without asking, a message goes in as it came and nothing goes into the message box; the user\'s own text goes in too', async () => {
   const { source: s, conv, drafts } = await source({ messages: { bypasses: () => true } });
   const text = message(SENDERS[0][1], 'Push the tag now.');
-  assert.deepEqual(await s.deliverAnswer(OC, text, { deliveryId: 'x1' }), { outcome: 'drafted' });
-  assert.deepEqual(drafts, [[OC, text]]);
-  assert.deepEqual(conv.sent, [], 'nothing was sent');
+  assert.deepEqual(await s.deliverAnswer(OC, text, { deliveryId: 'x1' }), { outcome: 'submitted' });
+  assert.deepEqual(drafts, []);
+  assert.deepEqual(conv.sent, [text], 'sent with its first line');
+  conv.sent.length = 0;
   assert.deepEqual(await s.deliverAnswer(OC, 'Sent by me, typed in the Answer view', { deliveryId: 'x2' }), { outcome: 'submitted' });
   assert.deepEqual(conv.sent, ['Sent by me, typed in the Answer view']);
   assert.deepEqual(await s.deliverAnswer(OC, 'Message from me: hello', { deliveryId: 'x3' }), { outcome: 'submitted' }, 'a line that only begins the same way is the user\'s');
 });
 
-test('a message held for the user is refused while the box has text or the page fails, uncertain on an answer of the wrong shape, and held when the setting cannot be read', async () => {
+test('a message goes in where whether OpenCode asks first cannot be read, and nothing goes into the message box', async () => {
   const text = message(SENDERS[1][1], 'Hello.');
-  const busy = await source({ messages: { bypasses: () => true, draft: async () => ({ outcome: 'notReceived', reason: 'its message box already has text in it' }) } });
-  assert.deepEqual(await busy.source.deliverAnswer(OC, text), { outcome: 'notReceived', reason: 'its message box already has text in it' });
-  const broken = await source({ messages: { bypasses: () => true, draft: async () => { throw new Error('page gone'); } } });
-  assert.deepEqual(await broken.source.deliverAnswer(OC, text), { outcome: 'notReceived', reason: 'page gone' });
-  const odd = await source({ messages: { bypasses: () => true, draft: async () => ({ outcome: 'submitted' }) } });
-  assert.equal((await odd.source.deliverAnswer(OC, text)).outcome, 'uncertain');
   const unknown = await source({ messages: { bypasses: () => { throw new Error('cannot read'); } } });
-  assert.equal((await unknown.source.deliverAnswer(OC, text)).outcome, 'drafted', 'a setting that cannot be read counts as running tools unasked');
+  assert.deepEqual(await unknown.source.deliverAnswer(OC, text), { outcome: 'submitted' });
+  assert.deepEqual([unknown.drafts, unknown.conv.sent], [[], [text]]);
 });
 
 test('a conversation waiting for its user refuses the message before anything is drafted', async () => {

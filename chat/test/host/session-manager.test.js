@@ -581,30 +581,6 @@ test('a running subagent\'s later event without a title keeps its title; one wit
   assert.strictEqual(manager.snapshot(A).background.find((b) => b.id === 'thr_other').title, '', 'a new one without a title has none');
 });
 
-test('a message held in the chat tab\'s box makes a stopped conversation wait for the user; a turn or an approval outranks it', async () => {
-  const { manager, made, changes } = setup();
-  await manager.open(A);
-  const c = made[0];
-  changes.length = 0;
-  manager.setHeld(A, true);
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['waiting', { kind: 'heldMessage' }]);
-  manager.setHeld(A, true);
-  assert.deepStrictEqual(changes, [A], 'holding it again changes nothing');
-  c.fire({ type: 'turnStart', turnId: 't1', at: 100 });
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['working', undefined]);
-  c.fire({ type: 'permission', requestId: 'p1', request: { tool: 'bash' } });
-  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'bash' });
-  c.fire({ type: 'permissionSettled', requestId: 'p1', decision: 'allowOnce' });
-  c.fire({ type: 'turnEnd', reason: 'endTurn', at: 120 });
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['waiting', { kind: 'heldMessage' }], 'still held when the turn ends');
-  manager.setDetached(A, 1);
-  assert.strictEqual(manager.snapshot(A).activity, 'waiting', 'a held message outranks background work');
-  manager.setHeld(A, false);
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['background', undefined]);
-  manager.setHeld('ses_nobody', true);
-  assert.strictEqual(manager.snapshot('ses_nobody'), null);
-});
-
 test('detached commands the chat tab found keep a stopped conversation in the background until none is left', async () => {
   const { manager, made, changes } = setup();
   await manager.open(A);

@@ -20,7 +20,7 @@ Choosing **Run now** queues a run that's due now. It waits its turn but skips th
 | The task starts a new conversation each time, and the conversation its previous run started is still running | No conversation is started | **Skipped**: the conversation its last run started was still running |
 | The task's new conversation does not offer the effort or mode the task names | The new conversation is left without a message | **Failed**: the new conversation does not offer the effort or mode the task names |
 | Another program has the conversation open, such as `claude` in a terminal or the Claude Code extension's own panel | The prompt is not sent | **Skipped**: the conversation is open in another program |
-| A VS Code window shows the Claude Code conversation, and Claude Code does not trust its folder yet ([Folder trust](claude.md#folder-trust)) | The prompt waits in the message box for you to send | **Failed**: the message waits in the conversation's message box in VS Code |
+| A VS Code window shows the Claude Code conversation, and Claude Code does not trust its folder yet ([Folder trust](claude.md#folder-trust)) | The prompt is not sent, and nothing is put in the message box | **Failed**: the conversation did not take the message |
 | The turn ends in an error | | **Failed**: the turn ended in an error |
 | The run takes longer than its time limit, two hours unless a model set another | Agent Tower stops waiting for it; the turn itself goes on | **Timed out** |
 | The background process stops after it sent the prompt | The prompt is not sent again | **Result unknown**: look at the conversation to see what happened |

@@ -35,7 +35,7 @@
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
- *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
+ *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
  *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
@@ -19666,16 +19666,6 @@
   /* The box grows with its text by itself (field-sizing in chat.css). Typing saves the draft into the page's state
      a moment after the last key; any other change to it, and hiding the page, save it at once. */
   let draftTimer = 0;
-  /* The first line of the message draftMessage put in the box, while the box still starts with it. The host hears
-     'held' each time that changes, and once when the page loads holding one. */
-  let heldLine = '';
-  let heldSaid = false;
-  function tellHeld() {
-    if (heldLine && !input.value.startsWith(heldLine)) heldLine = '';
-    if (!!heldLine === heldSaid) return;
-    heldSaid = !!heldLine;
-    api.postMessage({ type: 'held', on: heldSaid });
-  }
   /* The files picked with @ are marked in the box as the Claude Code panel marks its mentions: a layer under the
      text, laid out as the text is, draws a tinted pill under each token still in the text. */
   const inputWrap = el('div', 'input-wrap');
@@ -19758,8 +19748,7 @@
     clearTimeout(draftTimer);
     draftTimer = 0;
     paintMarks();
-    tellHeld();
-    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '',
+    api.setState({ ...(api.getState() || {}), draft: input.value, draftOf: document.body.dataset.conversation || '',
       pastes: documents.filter((d) => d.pasted && typeof d.text === 'string').map((d) => d.text).slice(0, 20) });
     /* The page's state goes with its tab; the window keeps the draft for the next page of the conversation. */
     api.postMessage({ type: 'draftKept', text: input.value });
@@ -21297,20 +21286,16 @@
       input.setSelectionRange(want.length, want.length);
       api.postMessage({ type: 'prefilled', id: m.id, ok: !!m.text && input.value === want && input.value.endsWith(m.text) });
     } else if (m.type === 'draftMessage') {
-      /* A message from another conversation, for the user to send. The chat recognizes its first line only at the top
-         of the box, so a box with text in it is not touched, and the focus does not move. A Codex page adds it after
-         what the box holds, as Codex's own page does (media/codex-composer.js heldText). */
+      /* The user's own answer from the Answer view, while the page waits for its folder to be trusted: it goes only
+         into an empty box, and the focus does not move. */
       const text = typeof m.text === 'string' ? m.text : '';
-      const after = !!CX && !!input.value.trim();
-      if (input.value.trim() && !after) {
+      if (input.value.trim()) {
         api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, busy: true });
       } else {
-        const want = after ? window.CodexComposer.heldText(input.value, text) : text;
-        input.value = want;
-        if (!after) heldLine = text.split('\n')[0];
+        input.value = text;
         saveDraft();
         paintSend();
-        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === want });
+        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === text });
       }
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
@@ -21578,10 +21563,8 @@
      window keeps it for its own (src/host/kept-drafts.js). */
   if (saved && typeof saved.draft === 'string' && (!saved.draftOf || saved.draftOf === (document.body.dataset.conversation || ''))) {
     input.value = saved.draft;
-    if (typeof saved.heldLine === 'string') heldLine = saved.heldLine;
     restorePastes(saved.pastes);
   }
-  tellHeld();
   paintSend();
   /* The message box takes the keyboard's focus as the page loads only when the page already has the focus, as the
      Claude Code panel's page does. Otherwise a page that loads without the focus, as a tab restored in front of another
