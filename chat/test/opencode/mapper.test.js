@@ -349,3 +349,26 @@ test('a retry gives the reason as the Claude Code panel does, a rate limit or a 
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'prompt is too long: 210000 tokens > 200000 maximum', status: 400 }), ['cause', 'prompt is too long: 210000 tokens > 200000 maximum']);
   assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'with no error, the retry event has no reason, only its time');
 });
+
+test('the mapper keeps the newest 2000 calls, and a finished call\'s input only while it is short', () => {
+  const m = createMapper({ now: clock() });
+  m.begin('t1', 'go', 500);
+  const big = { content: 'x'.repeat(5000) };
+  const done = (id, rawInput) => {
+    m.update({ sessionUpdate: 'tool_call', toolCallId: id, title: 'write', kind: 'edit', status: 'pending', rawInput });
+    m.update({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed', content: [] });
+  };
+  done('first', { command: 'ls' });
+  for (let i = 1; i < 2000; i++) done(`c${i}`, { command: 'ls' });
+  done('long', big);
+  assert.equal(m.toolCalls().length, 2000, 'the table holds 2000 calls');
+  assert.equal(m.toolName('first'), '', 'the oldest call is let go of once a 2001st comes');
+  assert.equal(m.toolName('c1'), 'write', 'the next oldest stays');
+  const long = m.toolCalls().find((c) => c.id === 'long');
+  assert.deepEqual(long.input, {}, 'a finished call keeps no input longer than the snapshot keeps');
+  m.update({ sessionUpdate: 'tool_call', toolCallId: 'open', title: 'write', kind: 'edit', status: 'in_progress', rawInput: big });
+  assert.deepEqual(m.toolCalls().find((c) => c.id === 'open').input, big, 'a call still running keeps its whole input');
+  m.update({ sessionUpdate: 'tool_call_update', toolCallId: 'long', status: 'completed', rawInput: big, content: [] });
+  assert.deepEqual(m.toolCalls().find((c) => c.id === 'long').input, {}, 'input that comes after a call finished is kept only while short');
+  assert.deepEqual(m.snapshot().tools.find(([id]) => id === 'long')[1].input, {}, 'the snapshot gives the same');
+});

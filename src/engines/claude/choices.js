@@ -15,9 +15,10 @@
  * the name of the channel it last ran on (channel-pin.js), '' for none known. Only the newest MAX are kept. The windows
  * of one VS Code share the folder, so every change reads the file again and replaces it whole.
  *
- * A conversation opened here with nothing chosen for it keeps the model and effort it was first shown with (keepShown):
- * a later change of the program's own default does not change a conversation the user has seen. A field set before, ''
- * included (the program's own choice, picked as such), is not replaced.
+ * A conversation opened here with nothing chosen for it keeps the model, effort and permission mode it was first shown
+ * with (keepShown): a later change of the program's own default does not change a conversation the user has seen, and
+ * it opens again in the mode it was in, which its page names from the start, as Claude Code's panel keeps each
+ * conversation's mode. A field set before, '' included (the program's own choice, picked as such), is not replaced.
  *
  * A conversation with no model or no effort kept here gets the one Claude Code Plus kept for it, if that extension kept
  * one (plusChoice), so that it goes on with what it last ran with there. Claude Code Plus's files are only read. The
@@ -108,15 +109,15 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
       all[id] = next;
       write(all);
     },
-    /* Sets the fields of `shown` (model, effort) that are strings other than '' and that `id` has never had, set to ''
-       or not. Returns whether it wrote. */
+    /* Sets the fields of `shown` (model, effort, mode) that are strings other than '' and that `id` has never had, set
+       to '' or not. Returns whether it wrote. */
     keepShown(id, shown) {
       if (!file || !id || !shown) return false;
       const all = read();
       const before = all[id] && typeof all[id] === 'object' ? all[id] : {};
       const next = { ...before };
       let changed = false;
-      for (const k of ['model', 'effort']) {
+      for (const k of ['model', 'effort', 'mode']) {
         if (typeof shown[k] === 'string' && shown[k] && typeof before[k] !== 'string') { next[k] = shown[k]; changed = true; }
       }
       if (!changed) return false;

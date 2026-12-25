@@ -434,14 +434,16 @@ function create(api) {
         }
         const program = this && typeof this.program === 'function' ? await Promise.resolve().then(() => this.program()).catch(() => '') : '';
         const lines = [];
+        const platform = ctx.platform || process.platform;
         if (program) {
           let where = 'on PATH';
           try {
-            const { codexExtension, bundledCodex, reportedExtension } = require('./index');
+            const { codexExtension, bundledCodex, reportedExtension, desktopPrograms } = require('./index');
             if (program === bundledCodex(reportedExtension(ctx)) || program === bundledCodex(codexExtension(userHome()))) where = 'in Codex\'s VS Code extension';
+            else if (desktopPrograms({ env: baseEnv, platform, home: userHome() }).includes(program)) where = 'in the ChatGPT desktop app';
           } catch (_) { /* taken as found on PATH */ }
           lines.push(`Codex program: ${program} (${where})`);
-        } else lines.push('Codex program: none on PATH or in Codex\'s VS Code extension');
+        } else lines.push(`Codex program: none ${require('./program-check').searched(platform)}`);
 
         /* The running app-servers' handles are taken before anything is awaited, so none of them can have exited and
            been started again by asking for it. */
