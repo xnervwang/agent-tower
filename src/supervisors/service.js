@@ -28,7 +28,8 @@
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
  *   arrivedFrom(key)     optional: { s, at }, that supervisor's key and the same time, as typed.js keeps it on disk,
- *                        for a message another place relayed; or null
+ *                        for a message another place relayed, with `messages`, { <key>: at }, when the conversations
+ *                        that sent it a message through Agent Tower or with SendMessage last did so; or null
  *   limits()             optional: the refusal records of conversation pairs at their message limit
  *                        (src/messages.js limitNotices()), as notices.js takes them
  *   overlaps             optional: the reader of the files each conversation changed (overlap.js create()), as
@@ -365,15 +366,25 @@ function create(deps) {
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. One that another place relayed, or
-       this one before a restart, is known from the record of its arrival. */
+       this one before a restart, is known from the record of its arrival. A message the conversation's lead sent it
+       through Agent Tower or with SendMessage (arrivedFrom's `messages`) is the lead's latest message when it came
+       later; such a message from anyone else, an observing supervisor's too, is no supervisor's. */
     started: (k) => {
       const e = lastSent.get(k);
       let from = null;
       try { from = deps.arrivedFrom ? deps.arrivedFrom(k) : null; } catch (_) { from = null; }
-      if (!e) return from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
-      let came = 0;
-      try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
-      return came > e.at ? { s: e.s, at: came } : e;
+      let by = '';
+      if (!e) by = from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
+      else {
+        let came = 0;
+        try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
+        by = came > e.at ? { s: e.s, at: came } : e;
+      }
+      const sentBy = from && from.messages && typeof from.messages === 'object' ? from.messages : null;
+      if (!sentBy) return by;
+      const st = table.state(dir), lead = leads.leadNow(st.table, st.leads, k, leads.candidates(st.table, k));
+      const asked = lead ? Number(sentBy[lead]) || 0 : 0;
+      return asked > (by ? Number(by.at) || 0 : 0) ? { s: lead, at: asked } : by;
     },
     /* A notice whose delivery is uncertain may have reached the supervisor, and is not sent again. */
     send: async (s, text) => { const r = await notice(s, text); return !!r && (r.outcome === 'submitted' || r.outcome === 'uncertain'); },
