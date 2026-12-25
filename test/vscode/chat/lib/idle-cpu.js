@@ -141,8 +141,22 @@ function overLimits(r, codex, limits = LIMITS) {
   return out;
 }
 
+/*
+ * Why step idle-cpu is not run in the environment `env`, or null to run it. Its ceilings were set on GitHub's hosted
+ * runners, where the vscode workflow runs it; a test fleet whose machines are not like them (an extension host that
+ * idles above the ceiling whatever the commit) sets AGENT_TOWER_IDLE_CPU_SKIP for its runs, and the step says why it
+ * did not run instead of failing there.
+ */
+function skipReason(env = process.env) {
+  const v = String((env && env.AGENT_TOWER_IDLE_CPU_SKIP) || '').trim();
+  if (!v || v === '0') return null;
+  return "idle-cpu: not run here (AGENT_TOWER_IDLE_CPU_SKIP is set): its ceilings were set on GitHub's hosted runners, and it runs only there";
+}
+
 /* Step idle-cpu. t: { page, call, check, shot, until, sleep, frameWith, folder, root, out, reload, home } */
 async function run(t) {
+  const skip = skipReason();
+  if (skip) { console.log(`  note  ${skip}`); return; }
   const { call, check, shot, until, sleep, out, reload, home } = t;
   const { setting } = require('./window').helpers(call);
   const { CHAT } = require('./window');
@@ -204,4 +218,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, fromStat, fromClock, figures, requestsOf, overLimits, cpuTimes, LIMITS, IDLE_MS };
+module.exports = { run, skipReason, fromStat, fromClock, figures, requestsOf, overLimits, cpuTimes, LIMITS, IDLE_MS };
