@@ -23,7 +23,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex, Antigravity and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
 - [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
-- [Agent Tower - Agent Files](docs/agent-files.md): the **library** icon lists the skills, rules, agents, commands and prompts that Claude Code, Codex, Antigravity and OpenCode read from your home folder, this workspace and installed plugins, and opens, makes, renames and deletes them.
+- [Agent Tower - Agent Files](docs/agent-files.md): the **library** icon lists skills, rules, agents, commands and prompts for Claude Code, Codex, Antigravity and OpenCode from your home folder, workspace folders and installed plugins; in this view you can create skills and rules and open, rename or delete files, and files installed by plugins can't be renamed or deleted.
 
 ### Secondary side bar
 
