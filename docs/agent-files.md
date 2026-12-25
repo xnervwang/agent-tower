@@ -2,6 +2,8 @@
 
 The **Agent Files** view lists skills, rules, agents (files that define custom agents), commands and prompts for Claude Code, Codex, Antigravity and OpenCode in your home folder (`~`), each workspace folder and the folders of installed Claude Code, Codex and Antigravity plugins. You can open a file, create a skill or rule, copy a path or reveal it in your system's file manager. You can rename a skill or file or move it to the trash unless a plugin installed it.
 
+![The Agent Files side bar with skills and rules of Claude Code, Codex and other agents in the home folder and the workspace, and a Claude Code plugin's skill](../images/shots/agent-files.png)
+
 ## Open the view
 
 Click the library icon, a row of books, in the activity bar. The icon's title is **Agent Tower - Agent Files**, and so is the side bar it opens.
