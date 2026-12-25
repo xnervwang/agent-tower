@@ -892,9 +892,10 @@ function connectHost(options = {}) {
       getModel() { return String(p.snap.model || ''); },
       preferEffort(value) { p.live().then(() => p.ask('preferEffort', { value: String(value || '') })).catch(() => {}); },
       options() { return Array.isArray(p.snap.options) ? p.snap.options : []; },
-      async setOption(id, value) {
+      /* `o.confirmed` goes on: a window confirmed Bypass permissions' warning (src/engines/claude/conversation.js). */
+      async setOption(id, value, o) {
         await p.live();
-        await p.ask('setOption', { id, value });
+        await p.ask('setOption', { id, value, ...(o && o.confirmed === true ? { confirmed: true } : {}) });
       },
       commands() { return Array.isArray(p.snap.commands) ? p.snap.commands : []; },
       /* As the engine's conversation answers it; undefined for an engine whose conversations do not say. */

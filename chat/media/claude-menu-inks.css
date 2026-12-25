@@ -121,6 +121,11 @@ body[data-look="panel"] .mode-menu .mode-row > :first-child {
 body[data-look="panel"] .mode-menu .mode-row.current > :is(:first-child, .codicon-check) {
   color: var(--cc-menu-strong);
 }
+/* Bypass permissions' icon and name in the theme's error colour, in use or not (chat-composer.css). */
+body[data-look="panel"] .mode-menu .mode-row[data-mode="bypassPermissions"] .menu-name,
+body[data-look="panel"] .mode-menu .mode-row[data-mode="bypassPermissions"] > :first-child {
+  color: var(--vscode-errorForeground);
+}
 /* "Mode" and the keys on one line as high as the menu's lines (the chat's size and 5px), their words on one baseline;
    the keys smaller, a space between them (chat.js renderModeMenu), each outlined, as the panel's new look writes "Shift
    Tab to switch". */

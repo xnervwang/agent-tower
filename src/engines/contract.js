@@ -46,11 +46,11 @@
  *                              skill search (src/engines/codex/skill-list.js)
  *   claudeSettings()           optional (Claude Code's): the window's settings for its conversations, read anew on each
  *                              call (chat/src/host/claude-settings.js): { detachedEndNotices, initialPermissionMode,
- *                              allowDangerouslySkipPermissions, thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
+ *                              thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
  *                              conversation starts in as Claude Code's own claudeCode.initialPermissionMode names it
  *                              ('manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default', or '' for the program's
- *                              own); `allowDangerouslySkipPermissions` lets a conversation use Bypass permissions;
- *                              `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
+ *                              own), the default mode in place of Bypass permissions (src/engines/claude/launch.js
+ *                              startingMode); `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
  *                              `promptSuggestions` false has its program make no prompt suggestions
  *
  * Engine:

@@ -500,6 +500,8 @@ const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase())
 /* Codex's Full access confirmation word for word (media/codex-home.js), for a Codex page that draws the dialog itself
    (media/codex-chrome.js askFullAccess). */
 const { FULL_ACCESS_WORDS } = require('../../media/codex-home.js');
+/* The warning before a Claude Code conversation goes into Bypass permissions. */
+const { askBypass } = require('../host/claude-bypass-ask');
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when the agent did not do what a held message's button asked, by the agent's name. */
@@ -1596,18 +1598,6 @@ ${files.scripts}
      trusted, its trust is this window's answer, which the engine forgets when its conversation host restarts. */
   trustRechecked() {
     try { return typeof this.trustGate.basisOf !== 'function' || this.trustGate.basisOf(this.conversation) !== 'record'; } catch (_) { return true; }
-  }
-
-  /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
-     mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
-     what the next command does agree. Not kept as the mode chosen last. */
-  leaveBypass() {
-    if (this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
-    const mode = this.readOptions().find((o) => o && o.id === 'mode');
-    if (!mode || mode.value !== 'bypassPermissions') return;
-    Promise.resolve().then(() => this.conversation.setOption('mode', 'default', { keep: false })).then(
-      () => { this.options = this.readOptions(); this.postOptions(); },
-      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
   }
 
   /* The sidebar's own page for a new conversation kept by the + (chat/index.js keepsOwn): a Claude Code conversation goes
@@ -4202,10 +4192,13 @@ ${files.scripts}
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
+        /* Bypass permissions goes to a Claude Code conversation with the confirmation of its warning (confirmOption). */
+        const confirms = claudeMode && value === 'bypassPermissions';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
+          const how = { ...(cycle === undefined ? {} : { cycle }), ...(confirms ? { confirmed: true } : {}) };
+          return Object.keys(how).length ? this.conversation.setOption(id, value, how) : this.conversation.setOption(id, value);
         }).then(
           () => {
             if (moves) this.movingTo = '';
@@ -4554,11 +4547,15 @@ ${files.scripts}
     return true;
   }
 
-  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every
-     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. With
-     `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is sent the words
-     ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
+  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel, and a
+     Claude Code conversation's Bypass permissions in VS Code's warning (src/host/claude-bypass-ask.js), which is the
+     only way into it; every other choice goes as it is. A cancelled one leaves the option as it was, which the page is
+     sent again. With `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is
+     sent the words ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
   confirmOption(opt, value, { inPage = false } = {}) {
+    if (this.conversation && this.conversation.engine === 'claude' && opt.id === 'mode' && value === 'bypassPermissions' && opt.value !== value) {
+      return this.disposed ? false : askBypass(this.vscode);
+    }
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     let model = '';
     try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }

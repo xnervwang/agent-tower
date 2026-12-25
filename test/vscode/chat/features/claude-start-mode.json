@@ -1,11 +1,10 @@
 {
   "id": "claude-start-mode",
-  "what": "The permission mode new Claude Code conversations start in, the one picked last until agentTower.chat.claude.initialPermissionMode names one, Bypass permissions only while agentTower.chat.claude.allowDangerouslySkipPermissions is on, and Thinking as last switched in the model popup with Ultracode and Switch models when a message is flagged",
+  "what": "The permission mode new Claude Code conversations start in, the one picked last until agentTower.chat.claude.initialPermissionMode names one, the default mode in place of Bypass permissions, and Thinking as last switched in the model popup with Ultracode and Switch models when a message is flagged",
   "steps": [],
   "looks": [],
   "settings": [
-    "agentTower.chat.claude.initialPermissionMode",
-    "agentTower.chat.claude.allowDangerouslySkipPermissions"
+    "agentTower.chat.claude.initialPermissionMode"
   ],
   "commands": [],
   "views": [],

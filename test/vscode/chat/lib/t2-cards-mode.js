@@ -110,8 +110,11 @@ async function run(t) {
     await C.key(f, '#mode', 'Enter');
     const byKeys = await until(async () => { const m = await f.evaluate(readMode); return m.menu ? m : null; }, 5000, 200);
     const order = byKeys ? byKeys.menu.filter((r) => !r.off).map((r) => r.mode) : [];
-    const next = order.length > 1 ? order[(order.indexOf('auto') + 1) % order.length] : '';
-    check(!!byKeys && order.includes('auto') && !!next && next !== 'bypassPermissions', 'Enter on the mode pill opens the Mode menu, auto mode in it with a mode after it to move on to', { menu: byKeys, next });
+    /* Shift+Tab goes round the modes but Bypass permissions, which it passes over. */
+    const ring = order.filter((m) => m !== 'bypassPermissions');
+    const next = ring.length > 1 ? ring[(ring.indexOf('auto') + 1) % ring.length] : '';
+    check(!!byKeys && order.includes('auto') && order.includes('bypassPermissions') && !!next && next !== 'bypassPermissions',
+      'Enter on the mode pill opens the Mode menu, auto mode and Bypass permissions in it, a mode other than Bypass permissions after auto mode for Shift+Tab', { menu: byKeys, next });
     await C.key(f, '#mode', 'Shift+Tab');
     const moved = await until(async () => {
       const m = await f.evaluate(readMode);
@@ -122,7 +125,7 @@ async function run(t) {
     check(!!moved && onPill.on === 'mode' && onPill.keys, `Shift+Tab on the mode pill moves auto mode on to the next one (${next}) as in the message box, the menu kept open with it checked and the keys left on the pill`,
       { moved: moved || await f.evaluate(readMode), onPill });
     await shot('cards-mode-04-shift-tab', { features: ['claude-mode-line'],
-      expect: 'Over the message box the menu headed "Mode" with "Shift Tab to switch" still open, its rows "Manual", "Accept edits", "Plan" and "Auto"; the check now at the right of "Manual", none at "Auto". The mode pill under the box shows the Manual icon (a raised hand) and has the keyboard\'s ring round the whole pill.' });
+      expect: 'Over the message box the menu headed "Mode" with "Shift Tab to switch" still open, its rows "Manual", "Accept edits", "Plan", "Auto" and "Bypass permissions", the last one\'s name and icon in red; the check now at the right of "Manual", none at "Auto" or "Bypass permissions". The mode pill under the box shows the Manual icon (a raised hand) and has the keyboard\'s ring round the whole pill.' });
     await C.key(f, '#mode', 'Tab');
     const inRow = await until(() => f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; const a = rows.indexOf(document.activeElement); return a >= 0 ? { a } : null; }), 5000, 200);
     check(!!inRow && inRow.a === 0, 'Tab on the mode pill takes the keys into the menu, to its first row, the menu kept open', inRow || await f.evaluate(readMode));

@@ -2232,7 +2232,8 @@ function createHost(deps) {
     async setOption(p) {
       const rec = recordOrThrow(p && p.key);
       if (typeof rec.conv.setOption !== 'function') throw new HostError('unsupported', 'This agent has no settings for a conversation.');
-      await rec.conv.setOption(p.id, p.value);
+      if (p.confirmed === true) await rec.conv.setOption(p.id, p.value, { confirmed: true });
+      else await rec.conv.setOption(p.id, p.value);
       return true;
     },
     /* First come, first served: false when the request is no longer open, answered from another window maybe. The

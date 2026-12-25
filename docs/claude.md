@@ -312,9 +312,9 @@ Click the mode pill under the message box to open the **Mode** menu. You see the
 | Don’t ask | Denies actions that need approval |
 | Bypass permissions | Runs even dangerous commands without asking |
 
-To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. When Shift+Tab passes **Accept edits** or **Auto** on the way to **Plan** or **Bypass permissions**, the mode you had before those presses stays the one used last. Without a previous choice, Claude Code uses its own default, usually **Auto**.
+To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. When Shift+Tab passes **Accept edits** or **Auto** on the way to **Plan**, the mode you had before those presses stays the one used last. Without a previous choice, Claude Code uses its own default, usually **Auto**.
 
-**Bypass permissions** runs even dangerous commands without asking. Use it only in a sandbox with no internet access. The menu offers it only when `agentTower.chat.claude.allowDangerouslySkipPermissions` is on. While it's off, new conversations use **Manual** even when `agentTower.chat.claude.initialPermissionMode` is `bypassPermissions`.
+To enter **Bypass permissions**, you must pick the red **Bypass permissions** row in the **Mode** menu. This opens the "Enter Bypass permissions?" warning. It tells you that the conversation runs every command without asking, including editing or deleting files, running scripts and accessing the internet. The conversation also carries out requests from other conversations without asking. You can switch back at any time from the same menu. Choose **Enter** to switch modes. Choose **Cancel** or close the warning to keep the current mode. Shift+Tab skips **Bypass permissions**. New conversations start in **Manual** if `agentTower.chat.claude.initialPermissionMode` or Claude Code's `permissions.defaultMode` is `bypassPermissions`. When you reopen a conversation that was in **Bypass permissions**, it starts in **Manual**. Pick the row again to return.
 
 ![The Mode menu of a Claude Code conversation](../images/shots/claude-mode-menu.png)
 
@@ -507,7 +507,6 @@ Chat pages start only after you trust the workspace. Agent Tower ignores workspa
 
 - `agentTower.chat.claude.channels`
 - `agentTower.chat.claude.initialPermissionMode`
-- `agentTower.chat.claude.allowDangerouslySkipPermissions`
 - `agentTower.chat.claude.processWrapper`
 
 Uninstalling Agent Tower leaves the work plan plugin registered in the Claude Code configuration folder of any channel that sets its own `CLAUDE_CONFIG_DIR`. See [Uninstall](uninstall.md).
@@ -646,7 +645,6 @@ These settings apply only to Claude Code conversations. For the full list, see [
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how claude starts](#choose-how-claude-starts) |
 | `agentTower.chat.claude.processWrapper` | empty | A program that starts Claude Code instead. Agent Tower passes it the path of the `claude` it would have started as the first argument. Empty, the Claude Code extension's `claudeCode.claudeProcessWrapper` is used, except in a remote window without that extension. User or remote settings only |
 | `agentTower.chat.claude.initialPermissionMode` | empty (last used) | The permission mode new conversations start in: [Permission modes](#permission-modes) |
-| `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | Offers Bypass permissions in the mode menu. Use it only in a sandbox with no internet access |
 | `agentTower.chat.claude.disableLoginPrompt` | `false` | Never shows the card that asks you to sign in. Not set, the Claude Code extension's `claudeCode.disableLoginPrompt` is used |
 | `agentTower.chat.claude.usePythonEnvironment` | `true` | Starts `claude` in the virtual or Conda environment the Python extension selected for the folder: [The claude program](#the-claude-program) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | Tells a conversation when work it left running ends or waits for an answer. Used in the Custom token mode; the All features mode sends the notices: [Background work](#background-work) |

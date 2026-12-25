@@ -43,7 +43,6 @@
         "agentTower.chat.opencode.environment",
         "agentTower.chat.claude.channels",
         "agentTower.chat.claude.initialPermissionMode",
-        "agentTower.chat.claude.allowDangerouslySkipPermissions",
         "agentTower.chat.claude.processWrapper",
         "agentTower.chat.codex.channels",
         "agentTower.chat.antigravity.channels"
@@ -2133,17 +2132,11 @@
             "Asks before edits and most commands.",
             "Edits and deletes project files without asking.",
             "Explores and presents a plan before editing.",
-            "Runs even dangerous commands without asking. Requires `#agentTower.chat.claude.allowDangerouslySkipPermissions#`.",
+            "Runs even dangerous commands without asking. New conversations start in manual mode instead: Bypass permissions is entered only from the mode menu, after its warning.",
             "Same as manual."
           ],
           "default": "",
           "markdownDescription": "The permission mode that new Claude Code conversations start in. `default` is the same as `manual`, not Auto."
-        },
-        "agentTower.chat.claude.allowDangerouslySkipPermissions": {
-          "type": "boolean",
-          "default": false,
-          "scope": "machine",
-          "description": "Allow the Bypass permissions mode in Claude Code conversations, in which Claude can run dangerous commands without asking. Use it only in a sandbox with no internet access."
         },
         "agentTower.chat.claude.processWrapper": {
           "type": "string",

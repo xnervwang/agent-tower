@@ -47,12 +47,14 @@ const THINKING_BUDGET = 31999;
 const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
 /* The permission mode a new conversation starts in, from the window's Claude Code settings `s` (the chat host's
    claudeSettings()). initialPermissionMode is the mode the setting names, or else the mode picked last, in the
-   values of claudeCode.initialPermissionMode. '' when no mode is named: Claude Code then chooses. */
+   values of claudeCode.initialPermissionMode. '' when no mode is named: Claude Code then chooses. Bypass permissions
+   gives the default mode: a conversation goes into it only from its mode menu, once its warning is confirmed
+   (conversation.js). */
 function startingMode(s) {
   const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
   const m = asked === 'manual' ? 'default' : asked;
   if (!MODES.includes(m)) return '';
-  return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+  return m === 'bypassPermissions' ? 'default' : m;
 }
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
 const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/extensions', '.vscode-insiders/extensions', '.vscode-server-insiders/extensions']);
@@ -65,14 +67,15 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
  * The engine's arguments for one start. `session` is { resume } for a conversation that exists, or { id } for a new one
  * with its id chosen here; `at`, with resume, is the uuid of the record the conversation goes on from
  * (--resume-session-at): a rewind to before a message. A copy has a transcript of its own (fork.js) and is resumed.
- * `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
- * switch to bypassPermissions while it runs (--allow-dangerously-skip-permissions), which it refuses without.
+ * `model`, `effort` and `permissionMode` are passed only when given and valid. Every start passes
+ * --allow-dangerously-skip-permissions, which lets the program switch to bypassPermissions while it runs (it refuses
+ * without) and does not start it in that mode: --permission-mode, or else the settings' defaultMode, decides that.
  * `settingSources`, a list of user, project and local such as 'user', replaces the setting sources STREAM_ARGS names.
  * `thinking` is 'on' or 'off' as Claude Code's panel starts the program: off with --thinking=disabled, on with
  * THINKING_BUDGET (--max-thinking-tokens); neither when not given. Whether thinking shows summaries is the user's
  * showThinkingSummaries setting, which the program reads itself.
  */
-function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false, settingSources = '', thinking = '' } = {}) {
+function argsFor({ session = {}, model = '', effort = '', permissionMode = '', settingSources = '', thinking = '' } = {}) {
   const sources = SOURCE_LIST.test(String(settingSources)) ? `--setting-sources=${settingSources}` : '';
   const args = STREAM_ARGS.map((a) => (sources && a.startsWith('--setting-sources=') ? sources : a));
   if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
@@ -81,7 +84,7 @@ function argsFor({ session = {}, model = '', effort = '', permissionMode = '', a
   if (text(model)) args.push('--model', text(model));
   if (EFFORTS.includes(effort)) args.push('--effort', effort);
   if (MODES.includes(permissionMode)) args.push('--permission-mode', permissionMode);
-  if (allowBypass === true) args.push('--allow-dangerously-skip-permissions');
+  args.push('--allow-dangerously-skip-permissions');
   if (thinking === 'off') args.push('--thinking=disabled');
   else if (thinking === 'on') args.push(`--max-thinking-tokens=${THINKING_BUDGET}`);
   return args;

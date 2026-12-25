@@ -8,7 +8,7 @@
  * mode, as the Claude Code panel's new look draws its docked lines with the edge of the box under them, for
  * test/vscode/chat/run.js on the stand-in claude program. The window is reloaded first and the folder's record made
  * untrusted; the side bar's page asks, Cancel docks the line, and each mode is then picked in the mode menu, Manual,
- * Accept edits, Plan and Bypass permissions, in Dark Modern, Light Modern, Default High Contrast and Default High
+ * Accept edits, Plan and Bypass permissions (Enter in its warning, lib/bypass-warning.js), in Dark Modern, Light Modern, Default High Contrast and Default High
  * Contrast Light:
  *   at rest     the line's edge at its top and sides is the box's: Claude's orange (its clay in a light theme) 30%
  *               into the raised surface, the theme's accent 30% into it in plan mode
@@ -21,13 +21,13 @@
  *   light       in Light Modern the box's ground is white 40% into the editor's ground, in the side bar too, and the
  *               line's edge at rest in plan mode is worked out from that same ground
  * Colours are compared with what the page makes of the theme's tokens by the panel's formulas. The theme, the engine for
- * new conversations, the channel setting, the setting that allows Bypass permissions, the mode and the folder's record
- * are put back as they were.
+ * new conversations, the channel setting, the mode and the folder's record are put back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
+const BW = require('./bypass-warning');
 const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
@@ -87,7 +87,6 @@ async function run(t) {
   const was = await k.channels();
   const engineWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
-  const bypassWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.allowDangerouslySkipPermissions").globalValue;');
   const trustWas = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).folderTrust(arg).trusted === true;`, folder);
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -124,13 +123,12 @@ async function run(t) {
       return false;
     }
     await row.first().click({ timeout: 5000 });
+    if (mode === 'bypassPermissions' && !await BW.answer(page, until, 'Enter')) return false;
     return !!await until(async () => { const x = await f.evaluate(readEdges); return x.mode === mode && !x.menu ? x : null; }, 5000, 100);
   };
   try {
     await k.standIn('Stand-in trust line mode', '', log);
     await k.setting('agentTower.chat.engine', 'claude');
-    /* Bypass permissions is listed in the mode menu only while this setting allows it. */
-    await k.setting('agentTower.chat.claude.allowDangerouslySkipPermissions', true);
     await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
     /* A window that holds no answer about the folder, whose record says it is not trusted. */
     await reload();
@@ -230,7 +228,6 @@ async function run(t) {
     if (f && modeWas) await pick(modeWas).catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (trustWas) await k.trust(folder).catch(() => {});
-    await k.setting('agentTower.chat.claude.allowDangerouslySkipPermissions', bypassWas).catch(() => {});
     await k.setting('agentTower.chat.engine', engineWas).catch(() => {});
     await k.putBack(was).catch(() => {});
   }

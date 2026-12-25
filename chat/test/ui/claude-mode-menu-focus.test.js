@@ -212,10 +212,12 @@ test('Shift+Tab moves the mode on from the message box and from the mode button 
   };
   assert.deepEqual(run({ values: ['default', 'acceptEdits', 'plan', 'auto'], value: 'auto' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] }, 'round to the first');
   assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', refused: true }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
-    'Bypass permissions the program refused passed over for the default mode');
-  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', asks: true }), { got: 'asked', value: 'plan', changes: [], asked: [true] },
-    'Claude Code\'s question in its place, asked as from Shift+Tab');
-  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan' }), { got: 'set', value: 'bypassPermissions', changes: [['change', 'bypassPermissions']], asked: [true] });
+    'Bypass permissions passed over for the default mode, refused by the program or not');
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', asks: true }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
+    'Claude Code\'s question is not asked from Shift+Tab, which passes over Bypass permissions');
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] });
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'bypassPermissions' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
+    'from Bypass permissions it goes on to the first mode');
   assert.deepEqual(run({ values: ['default'], value: 'default' }), { got: '', value: 'default', changes: [], asked: [] }, 'one mode, nothing to move on to');
   const box = partOf("/* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel (stepMode). */", '/* Up and Down in an empty box');
   assert.match(box, /&& stepMode\(\)\) \{\s*e\.preventDefault\(\);\s*return;\s*\}/, 'the message box\'s Shift+Tab is the same function');

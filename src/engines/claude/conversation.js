@@ -151,14 +151,19 @@
  * transcript. A conversation renamed, or with a title in its transcript, asks no more. At the end of each turn the
  * transcript's title, a rename or one Claude Code gave the conversation, is the conversation's (a `title` event).
  *
- * Bypass permissions is offered, and passed to the program, only while the window's settings allow it
- * (ctx.claudeSettings().allowDangerouslySkipPermissions, as Claude Code's own claudeCode.allowDangerouslySkipPermissions):
- * the program then starts with --allow-dangerously-skip-permissions, without which it refuses the switch. A
- * conversation set to it while that is off starts in the default mode. A running program is asked to switch to it
- * however it was started, as Claude Code's panel asks it; when it refuses, as one started without the flag does, the
- * mode stays, the conversation says so in the panel's words (BYPASS_REFUSED_LINE), and the mode option says that this
- * program refused it (`bypassRefused`), so that Shift+Tab goes on from it to the default mode, as the panel's does,
- * until the program starts again.
+ * Bypass permissions is always offered, and every program starts with --allow-dangerously-skip-permissions
+ * (launch.js argsFor()), without which it refuses the switch and which does not start it in that mode. The
+ * conversation goes into it only once a window that shows it has confirmed the mode's warning, picked in its mode menu:
+ * setOption() and answerBypassSwitch() with { confirmed: true }, which the chat tab passes after VS Code's warning
+ * (chat/src/ui/chat-panel.js); a pick without it is refused (BYPASS_UNCONFIRMED), so nothing that has no window, such as
+ * a scheduled task, switches to it. Confirmed, it holds for the later programs of this conversation while it is open.
+ * Every other way in starts in the default mode instead: a conversation made or opened again with it as its mode (the
+ * window's initial mode, the mode kept for it; a tab that opens it again while its program still runs, reuse(), takes
+ * that program out of it), one whose settings file names it as defaultMode, which the program
+ * would start in, and one whose program says it runs in it unconfirmed (its own channel's arguments, managed
+ * settings), which is switched out of it at once. A running program that still refuses the switch leaves the mode as
+ * it was, the conversation says so in the panel's words (BYPASS_REFUSED_LINE), and the mode option says that this
+ * program refused it (`bypassRefused`), until the program starts again.
  *
  * A message the program keeps waiting while a turn runs is queued, as its command_lifecycle says (`queued`, from a
  * program whose init names lifecycle_idle_v1): a `queue` event lists the ids (uuid) of the messages queued, in the order
@@ -427,6 +432,8 @@ const MODE_NAMES = Object.freeze({
 });
 /* The line Claude Code's panel adds to the conversation when the running program refuses to switch to Bypass permissions. */
 const BYPASS_REFUSED_LINE = 'Couldn’t switch to bypass permissions · if you just allowed it, start a new session';
+/* Why a switch to Bypass permissions that no window confirmed is refused. */
+const BYPASS_UNCONFIRMED = 'Bypass permissions is switched to only once its warning is confirmed in a window that shows this conversation.';
 
 /*
  * Why `command`, a path, cannot be started: 'does not exist', 'is a folder' or 'is not executable'; '' when it can be,
@@ -835,6 +842,11 @@ function createConversation(opts) {
   let model = modelName(opts.model || '');
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
+  /* Whether a window that shows the conversation confirmed Bypass permissions' warning for it (setOption() with
+     `confirmed`): until then no program of it starts in that mode or is switched to it. Asked for at the start, as the
+     window's initial mode or the mode kept for a conversation opened again, it is the default mode. */
+  let bypassConfirmed = false;
+  if (mode === 'bypassPermissions') mode = 'default';
   /* The permission mode the program's init message gives, for runsUnasked() while none was asked for here. */
   let initMode = '';
   /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
@@ -875,9 +887,12 @@ function createConversation(opts) {
     lastHome = homeOfChannel(c);
     try { if (typeof opts.onChannel === 'function') opts.onChannel(c.name); } catch (_) { /* the engine's own */ }
   };
-  /* Whether the window's settings allow Bypass permissions (see above), read at each start and each offer. */
-  const allowBypass = () => {
-    try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !!(s && s.allowDangerouslySkipPermissions === true); } catch (_) { return false; }
+  /* The mode Claude Code's settings files start a conversation in (settingsMode()), the folder's own only while Claude
+     Code trusts it, as its program reads them. */
+  const settingsModeNow = () => {
+    let projectOk = true;
+    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+    return settingsMode(projectOk ? cwd : '', sessions.homeOf(here()));
   };
   /* The control channel of the program that refused to switch to Bypass permissions, while that program runs. */
   let bypassRefusedBy = null;
@@ -1543,6 +1558,13 @@ function createConversation(opts) {
   /* The program says it runs in mode `m`: the conversation's mode from then on. */
   const modeSeen = (m) => {
     if (!MODES.includes(m)) return;
+    /* Unconfirmed, the program is switched out of Bypass permissions at once. */
+    if (m === 'bypassPermissions' && !bypassConfirmed) {
+      initMode = m;
+      mode = m;
+      switchMode('default').catch(() => {});
+      return;
+    }
     initMode = m;
     if (m === mode) return;
     mode = m;
@@ -2065,12 +2087,13 @@ function createConversation(opts) {
     }
     costHere = mapper.state.costSoFar !== null ? mapper.state.costSoFar : 0;
     costAtStart = mapper.state.costSoFar;
-    const bypassOk = allowBypass();
-    if (mode === 'bypassPermissions' && !bypassOk) mode = 'default';
+    /* Not started in Bypass permissions unconfirmed: neither the mode chosen here nor a settings file's defaultMode,
+       which the program would start in without --permission-mode. */
+    if (!bypassConfirmed && (mode === 'bypassPermissions' || (!mode && settingsModeNow() === 'bypassPermissions'))) mode = 'default';
     /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
     let trust = null;
     try { trust = typeof opts.trust === 'function' ? opts.trust() : null; } catch (_) { trust = null; }
-    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '', thinking: thinkingOff ? 'off' : 'on' });
+    const args = argsFor({ session, model, effort, permissionMode: mode, settingSources: trust ? trust.sources : '', thinking: thinkingOff ? 'off' : 'on' });
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     ranLaunch = launchKey(ch);
     relaunch = false;
@@ -2126,7 +2149,9 @@ function createConversation(opts) {
         if (!model && def && def.resolvedModel) mapper.state.model = def.resolvedModel;
         const current = typeof info.current_permission_mode === 'string' && MODES.includes(info.current_permission_mode) ? info.current_permission_mode : '';
         /* A mode chosen here after the program's options were made is sent again; the program's own is the mode
-           otherwise. */
+           otherwise. A program in Bypass permissions unconfirmed (its channel's own arguments, managed settings) is
+           switched to the default mode. */
+        if (current === 'bypassPermissions' && !bypassConfirmed && !mode) mode = 'default';
         if (current && !mode) mode = current;
         else if (current && mode !== current) {
           const want = mode;
@@ -2887,22 +2912,22 @@ function createConversation(opts) {
       if (value && !levels.includes(value)) values.push({ value, name: EFFORT_NAMES[value] || value });
       out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });
     }
-    /* Before the program has said, the mode its settings start it in. */
-    /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
-    let projectOk = true;
-    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    /* A mode picked is shown from the pick on, before the program has answered it (modeAsked). */
+    /* Before the program has said, the mode its settings start it in (settingsModeNow()), the default mode in place of
+       Bypass permissions unconfirmed, as the program then starts (start()). A mode picked is shown from the pick on,
+       before the program has answered it (modeAsked). */
     const named = (modeAsked && modeAsked.value) || mode || initMode;
-    const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
+    const fromFile = named ? '' : settingsModeNow();
+    const fileBypass = fromFile === 'bypassPermissions' && !bypassConfirmed;
+    const shown = named || (fileBypass ? 'default' : fromFile) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
-       `bypassRefused` while the program that runs has refused it. Where no model is marked as supporting auto mode
-       (supportsAutoMode), the menu leaves Auto out and gives no reason. */
+       `unavailable` with the reason its menu gives, and Bypass permissions, marked `bypassRefused` while the program
+       that runs has refused it. Where no model is marked as supporting auto mode (supportsAutoMode), the menu leaves
+       Auto out and gives no reason. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
-    const offered = MODES.filter((m) => (m !== 'bypassPermissions' || shown === m || allowBypass()) && (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
+    const offered = MODES.filter((m) => (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
     const refused = !!proto && !proto.closed && bypassRefusedBy === proto;
     /* `pending` until a mode is picked (the window's initial mode among them) or the program says, and while the engine
        is still to decide it (holdMode()), as Claude Code's panel shows "Mode" until then: a settings file's mode is
@@ -2923,9 +2948,9 @@ function createConversation(opts) {
 
   /*
    * Whether the program runs tools without asking (contract.js): true in bypassPermissions; in plan mode, which can lead
-   * into bypassing, as Claude Code counts it: true while the window's settings allow Bypass permissions and no settings
-   * file turns it off (permissions.disableBypassPermissionsMode, bypassDisabled()), false otherwise; null before the
-   * mode is known; false in the other modes.
+   * into bypassing, as Claude Code counts it: true once Bypass permissions was confirmed for the conversation and while
+   * no settings file turns it off (permissions.disableBypassPermissionsMode, bypassDisabled()), false otherwise; null
+   * before the mode is known; false in the other modes.
    */
   conv.runsUnasked = () => {
     const m = mode || initMode;
@@ -2933,12 +2958,13 @@ function createConversation(opts) {
     if (m === 'plan') {
       let projectOk = true;
       try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-      return allowBypass() && !bypassDisabled(projectOk ? cwd : '', sessions.homeOf(here()));
+      return bypassConfirmed && !bypassDisabled(projectOk ? cwd : '', sessions.homeOf(here()));
     }
     return m === 'bypassPermissions';
   };
 
-  conv.setOption = async (optionId, value) => {
+  /* `o.confirmed`, with Bypass permissions as the mode: a window that shows the conversation confirmed its warning. */
+  conv.setOption = async (optionId, value, o = {}) => {
     if (optionId === 'effort') {
       if (value !== '' && !EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
       /* Choosing '' clears the level set here, also one the program was started with, and the program's own applies;
@@ -2951,7 +2977,8 @@ function createConversation(opts) {
       await readApplied();
     } else if (optionId === 'mode') {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
-      if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
+      if (value === 'bypassPermissions' && !(o && o.confirmed === true)) throw new Error(BYPASS_UNCONFIRMED);
+      if (value === 'bypassPermissions') bypassConfirmed = true;
       let took = true;
       const pick = { value, n: ++modePicks };
       if (proto && !proto.closed) {
@@ -3031,12 +3058,13 @@ function createConversation(opts) {
    * permissions is chosen while the program started in another mode in place of the one the settings ask for) with one
    * of its choices' ids: bypass_now and bypass_always switch the program back to Bypass permissions and tell it which
    * (answers_bypass_switch_back: for the offer's days, or whenever the settings ask for it); auto, plan and manual
-   * switch to that mode; stay keeps the mode. A running program is told which however it was started, as the panel
-   * tells it, and one started without allowing Bypass permissions refuses it. Resolves to { outcome, line }:
+   * switch to that mode; stay keeps the mode. The two that switch back are taken only with `o.confirmed`, a window that
+   * shows the conversation having confirmed the mode's warning, as setOption() takes Bypass permissions, and are
+   * refused otherwise. A running program is told which, as the panel tells it. Resolves to { outcome, line }:
    * 'applied', 'unchanged' or 'refused', and what Claude Code's panel says then, which shows as a line of the
    * conversation too. Rejects for an answer that is not one of the choices.
    */
-  conv.answerBypassSwitch = async (answer) => {
+  conv.answerBypassSwitch = async (answer, o = {}) => {
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const sw = auto && auto.bypassSwitch;
@@ -3048,11 +3076,12 @@ function createConversation(opts) {
     let outcome = 'unchanged';
     if (to !== from) {
       try {
-        if (back && !allowBypass()) throw new Error('Bypass permissions is not allowed.');
+        if (back && !(o && o.confirmed === true)) throw new Error(BYPASS_UNCONFIRMED);
         if (back && proto && !proto.closed) {
+          bypassConfirmed = true;
           await proto.request('set_permission_mode', { mode: 'bypassPermissions', answers_bypass_switch_back: answer });
           mode = 'bypassPermissions';
-        } else await conv.setOption('mode', to);
+        } else await conv.setOption('mode', to, back ? { confirmed: true } : {});
         if (back) switchAnswered = true;
         outcome = 'applied';
       } catch (_) { outcome = 'refused'; }
@@ -3849,16 +3878,8 @@ function createConversation(opts) {
   }
 
   /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
-     now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. A conversation in Bypass permissions
-     that the settings no longer allow goes back to Ask before edits, as a page that shows it takes it back: a running
-     program is switched at once, which its turn running now heeds from its next tool call; one that does not run starts
-     so. */
+     now. */
   conv.settingsChanged = () => {
-    if ((mode || initMode) === 'bypassPermissions' && !allowBypass()) {
-      mode = 'default';
-      try { if (typeof opts.onMode === 'function') opts.onMode('default'); } catch (_) { /* the engine's own */ }
-      if (proto && !proto.closed) { switchMode('default').catch(() => {}); return; }
-    }
     emit({ type: 'options', options: conv.options() });
   };
 
@@ -3929,8 +3950,20 @@ function createConversation(opts) {
   };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again, and a
      program it let go of finishing a turn is its own again in the processes file. Until the conversation host says
-     otherwise, a window shows it. */
-  conv.reuse = () => { disposed = false; shown = true; if (proc && proc === finishing) noteLetGo(proc, false); };
+     otherwise, a window shows it. As any conversation opened again, it is out of Bypass permissions, which its mode
+     menu enters again once the warning is confirmed anew: a program still running in it is switched to the default
+     mode. */
+  conv.reuse = () => {
+    disposed = false;
+    shown = true;
+    if (proc && proc === finishing) noteLetGo(proc, false);
+    bypassConfirmed = false;
+    if ((mode || initMode) === 'bypassPermissions') {
+      mode = 'default';
+      try { if (typeof opts.onMode === 'function') opts.onMode('default'); } catch (_) { /* the engine's own */ }
+      if (proto && !proto.closed) switchMode('default').catch(() => {});
+    }
+  };
   /* The messages sent and never written to the program, oldest first, as send() was given them; `running` marks the one
      the turn in progress was begun for. A notice of the engine's own is not one. */
   conv.unsent = () => [...unwritten].filter((e) => !e.withdrawn && !e.notice && e.sent).map((e) => ({
@@ -4016,7 +4049,7 @@ function createConversation(opts) {
   /* `slim` for the checkpoint kept while the program runs, written again and again: the messages the program has taken
      up keep no content, which nothing reads once taken (write(), replayed()) and which can hold images. */
   const liveState = (relaunching, slim = false) => ({
-    channel: (ranChannel || mine()).name, model, effort, mode, initMode, ultracodeWanted,
+    channel: (ranChannel || mine()).name, model, effort, mode, initMode, bypassConfirmed, ultracodeWanted,
     turn: current ? { id: current.turnId, sent: current.sent !== false, aborting: !!current.aborting, begun: !!current.begun, opener: current.opener ? current.opener.uuid : '' } : null,
     mapperTurn: mapper.turnId, stopped: mapper.stopped,
     inbox: [...inbox.values()].filter((e) => !e.withdrawn).map((e) => ({ uuid: e.uuid, blocks: slim && e.taken ? [] : e.blocks, text: e.text,
@@ -4062,6 +4095,7 @@ function createConversation(opts) {
     effort = EFFORTS.includes(st.effort) ? st.effort : '';
     if (MODES.includes(st.mode)) mode = st.mode;
     if (MODES.includes(st.initMode)) initMode = st.initMode;
+    bypassConfirmed = st.bypassConfirmed === true;
     ultracodeWanted = st.ultracodeWanted === true || st.ultracodeWanted === false ? st.ultracodeWanted : null;
     queueKnown = st.queueKnown === true;
     canSendNow = st.canSendNow === true;
