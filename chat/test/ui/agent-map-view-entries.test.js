@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The agent map view's own buttons, its way to the dependency graph and the two ways into the view
+ * The agent map view's own buttons, its way to the dependency graph and the way into the view
  * (media/agent-map-view.js, its wiring in media/chat.js, media/agent-map-view.css): the view's buttons are a column at
  * the right of the picture, beside the canvas, halfway down the view under its bar: Back to conversation, the switch
  * between the picture and the tables, and Dependencies, which
  * opens the dependency graph on this conversation and is not there while the window gives no links; the bar at the top
- * keeps the title and Show ended. The map button beside Focus view and the pill under the message box are pressed while
- * the view shows, both turned in setMapView, which the page goes through when it is loaded again on the view too
- * ('mapView', 'view'). The window step agent-map-view clicks them on each agent's page and reads where they stand and
- * how they look.
+ * keeps the title and Show ended. The page's tool bar has no button of its own for the view: the pill under the message
+ * box turns it on and off and is pressed while it shows, turned in setMapView, which the page goes through when it is
+ * loaded again on the view too ('mapView', 'view'). The window step agent-map-view clicks it on each agent's page and
+ * reads where the view's buttons stand and how the pill looks.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -244,18 +244,29 @@ function setMapViewBody() {
   return PAGE.slice(i, end);
 }
 
-test('the map button in the page\'s tool bar has the mark of the view\'s Graph cell, and the dependency graph keeps its own', () => {
-  const page = /mapBtn\.append\(icon\('([^']+)'\)\)/.exec(PAGE);
+test('the page\'s tool bar has no agent map button: the pill under the box and /tasks are the ways to the map, as on the Claude Code panel', () => {
+  assert.doesNotMatch(PAGE, /mapBtn/, 'chat.js draws no map button and turns none');
+  assert.doesNotMatch(VIEW_CSS, /#mapBtn/, 'agent-map-view.css places and lights none');
+  assert.doesNotMatch(chatText.style(), /#mapBtn/, 'nor does any of the page\'s style sheets');
+  const fit = read('media', 'composer-fit.js');
+  assert.match(fit, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the row\'s own buttons, which go up as it runs out of room, have none');
+  assert.doesNotMatch(fit, /mapBtn/, 'nor does the menu of the buttons with no room in the row');
+  /* The pill turns the view on and off, the view's Back to conversation and Esc show the conversation again, and
+     /tasks opens the map's dialog. */
+  assert.match(PAGE, /bgSum\.addEventListener\('click', \(e\) => \{\s*if \(!MV\) return;\s*e\.preventDefault\(\);\s*setMapView\(!mapOn\);/, 'the pill');
+  assert.match(PAGE, /back: \(\) => setMapView\(false\),/, 'Back to conversation');
+  assert.match(PAGE, /openTasks: \(\) => openAfterPick\(openMap\),/, '/tasks');
+});
+
+test('the view\'s Graph cell and Dependencies have marks of their own', () => {
   const cell = /modeCell\('mv-mode-graph', '([^']+)'\)/.exec(VIEW_SRC);
   const deps = /sideBtn\('mv-graph', '([^']+)'\)/.exec(VIEW_SRC);
-  assert.ok(page && cell && deps, 'chat.js draws the map button, agent-map-view.js the Graph cell and Dependencies');
-  assert.strictEqual(page[1], cell[1], 'the map button and the Graph cell');
+  assert.ok(cell && deps, 'agent-map-view.js draws the Graph cell and Dependencies');
   assert.notStrictEqual(cell[1], deps[1], 'the Graph cell and Dependencies');
 });
 
-test('both ways into the view are pressed while it shows, turned where the view is, so a page loaded again on the view has them pressed', () => {
+test('the pill is pressed while the view shows, turned where the view is, so a page loaded again on the view has it pressed', () => {
   const body = setMapViewBody();
-  assert.match(body, /mapBtn\.setAttribute\('aria-pressed', on \? 'true' : 'false'\)/, 'the map button');
   assert.match(body, /bgSum\.setAttribute\('aria-pressed', on \? 'true' : 'false'\)/, 'the pill');
   /* The pill is a summary, which says pressed only as a button. */
   assert.match(PAGE, /bgSum\.setAttribute\('role', 'button'\);\s*bgSum\.setAttribute\('aria-pressed', 'false'\);/, 'the pill is a button that is not pressed until the view shows');
@@ -271,14 +282,7 @@ function rule(css, sel) {
   return m ? m[1] : null;
 }
 
-test('pressed, the map button is written as Focus view\'s is, and it and the pill take their page\'s own colour', () => {
-  assert.match(rule(VIEW_CSS, 'body[data-agent]:not(.vscode-high-contrast) #mapBtn[aria-pressed="true"]') || '', /background:\s*color-mix\(in srgb, var\(--at-page-mark\) 25%, transparent\);/,
-    'the map button lit in a wash of its page\'s colour, as the pill is');
-  assert.match(rule(VIEW_CSS, '#mapBtn[aria-pressed="true"]') || '', /background:\s*var\(--vscode-inputOption-activeBackground/,
-    'and in a high contrast theme in the theme\'s colour of an option that is on');
-  assert.match(rule(VIEW_CSS, 'body[data-look="panel"] #mapBtn:not([aria-pressed="true"]) > .codicon') || '', /opacity:\s*0\.6;/,
-    'on a Claude Code or OpenCode page its mark is dimmer until pressed, as Focus view\'s is');
-  assert.match(rule(VIEW_CSS, 'body[data-look="codex"] #mapBtn:not([aria-pressed="true"])') || '', /opacity:\s*0\.6;/, 'on a Codex page the button is');
+test('pressed, the pill takes its page\'s own colour', () => {
   const own = rule(VIEW_CSS, 'body[data-agent]:not(.vscode-high-contrast) #background.pill:not(.solo):has(> summary[aria-pressed="true"])') || '';
   assert.match(own, /background:\s*color-mix\(in srgb, var\(--at-page-mark\) 25%, transparent\);/, 'the pill in a wash of its page\'s colour, as the subagent filter is while it filters');
   assert.match(rule(VIEW_CSS, 'body[data-agent] #background.pill:not(.solo):has(> summary[aria-pressed="true"])') || '', /background:\s*var\(--vscode-inputOption-activeBackground/,
