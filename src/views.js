@@ -44,8 +44,9 @@ const { createUnshown } = require('./unshown-runs');
 const { createEndedWork, createFailedTurns } = require('./supervisors/turn-ends');
 const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
-const { createResources } = require('./resources');
+const { createResources, TRASH_DAYS } = require('./resources');
 const { createResourcesView } = require('./resources-view');
+const { createAgentFilesView } = require('./agent-files-view');
 const { createDepGraph } = require('./dep-graph-host');
 const { createDepGraphView } = require('./dep-graph-view');
 
@@ -898,6 +899,12 @@ function create(host, opts = {}) {
   const resourcesView = keep(createResourcesView({ vscode, resources, trusted, say, titleOf: resourceTitle,
     workspace: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath) }));
   resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
+  /* The Agent Files view, alone in its activity bar container: the skills, rules, agents, commands and prompts the
+     agents read (src/agent-files-view.js). What it deletes goes to Agent Tower's trash when the window has none, which
+     purgeTrash above empties. */
+  keep(createAgentFilesView({ vscode, trusted, say, home: require('os').homedir(), env: process.env,
+    folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath),
+    trashDirFor: typeof resources.trashDirFor === 'function' ? (p) => resources.trashDirFor(p) : null, trashDays: TRASH_DAYS }));
   /* The conversation of the row selected in the Conversations view: a conversation's row, or a question or doing row
      under it. None for no selection, the Stopped group or the problem row, and none for a conversation the list no
      longer has, as after it was deleted, so the Resources view goes back to the one in front. */

@@ -60,8 +60,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
        so is Install an Agent, whose installs are the chat pages' (chat/src/host/agent-install.js). */
     const CHAT_OWN = ['agentTower.installAgent'];
     eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentTower.chat.') && !CHAT_OWN.includes(c) && !control.state.handlers[c]), [], 'every command in the manifest is registered');
-    eq(Object.keys(control.state.views).sort(), ['agentTower.conversations', 'agentTower.resources', 'agentTower.sessionsCount', 'agentTower.workPlan'],
-      'the three trees are created, and the never-shown one that carries the session list\'s count in the activity bar');
+    eq(Object.keys(control.state.views).sort(), ['agentTower.agentFiles', 'agentTower.conversations', 'agentTower.resources', 'agentTower.sessionsCount', 'agentTower.workPlan'],
+      'the four trees are created, Agent Files among them, and the never-shown one that carries the session list\'s count in the activity bar');
     eq(Object.keys(control.state.webviews).sort(), ['agentTower.answer', 'agentTower.scheduledTasks', 'agentTower.sessions', 'agentTower.supervisor'],
       'and the Answer view, the Scheduled tasks view, the session list and the Supervisor panel');
     const rc = b.api.registerSource(s.codex), rl = b.api.registerSource(s.claude);
@@ -387,7 +387,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       'alone, no view and no status bar entry is created');
     b.control.state.extensions.push(CODEX());
     b.control.fireExtensions();
-    eq([Object.keys(b.control.state.views).length, b.control.state.status.length], [4, 1],
+    eq([Object.keys(b.control.state.views).length, b.control.state.status.length], [5, 1],
       'they are created when an extension that uses it is installed, with one status bar entry, Conversations');
     b.close();
     /* A source registering in a window where nothing declared the dependency builds the views, and is attached once. */

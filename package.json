@@ -131,6 +131,54 @@
         "icon": "$(close)"
       },
       {
+        "command": "agentTower.agentFiles.refresh",
+        "title": "Refresh",
+        "category": "Agent Tower",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentTower.agentFiles.newSkill",
+        "title": "New Skill",
+        "category": "Agent Tower",
+        "icon": "$(new-folder)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.newRule",
+        "title": "New Rule",
+        "category": "Agent Tower",
+        "icon": "$(new-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.open",
+        "title": "Open",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.agentFiles.rename",
+        "title": "Rename...",
+        "category": "Agent Tower",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.delete",
+        "title": "Delete",
+        "category": "Agent Tower",
+        "icon": "$(trash)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.reveal",
+        "title": "Reveal in Folder",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.agentFiles.copyPath",
+        "title": "Copy Path",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.showAttention",
         "title": "Agent Tower: Show the Conversations That Need You"
       },
@@ -736,6 +784,11 @@
           "icon": "images/sidebar.svg"
         },
         {
+          "id": "agentTowerAgentFiles",
+          "title": "Agent Tower - Agent Files",
+          "icon": "$(library)"
+        },
+        {
           "id": "agentTowerChat",
           "title": "Agent Tower Chat",
           "icon": "images/sidebar.svg",
@@ -823,6 +876,13 @@
           "when": "false"
         }
       ],
+      "agentTowerAgentFiles": [
+        {
+          "id": "agentTower.agentFiles",
+          "name": "Agent Tower - Agent Files",
+          "when": "!agentTower.alone"
+        }
+      ],
       "agentTowerChat": [
         {
           "type": "webview",
@@ -865,6 +925,21 @@
         {
           "command": "agentTower.refreshWorkPlan",
           "when": "view == agentTower.workPlan",
+          "group": "navigation@2"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentTower.agentFiles.refresh",
+          "when": "view == agentTower.agentFiles",
           "group": "navigation@2"
         },
         {
@@ -948,9 +1023,73 @@
           "command": "agentTower.resources.unregister",
           "when": "view == agentTower.resources && viewItem =~ /^agentTowerResource\\./",
           "group": "inline@2"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.skills",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.rules",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.skills",
+          "group": "1_new@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.rules",
+          "group": "1_new@1"
+        },
+        {
+          "command": "agentTower.agentFiles.reveal",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(folder|pluginFolder|plugin|skill|file|pluginItem)\\b/ && (!remoteName || remoteName == wsl)",
+          "group": "2_path@1"
+        },
+        {
+          "command": "agentTower.agentFiles.copyPath",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(folder|pluginFolder|plugin|skill|file|pluginItem)\\b/",
+          "group": "2_path@2"
+        },
+        {
+          "command": "agentTower.agentFiles.rename",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(skill|file)$/",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "agentTower.agentFiles.delete",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(skill|file)$/",
+          "group": "3_edit@2"
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentTower.agentFiles.refresh",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.open",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.rename",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.delete",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.reveal",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.copyPath",
+          "when": "false"
+        },
         {
           "command": "agentTower.searchSessions",
           "when": "false"
