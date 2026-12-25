@@ -108,7 +108,10 @@ const replyIdOf = (mid) => {
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
    after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
    finish); `notInstalled` names the engine of one that did not start because its program is not installed
-   (notInstalledOf), which is an error of kind 'notInstalled' with notInstalled true and that engine. */
+   (notInstalledOf), which is an error of kind 'notInstalled' with notInstalled true and that engine. A rate limit is
+   told before a conversation too long: Bedrock words its ThrottlingException "Too many tokens[ per day], please wait
+   before trying again.", which also holds the words of an overflow. */
+const THROTTLED = /throttl|rate.?limit|too many requests|too many tokens(?: per day)?, please wait|\b429\b/i;
 function toProviderError(message, code, notInstalled = '') {
   const m = String(message || 'OpenCode reported an error');
   if (code === 'notStarted' && notInstalled) return { kind: 'notInstalled', message: m, notInstalled: true, engine: notInstalled };
@@ -117,7 +120,7 @@ function toProviderError(message, code, notInstalled = '') {
   const kind =
     /aborted|cancel/i.test(m) ? 'aborted'
       : /authenticat|credential|not authorized|unauthori[sz]ed|security token|expired token|sign in|login/i.test(m) ? 'auth'
-        : /throttl|rate.?limit|too many requests|\b429\b/i.test(m) ? 'throttled'
+        : THROTTLED.test(m) ? 'throttled'
           : /model access|don'?t have access to the model|not enabled|use case details|model identifier is invalid|model.*not.*(available|found|supported)/i.test(m) ? 'modelNotEnabled'
             : /context|too long|too many tokens|prompt is too long|input.*length/i.test(m) ? 'contextTooLong'
               : /access ?denied|forbidden|\b403\b|permission/i.test(m) ? 'permission'
