@@ -26,7 +26,7 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-The supervisor's crown icon follows the title in the heading when the conversation manages at least one other conversation. You'll also see it when **All, including new ones** or **New conversations** is on, even if the list is empty (see [Choose which conversations to manage](#choose-which-conversations-to-manage)). The crown icon is the supervisor's [chat tab icon](chat.md#a-chat-tabs-icon) without the status dot: the agent's square with a gold crown in place of its letter. The square is filled while the supervisor's program runs and becomes an outline when it stops.
+When the supervisor manages at least one other conversation, you see the crown icon after the title in the heading. You'll also see it when **All, including new ones** or **New conversations** is on, even if the list is empty (see [Choose which conversations to manage](#choose-which-conversations-to-manage)). As in the supervisor's [chat tab icon](chat.md#a-chat-tabs-icon), the agent's square has a gold crown in place of its letter, but the heading icon has no status dot. The square is filled while the supervisor's agent is running and becomes an outline when it stops.
 
 In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
 
@@ -114,13 +114,13 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 ### Conversation limits
 
-Once a supervisor's list has 100 active conversations, no other conversation can join it. Inactive conversations don't count toward the limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
+Once a supervisor's list has 100 active conversations, no other conversation can join it. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
 
 A conversation is open if a VS Code window shows it or its agent keeps running in Agent Tower's background process. The same active conditions apply to Claude Code, Codex, Antigravity and OpenCode. When you run Codex or OpenCode outside Agent Tower, in its own VS Code extension or on the command line, Agent Tower sees only changes to the conversation's record. It counts the conversation as active for an hour after its last activity.
 
 #### When a list reaches a limit
 
-Once the list has 100 active conversations, no conversation can join it. The limit covers ticking a row, using **Select all** and moving conversations to the list. It also applies to conversations started with **New conversations** on and to conversations a supervisor takes or starts. If you tick a row, it stays unticked and you see `Not ticked: <reason>.` A conversation already on the list stays there when it becomes active again, so the active count can exceed 100 for a while.
+The limit covers ticking a row, using **Select all** and moving conversations to the list. It also applies to conversations started with **New conversations** on and to conversations a supervisor takes or starts. If you tick a row, it stays unticked and you see `Not ticked: <reason>.` A conversation already on the list stays there when it becomes active again, so the active count can exceed 100 for a while.
 
 At 100 active conversations, a line under the heading reads `This list has 100 active conversations, the most it can have; untick one, or wait until one is no longer active.` Hover over the line to see `Active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`
 
@@ -222,7 +222,7 @@ When you ask to archive conversations, Agent Tower skips any that are working, w
 
 ### Model and effort changes
 
-When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off because the conversation would lose the supervisor's model choice when its `claude` program starts again. A supervisor's effort change also applies only to that conversation and leaves Claude Code's default effort for new conversations unchanged. If `agentTower.chat.rememberEffortPerConversation` is off, Agent Tower refuses the request because the conversation keeps no effort of its own and would lose the change when its `claude` program starts again.
+When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off because the conversation would lose the supervisor's model choice when its `claude` program starts again. When you ask a supervisor to change a Claude Code conversation's effort, only that conversation uses the new effort; Claude Code keeps its default effort for new conversations. If `agentTower.chat.rememberEffortPerConversation` is off, Agent Tower refuses your request because the conversation does not store an effort setting and would revert to Claude Code's default effort on a `claude` restart.
 
 When a supervisor changes the model of a conversation shown in a window, the model picker shows the new model and effort. The window says `Supervisor "<supervisor>" changed the model of "<conversation>" to <model>, effort <effort>, as you asked.` If no window shows the conversation, the change applies from its next message, and the next window to show it tells you.
 
