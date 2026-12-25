@@ -59,9 +59,10 @@
  * toolResult gets `outcome: 'declined'`, so that it is drawn as when its turn ran, where the request's answer marked it
  * (view-model.js).
  *
- * snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes the
- * program on after another (index.js adopt()). Of the tools done it keeps the newest TOOLS_KEPT, with their input only
- * when it is short.
+ * The mapper keeps the newest TOOLS_KEPT calls, letting go of the oldest finished one when another comes, and a
+ * finished call's input only while it is short (keptInput()), so that a long conversation's calls do not pile up in
+ * memory. snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes
+ * the program on after another (index.js adopt()).
  *
  * `dialect` names the agent: 'opencode' (the default), or 'antigravity' for agy acp (src/antigravity/), which speaks
  * plain ACP. Everything above that comes from OpenCode alone is left out in the latter: the retry in
@@ -82,6 +83,8 @@ const STOP = Object.freeze({
 const DEFAULT_TITLE = /^(New session|Child session) - \d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const TOOLS_KEPT = 2000;
 const INPUT_KEPT = 2000;
+/* A finished call's input as the mapper keeps it: whole while its JSON is at most INPUT_KEPT characters, else {}. */
+const keptInput = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
 const RETRY_META = 'opencode/retry';
 /* The kinds of event that end the thought the model is writing (timeThoughts()). */
 const ENDS_THOUGHT = new Set(['text', 'toolCall', 'toolResult', 'userMessage', 'compaction', 'permission', 'turnEnd']);
@@ -447,6 +450,20 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
   const tools = new Map();
   const summaries = new Map();
 
+  /* Call `t` added as `id`; past TOOLS_KEPT calls, the oldest finished one is let go of (the oldest of all when none
+     has finished). A call let go of is one the mapper no longer knows: an update that comes for it later starts it
+     anew. */
+  function keepTool(id, t) {
+    tools.set(id, t);
+    if (tools.size <= TOOLS_KEPT) return;
+    let oldest = null;
+    for (const [k, v] of tools) {
+      if (oldest === null) oldest = k;
+      if (v.done) { oldest = k; break; }
+    }
+    tools.delete(oldest);
+  }
+
   /* `out`, with the open thought timed as the top of this file says; live only. A chunk of thinking ends the thought
      when the two name different replies, as a page then starts a new thinking row (view-model.js addDelta). */
   function timeThoughts(out) {
@@ -558,10 +575,10 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     let t = tools.get(id);
     if (!t) {
       t = { name: toolNameOf(u), input: {}, called: false, done: false, kind: u.kind, reply: turn ? turn.reply || '' : '' };
-      tools.set(id, t);
+      keepTool(id, t);
     }
     if (u.kind) t.kind = u.kind;
-    if (u.rawInput && typeof u.rawInput === 'object' && Object.keys(u.rawInput).length) t.input = u.rawInput;
+    if (u.rawInput && typeof u.rawInput === 'object' && Object.keys(u.rawInput).length) t.input = t.done ? keptInput(u.rawInput) : u.rawInput;
     const status = u.status || '';
     out.push(...agentOutput());
     if (!t.called && (status === 'in_progress' || status === 'completed' || status === 'failed')) out.push(toolCallEvent(id, t));
@@ -586,12 +603,14 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
          the call created, which Focus view's row says as the Claude Code panel's does (media/focus-view.js). */
       if (meta && meta.exists === false && t.name === 'write') display.created = true;
       out.push({ type: 'toolResult', id, content: text, isError: exit !== null && exit !== 0, display, at: now() });
+      t.input = keptInput(t.input);
     } else if (status === 'failed') {
       t.done = true;
       const text = contentText(u.content) || (u.rawOutput && (u.rawOutput.error || u.rawOutput.output)) || 'The tool failed.';
       const ev = { type: 'toolResult', id, content: String(text), isError: true, at: now() };
       if (oc && replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
       out.push(ev);
+      t.input = keptInput(t.input);
     }
   }
 
@@ -706,7 +725,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     let t = typeof tc.toolCallId === 'string' ? tools.get(tc.toolCallId) : null;
     if (typeof tc.toolCallId === 'string' && !t) {
       t = { name: toolNameOf(tc), input: {}, called: false, done: false, kind: tc.kind, reply: turn ? turn.reply || '' : '' };
-      tools.set(tc.toolCallId, t);
+      keepTool(tc.toolCallId, t);
     }
     if (t && !t.called) out.push(...agentOutput(), toolCallEvent(tc.toolCallId, t, tc.rawInput));
     const request = permissionRequest(tc, t ? t.name : '');
@@ -771,8 +790,8 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     get contextUsed() { return lastUsed; },
     toolName(id) { const t = tools.get(id); return t ? t.name : ''; },
     snapshot() {
-      const small = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
-      const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: small(t.input) } : { ...t }]);
+      /* A finished call's input is already short (keptInput()), from when it finished or came. */
+      const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: t.input } : { ...t }]);
       return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, texting, tools: kept, summaries: [...summaries] };
     },
     restore(s) {
