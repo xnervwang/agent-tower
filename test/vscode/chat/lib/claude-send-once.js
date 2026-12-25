@@ -15,14 +15,15 @@
  * once, the turn after it being read too. Words the box lost just before Enter are typed again and go once.
  *
  * Enter pressed again and again on the words the box keeps while the host is held, as the user does when the box
- * still shows them, sends them again under the id they went with once the page's wait is over (media/chat.js
- * sendWaits): the host is let go only after such a press, the panel answers each send, and the program reads them
+ * still shows them, each given in the page only while the box holds them (enterIfHolds of lib/t1-menu.js), sends them
+ * again under the id they went with once the page's wait is over (media/chat.js sendWaits): the host is let go only
+ * after such a press, the panel answers each send, and the program reads them
  * once, the page showing one row. The same words sent again once the box is empty go again, a row for each the
  * program reads. The tab is closed and the channel setting put back at the end.
  */
 const fs = require('fs');
 const path = require('path');
-const { kit, readMenu, sentIn, startsIn, watchEnters, entersSince, ENTERS, STAND_IN, EDITOR } = require('./t1-menu');
+const { kit, readMenu, sentIn, startsIn, enterIfHolds, STAND_IN, EDITOR } = require('./t1-menu');
 
 /* How long the program reads nothing after it starts, how long the extension host is held, and how long at most it is
    held until the step lets it go. */
@@ -129,7 +130,6 @@ async function run(t) {
       const end = Date.now() + arg.ms; while (Date.now() < end && !fs.existsSync(arg.letGo)) { /* the extension host is held */ } return true;`,
     { mark: twiceMark, letGo, ms: HOLD_MAX_MS }).catch((e) => String(e)).then((v) => { free = true; return v; });
     check(await until(() => fs.existsSync(twiceMark), 15000, 20), 'the extension host is held busy again', { mark: twiceMark });
-    const entersFrom = await f.evaluate(watchEnters, ENTERS);
     await f.fill('#input', ask('TWICE'));
     await f.press('#input', 'Enter');
     /* By the page's clock: once the first Enter is done, and the presses after the page's wait is over since then. */
@@ -138,16 +138,14 @@ async function run(t) {
     let late = 0;
     const pressedLate = await until(async () => {
       if (free) return 'host free';
-      const x = await f.evaluate(() => ({ now: Date.now(), box: document.getElementById('input').value }));
-      if (x.box !== ask('TWICE')) return 'box changed';
-      await f.press('#input', 'Enter');
+      const now = await f.evaluate(() => Date.now());
+      if (!await f.evaluate(enterIfHolds, ask('TWICE'))) return 'box changed';
       presses++;
-      if (x.now - first > waits) late++;
+      if (now - first > waits) late++;
       return late >= 2 ? true : null;
     }, waits + 15000, 200);
-    const kept = await f.evaluate(entersSince, { key: ENTERS, from: entersFrom, words: ask('TWICE') });
-    check(pressedLate === true && kept.found === presses,
-      "the box keeps the words while the host is held, and Enter is pressed on them again past the page's wait for its panel", { pressedLate, presses, late, found: kept.found, waits });
+    check(pressedLate === true,
+      "the box keeps the words while the host is held, and Enter is pressed on them again past the page's wait for its panel", { pressedLate, presses, late, waits });
     fs.writeFileSync(letGo, String(Date.now()));
     check((await heldTwice) === true, 'the host is free again once the step lets it go', {});
     const one = await until(async () => {
