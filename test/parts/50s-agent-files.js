@@ -145,6 +145,52 @@ module.exports = async ({ eq, tmp, root }) => {
   [fm('new', 'd'), 'name: "new"', '---\ndescription: d\n---\n', '---\r\nname: new\r\n---\r\nbody'],
   'the name is rewritten in the quotes it had and the line ends it had; a front matter without a name is left as it is');
 
+  eq([F.frontMatter('---\n---\nbody').lines, F.frontMatter('----\nname: x\n---\n').lines, F.frontMatter('---\nname: x\n----\n').lines, F.frontMatter('---\nname: x\n--- \n').lines,
+    F.frontMatter('---\nname: x\n---\r\nbody').name, F.frontMatter('---\nname: x\n...\n').name, F.frontMatter('---\nname: x\n---').name, F.frontMatter('---\r\n\r\nname: y\r\n---\r\n').lines,
+    F.frontMatter('---\nnames: no\nname: yes\n---\n').name],
+  [{ from: 1, count: 0 }, null, null, null, 'x', 'x', 'x', { from: 1, count: 2 }, 'yes'],
+  'the front matter ends at the first line that is --- or ... alone, and is none without one');
+  eq([F.withName('\uFEFF---\nname: a\n...\nname: body\n', 'b'), F.withName('---\n\nname: a\n---\n', 'b'), F.withName('# none\nname: a\n', 'b')],
+    ['\uFEFF---\nname: b\n...\nname: body\n', '---\n\nname: b\n---\n', '# none\nname: a\n'], 'and the name is rewritten inside it only');
+
+  /* ── reading only what it needs ── */
+  /* Counts what src/agent-files.js opens, reads and resolves while `fn` runs, through the fs module it shares with
+     this part. */
+  const watched = (fn) => {
+    const seen = { opened: [], bytes: new Map(), real: new Map() };
+    const { openSync, readSync, closeSync } = fs;
+    const native = fs.realpathSync.native;
+    const fds = new Map();
+    fs.openSync = (p, ...rest) => { const fd = openSync(p, ...rest); seen.opened.push(String(p)); fds.set(fd, String(p)); return fd; };
+    fs.readSync = (fd, ...rest) => { const n = readSync(fd, ...rest); const p = fds.get(fd); if (p) seen.bytes.set(p, (seen.bytes.get(p) || 0) + n); return n; };
+    fs.closeSync = (fd) => { fds.delete(fd); return closeSync(fd); };
+    fs.realpathSync.native = (p, ...rest) => { seen.real.set(String(p), (seen.real.get(String(p)) || 0) + 1); return native(p, ...rest); };
+    try { seen.result = fn(); } finally { Object.assign(fs, { openSync, readSync, closeSync }); fs.realpathSync.native = native; }
+    return seen;
+  };
+  const lean = path.join(base, 'lean');
+  const plain = put(path.join(lean, 'plain.md'), '# A long rule\n' + 'with no front matter at all\n'.repeat(2600));
+  const far = put(path.join(lean, 'far.md'), '---\nname: far\ndescription: Ends past the first read\nnotes: |\n' + '  a line of notes\n'.repeat(700) + '---\nBody.\n');
+  const farToml = put(path.join(lean, 'far.toml'), `name = "far"\n${'# a comment line of the agent file\n'.repeat(400)}description = "Far down"\n`);
+  const r1 = watched(() => [F.description(plain), F.description(far), F.description(farToml)]);
+  eq([fs.statSync(plain).size > 64 * 1024 - 1024, r1.result, r1.bytes.get(plain) <= 8 * 1024, r1.bytes.get(far) > 8 * 1024], [true, ['', 'Ends past the first read', 'Far down'], true, true],
+    'a long file with no front matter is read only at its start, and one whose front matter ends past the first 8 KB is read on to its end', [r1.bytes.get(plain), r1.bytes.get(far)]);
+  const ch = path.join(base, 'cache-home');
+  const cached = put(path.join(ch, '.claude', 'skills', 'kept', 'SKILL.md'), fm('kept', 'First words'));
+  const descOf = (groups) => groups[0].folders.flatMap((f) => f.items).find((it) => it.file === cached).description;
+  const s1 = watched(() => F.scan(ctxOf(ch, [])));
+  const s2 = watched(() => F.scan(ctxOf(ch, [])));
+  put(cached, fm('kept', 'Second, longer words'));
+  const s3 = watched(() => F.scan(ctxOf(ch, [])));
+  const when = fs.statSync(cached).mtime;
+  put(cached, fm('kept', 'Latest, longer words'));
+  fs.utimesSync(cached, when, new Date(when.getTime() + 5000));
+  const s4 = watched(() => F.scan(ctxOf(ch, [])));
+  eq([[s1, s2, s3, s4].map((s) => s.opened.filter((p) => p === cached).length), [s1, s2, s3, s4].map((s) => descOf(s.result))],
+    [[1, 0, 1, 1], ['First words', 'First words', 'Second, longer words', 'Latest, longer words']],
+    'a file not changed since the last scan is not opened again for its description; one whose size or time changed is');
+  eq([...s1.real].filter(([, n]) => n > 1), [], 'one scan resolves each path once, though several agents read the folder it is in');
+
   /* ── making and renaming ── */
   const shop = path.join(base, 'shop', 'skills');
   const sk = F.newSkill(shop, 'tidy-up', 'Tidies up: the notes and the logs');
