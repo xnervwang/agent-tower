@@ -12,7 +12,7 @@ Each conversation tracks its tasks and their status in a plan. Agent Tower colle
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower) for VS Code 1.96 or later on Linux, macOS or Windows. With Remote-SSH, install it on the remote machine where the agents run.
 
-If Agent Tower cannot find an agent's program, it offers to install it; see [Install the agents](docs/install-agents.md). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
+If Agent Tower cannot find an agent's program, it offers to install it; see [Install the agents](docs/install-agents.md). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time you send a message from one of Agent Tower's chat pages, you choose a token mode that controls how much text the plugin adds to the agent's context.
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
