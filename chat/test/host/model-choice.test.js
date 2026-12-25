@@ -173,6 +173,6 @@ test('a conversation asks for a model before its first message while its history
   assert.strictEqual(hadTurn([{ type: 'userMessage', text: 'hi', at: 1 }]), true);
   assert.ok(index.includes("const fresh = inner.engine === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events);"),
     'the chat host asks by it, also when the model setting names another agent\'s model');
-  assert.ok(index.includes('needsChoice: fresh && !keptModel,'), 'unless the OpenCode model picked last is still listed (extension-opencode-first-model.test.js)');
+  assert.ok(index.includes('needsChoice: fresh && !models.keptListed(),'), 'unless the OpenCode model picked last is still listed (extension-opencode-first-model.test.js)');
   assert.ok(index.includes("choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),"), "and its picker lists OpenCode's models alone");
 });

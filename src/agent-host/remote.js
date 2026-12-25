@@ -895,7 +895,7 @@ function connectHost(options = {}) {
       /* `o.confirmed` goes on: a window confirmed Bypass permissions' warning (src/engines/claude/conversation.js). */
       async setOption(id, value, o) {
         await p.live();
-        await p.ask('setOption', { id, value, ...(o && o.confirmed === true ? { confirmed: true } : {}) });
+        await p.ask('setOption', { id, value, ...(o && o.confirmed === true ? { confirmed: true } : {}), ...(o && o.forNew === false ? { forNew: false } : {}) });
       },
       commands() { return Array.isArray(p.snap.commands) ? p.snap.commands : []; },
       /* As the engine's conversation answers it; undefined for an engine whose conversations do not say. */

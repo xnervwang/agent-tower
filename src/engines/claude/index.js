@@ -90,10 +90,13 @@
  * (choices.js keepShown). setRemember({ model: false }) stops keeping a model per conversation, like turning off
  * agentTower.chat.rememberModelPerConversation: the one the program first applies is not kept, and the one kept for
  * the conversation before is not passed when it starts again, so that it starts with Claude Code's own default. With
- * { effort: false } the effort is not kept either. An effort picked in a chat page then becomes the default and is
- * written to the user's settings.json, except Max, which Claude Code does not save. A `/model` message the user sends
- * sets the conversation's model from then on, and the default for conversations started afterwards, as Claude Code's
- * own /model does.
+ * { effort: false } the effort is not kept either. An effort picked in a chat page becomes Claude Code's own default
+ * for the conversations started afterwards, whether or not it is kept for its conversation, as a level picked in the
+ * panel does: the conversation's program saves it for the model it runs on (conversation.js saveEffortDefault),
+ * except Max, which Claude Code does not save, and a supervisor's change (`o.forNew` false), which is the
+ * conversation's alone. A `/model` message the user sends sets the conversation's model from then on, and the default
+ * for conversations started afterwards, as Claude Code's own /model does. keepModelForNew() saves the model Choose
+ * Model for New Conversations picks as the default in every Claude Code folder the channels use.
  *
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
@@ -710,14 +713,18 @@ function createEngine(ctx = {}) {
       else if (!held || held.value !== value) savedPicks.set(c, { value, undo });
       if (remember.model) choices.set(c.id, { model: value });
     };
-    /* `o` goes on as it is: { confirmed } with Bypass permissions (conversation.js). */
+    /* `o` goes on as it is: { confirmed } with Bypass permissions (conversation.js). `o.forNew` false, a supervisor's
+       change of the effort, is for this conversation alone and is not saved as the default. */
     c.setOption = async (id, value, o) => {
       /* A level CLAUDE_CODE_EFFORT_LEVEL fixes is the program's: a pick is neither passed nor kept. */
       if (id === 'effort' && fixedEffort(c.channel(), c.cwd)) { await setOption(id, ''); return; }
       await setOption(id, value, o);
-      if (id === 'effort' && remember.effort) choices.set(c.id, { effort: value });
-      else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
-      else if (id === 'mode') choices.set(c.id, { mode: value });
+      if (id === 'effort') {
+        if (remember.effort) choices.set(c.id, { effort: value });
+        if (!(o && o.forNew === false) && typeof c.saveEffortDefault === 'function') {
+          await Promise.resolve().then(() => c.saveEffortDefault(value)).catch((e) => log(`the effort ${value} was not saved as the default: ${(e && e.message) || e}`));
+        }
+      } else if (id === 'mode') choices.set(c.id, { mode: value });
     };
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
@@ -1406,7 +1413,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'keepModelForNew', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1676,8 +1683,16 @@ function createEngine(ctx = {}) {
       }
       return out;
     },
+    /* A model picked with Choose Model for New Conversations (claude/<model>, or the model alone; Default takes the key
+       out), saved as the `model` user setting in every Claude Code folder the channels use, as a model picked in a chat
+       page is saved in its conversation's (pickSaved), so that conversations started afterwards use it. Resolves true. */
+    keepModelForNew: async (model) => {
+      const value = keptModel(String(model || ''));
+      userDefault('model', value || undefined);
+      return true;
+    },
     /* Whether a model and an effort picked in a chat page stay in its conversation: { model, effort }, each true by
-       default; false makes a pick Claude Code's own default. */
+       default; false leaves the conversation to Claude Code's own default when it starts again. */
     setRemember: async (o = {}) => {
       if (typeof o.model === 'boolean') remember.model = o.model;
       if (typeof o.effort === 'boolean') remember.effort = o.effort;

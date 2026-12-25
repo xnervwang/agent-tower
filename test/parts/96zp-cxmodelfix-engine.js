@@ -23,6 +23,9 @@
  *   a model picked                   saved in config.toml with its effort (in the profile config.toml selects), as
  *                                    Codex's composer saves it, so the next new conversation starts on it; on a new
  *                                    conversation's page the picked effort is saved too, on an open one it is not
+ *   a model another window picked    once config.toml changed, the app-server reads it again and a new conversation
+ *                                    here starts on that model, not on the one read before (config-reload.js)
+ *   Choose Model for New Conversations   its model saved in config.toml alone (keepModelForNew), the effort as it was
  *   the metadata warning             Codex's warning that a model has no metadata in its catalog, a warning toast in
  *                                    Codex's words each time Codex sends it
  *   a sign-in                        wanted only on the openai provider with no account, as Codex answers
@@ -243,6 +246,39 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq((prof.sent('config/batchWrite')[0].edits || []).map((e) => e.keyPath), ['profiles."my work".model', 'profiles."my work".model_reasoning_effort'],
         'with a profile selected, the profile\'s model and effort are the ones saved');
       pp.dispose();
+    });
+
+    await section('a model another window picks', async () => {
+      /* Two windows' app-servers, which share one config.toml. */
+      const home = tmp('cxmodelfix-shared-home');
+      const file = path.join(home, 'config.toml');
+      fs.writeFileSync(file, JSON.stringify({ model: 'gpt-5.5', model_provider: 'local' }));
+      const shared = { env: { CODEX_HOME: home, FAKE_CXMF_CONFIG_FILE: file }, ctx: { configWatchMs: 100 } };
+      const here = make('window-here', {}, shared);
+      const there = make('window-there', {}, shared);
+      const first = await here.engine.createSession('/w', { standby: true });
+      eq(first.getModel(), 'codex/gpt-5.5', 'a new conversation here starts on config.toml\'s model');
+      first.dispose();
+      const page = await there.engine.createSession('/w', { standby: true });
+      await page.setModel('codex/gpt-astra');
+      await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).model === 'gpt-astra');
+      const reread = await until(() => here.sent('config/batchWrite').some((w) => w.reloadUserConfig === true && !(w.edits || []).length));
+      eq(!!reread, true, 'once the other window wrote config.toml, the app-server here reads it again');
+      const next = await here.engine.createSession('/w', { standby: true });
+      eq(next.getModel(), 'codex/gpt-astra', 'and the next new conversation here starts on the model picked there, as one of Codex\'s own panels would');
+      next.dispose();
+      page.dispose();
+    });
+
+    await section('a model picked with Choose Model for New Conversations', async () => {
+      const h = make('command', { config: { model: 'gpt-test', model_provider: 'local', model_reasoning_effort: 'high' } });
+      eq(await h.engine.keepModelForNew('codex/gpt-5.5'), true, 'it is saved');
+      eq(h.sent('config/batchWrite').map((w) => (w.edits || []).map((e) => [e.keyPath, e.value])), [[['model', 'gpt-5.5']]],
+        'in config.toml, the model alone: the command picks no effort, so config.toml\'s stays');
+      const page = await h.engine.createSession('/w', { standby: true });
+      eq([page.getModel(), await page.givenEffort()], ['codex/gpt-5.5', 'high'], 'a new conversation starts on that model, at the effort config.toml had');
+      page.dispose();
+      eq(await h.engine.keepModelForNew(''), false, 'no model, nothing saved');
     });
 
     await section('the warning that a model has no metadata', async () => {

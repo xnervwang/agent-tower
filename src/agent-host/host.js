@@ -2232,7 +2232,9 @@ function createHost(deps) {
     async setOption(p) {
       const rec = recordOrThrow(p && p.key);
       if (typeof rec.conv.setOption !== 'function') throw new HostError('unsupported', 'This agent has no settings for a conversation.');
-      if (p.confirmed === true) await rec.conv.setOption(p.id, p.value, { confirmed: true });
+      /* `forNew` false: a change for this conversation alone, which an engine does not save for new conversations. */
+      const o = { ...(p.confirmed === true ? { confirmed: true } : {}), ...(p.forNew === false ? { forNew: false } : {}) };
+      if (Object.keys(o).length) await rec.conv.setOption(p.id, p.value, o);
       else await rec.conv.setOption(p.id, p.value);
       return true;
     },

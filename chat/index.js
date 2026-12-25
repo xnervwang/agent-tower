@@ -178,7 +178,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
-const { createRecentPicks } = require('./src/host/recent-models');
+const { createRecentPicks, settleRecentPicks, openCodeEffortOf } = require('./src/host/recent-models');
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -353,6 +353,21 @@ function start(context, log, gate, channel, core) {
     Promise.resolve(noticeTime.error(vscode, away || text)).catch(() => {});
   };
   const named = () => String(vscode.workspace.getConfiguration(brand.prefix).get('model') || '').trim();
+  /* A model the user picked in a chat page of `engine` (`id` as agentTower.chat.model names it): while that setting
+     names a model of the same agent, it becomes this one, in the settings that set it (the workspace's or the user's),
+     so that the next new conversation starts on the model picked last, as each agent's own panel starts its next one.
+     Left alone while it is empty or names another agent's model. A supervisor's change goes through no chat page. */
+  const pagePicked = (engine, id) => {
+    const name = String(id || '').trim();
+    const now = named();
+    if (!name || !now || now === name || !engine || engineOfModel(now) !== engine || engineOfModel(name) !== engine) return;
+    const conf = vscode.workspace.getConfiguration(brand.prefix);
+    let inWorkspace = false;
+    try { const i = typeof conf.inspect === 'function' ? conf.inspect('model') : null; inWorkspace = !!i && typeof i.workspaceValue === 'string' && i.workspaceValue.trim() === now; } catch (_) { inWorkspace = false; }
+    const T = vscode.ConfigurationTarget;
+    Promise.resolve().then(() => conf.update('model', name, inWorkspace ? T.Workspace : T.Global))
+      .catch((e) => log(`agentTower.chat.model could not take the model picked, ${name}: ${(e && e.message) || e}`));
+  };
 
   /* Copies the plugin and its scripts where OpenCode loads them, before anything can start OpenCode. */
   const plan = createWorkPlan({ vscode, extensionPath: context.extensionPath, storage: context.globalStorageUri.fsPath, memo: context.workspaceState, tell, log });
@@ -606,7 +621,8 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel(), memo: context.globalState });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel(), memo: context.globalState,
+    agentOf: (id) => backend.engine(id), log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* `made` keeps a session this window has just created until its chat tab opens it. `folders` keeps the folder of each
@@ -768,19 +784,17 @@ function start(context, log, gate, channel, core) {
       if (inner.engine !== 'codex') await listing;
       openingStages.set(id, 'the rest of its page');
       /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-         wants. A conversation that has had no turn yet, whatever else its history holds (its options, its model), when
-         the model setting names none of OpenCode's (it is empty, or names another agent's model, which the conversation
-         was not started with, newConversationId), takes the OpenCode model picked last (models.js keptListed), or else
-         asks before its first message. */
+         wants. A new OpenCode conversation is started on the OpenCode model picked last (newConversationId), and is
+         opened on the model it has, also one picked on its page before its first message. One that has had no turn
+         yet, whatever else its history holds (its options, its model), asks before its first message while no OpenCode
+         model was picked yet and the model setting names none of OpenCode's (it is empty, or names another agent's). */
       const fresh = inner.engine === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events);
-      const keptModel = fresh ? models.keptListed() : null;
       const conv = withModelChoice(inner, {
-        needsChoice: fresh && !keptModel,
+        needsChoice: fresh && !models.keptListed(),
         choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),
         tell,
       });
       innerOf.set(conv, inner);
-      if (keptModel) await Promise.resolve().then(() => conv.setModel(keptModel)).catch((e) => log(`starting ${id} on the OpenCode model picked last failed: ${(e && e.message) || e}`));
       if (inner.engine === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice, which a mode reached by Shift+Tab tells when its run of
@@ -1522,6 +1536,8 @@ function start(context, log, gate, channel, core) {
       promptHistory: ['claude', 'opencode'].includes(conv.engine) ? () => recall.list(conv.engine, conv.cwd) : undefined,
       ocChanges: ocChanges || undefined,
       recentPicks: ocRecent || undefined,
+      /* A model the user picked on the page: the model setting follows it while it names the same agent's. */
+      modelPicked: (id) => pagePicked(conv.engine || '', id),
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
@@ -2852,6 +2868,19 @@ function start(context, log, gate, channel, core) {
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     if (pickedModel && pickedEffort && ofModel === engine) opts.effort = pickedEffort;
+    /* A new OpenCode conversation, as OpenCode's own interface starts a new session: with no model asked for, on the
+       OpenCode model picked last (models.js keptListed), once OpenCode lists it; and at the effort last picked with its
+       model on an OpenCode page (recent-models.js). Given as it is made, so that opening it again before its first
+       message keeps what was picked on its page meanwhile. A pick still waiting on a page's list is kept first. */
+    if (engine === 'opencode') {
+      await settleRecentPicks().catch(() => {});
+      if (!opts.model) {
+        if (!models.state().listed) await models.list().catch(() => null);
+        const kept = models.keptListed();
+        if (kept) opts.model = models.fullId(kept);
+      }
+      if (opts.model && !opts.effort) { const e = openCodeEffortOf(memo, opts.model); if (e) opts.effort = e; }
+    }
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
        ignore it. */
     if (temp) opts.temporary = true;
