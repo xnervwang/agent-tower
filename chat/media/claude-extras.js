@@ -2046,8 +2046,9 @@
      * Asked when Bypass permissions is chosen, in the mode menu or with Shift+Tab (`cycled`), while Claude Code started in
      * another mode in place of the one its settings ask for (auto.bypassSwitch), as its panel asks it: the answers one
      * under another, Stay the one lit first, Esc staying, and Shift+Tab, when it brought the question, going on to manual
-     * mode. The answer goes to the conversation's answerBypassSwitch() ('claudeBypassSwitch'). False when there is
-     * nothing to ask, and the mode is then chosen as any other.
+     * mode. The answer goes to the conversation's
+     * answerBypassSwitch() ('claudeBypassSwitch'), whose answers that switch back ask the mode's warning first
+     * (chat/src/host/claude-extras.js). False when there is nothing to ask, and the mode is then chosen as any other.
      */
     let switchCover = null;
     function askBypassSwitch(cycled) {

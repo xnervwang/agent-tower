@@ -12,8 +12,7 @@
   ],
   "settings": [
     "agentTower.chat.claude.channels",
-    "agentTower.chat.engine",
-    "agentTower.chat.claude.allowDangerouslySkipPermissions"
+    "agentTower.chat.engine"
   ],
   "commands": [
     "agentTower.chat.openSidebar"

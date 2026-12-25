@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * Tests for a Claude Code conversation leaving Bypass permissions once the setting that allows it is turned off, as
- * Claude Code's panel takes its sessions out of it: the chat panel's leaveBypass() and the window's call of it.
+ * Tests that a Claude Code conversation in Bypass permissions is not taken out of it when the window's settings
+ * change: no setting allows or forbids the mode any more, so the window keeps no listener that would do it, and the
+ * chat panel has no call for it. The mode is left only as the user picks another one in the conversation.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,39 +29,21 @@ function conversation(engine, mode) {
   };
   return c;
 }
-function panelOf(conv) {
-  const panel = createFakePanel();
-  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
-  return { panel, chat };
-}
 
-test('a Claude Code conversation in Bypass permissions goes back to the default mode, not kept as the mode chosen last', async () => {
+test('a Claude Code conversation in Bypass permissions is left in it by its chat panel', async () => {
   const c = conversation('claude', 'bypassPermissions');
-  const { panel, chat } = panelOf(c);
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: c, listModels: async () => [], respond: () => {} });
   panel.fromPage({ type: 'ready' });
   await settle();
-  chat.leaveBypass();
-  await settle();
-  assert.deepEqual(c.calls, [['mode', 'default', { keep: false }]]);
+  assert.equal(typeof chat.leaveBypass, 'undefined', 'the panel has no call that takes it out');
+  assert.deepEqual(c.calls, [], 'nothing was set');
   const posted = panel.posted.filter((m) => m.type === 'options').pop();
-  assert.equal(posted.options.find((o) => o.id === 'mode').value, 'default', 'the page gets the mode it is in now');
-  chat.leaveBypass();
-  await settle();
-  assert.equal(c.calls.length, 1, 'one in the default mode already is left alone');
+  assert.equal(posted.options.find((o) => o.id === 'mode').value, 'bypassPermissions', 'the page is told the mode it is in');
   chat.dispose();
 });
 
-test('a conversation in another mode, or of another agent, is left alone', async () => {
-  for (const c of [conversation('claude', 'acceptEdits'), conversation('codex', 'bypassPermissions')]) {
-    const { chat } = panelOf(c);
-    chat.leaveBypass();
-    await settle();
-    assert.deepEqual(c.calls, [], `${c.engine} in ${c.mode}`);
-    chat.dispose();
-  }
-});
-
-test('the window asks its chat panels to leave Bypass permissions once its setting no longer allows it, and keeps no choice for that', () => {
-  assert.match(INDEX, /subs\.push\(onDidChangeClaudeSettings\(vscode, \(\) => \{[\s\S]*?allowDangerouslySkipPermissions === true[\s\S]*?if \(!allowed\) for \(const c of chats\) if \(!c\.disposed && typeof c\.leaveBypass === 'function'\) c\.leaveBypass\(\);/);
-  assert.match(INDEX, /conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\s*if \(o && o\.keep === false\) return r;/);
+test('the window keeps no listener that takes conversations out of Bypass permissions when its settings change', () => {
+  assert.doesNotMatch(INDEX, /leaveBypass/);
+  assert.doesNotMatch(INDEX, /allowDangerouslySkipPermissions/);
 });

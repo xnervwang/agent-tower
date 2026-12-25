@@ -13,8 +13,8 @@
  * It answers initialize as that version does, but with no account, so the page has no sign-in card for it; it answers
  * get_settings and the few requests a conversation sends as it starts, and every other request with an error, as the
  * program answers one it does not know. Started without --allow-dangerously-skip-permissions (or
- * --dangerously-skip-permissions), it refuses to switch to Bypass permissions with the program's error (BYPASS_REFUSED),
- * whatever its profile says. Each message it reads plays one turn, TURN below: the model's first answer says
+ * --dangerously-skip-permissions), or with CLAUDE_STAND_IN_REFUSE_BYPASS=1, it refuses to switch to Bypass permissions
+ * with the program's error (BYPASS_REFUSED), whatever its profile says. Each message it reads plays one turn, TURN below: the model's first answer says
  * what it is about to do and then calls Bash; the next one calls Read on the folder's README.md; the next calls Agent,
  * whose subagent replies once; each call's result comes in a user message, as the program sends it, and a last answer
  * ends the turn with its result. Messages that come while a turn runs wait for the next one. A message that asks for
@@ -244,8 +244,10 @@ function main() {
 
   const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
   let permissionMode = opt('--permission-mode') || 'default';
-  /* Whether it was started allowing Bypass permissions, without which the program refuses to switch to it. */
-  const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
+  /* Whether it was started allowing Bypass permissions, without which the program refuses to switch to it; a program
+     told to refuse it (CLAUDE_STAND_IN_REFUSE_BYPASS) refuses it however it was started. */
+  const allowsBypass = (args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions'))
+    && process.env.CLAUDE_STAND_IN_REFUSE_BYPASS !== '1';
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
   /* The subagents' tasks, { taskId, description, uses }, by the id of the call that started each; `uses` counts the

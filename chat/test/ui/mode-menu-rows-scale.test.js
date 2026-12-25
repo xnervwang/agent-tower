@@ -5,10 +5,10 @@
 'use strict';
 /*
  * How the window step mode-menu-rows (test/vscode/chat/lib/mode-menu-rows.js) judges the heights of the mode menu's
- * keys and of a Claude Code menu with its four modes: at one page pixel to a screen pixel as plainly as before (a key
- * 16.92px high within half a pixel, the menu 211px within a pixel), and in a window zoomed out to 1.44 page pixels a
- * screen pixel with each 1px edge drawn one screen pixel wide, so that a key read 17.775px high and a menu read 212.27px
- * high there pass; and that the keys stay inside the menu's head, clear of the first mode, at either scale.
+ * keys and of a Claude Code menu with its five modes (the panel's four and Bypass permissions): at one page pixel to a
+ * screen pixel as plainly as before (a key 16.92px high within half a pixel, the menu 254px within a pixel), and in a
+ * window zoomed out to 1.44 page pixels a screen pixel with each 1px edge drawn one screen pixel wide, so that a key read
+ * 17.775px high and a menu read 255.27px high there pass; and that the keys stay inside the menu's head, clear of the first mode, at either scale.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,11 +17,11 @@ const path = require('path');
 const LIB = path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib');
 const { checkMenu, menuHigh } = require(path.join(LIB, 'mode-menu-rows.js'));
 
-const MODES = ['default', 'acceptEdits', 'plan', 'auto'];
+const MODES = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'];
 
 /* A read of a Claude Code menu at 13px as readModeMenu gives one: one screen pixel `screen` page pixels, each key
    `key` high starting `drop` under the head's top, the head 26.4px high, each mode 43px high under it. */
-function read({ screen = 1, key = 16.9175, drop = 4.5, menu = 211 } = {}) {
+function read({ screen = 1, key = 16.9175, drop = 4.5, menu = 254 } = {}) {
   const top = 500;
   const head = { top: top + 5, bottom: top + 5 + 26.4 };
   const rows = MODES.map((mode, i) => {
@@ -58,17 +58,17 @@ function failed(x) {
 test('at one page pixel to a screen pixel the keys and the menu are judged as before', () => {
   assert.deepEqual(failed(read()), []);
   assert.equal(menuHigh(read().menu.box, 1), true);
-  assert.equal(menuHigh(read({ menu: 212.1 }).menu.box, 1), false);
+  assert.equal(menuHigh(read({ menu: 255.1 }).menu.box, 1), false);
   assert.deepEqual(failed(read({ key: 17.5 })), ['Claude Code: each key 16.92px high at weight 500 with 4px corners']);
   assert.deepEqual(failed(read({ key: 17.775 })), ['Claude Code: each key 16.92px high at weight 500 with 4px corners']);
-  assert.equal(menuHigh(read({ menu: 212.27 }).menu.box, 1), false);
+  assert.equal(menuHigh(read({ menu: 255.27 }).menu.box, 1), false);
 });
 
 test('zoomed out to 1.44 page pixels a screen pixel, the keys and the menu read on the macOS runners pass', () => {
   assert.deepEqual(failed(read({ screen: 1.44, key: 17.775001525878906 })), []);
-  assert.equal(menuHigh(read({ menu: 212.26502990722656 }).menu.box, 1.44), true);
+  assert.equal(menuHigh(read({ menu: 255.26502990722656 }).menu.box, 1.44), true);
   assert.deepEqual(failed(read({ screen: 1.44, key: 19.5 })), ['Claude Code: each key 16.92px high at weight 500 with 4px corners']);
-  assert.equal(menuHigh(read({ menu: 213.5 }).menu.box, 1.44), false);
+  assert.equal(menuHigh(read({ menu: 256.5 }).menu.box, 1.44), false);
 });
 
 test('a key out of the head, or a head over the first mode, fails at either scale', () => {
