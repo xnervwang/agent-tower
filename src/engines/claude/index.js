@@ -90,10 +90,13 @@
  * (choices.js keepShown). setRemember({ model: false }) stops keeping a model per conversation, like turning off
  * agentTower.chat.rememberModelPerConversation: the one the program first applies is not kept, and the one kept for
  * the conversation before is not passed when it starts again, so that it starts with Claude Code's own default. With
- * { effort: false } the effort is not kept either. An effort picked in a chat page then becomes the default and is
- * written to the user's settings.json, except Max, which Claude Code does not save. A `/model` message the user sends
- * sets the conversation's model from then on, and the default for conversations started afterwards, as Claude Code's
- * own /model does.
+ * { effort: false } the effort is not kept either. An effort picked in a chat page becomes Claude Code's own default
+ * for the conversations started afterwards, whether or not it is kept for its conversation, as a level picked in the
+ * panel does: the conversation's program saves it for the model it runs on (conversation.js saveEffortDefault),
+ * except Max, which Claude Code does not save, and a supervisor's change (`o.forNew` false), which is the
+ * conversation's alone. A `/model` message the user sends sets the conversation's model from then on, and the default
+ * for conversations started afterwards, as Claude Code's own /model does. keepModelForNew() saves the model Choose
+ * Model for New Conversations picks as the default in every Claude Code folder the channels use.
  *
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
@@ -243,10 +246,15 @@ const ALIASES = Object.freeze([
    `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's).
    `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out.
    `overflow` and `disabled`, when the program sets them on an entry: the model menu puts an `overflow` entry inside its
-   More models row, and does not count a `disabled` one among the rows it shows on each side of that row. */
-function modelInfo(m, known) {
+   More models row, and does not count a `disabled` one among the rows it shows on each side of that row.
+   `contextWindow`: the program's list names no window, so it is the one `windowOf(model)` gives for the entry, or for
+   the model the entry resolves to (the engine's windowFor(): a window a program reported for it, a million for the [1m]
+   mark), else 0, unknown: no window is guessed. */
+function modelInfo(m, known, windowOf = null) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
+  const windowFor = (name) => { try { return typeof windowOf === 'function' && name ? Number(windowOf(name)) || 0 : 0; } catch (_) { return 0; } };
+  const window = Number(m.contextWindow) || windowFor(value) || windowFor(typeof m.resolvedModel === 'string' ? m.resolvedModel : '');
   return {
     id: `${PROVIDER}/${value}`, invokeId: value, name: String(m.displayName || value), vendor: 'Anthropic', providerId: PROVIDER,
     ...(m.description ? { description: String(m.description) } : {}),
@@ -255,7 +263,7 @@ function modelInfo(m, known) {
     ...(m.overflow === true ? { overflow: true } : {}),
     ...(m.disabled === true ? { disabled: true } : {}),
     ...(m.supportsEffort === false ? {} : { efforts: levels.length ? levels : EFFORTS.slice() }),
-    contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
+    contextWindow: window, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
     supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
       reasoning: m.supportsEffort ? 'effort' : m.supportsAdaptiveThinking ? 'always' : 'none' },
     known,
@@ -521,9 +529,13 @@ function createEngine(ctx = {}) {
     } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
     return true;
   };
-  /* Each conversation open here that showed its newest reply's context with no window gets it once it is known. */
-  const windowsLearned = () => {
+  /* Each conversation open here that showed its newest reply's context with no window gets it once it is known. The
+     model list names each model by the window kept for it (modelInfo), so `from`, the conversation whose program
+     reported the window, says its models changed: its pages list them again, the other tabs of the agent with them,
+     and the window of the model a page is on reaches its ring (chat-panel.js loadModels). */
+  const windowsLearned = (from = null) => {
     for (const c of open.values()) { try { if (typeof c.windowsChanged === 'function') c.windowsChanged(); } catch (_) { /* its next replay has it */ } }
+    if (from && typeof from.emitOwn === 'function') { try { from.emitOwn({ type: 'modelsChanged' }); } catch (_) { /* its next list has it */ } }
   };
   /* A reply's figures handed over from a replay of conversation `c` with no window, with the one kept for its model,
      marked as the pick of `c` marks it (ranOn()), as windowFor() gives it to the usage event the page shows; a window
@@ -549,7 +561,7 @@ function createEngine(ctx = {}) {
     const on = c ? ranOn(c) : '';
     let changed = false;
     for (const [name, u] of Object.entries(usage)) if (u && typeof u === 'object' && keepWindow(withMillionMark(name, on), Number(u.contextWindow) || 0)) changed = true;
-    if (changed) windowsLearned();
+    if (changed) windowsLearned(c);
   };
 
   /* The extension folder the window reported when program() last looked for the program. */
@@ -710,14 +722,18 @@ function createEngine(ctx = {}) {
       else if (!held || held.value !== value) savedPicks.set(c, { value, undo });
       if (remember.model) choices.set(c.id, { model: value });
     };
-    /* `o` goes on as it is: { confirmed } with Bypass permissions (conversation.js). */
+    /* `o` goes on as it is: { confirmed } with Bypass permissions (conversation.js). `o.forNew` false, a supervisor's
+       change of the effort, is for this conversation alone and is not saved as the default. */
     c.setOption = async (id, value, o) => {
       /* A level CLAUDE_CODE_EFFORT_LEVEL fixes is the program's: a pick is neither passed nor kept. */
       if (id === 'effort' && fixedEffort(c.channel(), c.cwd)) { await setOption(id, ''); return; }
       await setOption(id, value, o);
-      if (id === 'effort' && remember.effort) choices.set(c.id, { effort: value });
-      else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
-      else if (id === 'mode') choices.set(c.id, { mode: value });
+      if (id === 'effort') {
+        if (remember.effort) choices.set(c.id, { effort: value });
+        if (!(o && o.forNew === false) && typeof c.saveEffortDefault === 'function') {
+          await Promise.resolve().then(() => c.saveEffortDefault(value)).catch((e) => log(`the effort ${value} was not saved as the default: ${(e && e.message) || e}`));
+        }
+      } else if (id === 'mode') choices.set(c.id, { mode: value });
     };
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
@@ -1406,7 +1422,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'keepModelForNew', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1532,7 +1548,11 @@ function createEngine(ctx = {}) {
          The list asks about the processes from one snapshot. */
       const snap = snapshotNow();
       const leftBy = typeof snap.leftAll === 'function' ? snap.leftAll() : new Map();
-      for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
+      /* One whose runner still holds its input goes on after its turn (processes.js inputHeld()): its session record
+         says whether it works, as the conversation that follows it says (conversation.js followLeft()). */
+      const idleLeft = (id, pids) => typeof processes.inputHeld === 'function' && pids.length > 0 && pids.every((p) => processes.inputHeld(p) === true)
+        && homes().some((h) => sessions.statusOfPids(id, pids, { env: h.env }) === 'idle');
+      for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle') && !idleLeft(r.id, leftBy.get(r.id))) r.status = 'working';
       let procs = new Map();
       let turns = new Map();
       let ownCopies = new Map();
@@ -1676,8 +1696,16 @@ function createEngine(ctx = {}) {
       }
       return out;
     },
+    /* A model picked with Choose Model for New Conversations (claude/<model>, or the model alone; Default takes the key
+       out), saved as the `model` user setting in every Claude Code folder the channels use, as a model picked in a chat
+       page is saved in its conversation's (pickSaved), so that conversations started afterwards use it. Resolves true. */
+    keepModelForNew: async (model) => {
+      const value = keptModel(String(model || ''));
+      userDefault('model', value || undefined);
+      return true;
+    },
     /* Whether a model and an effort picked in a chat page stay in its conversation: { model, effort }, each true by
-       default; false makes a pick Claude Code's own default. */
+       default; false leaves the conversation to Claude Code's own default when it starts again. */
     setRemember: async (o = {}) => {
       if (typeof o.model === 'boolean') remember.model = o.model;
       if (typeof o.effort === 'boolean') remember.effort = o.effort;
@@ -1812,7 +1840,7 @@ function createEngine(ctx = {}) {
       const list = offered.length ? offered : null;
       /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
       const listedFor = list && listAccounts.has(ch.name) ? { listedFor: listAccounts.get(ch.name) } : {};
-      return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list), ...listedFor }));
+      return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list, windowFor), ...listedFor }));
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),
@@ -1894,6 +1922,21 @@ function createEngine(ctx = {}) {
       indexes.clear();
       account.dispose();
       editor.dispose();
+    },
+    /* One conversation of a host that hands them over one at a time goes to the next host with its program as it runs
+       (host.js leaveOut()), as suspend() leaves each: whether it can now (conversation.js leavesRunning()), and that
+       leave, after which the engine lets go of the conversation as dispose() does. leaveOne() resolves whether the
+       program was left so; one that was not finishes what it runs, its input closed (leaveRunning()). */
+    leavesRunning: (id) => { const c = open.get(String(id)); return !!c && typeof c.leavesRunning === 'function' && c.leavesRunning() === true; },
+    leaveOne: async (id) => {
+      const c = open.get(String(id));
+      if (!c || typeof c.leaveRunning !== 'function') return false;
+      let left = false;
+      try { left = (await c.leaveRunning()) === true; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
+      /* What the send() of its messages resolved with reaches whoever waits on it before the conversation is let go. */
+      await new Promise((resolve) => setImmediate(resolve));
+      try { c.dispose({ why: 'it went to the next conversation host with its program' }); } catch (e) { log(`letting go of ${c.id}: ${(e && e.message) || e}`); }
+      return left;
     },
     /* The runners an earlier host left (suspend()): one it left as it runs comes back with its conversation, opened here
        and taking the program on (conversation.js takeOver()), which start() lets go on (goOn()); one it kept finishing

@@ -102,7 +102,7 @@ test("an error's web addresses are links, as on Codex's own page, without the fu
 test('another error is a row with a red dot, its time, the error and the ways on, on every agent\'s page', () => {
   assert.match(PAGE, /entry\.el\.className = `notice level-\$\{item\.level \|\| 'info'\}`;\n\s*if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);\n\s*else fillNotice\(entry, item\);/);
   const fill = body('fillTurnError');
-  assert.match(fill, /entry\.el\.classList\.add\('turn-error', 'tl', 'state-error'\);\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
+  assert.match(fill, /entry\.el\.classList\.toggle\('state-error', !limit\);[\s\S]*?\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
   assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*linksIn\(entry\.fail\.lead, said\.head\);\n\s*linksIn\(entry\.fail\.rest, said\.rest\);/,
     'its words, with each web address in them made a link');
   const links = body('linksIn');
@@ -119,6 +119,28 @@ test('another error is a row with a red dot, its time, the error and the ways on
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /\.turn-error \.error-head \{\n\s*color: var\(--vscode-errorForeground\);/);
+});
+
+test("a turn stopped at a limit of the account's is a row with a dot in the warning colour, as the panel draws a reply that stopped at a limit", () => {
+  const notice = (s) => s.items.find((it) => it.kind === 'notice');
+  const oc = notice(failedTurn({ kind: 'usageLimit', message: 'You exceeded your current quota' }, 'opencode'));
+  assert.deepEqual([oc.turnError, oc.limit, oc.cause, oc.level, oc.text], [true, true, 'usageLimit', 'error', 'You exceeded your current quota'],
+    'its words with no label before them');
+  assert.equal(notice(failedTurn({ kind: 'usageLimit', message: 'Quota exceeded' }, 'antigravity')).cause, 'usageLimit');
+  const cl = notice(failedTurn({ kind: 'usageLimit', message: "You've hit your 5-hour limit \u00b7 resets 10:46pm (UTC)" }, 'claude'));
+  assert.deepEqual([cl.turnError, cl.limit, 'cause' in cl], [true, true, false], 'no way on under it on a Claude Code page, as on the panel');
+  const cx = notice(failedTurn({ kind: 'usageLimit', message: "You've hit your usage limit." }, 'codex'));
+  assert.deepEqual([cx.level, cx.errorKind, 'turnError' in cx, 'limit' in cx], ['info', 'usageLimit', false, false], "a Codex page keeps Codex's own line");
+  assert.deepEqual(P.errorWays({ cause: 'usageLimit', text: 'You exceeded your current quota' }), ['model'],
+    "Switch model, as OpenCode's TUI points to the model list at a limit");
+  assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error (m): 400 Invocation of model ID m with on-demand throughput isn\u2019t supported. Retry your request with the ID or ARN of an inference profile that contains this model.' }),
+    ['model'], 'Switch model for a base model ID that needs an inference profile');
+  const fill = body('fillTurnError');
+  assert.match(fill, /const limit = item\.limit === true;\n\s*entry\.el\.classList\.add\('turn-error', 'tl'\);\n\s*entry\.el\.classList\.toggle\('state-error', !limit\);\n\s*entry\.el\.classList\.toggle\('state-warning', limit\);\n\s*entry\.el\.classList\.toggle\('limit', limit\);/);
+  assert.match(CSS, /\n\.notice\.turn-error\.tl\.state-warning::before \{\n\s*background: var\(--cc-warning-mark, var\(--vscode-editorWarning-foreground\)\);\n\}/);
+  assert.match(CSS, /\n\.turn-error\.limit \.error-head \{\n\s*color: inherit;\n\}/);
+  const ink = fs.readFileSync(path.join(ROOT, 'media', 'claude-error-ink.css'), 'utf8');
+  assert.match(ink, /\nbody\[data-look="panel"\] \.turn-error\.limit \.error-head \{\n\s*color: inherit;\n\}/, 'not in the panel\'s error colour either');
 });
 
 test('a turn that failed has no figures on any agent\'s page, nor one that was stopped on a Claude Code or OpenCode page, and no line under a reply it cut short', () => {

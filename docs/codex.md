@@ -413,6 +413,8 @@ The model and effort you choose stay with that conversation. When you choose a d
 
 A new conversation uses `agentTower.chat.model` if it names a Codex model (`codex/<model>`). Otherwise, it uses the `model` in `config.toml`, or Codex's default model if the file names none. If you sign in with ChatGPT and use Codex's built-in `openai` provider, Agent Tower checks the model from `config.toml` against Codex's model list. If the model is missing, Agent Tower uses Codex's default model and that model's default effort.
 
+When you pick a Codex model with the **Choose Model for New Conversations** command in the Command Palette, Agent Tower sets `agentTower.chat.model` in your user settings and `model` in Codex's `config.toml`. The effort in `config.toml` stays the same. On a Codex chat page, your model choice updates `agentTower.chat.model` only if it already names a Codex model. Agent Tower writes the change to your workspace settings if they set `agentTower.chat.model`, or to your user settings otherwise.
+
 If you use an API key or set your own provider in `config.toml` (such as Amazon Bedrock, a gateway, or a model on your machine), the model from `config.toml` stays. When you use a model outside Codex's list, it runs at the effort set by `model_reasoning_effort` in `config.toml`. Without that setting, it uses the usual effort of Codex's default model, or `Medium` if Codex has no default model. The model button shows the effort after the model name, and Agent Tower sends that effort with each turn.
 
 ### Speed

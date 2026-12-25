@@ -20,6 +20,8 @@ const os = require('os');
 const path = require('path');
 const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, OPENCODE_ID, OPENCODE_MODEL, KEPT, KEPT_HERE } = require('../../src/host/plus-settings');
 const { KEPT_KEY: OPENCODE_MODEL_KEY } = require('../../src/host/models');
+/* The OpenCode model picked last, the first of Recent models, in global state `memo` (a Map). */
+const keptModel = (memo) => ((memo.get(OPENCODE_MODEL_KEY) || [])[0] || {}).model;
 const { codexSettings } = require('../../src/host/codex-settings');
 const skillSettings = require('../../../src/engines/codex/skill-settings');
 
@@ -296,7 +298,7 @@ test('each OpenCode Agent Plus setting goes to the Agent Tower setting of the sa
   assert.equal(names.length, 23);
   assert.deepEqual(names.filter((n) => !(n in OPENCODE_TAKEN)), ['model', 'loadRestoredTabs'],
     'Agent Tower has no setting that loads restored tabs, and the model goes to the global state');
-  assert.deepEqual([OPENCODE_MODEL, OPENCODE_MODEL_KEY], ['model', 'agentTower.chat.openCodeModel']);
+  assert.deepEqual([OPENCODE_MODEL, OPENCODE_MODEL_KEY], ['model', 'agentTower.chat.openCodeRecentModels']);
   assert.deepEqual(Object.keys(OPENCODE_TAKEN).filter((n) => !names.includes(n)), []);
   for (const [name, to] of Object.entries(OPENCODE_TAKEN)) {
     assert.equal(to, `agentTower.chat.${name}`);
@@ -333,7 +335,7 @@ test('in a local window OpenCode Agent Plus\'s settings are carried over from th
     ['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, 'amazon-bedrock/us.xai.grok-4.7'],
   ], 'a setting the user set here is left as it is, and loadRestoredTabs is not carried');
   assert.equal('agentTower.chat.model' in f.user, false, 'the model setting is not written');
-  assert.equal(f.memo.get(OPENCODE_MODEL_KEY), 'amazon-bedrock/us.xai.grok-4.7');
+  assert.equal(keptModel(f.memo), 'amazon-bedrock/us.xai.grok-4.7');
   assert.equal(f.user['agentTower.chat.autosave'], false);
   assert.equal(f.user['opencodeAgentPlus.bedrock.profile'], 'work', 'OpenCode Agent Plus\'s own value stays');
   assert.ok(f.writes.every(([, , t]) => t === 1), 'written to the user\'s settings');
@@ -360,20 +362,20 @@ test('OpenCode Agent Plus\'s model becomes the one new OpenCode conversations st
   const f = fake({ 'opencodeAgentPlus.model': model, 'agentTower.chat.model': 'claude/sonnet' });
   assert.deepEqual(triples(await takePlusSettings(f)), [['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, model]],
     'with another agent\'s model in the setting, which new OpenCode conversations do not take');
-  assert.deepEqual([f.writes, f.user['agentTower.chat.model'], f.memo.get(OPENCODE_MODEL_KEY)], [[], 'claude/sonnet', model]);
+  assert.deepEqual([f.writes, f.user['agentTower.chat.model'], keptModel(f.memo)], [[], 'claude/sonnet', model]);
   f.memo.delete(OPENCODE_MODEL_KEY);
   assert.deepEqual(await takePlusSettings(f), [], 'forgotten afterwards, it is not carried again');
   assert.equal(f.memo.has(OPENCODE_MODEL_KEY), false);
 
   /* Agent Tower already has an OpenCode model for new OpenCode conversations: one picked, or one in the model setting. */
   const picked = fake({ 'opencodeAgentPlus.model': model });
-  picked.memo.set(OPENCODE_MODEL_KEY, 'amazon-bedrock/moonshotai.kimi-k2.5');
+  picked.memo.set(OPENCODE_MODEL_KEY, [{ model: 'amazon-bedrock/moonshotai.kimi-k2.5', effort: '' }]);
   const named = fake({ 'opencodeAgentPlus.model': model, 'agentTower.chat.model': 'amazon-bedrock/moonshotai.kimi-k2.5' });
   for (const g of [picked, named]) {
     assert.deepEqual(await takePlusSettings(g), []);
     assert.deepEqual([g.writes, g.memo.get(KEPT).includes(OPENCODE_MODEL_KEY)], [[], true], 'it counts as taken');
   }
-  assert.equal(picked.memo.get(OPENCODE_MODEL_KEY), 'amazon-bedrock/moonshotai.kimi-k2.5', 'the one picked stays');
+  assert.equal(keptModel(picked.memo), 'amazon-bedrock/moonshotai.kimi-k2.5', 'the one picked stays');
   assert.equal(named.memo.has(OPENCODE_MODEL_KEY), false, 'the setting\'s comes first, and nothing is kept beside it');
 
   /* A global state that cannot be written: tried again next time. */

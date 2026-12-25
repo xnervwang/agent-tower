@@ -236,6 +236,14 @@
       en: ['The activity bar\'s books icon lists your skills and rules.'],
       zh: ['活动栏里那排书的图标，列出各家 agent 读的 skill 和 rule。'],
       'zh-tw': ['活動列裡那排書的圖示，列出各家 agent 讀的 skill 與 rule。'] }),
+    tip('opencode-last-model', 'opencode.md#start-an-opencode-conversation', [], {
+      en: ['New OpenCode conversations get your last model and effort.'],
+      zh: ['新开的 OpenCode 对话沿用你上次选的模型，思考强度也按模型记住。'],
+      'zh-tw': ['新開的 OpenCode 對話沿用你上次選的模型，思考強度也依模型記住。'] }),
+    tip('claude-effort-default', 'claude.md#per-conversation', [], {
+      en: ['An effort below Max sets the Claude Code model\'s default.'],
+      zh: ['在 Claude Code 选的思考强度（Max 除外）会成为该模型新对话的默认。'],
+      'zh-tw': ['在 Claude Code 選的思考強度（Max 除外）會成為該模型新對話的預設。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

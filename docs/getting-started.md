@@ -12,7 +12,7 @@ With Agent Tower, you can chat with Claude Code, Codex, Antigravity and OpenCode
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower), or run `code --install-extension xnervwang.agent-tower` from the command line. If you used one of the extensions Agent Tower replaces, read [Coming from another extension](migrate.md). In a workspace in [Restricted Mode](known-limits.md#restricted-mode), Agent Tower's chat pages start only after you trust the workspace.
 
-When Agent Tower starts for the first time, [choose a token mode](token-costs.md#the-first-time) at the prompt. You may also see a prompt asking whether to [raise VS Code's request limit](request-limit.md).
+The first time you send a message from one of Agent Tower's chat pages, a card above the message box asks you to [choose a token mode](token-costs.md#the-first-time). Your message goes through right away, and you can choose later. You may also see a prompt asking whether to [raise VS Code's request limit](request-limit.md).
 
 ## What you see after installing
 

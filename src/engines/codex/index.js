@@ -75,8 +75,9 @@ const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canT
 /* A conversation's calls the conversation host makes itself, which no window reaches through it. */
 const CONV_HOST_ONLY = Object.freeze(['setShown']);
 /* The engine's own methods a window calls through the conversation host besides the router's: readHistory(), which a
-   tab whose conversation another process holds draws from. */
-const OWN_REMOTE_CALLS = Object.freeze(['readHistory']);
+   tab whose conversation another process holds draws from, and keepModelForNew(), which Choose Model for New
+   Conversations saves its pick with. */
+const OWN_REMOTE_CALLS = Object.freeze(['readHistory', 'keepModelForNew']);
 
 const ID = 'codex';
 const LABEL = 'Codex';
@@ -970,7 +971,7 @@ function createEngine(ctx = {}) {
    * conversations started after it, the way setDefaultModelConfig in Codex's composer saves them. The keys are model and
    * model_reasoning_effort, in the profile that config.toml selects, if any; the app-server reads config.toml again.
    */
-  async function keepModel(s, { model, effort }) {
+  async function keepModel(s, { model, effort }, { modelOnly = false } = {}) {
     if (!s || !model) return;
     let profile = '';
     try {
@@ -978,8 +979,9 @@ function createEngine(ctx = {}) {
       profile = r && r.config && typeof r.config.profile === 'string' ? r.config.profile : '';
     } catch (e) { log(`config/read for the profile in use: ${e.message}`); }
     const at = profile ? `profiles.${keyPart(profile)}.` : '';
-    await s.request('config/batchWrite', { edits: [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' },
-      { keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' }], filePath: null, expectedVersion: null, reloadUserConfig: true });
+    const edits = [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' }];
+    if (!modelOnly) edits.push({ keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' });
+    await s.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
     forgetConfig(s);
   }
   /* Whether channel `name` is signed in with ChatGPT. */
@@ -2159,6 +2161,17 @@ function createEngine(ctx = {}) {
       }
       return out;
     },
+    /* A model picked with Choose Model for New Conversations (codex/<model>, or the model alone), saved in config.toml
+       on the app-server of channel `channel`, the first channel when none is named, for the conversations started after
+       it, as a model picked in a conversation's model menu is (keepModel). The effort is left as config.toml has it,
+       since the command picks none. Resolves true once written; false for no model. */
+    async keepModelForNew(model, { channel } = {}) {
+      const name = String(model || '').replace(/^codex\//, '').trim();
+      if (!name) return false;
+      const s = await server(pick(channel).name);
+      await keepModel(s, { model: name }, { modelOnly: true });
+      return true;
+    },
     /* Replays a conversation without loading it, for a tab whose conversation another process holds. */
     async readHistory(id) {
       const s = await server();
@@ -2195,7 +2208,7 @@ function createEngine(ctx = {}) {
   /* The pids of every app-server of this engine still running, those that take no new turn too; once it handed over,
      those it left running for the next host. */
   const serverPids = () => (suspended ? leftRunning.slice() : [...new Set([...[...servers.values()].map((e) => e.handle), ...retiring.keys()].filter((h) => h && !h.exited && !h.detached).map((h) => Number(h.pid)).filter((x) => x > 0))]);
-  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, serverPids, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, serverPids, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf, forgetConfig };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });

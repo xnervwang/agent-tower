@@ -8,8 +8,9 @@
  * on the fake backend, as the Claude Code panel draws them. The stand-in claude program (helper/claude-stand-in.js)
  * runs with the profile stand-in-profiles/t4-context-models.js, whose model counts in a window of 200,000 tokens and
  * compacts at 167,000, and a turn of stand-in-turns/t4-context-usage.js leaves 26,000 tokens in the context. Then the
- * ring's name says 13%, as do the figures under the reply; hovered, the box says 84% is left until the program
- * compacts (26,000 of 167,000), "Click to see usage or compact." and the count "26.0k / 200.0k tokens (13%)", with no
+ * ring's name says 13% of the window, as do the figures under the reply, until the program's account names where it
+ * compacts; hovered, the account comes, the ring's name says 16% of those 167,000 and the box 84% is left until the program
+ * compacts (26,000 of 167,000), "Click to see what fills the context. You can compact from there." and the count "26.0k / 200.0k tokens (13%)", with no
  * Compact now or cost of its own; a click on the ring opens the Context usage dialog with the model, "26k / 200k tokens
  * (13%)", a bar, the table of the program's categories with the buffer last, the CLAUDE.md read and Compact; Esc
  * closes it and puts the keyboard back in the message box; /context typed in the box opens the same dialog and sends
@@ -32,21 +33,24 @@ async function run(t) {
     // CR1. A turn that leaves 26,000 tokens in a window of 200,000: the ring's name and the figures under the reply say 13%.
     const ended = await conv.send(`[turn:t4-context-usage] ${USED}`, (r) => r.log.includes(`holds ${USED} tokens`) && !!r.last, 60000);
     if (!check(!!ended, "t4-context-ring: the stand-in's turn ends with its reply and the figures under it", ended || await conv.read())) return;
-    const named = await t.until(async () => { const r = await conv.read(); return r.ring && r.ring.label === '13% context used, see usage or compact' ? r : null; }, 15000) || await conv.read();
-    check(!!named.ring && named.ring.label === '13% context used, see usage or compact' && named.ring.shown && !named.ring.empty && named.ring.filled && named.ring.dash > 0,
-      "the ring under a Claude Code conversation's message box fills and is named for the share of the program's window in use: 13% context used, see usage or compact", named.ring);
+    const named = await t.until(async () => { const r = await conv.read(); return r.ring && r.ring.label === '13% context used. Opens the context breakdown' ? r : null; }, 15000) || await conv.read();
+    check(!!named.ring && named.ring.label === '13% context used. Opens the context breakdown' && named.ring.shown && !named.ring.empty && named.ring.filled && named.ring.dash > 0,
+      "the ring under a Claude Code conversation's message box fills and, before the program's account names where it compacts, is named for the share of the window in use: 13% context used. Opens the context breakdown", named.ring);
     check(/\bctx 13%/.test(named.last), "the figures under the reply give the same share, ctx 13%", named.last);
 
     // CR2. Hovered, the box over the ring: what is left until the program compacts, what a click does, and the count.
     const box = await hoverRing(t, f, (b) => b.remaining.some((l) => /until auto-compact/.test(l)));
-    check(!!box && box.remaining[0] === '84% of context remaining until auto-compact.' && box.remaining[1] === 'Click to see usage or compact.',
-      'hovered, the box over the ring says 84% of context remaining until auto-compact. and Click to see usage or compact.', box);
+    check(!!box && box.remaining[0] === '84% of context remaining until auto-compact.' && box.remaining[1] === 'Click to see what fills the context. You can compact from there.',
+      'hovered, the box over the ring says 84% of context remaining until auto-compact. and Click to see what fills the context. You can compact from there.', box);
     check(!!box && box.figures === '26.0k / 200.0k tokens (13%)' && !!box.model,
-      'its head line names the model and counts 26.0k / 200.0k tokens (13%), the share the ring is named for', box && { model: box.model, figures: box.figures });
+      'its head line names the model and counts 26.0k / 200.0k tokens (13%) of the window', box && { model: box.model, figures: box.figures });
+    const counted = await t.until(async () => { const r = await conv.read(); return r.ring && r.ring.label === '16% context used. Opens the context breakdown' ? r : null; }, 15000) || await conv.read();
+    check(!!counted.ring && counted.ring.label === '16% context used. Opens the context breakdown',
+      "with the account the ring is named for the share of the 167,000 where the program compacts, 16%, the rest of which the box's first line gives", counted.ring);
     check(!!box && !/Compact now|Cost so far/.test(box.text) && !box.buttons.length, 'the box has no Compact now button and no cost of its own', box && { text: box.text, buttons: box.buttons });
     check(!!box && box.rows.includes('Messages') && box.rows.includes('Free space'), "under the head line the box lists the program's categories", box && box.rows);
     await shot('t4ctx-ring-hover', { features: ['claude-context-usage'], part: EDITOR,
-      expect: 'A Claude Code chat tab with the reply "The context now holds 26000 tokens.", the reply\'s line starting with its time and grey figures that include "ctx 13%". Over the left part of the message box, a framed box whose first lines read "84% of context remaining until auto-compact." and "Click to see usage or compact." in grey, then a bold line with the model\'s id at its left and "26.0k / 200.0k tokens (13%)" at its right, a thin coloured bar, and rows of categories, each with a colour square, its tokens and its share: "Free space" (no square) first, then "Autocompact buffer", "System tools", "Messages", "System prompt" and "Memory files"; under them a "Memory files" heading over "CLAUDE.md". The box has no "Compact now" button and no "Cost so far" line. In the row under the message box, the context ring sits between the "/" button and the model\'s name "Stand-in"; the message box, which has the keyboard, has the orange edge of a Claude Code page.' });
+      expect: 'A Claude Code chat tab with the reply "The context now holds 26000 tokens.", the reply\'s line starting with its time and grey figures that include "ctx 13%". Over the left part of the message box, a framed box whose first lines read "84% of context remaining until auto-compact." and "Click to see what fills the context. You can compact from there." in grey, then a bold line with the model\'s id at its left and "26.0k / 200.0k tokens (13%)" at its right, a thin coloured bar, and rows of categories, each with a colour square, its tokens and its share: "Free space" (no square) first, then "Autocompact buffer", "System tools", "Messages", "System prompt" and "Memory files"; under them a "Memory files" heading over "CLAUDE.md". The box has no "Compact now" button and no "Cost so far" line. In the row under the message box, the context ring sits between the "/" button and the model\'s name "Stand-in"; the message box, which has the keyboard, has the orange edge of a Claude Code page.' });
 
     // CR3. A click on the ring opens the Context usage dialog.
     const dialog = await openDialog(t, f, (d) => d.rows.length > 0 && !!d.figures);

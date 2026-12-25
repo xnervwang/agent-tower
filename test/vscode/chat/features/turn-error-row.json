@@ -1,12 +1,13 @@
 {
   "id": "turn-error-row",
-  "what": "A turn the provider fails, as the Claude Code panel's new look draws a failed reply: one row with a red dot, its time and delay, the error's first words in red and the rest in the text's colour, Copy, Bookmark and Switch model, which opens the model list, under it, and no figures",
+  "what": "A turn the provider fails, as the Claude Code panel's new look draws a failed reply: one row with a red dot, its time and delay, the error's first words in red and the rest in the text's colour, Copy, Bookmark and Switch model, which opens the model list, under it, and no figures; a turn a limit of the account's stopped is the same row with a dot in the warning colour and its first words in the text's colour, Switch model and no Try again under it",
   "steps": [
     "retry",
     "opencode-error-bookmark"
   ],
   "looks": [
-    "r2-turn-error"
+    "r2-turn-error",
+    "r2b-limit-row"
   ],
   "settings": [],
   "commands": [],

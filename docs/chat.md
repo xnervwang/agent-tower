@@ -27,7 +27,9 @@ Other ways to start a conversation use the same agent:
 
 **New Conversation with the Agent Shown** uses the agent of the conversation in front, or else the agent on the bar.
 
-The model you set in `agentTower.chat.model` applies to new conversations with its agent. The setting leaves the selection on the bar unchanged. If you use **Choose Model for New Conversations** to pick another agent's model, the command also selects that agent on the bar.
+The model you set in `agentTower.chat.model` applies to new conversations with its agent. If you choose another model for that agent from a chat page's model menu, Agent Tower saves your choice in the setting. If the setting is empty or names another agent's model, your menu choice doesn't change it. A [supervisor](supervisor.md) can change a conversation's model without changing the setting. The setting leaves the selection on the bar unchanged. If you use **Choose Model for New Conversations** to pick another agent's model, the command also selects that agent on the bar.
+
+Agent Tower writes the new value to workspace settings if the workspace defines `agentTower.chat.model`, and to user settings otherwise. Agent Tower saves the model you choose at your first OpenCode message in this setting only when `agentTower.chat.engine` is `opencode`.
 
 ![The New bar at the top of the Conversations sidebar](../images/shots/new-conversation.png)
 
@@ -465,7 +467,24 @@ In Claude Code and OpenCode, select **Open diff** on a successful edit or write 
 
 #### When something goes wrong
 
+
 If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. In Claude Code and OpenCode, the bookmark button next to the copy button adds the error to **Bookmarks**, as it does for a reply. Click a web address in the error text to open it.
+
+On the OpenCode and Antigravity pages, an error starts with its kind, such as `Throttled`, `Conversation too long for this model` or `Model not enabled`, followed by the provider's message. On the Claude Code and Codex pages, you see only the error message, just as in those agents' own panels.
+
+A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer.
+
+#### Model, sign-in and account errors
+
+If the provider can't serve the model you requested, **Switch model** appears under the error on the Claude Code, OpenCode and Antigravity pages. The model might not exist, or your account might not have access to it. On Amazon Bedrock, this can also happen if Bedrock serves the model only through an inference profile and refuses the plain model ID. Select **Switch model** to open this conversation's model list.
+
+If you reach a quota, a spend limit or your plan's usage limit, the dot for the stopped turn uses your theme's warning color, and the error's first words aren't red, as in Claude Code's panel. You won't see **Try again** under an account limit error. In OpenCode and Antigravity conversations, **Switch model** is available there. The Codex page shows Codex's own message for its usage limit.
+
+If the provider rejects your sign-in, the OpenCode page shows the provider's error message in place of `provider authentication required` if OpenCode recorded the message for that conversation. For example, the provider may say that the security token included in your request has expired. If the provider says your account can't use the model, the error starts with `Model not enabled`.
+
+#### Retries and parts that can't be shown
+
+While OpenCode retries your request, a line under the turn's working row (the row that says `Working` by default) shows when the next attempt will start and gives its attempt number. After a rate limit, the line also shows the provider's message, as in `Retrying in 3s · attempt 1 · Too many tokens, please wait before trying again.` The turn's working row shows `Server error` for server errors unless the server reports an overload, in which case the row shows `Server overloaded`.
 
 If the page can't show part of a turn, that part displays `Something went wrong` and `Couldn't show this part.` with the error. The rest of the turn appears as usual. If a conversation opens but its earlier messages can't be read, the top of the page shows `Couldn't load this session's earlier messages.` and a **Retry** button.
 
@@ -515,7 +534,7 @@ Click **Table** to show tables in place of the drawing. Only sections with items
 - **Manages**
 - **Waits on**
 
-Each card and each work plan row in the drawing has a row in a table. The row shows the item's name and the details from the second line of its card: what the item is and where it is. The row also shows the item's state, its badges, and the count on its connecting line.
+Each card in the drawing except the conversation's own, and each work plan row, has a row in a table. The row shows the item's name and the details from the second line of its card: what the item is and where it is. The row also shows the item's state, its badges, and the count on its connecting line.
 
 **Under way** also shows what each row waits on. Subagent and background task rows show how long the item has run. Subagent rows also show the token count. In **Background tasks**, **PID** shows the task's process ID and **Started** shows its start time (for example, 14:05), with the date before the time if it started on another day. A column appears only if at least one row has a value for it.
 
@@ -619,7 +638,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.engine` | `auto` | Sets the agent on the **New** bar until you pick one from its menu. The values are `auto`, `claude`, `codex`, `antigravity` and `opencode`. See [Start a conversation](#start-a-conversation) |
-| `agentTower.chat.model` | empty | Sets the model for new conversations of the agent it names: `claude/<model>` for Claude Code, `codex/<model>` for Codex, `antigravity/<model>` for Antigravity or any other `provider/model`, such as `amazon-bedrock/<model>`, for OpenCode. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when `agentTower.chat.engine` is `opencode` |
+| `agentTower.chat.model` | empty | Sets the model for new conversations of the agent it names: `claude/<model>` for Claude Code, `codex/<model>` for Codex, `antigravity/<model>` for Antigravity or any other `provider/model`, such as `amazon-bedrock/<model>`, for OpenCode. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models, and new OpenCode conversations use your last model choice for that agent (see [Start an OpenCode conversation](opencode.md#start-an-opencode-conversation)). How your choices on a chat page change this setting: [Start a conversation](#start-a-conversation) |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see. A message waits at most 10 seconds for the save |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. When this setting is off, you can add your selection by clicking the pill that shows it under the message box or by pressing Alt+K. In a Codex conversation the selection is part of the IDE context |
@@ -702,7 +721,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box, each line after `> ` |
 | **Archive Conversation** | Archives the conversation of the active chat tab; the tab stays open. A Codex conversation that is running a turn or has a wake-up asks first, then stops the turn and removes the wake-up |
-| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then Antigravity's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
+| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then Antigravity's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar. If you pick a Claude Code model, the command also sets `model` in Claude Code's user settings. For Codex, it updates `model` in `config.toml` without changing the effort in that file. The OpenCode model you choose appears first in **Recent models**, the group at the top of an OpenCode chat page's model menu |
 | **Choose How Replies Stream** (also the item at the right end of the status bar) | Lists the three values for `agentTower.chat.replyStreaming` with their descriptions from the Settings editor. The one you use is marked **current**. Picking another value saves it in your user settings, and the status bar label changes to match |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front. For Claude Code and Codex, it lists the servers and their state. For Antigravity, it shows the output of `agy mcp list` ([Antigravity](antigravity.md#commands)). With OpenCode 2.0.29 or later, it lists the servers in OpenCode's configuration, without their state; with OpenCode 1, it shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the background process and the agents' programs logged, their error output included |

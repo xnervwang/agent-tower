@@ -55,7 +55,10 @@
  *                          (src/delivery-receipt.js), or 'notReceived' when the host does not have it open, it waits
  *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
  *                          it came, the host let go of it or is stopping), with the reason, and `elsewhere` true when
- *                          another process has it open; 'uncertain' when that is not known. `extra`, optional, goes
+ *                          another process has it open; 'notReceived' with `waiting` true too while a Claude Code one
+ *                          goes on in a program an earlier host left that no host here reaches (its wouldWait()
+ *                          'left'), the reason saying what the user can do (leftReason()); 'uncertain' when that is not
+ *                          known. `extra`, optional, goes
  *                          with the message to the conversation's send() over what the engine adds itself
  *                          (codex-deliver.js extra(), which gives a scheduled task's message to Codex with its
  *                          turnTrigger); it does not reach a Claude Code conversation through the window that shows
@@ -114,6 +117,9 @@ const permissionModes = require('../schedules/permission');
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
 const HANDED_WAIT_MS = 300;
+/* Why a Claude Code conversation that goes on in a program an earlier host left (its wouldWait() 'left', `where` naming
+   that program) takes no message handed on: as deliver() answers it, and the window's (chat/src/host/engine-source.js). */
+const leftReason = (where) => `it goes on in ${where || 'a Claude Code process an earlier Agent Tower background process left running'}; no window or host here can reach that process, so nothing sent from here gets to it, and it does not end by itself. It takes messages again once the user stops that process: Switch now over a message held in its tab, or its Stop button`;
 /* The source id of an engine's conversations, the one in use for OpenCode's two, and the engine of a source id; '' for
    none (src/engines/registry.js). */
 const sourceIdOf = (engine) => engineRegistry.sourceIdOf(engine);
@@ -360,6 +366,9 @@ function createModuleApi(inner) {
     let away = null;
     try { away = rec.engine === 'claude' && typeof rec.conv.wouldWait === 'function' ? rec.conv.wouldWait() : null; } catch (_) { away = null; }
     if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true, elsewhere: true };
+    /* Nor while it goes on in a program an earlier host left whose runner still holds its input: no host here reaches
+       that program, which does not end by itself, and a message kept here would wait for as long as it runs. */
+    if (away && away.reason === 'left') return { outcome: 'notReceived', reason: leftReason(away.where), waiting: true };
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
     /* A read-only sub-agent takes nothing from elsewhere; its page shows no message box. */
     let ro = '';
@@ -476,7 +485,8 @@ function createModuleApi(inner) {
       if (opt && typeof conv.setOption === 'function') {
         const v = (opt.values || []).find((x) => x && (x.value === level || String(x.name || '').toLowerCase() === level.toLowerCase()));
         if (!v) return out('refused', `the model has no effort "${level}"`, { from });
-        try { await conv.setOption('effort', v.value); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
+        /* For this conversation alone, as the model above: not saved as Claude Code's default for new conversations. */
+        try { await conv.setOption('effort', v.value, { forNew: false }); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
       } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
       else return out('refused', 'the model has no effort levels', { from });
     }
@@ -530,7 +540,9 @@ function createModuleApi(inner) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'refused', reason: 'it is not running in the conversation host' };
     if (typeof rec.conv.setOption !== 'function') return { outcome: 'refused', reason: 'its agent offers no settings' };
-    try { await rec.conv.setOption(String(id || ''), String(value == null ? '' : value)); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
+    /* An effort set this way is the conversation's alone, not the default for new ones (src/engines/claude/index.js). */
+    const optionId = String(id || '');
+    try { await rec.conv.setOption(optionId, String(value == null ? '' : value), optionId === 'effort' ? { forNew: false } : undefined); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
     return { outcome: 'set' };
   }
   async function models(engine) {
@@ -596,4 +608,4 @@ function createModuleApi(inner) {
   return { api, call };
 }
 
-module.exports = { createModuleApi, sourceIdOf, engineOfSource, planOf, waitingWhy, LIST_MS };
+module.exports = { createModuleApi, sourceIdOf, engineOfSource, planOf, waitingWhy, leftReason, LIST_MS };

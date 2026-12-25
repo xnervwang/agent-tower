@@ -1024,14 +1024,29 @@ function failedCall(msg) {
 /* The words of a model call that failed in its connection: refused, reset, timed out, or with no answer. */
 const CONNECTION_FAILED = /\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)\b|\bConnection (?:refused|error|reset|closed)\b|\brequest timed out\b/i;
 
-/* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
-function errorOf(result) {
+/* The `error` of a failed call's reply (failedCall()) that stops it at a limit of the account's: Claude Code's panel draws
+   such a reply apart from an error, with a dot in the warning colour, unless its words are an API error's (API_ERROR,
+   the panel's own test). */
+const LIMIT_CALLS = new Set(['rate_limit', 'billing_error']);
+const API_ERROR = /^API Error(?::|$)(?! Usage credits required| Request was aborted\.$)/;
+/* Bedrock's words for a ThrottlingException, which also hold an overflow's ("Too many tokens"): a stream Bedrock
+   throttles fails with no status (Claude Code 2.1.358 with its non-streaming fallback off). */
+const BEDROCK_THROTTLED = /too many tokens(?: per day)?, please wait|^API Error(?: \([^)]*\))?: (?:Request rejected \()?429\b/i;
+
+/* A ProviderError for a failed turn, from the HTTP status of the model call, the program's error text and `call`, the
+   `error` of the reply the program made up for the call that failed (failedCall()): a stop at a limit that the program
+   words itself ("You've hit your 5-hour limit · resets 10:46pm") is a usage limit, and a model it says is not there
+   (model_not_found, as for Bedrock's base model ID of a model it serves only through an inference profile) a model not
+   enabled, under which the panel offers Switch model. */
+function errorOf(result, call = '') {
   /* A resume that found no transcript is said as Claude Code's panel says it (channel-pin.js). */
   const words = resumeFailure(Array.isArray(result.errors) && result.errors.length ? result.errors.join('\n')
     : typeof result.result === 'string' && result.result ? result.result : 'Claude Code ended the turn with an error.', result.startup_failure_reason);
   const status = num(result.api_error_status);
+  if (LIMIT_CALLS.has(call) && !API_ERROR.test(words)) return { kind: 'usageLimit', message: words };
+  if (call === 'model_not_found') return { kind: 'modelNotEnabled', message: words };
   if (status === 401 || status === 403 || /authenticat|log ?in|credential|api key/i.test(words) && !status) return { kind: 'auth', message: words };
-  if (status === 429) return { kind: 'throttled', message: words };
+  if (status === 429 || BEDROCK_THROTTLED.test(words)) return { kind: 'throttled', message: words };
   if (/prompt is too long|context (?:length|window)|too many tokens/i.test(words)) return { kind: 'contextTooLong', message: words };
   if (status === 400 || status === 404 || status === 422) return { kind: 'badRequest', message: words };
   /* A call that never reached the provider or got no answer from it may pass when sent again, as Claude Code's panel
@@ -1450,7 +1465,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const when = gone.end && typeof gone.end.at === 'number' ? { at: gone.end.at } : {};
     out.push({ type: 'subagent', childId: id, title: gone.title, status: 'done', toolId: id, summary: report, ...when });
   };
-  /* The reply the program made up for a model call of the turn that failed (failedCall()), held back as { ev, text }:
+  /* The reply the program made up for a model call of the turn that failed (failedCall()), held back as { ev, text, call },
+     `call` its `error` (errorOf()):
      a turn that ends in an error says its words as its error, so they show once; when the model goes on after it, or
      the turn ends otherwise, it is a reply where it came. null for none. */
   let failure = null;
@@ -1704,7 +1720,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (b.type === 'text' && b.text && !streamed.has(key)) {
         beginFor(msg, out, at);
         const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at, ...reply });
-        if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text) }; } else out.push(ev);
+        if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text), call: typeof msg.error === 'string' ? msg.error : '' }; } else out.push(ev);
       } else if (b.type === 'thinking') {
         /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
            streamed has had them, and gets here how long the model thought when the program says, whether it is a
@@ -1990,7 +2006,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     else if (msg.is_error || msg.subtype !== 'success') {
       reason = 'error';
       const said = (Array.isArray(msg.errors) && msg.errors.length) || (typeof msg.result === 'string' && msg.result);
-      error = errorOf(said || !failure ? msg : { ...msg, result: failure.text });
+      error = errorOf(said || !failure ? msg : { ...msg, result: failure.text }, failure ? failure.call : '');
     } else reason = STOP[msg.stop_reason] || 'endTurn';
     /* The words of a failed call are the error of a turn that ends in one, and a reply of any other. */
     if (reason === 'error') failure = null; else letGo(out);

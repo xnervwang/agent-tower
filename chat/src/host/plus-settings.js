@@ -36,11 +36,11 @@
  * Tower has no setting for, and its model. A page setting more than one of the three had is carried from the first of
  * Claude Code Plus, Codex Plus and OpenCode Agent Plus that set it: with OpenCode Agent Plus last, a user whose other
  * settings were carried before its own were looked for ends with the same values as one who starts now. Its model, the
- * one its new conversations started with, becomes the OpenCode model picked last, which only new OpenCode conversations
- * take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not go to agentTower.chat.model, which stays as the
- * user set it. The model is carried at most once (recorded in KEPT under that key), only if it is an OpenCode model, and
- * only while Agent Tower has none for new OpenCode conversations (none was picked, and the model setting names none of
- * OpenCode's).
+ * one its new conversations started with, becomes the OpenCode model picked last, the first of the OpenCode pages'
+ * Recent models, which only new OpenCode conversations take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not
+ * go to agentTower.chat.model, which stays as the user set it. The model is carried at most once (recorded in KEPT
+ * under that key), only if it is an OpenCode model, and only while Agent Tower has none for new OpenCode conversations
+ * (none was picked, and the model setting names none of OpenCode's).
  *
  * The core settings of Agent Plus, which the other three depend on, were agentPlus.*. Each goes to the Agent Tower
  * setting of the same name under agentTower (AGENTPLUS_TAKEN), ahead of the others: two of them also exist under the
@@ -69,6 +69,7 @@ const os = require('os');
 const path = require('path');
 const { engineOfModel } = require('../../../src/engines/index');
 const { KEPT_KEY: OPENCODE_MODEL_KEY } = require('./models');
+const { lastOpenCodeModel, keepOpenCodePick } = require('./recent-models');
 
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
 const OLD_ONLY = Object.freeze({ conversations: 'agentTower.conversationsView', webviewRequestLimit: 'agentTower.webviewRequestLimit' });
@@ -292,14 +293,14 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
     if (ocInspect && ocInspect.globalValue !== undefined) {
       const v = ocInspect.globalValue;
       const name = typeof v === 'string' ? v.trim() : '';
-      const picked = state.get(OPENCODE_MODEL_KEY);
+      const picked = lastOpenCodeModel(state);
       const setting = String(conf.get('agentTower.chat.model') || '').trim();
       kept.add(OPENCODE_MODEL_KEY);
-      if ((typeof picked === 'string' && picked.trim()) || (setting && engineOfModel(setting) === 'opencode')) { /* Agent Tower's own stays */ }
+      if (picked || (setting && engineOfModel(setting) === 'opencode')) { /* Agent Tower's own stays */ }
       else if (!name || engineOfModel(name) !== 'opencode') log(`not carried over: ${ocModel} is ${JSON.stringify(v)}, which is not an OpenCode model`);
       else {
         try {
-          await state.update(OPENCODE_MODEL_KEY, name);
+          await keepOpenCodePick(state, { model: name });
           done.push([ocModel, OPENCODE_MODEL_KEY, name]);
         } catch (e) { kept.delete(OPENCODE_MODEL_KEY); log(`carrying ${ocModel} over failed: ${(e && e.message) || e}`); }
       }

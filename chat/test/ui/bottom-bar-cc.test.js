@@ -284,7 +284,7 @@ test('the ring opens the box on hover and keyboard focus, closes it on leaving a
   assert.match(PAGE, /box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden/, 'Esc closes it before it stops a turn');
   assert.match(PAGE, /if \(!ctxBox\.hidden && !ctxBox\.contains\(e\.target\) && !ring\.contains\(e\.target\)\) closeCtxBox\(\);/);
   assert.doesNotMatch(PAGE, /ring\.title =/, 'no native tooltip under the box');
-  assert.match(PAGE, /ring\.setAttribute\('aria-label', LOOK === 'panel' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) : pct == null \? 'Context usage' : LOOK === 'codex'\n[^\n]*\n\s*: `\$\{pct\}% of the context window used\. Context usage`\);/);
+  assert.match(PAGE, /ring\.setAttribute\('aria-label', LOOK === 'panel' && CU \? CU\.ringName\(pct\) : pct == null \? 'Context usage' : LOOK === 'codex'\n[^\n]*\n\s*: `\$\{pct\}% of the context window used\. Context usage`\);/);
   assert.match(PAGE, /if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}/, 'an open box follows each new head');
 });
 
