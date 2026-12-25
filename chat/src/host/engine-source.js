@@ -51,8 +51,9 @@
  *                  setting decides first, as for SendMessage (src/host/peer-inbound.js): 'refuse' and 'hold' refuse
  *                  the message with the reason, 'accept' sends it. Whatever is delivered to a Claude Code
  *                  conversation is refused while its chat page is up in a folder Claude Code does not trust
- *                  (deps.trustHeld), so that nothing starts before the user answers the page. Nothing that comes from
- *                  elsewhere is put in a message box
+ *                  (deps.trustHeld), so that nothing starts before the user answers the page; only the user's own
+ *                  answer from the Answer view waits in the message box then (deps.messages.draft), for the user to
+ *                  send. Nothing that comes from elsewhere is put in a message box
  *   supervise      'supervise', when deps.supervise is given, deps.supervises(engine) does not say no (the work plan
  *                  plugin that gives the supervisor's tools is not loaded) and the work plan runs in the agent
  *                  (deps.planOn with `full`): the supervisor request kinds, confirmed from the conversation's
@@ -142,10 +143,11 @@
  *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw;
  *                           with `missing` too while its program is not found (src/host/logo.js missingIconSets)
  *   onDidChangeRowIcons(fn) optional: fn() once rowIcons(engine) gives or takes away `missing`
- *   messages                optional: { madeRequest(sessionId, kind, text, details) }
+ *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) };
+ *                           draft() puts the user's own answer in the chat tab's message box unsent
  *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page waits for the
  *                           user to answer whether its folder is trusted (ChatPanel holdsForTrust), when nothing is
- *                           delivered to it
+ *                           delivered to it but the user's own answer, which waits in its box
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
@@ -176,6 +178,7 @@ const engineRegistry = require('../../../src/engines/registry');
 const { crossSessionInbound } = require('./peer-inbound');
 const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice } = require('../notices');
+const { startsAsTimer } = require('../timer-line');
 const { reasonOf } = require('../../../src/wait-reason');
 const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
@@ -196,7 +199,7 @@ const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", 
 /* Why a read-only sub-agent takes nothing from elsewhere: its page shows no message box. */
 const NO_BOX = 'its chat page shows no message box for it';
 /* Why a Claude Code conversation takes nothing delivered to it while its page waits for the user to trust its folder
-   (trustHeld). */
+   (trustHeld), and why the user's own answer waits in its box then. */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 /* Why a Claude Code conversation takes no message from another conversation while its user set Claude Code's
    crossSessionInbound to 'hold', and who can still give it one: a supervisor's word is not such a message. */
@@ -259,6 +262,8 @@ const choiceOf = (args) => ({ model: args && typeof args.model === 'string' ? ar
 const folderOf = (args) => (args && typeof args.folder === 'string' && path.isAbsolute(args.folder) ? { folder: args.folder } : {});
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
+/* How long draft() may take to put the user's own answer in the box. */
+const DRAFT_MS = 9500;
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 
 function emitter() {
@@ -787,8 +792,14 @@ function createEngineSource(agent, deps) {
     const asks = message ? planAsksWhy(sessionId) : '';
     if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
-       page: what comes meanwhile is refused, and nothing is put in its message box. */
-    if (agent.engine === 'claude' && await trustHeld(sessionId)) return { outcome: 'notReceived', reason: UNTRUSTED };
+       page. What comes meanwhile is refused, a timer's prompt included, except the user's own answer from the Answer
+       view: those are the user's words, and they wait in the message box for the user to send once the page is
+       answered. */
+    if (agent.engine === 'claude' && await trustHeld(sessionId)) {
+      if (!own || startsAsTimer(String(text)) || !messages || typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: UNTRUSTED };
+      return settled(() => Promise.resolve(messages.draft(sessionId, String(text), Date.now() + DRAFT_MS))
+        .then((r) => (r && r.outcome === 'drafted' ? { outcome: 'drafted', reason: UNTRUSTED } : r)), DRAFT_MS);
+    }
     /* Nor does another conversation's message where its user holds such messages; it does not go into the message box
        either. */
     if (message && inbound === 'hold') return { outcome: 'notReceived', reason: HELD };

@@ -88,7 +88,7 @@ If you choose **Don’t trust** or close the box, no session starts and your mes
 
 #### Messages and later starts
 
-If a message from a [supervisor](supervisor.md) or another conversation comes to a conversation whose folder you haven't trusted in this window, Agent Tower doesn't deliver it or put it in the message box. The sender sees `Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page`. Once you choose **Trust folder**, the conversation takes messages again, and you or a supervisor that leads it can pass the message on.
+If a message from a [supervisor](supervisor.md) or another conversation comes to a conversation whose folder you haven't trusted in this window, Agent Tower doesn't deliver it or put it in the message box. The sender sees `Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page`. Once you choose **Trust folder**, the conversation takes messages again, and you or a supervisor that leads it can pass the message on. An answer you send from the **Answer** view in the meantime is yours, so it waits in the message box if the box is empty, and you press Enter to send it once you've trusted the folder.
 
 If no chat page is open in any window, the message reaches the conversation and `claude` uses only your user settings. It skips `.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`.
 

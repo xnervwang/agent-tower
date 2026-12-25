@@ -1818,6 +1818,21 @@ function start(context, log, gate, channel, core) {
   }
 
   /*
+   * Puts the user's own answer from the Answer view in the message box of `id`'s chat tab here, without sending it or
+   * taking the focus, while the page waits for the user to trust the conversation's folder. A box that already holds
+   * text is left alone.
+   */
+  async function draftMessage(id, text, deadline) {
+    const chat = [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
+    if (!chat) return { outcome: 'notReceived', reason: 'the conversation has no chat tab in this window' };
+    const r = await chat.draftMessage(text, Math.max(0, deadline - Date.now()));
+    if (r === 'drafted') return { outcome: 'drafted' };
+    if (r === 'busy') return { outcome: 'notReceived', reason: 'its message box already has text in it' };
+    if (r === null) return { outcome: 'uncertain', reason: 'the chat page did not answer within the deadline' };
+    return { outcome: 'notReceived', reason: 'the chat page did not take the text' };
+  }
+
+  /*
    * Whether this window's conversations run tools without asking. They ask first only under this extension's rules
    * (agentTower.chat.opencode.askPermissions, src/opencode/server.js asksFirst); Edit automatically still counts as
    * asking, since it allows only edits in the project folder and asks before commands. OpenCode's own policy is not
@@ -4742,9 +4757,10 @@ function start(context, log, gate, channel, core) {
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
           madeRequest: (id, kind, text, details, ctx) => messageChecks.madeRequest(id, kind, text, details, ctx),
+          draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
         /* A Claude Code conversation's page in a folder Claude Code does not trust takes nothing delivered to it until the
-           user answers there (ChatPanel holdsForTrust). */
+           user answers there, but the user's own answer, which waits in its box (ChatPanel holdsForTrust). */
         trustHeld: (id) => {
           const chat = [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id);
           return chat && typeof chat.holdsForTrust === 'function' ? chat.holdsForTrust() : false;

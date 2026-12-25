@@ -173,7 +173,9 @@
  *
  * compose({ refs, draft, keepLines }) puts @ references or a draft into the message box, after any text already there,
  * and focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
- * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). Nothing another
+ * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
+ * puts the user's own answer from the Answer view in an empty box without taking the focus, while the page waits for
+ * its folder to be trusted ('draftMessage' { id, text } out, 'messageDrafted' { id, ok, busy? } back). Nothing another
  * conversation sends is put in the box.
  *
  * The page times each key typed into its message box while agentTower.chat.typingDelay is on (media/key-times.js; the
@@ -2726,6 +2728,19 @@ ${files.scripts}
     });
   }
 
+  /* Resolves to 'drafted', 'busy' when the box already holds text, false when the page did not take it, or null when it
+     does not answer within `ms`. */
+  draftMessage(text, ms) {
+    if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
+    const id = `m${++this.prefillSeq}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
+      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' ? r : false); });
+      const msg = { type: 'draftMessage', id, text };
+      if (this.ready) this.post(msg); else this.waiting.push(msg);
+    });
+  }
+
   /* True once the page has said it is ready, at once when it has; false when it has not within `ms`, or the panel goes
      first. What the page reports with 'ready' (its bookmarks) is the panel's only after that. */
   whenReady(ms) {
@@ -3483,6 +3498,11 @@ ${files.scripts}
       case 'prefilled': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
         if (done) done(msg.ok === true ? true : msg.noBox === true ? 'noBox' : false);
+        break;
+      }
+      case 'messageDrafted': {
+        const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
+        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
       case 'draftKept':

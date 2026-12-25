@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * Nothing another conversation sends is put in a conversation's message box. The Claude Code, Codex and OpenCode
+ * Nothing another conversation sends is put in a conversation's message box: only the user's own answer from the
+ * Answer view waits there, while a Claude Code page waits for its folder to be trusted. The Claude Code, Codex and OpenCode
  * sources (src/host/engine-source.js and src/host/agenttower-source.js deliver()) hand a message from another
  * conversation straight to the conversation, its first line as it came, also where the conversation runs tools without
  * asking (Bypass permissions, Full access, OpenCode's tools unasked) or its source cannot tell whether it asks. Where
@@ -25,6 +26,7 @@ fake.install(vscode);
 const ap = require('../../src/host/agenttower-source');
 const { registerAll } = require('../../src/host/engine-source');
 const supervisorLine = require('../../../src/supervisor-line');
+const { scheduledPrefix, WAKEUP_PREFIX } = require('../../src/timer-line');
 const line = require('../../../src/message-line');
 const M = require('../../../src/messages');
 /* The Claude Code plugin's copy of shared/plugin/hooks/messaging.js (build/copies.js). */
@@ -116,11 +118,25 @@ test('while a Claude Code page waits for its folder to be trusted, nothing that 
   const t = engines({ held: true });
   const word = `${supervisorLine.firstLine({ title: 'Boss', key: `codex:${CX}` })}\nStart on the release notes.`;
   const notice = 'Supervisor notice from Agent Tower, not a message from the user: "Docs pass" is waiting for you.';
-  for (const text of [word, notice, 'Friday, as the Answer view sent it.']) {
+  const scheduled = `${scheduledPrefix('Nightly checks')}Run the checks.`;
+  const wakeup = `${WAKEUP_PREFIX}Look at the build again.`;
+  for (const text of [MESSAGE, word, notice, scheduled, wakeup]) {
     assert.deepEqual(await t.cc.deliverAnswer(CC, text), { outcome: 'notReceived', reason: WHY.untrusted }, text);
   }
   assert.deepEqual(t.untouched(), NOTHING);
   t.dispose();
+});
+
+test("while a Claude Code page waits for its folder to be trusted, the user's own answer from the Answer view waits in its box", async () => {
+  const t = engines({ held: true });
+  const answer = 'My answer to row 2 ("Which day?"):\nFriday.';
+  assert.deepEqual(await t.cc.deliverAnswer(CC, answer), { outcome: 'drafted', reason: WHY.untrusted });
+  assert.deepEqual(t.untouched(), { ...NOTHING, drafted: [[CC, answer]] }, 'in its box unsent, with no tab opened or brought forward');
+  t.dispose();
+  const free = engines({ held: false });
+  assert.deepEqual([await free.cc.deliverAnswer(CC, answer), free.untouched()], [{ outcome: 'submitted' }, { ...NOTHING, sent: [[CC, answer]] }],
+    'once the folder is trusted it goes in as any answer does');
+  free.dispose();
 });
 
 for (const [name, opts] of [

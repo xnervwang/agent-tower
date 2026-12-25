@@ -18,7 +18,7 @@
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, ctrlJ, attachFile, attachSelection, typingDelay, typingDelayLogAbove }, keyTimes { id }, permissionMode { shown, auto, bypass }, compose { refs, draft },
- *               prefill { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
+ *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal?, schedules? }, agentLinks { links, off }, mapView { on }, stopWork { key, ok },
  *               mapAction { key, action, ok }, scheduling { on, asks },
  *               taskAnswered { id, ok }, view { focus,
@@ -34,7 +34,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick },
+ *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -21275,6 +21275,18 @@
       input.focus();
       input.setSelectionRange(want.length, want.length);
       api.postMessage({ type: 'prefilled', id: m.id, ok: !!m.text && input.value === want && input.value.endsWith(m.text) });
+    } else if (m.type === 'draftMessage') {
+      /* The user's own answer from the Answer view, while the page waits for its folder to be trusted: it goes only
+         into an empty box, and the focus does not move. */
+      const text = typeof m.text === 'string' ? m.text : '';
+      if (input.value.trim()) {
+        api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, busy: true });
+      } else {
+        input.value = text;
+        saveDraft();
+        paintSend();
+        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === text });
+      }
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
     } else if (m.type === 'keyTimes') {
