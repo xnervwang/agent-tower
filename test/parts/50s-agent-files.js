@@ -225,8 +225,16 @@ module.exports = async ({ eq, tmp, root }) => {
   const p = v.provider;
   eq([p.reads, !!control.state.views[V.VIEW_ID]], [0, true], 'the view reads nothing while it is not shown');
   shownEvent.fire({ visible: true });
-  eq(p.reads, 1, 'and reads the folders once as it is shown');
+  eq([p.reads, p.redraws], [0, 0], 'shown the first time, it waits for VS Code to ask for its rows rather than redraw under it');
   const top = p.getChildren();
+  eq([p.reads, p.redraws, top.length > 0], [1, 0, true], 'and reads the folders in place as VS Code asks, with no redraw');
+  shownEvent.fire({ visible: false });
+  shownEvent.fire({ visible: true });
+  eq([p.reads, p.redraws], [2, 0], 'shown again with nothing changed, it reads the folders again and does not redraw them');
+  put(path.join(vh, '.claude', 'commands', 'ship.md'), fm('ship', 'Ships it'));
+  shownEvent.fire({ visible: true });
+  eq([p.reads, p.redraws, !!p.getChildren().find((el) => el.g.kind === 'user') && p.getChildren(p.getChildren()[0]).some((el) => el.f.path === path.join(vh, '.claude', 'commands'))],
+    [3, 1, true], 'and with a file added since, it redraws them with it');
   eq(top.map((el) => [p.getTreeItem(el).label, p.getTreeItem(el).contextValue]), [['User', V.CONTEXT.group], ['Workspace', V.CONTEXT.group], ['Plugins', V.CONTEXT.group]],
     'three groups: User, the workspace and Plugins');
   const kids = (el) => p.getChildren(el);

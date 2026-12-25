@@ -11,8 +11,12 @@
  * agents that read it and, for a symbolic link, where it points; under a folder are its skills and files. An item's
  * hover gives its front matter's description and its path.
  *
- * The view is read when it is shown and on Refresh, never watched. It runs where the extension runs: in a remote window
- * on the remote machine (extensionKind workspace), so it reads and changes that machine's files.
+ * The view is read when it is shown and on Refresh, never watched: the first time VS Code asks for its rows, in place,
+ * and after that each time it is shown again and on Refresh, redrawn only when what it read differs from what it drew.
+ * A redraw takes VS Code's handles of the rows away until the rows are asked for again, and a row clicked open in
+ * between finds none and stays closed; VS Code asks for the rows as the view is first shown, so a redraw then would
+ * catch the first click, and one for nothing each time the view is shown again would too. It runs where the extension runs: in a remote window on the remote machine
+ * (extensionKind workspace), so it reads and changes that machine's files.
  *
  * Commands: Open (a click: the file, a skill's SKILL.md; for a plugin's item, with a notice that the plugin installed it
  * and a plugin update overwrites it), New Skill and New Rule (from the title bar into a folder picked from
@@ -70,18 +74,25 @@ class AgentFilesProvider {
     this.changed = new vscode.EventEmitter();
     this.onDidChangeTreeData = this.changed.event;
     this.groups = [];
+    this.drawn = '';
     this.view = null;
     this.reads = 0;
+    this.redraws = 0;
   }
 
-  /* Reads the folders again and draws them. */
-  refresh() {
+  /* Reads the folders again; draws them again when they differ from what is drawn, unless `quiet`, as when VS Code is
+     asking for the rows itself. */
+  refresh(quiet = false) {
     let groups = [];
     try { groups = this.read() || []; } catch (_) { groups = []; }
     this.groups = groups;
     this.reads++;
     if (this.view) this.view.message = this.shown().length ? undefined : EMPTY;
-    this.changed.fire();
+    let now = '';
+    try { now = JSON.stringify(groups); } catch (_) { now = String(this.reads); }
+    const changed = now !== this.drawn;
+    this.drawn = now;
+    if (changed && !quiet) { this.redraws++; this.changed.fire(); }
     return groups;
   }
 
@@ -109,6 +120,7 @@ class AgentFilesProvider {
   }
 
   getChildren(el) {
+    if (!el && !this.reads) this.refresh(true);
     if (!el) return this.shown().map((g) => ({ type: 'group', g }));
     if (el.type === 'group') {
       if (el.g.kind === 'plugins') return el.g.plugins.map((p) => ({ type: 'plugin', g: el.g, p }));
@@ -365,8 +377,7 @@ function createAgentFilesView(host) {
   const run = { open, newSkill, newRule, rename, remove, reveal, copyPath, refresh: () => { provider.refresh(); return 'read'; } };
   const subs = [view];
   for (const [k, id] of Object.entries(COMMANDS)) subs.push(vscode.commands.registerCommand(id, (...a) => run[k](...a)));
-  if (typeof view.onDidChangeVisibility === 'function') subs.push(view.onDidChangeVisibility((e) => { if (e && e.visible) provider.refresh(); }));
-  if (view.visible) provider.refresh();
+  if (typeof view.onDidChangeVisibility === 'function') subs.push(view.onDidChangeVisibility((e) => { if (e && e.visible && provider.reads) provider.refresh(); }));
   return { provider, view, run, dispose: () => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } } };
 }
 
