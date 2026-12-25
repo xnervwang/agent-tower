@@ -91,7 +91,7 @@ You'll see the same theme colours on the bubbles as on rows in the **Work plan**
 | Part | Icon or text | Fill |
 | --- | --- | --- |
 | doing bubble | Blue icon (`charts.blue`) | A light tint of the icon's colour |
-| Bubble for rows handed to another conversation | Blue icon, as on the doing bubble | A light tint of the icon's colour |
+| Bubble for rows handed to another conversation | Blue icon and count, as on the doing bubble | None; a thin blue outline |
 | waiting bubble | Grey icon (`descriptionForeground`) | A tint half as strong as the other bubbles' |
 | discussing bubble | Yellow icon (`charts.yellow`) | A light tint of the icon's colour |
 | to do bubble | Purple icon (`charts.purple`) | A light tint of the icon's colour |
