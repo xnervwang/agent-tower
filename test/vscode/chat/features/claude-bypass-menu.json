@@ -1,6 +1,6 @@
 {
   "id": "claude-bypass-menu",
-  "what": "Bypass permissions on a Claude Code page, whose one way in is its row in the mode menu: the row listed with no setting to allow it, its name and icon in the theme's error colour; picking it shows VS Code's warning 'Enter Bypass permissions?' with the buttons Enter and Cancel, Cancel and Escape leaving the mode as it was and Enter switching; the mode button keeping its colours in that mode; Shift+Tab going round the other modes and never into it; a new conversation while agentTower.chat.claude.initialPermissionMode is bypassPermissions, and a conversation opened again that was in it, starting in Manual; and a supervisor picking it as any conversation does, in Dark Modern",
+  "what": "Bypass permissions on a Claude Code page, whose one way in is its row in the mode menu: the row listed with no setting to allow it, its name and icon in the theme's error colour; picking it shows VS Code's warning 'Enter Bypass permissions?' with the buttons Enter and Cancel, Cancel and Escape leaving the mode as it was and Enter switching; Shift+Tab going round the other modes and never into it; a new conversation while agentTower.chat.claude.initialPermissionMode is bypassPermissions, and a conversation opened again that was in it, starting in Manual; and a supervisor picking it as any conversation does, in Dark Modern",
   "steps": [
     "claude-bypass-menu"
   ],

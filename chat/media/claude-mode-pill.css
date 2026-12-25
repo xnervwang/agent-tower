@@ -23,18 +23,16 @@ body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group .mode-pic
   width: var(--cl-plan-room, auto);
 }
 
-/* While an OpenCode page bypasses permissions the mode's icon and words are in the panel's error label (the error text
-   a quarter of the way to the text colour; in a dark theme the error text at a lightness of .85 and a chroma of at most
-   .11), turned from orange to red as the box's mode colour is (chat.css --box-mode). A Claude Code page's button keeps
-   the text colour in Bypass permissions as in its other modes: the menu's row for it is the one drawn in red
-   (claude-menu-inks.css). */
+/* While permissions are bypassed the mode's icon and words are in the panel's error label (the error text a quarter of
+   the way to the text colour; in a dark theme the error text at a lightness of .85 and a chroma of at most .11), turned
+   from orange to red as the box's mode colour is (chat.css --box-mode). */
 body[data-look="panel"] #tools {
   --cl-error-label: color-mix(in oklab, var(--cc-error-text) 75%, var(--cc-primary));
 }
 body.vscode-dark[data-look="panel"] #tools {
   --cl-error-label: oklch(from var(--cc-error-text) .85 min(c, .11) h);
 }
-body[data-look="panel"] #composer:has(#mode option[value="build:bypass"]:checked) #tools .send-group .mode-pick {
+body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #tools .send-group .mode-pick {
   color: oklch(from var(--cl-error-label) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
 

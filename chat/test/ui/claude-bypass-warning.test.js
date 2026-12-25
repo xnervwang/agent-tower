@@ -8,7 +8,7 @@
  * warning first (src/ui/chat-panel.js confirmOption, src/host/claude-bypass-ask.js). Enter switches, with the
  * confirmation the conversation needs (src/engines/claude/conversation.js setOption); Cancel, or closing the warning,
  * leaves the mode as it was. Shift+Tab passes over the mode (media/chat.js stepMode). The menu draws the row's icon
- * and name in the theme's error colour, the mode in use too, and the mode button under the box keeps its colours.
+ * and name in the theme's error colour, the mode in use too.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -143,11 +143,4 @@ test('the menu draws Bypass permissions\' icon and name in the theme\'s error co
   const usedIcon = 'body[data-look="panel"] .mode-menu .mode-row.current > :first-child';
   assert.ok(at(redIcon) > inks.findIndex((r) => r.selector === 'body[data-look="panel"] .mode-menu .mode-row.current > :is(:first-child, .codicon-check)'), 'after the rule for the mode in use');
   assert.ok(css.compare(css.specificity(redIcon), css.specificity(usedIcon)) >= 0);
-});
-
-test('the mode button under the box has no rule for Claude Code\'s Bypass permissions', () => {
-  for (const sheet of fs.readdirSync(path.join(ROOT, 'media')).filter((f) => f.endsWith('.css'))) {
-    const rules = css.rulesOf(read(sheet)).filter((r) => /\.mode-pick\b/.test(r.selector) && r.selector.includes('bypassPermissions'));
-    assert.deepEqual(rules.map((r) => r.selector), [], sheet);
-  }
 });

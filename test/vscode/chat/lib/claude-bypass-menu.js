@@ -11,8 +11,6 @@
  *                 (--vscode-errorForeground), no other row's name in that colour
  *   the warning   picking it shows VS Code's warning "Enter Bypass permissions?" with its detail and two buttons, Enter
  *                 and Cancel; Cancel, and closing the warning with Escape, leave the mode as it was; Enter switches
- *   the button    the mode button under the box keeps its colours in Bypass permissions: its words and its icon as in
- *                 the mode before
  *   Shift+Tab     presses from Bypass permissions round every mode go into Bypass permissions no more, and the warning
  *                 never shows
  *   new           a new conversation while agentTower.chat.claude.initialPermissionMode is bypassPermissions starts in
@@ -35,8 +33,8 @@ const INITIAL = 'agentTower.chat.claude.initialPermissionMode';
 const SOURCE = 'claude-code';
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 
-/* In the page: the mode the select holds, the modes it offers, the mode button's colours (its words', the button's and
-   its icon's), and with the mode menu open its rows, each with its mode, whether it is off, and its name's and icon's
+/* In the page: the mode the select holds, the modes it offers, the mode button's icon, and with the mode menu open its
+   rows, each with its mode, whether it is off, and its name's and icon's
    colours, with the colour the theme's error foreground gives in the menu. */
 function readMode() {
   const sel = document.getElementById('mode');
@@ -49,7 +47,7 @@ function readMode() {
   const rows = menu ? [...menu.querySelectorAll('.mode-row')].map((r) => ({ mode: r.dataset.mode || '', off: r.classList.contains('off') || r.getAttribute('aria-disabled') === 'true',
     current: r.classList.contains('current'), name: color(r.querySelector('.menu-name')), icon: color(r.firstElementChild) })) : [];
   return { mode: sel ? sel.value : '', offered: sel ? [...sel.options].filter((o) => !o.disabled).map((o) => o.value) : [], pill: icon ? icon.dataset.mode || '' : '',
-    words: color(sel), button: color(pick), iconColor: color(icon), menu: !!menu, rows, error };
+    menu: !!menu, rows, error };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
@@ -129,15 +127,13 @@ async function run(t) {
     const escaped = await until(async () => { const x = await f.evaluate(readMode); return x.mode === before.mode && !x.menu ? x : null; }, 5000, 100) || await f.evaluate(readMode);
     check(!(await BW.read(page)) && escaped.mode === before.mode, `the warning closed with Escape leaves it in ${before.mode} too`, escaped);
 
-    // Enter switches; the button keeps its colours.
+    // Enter switches.
     check(await BW.pick(page, f, until, 'Enter'), 'picked a third time, Enter in the warning takes it', await BW.read(page));
     const entered = await until(async () => { const x = await f.evaluate(readMode); return x.mode === 'bypassPermissions' && x.pill === 'bypassPermissions' ? x : null; }, 10000, 100) || await f.evaluate(readMode);
     check(entered.mode === 'bypassPermissions', 'after Enter the conversation is in Bypass permissions', entered);
-    check(entered.words === before.words && entered.button === before.button && entered.iconColor === before.iconColor,
-      `the mode button keeps its colours in Bypass permissions, as in ${before.mode}`, { before: { words: before.words, button: before.button, icon: before.iconColor }, now: { words: entered.words, button: entered.button, icon: entered.iconColor } });
     await pointerAway(page, f, until);
     await shot('claude-bypass-menu-02-entered', { features: ['claude-bypass-menu'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark Modern, the message box\'s edge red. At the right end of the row under it the mode button reads "Bypass permissions" after a shield struck through, both in the same light text colour as the model button beside it, not red or pink. No dialog.' });
+      expect: 'A Claude Code chat tab in Dark Modern, the message box\'s edge red. At the right end of the row under it the mode button reads "Bypass permissions" after a shield struck through, both in a soft pink. No dialog.' });
     const inMenu = await f.locator('.send-group .mode-pick').first().click({ timeout: 5000 }).then(() => until(async () => { const y = await f.evaluate(readMode); return y.menu ? y : null; }, 5000, 100));
     if (inMenu) {
       await shot('claude-bypass-menu-03-menu', { features: ['claude-bypass-menu'], part: EDITOR,

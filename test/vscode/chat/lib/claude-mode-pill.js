@@ -14,12 +14,14 @@
  *                 in the text colour (--cc-primary)
  *   Plan          the words take as much room as "Auto" does in their font, so that the button is as wide as in auto
  *                 mode: 5 + 16 + 4 + the width of "Auto" + 6
- *   Bypass        picked with Enter in its warning (lib/bypass-warning.js): the words and the icon in the text colour,
- *                 as in the other modes (the mode menu's row is the one in red); the icon the panel's shield struck
- *                 through, not the warning codicon; the send button with nothing to send the mode's colour at 16% with its arrow 70% of the way from the
- *                 raised surface to it (in a high contrast theme no fill, its edge dashed and its arrow in the disabled
- *                 ink 60% of the way over the raised surface), and with words to send filled in
- *                 the mode's colour with its arrow in the raised surface's colour
+ *   Bypass        picked with Enter in its warning (lib/bypass-warning.js): the words and the icon in the panel's error
+ *                 label (the error text a quarter of the way to the text colour, in a dark theme at a lightness of .85
+ *                 and a chroma of at most .11) turned from orange to red as the box's mode colour is; the icon the
+ *                 panel's shield struck through, not the warning codicon; the send button with nothing to send the
+ *                 mode's colour at 16% with its arrow 70% of the way from the raised surface to it (in a high contrast
+ *                 theme no fill, its edge dashed and its arrow in the disabled ink 60% of the way over the raised
+ *                 surface), and with words to send filled in the mode's colour with its arrow in the raised surface's
+ *                 colour
  *   the effort    4px after the model's name
  * Every colour is worked out in the page from the theme's own colours by those formulas and compared a channel off by
  * one at most; every length within half a pixel. The theme, the mode and the channel setting are put back as they
@@ -128,8 +130,8 @@ async function run(t) {
       check(await BW.answer(t.page, until, 'Enter'), `${name}: Bypass permissions asks its warning first, and Enter takes it`, await BW.read(t.page));
       await c.fill('#input', '');
       const b = await read((r) => r.mode === 'bypassPermissions' && r.send.empty && !!r.icon && r.icon.mode === 'bypassPermissions');
-      check(!!b && same(b.wordsColor, b.want.primary) && same(b.color, b.want.primary) && !!m && same(b.wordsColor, m.wordsColor),
-        `${name}: in Bypass permissions the mode's words and icon are in the text colour, as in the mode before it`, b && { words: b.wordsColor, pick: b.color, want: b.want.primary, before: m && m.wordsColor });
+      check(!!b && same(b.wordsColor, b.want.label) && same(b.color, b.want.label),
+        `${name}: in Bypass permissions the mode's words and icon are in the panel's error label turned to red`, b && { words: b.wordsColor, pick: b.color, want: b.want.label });
       check(!!b && b.icon.tag === 'svg' && !b.icon.codicon && b.icon.paths === 1, `${name}: Bypass permissions' icon is the panel's shield struck through, not the warning codicon`, b && b.icon);
       const emptyOk = !!b && b.send.opacity === '1' && (name === 'hc'
         ? b.send.edge === 'dashed' && same(b.send.color, b.want.hcArrow) && b.send.bg[3] === 0
@@ -137,7 +139,7 @@ async function run(t) {
       check(emptyOk, `${name}: with nothing to send the send button is ${name === 'hc' ? 'unfilled with a dashed edge, its arrow the disabled ink' : 'the mode\'s colour at 16%, its arrow 70% of the way to the mode\'s colour'}`,
         b && { send: b.send, want: { bg: name === 'hc' ? 'transparent' : b.want.tint, arrow: name === 'hc' ? b.want.hcArrow : b.want.arrow } });
       const look = { features: ['mode button'], part: '#workbench\\.parts\\.editor',
-        expect: `An empty Claude Code chat tab in ${id}. The message box's edge is red. At the right end of the row under it the mode button reads "Bypass permissions" in the ordinary text colour (${name === 'light' ? 'dark' : 'light'}, not red or pink) with a shield icon struck through by a diagonal line in the same colour, then the send button, ${name === 'hc' ? 'an unfilled square with a dashed light blue edge and a grey arrow' : 'a faint red square with a red arrow'}. Not: red or pink words on the mode button, a warning triangle, or an orange send button.` };
+        expect: `An empty Claude Code chat tab in ${id}. The message box's edge is red. At the right end of the row under it the mode button reads "Bypass permissions" in a ${name === 'light' ? 'deep pink-red' : 'soft pink'} with a shield icon struck through by a diagonal line in the same colour, then the send button, ${name === 'hc' ? 'an unfilled square with a dashed light blue edge and a grey arrow' : 'a faint red square with a red arrow'}. Not: grey words, a warning triangle, or an orange send button.` };
       if (name === 'dark') await shot('claude-mode-pill-02-bypass-dark', look);
       else if (name === 'light') await shot('claude-mode-pill-03-bypass-light', look);
       else await shot('claude-mode-pill-04-bypass-hc', look);
@@ -147,7 +149,7 @@ async function run(t) {
         `${name}: with words to send the send button is filled in the mode's colour, its arrow in the raised surface's colour`, w && { send: w.send, want: { bg: w.want.mode, arrow: w.want.raised } });
       if (name === 'dark') {
         await shot('claude-mode-pill-05-bypass-typed-dark', { features: ['mode button'], part: '#workbench\\.parts\\.editor',
-          expect: 'The same tab in Dark Modern with "words to send" in the message box: the send button is filled in red with a dark arrow, the mode button still in the light text colour with the struck-through shield. Not: an orange send button, a white arrow or pink words on the mode button.' });
+          expect: 'The same tab in Dark Modern with "words to send" in the message box: the send button is filled in red with a dark arrow, the mode button still pink with the struck-through shield. Not: an orange send button or a white arrow.' });
       }
       await c.fill('#input', '');
     }
