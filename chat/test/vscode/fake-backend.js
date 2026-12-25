@@ -13,7 +13,13 @@
  * for a window test that makes a turn of its own; the lines before it are the message's words, which name the
  * conversation. Sessions and the events each one emitted are kept in
  * fake-backend.json in the chat pages' folder (chat/src/paths.js: AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat), so a
- * reloaded window finds them again.
+ * reloaded window finds them again. Several processes may have that file at once (the window's extension host, the
+ * conversation host, a window test that reads or writes it), so each backend keeps what it last read or wrote in memory
+ * and reads the file again only once its inode, size or modification time says it changed; each change is written at
+ * once.
+ * Each conversation says what it still waits for in a `pending` event, as OpenCode's does (REPORTS_PENDING): its
+ * commands in the background and its subagents that run, sent whenever that list changes, at the end of each turn, and
+ * to a listener that comes while no turn runs; it goes to the listeners alone, not into the session's events.
  *
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
  * pick, three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
@@ -379,6 +385,9 @@ function playedSteps(text) {
   return Array.isArray(steps) && steps.length && steps.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? steps : null;
 }
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return null; } };
+/* `x` as it reads back from the sessions' file: what goes into the sessions kept in memory, or comes out of them to a
+   caller, is a copy of its own, as each read of the file gave one. */
+const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /*
  * Runs the plugin's own `script` with `args`, `asked` on its standard input, with the Node the extension recorded, as
@@ -754,8 +763,35 @@ function createOpenCode(opts = {}) {
   const releaseOf = (env) => String((env && typeof env === 'object' && env[RELEASE_VAR]) || '');
   let releaseFile = releaseOf(opts && opts.env);
   const file = path.join(chatHome(), 'fake-backend.json');
-  const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
-  const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
+  /* The sessions as this backend last read or wrote the file, { db, key }, key naming the file they came from: its
+     device, inode, size and modification time, which a write by any process changes (a rename puts in a new inode, a
+     write in place a new size or time). A read finds the file as it was and gives the same sessions; a write keeps the
+     sessions it wrote with the key of the file it renamed into place. Each new file is written under a name of this
+     process's, so that two processes writing at once do not write into one file. */
+  let kept = null;
+  const keyOf = (st) => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
+  const tmpFile = `${file}.${process.pid}.tmp`;
+  const read = () => {
+    let st;
+    try { st = retried(() => fs.statSync(file, { bigint: true })); } catch (_) { kept = null; return { sessions: {} }; }
+    if (kept && kept.key === keyOf(st)) return kept.db;
+    try {
+      const fd = retried(() => fs.openSync(file, 'r'));
+      try {
+        const now = fs.fstatSync(fd, { bigint: true });
+        const db = JSON.parse(fs.readFileSync(fd, 'utf8'));
+        kept = { db, key: keyOf(now) };
+        return db;
+      } finally { fs.closeSync(fd); }
+    } catch (_) { kept = null; return { sessions: {} }; }
+  };
+  const write = (db) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(tmpFile, JSON.stringify(db));
+    const st = fs.statSync(tmpFile, { bigint: true });
+    retried(() => fs.renameSync(tmpFile, file));
+    kept = { db, key: keyOf(st) };
+  };
   const listeners = new Set();
   const changed = (sessionId) => { for (const fn of [...listeners]) { try { fn({ sessionId }); } catch (_) { /* the others still run */ } } };
   const live = new Map();
@@ -806,8 +842,8 @@ function createOpenCode(opts = {}) {
     };
     const copyBefore = (db, s, messageId) => {
       const now = Date.now();
-      const copy = { ...s, id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: s.title ? `${s.title} (fork)` : '', createdAt: now, lastActiveAt: now,
-        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: s.id, events: eventsBefore(s, messageId), writes: [] };
+      const copy = { ...clone(s), id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: s.title ? `${s.title} (fork)` : '', createdAt: now, lastActiveAt: now,
+        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: s.id, events: clone(eventsBefore(s, messageId)), writes: [] };
       delete copy.staged;
       db.sessions[copy.id] = copy;
       return copy;
@@ -829,7 +865,7 @@ function createOpenCode(opts = {}) {
         if (mode === 'conversation') return { messageId, tracked: false, files: [], conversationOnly: true, ...(REWIND_FORKS ? { forks: true } : {}) };
         const failed = failedBackups(s, messageId);
         return { messageId, tracked: true, files, insertions: changes.reduce((n, f) => n + f.additions, 0), deletions: changes.reduce((n, f) => n + f.deletions, 0),
-          modes: s.staged.modes, ...(failed ? { skippedForFailedBackup: failed } : {}), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
+          modes: s.staged.modes.slice(), ...(failed ? { skippedForFailedBackup: failed } : {}), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
       },
       async rewindClear(id) {
         const { db, s } = session(id);
@@ -875,6 +911,8 @@ function createOpenCode(opts = {}) {
     };
   }
 
+  /* The conversation of session `saved`, a copy of the record as it was when the conversation opened, which its
+     history() gives. */
   function handle(saved) {
     /* OpenCode 2 loads a session on the effort its last turn ran with, as a recorded session/load answer shows. */
     const picked = { mode: 'build', effort: saved.variant || 'default' };
@@ -974,14 +1012,44 @@ function createOpenCode(opts = {}) {
       }
       return body !== null ? streamText('Noted; on it.', 12) : null;
     };
+    /* What it still waits for once its turn is over, as OpenCode's engine lists it (src/opencode/index.js pendingNow()):
+       its commands in the background and its subagents that run, from the events it gave, its history's first. */
+    const commands = new Map();
+    const children = new Map();
+    const noteWork = (ev) => {
+      if (!ev || (ev.type !== 'background' && ev.type !== 'subagent')) return false;
+      const [of, key] = ev.type === 'background' ? [commands, String(ev.id)] : [children, String(ev.childId)];
+      const label = String(ev.title || (of.get(key) || {}).label || '');
+      if (ev.status === 'running') of.set(key, { kind: ev.type === 'background' ? 'command' : 'subagent', label }); else of.delete(key);
+      return true;
+    };
+    for (const ev of saved.events) noteWork(ev);
+    const pendingNow = () => [...commands.values(), ...children.values()].map((x) => ({ ...x }));
+    /* The listeners other than the record's own (below), which `pending` goes to; sent when the list changed, or always
+       (at the end of a turn), as OpenCode's notePending() sends it. */
+    const subs = new Set();
+    let pendingKey = '';
+    const notePending = (always) => {
+      const items = pendingNow();
+      const key = JSON.stringify(items);
+      if (key === pendingKey && always !== true) return;
+      pendingKey = key;
+      const ev = { type: 'pending', items };
+      for (const fn of [...subs]) { try { fn(ev); } catch (_) { /* the others still hear it */ } }
+    };
     /* A notice of Agent Tower's is synthetic, as the real backend's mapper marks it (src/opencode/mapper.js). */
     const emitAll = c.emit;
-    c.emit = (ev) => emitAll.call(c, ev && ev.type === 'userMessage' && ev.synthetic !== true && isTowerNotice(ev.text) ? { ...ev, synthetic: true } : ev);
+    c.emit = (ev) => {
+      const out = emitAll.call(c, ev && ev.type === 'userMessage' && ev.synthetic !== true && isTowerNotice(ev.text) ? { ...ev, synthetic: true } : ev);
+      if (noteWork(ev)) notePending();
+      else if (ev && ev.type === 'turnEnd') notePending(true);
+      return out;
+    };
     Object.assign(c, {
       id: saved.id, cwd: saved.cwd, title: saved.title, status: 'idle', waitingTool: '', lastUserAt: saved.lastUserAt, lastReplyAt: saved.lastReplyAt,
       respondPermission: (rid, d) => c.respond(rid, d),
       history: async () => replayed(saved.events),
-      reload: async () => replayed((read().sessions[saved.id] || saved).events),
+      reload: async () => replayed(clone((read().sessions[saved.id] || saved).events)),
       checkBackground: () => {},
       runInBackground: (toolId) => { const done = movable.get(String(toolId || '')); if (!done) return 'notFound'; done(true); return 'moved'; },
       getModel: () => model,
@@ -1001,7 +1069,8 @@ function createOpenCode(opts = {}) {
       const db = read();
       const s = db.sessions[saved.id];
       if (!s) return;
-      s.events.push(ev);
+      /* As the event is now: the listeners after this one may change theirs. */
+      s.events.push(clone(ev));
       s.lastActiveAt = Date.now();
       if (ev.type === 'turnStart') { c.status = 'working'; s.agent = picked.mode; s.variant = picked.effort === 'default' ? '' : picked.effort; }
       if (ev.type === 'permission') { asking++; c.status = 'waiting'; c.waitingTool = ev.request.tool; c.waitingKind = 'permission'; }
@@ -1024,6 +1093,19 @@ function createOpenCode(opts = {}) {
       write(db);
       if (['turnStart', 'turnEnd', 'permission', 'permissionSettled', 'userMessage'].includes(ev.type)) changed(saved.id);
     });
+    /* A listener hears `pending` as well; one that comes while no turn runs, such as the conversation host's for one
+       opened from the list, hears what is left at once, as OpenCode's on() tells it. */
+    const listen = c.on;
+    c.on = (listener) => {
+      const off = listen.call(c, listener);
+      if (typeof listener !== 'function') return off;
+      subs.add(listener);
+      setImmediate(() => {
+        if (!subs.has(listener) || c.disposed || c.busy) return;
+        try { listener({ type: 'pending', items: pendingNow() }); } catch (_) { /* its own failure */ }
+      });
+      return () => { subs.delete(listener); return off(); };
+    };
     if (DEMO) {
       Object.assign(c, {
         commands: () => COMMANDS,
@@ -1095,6 +1177,7 @@ function createOpenCode(opts = {}) {
     const dispose = c.dispose;
     c.dispose = () => {
       live.delete(saved.id);
+      subs.clear();
       if (inHost) { const db = read(); const s = db.sessions[saved.id]; if (s && s.lingers) { s.heldUntil = Date.now() + HOLD_MS; write(db); } }
       dispose.call(c);
     };
@@ -1137,7 +1220,7 @@ function createOpenCode(opts = {}) {
       db.sessions[s.id] = s;
       write(db);
       changed(s.id);
-      return handle(s);
+      return handle(clone(s));
     },
     async openSession(id) {
       if (live.has(id)) return live.get(id);
@@ -1147,7 +1230,7 @@ function createOpenCode(opts = {}) {
       if (saved.notKept) {
         throw Object.assign(new Error('the program never kept this conversation'), { code: 'notKept', engine: 'opencode', temporary: saved.notKept.temporary === true });
       }
-      return handle(saved);
+      return handle(clone(saved));
     },
     canRename: () => true,
     async renameSession(id, title) {
@@ -1166,8 +1249,8 @@ function createOpenCode(opts = {}) {
       if (!from) throw new Error(`no session ${id}`);
       const now = Date.now();
       /* Like OpenCode 2, a fork copies the messages and starts with no turn, cost or tokens of its own. */
-      const s = { ...from, id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: from.title ? `${from.title} (fork)` : '', createdAt: now, lastActiveAt: now,
-        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: id, events: from.events.slice() };
+      const s = { ...clone(from), id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: from.title ? `${from.title} (fork)` : '', createdAt: now, lastActiveAt: now,
+        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: id };
       db.sessions[s.id] = s;
       write(db);
       changed(s.id);
@@ -1285,4 +1368,8 @@ function createOpenCode(opts = {}) {
   };
 }
 
-module.exports = { createOpenCode, MODELS, PROMPTS, pngColour, received, playedSteps };
+/* Its conversations send `pending` as OpenCode's do (src/engines/contract.js reportsPending), so the conversation host
+   closes one that is idle as it closes a real one. */
+const REPORTS_PENDING = true;
+
+module.exports = { createOpenCode, REPORTS_PENDING, MODELS, PROMPTS, pngColour, received, playedSteps };

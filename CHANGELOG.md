@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.3 - 2026-12-24
+
+### Changes
+
+- On the plan bar above the message box, the bubble with the arrow-out-of-a-box icon counts work plan rows waiting for another conversation. The bubble now uses the solid doing bubble's blue for its outline, icon and count, with no fill.
+
 ## 2.9.2 - 2026-12-24
 
 ### Changes

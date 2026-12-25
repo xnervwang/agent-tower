@@ -76,16 +76,20 @@ module.exports = async ({ eq, root, wait }) => {
   b.update(s);
   const bubbles = b.el.all((c) => c.className === 'apb-b');
   const shape = (e) => { const i = e.find('apb-icon'); return i ? i.innerHTML : ''; };
-  eq([bubbles.map((x) => x.getAttribute('data-state') + ' ' + x.textContent), bubbles[1].style.background, bubbles[2].style.background,
+  /* The doing icon's colour: blue, with black mixed in where a light theme sets --apb-deep-doing. */
+  const DOING_INK = 'color-mix(in srgb, ' + bar.COLOR.doing + ', black var(--apb-deep-doing, 0%))';
+  eq([bubbles.map((x) => x.getAttribute('data-state') + ' ' + x.textContent), bubbles[1].style.background, bubbles[1].style.border,
+    bubbles[1].style.color, bubbles[1].getAttribute('data-outline'), bubbles[0].getAttribute('data-outline'), bubbles[2].style.background,
     bubbles[1].find('apb-icon').style.color, bubbles[2].find('apb-icon').style.color, shape(bubbles[1]) === bar.ICON.handoff],
-  [['doing 1', 'handoff 2', 'waiting 1'], 'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)',
-    'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', bar.COLOR.waiting, bar.COLOR.waiting, true],
-  'the bubble shows the arrow out of a box and its count, on the grey of the clock\'s bubble');
+  [['doing 1', 'handoff 2', 'waiting 1'], 'transparent', '1px solid ' + DOING_INK, DOING_INK, '', null,
+    'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', DOING_INK, bar.COLOR.waiting, true],
+  'the bubble shows the arrow out of a box and its count as a 1px outline in the blue of the doing bubble with no fill, its icon and number in that blue, darkened as doing is in a light theme; the solid bubbles keep their tint');
   bubbles[1].fire('mouseover');
   await wait(bar.HOVER_MS + 50);
   const list = doc.body.childNodes[1];
-  eq([list.find('apb-head').textContent, list.all((n) => n.className === 'apb-wait').map((n) => n.textContent)],
-    ['交给别的对话 2 行', ['在等「Review the parser」', '在等「Port the tests」']],
-    'hovering it lists its rows under its heading, each with the conversation it waits for');
+  eq([list.find('apb-head').textContent, list.all((n) => n.className === 'apb-wait').map((n) => n.textContent),
+    list.all((n) => n.className === 'apb-li').map((n) => n.find('apb-icon').style.color)],
+    ['交给别的对话 2 行', ['在等「Review the parser」', '在等「Port the tests」'], [DOING_INK, DOING_INK]],
+    'hovering it lists its rows under its heading, each with the conversation it waits for and its icon in the doing blue');
   b.destroy();
 };

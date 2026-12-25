@@ -81,3 +81,10 @@ test('the process reader leaves out pids that are gone', () => {
   assert.ok(r[process.pid] >= 0, 'this process has a CPU time');
   assert.deepStrictEqual(Object.keys(r), [String(process.pid)]);
 });
+
+test('the step is not run where AGENT_TOWER_IDLE_CPU_SKIP is set, and says why; elsewhere it runs', () => {
+  assert.strictEqual(I.skipReason({}), null);
+  assert.strictEqual(I.skipReason({ AGENT_TOWER_IDLE_CPU_SKIP: '' }), null);
+  assert.strictEqual(I.skipReason({ AGENT_TOWER_IDLE_CPU_SKIP: '0' }), null);
+  assert.match(I.skipReason({ AGENT_TOWER_IDLE_CPU_SKIP: '1' }), /^idle-cpu: not run here .*idles above the ceiling whatever the commit.*GitHub's hosted runners/);
+});
