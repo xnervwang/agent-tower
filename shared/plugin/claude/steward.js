@@ -62,8 +62,14 @@
  * one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
  *
  * A running steward keeps following the steward skill it loaded, even after an update of Agent Tower brings a new one.
- * The seen file keeps a short hash of the skill the steward was last told about. When the hash differs, or the seen file
- * is from a build that kept none, the turn also gives SKILL_CHANGED, which tells it to load the skill again.
+ * The seen file keeps a short hash of the skill the steward was last told about (`skill`; with Antigravity's, the files
+ * in references/ beside it count too). When the hash differs, or the seen file is from a build that kept none, the turn
+ * also gives SKILL_CHANGED with the skill file's path, which tells it to read the file again. Claude Code's Skill tool
+ * gives back the copy a conversation loaded before, and compaction keeps that copy, so a Claude Code steward is told
+ * to read the file with its Read tool. The seen file also keeps the hash of the skill a Claude Code steward loaded
+ * (`skillHeld`: the one it was first told about, or for a seen file from a build that kept none the one in `skill`);
+ * on the turn after a compaction, while that one is not the skill installed now, the turn gives SKILL_BEHIND, which
+ * tells it to read the file again.
  *
  * The files it reads are read as Python's json.load() read them: a number written with a fraction or an exponent is a
  * float (pycompat.PyFloat), NaN and Infinity are read, and a file that is not UTF-8 or starts with a byte order mark does
@@ -138,10 +144,19 @@ const RELAY = join(HOOKS, 'steward-relay.js');
 // named after its folder, and an older plugin shipped this one as "steward".
 const SKILLS = ['supervisor', 'steward'].map((name) => join(path.dirname(HOOKS), 'skills', name, 'SKILL.md'))
   .concat([join(path.dirname(path.dirname(HOOKS)), 'skills', 'supervisor', 'SKILL.md')]);
-const SKILL_CHANGED = 'The supervisor skill has changed since your previous turn (it is now version %s): load it again with the '
-  + 'Skill tool before you act, and follow the new one where the two differ.';
-const SKILL_CHANGED_ELSEWHERE = 'The supervisor skill has changed since your previous turn (it is now version %s): read it '
+// The skill-changed lines name the file to read (skill_where()). Claude Code's Skill tool gives back the copy the
+// conversation loaded before, so a Claude Code supervisor is told to read the file with its Read tool.
+const SKILL_CHANGED = 'The supervisor skill has changed since your previous turn (it is now version %s). The Skill '
+  + 'tool gives back the copy this conversation loaded before, so read %s with the Read tool before you act, and follow '
+  + 'the new one where the two differ.';
+const SKILL_CHANGED_ELSEWHERE = 'The supervisor skill has changed since your previous turn (it is now version %s): read %s '
   + 'again before you act, and follow the new one where the two differ.';
+// After a compaction, the copy a Claude Code supervisor loaded is the one in its context again (skillHeld).
+const SKILL_BEHIND = 'The supervisor skill this conversation loaded is older than the one installed now (version %s), and '
+  + 'after the compaction that older copy is what your context and the Skill tool hold: read %s with the Read tool before '
+  + 'you act, and follow the new one where the two differ.';
+// skill_where() for a skill with a references/ folder beside it, as Antigravity's has.
+const SKILL_WITH_REFERENCES = '%s and the files in %s that you read from it';
 const WORKING_FILE = 'working.json';
 const OTHERS_HINT = 'While one of the conversations of other agents above waits at a prompt for tool approval or an answer to a '
   + 'question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
@@ -162,7 +177,12 @@ const NO_LEAD = 'No supervisor watches this conversation now; put questions for 
 const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in public only on the user\'s own words: what the user '
   + 'types here, or what your lead supervisor\'s messages say apart from sentences marked as the supervisor\'s '
   + 'arrangement.';
-const FIRST_LINE = '`Sent by the supervisor "<title>" (<session id>) for the user:`';
+// How a managed conversation hands work back to its lead, in the whole note (watched()) and while the lead is open in
+// the one-line note (still_led()).
+const HAND_BACK = 'When you have done what a message of its asked, send it one message between conversations through Agent '
+  + 'Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
+  + 'the work back. Send it no other progress.';
+const FIRST_LINE ='`Sent by the supervisor "<title>" (<session id>) for the user:`';
 const FIRST_LINE_KEY = '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`';
 const TOLD_NOTE = 'This note was left for you while no window had this conversation open:';
 const JOINED = 'joined through New conversations';
@@ -766,10 +786,7 @@ function watched(lead, table, ...rest) {
       + 'new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.'
     : 'say in your reply where it seems to belong, so the user decides.';
   const questions = py_truthy(open_now)
-    ? 'Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done '
-      + 'what a message of its asked, send it one message between conversations through Agent Tower (the '
-      + 'agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
-      + 'the work back. Send it no other progress.'
+    ? `Put questions for the user in your plan as rows waiting on the user, where it sees them. ${HAND_BACK}`
     : 'It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the '
       + 'user for now.';
   return `Your lead supervisor is ${steward_table.name_of(table, lead)}. It watches this conversation for the user through Agent Tower: `
@@ -779,11 +796,14 @@ function watched(lead, table, ...rest) {
     + `another one), do not start background work for it here: ${where}`;
 }
 
-/* The one-line note for a conversation that has already had the whole note: still_led(lead, table, open_now=true). */
+/* The one-line note for a conversation that has already had the whole note: still_led(lead, table, open_now=true).
+   While the lead is open it repeats HAND_BACK, so that a conversation the whole note reached on another turn, or whose
+   context no longer holds it, still hands its work back. */
 function still_led(lead, table, ...rest) {
   const { open_now } = args_of(rest, ['open_now'], { open_now: true });
   return `Your lead supervisor is still ${steward_table.name_of(table, lead)}${py_truthy(open_now)
-    ? '' : '; it is not open in a VS Code window now, so put questions for the user in your plan'}. ${DECISIONS}`;
+    ? '' : '; it is not open in a VS Code window now, so put questions for the user in your plan'}. ${DECISIONS}${py_truthy(open_now)
+    ? ` ${HAND_BACK}` : ''}`;
 }
 
 function told_file(directory, sid) {
@@ -994,7 +1014,36 @@ function route_note(table, sid, ids, roles, names, directory, routed, ...rest) {
   return [text, fresh];
 }
 
-/* skill_version(paths=null): a short hash of the first of `paths` (SKILLS by default) that can be read, or "". */
+/* The .md files in the references/ folder beside skill file `file`, sorted, as [name, path]; none when it has none. */
+function skill_references(file) {
+  const dir = join(path.dirname(file), 'references');
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch (e) {
+    if (os_error(e)) return [];
+    throw e;
+  }
+  return sorted_strings(names.filter((n) => n.endsWith('.md'))).map((n) => [n, join(dir, n)]);
+}
+
+/* skill_file(paths=null): the first of `paths` (SKILLS by default) that can be read, or "". */
+function skill_file(...rest) {
+  const { paths } = args_of(rest, ['paths'], { paths: null });
+  for (const file of paths === null || paths === undefined ? SKILLS : paths) {
+    try {
+      fs.accessSync(file, fs.constants.R_OK);
+      return file;
+    } catch (e) {
+      if (!os_error(e)) throw e;
+    }
+  }
+  return '';
+}
+
+/* skill_version(paths=null): a short hash of the first of `paths` (SKILLS by default) that can be read, or "": of its
+   bytes, and when a references/ folder beside it holds .md files, of each one's name and bytes after them, so that a
+   change only there counts as a change of the skill. */
 function skill_version(...rest) {
   const { paths } = args_of(rest, ['paths'], { paths: null });
   for (const file of paths === null || paths === undefined ? SKILLS : paths) {
@@ -1005,9 +1054,26 @@ function skill_version(...rest) {
       if (os_error(e)) continue;
       throw e;
     }
-    return crypto.createHash('sha1').update(data).digest('hex').slice(0, 8);
+    const h = crypto.createHash('sha1').update(data);
+    for (const [name, f] of skill_references(file)) {
+      let more;
+      try {
+        more = fs.readFileSync(f);
+      } catch (e) {
+        if (os_error(e)) continue;
+        throw e;
+      }
+      h.update(`\0${name}\0`).update(more);
+    }
+    return h.digest('hex').slice(0, 8);
   }
   return '';
+}
+
+/* What a skill-changed line tells the supervisor to read: the skill file's path, and with a references/ folder beside
+   it, that folder's files it read too. */
+function skill_where(file) {
+  return skill_references(file).length ? fmt(SKILL_WITH_REFERENCES, file, join(path.dirname(file), 'references')) : file;
 }
 
 /* The first sentences for a supervisor: lead(ids, roles=null, tools=false), `tools` for one that asks with the
@@ -1184,7 +1250,17 @@ function turn_text(sid, directory, ...rest) {
   } else text = block(ids, names, now, seen, told || lines, roles, was, table, elsewhere, models, seen_models, tools);
   // Without a seen file this is the steward's first turn, which reads the skill anyway.
   const version = skill_version();
-  if (version && known && !py_eq(get(last, 'skill'), version)) text += `\n${fmt(elsewhere ? SKILL_CHANGED_ELSEWHERE : SKILL_CHANGED, version)}`;
+  const where = version ? skill_where(skill_file()) : '';
+  // The skill a Claude Code steward loaded: kept from an earlier turn, else the one it was last told about, else on
+  // its first turn the one installed now.
+  const kept_held = get(last, 'skillHeld');
+  const held = elsewhere || !version ? '' : typeof kept_held === 'string' && kept_held ? kept_held
+    : known && typeof get(last, 'skill') === 'string' && get(last, 'skill') ? get(last, 'skill') : version;
+  if (version && known && !py_eq(get(last, 'skill'), version)) {
+    text += `\n${fmt(elsewhere ? SKILL_CHANGED_ELSEWHERE : SKILL_CHANGED, version, where)}`;
+  } else if (held && known && compacted && !py_eq(get(last, 'compacted', ''), compacted) && held !== version) {
+    text += `\n${fmt(SKILL_BEHIND, version, where)}`;
+  }
   const note = managed_note(directory, sid, table, compacted, record);
   if (note) text += `\n${note}`;
   if (!py_truthy(record)) return text;
@@ -1196,6 +1272,7 @@ function turn_text(sid, directory, ...rest) {
   const kept_roles = {};
   for (const m of ids) kept_roles[m] = roles[m][0];
   const kept = { states: kept_now, digest, compacted, skill: version, roles: kept_roles };
+  if (held) kept.skillHeld = held;
   if (Object.keys(models).length) kept.models = models;
   // Only keys still on "byNew" are kept, so the file stays small; a key that left it is never offered again.
   const offered = sorted_strings([...new Set([...routed, ...fresh])].filter((m) => typeof m === 'string' && joined.has(m))).slice(0, MAX_ROUTED);
@@ -1266,11 +1343,11 @@ if (!EARLY) load();
 
 module.exports = {
   nothing_to_say, SEEN_SUFFIX, MAX_LISTED, ACTIVE_MS, BUSY_WORDS, BUSY_ACTIVITIES, INACTIVE, SEE_ALL, SEE_ALL_TOOLS, IDLE_PART, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED,
-  HOOKS, RELAY, SKILLS, SKILL_CHANGED,
+  HOOKS, RELAY, SKILLS, SKILL_CHANGED, SKILL_BEHIND, SKILL_WITH_REFERENCES, HAND_BACK,
   SKILL_CHANGED_ELSEWHERE, WORKING_FILE, OTHERS_HINT, RELAYED, RELAYED_ELSEWHERE, BY_TOOLS, NO_PROMPT, OBSERVED, TOLD_DIR, NO_LEAD,
   DECISIONS, FIRST_LINE, FIRST_LINE_KEY, TOLD_NOTE, JOINED, ROUTE_NEW, NO_OTHERS, NO_SUMMARY, MAX_SUMMARY, MAX_ROUTED, claude_dir, states,
   background, plan_summary, managed_by, plan_of, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
-  managed_note, roles_of, model_words, lines_of, folder_of, summary_of, route_note, skill_version, lead, block, compacted_mark,
+  managed_note, roles_of, model_words, lines_of, folder_of, summary_of, route_note, skill_version, skill_file, skill_where, skill_references, lead, block, compacted_mark,
   turn_text, own_dir, main,
 };
 
