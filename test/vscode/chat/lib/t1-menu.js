@@ -98,7 +98,7 @@ const sentIn = (log) => linesOf(log).filter((l) => typeof l.received === 'string
 /* The page's note of the Enters in its message box (watchEnters), under this name on its window. */
 const ENTERS = '__agentTowerTestEnters';
 /* In the page: from now on, notes each Enter that reaches the message box, with the words the box held as the key
-   came and, once the page is done with the key, whether it took them (they are no longer in the box). An Enter the
+   came and, once the page is done with the key, whether it took them then (they are no longer in the box). An Enter the
    page holds back until it has heard from its host (media/early-send.js) is noted when the page does it again. Gives
    how many Enters are noted so far; a page loaded again starts a note of its own. */
 function watchEnters(key) {
@@ -116,11 +116,16 @@ function watchEnters(key) {
   return window[key].length;
 }
 /* In the page: of the Enters noted after the first `from`, how many found `words` in the box and the page took them,
-   and how many found them and the page is not done with yet. */
+   and how many found them and the page is not done with yet. The box keeps the words it sent until its panel says it
+   took the message (media/chat.js sendTaken), which comes after the key: the last Enter that found them counts as
+   taken too once the box no longer holds them. */
 function entersSince({ key, from, words }) {
   const seen = Array.isArray(window[key]) ? window[key] : [];
   const mine = seen.slice(seen.length < from ? 0 : from).filter((x) => x.words === words);
-  return { taken: mine.filter((x) => x.taken === true).length, pending: mine.filter((x) => x.taken === null).length };
+  const box = document.getElementById('input');
+  const last = mine[mine.length - 1];
+  const gone = !!box && box.value !== words;
+  return { taken: mine.filter((x) => x.taken === true || (x === last && x.taken === false && gone)).length, pending: mine.filter((x) => x.taken === null).length };
 }
 
 /* `t` as run.js gives it: { page, call, check, shot, until, sleep, folder, root }. */

@@ -5,7 +5,8 @@
 'use strict';
 /* send() of lib/t1-menu.js against a model of a chat page: it types the words into the box again only when the box
    lost them before an Enter took them, never for a message the page took and has not drawn yet, however long its host
-   takes; one the host gives back to the box is sent again, and one the page keeps until it has heard from the host
+   takes, also when the box let go of its words only once its panel took them; one the host gives back to the box is
+   sent again, and one the page keeps until it has heard from the host
    (media/early-send.js) goes once. The page functions send() runs in the page (watchEnters, entersSince) run here in a
    context of their own, with the model's window and document, as Playwright runs them. */
 const test = require('node:test');
@@ -26,9 +27,11 @@ const POLL_MS = 1000;
  * the box that many polls after it went. `lost`: the box is emptied just before the first Enter reaches the page.
  * `keepUntil`: the page keeps an Enter until that poll and then does it again, as a page that has not heard from its
  * host does, dropping it when the box no longer holds the words it held; `resetAt`: the box is emptied at that poll.
- * `lateDone`: the page is done with a key (its timers run) only two polls later.
+ * `lateDone`: the page is done with a key (its timers run) only two polls later. `takeAt`: the box keeps the words it
+ * sent until that many polls after they went, when its panel says it took them (media/chat.js sendTaken), an Enter
+ * meanwhile sending nothing (sendWait).
  */
-function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, resetAt = 0, lateDone = false } = {}) {
+function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, resetAt = 0, lateDone = false, takeAt = 0 } = {}) {
   const box = { id: 'input', value: '' };
   const listeners = [];
   const timers = [];
@@ -41,11 +44,16 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
   const m = { box, sent: [], fills: 0, presses: 0, polls: 0 };
   const done = () => { while (timers.length) timers.shift()(); };
   let doneAt = 0, gaveBack = false;
-  /* The page's own Enter: the words go to the host and the box is emptied; an empty box sends nothing. */
+  /* The message whose words the box keeps until its panel takes it (`takeAt`). */
+  let waiting = null;
+  /* The page's own Enter: the words go to the host and the box is emptied, or with `takeAt` kept until the panel takes
+     them; an empty box sends nothing, nor does one whose words wait to be taken. */
   const own = () => {
-    if (!box.value.trim()) return;
-    m.sent.push({ text: box.value, at: m.polls, back: false });
-    box.value = '';
+    if (!box.value.trim() || waiting) return;
+    const s = { text: box.value, at: m.polls, back: false };
+    m.sent.push(s);
+    if (takeAt) waiting = s;
+    else box.value = '';
   };
   const key = () => {
     let stopped = false;
@@ -76,6 +84,7 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
       m.polls += 1;
       if (m.polls >= doneAt) done();
       if (resetAt && m.polls === resetAt) box.value = '';
+      if (waiting && m.polls - waiting.at >= takeAt) { if (box.value === waiting.text) box.value = ''; waiting = null; }
       if (keepUntil && m.polls === keepUntil) {
         window.removeEventListener('keydown', keeper, true);
         const was = kept;
@@ -157,6 +166,13 @@ test('an Enter the page is not done with yet counts as taken: the empty box is n
   assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
   assert.deepStrictEqual(texts(m), [WORDS]);
   assert.strictEqual(m.fills, 1);
+});
+
+test('one the box keeps until its panel takes it, and then lets go of before the log draws it, is not typed again', async (t) => {
+  const m = pageModel({ takeAt: 1, drawAfter: 3 });
+  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
+  assert.deepStrictEqual(texts(m), [WORDS]);
+  assert.strictEqual(m.fills, 1, 'typed once: the Enter that found the words took them, though the box let go of them later');
 });
 
 test("watchEnters notes each Enter in the box once, however often it is called, and entersSince counts the given words' only", () => {
