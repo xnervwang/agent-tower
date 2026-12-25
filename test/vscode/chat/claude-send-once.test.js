@@ -29,10 +29,13 @@ const POLL_MS = 1000;
  * host does, dropping it when the box no longer holds the words it held; `resetAt`: the box is emptied at that poll.
  * `lateDone`: the page is done with a key (its timers run) only two polls later. `takeAt`: the box keeps the words it
  * sent until that many polls after they went, when its panel says it took them (media/chat.js sendTaken), an Enter
- * meanwhile sending nothing (sendWait).
+ * meanwhile sending nothing (sendWait). `takeBetween`: the panel takes them instead just after a poll that found them
+ * still in the box, before send() does anything more. `request`: a request waits over the box, which Enter in the
+ * empty box answers (media/chat.js P.enterAnswers), counted in `answered`. An Enter given in the page (enterIfHolds)
+ * counts as a press.
  */
-function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, resetAt = 0, lateDone = false, takeAt = 0 } = {}) {
-  const box = { id: 'input', value: '' };
+function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, resetAt = 0, lateDone = false, takeAt = 0, takeBetween = false, request = false } = {}) {
+  const box = { id: 'input', value: '', dispatchEvent: (e) => { if (e && e.type === 'keydown' && e.key === 'Enter') { m.presses += 1; key(); } return true; } };
   const listeners = [];
   const timers = [];
   const window = {
@@ -40,8 +43,9 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
     removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1); },
   };
   const document = { getElementById: (id) => (id === 'input' ? box : null) };
-  const ctx = vm.createContext({ window, document, setTimeout: (fn) => { timers.push(fn); return timers.length; } });
-  const m = { box, sent: [], fills: 0, presses: 0, polls: 0 };
+  class KeyboardEvent { constructor(type, init) { Object.assign(this, init || {}, { type }); } }
+  const ctx = vm.createContext({ window, document, KeyboardEvent, setTimeout: (fn) => { timers.push(fn); return timers.length; } });
+  const m = { box, sent: [], fills: 0, presses: 0, polls: 0, answered: 0 };
   const done = () => { while (timers.length) timers.shift()(); };
   let doneAt = 0, gaveBack = false;
   /* The message whose words the box keeps until its panel takes it (`takeAt`). */
@@ -49,12 +53,16 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
   /* The page's own Enter: the words go to the host and the box is emptied, or with `takeAt` kept until the panel takes
      them; an empty box sends nothing, nor does one whose words wait to be taken. */
   const own = () => {
-    if (!box.value.trim() || waiting) return;
+    if (!box.value.trim()) { if (request) m.answered += 1; return; }
+    if (waiting) return;
     const s = { text: box.value, at: m.polls, back: false };
     m.sent.push(s);
-    if (takeAt) waiting = s;
+    if (takeAt || takeBetween) waiting = s;
     else box.value = '';
   };
+  /* With `takeBetween`, a poll that found the waiting words in the box has the panel take them before what comes next. */
+  let takeNext = false;
+  const between = () => { if (!takeNext) return; takeNext = false; if (waiting && box.value === waiting.text) box.value = ''; waiting = null; };
   const key = () => {
     let stopped = false;
     const e = { type: 'keydown', key: 'Enter', target: box, preventDefault() {}, stopImmediatePropagation() { stopped = true; } };
@@ -75,11 +83,13 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
     press: async (sel, k) => {
       assert.strictEqual(sel, '#input');
       assert.strictEqual(k, 'Enter');
+      between();
       m.presses += 1;
       if (lost && m.presses === 1) box.value = '';
       key();
     },
     evaluate: async (fn, arg) => {
+      between();
       if (fn !== readMenu) return vm.runInContext(`(${fn.toString()})`, ctx)(arg);
       m.polls += 1;
       if (m.polls >= doneAt) done();
@@ -94,6 +104,7 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
       const first = m.sent[0];
       if (backAt && !gaveBack && first && m.polls - first.at >= backAt) { gaveBack = true; first.back = true; box.value = first.text; }
       const drawn = m.sent.filter((s) => !s.back && m.polls - s.at >= drawAfter).map((s) => s.text);
+      if (takeBetween && waiting && box.value === waiting.text) takeNext = true;
       return { input: box.value, log: drawn.join(' '), status: 'idle' };
     },
   };
@@ -173,6 +184,15 @@ test('one the box keeps until its panel takes it, and then lets go of before the
   assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
   assert.deepStrictEqual(texts(m), [WORDS]);
   assert.strictEqual(m.fills, 1, 'typed once: the Enter that found the words took them, though the box let go of them later');
+});
+
+test('an Enter for words the box still held when looked at is not given once the panel has taken them, so it answers no request', async (t) => {
+  const m = pageModel({ takeBetween: true, request: true, drawAfter: 3 });
+  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
+  assert.strictEqual(m.answered, 0, 'no Enter came to the emptied box under the request');
+  assert.deepStrictEqual(texts(m), [WORDS]);
+  assert.strictEqual(m.fills, 1);
+  assert.strictEqual(m.presses, 1);
 });
 
 test("watchEnters notes each Enter in the box once, however often it is called, and entersSince counts the given words' only", () => {

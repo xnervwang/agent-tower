@@ -115,6 +115,15 @@ function watchEnters(key) {
   }
   return window[key].length;
 }
+/* In the page: Enter in the message box, given only while the box holds `words`, in the same task that finds them
+   there, so that it cannot land on a box the page emptied in between (its panel took the message, media/chat.js
+   sendTaken), where Enter answers a request waiting over the box (P.enterAnswers). Gives whether it was given. */
+function enterIfHolds(words) {
+  const box = document.getElementById('input');
+  if (!box || box.value !== words) return false;
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+  return true;
+}
 /* In the page: of the Enters noted after the first `from`, how many found `words` in the box and the page took them,
    and how many found them and the page is not done with yet. The box keeps the words it sent until its panel says it
    took the message (media/chat.js sendTaken), which comes after the key: the last Enter that found them counts as
@@ -188,7 +197,8 @@ function kit(t) {
       return got || null;
     },
     /* Sends `words` from the box of page `f`, the conversation's stand-in writing to `log`, and resolves whether it
-       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again.
+       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again,
+       by an Enter given only while the box still holds it (enterIfHolds), never to a box its panel has emptied since.
        An empty box is typed into again only when the box had lost the words before an Enter could take them: one the
        page took is on its way, to be drawn once the host has it (or given back), however long that takes, and typing
        it again would send it twice. */
@@ -202,7 +212,7 @@ function kit(t) {
         if (went()) return true;
         const x = await f.evaluate(readMenu);
         if (x.log.includes(words)) return true;
-        if (x.input === words) { await f.press('#input', 'Enter'); return null; }
+        if (x.input === words) { await f.evaluate(enterIfHolds, words); return null; }
         if (!x.input) {
           await f.evaluate(watchEnters, ENTERS);
           const e = await f.evaluate(entersSince, { key: ENTERS, from, words });
@@ -431,4 +441,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, watchEnters, entersSince, ENTERS, STAND_IN, EDITOR };
+module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, watchEnters, entersSince, enterIfHolds, ENTERS, STAND_IN, EDITOR };
