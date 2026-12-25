@@ -180,6 +180,8 @@ Right-click a skill or a file and choose **Rename...** to enter a new name. For 
 
 Choose **Delete** from the right-click menu to see the confirmation dialog. It asks `Delete the skill <name>?` or `Delete <file>?`, shows the path and says the item goes to the trash. Choose **Move to Trash** to confirm or **Cancel** to keep the item.
 
+In a local window, **Delete** moves the item to the system's trash: the Trash on macOS, the Recycle Bin on Windows, or the desktop's trash on Linux. To return it to its original folder, choose **Put Back** on macOS or **Restore** in the Windows Recycle Bin or a Linux file manager, then click **Refresh** in the view's title bar to see it again because the view does not watch folders.
+
 If Agent Tower cannot move the item to the trash, the view says `Couldn’t move <name> to a trash, so it was not deleted: <reason>`.
 
 ## Copy a path or reveal it
@@ -203,3 +205,5 @@ In a Remote - SSH, dev container or WSL window, Agent Tower runs on the remote m
 VS Code has no trash for the remote machine's files. **Delete** moves the item to Agent Tower's own trash folder on the same file system: `<temporary folder>/.agent-tower-trash-<user id>/` for an item in a temporary folder, or `~/.agent-tower-chat/trash/` otherwise.
 
 The notice says `Moved <name> to Agent Tower's trash in <folder>, as this window has no trash; it is emptied after 7 days.` The seven days count from the time you move each item to the trash. [Resources](resources.md#remove-or-unregister-an-item) uses the same trash.
+
+Each item keeps its name in Agent Tower's trash and has its own subfolder whose name starts with the time it was moved, in milliseconds. There is no restore command: find the original path in the **Agent Tower** channel of the **Output** panel on the line `agent files: <path> went to Agent Tower's trash in <folder>, as this window's file system has no trash`, move the file or folder back to its original folder yourself (for example, with `mv` in a terminal on that machine), then click **Refresh**.
