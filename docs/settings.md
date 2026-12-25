@@ -145,6 +145,14 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
 | **Agent Tower: Remove Now** | no | The trash button on an item of the Resources view | [Resources](resources.md#remove-or-unregister-an-item) |
 | **Agent Tower: Unregister** | no | The X button on an item of the Resources view | [Resources](resources.md#remove-or-unregister-an-item) |
+| **New Skill** | yes | The Agent Files view's title bar; the plus-folder button on a skills folder's row and its right-click menu | [Agent files](agent-files.md#make-a-skill-or-a-rule) |
+| **New Rule** | yes | The Agent Files view's title bar; the plus-file button on a rules folder's row and its right-click menu | [Agent files](agent-files.md#make-a-skill-or-a-rule) |
+| **Refresh** | no | The Agent Files view's title bar | [Agent files](agent-files.md#when-the-view-reads-the-files) |
+| **Open** | no | A click on a skill or file in the Agent Files view | [Agent files](agent-files.md#open-a-skill-or-a-file) |
+| **Rename...** | no | The right-click menu of a skill or file in the Agent Files view | [Agent files](agent-files.md#rename-or-delete) |
+| **Delete** | no | The right-click menu of a skill or file in the Agent Files view | [Agent files](agent-files.md#rename-or-delete) |
+| **Reveal in Folder** | no | The right-click menu of a row in the Agent Files view, except in a remote window other than WSL | [Agent files](agent-files.md#copy-a-path-or-reveal-it) |
+| **Copy Path** | no | The right-click menu of a row in the Agent Files view | [Agent files](agent-files.md#copy-a-path-or-reveal-it) |
 | **Agent Tower: Answer a Question** | no | A click on a question in the Conversations view | [Conversations panel](conversations-panel.md#answer-a-question) |
 | **Agent Tower: Go to a Conversation** | no | A click on a doing row in the Conversations view, a waiting row's link, a plan bar's supervisor label | [Work plan](work-plan.md#rows-that-wait-for-something) |
 | **Agent Tower: Show Where a Conversation Stands** | no | A click on a conversation in the Conversations view | [Conversations panel](conversations-panel.md#see-where-a-conversation-stands) |

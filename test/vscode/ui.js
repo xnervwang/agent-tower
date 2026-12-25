@@ -93,8 +93,8 @@ const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a p
 const SESSION_TITLE_WORDS = `${SESSION_TITLE_BUTTONS.length + 1} buttons at the right: ${SESSION_TITLE_BUTTONS.map((b) => `${b.label.replace(/^Agent Tower: /, '')} (${ICON_WORDS[b.icon] || `the ${b.icon} icon`})`).join(', ')} and more (three dots)`;
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
-   container is titled Agent Tower - Conversations. */
-const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations)';
+   container is titled Agent Tower - Conversations, and the Agent Files view's Agent Tower - Agent Files. */
+const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - )';
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
