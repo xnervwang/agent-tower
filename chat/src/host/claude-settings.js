@@ -16,8 +16,6 @@
  *                        has it: agentTower.chat.claude.initialPermissionMode, and while that is '' (last used) the mode
  *                        picked last in a Claude Code conversation in any window, Plan and Bypass permissions aside,
  *                        kept in VS Code's global storage (noteChoice); '' when none was
- *   allowDangerouslySkipPermissions  agentTower.chat.claude.allowDangerouslySkipPermissions, which lets a conversation
- *                        switch to Bypass permissions; never in Restricted Mode
  *   thinkingLevel        'off' when Thinking was last turned off in a Claude Code conversation in any window, else
  *                        'default_on'; like Claude Code's panel, it is kept in VS Code's global storage (noteChoice)
  *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
@@ -53,7 +51,6 @@ const { EXTENSION_ID } = require('../../../src/engines/claude/launch');
 const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
   initialPermissionMode: `${brand.prefix}.claude.initialPermissionMode`,
-  allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
   promptSuggestions: `${brand.prefix}.promptSuggestions`,
   processWrapper: `${brand.prefix}.claude.processWrapper`,
   disableLoginPrompt: `${brand.prefix}.claude.disableLoginPrompt`,
@@ -155,7 +152,6 @@ function claudeSettings(vscode, memo) {
   return {
     detachedEndNotices: trusted && tokenMode.effective(vscode, KEYS.detachedEndNotices) !== false,
     initialPermissionMode: initial,
-    allowDangerouslySkipPermissions: trusted && config.get('claude.allowDangerouslySkipPermissions', false) === true,
     thinkingLevel: off ? 'off' : 'default_on',
     windowName: String(vscode.workspace.name || ''),
     promptSuggestions: config.get('promptSuggestions', true) !== false,

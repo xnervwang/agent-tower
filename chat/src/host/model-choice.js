@@ -113,9 +113,9 @@ function withModelChoice(inner, deps) {
     commands: () => (typeof inner.commands === 'function' ? inner.commands() : []),
     attachments: () => (typeof inner.attachments === 'function' ? inner.attachments() : { images: false, files: false, selection: false }),
     respondQuestion(requestId, answer) { return typeof inner.respondQuestion === 'function' ? inner.respondQuestion(requestId, answer) : false; },
-    setOption(optionId, value) {
+    setOption(optionId, value, o) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
-      return Promise.resolve().then(() => inner.setOption(optionId, value));
+      return Promise.resolve().then(() => (o === undefined ? inner.setOption(optionId, value) : inner.setOption(optionId, value, o)));
     },
     /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission).
        The page hands it over as { message }; the conversation gets the string, or an object with what an allow passes

@@ -17937,10 +17937,16 @@
   const modeOption = () => lastOptions.find((o) => o && o.id === 'mode') || null;
   /* Shift+Tab's move of the permission mode on to the next one, as in Claude Code's panel, from the message box and from
      the mode button while its menu is open: 'set' when it set a mode, 'asked' when Claude Code's "Switch to bypass
-     permissions?" came up in its place (claude-extras.js), '' with no mode to move on to. */
+     permissions?" came up in its place (claude-extras.js), '' with no mode to move on to. Bypass permissions goes round
+     only in a conversation that has been in it (the mode option's bypassAgreed), as the panel has it in the round only
+     once it is allowed; elsewhere it is passed over, its row in the mode menu being the way in, after its warning
+     (src/ui/chat-panel.js confirmOption). */
   function stepMode() {
     const sel = optionSels.mode;
-    const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+    const opt = modeOption() || {};
+    const agreed = opt.bypassAgreed === true || (!!sel && sel.value === 'bypassPermissions');
+    const ring = sel ? [...sel.options].filter((o) => !o.disabled && (agreed || o.value !== 'bypassPermissions')).map((o) => o.value) : [];
+    const next = sel && !sel.hidden && !sel.disabled ? C.nextMode(ring, sel.value) : null;
     /* On a Claude Code page the change says when the run of presses began (MPK.cycleOf). */
     const step = (value) => {
       sel.value = value;
@@ -17948,7 +17954,7 @@
       try { sel.dispatchEvent(new Event('change')); } finally { stepCycle = undefined; }
     };
     /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
-    if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
+    if (next === 'bypassPermissions' && opt.bypassRefused === true) {
       step('default');
       return 'set';
     }

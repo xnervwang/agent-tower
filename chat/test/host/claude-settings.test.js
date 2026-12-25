@@ -67,7 +67,7 @@ test('the window gives the Claude engine its settings, and the conversation host
 });
 
 test("the conversation host tells the Claude engine when a configure brings other settings, so its open conversations say their options again", () => {
-  let value = { allowDangerouslySkipPermissions: false };
+  let value = { thinkingLevel: 'default_on' };
   const window = { claude: { channels: () => [], storageDir: '/s', claudeSettings: () => value } };
   const host = createContexts({});
   host.update({ engines: pack(window) });
@@ -76,11 +76,11 @@ test("the conversation host tells the Claude engine when a configure brings othe
   const sub = ctx.onDidChangeSettings(() => { heard++; });
   host.update({ engines: pack(window) });
   assert.equal(heard, 0, 'the same settings again: nothing to tell');
-  value = { allowDangerouslySkipPermissions: true };
+  value = { thinkingLevel: 'off' };
   host.update({ engines: pack(window) });
-  assert.deepEqual([heard, ctx.claudeSettings().allowDangerouslySkipPermissions], [1, true], 'told once the values have changed');
+  assert.deepEqual([heard, ctx.claudeSettings().thinkingLevel], [1, 'off'], 'told once the values have changed');
   sub.dispose();
-  value = { allowDangerouslySkipPermissions: false };
+  value = { thinkingLevel: 'default_on' };
   host.update({ engines: pack(window) });
   assert.equal(heard, 1, 'a listener that went hears no more');
 });
@@ -91,16 +91,20 @@ function memoOf(values = {}) {
   return { v, get: (k) => v[k], update: async (k, x) => { v[k] = x; } };
 }
 
-test('new conversations start in the mode the setting names, or the one picked last; Bypass only while it is allowed', () => {
+/* The setting that once allowed Bypass permissions, which a user's settings may still hold. */
+const OLD_BYPASS = 'agentTower.chat.claude.allowDangerouslySkipPermissions';
+
+test('new conversations start in the mode the setting names, or the one picked last; the old setting that allowed Bypass permissions is not read', () => {
   const { MEMO } = require('../../src/host/claude-settings');
-  const read = (config, values, trusted) => { const s = claudeSettings(vscodeWith(config, trusted), memoOf(values)); return [s.initialPermissionMode, s.allowDangerouslySkipPermissions]; };
+  const read = (config, values, trusted) => { const s = claudeSettings(vscodeWith(config, trusted), memoOf(values)); return [s.initialPermissionMode, Object.prototype.hasOwnProperty.call(s, 'allowDangerouslySkipPermissions')]; };
   assert.deepEqual(read({}, {}), ['', false], 'nothing set and nothing picked: the program\'s own default');
   assert.deepEqual(read({}, { [MEMO.lastMode]: 'acceptEdits' }), ['acceptEdits', false], 'last used');
   assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'plan' }, { [MEMO.lastMode]: 'acceptEdits' }), ['plan', false], 'the setting over the last one used');
   assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'manual' }, {}), ['manual', false]);
   assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'nap' }, { [MEMO.lastMode]: 'plan' }), ['', false], 'neither a value it does not take nor a remembered plan');
-  assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'bypassPermissions', [KEYS.allowDangerouslySkipPermissions]: true }, {}), ['bypassPermissions', true]);
-  assert.deepEqual(read({ [KEYS.allowDangerouslySkipPermissions]: true }, {}, false), ['', false], 'never in Restricted Mode');
+  assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'bypassPermissions', [OLD_BYPASS]: true }, {}), ['bypassPermissions', false],
+    'the setting\'s Bypass permissions as it is, the old setting left in the settings changing nothing');
+  assert.deepEqual(read({ [OLD_BYPASS]: true }, {}, false), ['', false]);
   assert.equal(claudeSettings(vscodeWith({})).initialPermissionMode, '', 'with no memo, no mode used last');
 });
 
@@ -126,20 +130,20 @@ test('Thinking and the mode picked in a conversation are kept for the next ones,
   assert.equal(told, 2, 'a listener disposed hears no more');
 });
 
-test('the two settings are Claude Code\'s own, machine-wide, and a change of either may change what the engine is given', () => {
+test('the initial mode setting is Claude Code\'s own, machine-wide, a change of it may change what the engine is given, and the old Bypass setting is gone', () => {
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
   const mode = props[KEYS.initialPermissionMode];
-  const allow = props[KEYS.allowDangerouslySkipPermissions];
   assert.deepEqual([mode.type, mode.scope, mode.default, mode.enum, mode.enumItemLabels], ['string', 'machine', '', ['', 'manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default'], ['last used']]);
   assert.equal(mode.enumDescriptions.length, mode.enum.length);
   assert.match(mode.enumDescriptions[0], /^The mode you picked last, except Plan and Bypass permissions\./);
+  assert.equal(mode.enumDescriptions[4], 'Runs even dangerous commands without asking.');
+  assert.doesNotMatch(JSON.stringify(mode), /allowDangerouslySkipPermissions/);
   assert.match(mode.markdownDescription, /`default` is the same as `manual`, not Auto\./);
-  assert.deepEqual([allow.type, allow.scope, allow.default], ['boolean', 'machine', false]);
-  assert.match(allow.description, /Use it only in a sandbox with no internet access\.$/);
+  assert.deepEqual([props[OLD_BYPASS], KEYS.allowDangerouslySkipPermissions], [undefined, undefined], 'neither declared nor read');
   const e = (k) => ({ affectsConfiguration: (x) => x === k });
-  assert.deepEqual([affects(e(KEYS.initialPermissionMode)), affects(e(KEYS.allowDangerouslySkipPermissions))], [true, true]);
-  assert.match(INDEX, /if \(inner\.engine === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value, \{ cycle: o \? o\.cycle : undefined \}\)\)/,
-    'a Claude Code conversation\'s choices are noted once its program took them, unless the change was not the user\'s');
+  assert.deepEqual([affects(e(KEYS.initialPermissionMode)), affects(e(OLD_BYPASS))], [true, false]);
+  assert.match(INDEX, /if \(inner\.engine === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(o === undefined \? set\(optionId, value\) : set\(optionId, value, o\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value, \{ cycle: o \? o\.cycle : undefined \}\)\)/,
+    'a Claude Code conversation\'s choices go on to it with what came with them, and are noted once its program took them, unless the change was not the user\'s');
 });
 
 test('Claude Code\'s own claudeProcessWrapper and disableLoginPrompt reach the engine: the wrapper from the user\'s or the machine\'s settings only', () => {

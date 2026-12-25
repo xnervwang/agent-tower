@@ -68,7 +68,6 @@ const MACHINE = Object.freeze([
   'agentTower.chat.bedrock.region',
   'agentTower.chat.claude.channels',
   'agentTower.chat.claude.initialPermissionMode',
-  'agentTower.chat.claude.allowDangerouslySkipPermissions',
   'agentTower.chat.claude.processWrapper',
   'agentTower.chat.codex.channels',
   'agentTower.chat.antigravity.channels',

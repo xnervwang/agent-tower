@@ -5,10 +5,10 @@
 'use strict';
 /*
  * A Claude Code engine and the window's settings for its conversations (src/engines/claude/index.js and
- * conversation.js): when they change, each open conversation says its options again, so the mode option gains or
- * loses Bypass permissions as allowDangerouslySkipPermissions allows it, and a conversation in Bypass permissions goes
- * back to Ask before edits once they no longer allow it, its running program switched at once; and Show Status's token
- * mode line says whether the notices when a detached command stops are on, as the settings say.
+ * conversation.js): when they change, each open conversation says its options again; the mode option offers Bypass
+ * permissions whatever the old allowDangerouslySkipPermissions setting left in them says, and a conversation in it,
+ * its warning confirmed, stays in it, its running program too; and Show Status's token mode line says whether the
+ * notices when a detached command stops are on, as the settings say.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,23 +29,18 @@ module.exports = async ({ eq, tmp, root }) => {
   const c = await engine.createSession(cwd, {});
   const evs = [];
   c.on((ev) => evs.push(ev));
-  eq(modes(c.options()).includes('bypassPermissions'), false, 'with Bypass permissions not allowed, the mode option does not offer it');
+  eq(modes(c.options()).includes('bypassPermissions'), true, 'with the old setting off, the mode option offers Bypass permissions');
   settings.allowDangerouslySkipPermissions = true;
   for (const fn of subs) fn();
   const said = evs.filter((e) => e.type === 'options').pop();
   eq([!!said, said && modes(said.options).includes('bypassPermissions')], [true, true],
-    'when the settings allow it, the open conversation says its options again with Bypass permissions');
-  settings.allowDangerouslySkipPermissions = false;
-  for (const fn of subs) fn();
-  eq(modes(evs.filter((e) => e.type === 'options').pop().options).includes('bypassPermissions'), false, 'and without it again once they do not');
+    'when the settings change, the open conversation says its options again, with Bypass permissions');
   const modeNow = (opts) => ((opts || []).find((o) => o.id === 'mode') || {}).value;
-  settings.allowDangerouslySkipPermissions = true;
-  for (const fn of subs) fn();
-  await c.setOption('mode', 'bypassPermissions');
+  await c.setOption('mode', 'bypassPermissions', { confirmed: true });
   settings.allowDangerouslySkipPermissions = false;
   for (const fn of subs) fn();
-  eq([modeNow(c.options()), modeNow(evs.filter((e) => e.type === 'options').pop().options), modes(c.options()).includes('bypassPermissions')], ['default', 'default', false],
-    'a conversation in Bypass permissions whose program does not run goes back to Ask before edits once the settings no longer allow it');
+  eq([modeNow(c.options()), modeNow(evs.filter((e) => e.type === 'options').pop().options), modes(c.options()).includes('bypassPermissions')], ['bypassPermissions', 'bypassPermissions', true],
+    'a conversation in Bypass permissions whose program does not run stays in it when the settings change, the old setting turned off among them');
 
   /* With its program running, in a conversation no page shows. */
   {
@@ -64,14 +59,13 @@ module.exports = async ({ eq, tmp, root }) => {
       const seen = [];
       r.on((ev) => seen.push(ev));
       await r.send('hello');
-      await r.setOption('mode', 'bypassPermissions');
+      await r.setOption('mode', 'bypassPermissions', { confirmed: true });
       const before = modeNow(r.options());
       settings.allowDangerouslySkipPermissions = false;
       for (const fn of subs) fn();
-      const end = Date.now() + 5000;
-      while (Date.now() < end && modeNow((seen.filter((e) => e.type === 'options').pop() || {}).options) !== 'default') await new Promise((res) => setTimeout(res, 20));
-      eq([before, r.running(), modeNow(seen.filter((e) => e.type === 'options').pop().options), modeNow(r.options())], ['bypassPermissions', true, 'default', 'default'],
-        'one whose program runs is switched back to Ask before edits in that program, which keeps running, and says its options again');
+      await new Promise((res) => setTimeout(res, 200));
+      eq([before, r.running(), modeNow(seen.filter((e) => e.type === 'options').pop().options), modeNow(r.options())], ['bypassPermissions', true, 'bypassPermissions', 'bypassPermissions'],
+        'so does one whose program runs, which keeps running, and says its options again');
     } finally {
       await live.dispose();
     }

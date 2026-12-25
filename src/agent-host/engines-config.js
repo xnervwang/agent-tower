@@ -50,7 +50,7 @@ const DIR = 'engines-config';
 
 /* The fields of Claude Code's and Codex's own settings (chat/src/host/claude-settings.js, codex-settings.js) that are
    kept: switches, choices, names and the folders and program paths of their extensions. */
-const CLAUDE_SETTINGS = Object.freeze(['detachedEndNotices', 'initialPermissionMode', 'allowDangerouslySkipPermissions', 'thinkingLevel', 'windowName',
+const CLAUDE_SETTINGS = Object.freeze(['detachedEndNotices', 'initialPermissionMode', 'thinkingLevel', 'windowName',
   'promptSuggestions', 'extensionPath', 'processWrapper', 'processWrapperSetting', 'disableLoginPrompt']);
 const CODEX_SETTINGS = Object.freeze(['contextWindow', 'skillsListBudget', 'disabledSkills', 'wakeUps', 'wakeUpsOff', 'detachedEndNotices', 'followUpQueueMode',
   'reviewDelivery', 'tellTimeZone', 'timeZone', 'extensionPath', 'resources']);
