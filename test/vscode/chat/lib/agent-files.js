@@ -72,10 +72,15 @@ async function run(t) {
     const rowLoc = (title) => page.locator('[id="workbench.view.extension.agentTowerAgentFiles"] .monaco-list-row')
       .filter({ has: page.locator('.label-name', { hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first();
     const rowNamed = async (title, ms = 10000) => until(async () => (await rows() || []).find((r) => r.title === title) || null, ms, 250);
-    /* Expands folder row `title` when it is not. */
+    /* Expands folder row `title` when it is not, clicking it again while it stays closed: a click that lands as the view
+       draws itself again, as it does when it is shown, goes to a row that is no longer there. */
     const expand = async (title) => {
-      const r = await rowNamed(title);
-      if (r && r.expanded === 'false') { await rowLoc(title).click(); await until(async () => ((await rowNamed(title, 1000)) || {}).expanded === 'true' || null, 5000, 200); }
+      for (let i = 0; i < 3; i++) {
+        const r = await rowNamed(title);
+        if (!r || r.expanded !== 'false') return;
+        await rowLoc(title).click().catch(() => {});
+        if (await until(async () => ((await rowNamed(title, 1000)) || {}).expanded === 'true' || null, 3000, 200)) return;
+      }
     };
     /* The quick input's words and its box's placeholder, where a pick's placeHolder goes. */
     const quick = () => page.evaluate(() => {
