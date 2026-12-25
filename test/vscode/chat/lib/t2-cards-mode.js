@@ -22,8 +22,9 @@
  * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode; the mode is put back at
  * the end) and runs a program whose Default model's row in its model list leaves supportsAutoMode out while another
  * model runs auto mode (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new
- * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto
- * greyed with "Not available for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab
+ * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, then Auto
+ * greyed with "Not available for the selected model" in place of its line, then Bypass permissions, which the menu
+ * always has, and a click on Auto picks nothing; Shift+Tab
  * in the message box goes round the three, passing over Auto, each press sent while the program has yet to answer the
  * ones before it (the stand-in keeps its answers to set_permission_mode until the presses are done,
  * CLAUDE_STAND_IN_HOLD), and the page stays on Manual, where the presses came round to, as the answers come; and the
@@ -202,10 +203,10 @@ async function modelOff(t) {
     const menu = await openMenu(f);
     const picks = menu ? menu.menu.filter((r) => !r.off).map((r) => r.mode) : [];
     const off = menu ? menu.menu.filter((r) => r.off).map((r) => [r.mode, r.name, r.desc]) : [];
-    check(!!menu && same(picks, ['default', 'acceptEdits', 'plan']) && same(off, [['auto', 'Auto', MODEL_OFF]]),
-      `the Mode menu lists Manual, Accept edits and Plan to pick, and Auto greyed with "${MODEL_OFF}" in place of its line`, menu || await f.evaluate(readMode));
+    check(!!menu && same(picks, ['default', 'acceptEdits', 'plan', 'bypassPermissions']) && same(off, [['auto', 'Auto', MODEL_OFF]]),
+      `the Mode menu lists Manual, Accept edits, Plan and Bypass permissions to pick, and Auto greyed with "${MODEL_OFF}" in place of its line`, menu || await f.evaluate(readMode));
     await shot('cards-mode-05-model-off', { features: ['claude-mode-auto-model'],
-      expect: `Over the message box the menu headed "Mode" with "Shift Tab to switch": "Manual" with a check at its right end, "Accept edits" and "Plan", each with its grey line, then "Auto" greyed out, its icon and name dimmer than the others, with "${MODEL_OFF}" as its line. No line about auto mode at the top of the message box; the mode pill shows the Manual icon (a raised hand).` });
+      expect: `Over the message box the menu headed "Mode" with "Shift Tab to switch": "Manual" with a check at its right end, "Accept edits" and "Plan", each with its grey line, then "Auto" greyed out, its icon and name dimmer than the others, with "${MODEL_OFF}" as its line, and last "Bypass permissions" with its icon and name in red. No line about auto mode at the top of the message box; the mode pill shows the Manual icon (a raised hand).` });
     await C.tap(f, '.mode-menu:not([hidden]) .mode-row[data-mode="auto"]');
     await sleep(500);
     const still = await f.evaluate(readMode);
@@ -251,8 +252,8 @@ async function modelOff(t) {
     ({ f } = conv);
     const plain = await said(f);
     const rows = plain ? await openMenu(f) : null;
-    check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false]]),
-      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
+    check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false], ['bypassPermissions', false]]),
+      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits, Plan and Bypass permissions, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
     if (rows) await closeMenu(f);
   } finally {
     if (conv) await conv.close().catch(() => {});
