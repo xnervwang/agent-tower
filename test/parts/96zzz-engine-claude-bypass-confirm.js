@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Bypass permissions in a Claude Code conversation (src/engines/claude/conversation.js): a pick of it is taken only
- * with the confirmation a window gives once its warning is confirmed ({ confirmed: true }, or the conversation has
- * been in it already), and refused otherwise, as from a caller with no window. Every program starts with
+ * Bypass permissions in a Claude Code conversation (src/engines/claude/conversation.js): a pick of it is taken with the
+ * confirmation a window gives once its warning is confirmed ({ confirmed: true }), or with none, as another
+ * conversation asks through the conversation host's module api, once the conversation has been in it. One that has
+ * not been in it refuses a pick with no confirmation, saying which conversation it is and what the user has to do. Every program starts with
  * --allow-dangerously-skip-permissions, so the mode option always offers it and a running program can switch to it,
  * but the flag does not put the program in it. A conversation keeps the mode it has, Bypass permissions too: the
  * window's initial mode, the mode kept for a conversation opened again, a settings file's defaultMode and a program
@@ -112,7 +113,10 @@ module.exports = async ({ eq, tmp, root }) => {
       const refused = await outcome(c.setOption('mode', 'bypassPermissions'));
       await settle();
       eq([/^rejected: /.test(refused), first.requests.some((r) => r.subtype === 'set_permission_mode' && r.mode === 'bypassPermissions'), modeOf(c).value === 'bypassPermissions'], [true, false, false],
-        'a pick of it with no confirmation from a window is refused, the program not asked, the mode as it was');
+        'a pick of it with no confirmation, as another conversation asks through the module api, is refused while the conversation has not been in it, the program not asked, the mode as it was');
+      const why = refused.replace(/^rejected: /, '');
+      eq([why.includes(c.id), /has not been in Bypass permissions/.test(why), /mode menu/.test(why), /confirm/.test(why) && /warning/.test(why), why.length <= 200], [true, true, true, true, true],
+        'the refusal names the conversation, says why, and says that the user picks it once in that conversation\'s mode menu and confirms the warning, short enough for the module api to pass on whole');
       eq([...await switched(first, c.setOption('mode', 'bypassPermissions', { confirmed: true })), modeOf(c).value, c.permissionMode(), modeOf(c).bypassAgreed], [{ subtype: 'set_permission_mode', mode: 'bypassPermissions' }, 'resolved', 'bypassPermissions', 'bypassPermissions', true],
         'confirmed, the running program is switched to it, and the mode option says the conversation has been in it');
       c.stop('the check starts it again');
@@ -123,8 +127,9 @@ module.exports = async ({ eq, tmp, root }) => {
       await c.setOption('mode', 'acceptEdits');
       eq(modeOf(c).value, 'acceptEdits', 'another mode is picked as before');
       eq(modeOf(c).bypassAgreed, true, 'which the mode option still says once it is in another mode');
-      const unasked = await outcome(c.setOption('mode', 'bypassPermissions'));
-      eq(/^rejected: /.test(unasked), true, 'a pick with no confirmation is refused all the same, as from a caller with no window');
+      const [asked, unasked] = await switched(second, c.setOption('mode', 'bypassPermissions'));
+      eq([asked, unasked, modeOf(c).value], [{ subtype: 'set_permission_mode', mode: 'bypassPermissions' }, 'resolved', 'bypassPermissions'],
+        'once the conversation has been in it, a pick with no confirmation, as another conversation asks through the module api, switches it with no warning');
       /* Its tab closed while the program runs, and the conversation opened again. */
       await switched(second, c.setOption('mode', 'bypassPermissions', { confirmed: true }));
       c.dispose();

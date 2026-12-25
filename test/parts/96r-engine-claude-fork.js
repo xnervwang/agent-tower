@@ -371,10 +371,10 @@ module.exports = async ({ eq, tmp, root }) => {
         await bypass.setOption('mode', 'bypassPermissions', { confirmed: true });
         const at = (a, k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
         eq([planShown, at(planArgs, '--permission-mode'), modeOf(manual).value, at(refusedArgs, '--permission-mode'), refusedArgs.includes('--allow-dangerously-skip-permissions'),
-          refusedOffers, /warning is confirmed/.test(err),
+          refusedOffers, err,
           at(bypassArgs, '--permission-mode'), bypassArgs.includes('--allow-dangerously-skip-permissions'), modeOf(bypass).value],
-        ['plan', 'plan', 'default', 'bypassPermissions', true, true, true, 'bypassPermissions', true, 'bypassPermissions'],
-        'a new conversation starts in the settings\' initial mode, manual being the default mode, Bypass permissions too, the old setting that allowed it or not; a pick of it without the confirmation is refused; every program allows the switch');
+        ['plan', 'plan', 'default', 'bypassPermissions', true, true, '', 'bypassPermissions', true, 'bypassPermissions'],
+        'a new conversation starts in the settings\' initial mode, manual being the default mode, Bypass permissions too, the old setting that allowed it or not; having been in it, it takes a pick of it with no confirmation; every program allows the switch');
 
         /* The three switches of Claude Code's model menu */
         const sw = (c, id) => { const o = c.options().find((x) => x.id === id); return o ? o.value : null; };

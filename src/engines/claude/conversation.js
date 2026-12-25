@@ -153,9 +153,11 @@
  *
  * Bypass permissions is always offered, and every program starts with --allow-dangerously-skip-permissions
  * (launch.js argsFor()), without which it refuses the switch and which does not start it in that mode. A switch to it
- * is taken only with { confirmed: true } (setOption(), answerBypassSwitch()), which a chat tab passes once its window's
- * warning is confirmed or the conversation has been in the mode (chat/src/ui/chat-panel.js); one without it is refused
- * (BYPASS_UNCONFIRMED), as from another conversation through the conversation host's module api. The conversation keeps
+ * is taken with { confirmed: true } (setOption(), answerBypassSwitch()), which a chat tab passes once its window's
+ * warning is confirmed or the conversation has been in the mode (chat/src/ui/chat-panel.js). setOption() takes one
+ * without it, as another conversation asks through the conversation host's module api, once the conversation has been
+ * in the mode, as the mode menu does; before that it refuses, saying what the user has to do (bypassUnconfirmed()).
+ * The conversation keeps
  * the mode it has, Bypass permissions too, as Claude Code's panel keeps a session's: the mode it is made or opened
  * again with (the window's initial mode, the mode kept for it, a copy's), the settings files' defaultMode, which the
  * program starts in, and the mode the program says it runs in. Once it has been in the mode its mode option says so
@@ -432,8 +434,10 @@ const MODE_NAMES = Object.freeze({
 });
 /* The line Claude Code's panel adds to the conversation when the running program refuses to switch to Bypass permissions. */
 const BYPASS_REFUSED_LINE = 'Couldn’t switch to bypass permissions · if you just allowed it, start a new session';
-/* Why a switch to Bypass permissions that no window confirmed is refused. */
-const BYPASS_UNCONFIRMED = 'Bypass permissions is switched to only once its warning is confirmed in a window that shows this conversation.';
+/* Why a switch to Bypass permissions that no window confirmed is refused, for conversation `who` (its title, else its
+   id), which has not been in the mode: what another conversation that asked for it is told, within the 200 characters
+   the module api passes on (src/agent-host/module-api.js setOption). */
+const bypassUnconfirmed = (who) => `"${String(who).slice(0, 50)}" has not been in Bypass permissions: ask the user to pick it once in that conversation's mode menu and confirm the warning, then switch it.`;
 
 /*
  * Why `command`, a path, cannot be started: 'does not exist', 'is a folder' or 'is not executable'; '' when it can be,
@@ -2954,7 +2958,8 @@ function createConversation(opts) {
   };
 
   /* `o.confirmed`, with Bypass permissions as the mode: a window that shows the conversation confirmed its warning, or
-     takes the mode without it for a conversation that has been in it. */
+     takes the mode without it for a conversation that has been in it. A conversation that has been in it is switched
+     without it too, as another conversation asks through the conversation host's module api. */
   conv.setOption = async (optionId, value, o = {}) => {
     if (optionId === 'effort') {
       if (value !== '' && !EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
@@ -2968,7 +2973,9 @@ function createConversation(opts) {
       await readApplied();
     } else if (optionId === 'mode') {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
-      if (value === 'bypassPermissions' && !(o && o.confirmed === true)) throw new Error(BYPASS_UNCONFIRMED);
+      if (value === 'bypassPermissions' && !(o && o.confirmed === true) && !bypassAgreed) {
+        throw new Error(bypassUnconfirmed((typeof conv.title === 'string' && conv.title.trim()) || id));
+      }
       if (value === 'bypassPermissions') bypassAgreed = true;
       let took = true;
       const pick = { value, n: ++modePicks };
@@ -3067,7 +3074,7 @@ function createConversation(opts) {
     let outcome = 'unchanged';
     if (to !== from) {
       try {
-        if (back && !(o && o.confirmed === true)) throw new Error(BYPASS_UNCONFIRMED);
+        if (back && !(o && o.confirmed === true)) throw new Error(bypassUnconfirmed((typeof conv.title === 'string' && conv.title.trim()) || id));
         if (back && proto && !proto.closed) {
           bypassAgreed = true;
           await proto.request('set_permission_mode', { mode: 'bypassPermissions', answers_bypass_switch_back: answer });
