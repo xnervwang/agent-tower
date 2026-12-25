@@ -30,8 +30,8 @@ function conversation(model, effort) {
     effort,
     calls,
     options: () => (EFFORTS[c.modelName] && EFFORTS[c.modelName].length ? [{ id: 'effort', value: c.effort, values: EFFORTS[c.modelName].map((v) => ({ value: v, name: v })) }] : []),
-    async setModel(m) { calls.push(['setModel', m.id]); c.modelName = m.id; c.effort = EFFORTS[m.id].length ? 'default' : ''; },
-    async setOption(id, v) { calls.push(['setOption', id, v]); if (id === 'effort') c.effort = v; },
+    async setModel(m, how) { calls.push(['setModel', m.id]); c.how = how; c.modelName = m.id; c.effort = EFFORTS[m.id].length ? 'default' : ''; },
+    async setOption(id, v, o) { calls.push(['setOption', id, v]); c.optionHow = o; if (id === 'effort') c.effort = v; },
     preferEffort(v) { calls.push(['preferEffort', v]); },
     on() { return () => {}; },
   };
@@ -65,6 +65,8 @@ test('open here: the model and the effort change as when the user picks them', a
   const r = await s.s.setModel(ID, { model: B.id, effort: 'max', by: BY, shown: true });
   assert.deepEqual(r, { outcome: 'set', reason: '', model: B.id, effort: 'max', label: 'Model B', from: { model: A.id, effort: 'low' } });
   assert.deepEqual(conv.calls, [['setModel', B.id], ['setOption', 'effort', 'max']]);
+  assert.deepEqual([conv.how, conv.optionHow], [{ forNew: false }, { forNew: false }],
+    'for this conversation alone: neither the model nor the effort is saved as the default for new conversations');
   assert.deepEqual([s.read().model, s.read().effort, s.read().change], [B.id, 'max', { by: BY.key, byTitle: BY.title, at: 1765555300000, from: { model: A.id, effort: 'low' } }]);
   assert.deepEqual(s.notices, ['Supervisor "Codex lead" changed the model of "Docs pass" to Model B, effort max, as you asked.']);
   assert.match(s.lines[0], /^the supervisor Codex lead changed the model of ses_0000000000SETMODEL001 to amazon-bedrock\/model-b, effort max, from amazon-bedrock\/model-a low$/);

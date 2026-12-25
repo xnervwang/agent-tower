@@ -14,7 +14,8 @@ watch();
  * the test drives, commands, settings, secrets, messages, quick picks (also one made with createQuickPick, which the
  * test answers through state.quickPick), webview panels, webview views (control.view(), the providers in state.views)
  * workspace trust (control.grantTrust()), file watchers (control.fileEvent()) and workspace folders
- * (control.setFolders()). install() makes
+ * (control.setFolders()). A setting is read from state.workspaceConfig when that names it, else from state.config, the
+ * user settings: inspect() gives both, and update() with ConfigurationTarget.Workspace writes the first. install() makes
  * require('vscode') return it. With state.strictCommands set, registering a command id that is still registered throws,
  * as VS Code does.
  */
@@ -99,7 +100,7 @@ function create() {
   /* The chat checks drive the engines in this process; the conversation host has checks of its own
      (test/parts/98-agent-host.js). New conversations are OpenCode's, the fake backend's, rather than whichever agent's
      program auto would find on the machine running the checks. */
-  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false, 'agentTower.chat.engine': 'opencode' }, configWrites: [], secrets: new Map(),
+  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false, 'agentTower.chat.engine': 'opencode' }, workspaceConfig: {}, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
     editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0, watchers: [] };
   /* Records each notification without the time ../src/notice-time.js puts before it; the time goes in `stamp`. */
@@ -203,10 +204,14 @@ function create() {
       isTrusted: true,
       workspaceFolders: [],
       getConfiguration: (section) => ({
-        get: (k, d) => { const full = section ? `${section}.${k}` : k; return full in state.config ? state.config[full] : d; },
+        get: (k, d) => { const full = section ? `${section}.${k}` : k; return full in state.workspaceConfig ? state.workspaceConfig[full] : full in state.config ? state.config[full] : d; },
+        inspect: (k) => {
+          const full = section ? `${section}.${k}` : k;
+          return { key: full, globalValue: state.config[full], workspaceValue: state.workspaceConfig[full] };
+        },
         update: async (k, v, target) => {
           const full = section ? `${section}.${k}` : k;
-          state.config[full] = v;
+          if (target === 2) state.workspaceConfig[full] = v; else state.config[full] = v;
           state.configWrites.push([full, v, target]);
           configChanged.fire({ affectsConfiguration: (s) => full === s || full.startsWith(s + '.') });
         },

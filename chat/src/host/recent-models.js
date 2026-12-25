@@ -16,18 +16,73 @@
  *                        has picked nothing else for PICK_QUIET_MS, so that a drag across the effort slider's levels
  *                        keeps the level it ends on alone. Nothing is written when the page opens its model menu, lists
  *                        models or is told the entries.
+ *
+ * OpenCode's list is also what new OpenCode conversations start with, as OpenCode's own interface starts a new session
+ * on the first model of its recent list and on the effort it last used with that model:
+ *   lastOpenCodeModel(memo)          the model of the first entry, '' for none
+ *   openCodeEffortOf(memo, model)    the effort last picked with `model` on an OpenCode page, '' for none; kept by
+ *                                    model under EFFORTS_KEY, 'default' included, at most EFFORTS_KEPT models
+ *   keepOpenCodePick(memo, { model, effort? })   puts `model` first, as a pick with the model picker does, with
+ *                                    `effort`, else the one last picked with it; Promise
+ *   settleRecentPicks()              keeps at once the picks of every OpenCode page still waiting out PICK_QUIET_MS,
+ *                                    before a new conversation reads what was picked last; Promise
  */
 const brand = require('../brand');
 const shared = require('../../media/recent-models.js');
 
 const { MAX_RECENT, withRecent, recentRows } = shared;
-const RECENT_KEYS = Object.freeze({ codex: `${brand.prefix}.codexRecentModels`, opencode: `${brand.prefix}.openCodeRecentModels` });
+const OPENCODE_RECENT_KEY = `${brand.prefix}.openCodeRecentModels`;
+const RECENT_KEYS = Object.freeze({ codex: `${brand.prefix}.codexRecentModels`, opencode: OPENCODE_RECENT_KEY });
+const EFFORTS_KEY = `${brand.prefix}.openCodeEfforts`;
+const EFFORTS_KEPT = 100;
 const PICK_QUIET_MS = 1500;
+/* The OpenCode pages' lists whose picks may still be waiting (settleRecentPicks). */
+const waiting = new Set();
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 /* The entries kept under `key` in `memo` (the extension's global state, or null, which keeps nothing). */
 function readKept(memo, key) {
   try { return memo && typeof memo.get === 'function' ? memo.get(key, []) : []; } catch (_) { return []; }
+}
+
+/* The efforts kept by model: { [model]: effort }. */
+function readEfforts(memo) {
+  const v = readKept(memo, EFFORTS_KEY);
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+}
+function lastOpenCodeModel(memo) {
+  const first = withRecent(readKept(memo, RECENT_KEYS.opencode), null, 'opencode')[0];
+  return first && first.model ? first.model : '';
+}
+function openCodeEffortOf(memo, model) {
+  const m = str(model);
+  const v = m ? readEfforts(memo)[m] : '';
+  return typeof v === 'string' ? str(v, 40) : '';
+}
+/* `efforts` with `model` taking `effort`, the model last given an effort last, at most EFFORTS_KEPT models. */
+function withEffort(efforts, model, effort) {
+  const out = Object.entries(efforts).filter(([k, v]) => k !== model && typeof v === 'string');
+  out.push([model, effort]);
+  return Object.fromEntries(out.slice(-EFFORTS_KEPT));
+}
+/* Keeps `{ model, effort }` first in OpenCode's list and, with an effort, that effort for the model: { entries, done },
+   `done` a Promise that rejects when the global state does not take them. */
+function keepEntry(memo, { model, effort }) {
+  if (!memo || typeof memo.update !== 'function') return { entries: null, done: Promise.resolve() };
+  const m = str(model);
+  if (!m) return { entries: null, done: Promise.resolve() };
+  const e = typeof effort === 'string' ? str(effort, 40) : '';
+  const entries = withRecent(readKept(memo, RECENT_KEYS.opencode), { model: m, effort: e }, 'opencode');
+  const writes = [Promise.resolve(memo.update(RECENT_KEYS.opencode, entries))];
+  if (e) writes.push(Promise.resolve(memo.update(EFFORTS_KEY, withEffort(readEfforts(memo), m, e))));
+  return { entries, done: Promise.all(writes).then(() => {}) };
+}
+function keepOpenCodePick(memo, { model, effort } = {}) {
+  const e = typeof effort === 'string' && effort ? effort : openCodeEffortOf(memo, model);
+  return keepEntry(memo, { model, effort: e }).done;
+}
+function settleRecentPicks() {
+  return Promise.all([...waiting].map((w) => w())).then(() => {});
 }
 
 /*
@@ -73,9 +128,13 @@ function createRecentModels({ memo = null, conversation = null, engine = () => n
  *   picked({ model?, effort? })  the page's pick has been set on the conversation: a model ({ model }, with `effort`
  *                                when the pick named one too, a row of Recent models) or an effort ({ effort }). The
  *                                entry is the model picked last, else the conversation's, with the effort picked last,
- *                                else the conversation's as it is once nothing has been picked for `quietMs`.
+ *                                else the conversation's as it is once nothing has been picked for `quietMs`. An
+ *                                effort picked for one model and another model picked before `quietMs` has passed
+ *                                makes an entry each: the effort stays the one last picked with the first model.
  *   onMessage(msg)               'recentModels' from the page asks for the entries; true when it took the message
  *   dispose()                    keeps a pick still waiting, and says nothing more
+ *   effortFor(model)             the effort last picked with `model` on an OpenCode page (openCodeEffortOf), which
+ *                                the page sets with a model picked without one
  * The page hears 'recentModels' { entries: [{ model, effort }] } when it asks, and again once a pick is kept.
  */
 function createRecentPicks({ memo = null, conversation = null, post = () => {}, log = () => {}, quietMs = PICK_QUIET_MS,
@@ -95,25 +154,31 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
   let disposed = false;
   function keep() {
     if (timer) { clearTimer(timer); timer = null; }
+    waiting.delete(keep);
     const p = pending;
     pending = null;
-    if (!p || !memo || typeof memo.update !== 'function') return;
+    if (!p || !memo || typeof memo.update !== 'function') return Promise.resolve();
     const model = p.model || modelNow();
-    if (!model) return;
-    const next = withRecent(read(), { model, effort: p.effort !== undefined ? p.effort : effortNow() }, 'opencode');
-    Promise.resolve(memo.update(key, next)).catch((err) => log(`recent models: ${(err && err.message) || err}`));
-    if (!disposed) say({ type: 'recentModels', entries: next });
+    if (!model) return Promise.resolve();
+    const { entries, done } = keepEntry(memo, { model, effort: p.effort !== undefined ? p.effort : effortNow() });
+    if (!disposed && entries) say({ type: 'recentModels', entries });
+    return done.catch((err) => log(`recent models: ${(err && err.message) || err}`));
   }
   return {
     picked({ model, effort } = {}) {
       if (disposed || !memo) return;
       const m = str(model);
       const e = typeof effort === 'string' ? str(effort, 40) : undefined;
-      /* A model picked takes the effort the conversation carries over to it, unless the pick named one. */
-      pending = m ? { model: m, effort: e } : { model: pending ? pending.model : '', effort: e };
+      /* An effort waiting for another model's entry is kept for that model first. */
+      if (m && pending && pending.model && pending.model !== m && pending.effort !== undefined) keep();
+      /* A model picked takes the effort the conversation carries over to it, unless the pick named one. An effort is
+         for the model the conversation has as it is picked. */
+      pending = m ? { model: m, effort: e } : { model: pending && pending.model ? pending.model : modelNow(), effort: e };
       if (timer) clearTimer(timer);
       timer = setTimer(keep, quietMs);
+      waiting.add(keep);
     },
+    effortFor: (model) => openCodeEffortOf(memo, model),
     onMessage(msg) {
       if (disposed || !msg || msg.type !== 'recentModels') return false;
       say({ type: 'recentModels', entries: read() });
@@ -127,4 +192,5 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
   };
 }
 
-module.exports = { createRecentModels, createRecentPicks, recentRows, withRecent, RECENT_KEYS, MAX_RECENT, PICK_QUIET_MS };
+module.exports = { createRecentModels, createRecentPicks, recentRows, withRecent, lastOpenCodeModel, openCodeEffortOf, keepOpenCodePick,
+  settleRecentPicks, RECENT_KEYS, OPENCODE_RECENT_KEY, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };

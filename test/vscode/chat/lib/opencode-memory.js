@@ -9,8 +9,8 @@
  * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the tab
  * is shown again, after a reload of the page or the window, or after the tab is closed and the conversation reopened:
  *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free
- *        model, and set to auto leaves it out; a model picked in one conversation applies to it only, and
- *        agentTower.chat.model and another conversation's model stay as they were; the pairs of model and effort picked
+ *        model, and set to auto leaves it out; a model picked in one conversation leaves another conversation's model
+ *        as it was, and agentTower.chat.model, naming an OpenCode model, names the one picked; the pairs of model and effort picked
  *        are listed under Recent models, the latest first, as Codex's page lists its own, leaving out a pair whose
  *        model the list no longer has until the list has it again; the / list has none of them
  *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
@@ -191,9 +191,12 @@ async function run(t) {
       await show(y.id);
       y.f = await pageOf(y.id);
       const yAfter = await y.f.evaluate(() => document.getElementById('model').dataset.current);
-      check(xModel === 'fake/fake-large' && JSON.stringify(setAfter) === JSON.stringify(setBefore) && yAfter === yModel,
-        "a model picked on one conversation's model button applies to that conversation only: agentTower.chat.model and the other conversation's model are unchanged",
+      /* The run's user settings name an OpenCode model (run.js MODEL), which follows the model picked last. */
+      const opencodeNamed = typeof setBefore === 'string' && !/^(claude|codex|antigravity)\//.test(setBefore);
+      check(xModel === 'fake/fake-large' && setAfter === (opencodeNamed ? 'fake/fake-large' : setBefore) && yAfter === yModel,
+        "a model picked on one conversation's model button leaves the other conversation's model as it was, and agentTower.chat.model, naming an OpenCode model, names the one picked",
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
+      if (setAfter !== setBefore) await setting('agentTower.chat.model', setBefore === null ? undefined : setBefore);
       await show(X);
       x.f = await pageOf(X);
       /* Recent models over the list (chat/media/recent-models.js): a combination is kept once nothing else has been

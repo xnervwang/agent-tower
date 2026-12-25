@@ -127,7 +127,7 @@ Click the agent logo in the **New** bar and choose **OpenCode** from the menu of
 
 Open the model list with the model button under the message box, then select **Connect a provider…**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider there and enter its credentials.
 
-When you send your first message, the chat page asks you to choose a model unless the `agentTower.chat.model` setting names an OpenCode model. Later OpenCode conversations use the model you chose.
+When you send your first message, the chat page asks you to choose a model unless the `agentTower.chat.model` setting names an OpenCode model. Unless `agentTower.chat.model` names an OpenCode model, new OpenCode conversations use your last OpenCode pick from the chat page's model list, **Recent models**, **Choose Model for New Conversations**, or a first-message prompt. Each conversation starts at the effort you last picked for its model on a chat page, if you picked one.
 
 [Connect OpenCode to a model provider](opencode.md#connect-opencode-to-a-model-provider) includes instructions for Amazon Bedrock.
 

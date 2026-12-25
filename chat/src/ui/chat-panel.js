@@ -1157,6 +1157,8 @@ class ChatPanel {
     /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
        picked on the page once it is set, and given the page's 'recentModels'. */
     this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
+    /* Told the id of each model the user picks on the page once it is set (chat/index.js pagePicked). */
+    this.modelPicked = typeof opts.modelPicked === 'function' ? opts.modelPicked : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
@@ -4176,10 +4178,15 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id) || kept;
         if (!model) break;
         /* A row of an OpenCode page's Recent models names the effort too: the conversation sets it once the model is set,
-           if the model takes it, since OpenCode lists a model's efforts only then (preferEffort). */
+           if the model takes it, since OpenCode lists a model's efforts only then (preferEffort). A model picked without
+           one takes the effort last picked with it, as OpenCode's own interface does (recentPicks.effortFor); the
+           conversation keeps its own where none was. */
         const effort = typeof msg.effort === 'string' ? msg.effort.slice(0, 40) : '';
-        if (effort && typeof this.conversation.preferEffort === 'function') {
-          try { this.conversation.preferEffort(effort); } catch (err) { this.logLine(`the effort ${effort} for ${model.id} was not kept: ${err && err.message}`); }
+        let lastWith = '';
+        if (!effort && this.recentPicks && typeof this.recentPicks.effortFor === 'function') { try { lastWith = String(this.recentPicks.effortFor(model.id) || ''); } catch (_) { lastWith = ''; } }
+        const preferred = effort || lastWith;
+        if (preferred && typeof this.conversation.preferEffort === 'function') {
+          try { this.conversation.preferEffort(preferred); } catch (err) { this.logLine(`the effort ${preferred} for ${model.id} was not kept: ${err && err.message}`); }
         }
         /* A failed pick restores the choice and the row remembered for it, as Claude Code's panel puts its own model
            row back (postModels). */
@@ -4192,6 +4199,7 @@ ${files.scripts}
             settled();
             this.dispatch({ type: 'ui.model', model });
             if (this.recentPicks) this.recentPicks.picked({ model: model.id, ...(effort ? { effort } : {}) });
+            if (this.modelPicked) { try { this.modelPicked(model.id); } catch (err) { this.logLine(`after picking ${model.id}: ${err && err.message}`); } }
             /* Once the pick is set, a Claude Code page gets its list again, marking the conversation's choice as it
                now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();

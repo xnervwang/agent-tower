@@ -485,7 +485,8 @@ function createModuleApi(inner) {
       if (opt && typeof conv.setOption === 'function') {
         const v = (opt.values || []).find((x) => x && (x.value === level || String(x.name || '').toLowerCase() === level.toLowerCase()));
         if (!v) return out('refused', `the model has no effort "${level}"`, { from });
-        try { await conv.setOption('effort', v.value); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
+        /* For this conversation alone, as the model above: not saved as Claude Code's default for new conversations. */
+        try { await conv.setOption('effort', v.value, { forNew: false }); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
       } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
       else return out('refused', 'the model has no effort levels', { from });
     }
@@ -539,7 +540,9 @@ function createModuleApi(inner) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'refused', reason: 'it is not running in the conversation host' };
     if (typeof rec.conv.setOption !== 'function') return { outcome: 'refused', reason: 'its agent offers no settings' };
-    try { await rec.conv.setOption(String(id || ''), String(value == null ? '' : value)); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
+    /* An effort set this way is the conversation's alone, not the default for new ones (src/engines/claude/index.js). */
+    const optionId = String(id || '');
+    try { await rec.conv.setOption(optionId, String(value == null ? '' : value), optionId === 'effort' ? { forNew: false } : undefined); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
     return { outcome: 'set' };
   }
   async function models(engine) {

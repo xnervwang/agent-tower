@@ -340,6 +340,8 @@ const TITLE_WAIT_MS = 60000;
 const SUBJECT_MAX = 200;
 /* How long the program has to say which model and effort it applies (get_settings), which older ones do not answer. */
 const SETTINGS_WAIT_MS = 5000;
+/* The effort levels the user settings keep for new sessions (effortLevel); Max is not among them. */
+const SAVED_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh']);
 /* How long the program has to say the window it counts in after a switch of model (readWindow()). */
 const WINDOW_WAIT_MS = 10000;
 /* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. A
@@ -878,6 +880,8 @@ function createConversation(opts) {
      program exited or once the model changed while none ran. */
   const appliedEfforts = new Map();
   const effortKey = () => `${mine().name}\n${modelName(conv.getModel()).replace(/\[[^\]]*\]$/, '')}`;
+  /* An effort level to save as Claude Code's own default (saveEffortDefault), waiting for a program to start. */
+  let effortDefaultLater = '';
   /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
@@ -2174,7 +2178,11 @@ function createConversation(opts) {
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
            here is a flag of the session, which a new process takes again. */
         const flags = ultracodeWanted === null ? Promise.resolve() : proto.request('apply_flag_settings', { settings: { ultracode: ultracodeWanted ? true : null } }).catch(() => {});
-        return flags.then(() => readApplied()).then(() => {
+        /* A level picked while no program ran is saved as the default now (saveEffortDefault). */
+        const later = effortDefaultLater;
+        effortDefaultLater = '';
+        const saved = later ? flags.then(() => saveEffortNow(proto, later)) : flags;
+        return saved.then(() => readApplied()).then(() => {
           emit({ type: 'options', options: conv.options() });
           /* The first list of what it waits for, empty or with the durable timers it keeps, which it took up as it
              started, before any init message. */
@@ -3164,6 +3172,29 @@ function createConversation(opts) {
     const said = info && typeof info.user_output_styles_dir === 'string' ? info.user_output_styles_dir : '';
     const userDir = said && path.isAbsolute(said) && path.resolve(said) === said && path.basename(said) === 'output-styles' ? said : path.join(sessions.homeOf(here()), 'output-styles');
     return { outputStyle: typeof eff.outputStyle === 'string' ? eff.outputStyle : '', availableStyles: stylesNow(), userDir };
+  };
+  /* Saves effort `level` in the user settings for the conversations started after it, as Claude Code's panel saves a
+     level picked in it: the running program writes it (update_settings), keeping it for the model it runs on, and a
+     new session starts at that model's level. A program that refuses the request has the level written to the user
+     settings.json of the conversation's Claude Code folder, as the panel writes it then. With no program running it is
+     saved once one starts. Max is not saved, as the panel does not save it; nor is anything but the levels the
+     settings take. */
+  const saveEffortNow = async (p, level) => {
+    try {
+      await p.request('update_settings', { source: 'userSettings', settings: { effortLevel: level } }, { timeout: SETTINGS_WAIT_MS });
+      return;
+    } catch (e) {
+      try { if (ctx.log) ctx.log(`the program did not save the effort ${level} (${(e && e.message) || e}); writing the user settings`); } catch (_) { /* not logged */ }
+    }
+    try { userSetting(sessions.homeOf(here()), 'effortLevel', level); } catch (e) {
+      try { if (ctx.log) ctx.log(`the effort ${level} could not be saved: ${(e && e.message) || e}`); } catch (_) { /* not logged */ }
+    }
+  };
+  conv.saveEffortDefault = async (level) => {
+    if (!SAVED_EFFORTS.includes(level)) return false;
+    if (!proto || proto.closed) { effortDefaultLater = level; return true; }
+    await saveEffortNow(proto, level);
+    return true;
   };
   /* Picks output style `name` for this folder, in its local settings, as the panel's picker writes it. */
   conv.setOutputStyle = async (name) => {
