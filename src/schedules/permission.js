@@ -46,6 +46,10 @@
  *                                        mode that names no steps is false: a
  *                                        run reads the mode its conversation is in, and pauses the task when that runs
  *                                        every tool unasked unconfirmed
+ *   windowOnly(engine, mode)             whether `mode` is one a conversation of `engine` goes into only from a window
+ *                                        that shows it, once the user has confirmed its warning there: Claude Code's
+ *                                        bypassPermissions (src/engines/claude/conversation.js setOption). A task's new
+ *                                        conversation, which no window shows when it starts, cannot be set to it
  *
  * No editor API here.
  */
@@ -151,4 +155,8 @@ function startsUnasked(engine, mode, opts = {}) {
   return false;
 }
 
-module.exports = { read, rankOf, wider, startsUnasked, skipsPermissions, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE, ANTIGRAVITY };
+function windowOnly(engine, mode) {
+  return engine === 'claude' && mode === 'bypassPermissions';
+}
+
+module.exports = { read, rankOf, wider, startsUnasked, windowOnly, skipsPermissions, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE, ANTIGRAVITY };

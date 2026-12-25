@@ -99,11 +99,14 @@ test('follow() sets the room on #tools now and again when the mode or the list o
   assert.equal(H.follow({ getElementById: () => null }, p.win), null, 'nothing to do on a page without the row');
 });
 
-test('while permissions are bypassed the words and the icon are in the panel\'s error label, turned from orange to red', () => {
+test('while an OpenCode page bypasses permissions the words and the icon are in the panel\'s error label, turned from orange to red; a Claude Code page\'s stay in the text colour', () => {
   assert.equal(css.of(PILL, `${NC} #tools`)['--cl-error-label'], 'color-mix(in oklab, var(--cc-error-text) 75%, var(--cc-primary))');
   assert.equal(css.of(PILL, `body.vscode-dark${NC.slice(4)} #tools`)['--cl-error-label'], 'oklch(from var(--cc-error-text) .85 min(c, .11) h)');
-  assert.equal(css.of(PILL, `${BYPASS} #tools .send-group .mode-pick`).color,
+  assert.equal(css.of(PILL, `${NC} #composer:has(#mode option[value="build:bypass"]:checked) #tools .send-group .mode-pick`).color,
     'oklch(from var(--cl-error-label) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)))');
+  const pillRules = PILL.filter((r) => /\.mode-pick\b/.test(r.selector)).map((r) => r.selector);
+  assert.ok(pillRules.length > 0, 'the sheet has rules for the mode button');
+  assert.equal(pillRules.filter((sel) => sel.includes('bypassPermissions')).length, 0, 'none of them for Claude Code\'s Bypass permissions');
   /* The same turn that chat.css gives the box's mode colour, which the send button takes. */
   assert.match(css.of(CHAT, `${NC} #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked)`)['--box-mode'],
     /calc\(h - clamp\(0, h - 20, 40\) \* clamp\(0, 61 - h, 1\)\)/);

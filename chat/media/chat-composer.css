@@ -1136,6 +1136,13 @@ body.vscode-high-contrast .mode-menu .mode-row:not(.off):is(:hover, :focus-visib
 .mode-menu .mode-row.current .menu-name {
   font-weight: normal;
 }
+/* Bypass permissions' icon and name in the theme's error colour, as the Claude Code panel's new look draws that row in
+   colours taken from the theme's error foreground, the mode in use too; its line keeps the quiet ink. Only the menu's
+   row: the mode button under the box keeps its own colours (claude-mode-pill.css). */
+.mode-menu .mode-row[data-mode="bypassPermissions"] .menu-name,
+.mode-menu .mode-row[data-mode="bypassPermissions"] > :first-child {
+  color: var(--vscode-errorForeground);
+}
 /* A mode that cannot be chosen here, greyed, its line saying why. */
 .mode-row.off {
   cursor: default;

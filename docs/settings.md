@@ -65,7 +65,6 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity-setup.md#choose-how-agy-starts) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | User | [Claude Code](claude.md#when-the-work-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.claude.initialPermissionMode` | empty (last used) | User or Remote | [Claude Code](claude.md#permission-modes) |
-| `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | User or Remote | [Claude Code](claude.md#permission-modes) |
 | `agentTower.chat.claude.processWrapper` | empty | User or Remote | [Claude Code](claude.md#choose-how-claude-starts) |
 | `agentTower.chat.claude.disableLoginPrompt` | `false` | User or Workspace | [Claude Code](claude.md#sign-in) |
 | `agentTower.chat.workPlan` | `true` | User | [Chat pages](chat.md#settings) |

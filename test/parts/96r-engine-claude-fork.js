@@ -347,7 +347,7 @@ module.exports = async ({ eq, tmp, root }) => {
       }
     }
 
-    /* The permission mode a new conversation starts in, and Bypass permissions only where the settings allow it */
+    /* The permission mode a new conversation starts in, never Bypass permissions, which a confirmed pick enters */
     {
       let settings = { initialPermissionMode: 'plan' };
       const e7 = createEngine({ env, storageDir: tmp('claude-mode-store'), log: () => {}, claudeSettings: () => settings,
@@ -368,12 +368,13 @@ module.exports = async ({ eq, tmp, root }) => {
         settings = { initialPermissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true };
         const bypass = await e7.createSession(cwd, {});
         const bypassArgs = await argsOf(bypass);
+        await bypass.setOption('mode', 'bypassPermissions', { confirmed: true });
         const at = (a, k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
         eq([planShown, at(planArgs, '--permission-mode'), modeOf(manual).value, at(refusedArgs, '--permission-mode'), refusedArgs.includes('--allow-dangerously-skip-permissions'),
-          refusedOffers, /not allowed/.test(err),
-          at(bypassArgs, '--permission-mode'), bypassArgs.includes('--allow-dangerously-skip-permissions'), modeOf(bypass).values.some((v) => v.value === 'bypassPermissions')],
-        ['plan', 'plan', 'default', 'default', false, false, true, 'bypassPermissions', true, true],
-        'a new conversation starts in the settings\' initial mode, manual being the default mode; Bypass permissions is the default mode, not offered and refused, unless the settings allow it, and then the program may switch to it');
+          refusedOffers, /warning is confirmed/.test(err),
+          at(bypassArgs, '--permission-mode'), bypassArgs.includes('--allow-dangerously-skip-permissions'), modeOf(bypass).value],
+        ['plan', 'plan', 'default', 'default', true, true, true, 'default', true, 'bypassPermissions'],
+        'a new conversation starts in the settings\' initial mode, manual being the default mode; Bypass permissions as the initial mode is the default mode, the old setting that allowed it or not, offered and taken only once its warning is confirmed, every program allowing the switch');
 
         /* The three switches of Claude Code's model menu */
         const sw = (c, id) => { const o = c.options().find((x) => x.id === id); return o ? o.value : null; };
