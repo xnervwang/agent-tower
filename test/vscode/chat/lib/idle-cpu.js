@@ -142,15 +142,15 @@ function overLimits(r, codex, limits = LIMITS) {
 }
 
 /*
- * Why step idle-cpu is not run in the environment `env`, or null to run it. Its ceilings were set on GitHub's hosted
- * runners, where the vscode workflow runs it; a test fleet whose machines are not like them (an extension host that
- * idles above the ceiling whatever the commit) sets AGENT_TOWER_IDLE_CPU_SKIP for its runs, and the step says why it
- * did not run instead of failing there.
+ * Why step idle-cpu is not run in the environment `env`, or null to run it. A test fleet whose machines' extension host
+ * idles above the ceiling whatever the commit, unlike the Linux test machines the ceilings were measured on and GitHub's
+ * hosted runners, sets AGENT_TOWER_IDLE_CPU_SKIP for its runs, and the step says why it did not run instead of failing
+ * there; the vscode workflow and the Linux test machines run it as before.
  */
 function skipReason(env = process.env) {
   const v = String((env && env.AGENT_TOWER_IDLE_CPU_SKIP) || '').trim();
   if (!v || v === '0') return null;
-  return "idle-cpu: not run here (AGENT_TOWER_IDLE_CPU_SKIP is set): its ceilings were set on GitHub's hosted runners, and it runs only there";
+  return "idle-cpu: not run here (AGENT_TOWER_IDLE_CPU_SKIP is set): on these machines the extension host idles above the ceiling whatever the commit, so the step runs on GitHub's hosted runners and the Linux test machines instead";
 }
 
 /* Step idle-cpu. t: { page, call, check, shot, until, sleep, frameWith, folder, root, out, reload, home } */
