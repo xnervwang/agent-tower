@@ -200,7 +200,9 @@
  * --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
  * VS Code window that shows this steward to put it in Agent Tower's Answer view as a draft for the question on that row,
  * given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
- * the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
+ * the window drafted the answer. If no window showing this steward takes the request, the script prints that none did;
+ * where the conversation host carries it out and no window shows this steward, a window that shows that conversation, or
+ * else another window, takes it, and the script says which.
  *
  * --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> asks for the conversation to use that
  * model, that effort or both from its next message; an empty model ('') changes only the effort. It is for a change the
@@ -324,6 +326,16 @@ const DONE = {
 const DRAFTED_HERE = 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in the VS Code window that '
   + 'shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one '
   + 'line that it is there.';
+/* Where the conversation host put it in another window's Answer view, as its answer says (`where`). */
+const DRAFTED_IN = {
+  conversation: 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in the VS Code window that '
+    + 'shows that conversation, since no VS Code window shows you. Nothing was sent; the user may change it and send it '
+    + 'as their own answer. Tell the user in one line that it is there, in the window that shows that conversation.',
+  other: 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in a VS Code window that shows '
+    + 'neither you nor that conversation, since no window that shows either took it. Nothing was sent; the user may '
+    + 'change it and send it as their own answer. Tell the user in one line that it is in the Answer view of another '
+    + 'VS Code window.',
+};
 const DRAFT_NOT = {
   kept: 'Not drafted: the user has written their own answer to it there, and that stays.',
   notAsked: 'Not drafted: %s.',
@@ -1336,7 +1348,7 @@ function run(argv) {
       }
       if (drafting) {
         if (outcome === 'drafted') {
-          print(DRAFTED_HERE);
+          print(lookup(DRAFTED_IN, get(r, 'where'), DRAFTED_HERE));
           return 0;
         }
         const said = lookup(DRAFT_NOT, outcome, 'Not drafted: %s.');

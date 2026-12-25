@@ -110,6 +110,14 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([[sup.describe(resumed, 'resume'), sup.succeeded(resumed, 'resume')], [sup.describe(closed, 'close'), sup.succeeded(closed, 'close')], sup.succeeded(drafted, 'draft')],
       [['Opened: the conversation was opened in a VS Code window. Its tab opened in front, and its window was brought to the front.', true],
         ["Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.", true], true], 'and each says what was done');
+    {
+      const [there] = await ask({ outcome: 'drafted', reason: '', where: 'conversation' }, sup.request_draft, [CX, CXM, '2.1', 'Yes, go on.', quick]);
+      const [elsewhere] = await ask({ outcome: 'drafted', reason: '', where: 'other' }, sup.request_draft, [CX, CXM, '2.1', 'Yes, go on.', quick]);
+      const [here] = await ask({ outcome: 'drafted', reason: '', where: 'steward' }, sup.request_draft, [CX, CXM, '2.1', 'Yes, go on.', quick]);
+      eq([/in the VS Code window that shows that conversation, since no VS Code window shows you\./.test(sup.describe(there, 'draft')), sup.succeeded(there, 'draft'),
+        /in a VS Code window that shows neither you nor that conversation/.test(sup.describe(elsewhere, 'draft')), / in the VS Code window that shows you\./.test(sup.describe(here, 'draft'))],
+      [true, true, true, true], 'supervise_draft says which window took the draft when the conversation host put it in one that does not show the supervisor');
+    }
     const [observed, none1] = await ask(false, sup.request_close, [CX, OTHER, {}]);
     const [badRow, none2] = await ask(false, sup.request_draft, [CX, CXM, 'two', 'Yes.', {}]);
     eq([observed.outcome, /is led by "Release supervisor" .*; you observe it\. To act on it, call supervise_take_lead/.test(observed.reason), none1, badRow.outcome, badRow.local.check, none2],

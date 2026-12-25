@@ -280,10 +280,17 @@ function createHostSupervisors(api, deps) {
     return out;
   }
 
-  async function draft(k, row, text, from) {
+  /* The draft goes to the Answer view of a window that shows supervisor `asker`, where the user reads what it says; with
+     none, to one that shows the conversation, then to any other. A drafted answer says which in `where` ('steward',
+     'conversation' or 'other'), for the words the supervisor is given. */
+  async function draft(k, row, text, from, asker) {
     const p = parse(k);
-    const r = await api.windowAction('draft', { sourceId: p.sourceId, sessionId: p.sessionId, row, text, from }, { key: hostKey(k) });
-    return r.outcome === 'noWindow' ? no('no VS Code window is open to show the draft') : r;
+    const first = asker ? hostKey(asker) : '';
+    const r = await api.windowAction('draft', { sourceId: p.sourceId, sessionId: p.sessionId, row, text, from }, first ? { key: hostKey(k), first } : { key: hostKey(k) });
+    if (r.outcome === 'noWindow') return no('no VS Code window is open to show the draft');
+    if (!first || !r || typeof r !== 'object') return r;
+    const { tier, ...rest } = r;
+    return r.outcome === 'drafted' ? Object.assign(rest, { where: tier === 0 ? 'steward' : tier === 1 ? 'conversation' : 'other' }) : rest;
   }
 
   /* A window showing the conversation answers as src/set-model.js does; none does it when no window shows it. */

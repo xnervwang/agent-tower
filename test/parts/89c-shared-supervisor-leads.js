@@ -562,5 +562,13 @@ module.exports = async ({ eq, tmp, root }) => {
       2, 2, 1, 0],
     'a draft request carries the row, the text, the lead and its term; the script reports drafted, kept and not asked, and writes no '
       + 'request for an observer, a malformed or missing row, or an empty text');
+    /* Where the conversation host put it in a window that does not show the lead, the script says which window took it. */
+    const mine = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes.', answer: () => ({ outcome: 'drafted', where: 'steward' }) });
+    const theirs = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes.', answer: () => ({ outcome: 'drafted', where: 'conversation' }) });
+    const another = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes.', answer: () => ({ outcome: 'drafted', where: 'other' }) });
+    eq([mine.code, / in the VS Code window that shows you\./.test(mine.out), theirs.code, /in the VS Code window that shows that conversation, since no VS Code window shows you\./.test(theirs.out),
+      /window that shows you\./.test(theirs.out), another.code, /in a VS Code window that shows neither you nor that conversation/.test(another.out), /Answer view of another VS Code window\./.test(another.out)],
+    [0, true, 0, true, false, 0, true, true],
+    'a draft the window showing the lead took says so; one taken by the window of that conversation, or by another window, says that instead');
   }
 };
