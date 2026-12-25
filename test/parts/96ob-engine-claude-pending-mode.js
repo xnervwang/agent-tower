@@ -9,8 +9,9 @@
  * while the engine is still to decide whether the program goes on in auto mode as the default, so that the page names no
  * mode the conversation may not run in; not pending for a mode picked, one the window's settings name, or the one the
  * program says. A mode Claude Code's settings name is the option's value, still pending, as Claude Code's panel shows
- * "Mode" then too. The program is a stand-in in this process (scripted() below), answering
- * as Claude Code 2.1.346 does, with made-up ids.
+ * "Mode" then too. A conversation opened again knows the mode it was first shown in, kept for it. The effort option is
+ * `pending` likewise until a program has said the effort it applies. The program is a stand-in in this process
+ * (scripted() below), answering as Claude Code 2.1.346 does, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +22,7 @@ const { PassThrough } = require('stream');
  * A spawn that starts a stand-in program in this process: it answers initialize with `models` and the mode it was
  * started in, and switches its mode when asked, as the program does. `starts` holds each start's arguments.
  */
-function scripted(models) {
+function scripted(models, effort = 'medium') {
   const starts = [];
   const spawn = (command, args) => {
     const c = new EventEmitter();
@@ -38,7 +39,7 @@ function scripted(models) {
         buf = buf.slice(i + 1);
         const sub = m.type === 'control_request' ? m.request.subtype : '';
         if (sub === 'initialize') answer(m.request_id, { commands: [], models, current_permission_mode: asked });
-        else if (sub === 'get_settings') answer(m.request_id, { applied: { model: 'claude-stand-in-1', effort: 'medium' }, effective: {} });
+        else if (sub === 'get_settings') answer(m.request_id, { applied: { model: 'claude-stand-in-1', ...(effort ? { effort } : {}) }, effective: {} });
         else if (sub === 'set_permission_mode') answer(m.request_id, { mode: m.request.mode });
         else if (sub) answer(m.request_id, {});
       }
@@ -53,14 +54,15 @@ function scripted(models) {
 
 const AUTO_MODELS = [{ value: 'default', resolvedModel: 'claude-stand-in-1', supportsAutoMode: true }];
 const MANUAL_MODELS = [{ value: 'default', resolvedModel: 'claude-stand-in-1', supportsAutoMode: false }];
+const EFFORT_MODELS = [{ value: 'default', resolvedModel: 'claude-stand-in-1', supportsAutoMode: false, supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }];
 
 module.exports = async ({ eq, tmp }) => {
   const { createEngine } = require('../../src/engines/claude/index.js');
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
   /* An engine on a stand-in program, with Claude Code's folder `config` and the window's settings `settings`. */
-  const engineOf = (name, models, settings = { initialPermissionMode: '' }, config = tmp(`${name}-config`)) => {
-    const fake = scripted(models);
-    const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: config }, storageDir: tmp(`${name}-store`), log: () => {},
+  const engineOf = (name, models, settings = { initialPermissionMode: '' }, config = tmp(`${name}-config`), { store = tmp(`${name}-store`), effort } = {}) => {
+    const fake = scripted(models, effort);
+    const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: config }, storageDir: store, log: () => {},
       claudeSettings: () => settings, spawn: fake.spawn,
       channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: {} }] });
     return { engine, fake };
@@ -145,5 +147,51 @@ module.exports = async ({ eq, tmp }) => {
       const next = await engine.createSession(tmp('pending-listed-work2'), {});
       eq(modeOf(next), { value: 'auto', pending: false }, 'once the program has listed such a model, a new conversation starts in auto mode, which is not pending');
     } finally { await engine.dispose(); }
+  }
+
+  /* A conversation whose program said its mode, opened again by an engine on the same storage folder, as after a reload:
+     its mode is known from the start, as Claude Code's panel keeps each conversation's mode, and its program starts in
+     it (index.js make(), choices.js keepShown). */
+  {
+    const store = tmp('pending-again-store');
+    const config = tmp('pending-again-config');
+    const cwd = tmp('pending-again-work');
+    let id = '';
+    const first = engineOf('pending-again', MANUAL_MODELS, undefined, config, { store });
+    try {
+      const c = await first.engine.createSession(cwd, {});
+      id = c.id;
+      await withTimeout(c.start(), 10000, 'the first start');
+      eq(modeOf(c), { value: 'default', pending: false }, 'its program says the manual mode it runs in');
+    } finally { await first.engine.dispose(); }
+    const again = engineOf('pending-again2', MANUAL_MODELS, undefined, config, { store });
+    try {
+      const c = await again.engine.session(id, { cwd });
+      eq(modeOf(c), { value: 'default', pending: false }, 'opened again, before its program has started, the conversation names the mode it was in: not pending');
+      await withTimeout(c.start(), 10000, 'the start once opened again');
+      const args = again.fake.starts.length ? again.fake.starts[again.fake.starts.length - 1].args : [];
+      const at = args.indexOf('--permission-mode');
+      eq(at >= 0 ? args.slice(at, at + 2) : [], ['--permission-mode', 'default'], 'and its program is started in it');
+    } finally { await again.engine.dispose(); }
+  }
+
+  /* The effort option before a program has said the effort it applies: pending, so that the page keeps the effort its
+     model button showed last (media/claude-start-pills.js heldEffort); once one has said, the level it applies, or Auto
+     where it applies none, and no longer pending. */
+  {
+    const effortOf = (c) => { const o = c.options().find((x) => x.id === 'effort'); return o ? { value: o.value, pending: o.pending === true } : null; };
+    const { engine } = engineOf('pending-effort', EFFORT_MODELS);
+    try {
+      const c = await engine.createSession(tmp('pending-effort-work'), {});
+      eq(effortOf(c), { value: '', pending: true }, 'before its program has started, the effort is Auto, pending: no program has said');
+      await withTimeout(c.start(), 10000, 'the start');
+      eq(effortOf(c), { value: 'medium', pending: false }, 'once the program has said, the level it applies, not pending');
+    } finally { await engine.dispose(); }
+    const none = engineOf('pending-effort-none', EFFORT_MODELS, undefined, undefined, { effort: '' });
+    try {
+      const c = await none.engine.createSession(tmp('pending-effort-none-work'), {});
+      await withTimeout(c.start(), 10000, 'the start');
+      eq(effortOf(c), { value: '', pending: false }, 'a program that says it applies no level leaves Auto, no longer pending');
+    } finally { await none.engine.dispose(); }
   }
 };

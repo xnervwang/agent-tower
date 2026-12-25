@@ -97,6 +97,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(brief(ch.get(ID(10))), { model: '', effort: 'high' }, 'while a model picked is not kept per conversation, Claude Code Plus\'s model is not taken either');
     remember.model = true;
     eq(ch.keepShown(ID(10), { model: 'opus', effort: 'high' }), true, 'the model and effort it is first shown with are kept here');
+    eq([ch.keepShown(ID(10), { mode: 'acceptEdits' }), ch.get(ID(10)).mode], [true, 'acceptEdits'], 'and the mode it is first shown in, which it had no record of');
+    eq([ch.keepShown(ID(11), { mode: 'default' }), ch.get(ID(11)).mode], [false, 'plan'], 'a mode chosen for it before is not replaced');
     eq(snapshot(s.plus), before, 'Claude Code Plus\'s files are left as they were');
     plusKeeps(s.plus, ID(10), { model: 'sonnet', effort: 'low' }, 1796000001000);
     eq(brief(ch.get(ID(10))), { model: 'opus', effort: 'high' }, 'once kept here, a later change in Claude Code Plus\'s files does not change them');
