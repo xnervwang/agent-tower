@@ -15847,9 +15847,10 @@
   /* ---------- the agent map as a view in the conversation's place ---------- */
 
   /*
-   * One click on the map button beside Focus view, or on the pill under the box, shows the agent map in the place of
-   * the conversation (media/agent-map-view.js), and another shows the conversation again; /tasks and /workflows show it
-   * too. The message box stays, so the conversation can still be written to, and the page's keys work as they do over
+   * One click on the pill under the box shows the agent map in the place of the conversation
+   * (media/agent-map-view.js), and another, the view's Back to conversation or Esc shows the conversation again; on a
+   * Claude Code page /tasks and /workflows open the map's dialog over the page, as Claude Code's panel does. The page's
+   * tool bar has no button of its own for the view, as the panel's has none. The message box stays, so the conversation can still be written to, and the page's keys work as they do over
    * the conversation. A map item's details open beside the picture in the dialog the pill used to open, which then
    * covers nothing (agent-map-view.css). A request waiting in the conversation is counted at the view's top, whose
    * Answer shows the conversation at the first one. The view is kept on or off for each conversation the page shows
@@ -15929,19 +15930,7 @@
     return info.kind === 'sub' ? MX.subNumbers(e, hostNow(), C.tokenText) : MX.taskNumbers(e, hostNow());
   }
   if (MV) MV.tables.addEventListener('click', onMapClick);
-  const mapBtn = el('button', 'tool-btn toggle');
-  mapBtn.id = 'mapBtn';
-  mapBtn.type = 'button';
-  mapBtn.hidden = !MV;
-  mapBtn.title = 'Show the agent map';
-  mapBtn.setAttribute('aria-label', mapBtn.title);
-  mapBtn.setAttribute('aria-pressed', 'false');
-  /* The agent map's mark, the one its Graph cell shows (agent-map-view.js); the dependency graph keeps type-hierarchy. */
-  mapBtn.append(icon('circuit-board'));
-  focusBtn.after(mapBtn);
-  mapBtn.addEventListener('click', () => setMapView(!mapOn));
-  /* The pill under the box turns the view on and off as the map button does, and says so as it does: a summary says
-     pressed only as a button. */
+  /* The pill under the box turns the view on and off, and says so: a summary says pressed only as a button. */
   if (MV) {
     bgSum.setAttribute('role', 'button');
     bgSum.setAttribute('aria-pressed', 'false');
@@ -15991,9 +15980,6 @@
     document.body.classList.toggle('map-view', on);
     /* What the view covers takes no keys and no pointer while it does (agent-map-view.css). */
     for (const id of ['log', 'welcome', 'rail', 'outline']) { const n = $(id); if (n) n.inert = on; }
-    mapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    mapBtn.title = on ? 'Show the conversation' : 'Show the agent map';
-    mapBtn.setAttribute('aria-label', mapBtn.title);
     bgSum.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (!on && bgEl.open) bgEl.open = false;
     clearInterval(asksTimer);
