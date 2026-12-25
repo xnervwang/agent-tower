@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.11.0 - 2026-12-25
+
+### New
+
+- In the activity bar, the library icon (a row of books) opens **Agent Tower - Agent Files**, where you can browse the skills, rules, agents, commands and prompts your agents read. When you open the view or select **Refresh**, it reads the folders listed in `docs/agent-files.md` and groups them under **User** for your home folder, **Workspace** for each workspace folder, and **Plugins** for installed plugins. **New Skill** makes a skill folder with a `SKILL.md`, and **New Rule** makes a rule file. Outside **Plugins**, you can use **Rename...** and **Delete**; opening an item under **Plugins** warns you that a plugin update overwrites it.
+
+### Changes
+
+- On its chat pages and in its background process, Agent Tower delivers messages from other conversations directly, even in Claude Code's **Bypass permissions** mode, in Codex's **Full access** mode or when OpenCode runs tools without asking. These messages skip the message box and still start with `Message from "<title>" (<key>), not from the user:`. The sender gets the message back with a reason only when the receiving Claude Code conversation has `crossSessionInbound` set to `"hold"` or is waiting for you to trust its folder.
+- In Claude Code conversations, the **Mode** menu always lists **Bypass permissions** in red; the option used to appear only when `agentTower.chat.claude.allowDangerouslySkipPermissions` was on, but that setting is gone and any saved value has no effect. If the conversation has never used **Bypass permissions**, Shift+Tab skips it and choosing it from the menu shows the warning "Enter Bypass permissions?": the conversation will run every command without asking, including editing or deleting files, running scripts and accessing the internet, and will carry out requests from other conversations. Once the conversation has used **Bypass permissions**, both the menu and Shift+Tab switch to it without the warning, including when the conversation starts in that mode through `agentTower.chat.claude.initialPermissionMode` or Claude Code's `permissions.defaultMode`, reopens in that mode, or is copied from a conversation in that mode.
+
+### Fixes
+
+- When Agent Tower cannot write VS Code's `service-worker.js` to raise the request limit, its notice tells macOS users to turn on **Terminal** in **System Settings** > **Privacy & Security** > **App Management**, then run the command in **Terminal**. Without that permission, macOS returns `Operation not permitted` even with `sudo`. On Windows, the notice tells you to run the command in **PowerShell** opened with **Run as administrator**. In a local desktop window, **Change It in an Editor** now tells you to choose **Retry as Sudo** on macOS and Linux or **Retry as Admin** on Windows; on macOS, this works without App Management permission because VS Code writes the file itself. VS Code cannot use your password from a remote window to retry a save on your local computer, so the notice offers only **Copy the command** there. For read-only snap installations of VS Code, Agent Tower skips the notice and writes only a line to its output channel.
+- The day's tip on a new conversation's page now fits in two lines in a 260px-wide sidebar: 12 tips (11 in English and one in Simplified Chinese) that took three lines are shorter.
+- **Developer: Reload Webviews** no longer leaves a Codex conversation on `Opening… Drawing the conversation` when its first message was sent from a new conversation's page in a chat tab or the **Agent Tower Chat** sidebar view.
+
 ## 2.10.0 - 2026-12-25
 
 ### New
