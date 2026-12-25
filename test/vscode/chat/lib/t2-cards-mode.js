@@ -110,7 +110,8 @@ async function run(t) {
     await C.key(f, '#mode', 'Enter');
     const byKeys = await until(async () => { const m = await f.evaluate(readMode); return m.menu ? m : null; }, 5000, 200);
     const order = byKeys ? byKeys.menu.filter((r) => !r.off).map((r) => r.mode) : [];
-    /* Shift+Tab goes round the modes but Bypass permissions, which it passes over. */
+    /* Shift+Tab goes round the modes but Bypass permissions, which it passes over in a conversation that has not been
+       in it. */
     const ring = order.filter((m) => m !== 'bypassPermissions');
     const next = ring.length > 1 ? ring[(ring.indexOf('auto') + 1) % ring.length] : '';
     check(!!byKeys && order.includes('auto') && order.includes('bypassPermissions') && !!next && next !== 'bypassPermissions',

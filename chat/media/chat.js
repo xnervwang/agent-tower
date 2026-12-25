@@ -17926,12 +17926,16 @@
   }
   const modeOption = () => lastOptions.find((o) => o && o.id === 'mode') || null;
   /* Shift+Tab's move of the permission mode on to the next one, as in Claude Code's panel, from the message box and from
-     the mode button while its menu is open: 'set' when it set a mode, '' with no mode to move on to. Bypass permissions
-     is passed over: a conversation goes into it only from its row in the mode menu, after its warning
+     the mode button while its menu is open: 'set' when it set a mode, 'asked' when Claude Code's "Switch to bypass
+     permissions?" came up in its place (claude-extras.js), '' with no mode to move on to. Bypass permissions goes round
+     only in a conversation that has been in it (the mode option's bypassAgreed), as the panel has it in the round only
+     once it is allowed; elsewhere it is passed over, its row in the mode menu being the way in, after its warning
      (src/ui/chat-panel.js confirmOption). */
   function stepMode() {
     const sel = optionSels.mode;
-    const ring = sel ? [...sel.options].filter((o) => !o.disabled && o.value !== 'bypassPermissions').map((o) => o.value) : [];
+    const opt = modeOption() || {};
+    const agreed = opt.bypassAgreed === true || (!!sel && sel.value === 'bypassPermissions');
+    const ring = sel ? [...sel.options].filter((o) => !o.disabled && (agreed || o.value !== 'bypassPermissions')).map((o) => o.value) : [];
     const next = sel && !sel.hidden && !sel.disabled ? C.nextMode(ring, sel.value) : null;
     /* On a Claude Code page the change says when the run of presses began (MPK.cycleOf). */
     const step = (value) => {
@@ -17939,6 +17943,12 @@
       if (MPK) { modeCycle = MPK.cycleOf(modeCycle, Date.now()); stepCycle = modeCycle.startedAt; }
       try { sel.dispatchEvent(new Event('change')); } finally { stepCycle = undefined; }
     };
+    /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
+    if (next === 'bypassPermissions' && opt.bypassRefused === true) {
+      step('default');
+      return 'set';
+    }
+    if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) return 'asked';
     if (!next) return '';
     step(next);
     return 'set';
@@ -18022,7 +18032,8 @@
      first row, which follow the button on the panel's page; Enter and Space shut the menu, the keys staying on the
      button, as a press of the panel's button does; Escape shuts it (closeModeMenu 'back'); Shift+Tab moves the mode on
      as in the message box (stepMode), the menu staying open on the mode it moved to and the keys on the button, as the
-     panel's does, and shuts it when there is no mode to move on to. */
+     panel's does, and shuts it when "Switch to bypass permissions?" comes up in its place or there is no mode to move on
+     to. */
   function modeButtonKey(e) {
     if (e.isComposing || e.keyCode === 229) return;
     const to = MF.modeTarget(e, { rows: [...modeMenu.querySelectorAll('.mode-row')], holder: modeSelect });

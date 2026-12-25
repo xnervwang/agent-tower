@@ -1602,13 +1602,14 @@ ${files.scripts}
   }
 
   /* The sidebar's own page for a new conversation kept by the + (chat/index.js keepsOwn): a Claude Code conversation goes
-     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it.
-     Not kept as the mode chosen last. Nothing while it is in that mode, or `mode` is '' or not one it offers. */
+     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it,
+     Bypass permissions with the confirmation the setting that names it gives. Not kept as the mode chosen last.
+     Nothing while it is in that mode, or `mode` is '' or not one it offers. */
   resetMode(mode) {
     if (!mode || this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
     const opt = this.readOptions().find((o) => o && o.id === 'mode');
     if (!opt || opt.value === mode || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === mode)) return;
-    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false })).then(
+    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false, ...(mode === 'bypassPermissions' ? { confirmed: true } : {}) })).then(
       () => { this.options = this.readOptions(); this.postOptions(); },
       (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
   }
@@ -4553,12 +4554,13 @@ ${files.scripts}
   }
 
   /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel, and a
-     Claude Code conversation's Bypass permissions in VS Code's warning (src/host/claude-bypass-ask.js), which is the
-     only way into it; every other choice goes as it is. A cancelled one leaves the option as it was, which the page is
+     Claude Code conversation's Bypass permissions in VS Code's warning (src/host/claude-bypass-ask.js), unless the
+     conversation has been in it (`bypassAgreed`), as Claude Code's panel asks nothing once the mode is allowed; every
+     other choice goes as it is. A cancelled one leaves the option as it was, which the page is
      sent again. With `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is
      sent the words ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
   confirmOption(opt, value, { inPage = false } = {}) {
-    if (this.conversation && this.conversation.engine === 'claude' && opt.id === 'mode' && value === 'bypassPermissions' && opt.value !== value) {
+    if (this.conversation && this.conversation.engine === 'claude' && opt.id === 'mode' && value === 'bypassPermissions' && opt.value !== value && opt.bypassAgreed !== true) {
       return this.disposed ? false : askBypass(this.vscode);
     }
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;

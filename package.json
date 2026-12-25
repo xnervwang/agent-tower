@@ -2132,7 +2132,7 @@
             "Asks before edits and most commands.",
             "Edits and deletes project files without asking.",
             "Explores and presents a plan before editing.",
-            "Runs even dangerous commands without asking. New conversations start in manual mode instead: Bypass permissions is entered only from the mode menu, after its warning.",
+            "Runs even dangerous commands without asking.",
             "Same as manual."
           ],
           "default": "",

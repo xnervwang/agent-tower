@@ -103,7 +103,7 @@ test('new conversations start in the mode the setting names, or the one picked l
   assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'manual' }, {}), ['manual', false]);
   assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'nap' }, { [MEMO.lastMode]: 'plan' }), ['', false], 'neither a value it does not take nor a remembered plan');
   assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'bypassPermissions', [OLD_BYPASS]: true }, {}), ['bypassPermissions', false],
-    'the setting\'s Bypass permissions as it is (the engine starts the default mode for it), the old setting left in the settings changing nothing');
+    'the setting\'s Bypass permissions as it is, the old setting left in the settings changing nothing');
   assert.deepEqual(read({ [OLD_BYPASS]: true }, {}, false), ['', false]);
   assert.equal(claudeSettings(vscodeWith({})).initialPermissionMode, '', 'with no memo, no mode used last');
 });
@@ -136,7 +136,7 @@ test('the initial mode setting is Claude Code\'s own, machine-wide, a change of 
   assert.deepEqual([mode.type, mode.scope, mode.default, mode.enum, mode.enumItemLabels], ['string', 'machine', '', ['', 'manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default'], ['last used']]);
   assert.equal(mode.enumDescriptions.length, mode.enum.length);
   assert.match(mode.enumDescriptions[0], /^The mode you picked last, except Plan and Bypass permissions\./);
-  assert.match(mode.enumDescriptions[4], /New conversations start in manual mode instead/);
+  assert.equal(mode.enumDescriptions[4], 'Runs even dangerous commands without asking.');
   assert.doesNotMatch(JSON.stringify(mode), /allowDangerouslySkipPermissions/);
   assert.match(mode.markdownDescription, /`default` is the same as `manual`, not Auto\./);
   assert.deepEqual([props[OLD_BYPASS], KEYS.allowDangerouslySkipPermissions], [undefined, undefined], 'neither declared nor read');

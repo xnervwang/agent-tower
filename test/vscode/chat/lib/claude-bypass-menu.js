@@ -4,18 +4,21 @@
 
 'use strict';
 /*
- * Bypass permissions on a Claude Code page, whose one way in is its row in the mode menu (chat/src/ui/chat-panel.js
- * confirmOption), for test/vscode/chat/run.js on the stand-in claude program, which writes its transcripts so that a
+ * Bypass permissions on a Claude Code page, picked in its mode menu (chat/src/ui/chat-panel.js confirmOption), for
+ * test/vscode/chat/run.js on the stand-in claude program, which writes its transcripts so that a
  * conversation can be opened again, in Dark Modern:
  *   the row       listed in the menu with no setting to allow it, its name and its icon in the theme's error colour
  *                 (--vscode-errorForeground), no other row's name in that colour
- *   the warning   picking it shows VS Code's warning "Enter Bypass permissions?" with its detail and two buttons, Enter
- *                 and Cancel; Cancel, and closing the warning with Escape, leave the mode as it was; Enter switches
- *   Shift+Tab     presses from Bypass permissions round every mode go into Bypass permissions no more, and the warning
- *                 never shows
+ *   the warning   picking it in a conversation that has not been in it shows VS Code's warning "Enter Bypass
+ *                 permissions?" with its detail and two buttons, Enter and Cancel; Cancel, and closing the warning with
+ *                 Escape, leave the mode as it was; Enter switches
+ *   agreed        in that conversation, once in it, the row and Shift+Tab take the mode again with no warning, and
+ *                 presses of Shift+Tab go round every mode, Bypass permissions among them
+ *   not agreed    in a conversation that has not been in it, presses of Shift+Tab go round the other modes and never
+ *                 into it, with no warning
+ *   opened again  the conversation in Bypass permissions, its tab closed and opened again, is in it, with no warning
  *   new           a new conversation while agentTower.chat.claude.initialPermissionMode is bypassPermissions starts in
- *                 Manual, with no warning
- *   opened again  the conversation that was in Bypass permissions, its tab closed and opened again, is in Manual
+ *                 it, with no warning
  *   a supervisor  a conversation that leads another (the supervisors' table) has the row to pick like any other, and
  *                 Enter in the warning takes it
  * The program starts with --allow-dangerously-skip-permissions each time. The channel setting, the initial mode
@@ -73,6 +76,27 @@ async function run(t) {
     await page.keyboard.press('Escape');
     await until(async () => (!(await f.evaluate(readMode)).menu ? true : null), 5000, 100);
     return x;
+  };
+  /* Mode `mode` picked in the mode menu of page `f`, no warning answered. */
+  const pickRow = async (f, mode) => {
+    await f.locator('.send-group .mode-pick').first().click({ timeout: 5000 });
+    await f.locator(`.mode-menu .mode-row[data-mode="${mode}"]`).first().click({ timeout: 5000 });
+    await until(async () => { const x = await f.evaluate(readMode); return x.mode === mode && !x.menu ? x : null; }, 5000, 100);
+  };
+  /* `presses` presses of Shift+Tab in page `f`'s message box: the modes each moved to, and whether the warning showed. */
+  const shiftRound = async (f, presses) => {
+    await f.locator('#input').focus();
+    const seen = [];
+    let warned = false;
+    for (let i = 0; i < Math.max(6, presses); i++) {
+      const at = (await f.evaluate(readMode)).mode;
+      await page.keyboard.press('Shift+Tab');
+      const x = await until(async () => { const y = await f.evaluate(readMode); return y.mode !== at ? y : null; }, 5000, 100) || await f.evaluate(readMode);
+      seen.push(x.mode);
+      if (await BW.read(page)) warned = true;
+      await sleep(200);
+    }
+    return { seen, warned };
   };
   /* A new Claude Code conversation's page once its mode list has Bypass permissions: { id, f } or null. */
   const fresh = async (what) => {
@@ -141,44 +165,47 @@ async function run(t) {
       await page.keyboard.press('Escape');
     }
 
-    // Shift+Tab goes round the modes but Bypass permissions.
-    await f.locator('#input').focus();
-    const seen = [];
-    let warned = false;
-    for (let i = 0; i < Math.max(6, entered.offered.length + 1); i++) {
-      const at = (await f.evaluate(readMode)).mode;
-      await page.keyboard.press('Shift+Tab');
-      const x = await until(async () => { const y = await f.evaluate(readMode); return y.mode !== at ? y : null; }, 5000, 100) || await f.evaluate(readMode);
-      seen.push(x.mode);
-      if (await BW.read(page)) warned = true;
-      await sleep(200);
-    }
-    check(seen.length > 0 && !seen.includes('bypassPermissions') && !warned && new Set(seen).size === entered.offered.filter((v) => v !== 'bypassPermissions').length,
-      'Shift+Tab from Bypass permissions goes round every other mode and never into Bypass permissions again, with no warning', { seen, offered: entered.offered, warned });
+    // Once in it: the row and Shift+Tab take it again with no warning.
+    await pickRow(f, 'acceptEdits');
+    await pickRow(f, 'bypassPermissions');
+    const again = await until(async () => { const x = await f.evaluate(readMode); return x.mode === 'bypassPermissions' ? x : null; }, 10000, 100) || await f.evaluate(readMode);
+    check(again.mode === 'bypassPermissions' && !(await BW.read(page)), 'once the conversation has been in it, its row takes it again with no warning', again);
+    const round = await shiftRound(f, again.offered.length + 1);
+    check(!round.warned && round.seen.includes('bypassPermissions') && new Set(round.seen).size === again.offered.length,
+      'and presses of Shift+Tab go round every mode, Bypass permissions among them, with no warning', { ...round, offered: again.offered });
 
-    // Back into it from the menu, then the tab closed and the conversation opened again.
-    await BW.pick(page, f, until, 'Enter');
-    const back = await until(async () => { const x = await f.evaluate(readMode); return x.mode === 'bypassPermissions' ? x : null; }, 10000, 100);
-    if (check(!!back, 'picked again with Enter, it is in Bypass permissions before its tab closes', await f.evaluate(readMode))) {
+    // The tab closed and the conversation opened again, in Bypass permissions.
+    await pickRow(f, 'bypassPermissions');
+    const before2 = await until(async () => { const x = await f.evaluate(readMode); return x.mode === 'bypassPermissions' ? x : null; }, 10000, 100);
+    if (check(!!before2, 'it is in Bypass permissions before its tab closes', await f.evaluate(readMode))) {
       await k.close(c.id);
       await sleep(1500);
       await openTab(c.id);
       const g = await until(() => k.pageOf(c.id), 30000, 300);
-      const again = g ? await until(async () => { const x = await g.evaluate(readMode); return x.mode && x.offered.includes('bypassPermissions') ? x : null; }, 30000, 300) : null;
-      check(!!again && again.mode === 'default' && !(await BW.read(page)), 'opened again, the conversation that was in Bypass permissions is in Manual, with no warning', again || (g && await g.evaluate(readMode)));
+      const back = g ? await until(async () => { const x = await g.evaluate(readMode); return x.mode && x.offered.includes('bypassPermissions') ? x : null; }, 30000, 300) : null;
+      check(!!back && back.mode === 'bypassPermissions' && !(await BW.read(page)), 'opened again, the conversation that was in Bypass permissions is in it, with no warning', back || (g && await g.evaluate(readMode)));
     }
 
     // A new conversation whose initial mode is Bypass permissions.
     await k.setting('agentTower.chat.claude.initialPermissionMode', 'bypassPermissions');
     const n = await fresh('initial mode bypassPermissions');
     if (n) {
-      const x = await until(async () => { const y = await n.f.evaluate(readMode); return y.mode ? y : null; }, 10000, 200) || await n.f.evaluate(readMode);
-      check(x.mode === 'default' && !(await BW.read(page)), 'with agentTower.chat.claude.initialPermissionMode set to bypassPermissions a new conversation starts in Manual, with no warning', x);
+      const x = await until(async () => { const y = await n.f.evaluate(readMode); return y.mode === 'bypassPermissions' ? y : null; }, 10000, 200) || await n.f.evaluate(readMode);
+      check(x.mode === 'bypassPermissions' && !(await BW.read(page)), 'with agentTower.chat.claude.initialPermissionMode set to bypassPermissions a new conversation starts in it, with no warning', x);
     }
     await k.setting(INITIAL, initialWas);
 
-    // A supervisor picks it as any conversation does.
+    // In a conversation that has not been in it, Shift+Tab passes over it.
     const lead = await fresh('the supervisor');
+    if (lead) {
+      const x = await lead.f.evaluate(readMode);
+      const round = await shiftRound(lead.f, x.offered.length + 1);
+      check(x.mode !== 'bypassPermissions' && !round.warned && round.seen.length > 0 && !round.seen.includes('bypassPermissions')
+        && new Set(round.seen).size === x.offered.filter((v) => v !== 'bypassPermissions').length,
+      'in a conversation that has not been in Bypass permissions presses of Shift+Tab go round the other modes and never into it, with no warning', { ...round, offered: x.offered });
+    }
+
+    // A supervisor picks it as any conversation does.
     const led = await fresh('the one it leads');
     if (lead && led) {
       const lKey = lead.id.toLowerCase(), cKey = led.id.toLowerCase();

@@ -72,8 +72,9 @@
  *     { seq, holdId, choice, confirmed? } and 'claudeStopAlwaysDeliver' { seq }, answered with 'claudeAnswerHeldDone' and
  *     'claudeStopAlwaysDeliverDone' { seq, ok, data, error }; "Switch to bypass permissions?" answered with
  *     'claudeBypassSwitch' { seq, answer } ('claudeBypassSwitchDone'), an answer that switches back to Bypass
- *     permissions only once its warning is confirmed (claude-bypass-ask.js), Stay otherwise; and the MCP servers dialog's 'claudeOp' mcpToggle
- *     { name, enabled } and mcpReconnect { name }, which the Status dialog offers ({ mcpActions: true } with its data).
+ *     permissions only once its warning is confirmed (claude-bypass-ask.js), Stay otherwise; and the MCP servers
+ *     dialog's 'claudeOp' mcpToggle { name, enabled } and mcpReconnect { name }, which the Status dialog offers
+ *     ({ mcpActions: true } with its data).
  *     The MCP servers dialog ('claudeDialog' { kind: 'status', page: 'mcp' }) reads the servers alone (the
  *     conversation's mcpServers(), which starts the program as the panel's dialog does), with what it can do to them
  *     ({ mcpPage, mcpActions, mcpAuth, mcpRemove, mcpAdd }), and reads them again with 'claudeOp' mcpServers; its

@@ -14,7 +14,8 @@
  *                 in the text colour (--cc-primary)
  *   Plan          the words take as much room as "Auto" does in their font, so that the button is as wide as in auto
  *                 mode: 5 + 16 + 4 + the width of "Auto" + 6
- *   Bypass        picked with Enter in its warning (lib/bypass-warning.js): the words and the icon in the panel's error
+ *   Bypass        picked with Enter in its warning the first time (lib/bypass-warning.js), and with none once the
+ *                 conversation has been in it: the words and the icon in the panel's error
  *                 label (the error text a quarter of the way to the text colour, in a dark theme at a lightness of .85
  *                 and a chroma of at most .11) turned from orange to red as the box's mode colour is; the icon the
  *                 panel's shield struck through, not the warning codicon; the send button with nothing to send the
@@ -100,6 +101,8 @@ async function run(t) {
     await conv.close(); await unpin(); return;
   }
   const before = await c.evaluate(() => document.getElementById('mode').value);
+  /* Whether the conversation has been in Bypass permissions, after which it is taken with no warning. */
+  let agreed = false;
   const at = (o, v) => ({ pick: o.pick && { x: round(o.pick.x), w: round(o.pick.w) }, icon: o.icon && round(o.icon.x - o.pick.x), words: o.words && round(o.words.x - o.icon.right), end: o.words && round(o.pick.right - o.words.right), ...v });
   try {
     for (const [name, id, cls] of THEMES) {
@@ -127,7 +130,13 @@ async function run(t) {
 
       // Bypass permissions: with the box empty, then with words to send.
       await setMode('bypassPermissions');
-      check(await BW.answer(t.page, until, 'Enter'), `${name}: Bypass permissions asks its warning first, and Enter takes it`, await BW.read(t.page));
+      if (!agreed) {
+        check(await BW.answer(t.page, until, 'Enter'), `${name}: Bypass permissions asks its warning first, and Enter takes it`, await BW.read(t.page));
+        agreed = true;
+      } else {
+        await sleep(500);
+        check(!(await BW.read(t.page)), `${name}: once the conversation has been in Bypass permissions, it is taken with no warning`);
+      }
       await c.fill('#input', '');
       const b = await read((r) => r.mode === 'bypassPermissions' && r.send.empty && !!r.icon && r.icon.mode === 'bypassPermissions');
       check(!!b && same(b.wordsColor, b.want.label) && same(b.color, b.want.label),

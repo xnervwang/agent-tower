@@ -4,11 +4,13 @@
 
 'use strict';
 /*
- * Tests for the one way into Bypass permissions on a Claude Code page: its row in the mode menu, which asks VS Code's
- * warning first (src/ui/chat-panel.js confirmOption, src/host/claude-bypass-ask.js). Enter switches, with the
- * confirmation the conversation needs (src/engines/claude/conversation.js setOption); Cancel, or closing the warning,
- * leaves the mode as it was. Shift+Tab passes over the mode (media/chat.js stepMode). The menu draws the row's icon
- * and name in the theme's error colour, the mode in use too.
+ * Tests for picking Bypass permissions on a Claude Code page: its row in the mode menu asks VS Code's warning first
+ * (src/ui/chat-panel.js confirmOption, src/host/claude-bypass-ask.js). Enter switches, with the confirmation the
+ * conversation needs (src/engines/claude/conversation.js setOption); Cancel, or closing the warning, leaves the mode as
+ * it was. A conversation that has been in it (bypassAgreed: its warning confirmed before, or a mode
+ * kept for it) takes it again without the warning, as Claude Code's panel asks nothing once Bypass permissions is
+ * allowed. Shift+Tab passes over it in a conversation that has not been in it and goes round it in one that has
+ * (media/chat.js stepMode). The menu draws the row's icon and name in the theme's error colour, the mode in use too.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -115,13 +117,24 @@ test('a supervisor\'s page offers Bypass permissions as any page does, and its p
   assert.ok(menu.length > 100 && !/supervis|steward/i.test(menu), 'the menu is drawn the same for every conversation');
 });
 
-test('Shift+Tab passes over Bypass permissions, from any mode, and asks nothing', () => {
+test('a conversation that has been in Bypass permissions takes it again without the warning, with the confirmation', async () => {
+  const c = conversation('claude', 'default');
+  const options = c.options;
+  c.options = () => options().map((o) => (o.id === 'mode' ? { ...o, bypassAgreed: true } : o));
+  const { vscode, panel, chat } = await panelOf(c, undefined);
+  panel.fromPage({ type: 'setOption', id: 'mode', value: 'bypassPermissions', pick: 1 });
+  await settle();
+  assert.deepEqual([vscode.rec.warnings, c.calls], [[], [['mode', 'bypassPermissions', { confirmed: true }]]]);
+  chat.dispose();
+});
+
+test('Shift+Tab passes over Bypass permissions in a conversation that has not been in it, and goes round it in one that has', () => {
   const C = require('../../media/composer.js');
-  assert.match(PAGE, /const ring = sel \? \[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled && o\.value !== 'bypassPermissions'\)\.map\(\(o\) => o\.value\) : \[\];\n\s*const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(ring, sel\.value\) : null;/);
+  assert.match(PAGE, /const agreed = opt\.bypassAgreed === true \|\| \(!!sel && sel\.value === 'bypassPermissions'\);\n\s*const ring = sel \? \[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled && \(agreed \|\| o\.value !== 'bypassPermissions'\)\)\.map\(\(o\) => o\.value\) : \[\];\n\s*const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(ring, sel\.value\) : null;/);
   const all = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'];
-  const ring = all.filter((m) => m !== 'bypassPermissions');
-  const seen = all.map((m) => C.nextMode(ring, m));
-  assert.deepEqual(seen, ['acceptEdits', 'plan', 'auto', 'default', 'default'], 'from each mode, Bypass permissions among them, the next is never it');
+  const without = all.filter((m) => m !== 'bypassPermissions');
+  assert.deepEqual(without.map((m) => C.nextMode(without, m)), ['acceptEdits', 'plan', 'auto', 'default'], 'not been in it: the next is never it');
+  assert.deepEqual(all.map((m) => C.nextMode(all, m)), ['acceptEdits', 'plan', 'auto', 'bypassPermissions', 'default'], 'been in it: it comes after auto mode');
 });
 
 test('the menu draws Bypass permissions\' icon and name in the theme\'s error colour, in use or not, over the rules for the other rows', () => {

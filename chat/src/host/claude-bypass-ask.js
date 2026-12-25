@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * The warning a Claude Code conversation shows before it goes into Bypass permissions, the one way in: its mode menu's
- * row (src/ui/chat-panel.js confirmOption), and the answers of "Switch to bypass permissions?" that switch back to it
- * (claude-extras.js). VS Code's own modal warning, with Enter and the Cancel VS Code adds; closing it is Cancel.
+ * The warning a Claude Code conversation shows before it goes into Bypass permissions: picked in its mode menu while it
+ * has not been in the mode (src/ui/chat-panel.js confirmOption), and the answers of "Switch to bypass permissions?" that
+ * switch back to it (claude-extras.js). VS Code's own modal warning, with Enter and the Cancel VS Code adds; closing it
+ * is Cancel.
  *
  *   BYPASS_ASK          { title, detail, enter }: its words
  *   askBypass(vscode)   resolves to whether Enter was chosen; false where the window cannot show the warning

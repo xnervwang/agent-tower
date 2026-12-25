@@ -204,6 +204,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         modes: [{ value: 'ask', name: 'Ask for approval', unasked: false }, { value: 'full-access', name: 'Full access', unasked: true }], defaultUnasked: false },
       'the form is offered the agent\'s models, and the efforts and modes a conversation of it offers, each mode saying whether it runs every tool unasked');
       eq(await f.call('schedules.newChoices', { engine: 'claude' }), { models: [], efforts: [], modes: [], defaultUnasked: false }, 'with no conversation of the agent open, no effort or mode is offered');
+      f.recs.set('claude:open2', { key: 'claude:open2', open: true, options: [{ id: 'mode', name: 'Permission mode', value: 'default',
+        values: [{ value: 'default', name: 'Ask before edits' }, { value: 'bypassPermissions', name: 'Bypass permissions' }] }] });
+      eq((await f.call('schedules.newChoices', { engine: 'claude' })).modes, [{ value: 'default', name: 'Ask before edits', unasked: false }, { value: 'bypassPermissions', name: 'Bypass permissions', unasked: true }],
+        'a Claude Code conversation\'s Bypass permissions is offered as any of its modes, saying that it runs every tool unasked');
 
       /* The conversations a deleted task started. */
       const store = createStore({ base });

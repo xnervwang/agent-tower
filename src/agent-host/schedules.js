@@ -39,8 +39,7 @@
  *                                         { models: [{ id, name }], efforts: [{ value, name }], modes: [{ value, name,
  *                                         unasked }], defaultUnasked }: the models the host's engines list for it, and
  *                                         the efforts and modes a conversation of it the host has open offers (none
- *                                         when it has none open; a mode entered only from a window, permission.js
- *                                         windowOnly(), left out), `unasked` true for a mode in which a new
+ *                                         when it has none open), `unasked` true for a mode in which a new
  *                                         conversation runs every tool without asking (src/schedules/permission.js
  *                                         startsUnasked), `defaultUnasked` true where the engine's own setting makes
  *                                         every new conversation of it run so
@@ -378,8 +377,7 @@ function create(opts = {}) {
       } catch (_) { options = []; }
       const valuesOf = (id) => ((options.find((o) => o.id === id) || {}).values || []).filter((v) => !v.disabledBy).map((v) => ({ value: v.value, name: v.name }));
       const target = (mode) => ({ engine, settings: { permissionMode: mode } });
-      const modes = valuesOf('mode').filter((v) => !permissionModes.windowOnly(engine, v.value));
-      return { models, efforts: valuesOf('effort'), modes: modes.map((v) => Object.assign(v, { unasked: unaskedOf(target(v.value)) })), defaultUnasked: unaskedOf(target('')) };
+      return { models, efforts: valuesOf('effort'), modes: valuesOf('mode').map((v) => Object.assign(v, { unasked: unaskedOf(target(v.value)) })), defaultUnasked: unaskedOf(target('')) };
     }
 
     /* ---------- the conversations to archive ---------- */

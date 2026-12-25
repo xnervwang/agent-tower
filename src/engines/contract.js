@@ -49,8 +49,7 @@
  *                              thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
  *                              conversation starts in as Claude Code's own claudeCode.initialPermissionMode names it
  *                              ('manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default', or '' for the program's
- *                              own), the default mode in place of Bypass permissions (src/engines/claude/launch.js
- *                              startingMode); `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
+ *                              own); `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
  *                              `promptSuggestions` false has its program make no prompt suggestions
  *
  * Engine:

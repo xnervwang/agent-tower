@@ -24,7 +24,7 @@ You can save the task only if VS Code trusts the folder you chose. Otherwise, th
 
 ## A mode that runs every tool without asking
 
-In the **Mode** box, look for `(runs every tool without asking)` after suggestions that skip approval for all tools. These include Codex's **Full access** (`full-access`), any OpenCode mode while `agentTower.chat.opencode.askPermissions` is off, and any Antigravity mode while the first [channel](antigravity-setup.md#choose-how-agy-starts) of `agentTower.chat.antigravity.channels` passes `--dangerously-skip-permissions` in its `args`. Claude Code's **Bypass permissions** isn't offered: a conversation enters it only from its own [mode menu](claude.md#permission-modes).
+In the **Mode** box, look for `(runs every tool without asking)` after suggestions that skip approval for all tools. These include Claude Code's **Bypass permissions** (`bypassPermissions`), Codex's **Full access** (`full-access`), any OpenCode mode while `agentTower.chat.opencode.askPermissions` is off, and any Antigravity mode while the first [channel](antigravity-setup.md#choose-how-agy-starts) of `agentTower.chat.antigravity.channels` passes `--dangerously-skip-permissions` in its `args`.
 
 If you choose **Create** or **Save** with such a mode, Agent Tower opens a dialog titled `"<name>" runs its conversations without asking`. It says: `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.`
 

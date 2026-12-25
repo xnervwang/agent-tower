@@ -48,13 +48,11 @@ const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto'
 /* The permission mode a new conversation starts in, from the window's Claude Code settings `s` (the chat host's
    claudeSettings()). initialPermissionMode is the mode the setting names, or else the mode picked last, in the
    values of claudeCode.initialPermissionMode. '' when no mode is named: Claude Code then chooses. Bypass permissions
-   gives the default mode: a conversation goes into it only from its mode menu, once its warning is confirmed
-   (conversation.js). */
+   named there is the mode a new conversation starts in, as in Claude Code's panel once the mode is allowed. */
 function startingMode(s) {
   const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
   const m = asked === 'manual' ? 'default' : asked;
-  if (!MODES.includes(m)) return '';
-  return m === 'bypassPermissions' ? 'default' : m;
+  return MODES.includes(m) ? m : '';
 }
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
 const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/extensions', '.vscode-insiders/extensions', '.vscode-server-insiders/extensions']);

@@ -8,7 +8,7 @@
  * mode, as the Claude Code panel's new look draws its docked lines with the edge of the box under them, for
  * test/vscode/chat/run.js on the stand-in claude program. The window is reloaded first and the folder's record made
  * untrusted; the side bar's page asks, Cancel docks the line, and each mode is then picked in the mode menu, Manual,
- * Accept edits, Plan and Bypass permissions (Enter in its warning, lib/bypass-warning.js), in Dark Modern, Light Modern, Default High Contrast and Default High
+ * Accept edits, Plan and Bypass permissions (Enter in its warning the first time, lib/bypass-warning.js), in Dark Modern, Light Modern, Default High Contrast and Default High
  * Contrast Light:
  *   at rest     the line's edge at its top and sides is the box's: Claude's orange (its clay in a light theme) 30%
  *               into the raised surface, the theme's accent 30% into it in plan mode
@@ -115,6 +115,8 @@ async function run(t) {
   let f = null;
   let modeWas = '';
   /* Picks `mode` in the mode menu, as a click on the pill and then on its row picks it; true once the page is in it. */
+  /* Whether the conversation has been in Bypass permissions, after which it is taken with no warning. */
+  let agreed = false;
   const pick = async (mode) => {
     await f.locator('.send-group .mode-pick').first().click({ timeout: 5000 });
     const row = f.locator(`.mode-menu .mode-row[data-mode="${mode}"]`);
@@ -123,7 +125,10 @@ async function run(t) {
       return false;
     }
     await row.first().click({ timeout: 5000 });
-    if (mode === 'bypassPermissions' && !await BW.answer(page, until, 'Enter')) return false;
+    if (mode === 'bypassPermissions' && !agreed) {
+      if (!await BW.answer(page, until, 'Enter')) return false;
+      agreed = true;
+    }
     return !!await until(async () => { const x = await f.evaluate(readEdges); return x.mode === mode && !x.menu ? x : null; }, 5000, 100);
   };
   try {

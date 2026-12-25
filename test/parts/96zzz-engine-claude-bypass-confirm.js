@@ -4,14 +4,16 @@
 
 'use strict';
 /*
- * Bypass permissions in a Claude Code conversation (src/engines/claude/conversation.js) is entered only once a window
- * that shows the conversation has confirmed its warning ({ confirmed: true } with the pick from its mode menu). Every
- * program starts with --allow-dangerously-skip-permissions, so the mode option always offers it and a running program
- * can switch to it, but the flag does not put the program in it. A conversation that would otherwise start in it (the
- * window's initial mode, the mode kept for a conversation opened again, a settings file's defaultMode, a program that
- * says it runs in it) starts in the default mode instead. The window's old allowDangerouslySkipPermissions setting
- * changes none of this. The program is a stand-in in this process, which answers control requests as Claude Code
- * 2.1.347 does, with made-up ids.
+ * Bypass permissions in a Claude Code conversation (src/engines/claude/conversation.js): a pick of it is taken only
+ * with the confirmation a window gives once its warning is confirmed ({ confirmed: true }, or the conversation has
+ * been in it already), and refused otherwise, as from a caller with no window. Every program starts with
+ * --allow-dangerously-skip-permissions, so the mode option always offers it and a running program can switch to it,
+ * but the flag does not put the program in it. A conversation keeps the mode it has, Bypass permissions too: the
+ * window's initial mode, the mode kept for a conversation opened again, a settings file's defaultMode and a program
+ * that says it runs in it all stand, and its mode option says that it has been in it (bypassAgreed), which its mode
+ * menu and Shift+Tab then take without asking again. The window's old allowDangerouslySkipPermissions setting changes
+ * none of this. The program is a stand-in in this process, which answers control requests as Claude Code 2.1.347
+ * does, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -101,7 +103,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const engine = engineOf('plain', {}, fake);
     try {
       const c = await engine.createSession(tmp('bypass-confirm-plain-work'), {});
-      eq(offers(c), true, 'the mode menu offers Bypass permissions with no setting to allow it');
+      eq([offers(c), modeOf(c).bypassAgreed], [true, undefined], 'the mode menu offers Bypass permissions with no setting to allow it, the conversation not in it yet');
       await withTimeout(c.start(), 5000, 'the start');
       const first = fake.starts[0];
       await settle();
@@ -111,8 +113,8 @@ module.exports = async ({ eq, tmp, root }) => {
       await settle();
       eq([/^rejected: /.test(refused), first.requests.some((r) => r.subtype === 'set_permission_mode' && r.mode === 'bypassPermissions'), modeOf(c).value === 'bypassPermissions'], [true, false, false],
         'a pick of it with no confirmation from a window is refused, the program not asked, the mode as it was');
-      eq([...await switched(first, c.setOption('mode', 'bypassPermissions', { confirmed: true })), modeOf(c).value, c.permissionMode()], [{ subtype: 'set_permission_mode', mode: 'bypassPermissions' }, 'resolved', 'bypassPermissions', 'bypassPermissions'],
-        'confirmed, the running program is switched to it');
+      eq([...await switched(first, c.setOption('mode', 'bypassPermissions', { confirmed: true })), modeOf(c).value, c.permissionMode(), modeOf(c).bypassAgreed], [{ subtype: 'set_permission_mode', mode: 'bypassPermissions' }, 'resolved', 'bypassPermissions', 'bypassPermissions', true],
+        'confirmed, the running program is switched to it, and the mode option says the conversation has been in it');
       c.stop('the check starts it again');
       await withTimeout(c.stopped(), 3000, 'the stop');
       await withTimeout(c.start(), 5000, 'the second start');
@@ -120,17 +122,18 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([at(second.args, '--permission-mode'), second.args.includes(FLAG)], ['bypassPermissions', true], 'its program started again stays in it, the warning confirmed for this conversation');
       await c.setOption('mode', 'acceptEdits');
       eq(modeOf(c).value, 'acceptEdits', 'another mode is picked as before');
+      eq(modeOf(c).bypassAgreed, true, 'which the mode option still says once it is in another mode');
+      const unasked = await outcome(c.setOption('mode', 'bypassPermissions'));
+      eq(/^rejected: /.test(unasked), true, 'a pick with no confirmation is refused all the same, as from a caller with no window');
       /* Its tab closed while the program runs, and the conversation opened again. */
       await switched(second, c.setOption('mode', 'bypassPermissions', { confirmed: true }));
       c.dispose();
       const reopened = await engine.session(c.id);
-      eq([reopened === c, modeOf(reopened).value, reopened.permissionMode()], [true, 'default', 'default'],
-        'opened again, before its idle program has gone, the conversation is the same one, out of Bypass permissions');
+      eq([reopened === c, modeOf(reopened).value, reopened.permissionMode(), modeOf(reopened).bypassAgreed], [true, 'bypassPermissions', 'bypassPermissions', true],
+        'opened again, before its idle program has gone, the conversation is the same one, still in Bypass permissions');
       await withTimeout(reopened.stopped(), 3000, 'the idle program\'s stop');
       await withTimeout(reopened.start(), 5000, 'the start once opened again');
-      eq([fake.starts.length, at(fake.starts[2].args, '--permission-mode')], [3, 'default'], 'its next program starts in the default mode');
-      const unconfirmed = await outcome(reopened.setOption('mode', 'bypassPermissions'));
-      eq(/^rejected: /.test(unconfirmed), true, 'and it goes back in only with the warning confirmed anew');
+      eq([fake.starts.length, at(fake.starts[2].args, '--permission-mode')], [3, 'bypassPermissions'], 'its next program starts in it');
     } finally {
       await engine.dispose();
     }
@@ -146,11 +149,11 @@ module.exports = async ({ eq, tmp, root }) => {
     let kept = '';
     try {
       const c = await engine.createSession(tmp('bypass-confirm-start-work'), {});
-      eq(modeOf(c).value, 'default', 'a new conversation whose initial mode is Bypass permissions is in the default mode');
+      eq([modeOf(c).value, modeOf(c).bypassAgreed], ['bypassPermissions', true], 'a new conversation whose initial mode is Bypass permissions is in it');
       await withTimeout(c.start(), 5000, 'the start');
-      eq([at(fake.starts[0].args, '--permission-mode'), c.permissionMode()], ['default', 'default'], 'its program starts in the default mode');
+      eq([at(fake.starts[0].args, '--permission-mode'), c.permissionMode()], ['bypassPermissions', 'bypassPermissions'], 'its program starts in it');
       const asked = await engine.createSession(tmp('bypass-confirm-start-work3'), { permissionMode: 'bypassPermissions' });
-      eq(modeOf(asked).value, 'default', 'so is one made with Bypass permissions named as its mode');
+      eq(modeOf(asked).value, 'bypassPermissions', 'so is one made with Bypass permissions named as its mode, as a copy or a scheduled task makes one');
 
       const d = await engine.createSession(tmp('bypass-confirm-start-work2'), {});
       await outcome(d.setOption('mode', 'bypassPermissions', { confirmed: true }));
@@ -164,11 +167,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const other = engineOf('start', {}, again, config, store);
     try {
       const d = await other.session(kept);
-      eq(modeOf(d).value, 'default', 'opened again, a conversation that was in Bypass permissions is in the default mode');
+      eq([modeOf(d).value, modeOf(d).bypassAgreed], ['bypassPermissions', true], 'opened again, a conversation that was in Bypass permissions is in it');
       await withTimeout(d.start(), 5000, 'the start of the one opened again');
-      eq(at(again.starts[0].args, '--permission-mode'), 'default', 'its program starts in the default mode');
-      await switched(again.starts[0], d.setOption('mode', 'bypassPermissions', { confirmed: true }));
-      eq(modeOf(d).value, 'bypassPermissions', 'picked again with the warning confirmed, it goes back into Bypass permissions');
+      eq(at(again.starts[0].args, '--permission-mode'), 'bypassPermissions', 'its program starts in it');
     } finally {
       await other.dispose();
     }
@@ -181,7 +182,7 @@ module.exports = async ({ eq, tmp, root }) => {
     try {
       const c = await engine.createSession(tmp('bypass-confirm-old-work'), {});
       await withTimeout(c.start(), 5000, 'the start');
-      eq([modeOf(c).value, at(fake.starts[0].args, '--permission-mode')], ['default', 'default'], 'the old setting on does not let a conversation start in Bypass permissions');
+      eq([modeOf(c).value, at(fake.starts[0].args, '--permission-mode')], ['bypassPermissions', 'bypassPermissions'], 'with the old setting on, a new conversation starts in its initial mode as with it off');
     } finally {
       await engine.dispose();
     }
@@ -205,10 +206,10 @@ module.exports = async ({ eq, tmp, root }) => {
     const engine = engineOf('file', {}, fake, config);
     try {
       const c = await engine.createSession(tmp('bypass-confirm-file-work'), {});
+      const before = modeOf(c);
       await withTimeout(c.start(), 5000, 'the start');
-      await settle();
-      eq([at(fake.starts[0].args, '--permission-mode'), c.permissionMode(), modeOf(c).value], ['default', 'default', 'default'],
-        'a settings file whose defaultMode is Bypass permissions starts the program in the default mode');
+      eq([before.value, before.bypassAgreed, at(fake.starts[0].args, '--permission-mode')], ['bypassPermissions', true, null],
+        'a settings file whose defaultMode is Bypass permissions is the mode shown before the program starts, and left to start the program, no other mode named');
     } finally {
       await engine.dispose();
     }
@@ -217,10 +218,9 @@ module.exports = async ({ eq, tmp, root }) => {
     try {
       const c = await engine2.createSession(tmp('bypass-confirm-says-work'), {});
       await withTimeout(c.start(), 5000, 'the start');
-      const back = await withTimeout(says.starts[0].next((m) => m.type === 'control_request' && m.request.subtype === 'set_permission_mode'), 3000, 'the switch back');
       await settle();
-      eq([back.request.mode, c.permissionMode()], ['default', 'default'],
-        'a program that says it started in Bypass permissions unconfirmed is switched to the default mode at once');
+      eq([says.starts[0].requests.some((r) => r.subtype === 'set_permission_mode'), c.permissionMode(), modeOf(c).bypassAgreed], [false, 'bypassPermissions', true],
+        'a program that says it started in Bypass permissions is left in it');
     } finally {
       await engine2.dispose();
     }

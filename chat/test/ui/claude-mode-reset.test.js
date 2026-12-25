@@ -37,7 +37,7 @@ function panelOf(conv) {
   return { panel, chat };
 }
 
-test('startingMode() returns the mode the setting names, maps manual and Bypass permissions to default, whatever the old setting that allowed it says, and returns none for an unusable setting', () => {
+test('startingMode() returns the mode the setting names, maps manual to default, gives Bypass permissions whatever the old setting that allowed it says, and returns none for an unusable setting', () => {
   assert.deepEqual([
     startingMode({ initialPermissionMode: 'manual' }),
     startingMode({ initialPermissionMode: 'acceptEdits' }),
@@ -47,7 +47,7 @@ test('startingMode() returns the mode the setting names, maps manual and Bypass 
     startingMode({ initialPermissionMode: '' }),
     startingMode({ initialPermissionMode: 'somethingNew' }),
     startingMode(null),
-  ], ['default', 'acceptEdits', 'plan', 'default', 'default', '', '', '']);
+  ], ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'bypassPermissions', '', '', '']);
 });
 
 test('a Claude Code page in another mode switches back to the starting mode, which is not saved as the last choice', async () => {
@@ -63,6 +63,17 @@ test('a Claude Code page in another mode switches back to the starting mode, whi
   chat.resetMode('default');
   await settle();
   assert.equal(c.calls.length, 1, 'a page already in the starting mode is left alone');
+  chat.dispose();
+});
+
+test('a starting mode of Bypass permissions goes with the confirmation the setting that names it gives, not kept as the last choice', async () => {
+  const c = conversation('claude', 'acceptEdits');
+  const { panel, chat } = panelOf(c);
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  chat.resetMode('bypassPermissions');
+  await settle();
+  assert.deepEqual(c.calls, [['mode', 'bypassPermissions', { keep: false, confirmed: true }]]);
   chat.dispose();
 });
 

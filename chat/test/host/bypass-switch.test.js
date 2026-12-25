@@ -8,8 +8,9 @@
  * (autoMode().bypassSwitch) asks "Switch to bypass permissions?" first, as the Claude Code panel does: the page lists
  * the choices (those only Shift+Tab reaches only then) and the one picked goes to the conversation's
  * answerBypassSwitch() through the host, which asks the mode's warning before an answer that switches back to it
- * (src/host/claude-bypass-ask.js): confirmed, the answer goes with `confirmed`; cancelled, the answer is Stay. Only the
- * mode menu asks the question: Shift+Tab passes over Bypass permissions.
+ * (src/host/claude-bypass-ask.js): confirmed, the answer goes with `confirmed`; cancelled, the answer is Stay. The mode
+ * menu asks the question, and so does Shift+Tab where it goes round to Bypass permissions (a conversation that has been
+ * in it), as Claude Code's panel asks it from either.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -78,11 +79,10 @@ test('an answer that switches back to Bypass permissions is Stay when its warnin
   x.dispose();
 });
 
-test('the mode menu asks first while the question is there, and Shift+Tab passes over Bypass permissions', () => {
+test('the mode menu and Shift+Tab ask first while the question is there', () => {
   assert.match(PAGE, /if \(row\.dataset\.mode === 'bypassPermissions' && CL && CL\.askBypassSwitch\(false\)\) return;/);
   /* Shift+Tab's move, from the message box and from the mode button with its menu open (stepMode). */
-  assert.match(PAGE, /const ring = sel \? \[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled && o\.value !== 'bypassPermissions'\)/);
-  assert.doesNotMatch(PAGE, /askBypassSwitch\(true\)/);
+  assert.match(PAGE, /if \(next === 'bypassPermissions' && CL && CL\.askBypassSwitch\(true\)\) return 'asked';/);
   assert.match(EXTRAS, /el\('h2', 'cl-dialog-title', 'Switch to bypass permissions\?'\)/);
   assert.match(EXTRAS, /In bypass permissions mode, Claude Code will not ask for your approval before running potentially dangerous commands\./);
 });
