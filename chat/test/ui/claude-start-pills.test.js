@@ -107,8 +107,8 @@ test('the page loads the files in place, and chat.js wires them in', () => {
   assert.match(PAGE, /const SP = AGENT === 'Claude Code' && window\.ClaudeStartPills \? window\.ClaudeStartPills : null;/, 'a Claude Code page only');
   assert.match(PAGE, /SP\.unsetName\(models\.list, models\.selection \|\| 'claude\/default', \{ pill: MN\.pillName, listed: \(m\) => m\.name, unlisted: \(id\) => MN\.fromId\(id, SP\.UNKNOWN\) \}\)/,
     'the model button names the pick, Default while the page has none, before a model runs');
-  assert.match(PAGE, /let effort = loading \|\| \(unset && unset\.unknown\) \? null : effortNow\(\);/, 'no effort after an unknown model');
-  assert.match(PAGE, /if \(opt && opt\.pending === true\) \{[\s\S]{0,200}?const held = SP\.heldEffort\(kept, name\);\n\s*if \(held !== null\) effort = held && effort \? \{ \.\.\.effort, name: held \} : null;/,
+  assert.match(PAGE, /const effort = loading \|\| \(unset && unset\.unknown\) \? null : modelWordsHeld\(effortNow\(\), name, unknown\);/, 'no effort after an unknown model');
+  assert.match(PAGE, /if \(opt && opt\.pending === true\) \{[\s\S]{0,200}?const held = SP\.heldEffort\(kept, name\);\n\s*if \(held === null\) return effort;\n\s*return held && effort \? \{ \.\.\.effort, name: held \} : null;/,
     'while the effort is pending the button takes the effort kept for its model');
   assert.match(PAGE, /const words = SP\.keptWords\(name, effort \? effort\.name : ''\);[\s\S]{0,200}?window\.localStorage\.setItem\(SP\.WORDS_KEY, words\);/,
     'and keeps its words once a program has said');
