@@ -193,7 +193,7 @@ async function run(t) {
           `claude-start-look, ${name}: the line under it is ${kind === 'dark' ? "the panel's quiet ink .03 lighter" : kind === 'light' ? "the panel's quiet ink" : "the theme's text colour"}`, { got: b.box[1] && b.box[1].colour, want: b.hint });
         if (kind === 'dark') {
           await shot('claude-start-look-02-ring-box-dark', { features: ['claude-start-look'], part: EDITOR,
-            expect: 'A new Claude Code chat tab in Dark Modern with no messages, the pointer on the context ring left of the model\'s name. Over the left part of the message box a small rounded box holds "100% of context remaining until auto-compact." in light text, either on one line or broken so that "auto-compact." starts the second line whole (never "auto-" at a line\'s end and "compact." alone under it), and under it in smaller, dimmer grey "Click to see usage or compact.". No model name, figures or table in the box.' });
+            expect: 'A new Claude Code chat tab in Dark Modern with no messages, the pointer on the context ring left of the model\'s name. Over the left part of the message box a small rounded box holds "100% of context remaining until auto-compact." in light text, either on one line or broken so that "auto-compact." starts the second line whole (never "auto-" at a line\'s end and "compact." alone under it), and under it in smaller, dimmer grey "Click to see what fills the context. You can compact from there.", on one line or two. No model name, figures or table in the box.' });
         }
       }
       await pointerAway(t.page, f, until);

@@ -136,7 +136,7 @@ async function run(t) {
     check(!!r.ring && !r.ring.status && !r.ring.lines.some((l) => /Couldn.t load/.test(l)), 'it has no line saying the context usage could not load', r.ring);
     check(!!r.ring && /^20(\.0)?k \/ 200(\.0)?k tokens \(10%\)$/.test(r.ring.figures), 'the count says 20k of 200k tokens, 10%', r.ring && r.ring.figures);
     await shot('opencode-page-looks-01-ring', { features: ['opencode-page-looks'], part: EDITOR,
-      expect: 'An OpenCode chat tab with a turn that ran "seq 1 60"; over the left part of the message box, the box over the context ring: "88% of context remaining until auto-compact.", under it "Click to see usage or compact." or "Click to see usage.", then the model "Claude Haiku 4.5 (Global cross-region inference)" in full on two lines, with "20.0k / 200.0k tokens (10%)" at the right of its first line. Not: the name cut short with an ellipsis, or a grey line "Couldn\'t load context usage…".' });
+      expect: 'An OpenCode chat tab with a turn that ran "seq 1 60"; over the left part of the message box, the box over the context ring: "88% of context remaining until auto-compact.", under it "Click to see what fills the context. You can compact from there." or "Click to see what fills the context.", then the model "Claude Haiku 4.5 (Global cross-region inference)" in full on two lines, with "20.0k / 200.0k tokens (10%)" at the right of its first line. Not: the name cut short with an ellipsis, or a grey line "Couldn\'t load context usage…".' });
     await page.mouse.move(2, 2).catch(() => {});
     // With no point (compaction.auto off), how much of the window is left.
     await post('fold', false);

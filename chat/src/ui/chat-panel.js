@@ -587,6 +587,9 @@ function publishDiffs() {
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
    instruction files, skills or memory files change between turns. */
 const CONTEXT_FRESH_MS = 20000;
+/* How long an answer to contextUsage is waited for: longer than the 30 seconds the Claude engine gives its program, so
+   that one the agent did not give fails here rather than being waited for until the tab closes, and the next ask goes. */
+const CONTEXT_ASK_MS = 40000;
 /* The id of the view's latest compaction that completed, '' for none. */
 function lastCompaction(state) {
   const items = state && Array.isArray(state.items) ? state.items : [];
@@ -980,6 +983,7 @@ class ChatPanel {
    *   links?: { current(): { rev: number, list: object[] }, onDidChange(fn: () => void): { dispose(): void }, open(sourceId: string, sessionId: string): unknown },
    *   vscode?: object,
    *   now?: () => number,
+   *   contextAskMs?: number, how long an answer to contextUsage is waited for (CONTEXT_ASK_MS),
    *   log?: (line: string) => void,
    *   onEarlier?: (older: object[], before: number) => void,
    * }} opts
@@ -998,6 +1002,7 @@ class ChatPanel {
     this.reloadingHistory = false;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
+    this.contextAskMs = Number(opts.contextAskMs) > 0 ? Number(opts.contextAskMs) : CONTEXT_ASK_MS;
     /* The timer of the wait before the next request's diff opens (followQueue), and those that set and clear it. */
     this.queueTimer = null;
     this.setTimer = typeof opts.setTimer === 'function' ? opts.setTimer : setTimeout;
@@ -2957,7 +2962,15 @@ ${files.scripts}
     if (last && last.size === size && last.compaction === compaction && last.model === model && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
     this.post({ type: 'contextUsage', state: 'loading' });
-    Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
+    /* An answer that does not come in contextAskMs fails, and frees the next ask: one that never comes (a request left
+       in a conversation host that handed over, or a host that does not answer) would otherwise hold every later one. */
+    let timer = null;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer came in ${Math.round(this.contextAskMs / 1000)} seconds`)), this.contextAskMs);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+    });
+    Promise.race([Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })), late]).then((u) => {
+      clearTimeout(timer);
       this.contextAsking = false;
       const ev = contextEventOf(u);
       if (ev && !this.disposed) this.dispatch(ev);
@@ -2968,6 +2981,7 @@ ${files.scripts}
          the box over the ring and the dialog show the totals they have, as the Claude Code panel shows its two lines. */
       this.post({ type: 'contextUsage', state: ev ? 'done' : 'none' });
     }, (err) => {
+      clearTimeout(timer);
       this.contextAsking = false;
       if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });
     });
@@ -3356,9 +3370,21 @@ ${files.scripts}
       })
       .then(() => {
         this.loadingModels = null;
+        this.windowFromList();
         this.postModels();
       });
     return this.loadingModels;
+  }
+
+  /* The window the model list now gives the conversation's model, where the view has none from the agent's usage for
+     it: one the engine learned since the page was given the model (a Claude Code program's get_usage answer as it
+     starts, src/engines/claude/index.js windowsLearned). */
+  windowFromList() {
+    const m = this.state.model;
+    if (this.disposed || !m || !m.id || m.windowFromUsage) return;
+    const row = (this.models || []).find((x) => x && x.id === m.id);
+    const w = row && Number(row.contextWindow) > 0 ? Number(row.contextWindow) : 0;
+    if (w && w !== m.contextWindow) this.dispatch({ type: 'ui.model', model: { id: m.id, name: m.name || row.name || m.id, vendor: m.vendor || row.vendor || '', contextWindow: w } });
   }
 
   postModels() {

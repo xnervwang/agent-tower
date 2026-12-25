@@ -76,8 +76,8 @@ async function run(t) {
   try {
     const ended = await conv.send(`[turn:t4-context-usage] ${USED}`, (r) => r.log.includes(`holds ${USED} tokens`) && !!r.last, 60000);
     if (!check(!!ended, "t4-context-switch: the stand-in's turn ends with its reply", ended || await conv.read())) return;
-    const first = await ringIs('13% context used, see usage or compact');
-    check(!!first, 'on Stand-in, a window of 200,000 tokens, the ring is named for 13% in use', first ? first.ring : await conv.read());
+    const first = await ringIs('13% context used. Opens the context breakdown');
+    check(!!first, 'on Stand-in, a window of 200,000 tokens, the ring is named for 13% in use before the program says where it compacts', first ? first.ring : await conv.read());
 
     // CS1. The model list draws the model in use in the weight of the others, and each line under a name at .85em.
     const menu = await openMenu();
@@ -94,7 +94,7 @@ async function run(t) {
 
     // CS2. Picked with no message sent, the [1m] version: the program switches and the ring counts in its window at once.
     const toLong = await pick(LONG);
-    const long = await ringIs('3% context used, see usage or compact');
+    const long = await ringIs('3% context used. Opens the context breakdown');
     const said = toLong.since();
     const switched = said.findIndex((r) => r.subtype === 'set_model' && r.model === 'claude-stand-in-1[1m]');
     check(!!long && switched >= 0 && said.slice(switched + 1).some((r) => r.subtype === 'get_context_usage') && toLong.sent() === 0,
@@ -106,7 +106,7 @@ async function run(t) {
     check(!!box && box.remaining[0] === '97% of context remaining until auto-compact.' && box.figures === '26.0k / 1.0M tokens (3%)',
       'hovered, the box over the ring counts in the new window: 97% of context remaining until auto-compact. and 26.0k / 1.0M tokens (3%)', box);
     await shot('t4ctx-switch-hover', { features: ['claude-context-model-switch'], part: EDITOR,
-      expect: 'A Claude Code chat tab whose model button under the message box reads "Stand-in (1M context)". Over the left part of the message box, a framed box whose first line reads "97% of context remaining until auto-compact.", then "Click to see usage or compact.", then a bold line with the model\'s id at its left and "26.0k / 1.0M tokens (3%)" at its right; the message box, which has the keyboard, has the orange edge of a Claude Code page. The log has one message and one reply, "The context now holds 26000 tokens.", whose figures still say "ctx 13%": no message has been sent since.' });
+      expect: 'A Claude Code chat tab whose model button under the message box reads "Stand-in (1M context)". Over the left part of the message box, a framed box whose first line reads "97% of context remaining until auto-compact.", then "Click to see what fills the context. You can compact from there.", then a bold line with the model\'s id at its left and "26.0k / 1.0M tokens (3%)" at its right; the message box, which has the keyboard, has the orange edge of a Claude Code page. The log has one message and one reply, "The context now holds 26000 tokens.", whose figures still say "ctx 13%": no message has been sent since.' });
     const dialog = await openDialog(t, f, (d) => !!d.figures);
     check(!!dialog && dialog.figures === '26k / 1M tokens (3%)' && dialog.model === 'Stand-in',
       'the Context usage dialog a click on the ring opens is headed by the model and 26k / 1M tokens (3%)', dialog && { model: dialog.model, figures: dialog.figures, modelTitle: dialog.modelTitle });
@@ -119,19 +119,19 @@ async function run(t) {
 
     // CS3. The next reply on the [1m] version: its figures give its share of the new window.
     const next = await conv.send(`[turn:t4-context-usage] ${USED}`, (r) => r.figures.length >= 2, 60000);
-    check(!!next && /\bctx 3%/.test(next.last) && next.ring.label === '3% context used, see usage or compact',
+    check(!!next && /\bctx 3%/.test(next.last) && next.ring.label === '3% context used. Opens the context breakdown',
       'the next reply, on Stand-in (1M context), has ctx 3% in its figures, the share the ring is named for', next && { last: next.last, ring: next.ring });
 
     // CS4. Back on Stand-in: the ring, the box and the dialog count in a window of 200,000 again.
     const back = await openMenu();
     check(!!back && back.find((r) => r.current) && back.find((r) => r.current).id === LONG, 'the list now checks Stand-in (1M context)', back);
     const toPlain = await pick(PLAIN);
-    const plain = await ringIs('13% context used, see usage or compact');
+    const plain = await ringIs('16% context used. Opens the context breakdown');
     const box2 = await hoverRing(t, f, (b) => /26\.0k \/ 200\.0k/.test(b.figures));
     const dialog2 = await openDialog(t, f, (d) => /200k/.test(d.figures));
     check(!!plain && !!box2 && box2.remaining[0] === '84% of context remaining until auto-compact.' && box2.figures === '26.0k / 200.0k tokens (13%)'
       && !!dialog2 && dialog2.figures === '26k / 200k tokens (13%)' && toPlain.sent() === 0,
-    'back on Stand-in, the ring is named for 13% again at once, the box says 84% of context remaining until auto-compact. and 26.0k / 200.0k tokens (13%), and the dialog 26k / 200k tokens (13%)',
+    'back on Stand-in, the ring is named for 16% of the 167,000 where the program compacts at once, the box says 84% of context remaining until auto-compact. and 26.0k / 200.0k tokens (13%), and the dialog 26k / 200k tokens (13%)',
     { ring: plain ? plain.ring : null, box: box2, dialog: dialog2 && dialog2.figures, control: toPlain.since(), messages: toPlain.sent() });
     await closeDialog(t, f);
   } finally {

@@ -14368,7 +14368,7 @@
     paintThreshold();
     /* What the box over the ring says, read out for the ring itself, as the Claude Code panel names its ring; the box has
        the rest. */
-    ring.setAttribute('aria-label', LOOK === 'panel' && CU ? CU.ringName(pct, usageCompacts()) : pct == null ? 'Context usage' : LOOK === 'codex'
+    ring.setAttribute('aria-label', LOOK === 'panel' && CU ? CU.ringName(pct) : pct == null ? 'Context usage' : LOOK === 'codex'
       ? `Context: ${pct}% of the window in use.${caps.compact === true ? ' Click to compact this conversation now.' : ''}`
       : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
@@ -16080,7 +16080,7 @@
   const agentHas = (name) => commands.some((c) => c && c.name === name);
   /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. Claude Code
      always has /compact, also before its program has listed its commands with the first reply, so a new conversation's
-     ring is named "see usage or compact" as the Claude Code panel names its own. */
+     box says that compacting is done from the dialog, as the Claude Code panel's box offers to compact. */
   const usageCompacts = () => AGENT === 'Claude Code' || agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
   function fillCtxBox() {
@@ -16093,7 +16093,8 @@
     for (const line of R.meterLines(head, optionSels.effort.dataset.current || '', meterPlan)) out.push(el('div', 'ctx-meter', line));
     if (m.figures) {
       const top = el('div', 'ctx-head');
-      top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
+      /* Named as the Context usage dialog names it (context-usage.js modelOf), before the account comes and after. */
+      top.append(el('span', 'ctx-model', CU ? CU.modelOf(head, models.list) : m.model), el('span', 'ctx-figures', m.figures));
       out.push(top);
     }
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
@@ -21374,8 +21375,8 @@
       programVersion = typeof m.version === 'string' ? m.version : '';
       nameSentCommands();
       if (!ctxBox.hidden) fillCtxBox();
-      /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
-      if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }
+      /* Whether the dialog offers to compact follows the agent's commands. */
+      if (usage) usage.refresh();
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();

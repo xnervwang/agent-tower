@@ -490,13 +490,13 @@ test('a usage event that carries the context window gives the share from the fir
   assert.equal(vm.head(s).contextWindow, 500000);
 });
 
-test('a reported window does not replace the one the model list gave', () => {
+test('a reported window replaces the one the model list gave, which is at most an earlier report', () => {
   const s = run([
     { type: 'turnStart', turnId: 't1', at: T0 },
     { type: 'usage', input: 0, output: 0, contextUsed: 20000, contextWindow: 100000 },
     { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 2000 },
   ]);
-  assert.equal(vm.head(s).contextWindow, 200000);
+  assert.equal(vm.head(s).contextWindow, 100000);
   assert.equal(s.items[s.items.length - 1].contextPct, 20, 'the turn uses what the agent reported for it');
 });
 
@@ -691,9 +691,9 @@ test('the ring takes the latest window the usage events report while the model l
   const again = vm.reduce(s, { type: 'ui.model', model: { id: 'codex/gpt-6.2-sol', name: 'gpt-6.2-sol', contextWindow: 0 } }, T0 + 4000);
   assert.equal(vm.head(again).contextWindow, 475000, 'the same model named again without a window keeps it');
   const listed = vm.reduce(s, { type: 'ui.model', model: { id: 'codex/gpt-6.2-sol', name: 'gpt-6.2-sol', contextWindow: 448400 } }, T0 + 4000);
-  assert.equal(vm.head(listed).contextWindow, 448400, "the model's own window comes first");
+  assert.equal(vm.head(listed).contextWindow, 475000, 'the window the agent reported for this load stays over the one the list kept');
   const after = vm.reduce(listed, { type: 'usage', input: 1, output: 1, contextUsed: 1000, contextWindow: 258400 }, T0 + 5000);
-  assert.equal(vm.head(after).contextWindow, 448400, 'and a usage event does not replace it');
+  assert.equal(vm.head(after).contextWindow, 258400, 'and the next report replaces it');
 });
 
 test('a Codex reply\'s figures name its model with only the openai. taken off, and a turn under a second says 0s', () => {
