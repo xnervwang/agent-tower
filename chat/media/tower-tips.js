@@ -149,9 +149,9 @@
       zh: ['Conversations 侧栏的依赖图按钮，画出对话之间谁在等谁。'],
       'zh-tw': ['Conversations 側欄的依賴圖按鈕，畫出對話之間誰在等誰。'] }),
     tip('agent-map', 'chat.md#agent-map', [], {
-      en: ['The button right after Focus opens this conversation\'s Agent map.'],
-      zh: ['点 Focus 后面的按钮，打开这个对话的 Agent map。'],
-      'zh-tw': ['點 Focus 後面的按鈕，開啟這個對話的 Agent map。'] }),
+      en: ['The background pill under the message box opens Agent map.'],
+      zh: ['点输入框下的后台胶囊，打开这个对话的 Agent map。'],
+      'zh-tw': ['點輸入框下的背景膠囊，開啟這個對話的 Agent map。'] }),
     tip('antigravity', 'antigravity.md#start-an-antigravity-conversation', ['antigravityOffered'], {
       en: ['Pick Antigravity on the New bar to chat with Google\'s agent.'],
       zh: ['在 New 栏选 Antigravity，就能和 Google 的 agent 对话。'],
@@ -189,7 +189,7 @@
       zh: ['每个编辑器右上角也有依赖图按钮，点开就看谁在等谁。'],
       'zh-tw': ['每個編輯器右上角也有依賴圖按鈕，點開就看誰在等誰。'] }),
     tip('scheduled-filter', 'scheduled-tasks-manage.md#conversations-with-an-alarm-clock', ['scheduledTasks'], {
-      en: ['Filter by Scheduled to see where your scheduled tasks write.'],
+      en: ['Tick Scheduled in the filter to list scheduled conversations.'],
       zh: ['标题前有闹钟的对话会收到定时任务；漏斗里勾 Scheduled 只看它们。'],
       'zh-tw': ['標題前有鬧鐘的對話會收到排程任務；漏斗勾 Scheduled 只看它們。'] }),
     tip('resources-view', 'resources.md#the-resources-view', ['resources', 'conversationsView'], {
@@ -201,9 +201,9 @@
       zh: ['Agent map 里的 Dependencies 打开依赖图，把这个对话放在正中。'],
       'zh-tw': ['Agent map 裡的 Dependencies 開啟依賴圖，把這個對話放在正中央。'] }),
     tip('map-table', 'chat.md#agent-map', [], {
-      en: ['Click the background pill, then Table, to stop running work.'],
-      zh: ['点输入框下的后台胶囊打开 Agent map，切到 Table 能停掉在跑的活。'],
-      'zh-tw': ['點輸入框下的背景膠囊開啟 Agent map，切到 Table 能停止執行中的工作。'] }),
+      en: ['Agent map\'s Table can open, stop or pause running work.'],
+      zh: ['Agent map 切到 Table，能打开、停掉或暂停在跑的活。'],
+      'zh-tw': ['Agent map 切到 Table，能開啟、停止或暫停執行中的工作。'] }),
     tip('stalled-turn', 'supervisor.md#when-a-turn-keeps-working-without-a-change-to-the-plan', ['workPlan'], {
       en: ['A supervisor hears of a turn stuck 30 minutes on the same plan.'],
       zh: ['对话一个回合干了 30 分钟计划都没变，它的主管会收到提醒。'],
