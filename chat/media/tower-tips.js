@@ -61,7 +61,7 @@
       zh: ['点底部 Conversations 面板里的问题，就在 Answer 里直接回答。'],
       'zh-tw': ['點底部 Conversations 面板裡的問題，就在 Answer 裡直接回答。'] }),
     tip('groups', 'organize-conversations.md#group-conversations', [], {
-      en: ['New Group in the Conversations sidebar makes groups of your own.'],
+      en: ['New Group in Conversations makes groups of your own.'],
       zh: ['在 Conversations 侧栏点 New Group，按自己的方式给对话分组。'],
       'zh-tw': ['在 Conversations 側欄點 New Group，依自己的方式替對話分組。'] }),
     tip('focus', 'claude.md#focus-view', [], {
@@ -81,7 +81,7 @@
       zh: ['给回复加书签，之后从 Bookmarks 面板一点就回到那里。'],
       'zh-tw': ['替回覆加上書籤，之後從 Bookmarks 面板一點就回到那裡。'] }),
     tip('temporary', 'temporary-conversations.md#start-a-temporary-conversation', [], {
-      en: ['Turn on the hourglass beside New for a conversation that isn\'t kept.'],
+      en: ['The hourglass by New makes the next conversation temporary.'],
       zh: ['打开 New 旁边的沙漏，下一个对话就是临时的，关掉后自动删除。'],
       'zh-tw': ['開啟 New 旁邊的沙漏，下一個對話就是臨時對話，關閉後自動刪除。'] }),
     tip('resources', 'resources.md#what-deleting-a-conversation-removes', ['resources'], {
@@ -89,11 +89,11 @@
       zh: ['删除对话时，可以把它为干活建的文件和 worktree 一起清掉。'],
       'zh-tw': ['刪除對話時，可以把它為工作建立的檔案和 worktree 一併清除。'] }),
     tip('fork', 'organize-conversations.md#the-row-menu', [], {
-      en: ['Right-click a conversation and choose Fork Conversation to copy it.'],
-      zh: ['在对话的右键菜单里选 Fork Conversation，复制一份换条路试。'],
+      en: ['Right-click a conversation, then Fork Conversation, to copy it.'],
+      zh: ['右键对话选 Fork Conversation，复制一份换条路试。'],
       'zh-tw': ['在對話的右鍵選單選 Fork Conversation，複製一份換個方向試。'] }),
     tip('to-decide', 'plan-bar.md#read-the-bar', ['workPlan', 'planBar'], {
-      en: ['Click "to decide" on the plan bar to answer the plan\'s questions.'],
+      en: ['Click "to decide" on the plan bar to answer its questions.'],
       zh: ['点输入框上方计划栏里的 to decide，回答计划里的问题。'],
       'zh-tw': ['點輸入框上方計畫列的 to decide，回答計畫裡的問題。'] }),
     tip('reopen', 'conversations.md#reopen-a-closed-conversation', ['reopenShortcut'], {
@@ -125,7 +125,7 @@
       zh: ['把对话 Pin 住，它就不会被自动归档或删除。'],
       'zh-tw': ['把對話 Pin 住，它就不會被自動封存或刪除。'] }),
     tip('messages', 'messages.md#how-a-message-arrives', ['workPlan'], {
-      en: ['Conversations can message each other: ask one to tell another.'],
+      en: ['A conversation can message another: just ask it to.'],
       zh: ['对话之间能互发消息：让一个对话去告诉另一个。'],
       'zh-tw': ['對話之間能互傳訊息：讓一個對話去告訴另一個。'] }),
     tip('navigate', 'chat.md#moving-between-messages-and-conversations', ['conversationNavigation'], {
@@ -145,7 +145,7 @@
       zh: ['Conversations 侧栏的 Account & usage 列出各家的用量和额度。'],
       'zh-tw': ['Conversations 側欄的 Account & usage 列出各家的用量與額度。'] }),
     tip('dependencies', 'conversations.md#see-who-waits-on-whom', ['workPlan'], {
-      en: ['The Conversations sidebar\'s dependencies button maps who waits on whom.'],
+      en: ['Conversations\' hierarchy button maps who waits on whom.'],
       zh: ['Conversations 侧栏的依赖图按钮，画出对话之间谁在等谁。'],
       'zh-tw': ['Conversations 側欄的依賴圖按鈕，畫出對話之間誰在等誰。'] }),
     tip('agent-map', 'chat.md#agent-map', [], {
@@ -161,19 +161,19 @@
       zh: ['定时任务那一行的 Show All Runs 列出它的每一次运行。'],
       'zh-tw': ['排程任務那一列的 Show All Runs 列出它的每一次執行。'] }),
     tip('temporary-runs', 'scheduled-tasks-new-conversations.md#temporary-conversations', ['scheduledTasks', 'scheduledNewConversations'], {
-      en: ['A scheduled task can run each time in a new temporary conversation.'],
+      en: ['A scheduled task can run each time in a temporary conversation.'],
       zh: ['定时任务可以每次都开一个临时对话来跑，跑完自动删。'],
       'zh-tw': ['排程任務可以每次都開一個臨時對話來執行，結束後自動刪除。'] }),
     tip('run-closed', 'scheduled-tasks-closed.md#the-run-while-closed-button', ['scheduledTasks'], {
-      en: ['Turn on Run While Closed and scheduled tasks run with VS Code closed.'],
+      en: ['Run While Closed: scheduled tasks run with VS Code closed.'],
       zh: ['打开定时任务视图顶上的「关闭时也运行」，VS Code 关着也照跑。'],
       'zh-tw': ['開啟排程任務頂端的 Run While Closed，VS Code 關著也照常執行。'] }),
     tip('install-agent', 'install-agents.md#let-agent-tower-install-it', [], {
-      en: ['Missing an agent? Run Agent Tower: Install an Agent\u2026 to install it.'],
+      en: ['Missing an agent? Agent Tower: Install an Agent\u2026 installs it.'],
       zh: ['缺哪个 agent，就运行 Agent Tower: Install an Agent\u2026 直接装上。'],
       'zh-tw': ['缺哪個 agent，就執行 Agent Tower: Install an Agent\u2026 直接安裝。'] }),
     tip('offered-agents', 'conversations.md#choose-which-agents-are-offered', [], {
-      en: ['Turn agents off in Settings to keep them out of the New bar\'s menu.'],
+      en: ['Turn an agent off in Settings to hide it from the New bar\'s menu.'],
       zh: ['在设置里取消勾选不用的 agent，New 的菜单就不再列出它。'],
       'zh-tw': ['在設定裡取消勾選不用的 agent，New 的選單就不再列出它。'] }),
     tip('handed-rows', 'plan-bar.md#waiting-rows-in-the-hover-lists', ['workPlan', 'planBar'], {
@@ -185,7 +185,7 @@
       zh: ['标签页卡在 Opening\u2026 时点 Try again，就地重新打开，不用回列表。'],
       'zh-tw': ['分頁卡在 Opening\u2026 時點 Try again，就地重新開啟，不用回清單。'] }),
     tip('editor-graph', 'conversations.md#see-who-waits-on-whom', ['workPlan', 'tabBarButton'], {
-      en: ['The hierarchy button atop every editor opens the dependency graph.'],
+      en: ['Each editor\'s hierarchy button opens the dependency graph.'],
       zh: ['每个编辑器右上角也有依赖图按钮，点开就看谁在等谁。'],
       'zh-tw': ['每個編輯器右上角也有依賴圖按鈕，點開就看誰在等誰。'] }),
   ]);
