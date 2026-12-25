@@ -125,6 +125,22 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   const dr = await api.windowAction('draft', { sessionId: id }, { key: `opencode:${id}` });
   eq([viaChat, dr.outcome], [1, 'drafted'], 'the window attached to the conversation is asked first');
   chatSock.write = origWrite;
+  /* With a list of tests, the windows each names are asked in its order, and the answer says whose window gave it. */
+  {
+    const { createWindowActions } = require(path.join(root, 'src', 'agent-host', 'window-actions.js'));
+    const order = [];
+    const wins = ['a', 'b', 'c', 'd'].map((name) => ({ name, actions: ['draft'] }));
+    const answers = { a: 'notHere', b: 'notHere', c: 'drafted', d: 'drafted' };
+    const wa = createWindowActions({ conns: () => wins, send: (c, msg) => { order.push(c.name); setImmediate(() => wa.answer(c, { id: msg.params.id, result: { outcome: answers[c.name] } })); return true; } });
+    const got = await wa.run('draft', {}, { prefer: [(c) => c.name === 'c', (c) => c.name === 'b'] });
+    eq([order, got], [['c'], { outcome: 'drafted', tier: 0 }], 'the windows the first test names are asked first');
+    order.length = 0;
+    answers.c = 'notHere';
+    eq([await wa.run('draft', {}, { prefer: [(c) => c.name === 'c', (c) => c.name === 'b'] }), order], [{ outcome: 'drafted', tier: -1 }, ['c', 'b', 'a', 'd']],
+      'then those the second names, then the others in the order they connected, and the answer says none of the tests named the one that gave it');
+    order.length = 0;
+    eq([await wa.run('draft', {}, { prefer: (c) => c.name === 'd' }), order], [{ outcome: 'drafted' }, ['d']], 'a single test gives the answer as the window gave it');
+  }
 
   /* A message from another conversation goes to the conversation as it came, also where it runs tools without asking:
      no window is asked to put it in a message box. */

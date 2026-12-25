@@ -823,6 +823,16 @@ const CLOSED = "Closed: the conversation's tab was closed; it is not deleted and
 const DRAFTED_HERE = "Drafted: it is now the draft of that question in Agent Tower's Answer view, in the VS Code window that "
   + 'shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one '
   + 'line that it is there.';
+/* Where the conversation host put it in another window's Answer view, as its answer says (`where`). */
+const DRAFTED_IN = {
+  conversation: 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in the VS Code window that '
+    + 'shows that conversation, since no VS Code window shows you. Nothing was sent; the user may change it and send it '
+    + 'as their own answer. Tell the user in one line that it is there, in the window that shows that conversation.',
+  other: 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in a VS Code window that shows '
+    + 'neither you nor that conversation, since no window that shows either took it. Nothing was sent; the user may '
+    + 'change it and send it as their own answer. Tell the user in one line that it is in the Answer view of another '
+    + 'VS Code window.',
+};
 
 const ACTION_KINDS = ['open', 'resume', 'close', 'archive', 'transfer', 'draft'];
 
@@ -1130,7 +1140,7 @@ function _action_said(result, kind, local, lines, outcome, reason) {
   /* With a reason, the conversation had no tab, and the reason says what closing it did. */
   if (kind === 'close') return outcome === 'submitted' ? [[...lines, truthy(reason) ? `Closed: ${end(reason)}` : CLOSED], true] : fail();
   if (kind === 'draft') {
-    if (outcome === 'drafted') return [[...lines, DRAFTED_HERE], true];
+    if (outcome === 'drafted') return [[...lines, own(DRAFTED_IN, py_str(get(result, 'where'))) ? DRAFTED_IN[get(result, 'where')] : DRAFTED_HERE], true];
     if (outcome === 'kept') return [[...lines, 'Not drafted: the user has written their own answer to it there, and that stays.'], false];
     return [[...lines, `Not drafted: ${end(reason || outcome || 'no answer')}`], false];
   }

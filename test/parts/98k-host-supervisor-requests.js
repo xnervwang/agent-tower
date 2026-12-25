@@ -19,6 +19,8 @@
  *     and ticked; a temporary one is registered as the host's, with no window asked;
  *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
  *     others go to a window;
+ *   - draft: the windows showing the supervisor are asked before those showing the conversation, and the answer says
+ *     whose window took it;
  *   - a request only the user may make is refused when the latest message typed in the supervisor is one Agent Tower
  *     typed there for someone else (src/supervisors/typed.js), and carried out once the user has typed after it.
  */
@@ -46,11 +48,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const project = tmp('host-sup-project');
   const other = tmp('host-sup-other');
   const listeners = new Set();
-  const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [], leadAt: [] };
+  const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [], leadAt: [], actionOpts: [] };
   /* What a delivery to a conversation the host just created finds in the table: whether the supervisor manages it, and
      its lead. */
   let made = new Set();
   let refuse = '';
+  /* Which window list (window-actions.js `tier`) took a draft: 0 the supervisor's, 1 the conversation's, -1 another. */
+  let draftTier = 0;
   /* Host records by host key: attached is how many windows have a chat page of it open. */
   const recs = new Map([[`claude:${SUP}`, { attached: 1 }], [`claude:${M}`, { attached: 0 }], [`claude:${IDLE}`, { attached: 1 }]]);
   const rows = new Map([SUP, M, IDLE, NR].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
@@ -71,8 +75,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       if (refuse) return { outcome: 'notReceived', reason: refuse };
       return { outcome: 'submitted', reason: '' };
     },
-    windowAction: async (name, args) => {
+    windowAction: async (name, args, opts) => {
       log.actions.push([name, args]);
+      log.actionOpts.push([name, opts || {}]);
+      if (name === 'draft') return { outcome: 'drafted', reason: '', tier: draftTier };
       /* The chat page a window opens attaches to the host's record a moment later. */
       if (name === 'openHere') { const hk = `claude:${args.sessionId}`; setTimeout(() => { if (recs.get(hk)) recs.get(hk).attached = 1; }, 30); }
       if (name === 'archive') return { outcome: 'done', reason: '', results: args.sessionIds.map((id) => ({ sessionId: id, outcome: 'archived', reason: '' })) };
@@ -193,6 +199,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const o3 = await ask({ action: 'open', to: other, text: 'Start the notes.', temp: false, show: true, call: { tool: SCRIPT, text: 'Start the notes.', folder: other, temp: false, show: true } });
     eq([o3 && o3.outcome, o3 && o3.shown, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => a.open), log.attachedAt.slice(-1)], ['submitted', 'front', ['show'], [1]],
       'with --show its tab opens in front first, and its first message is delivered once its chat page has attached');
+
+    /* ── draft ── */
+    const draft = () => ask({ action: 'draft', to: M, row: '2', text: 'Yes, merge it.', call: { tool: SCRIPT, text: 'Yes, merge it.', to: M, row: '2' } });
+    log.actionOpts.length = 0;
+    const where = [];
+    for (const t of [0, 1, -1]) { draftTier = t; const r = await draft(); where.push([r && r.outcome, r && r.where]); }
+    eq([where, log.actionOpts.filter(([n]) => n === 'draft').map(([, o]) => [o.first, o.key])],
+      [[['drafted', 'steward'], ['drafted', 'conversation'], ['drafted', 'other']], [[`claude:${SUP}`, `claude:${M}`], [`claude:${SUP}`, `claude:${M}`], [`claude:${SUP}`, `claude:${M}`]]],
+      'a draft is asked first of the windows that show the supervisor, then of those that show the conversation, and the answer says whose window took it');
 
     /* ── archive ── */
     rows.get(M).activity = 'working';
