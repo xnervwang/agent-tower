@@ -6,11 +6,11 @@
 /*
  * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js, which runs it after its other
  * steps. Only the fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with
- * a wait and a rate limit, clears it when the attempt starts, then replies; meanwhile the working line says "Server
- * overloaded" in place of the turn's word, as the Claude Code panel's new look shows that reason on its spinner row,
- * and has a note under it with the wait and the attempt, but not the error's own words. A second turn's retry follows
- * an error that names none of the panel's reasons, a token that expired: the working line keeps the turn's word, and
- * the note ends with the error's words. Then the failed turns, drawn as the Claude Code panel's new look draws them: a
+ * a wait and an overloaded server, clears it when the attempt starts, then replies; meanwhile the working line says
+ * "Server overloaded" in place of the turn's word, as the Claude Code panel's new look shows that reason on its spinner
+ * row, and has a note under it with the wait and the attempt, but not the error's own words. The next turns' retries
+ * follow errors that name no such reason, a rate limit and a token that expired: the working line keeps the turn's
+ * word, and the note ends with the error's words, as OpenCode's TUI shows a retry. Then the failed turns, drawn as the Claude Code panel's new look draws them: a
  * turn the provider fails is a row with a red dot, its time, its first words in red, Copy and Switch model, and no
  * figures (Switch model opens the model list with no focus ring on its highlighted row until a key moves it, even
  * though the message was just sent with Enter); one whose program quits is a red box over the log with Details, Show
@@ -44,14 +44,14 @@ async function run(t) {
   });
   const retrying = await until(async () => { const s = await status(); return s && s.note ? s : null; }, 15000, 100);
   check(!!retrying && retrying.cls === 'working' && retrying.word === 'Server overloaded' && retrying.retry === 'quiet'
-    && /^Retrying in \d+s · attempt 2$/.test(retrying.note) && !/Too many requests/.test(retrying.text),
-    'while OpenCode waits to retry a rate-limited call, the working line says Server overloaded in place of its word and the note under it gives the seconds left and the attempt', retrying);
+    && /^Retrying in \d+s · attempt 2$/.test(retrying.note) && !/Overloaded \(fake backend\)/.test(retrying.text),
+    'while OpenCode waits to retry a call the server is overloaded for, the working line says Server overloaded in place of its word and the note under it gives the seconds left and the attempt', retrying);
   check(!!retrying && retrying.inLog && retrying.beforeQueue && retrying.below && retrying.left === retrying.mineLeft,
     'the status line is in the log, under your message and at its left, over the queue', retrying);
   if (retrying) {
     await page.mouse.move(2, 450);
     await shot('r1-retrying', { features: ['retry notice'],
-      expect: 'In the log, right under the user message, the working line: three dots standing still and "Server overloaded", with no time after it; on the line under it, in smaller grey figures starting under those words, "Retrying in Ns · attempt 2". No error words about too many requests, no reply yet.',
+      expect: 'In the log, right under the user message, the working line: three dots standing still and "Server overloaded", with no time after it; on the line under it, in smaller grey figures starting under those words, "Retrying in Ns · attempt 2". No error words about the server being overloaded, no reply yet.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
   /* "ready" is in the message too, so the reply is the second one. */
@@ -69,8 +69,16 @@ async function run(t) {
   };
   const idle = () => until(() => chat.evaluate(() => (document.body.dataset.status === 'idle' ? true : null)), 20000);
   const send = async (text) => { await idle(); await chat.fill('#input', text); await chat.press('#input', 'Enter'); };
-  /* A retry after an error that names none of the reasons: the working line keeps its word, the note ends with the
-     error's words. "onward" is in the message too, so the reply is the second one. */
+  /* A retry after a rate limit, and one after an error that names none of the reasons: the working line keeps its
+     word, the note ends with the error's words. The word to reply with is in the message too, so the reply is the
+     second one. */
+  await send('Retry once after a rate limit, then reply with only the word steady.');
+  const limited = await until(async () => { const s = await status(); return s && s.note ? s : null; }, 15000, 100);
+  check(!!limited && limited.cls === 'working' && /…$/.test(limited.word) && !limited.retry
+    && /^Retrying in \d+s · attempt 2 · Too many requests \(fake backend\)$/.test(limited.note),
+  "while OpenCode waits to retry a rate-limited call, the working line keeps the turn's word and the note under it ends with the provider's words", limited);
+  const steady = await until(() => chat.evaluate(() => (document.querySelector('#log').textContent.split('steady').length > 2 ? true : null)), 20000);
+  check(!!steady, 'once that attempt starts, the reply arrives');
   await send('Retry once after an expired token, then reply with only the word onward.');
   const worded = await until(async () => { const s = await status(); return s && s.note ? s : null; }, 15000, 100);
   check(!!worded && worded.cls === 'working' && /…$/.test(worded.word) && !worded.retry
@@ -121,6 +129,29 @@ async function run(t) {
     check(!!ringed, 'Up moves the lit row to the model before it and rings it', await litRing());
     await page.keyboard.press('Escape');
     await until(() => chat.evaluate(() => (document.getElementById('modelMenu').hidden ? true : null)), 3000, 100);
+  }
+
+  /* A turn a limit of the account's stopped: the same row, with a dot in the warning colour and its first words in the
+     text's colour, as the panel's new look draws a reply that stopped at a limit; Copy and Switch model under it, and no
+     Try again, as OpenCode's TUI points to its model list at a limit. */
+  await send('Stop at a usage limit.');
+  const atLimit = await until(() => chat.evaluate(() => {
+    const r = [...document.querySelectorAll('#log .notice.turn-error.limit')].pop();
+    if (!r || document.body.dataset.status !== 'idle') return null;
+    const shown = (s) => { const e = r.querySelector(s); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; };
+    return { words: r.querySelector('.error-words').textContent, headColor: getComputedStyle(r.querySelector('.error-head')).color,
+      restColor: getComputedStyle(r.querySelector('.error-rest')).color, dot: getComputedStyle(r, '::before').backgroundColor,
+      copy: shown('.error-copy'), model: shown('.error-model'), again: shown('.error-again') };
+  }), 20000, 100);
+  check(!!atLimit && atLimit.words === 'You exceeded your current quota (fake backend)' && !reddish(atLimit.dot) && !!failed && atLimit.dot !== failed.dot
+    && atLimit.headColor === atLimit.restColor,
+  "a turn stopped at a limit of the account's: its words alone, a dot that is not the failed row's red, and its first words in the text's colour", atLimit);
+  check(!!atLimit && atLimit.copy && atLimit.model && !atLimit.again, 'under it Copy and Switch model, and no Try again', atLimit);
+  if (atLimit) {
+    await page.mouse.move(2, 450);
+    await shot('r2b-limit-row', { features: ['turn error row'],
+      expect: 'Under the user message "Stop at a usage limit." one row: a dot in the warning colour (yellow or orange, not red), the time and "0s" in small grey type, then "You exceeded your current quota (fake backend)" all in the text\'s colour, none of it red; under it a copy icon, a bookmark icon and a Switch model button, and no Try again.',
+      part: '#workbench\\.parts\\.editor', settle: 0 });
   }
 
   /* The program quits while a turn runs: no notice in the log but a red box over it, OpenCode stopped unexpectedly.,

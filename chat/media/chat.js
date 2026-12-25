@@ -3550,15 +3550,17 @@
   }
   /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
-     provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
-     answering). None for an error the user has to change something else for. A Codex turn's error has no `cause`: the
-     Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js paintRetry), and no second
-     button for the same thing here. */
-  const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
+     provider serves, or a limit of the account's stopped the turn where the agent's own interface points to another
+     model then (view-model.js SWITCH_AT_LIMIT); 'again' for Try again, when the provider failed in a way that may pass
+     (its server busy or not answering). None for an error the user has to change something else for. A Codex turn's
+     error has no `cause`: the Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js
+     paintRetry), and no second button for the same thing here. Bedrock's base model ID of a model it serves only
+     through an inference profile ("… with on-demand throughput isn’t supported") is a model it does not serve so. */
+  const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found|on-demand throughput isn[\u2019']t supported/i;
   function errorWays(item) {
     const it = item && typeof item === 'object' ? item : {};
     const words = String(it.text || '');
-    if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
+    if (it.cause === 'modelNotEnabled' || it.cause === 'usageLimit' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
     if (it.cause === 'unavailable') return ['again'];
     return [];
   }
@@ -8717,7 +8719,13 @@
       entry.fail = { time, lead, rest, model, again };
     }
     if (entry.markBtn) paintMark(entry, item);
-    entry.el.classList.add('turn-error', 'tl', 'state-error');
+    /* A turn stopped at a limit of the account's (the notice's `limit`) has a dot in the warning colour and its first
+       words in the text's colour, as the panel's new look draws a reply that stopped at a limit; any other, a red dot. */
+    const limit = item.limit === true;
+    entry.el.classList.add('turn-error', 'tl');
+    entry.el.classList.toggle('state-error', !limit);
+    entry.el.classList.toggle('state-warning', limit);
+    entry.el.classList.toggle('limit', limit);
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
     linksIn(entry.fail.lead, said.head);
