@@ -70,14 +70,15 @@ you can. Use these options in order:
    scope crowds its plan and its context. If no conversation suits the task, go to option 2. Put the facts the
    existing conversation holds into the new conversation's first message.
 2. Otherwise, choose a temporary or ordinary conversation based on the task, and open it in the project where the work
-   belongs. For a one-off task, open a temporary conversation with `temp` set to true without asking. Antigravity
-   conversations must be ordinary. Before you open an ordinary conversation, ask in one sentence whether to start it and
-   whether to open its tab. Name the folder, agent, starting model, thinking effort and task. For example: "Shall I
-   start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its
-   tab open?" Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the
-   folder you named with the agent, model and effort you proposed. If the user names another agent, model or effort, use
-   theirs. Set `tab` to true only if the user asks for a tab. If the answer leaves the tab out, open the conversation
-   without a tab. Follow "Renaming, closing and opening conversations".
+   belongs. Open a temporary conversation with `temp` set to true without asking; a one-off task, such as a quick check
+   or a single question, is one kind that suits it. Antigravity conversations must be ordinary. Before you open an
+   ordinary conversation, ask in one sentence whether to start it and whether to open its tab. Name the folder, agent,
+   starting model, thinking effort and task. For example: "Shall I start a Codex conversation in ~/src/parser, with
+   gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?" Carry on with work that does not
+   depend on the answer. If the user agrees, open the conversation in the folder you named with the agent, model and
+   effort you proposed. If the user names another agent, model or effort, use theirs. Set `tab` to true only if the user
+   asks for a tab. If the answer leaves the tab out, open the conversation without a tab. Follow "Renaming, closing and
+   opening conversations".
 3. Assign the task to a background process or a background agent.
 
 Before you assign a task, pass on a request or propose a plan, weigh the work it would take to build. Consider how
@@ -304,11 +305,11 @@ does not list, the tool says `Not done:` with the models and efforts the agent c
 tell the user and open it with another only if they choose one. On `Opened:` the tool says which agent, model and
 effort it started with.
 
-For a one-off task, such as a quick check or a single question, set `temp` to true. The new conversation is then
-temporary: the session list does not show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes it
-from disk after a grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). An
-Antigravity conversation cannot be temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes
-an existing conversation temporary, in the session list.
+To open a temporary conversation, set `temp` to true. The new conversation is then temporary: the session list does not
+show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes it from disk after a grace period
+(`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). An Antigravity conversation cannot be
+temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes an existing conversation
+temporary, in the session list.
 
 When another conversation is editing the repository, set `worktree` in `supervise_open` to keep edits and commits
 separate. Omit it for the user's current checkout or branch. Include the worktree name with the folder, agent, model and

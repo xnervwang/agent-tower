@@ -68,11 +68,11 @@ nothing is opened; tell the user and open it with another only if they choose on
 agent, model and effort the conversation started with. For another agent's conversation it prints its key, `Its key:
 <source id>:<session id>`; name the conversation by that key from then on.
 
-Add `--temp` after the folder to make a one-off conversation temporary: the session list does not show it, and once it
-is closed Agent Tower deletes it from disk after a grace period. An Antigravity conversation cannot be temporary, so
-with no `--agent`, or with `--agent antigravity`, the script refuses `--temp`, prints a line starting with
-`Not done: Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without
-`--temp` only if they want an ordinary conversation.
+Add `--temp` after the folder to make the new conversation temporary: the session list does not show it, and once it is
+closed Agent Tower deletes it from disk after a grace period. An Antigravity conversation cannot be temporary, so with
+no `--agent`, or with `--agent antigravity`, the script refuses `--temp`, prints a line starting with `Not done:
+Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without `--temp`
+only if they want an ordinary conversation.
 
 Use `--worktree <name>` when another conversation is editing the repository and the user wants separate edits and
 commits. Omit it for the user's current checkout or branch. Include the worktree name with the folder, agent, model and
