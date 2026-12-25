@@ -130,11 +130,11 @@ The sidebar draws the clock as an icon. The chat tab and the **Conversations** v
 
 ### In the Agent map
 
-On any agent's chat page, open the [Agent map](chat.md#agent-map) to see the tasks that send prompts to that conversation. It has a **Scheduled tasks** section while scheduled tasks are on, or whenever the conversation has a task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
+On any agent's chat page, the [Agent map](chat.md#agent-map) shows tasks that send prompts to the conversation as cards under **Started here** in the drawing and as rows in the **Timers** table, where you can choose **Pause** or **Resume**. Click a task's card in the drawing or its row in a table to open the list of everything the conversation started beside the drawing. In a Claude Code conversation, type `/tasks` or `/workflows` to open the same list in a dialog over the page. The list's **Scheduled tasks** section contains the task cards and their buttons. It appears while scheduled tasks are on or whenever the conversation has a task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
 
 Each task card shows the task's name, state, next run time and last run result. Under the name, you see the same schedule line as in the **Scheduled tasks** view. Point at the card to see the whole schedule and the time zone. If your time zone differs from the task's, the card also shows the next run in your zone under `your time`. The card's dot is orange when the task will run, red if the scheduler paused it and grey otherwise.
 
-Each card has the same buttons as a row in the **Scheduled tasks** view. See [Run, pause, edit and delete](#run-pause-edit-and-delete). Point at a greyed-out button to see why it's unavailable. To add a task, choose **Schedule a task for this conversation** under the cards. The form opens with the conversation already selected.
+Each card in the list has **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, as does a row in the **Scheduled tasks** view. See [Run, pause, edit and delete](#run-pause-edit-and-delete). Point at a greyed-out button to see why it's unavailable. For [**Show All Runs**](#see-all-of-a-tasks-runs), use the view. To add a task, choose **Schedule a task for this conversation** under the cards. The form opens with the conversation already selected.
 
 The Agent map's pill counts these tasks along with the conversation's other timers, and its dot turns orange when any of them will run.
 

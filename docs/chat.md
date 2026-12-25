@@ -515,7 +515,7 @@ Click **Table** to show tables in place of the drawing. Only sections with items
 - **Manages**
 - **Waits on**
 
-Each card and each work plan row in the drawing has a row in a table. The row shows the item's name and the details from the second line of its card: what the item is and where it is. The row also shows the item's state, its badges, and the count on its connecting line.
+Each card in the drawing except the conversation's own, and each work plan row, has a row in a table. The row shows the item's name and the details from the second line of its card: what the item is and where it is. The row also shows the item's state, its badges, and the count on its connecting line.
 
 **Under way** also shows what each row waits on. Subagent and background task rows show how long the item has run. Subagent rows also show the token count. In **Background tasks**, **PID** shows the task's process ID and **Started** shows its start time (for example, 14:05), with the date before the time if it started on another day. A column appears only if at least one row has a value for it.
 

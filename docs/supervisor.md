@@ -26,7 +26,7 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-The conversation's gold crown icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on (see [Choose which conversations to manage](#choose-which-conversations-to-manage)), even with an empty list.
+The supervisor's crown icon follows the title in the heading when the conversation manages at least one other conversation. You'll also see it when **All, including new ones** or **New conversations** is on, even if the list is empty (see [Choose which conversations to manage](#choose-which-conversations-to-manage)). The crown icon is the supervisor's [chat tab icon](chat.md#a-chat-tabs-icon) without the status dot: the agent's square with a gold crown in place of its letter. The square is filled while the supervisor's program runs and becomes an outline when it stops.
 
 In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
 
@@ -60,7 +60,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. A title that doesn't fit on two lines ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its gold crown icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
+Click a title to open the conversation. A title that doesn't fit on two lines ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its crown icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
@@ -74,7 +74,7 @@ On each ticked row, **Lead** or **Observer** shows the current supervisor's role
 
 Hover over or focus the eye to see `Also managed by N other supervisors` and their names. The lead appears first, marked `lead`, with the others under `also observing`. Click a name in that list, or the name of a supervisor above the list, to open its conversation.
 
-When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its gold icon stay on one line.
+When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its crown icon stay on one line.
 
 ## Make a conversation a supervisor
 
@@ -114,7 +114,7 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 ### Conversation limits
 
-A list can have at most 100 active conversations; inactive ones don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
+Once a supervisor's list has 100 active conversations, no other conversation can join it. Inactive conversations don't count toward the limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
 
 A conversation is open if a VS Code window shows it or its agent keeps running in Agent Tower's background process. The same active conditions apply to Claude Code, Codex, Antigravity and OpenCode. When you run Codex or OpenCode outside Agent Tower, in its own VS Code extension or on the command line, Agent Tower sees only changes to the conversation's record. It counts the conversation as active for an hour after its last activity.
 

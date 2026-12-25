@@ -114,7 +114,7 @@ If a window lists the conversation but doesn't respond, the status reads `the VS
 
 ## A supervisor's suggested answer
 
-A Claude Code or Antigravity [supervisor conversation](supervisor.md#ask-a-supervisor-to-act) can suggest answers for conversations it leads in Claude Code, Codex, Antigravity or OpenCode. The suggestion fills the answer box. When a suggestion arrives, **Answer** switches to the question it answers. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
+A [supervisor conversation](supervisor.md#ask-a-supervisor-to-act) of any agent can suggest answers for conversations it leads in Claude Code, Codex, Antigravity or OpenCode. The suggestion fills the answer box. When a suggestion arrives, **Answer** switches to the question it answers. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
 
 A newer suggestion replaces one you haven't changed, but any text you type stays in the box. Once you clear a suggestion, later suggestions leave the box empty.
 
@@ -171,7 +171,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
-A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code or Antigravity supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension has a brief, and takes a supervisor's suggested answers, only if that extension supports them. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 ## See also
 
