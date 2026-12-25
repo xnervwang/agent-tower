@@ -8,13 +8,13 @@
  * src/supervisors/open-worktree.js), in a real git repository, with a stand-in for the host's moduleApi:
  *   - refused, with nothing made: a name that is not one folder and branch name, a start without a worktree (both in
  *     the relay, src/supervisors/relay.js), a folder in no repository, a worktree folder or branch that exists, a start
- *     that is no commit, and a repository no window has a folder of first;
+ *     that is no commit, and, with --tab, a repository no window has a folder of first;
  *   - made: <main work tree>/.claude/worktrees/<name> on a new branch <name> from the start, else the folder's HEAD;
  *     the conversation is started in it, registered as its worktree (src/resources.js register()) before its first
  *     message goes, the repository's info/exclude keeps it out of git status, and the answer names it;
  *   - a window whose first folder is another working tree of the same repository is enough, and the tab opens there;
  *   - taken back, worktree and branch, when the conversation does not start;
- *   - without --worktree, the folder still has to be a window's first folder.
+ *   - without --worktree, --tab needs a window whose first folder is that folder, and an open with no tab needs none.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -123,12 +123,12 @@ module.exports = async ({ eq, tmp, root, note }) => {
     const taken = await open(repo, { worktree: 'taken' });
     refusals.push(['folder exists', taken && taken.outcome, /taken already exists; name another worktree/.test((taken && taken.reason) || '') || (taken && taken.reason)]);
     windowEntry([elsewhere]);
-    const noWindow = await open(repo, { worktree: 'nowin' });
-    refusals.push(['no window of the repository', noWindow && noWindow.outcome, /no VS Code window has a folder of the git repository of .* as its first folder/.test((noWindow && noWindow.reason) || '') || (noWindow && noWindow.reason)]);
+    const noWindow = await open(repo, { worktree: 'nowin', tab: true });
+    refusals.push(['no window of the repository', noWindow && noWindow.outcome, /no VS Code window has a folder of the git repository of .* as its first folder, so no tab can open there; open it without a tab$/.test((noWindow && noWindow.reason) || '') || (noWindow && noWindow.reason)]);
     eq(refusals, [['name', 'refused', true], ['dot dot', 'refused', true], ['base alone', 'refused', true], ['option base', 'refused', true],
       ['no repository', 'refused', true], ['branch exists', 'refused', true], ['not a commit', 'refused', true], ['folder exists', 'refused', true],
       ['no window of the repository', 'refused', true]],
-    'a bad name, a start without a worktree or that is no commit, a folder in no repository, a worktree or branch that exists, and a repository no window has first are refused');
+    'a bad name, a start without a worktree or that is no commit, a folder in no repository, a worktree or branch that exists, and a tab in a repository no window has first are refused');
     eq([log.created, trees(), branch('nowin'), branch('bad-start'), fs.existsSync(wt('nowin'))], [[], 2, '', '', false], 'and nothing was made for any of them');
 
     /* ── made, registered, opened in it ── */
@@ -164,11 +164,14 @@ module.exports = async ({ eq, tmp, root, note }) => {
       fs.existsSync(wt('failed')), branch('failed'), trees()], ['notReceived', true, false, '', 4],
     'when the conversation does not start, the worktree and its branch are taken back');
 
-    /* ── without --worktree the folder is a window's first folder, as before ── */
+    /* ── without --worktree a tab needs a window whose first folder is the folder; the conversation does not ── */
     windowEntry([repo]);
-    const inBeside = await open(beside);
-    eq([inBeside && inBeside.outcome, /no VS Code window has .* as its first folder, so no window would show/.test((inBeside && inBeside.reason) || '')], ['refused', true],
-      'an --open without --worktree still needs a window whose first folder is that folder');
+    log.created.length = 0;
+    const inBeside = await open(beside, { tab: true });
+    eq([inBeside && inBeside.outcome, /^no VS Code window has .* as its first folder, so no tab can open there; open it without a tab$/.test((inBeside && inBeside.reason) || ''), log.created], ['refused', true, []],
+      'an --open --tab without --worktree needs a window whose first folder is that folder, and starts nothing without one');
+    const noTab = await open(beside);
+    eq([said(noTab), noTab && noTab.shown, log.created], [['submitted', ''], 'none', [beside]], 'with no tab it is started there all the same, though no window has that folder');
   } finally {
     sup.dispose();
   }

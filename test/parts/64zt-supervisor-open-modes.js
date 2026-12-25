@@ -10,6 +10,9 @@
  * --tab and --show as the request does, and no other action takes them. The same for a Codex conversation it leads: a
  * --resume of it asks the same way, signed with the supervisor's line, and a message passed on to it is only delivered.
  * (--open starts a conversation of the supervisor's own agent, so it has no Codex case here.)
+ * The relay hands the place that opens or resumes a conversation `first`, which it calls once the conversation is there
+ * and before its first message goes: by then the conversation is ticked for the supervisor and led by it, so that the
+ * turn its first message starts knows its lead; a place that does not call it has it ticked once it answers.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -29,11 +32,13 @@ module.exports = async ({ eq, tmp, root }) => {
     { key: CX, title: 'Codex docs', activity: 'stopped', running: true, open: false }];
   const asked = [];
   const delivered = [];
+  let resumeImpl = async (k, text, o) => { asked.push(['resume', o, k, text]); return { outcome: 'opened', reason: '' }; };
+  let openImpl = async (asker, f, text, o) => { asked.push(['open', o]); const sid = crypto.randomUUID(); return { outcome: 'submitted', reason: '', sessionId: sid, sessionKey: sid }; };
   const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
     deliver: async (...a) => { delivered.push(a); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true,
     rename: async () => ({ outcome: 'done' }),
-    resume: async (k, text, o) => { asked.push(['resume', o, k, text]); return { outcome: 'opened', reason: '' }; },
-    open: async (asker, f, text, o) => { asked.push(['open', o]); const sid = crypto.randomUUID(); return { outcome: 'submitted', reason: '', sessionId: sid, sessionKey: sid }; } });
+    resume: async (...a) => resumeImpl(...a),
+    open: async (...a) => openImpl(...a) });
   const ask = async (req) => {
     const rid = crypto.randomUUID();
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
@@ -82,5 +87,24 @@ module.exports = async ({ eq, tmp, root }) => {
     const relayed = await ask({ action: 'send', to: CX, text: 'A note.', call: { tool: 'supervise_relay', to: CX, text: 'A note.', asked: false } });
     eq([relayed && relayed.outcome, delivered, asked.length], ['submitted', [[CX, signed('A note.')]], 0],
       'a message passed on to a Codex conversation is only delivered, signed with the supervisor\'s line, and no tab is asked for');
+
+    /* ── ticked before the first message ── */
+    const leadsOf = require(path.join(root, 'src', 'supervisors', 'leads.js'));
+    const look = (k) => { const st = table.state(dir); return [((st.table[SUP] || {}).manages || []).includes(k), leadsOf.leadOf(st.table, st.leads, k) || '']; };
+    const NEW = crypto.randomUUID(), OLD = crypto.randomUUID(), BACK = crypto.randomUUID();
+    let atDelivery = null;
+    openImpl = async (asker, f, text, o) => { if (typeof o.first === 'function') o.first(NEW); atDelivery = look(NEW); return { outcome: 'submitted', reason: '', sessionId: NEW, sessionKey: NEW }; };
+    const early = await ask({ action: 'open', to: folder, text: 'Begin the docs.', temp: false, call: call({ text: 'Begin the docs.', folder, temp: false }) });
+    eq([early && early.outcome, early && early.ticked, atDelivery], ['submitted', true, [true, SUP]],
+      'an --open: when the place delivers the first message, the new conversation is already on the supervisor\'s list and led by it');
+    rows.push({ key: BACK, title: 'Old notes', activity: 'stopped', running: true, open: false });
+    await svc.pass();
+    resumeImpl = async (k, text, o) => { if (typeof o.first === 'function') o.first(); atDelivery = look(k); return { outcome: 'opened', reason: '' }; };
+    const back = await ask({ action: 'resume', to: BACK, text: 'Go on.', call: call({ text: 'Go on.', to: BACK }) });
+    eq([back && back.outcome, back && back.ticked, atDelivery], ['submitted', true, [true, SUP]],
+      'and so a --resume of one no supervisor manages yet');
+    openImpl = async () => ({ outcome: 'submitted', reason: '', sessionId: OLD, sessionKey: OLD });
+    const late = await ask({ action: 'open', to: folder, text: 'Begin the index.', temp: false, call: call({ text: 'Begin the index.', folder, temp: false }) });
+    eq([late && late.ticked, look(OLD)], [true, [true, SUP]], 'a place that does not call `first` has it ticked once it answers');
   } finally { svc.dispose(); }
 };

@@ -54,6 +54,8 @@ const SLOW_SCAN_MS = 60000;
 const RESCAN_MS = 10000;
 const FEATURES = Object.freeze(['sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
 const DB_POLL_MS = 3000;
+/* The place a row the conversation host keeps open is open in (rowOf), as engine-source.js BACKGROUND_PLACE reads it. */
+const HOST_PLACE = 'the Agent Tower background process';
 /* Where a session action's `args` from Agent Tower has a supervisor's conversation open: { background }, a tab behind
    the one in front; { unshown }, no tab; {} as the user opens it. */
 const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : {});
@@ -515,6 +517,13 @@ function createSessionSource(deps) {
     }
     if (places.length) row.elsewhere = places;
     if (host && host.kept) row.live = true;
+    /* The conversation host holding it while this window has no page of it open is a place it is open in, named as
+       Claude Code's and Codex's rows name that process (engine-source.js BACKGROUND_PLACE) and marked `background`: the
+       session list counts the row open, so that a temporary conversation the host runs is not taken for closed
+       (src/session-list.js tempOpen), and opens it here as one not open elsewhere. */
+    if (host && host.kept && !here) {
+      row.elsewhere = (row.elsewhere || []).concat({ kind: 'other', label: HOST_PLACE, detail: [], running: !!host.activity, background: true });
+    }
     /* For one open here, whether its program runs now (`alive`, docs/protocol.md Session), which its row's icon shows. */
     if (here && typeof deps.programRuns === 'function') {
       let alive = null;

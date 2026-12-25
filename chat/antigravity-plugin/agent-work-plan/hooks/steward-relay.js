@@ -1343,6 +1343,11 @@ function run(argv) {
         print(said.includes('%s') ? fmt(said, end(or(reason, outcome)).replace(/\.+$/, '')) : said);
         return 1;
       }
+      /* With a reason, the conversation had no tab, and the reason says what closing it did. */
+      if (outcome === 'submitted' && action === '--close' && truthy(reason)) {
+        print(fmt('Closed: %s', end(reason)));
+        return 0;
+      }
       if (outcome === 'submitted') {
         const made = !temporary ? '' : get(r, 'temporary') === true ? TEMPORARY
           : fmt(NOT_TEMPORARY, or(get(r, 'temporaryReason'), 'the window did not say why'));
@@ -1357,6 +1362,16 @@ function run(argv) {
           print(key ? fmt('Its key: %s', key) : truthy(sid) ? fmt('Session id: %s', sid) : 'Its session id was not known yet; it is in the Supervisor panel.');
         }
         return 0;
+      }
+      /* Started, its first message not sent: it is there, under its session id, for a --resume rather than another
+         --open. */
+      const sid = opening ? or(get(r, 'sessionId'), '') : '';
+      if (opening && get(r, 'opened') === true && typeof sid === 'string' && sid) {
+        const key = typeof get(r, 'key') === 'string' ? r.key : '';
+        print(fmt('Opened a new conversation %s, but %s: %s.%s', get(r, 'shown') === 'none' ? 'with no tab' : 'in a VS Code window',
+          outcome === 'uncertain' ? 'it is unclear whether the message was sent' : 'the message was not sent', end(or(reason, outcome)).replace(/\.+$/, ''), ticked_said(r)));
+        print(key ? fmt('Its key: %s', key) : fmt('Session id: %s', sid));
+        return 1;
       }
       print(hinted(fmt('%s: %s', outcome !== 'uncertain' ? 'Not done' : SAID.uncertain, or(reason, outcome)), given, target));
       return 1;

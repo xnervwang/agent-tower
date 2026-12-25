@@ -1089,6 +1089,17 @@ function _ticked(result) {
 function _action_said(result, kind, local, lines, outcome, reason) {
   const fail = () => [[...lines, `${outcome === 'uncertain' ? 'Unclear whether it was done' : 'Not done'}: ${end(reason || outcome || 'no answer')}`], false];
   if (kind === 'open') {
+    const sid = py_str(or(get(result, 'sessionId'), ''));
+    const key = py_str(or(get(result, 'key'), ''));
+    const named = key ? pct('Its key: %s', key) : sid ? pct('Session id: %s', sid) : 'Its key was not known yet; it is in the Supervisor panel.';
+    /* Started, its first message not sent: it is there, under its key, for a resume rather than another open. */
+    if (outcome !== 'submitted' && get(result, 'opened') === true && (sid || key)) {
+      const place = get(result, 'shown') === 'none' ? 'with no tab' : 'in a VS Code window';
+      lines.push(pct('Opened a new conversation %s, but %s: %s.%s', place, outcome === 'uncertain' ? 'it is unclear whether the message was sent' : 'the message was not sent',
+        end(reason || outcome).replace(/\.+$/, ''), _ticked(result)));
+      lines.push(named);
+      return [lines, false];
+    }
     if (outcome !== 'submitted') return fail();
     const agent = typeof get(result, 'agent') === 'string' && result.agent ? result.agent : '';
     const model = typeof get(result, 'model') === 'string' && result.model ? result.model : '';
@@ -1098,9 +1109,7 @@ function _action_said(result, kind, local, lines, outcome, reason) {
     const made = get(local, 'temp') !== true ? '' : get(result, 'temporary') === true ? TEMPORARY
       : pct(NOT_TEMPORARY_SAID, or(get(result, 'temporaryReason'), 'the window did not say why'));
     lines.push(OPENED + what + in_worktree(result) + (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') + _ticked(result) + made);
-    const sid = py_str(or(get(result, 'sessionId'), ''));
-    const key = py_str(or(get(result, 'key'), ''));
-    lines.push(key ? pct('Its key: %s', key) : sid ? pct('Session id: %s', sid) : 'Its key was not known yet; it is in the Supervisor panel.');
+    lines.push(named);
     return [lines, true];
   }
   if (kind === 'resume') {
@@ -1112,12 +1121,13 @@ function _action_said(result, kind, local, lines, outcome, reason) {
       return [[...lines, pct('Opened: the conversation was opened %s%s%s%s', place, sent ? ", and the message was sent as the user's message." : '.', shown, _ticked(result))], true];
     }
     if (get(result, 'opened') === true) {
-      return [[...lines, pct('Opened %s, but %s the message was sent: %s.%s', place, outcome === 'uncertain' ? 'it is unclear whether' : 'not',
+      return [[...lines, pct('Opened %s, but %s: %s.%s', place, outcome === 'uncertain' ? 'it is unclear whether the message was sent' : 'the message was not sent',
         end(reason || outcome).replace(/\.+$/, ''), _ticked(result))], false];
     }
     return fail();
   }
-  if (kind === 'close') return outcome === 'submitted' ? [[...lines, CLOSED], true] : fail();
+  /* With a reason, the conversation had no tab, and the reason says what closing it did. */
+  if (kind === 'close') return outcome === 'submitted' ? [[...lines, truthy(reason) ? `Closed: ${end(reason)}` : CLOSED], true] : fail();
   if (kind === 'draft') {
     if (outcome === 'drafted') return [[...lines, DRAFTED_HERE], true];
     if (outcome === 'kept') return [[...lines, 'Not drafted: the user has written their own answer to it there, and that stays.'], false];

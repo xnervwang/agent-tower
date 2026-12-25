@@ -244,8 +244,10 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        --said-at names one the user typed there in the 30 minutes before it
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
- *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
- *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by, first }),
+ *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base, first }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *                        `first(key)` of open and resume is called with the conversation's key once it is there and
+ *                        before its first message is delivered
  *   archive(asker, keys)  -> Promise of the core's results
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
  *   tickOpened(asker, key) -> true, { unticked, title }, a reason or false: ticks a conversation the supervisor opened
@@ -609,6 +611,14 @@ function create(deps) {
     carrying.add(sentKey);
     let r;
     const title = (deps.titleOf && deps.titleOf(asker)) || '';
+    /* A conversation the supervisor opens or resumes is ticked for it once it is there and before its first message is
+       delivered (`first`, which deps.open and deps.resume call), so that the turn that message starts already finds its
+       lead; a place that does not call it has it ticked once it answers. */
+    let early = null;
+    const first = (key) => {
+      if (early || !key || !deps.tickOpened) return;
+      try { early = { m: deps.tickOpened(asker, key) }; } catch (_) { early = { m: false }; }
+    };
     try {
       const intro = !handoff && action !== 'hand-over' && entry && entry.intro && entry.lead === asker ? introLine(asker, entry.was, entry.intro, entry.reason) + '\n' : '';
       const body = action === 'hand-over' ? handLine(asker, entry.pending.to) + '\n' + text : intro + text;
@@ -624,16 +634,22 @@ function create(deps) {
       } else if (action === 'close') {
         const got = await deps.close(to, confirmed) || {};
         const anyway = toolUser(asker) ? 'call supervise_close again with confirmed true' : 'run --close --confirmed';
-        r = got.outcome === 'closed' ? { outcome: 'submitted', reason: '' } : got.outcome === 'notShown' ? { outcome: 'notReceived', reason: got.reason || '' }
+        /* A reason with `closed` says what closing a conversation with no tab did (host-supervisors.js close). */
+        r = got.outcome === 'closed' ? { outcome: 'submitted', reason: typeof got.reason === 'string' ? got.reason : '' } : got.outcome === 'notShown' ? { outcome: 'notReceived', reason: got.reason || '' }
           : got.outcome === 'busy' ? { outcome: 'refused', reason: `busy: ${got.reason || 'it is at work'}; ask the user, and ${anyway} if they still want it closed` } : got;
       } else if (action === 'resume') {
-        const got = await deps.resume(to, signed, { open, by: title }) || {};
+        const got = await deps.resume(to, signed, { open, by: title, first: () => first(to) }) || {};
         r = got.outcome === 'opened' ? { outcome: 'submitted', reason: '', opened: true }
-          : got.outcome === 'notOpened' ? { outcome: 'notReceived', reason: got.reason || '' }
+          : got.outcome === 'notOpened' ? Object.assign({ outcome: 'notReceived', reason: got.reason || '' }, got.opened === true ? { opened: true } : {})
             : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: got.reason || 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
               : Object.assign({}, got, { opened: got.opened === true });
       }
-      else if (action === 'open') r = await deps.open(asker, to, signed, Object.assign({ temp: req.temp === true, open, by: title, agent: '', model: '', effort: '', worktree: '', base: '' }, chosen(req), treeOf(req)));
+      else if (action === 'open') {
+        r = await deps.open(asker, to, signed, Object.assign({ temp: req.temp === true, open, by: title, agent: '', model: '', effort: '', worktree: '', base: '', first }, chosen(req), treeOf(req)));
+        /* Started, with its first message not delivered: it is there, for the supervisor to resume rather than open
+           another. */
+        if (r && r.outcome !== 'submitted' && typeof r.sessionId === 'string' && r.sessionId) r = Object.assign({}, r, { opened: true });
+      }
       else if (transferring) {
         r = deps.transfer ? await deps.transfer(asker, to, ids, { auto, reason: text })
           : { outcome: 'refused', reason: 'this place cannot move conversations to another supervisor' };
@@ -669,7 +685,7 @@ function create(deps) {
     }
     if (r.outcome === 'submitted' || r.opened === true || (action === 'draft' && r.outcome === 'drafted')) noteSent(dir, sentKey, now());
     const out = { outcome: r.outcome || 'uncertain', reason: r.reason || '' };
-    const opened = action === 'open' ? (r.outcome === 'submitted' ? r.sessionKey || '' : '') : action === 'resume' && r.opened === true ? to : '';
+    const opened = action === 'open' ? (r.outcome === 'submitted' || r.opened === true ? r.sessionKey || '' : '') : action === 'resume' && r.opened === true ? to : '';
     if (action === 'open' && typeof r.sessionId === 'string' && r.sessionId) out.sessionId = r.sessionId;
     /* Another agent's new conversation is named by its key, `<source id>:<session id>`. */
     if (action === 'open' && opened && opened !== out.sessionId) out.key = opened;
@@ -678,7 +694,8 @@ function create(deps) {
     if (opened) out.shown = open === 'show' ? 'front' : open === 'tab' ? 'background' : 'none';
     if (opened && deps.tickOpened) {
       let m = false;
-      try { m = deps.tickOpened(asker, opened); } catch (_) { m = false; }
+      if (early) m = early.m;
+      else { try { m = deps.tickOpened(asker, opened); } catch (_) { m = false; } }
       if (m === true || (m && typeof m === 'object')) {
         out.ticked = true;
         if (m && typeof m === 'object' && m.unticked) out.madeRoom = { key: m.unticked, title: String(m.title || '') };

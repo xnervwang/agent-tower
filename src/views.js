@@ -611,7 +611,8 @@ function create(host, opts = {}) {
   /*
    * resumeConversation({ sourceId, sessionId, text, title, cwd }). Opens the conversation in this window if the Opening
    * here rule in docs/protocol.md allows it, else asks the other windows, and sends `text` once it can take messages.
-   * Never rejects.
+   * A supervisor's resume also gives `beforeSend()`, called once the conversation is open and before `text` is sent
+   * (src/supervisors/window.js). Never rejects.
    */
   const resumeConversation = async (target) => {
     const end = (outcome, reason, opened) => Object.freeze({ outcome, reason: String(reason || '').slice(0, 300), opened: opened === true });
@@ -640,6 +641,9 @@ function create(host, opts = {}) {
       const opened = r.opened === true || r.ready === true;
       say(`resume ${sourceId}/${sessionId}: ${opened ? 'opened' : 'not opened'}${r.reason ? ' (' + r.reason + ')' : ''}`);
       if (!opened) return end('notOpened', r.reason);
+      /* A supervisor's resume (src/supervisors/window.js) has it ticked for the supervisor now, before the message. */
+      const beforeSend = sources.get(target, 'beforeSend');
+      if (typeof beforeSend === 'function') { try { beforeSend(); } catch (_) { /* ticked once this answers */ } }
       if (!words) return end('opened', '', true);
       if (!r.ready) return end('notReceived', r.reason, true);
       const sent = await deliver({ sourceId, sessionId, text: words });

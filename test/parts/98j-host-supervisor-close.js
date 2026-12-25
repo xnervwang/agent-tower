@@ -8,7 +8,9 @@
  * with a stand-in for the host's module API: a close only closes the tab that shows the conversation, and the host
  * keeps it, its running turn too, without aborting or letting go of it; a busy one is closed only when confirmed. The
  * supervisor is told what the window that has the tab answered: closed, or its refusal or doubt as it said it, and,
- * with no window that answers, that none has a tab of it open. A reopen of one the host still has, with no window
+ * with no window that answers, that none has a tab of it open. One with no tab anywhere is not refused as busy, as
+ * there is nothing to confirm: a temporary one the host keeps is closed, counting down to its deletion once its turn
+ * ends, and another is said to go on in the background. A reopen of one the host still has, with no window
  * showing it, hands it the message there and shows it in a window rather than opening it again; one a window shows is
  * left as it is; one the host does not have is opened.
  */
@@ -87,6 +89,32 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([nowhere.outcome, nowhere.reason], ['notShown', NO_TAB],
       'with no window that has its tab, the reason says so rather than where the conversation runs');
     hs2.dispose();
+  }
+
+  {
+    /* No tab of it anywhere: no page attached and no window's entry lists it. Nothing to close and nothing to confirm,
+       so a busy one is not refused as busy; a temporary one the host keeps is closed, counting down, another goes on. */
+    const seen = [];
+    let state = 'working';
+    const untabbed = { ...api, sourceIdOf: () => 'claude-code', record: () => ({ ...rec, state, attached: 0, lastUserAt: 0 }),
+      windowAction: async (name, args) => { seen.push([name, args.sessionId]); return NO_WINDOW; } };
+    const shared = tmp('host-sup-close-untabbed');
+    const hs4 = createHostSupervisors(untabbed, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 1e9, tempPassMs: 0, tempGraceMs: () => 5 * 60e3 });
+    eq([await hs4.requests.close(SID, false), seen],
+      [{ outcome: 'notShown', reason: 'no VS Code window on this machine has a tab of it open, so there is no tab to close; it goes on in the background as before' }, []],
+      'an ordinary conversation at work with no tab is not refused as busy, so the user is not asked: the answer says there is no tab to close and it goes on as before');
+    const T = '3f2b6c1e-0000-4000-8000-0000000000d2';
+    eq(hs4.temps.add({ id: 'supervisors' }, null, { key: `claude:${T}`, id: T, engine: 'claude', cwd: shared }), true, 'the host keeps a temporary one a supervisor opened');
+    hs4.temps.settled(`claude:${T}`, { sent: true });
+    eq(await hs4.requests.close(T, false), { outcome: 'closed', reason: 'it had no tab open; it is a temporary conversation, so it is deleted 5 minutes after its turn ends, unless a window opens it first' },
+      'a temporary one at work with no tab is closed without asking: it is deleted once its turn has ended and the wait after it is over');
+    const recordOf = () => require(path.join(root, 'src', 'session-store.js')).recordIn(path.join(shared, 'session-list'), require(path.join(root, 'src', 'agent-host', 'schedule-temps.js')).projectOf(shared), 'claude-code', T);
+    state = 'idle';
+    await hs4.temps.pass();
+    const r = recordOf();
+    eq([r.found, r.temp && r.temp.by, r.temp && r.temp.closedAt > 0, r.temp && r.temp.deleteAt - r.temp.closedAt, seen], [true, 'supervisorHost', true, 5 * 60e3, []],
+      'once its turn ends its record says it is closed, deleted the minutes after, and no window was asked anything');
+    hs4.dispose();
   }
 
   calls.length = 0;

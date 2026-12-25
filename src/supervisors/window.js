@@ -294,7 +294,7 @@ function create(deps) {
   /* A new conversation of the agent supervisor `asker` named (`agent`, its own agent's when it named none), in this
      window, when its first folder is `folder`: with no tab unless `open` asks for one, and with the model and effort it
      named, which only this extension's own sources take. */
-  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '' } = {}) => {
+  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '', first: tickFirst = null } = {}) => {
     const p = parse(asker);
     const first = folders()[0];
     /* One in a new worktree belongs to this window when its first folder is in the same repository. */
@@ -343,6 +343,8 @@ function create(deps) {
     }
     const until = now() + READY_MS;
     while (now() < until && sources.call(source, 'canDeliver', [sid], false) !== true) await sleep(250);
+    /* Ticked for the supervisor before its first message, so that the turn it starts finds its lead (relay.js). */
+    if (typeof tickFirst === 'function') { try { tickFirst(keys.keyOf(sourceId, sid)); } catch (_) { /* ticked once it answers */ } }
     const d = await call('deliver', { sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
     opened(sourceId, sid, { by, open: place });
     /* What it started with, as the source says: the agent named, and the model and effort it took. */
@@ -398,7 +400,10 @@ function create(deps) {
       resume: (k, text, o = {}) => {
         const c = svc.sessions().find((x) => x.key === k) || {};
         const how = { open: ['tab', 'show'].includes(o.open) ? o.open : 'none', by: String(o.by || '') };
-        return call('resumeConversation', Object.assign({}, target(k), { text, title: c.title || '', cwd: c.cwd || '' }, how), { outcome: 'refused', reason: 'this window cannot open it', opened: false });
+        /* `beforeSend`, which src/views.js calls once it is open and before the message goes: ticked for the supervisor
+           then (relay.js). */
+        const before = typeof o.first === 'function' ? { beforeSend: o.first } : {};
+        return call('resumeConversation', Object.assign({}, target(k), { text, title: c.title || '', cwd: c.cwd || '' }, how, before), { outcome: 'refused', reason: 'this window cannot open it', opened: false });
       },
       open, archive,
       setModel: (k, a) => call('setModel', Object.assign({}, target(k), a), { outcome: 'refused', reason: 'this window cannot change its model' }),

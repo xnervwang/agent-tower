@@ -11,7 +11,8 @@
  * uncertain and why; a window that started it after all names the conversation; no window that keeps it, or an error of
  * another kind, is the failure it was. Claude Code starts a conversation without its program: found missing first, it
  * is kept with no create; found, it is created and given its first message as before; an engine that cannot say goes on
- * as before. The module API's programHere answers as the windows' look does: a channel that names a program counts as
+ * as before. With no window that has the folder first, none can offer to install it: the open is refused, nothing
+ * started, saying so. The module API's programHere answers as the windows' look does: a channel that names a program counts as
  * there, a lookup that finds none as missing, an engine not loaded or one that cannot say as null.
  */
 const fs = require('fs');
@@ -84,6 +85,24 @@ module.exports = async ({ eq, tmp, root }) => {
   const nowhere = await open(SUP, folder, 'Fix the parser.', { open: 'none' });
   eq([nowhere.outcome, created.length], ['submitted', 1], 'no window keeps it: created as before');
   hs.dispose();
+
+  /* No window has the folder first: none can keep it until the user installs the agent. */
+  {
+    const lone = tmp('host-sup-open-kept-lone');
+    const hs2 = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared: lone, passMs: 1e9 });
+    const said = (r) => !!r && r.outcome === 'refused' && /^(\S+) is not installed here, and no VS Code window has (.+) as its first folder to offer the user to install it, so nothing was started; ask the user to install \1, or to open that folder in VS Code$/.exec(r.reason || '')?.[2] === folder;
+    here = false;
+    created.length = 0;
+    const notFound = await hs2.requests.open(SUP, folder, 'Fix the parser.', { open: 'none' });
+    const createdFirst = created.length;
+    here = null;
+    failure = Object.assign(new Error('Claude Code is not installed: no claude program.'), { code: 'notFound', notInstalled: true, engine: 'claude' });
+    const failed = await hs2.requests.open(SUP, folder, 'Fix the parser.', { open: 'none' });
+    failure = null;
+    eq([said(notFound), createdFirst, said(failed)], [true, 0, true],
+      'with no window that has the folder first, an agent found missing, or a create that fails as not installed, is refused, with nothing started, saying why and what to ask the user');
+    hs2.dispose();
+  }
 
   /* The module API's programHere, on the host's engines. */
   const { createModuleApi } = require(path.join(root, 'src', 'agent-host', 'module-api.js'));
