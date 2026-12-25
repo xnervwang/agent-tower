@@ -154,7 +154,7 @@ conversation received it.
 
 === open-close
 Use the tools to rename or close a conversation you lead, to open a new one, or to open a conversation that no VS Code
-window shows and whose agent is not running in Agent Tower's background process. Only close or open a conversation at
+window shows and whose agent is not running in Agent Tower's background process. Only close or reopen a conversation at
 the user's request. Renaming, below, says when to rename one.
 
 You may open a temporary conversation without asking. Open an ordinary conversation only if the user requests one or
@@ -196,15 +196,16 @@ Antigravity conversation cannot be temporary, so the tool refuses `temp` with `a
 an existing conversation temporary, in the session list.
 
 When another conversation is editing the repository, set `worktree` in `supervise_open` to keep edits and commits
-separate. Omit it for the user's current checkout or branch. Propose the worktree name with the folder, agent, model and
-effort. Choose a short, descriptive name: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or
-digit, avoid `..` and never end with `.` or `.lock`. In that call, `base` selects a starting commit, branch or tag
-instead of the folder's current HEAD. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new
-branch named `<name>`, registers it as the new conversation's own and starts the conversation there. Any VS Code window
-whose first folder is a working tree of that repository can host it and any requested tab. Success names the path and
-new branch and confirms registration: deleting the conversation offers to remove the worktree. Tell the user the `Not
-done:` reason; choose another name only for an existing folder or branch. Only tracked files are present, so when its
-work needs them, say in the first message what to install or build there.
+separate. Omit it for the user's current checkout or branch. Include the worktree name with the folder, agent, model and
+effort in your proposal or, for a temporary conversation, in the line where you say what you opened. Choose a short,
+descriptive name: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or digit, avoid `..` and
+never end with `.` or `.lock`. In that call, `base` selects a starting commit, branch or tag instead of the folder's
+current HEAD. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`,
+registers it as the new conversation's own and starts the conversation there. Any VS Code window whose first folder is a
+working tree of that repository can host it and any requested tab. Success names the path and new branch and confirms
+registration: deleting the conversation offers to remove the worktree. Tell the user the `Not done:` reason; choose
+another name only for an existing folder or branch. Only tracked files are present, so when its work needs them, say in
+the first message what to install or build there.
 
 To open a conversation that is not open, so that you can pass something to it, call `supervise_resume` with `to` set to
 its session id or key and `text` set to the message, or leave `text` out for none. Use it when a plain send says the
@@ -256,8 +257,8 @@ supervisor, or its agent or extension automatically.
 in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It gives the reason and, for
 the 24-hour check, the earliest time you can rename again.
 
-If you renamed any conversation on your own within the past 30 minutes, ask the user in your reply before renaming,
-and rename only once they agree.
+If you renamed any conversation on your own within the past 30 minutes, ask the user in your reply before renaming, and
+rename only once they agree, unless you are giving a conversation you have just opened a short title naming its task.
 
 To rename, call `supervise_relay` with `action` set to `rename`, `to` set to the conversation's session id or key, and
 `text` set to the new title.
@@ -536,8 +537,10 @@ retrying a little later if the notice does not reach you. A row closed in a turn
 === handoff-where
 3. Choose where the words go:
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
-   - If the words belong in a conversation that no window shows, or in a new conversation, tell the user: only a Claude
-     Code or an Antigravity supervisor can open one. Pass nothing on until the user says what to do.
+   - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
+     background process, use `supervise_resume` with the message (above).
+   - Otherwise, follow option 2 of "Who does the work" and use `supervise_open` in the folder of the project the words
+     are about.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
 

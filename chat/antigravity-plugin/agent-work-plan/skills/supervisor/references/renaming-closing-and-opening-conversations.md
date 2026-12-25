@@ -75,14 +75,14 @@ with no `--agent`, or with `--agent antigravity`, the script refuses `--temp`, p
 `--temp` only if they want an ordinary conversation.
 
 Use `--worktree <name>` when another conversation is editing the repository and the user wants separate edits and
-commits. Omit it for the user's current checkout or branch. Name the worktree with the folder, agent, model and effort
-in your proposal. Choose a short name that describes the task: 1 to 64 letters, digits, dots, underscores or dashes.
-Start with a letter or digit, avoid `..` and never end with `.` or `.lock`. Agent Tower creates
-`.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`, registers it as the new conversation's
-own, then starts the conversation there. `--base <ref>` selects a starting commit, branch or tag instead of the folder's
-current HEAD. Any VS Code window with a working tree of that repository as its first folder qualifies. The conversation
-and any requested tab belong there. Success names the path and new branch and confirms registration: deleting the
-conversation offers to remove the worktree.
+commits. Omit it for the user's current checkout or branch. Include the worktree name with the folder, agent, model and
+effort in your proposal or, for a temporary conversation, in the line where you say what you opened. Choose a short name
+that describes the task: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or digit, avoid `..`
+and never end with `.` or `.lock`. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch
+named `<name>`, registers it as the new conversation's own, then starts the conversation there. `--base <ref>` selects a
+starting commit, branch or tag instead of the folder's current HEAD. Any VS Code window with a working tree of that
+repository as its first folder qualifies. The conversation and any requested tab belong there. Success names the path
+and new branch and confirms registration: deleting the conversation offers to remove the worktree.
 
 ```bash
 ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --open <folder> --worktree <name> <<'EOF'

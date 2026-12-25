@@ -202,10 +202,10 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
             'if there is none, it has no lead']],
         antigravity: [['`steward-relay.js` refuses a rename', TAB, 'If it has no tab, or it still does not load',
           'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation',
-          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'in the folder the new supervisor should work in',
+          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'open a Claude Code conversation in the project folder they named with `--open <folder> --agent claude`',
           'Close your rows for the moved conversations as dropped', LEAD],
         ['The script refuses a rename', 'Open a conversation only if the user named it', 'waiting in that window', 'For either target',
-          'You may give a conversation you have just opened', 'in the project folder they named', 'if there is none, it has no lead']],
+          'You may give a conversation you have just opened', 'if there is none, it has no lead']],
       };
       want.opencode = want.codex;
       const flatOf = (s) => (s || '').replace(/\s+/g, ' ');
