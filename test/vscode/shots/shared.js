@@ -223,8 +223,9 @@ const skillText = (name, description) => `---\nname: ${name}\ndescription: ${des
 /*
  * Writes what the agent-files picture lists, as test/vscode/chat/lib/agent-files.js makes its home: skills and rules
  * of Claude Code, Codex and the agents that share ~/.agents in the demo HOME, a skill and an AGENTS.md in the
- * workspace, and a Claude Code plugin of a directory marketplace, registered as Claude Code registers it beside the
- * work plan plugin seed() lists. Returns a function that takes it all away again and puts installed_plugins.json back.
+ * workspace, and two Claude Code plugins of directory marketplaces, registered as Claude Code registers them beside the
+ * work plan plugin seed() lists: release-notes and Agent Tower's work plan plugin. Returns a function that takes it all
+ * away again and puts installed_plugins.json and known_marketplaces.json back.
  */
 function agentFiles(t) {
   const { home, folder } = t.demo;
@@ -248,6 +249,19 @@ function agentFiles(t) {
     plugins: [{ name: 'release-notes', source: './release-notes', version: '1.0.0' }] }));
   put(path.join(market, 'release-notes', '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'release-notes', version: '1.0.0' }));
   put(path.join(market, 'release-notes', 'skills', 'draft-release-notes', 'SKILL.md'), skillText('draft-release-notes', 'Drafts release notes from the merged changes'));
+  /* Agent Tower's work plan plugin for Claude Code, with its own skills, as a machine where Agent Tower installed it
+     lists it. seed() names it in installed_plugins.json with no files behind it, so the view would show only the copy
+     for Antigravity. Its marketplace has a name and a folder of its own, as in test/vscode/chat/lib/agent-files.js:
+     Agent Tower stages its own copy in ~/.agent-tower/marketplace/claude as the window starts. */
+  const workMarket = path.join(home, 'markets', 'at-market');
+  put(path.join(workMarket, '.claude-plugin', 'marketplace.json'), JSON.stringify({ name: 'at-market', owner: { name: 'at' },
+    plugins: [{ name: 'agent-work-plan', source: './agent-work-plan', version: '1.0.0' }] }));
+  put(path.join(workMarket, 'agent-work-plan', '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'agent-work-plan', version: '1.0.0' }));
+  const workSkills = path.join(__dirname, '..', '..', '..', 'shared', 'plugin', 'skills');
+  for (const name of fs.readdirSync(workSkills)) {
+    const skill = path.join(workSkills, name, 'SKILL.md');
+    if (fs.existsSync(skill)) put(path.join(workMarket, 'agent-work-plan', 'skills', name, 'SKILL.md'), fs.readFileSync(skill, 'utf8'));
+  }
   const plugins = path.join(home, '.claude', 'plugins');
   const installed = path.join(plugins, 'installed_plugins.json');
   const marketsFile = path.join(plugins, 'known_marketplaces.json');
@@ -255,10 +269,12 @@ function agentFiles(t) {
   const marketsBefore = fs.existsSync(marketsFile) ? fs.readFileSync(marketsFile, 'utf8') : null;
   const list = before ? JSON.parse(before) : { version: 2, plugins: {} };
   list.plugins['release-notes@team-tools'] = [{ scope: 'user', installPath: path.join(plugins, 'cache', 'team-tools', 'release-notes', '1.0.0'), version: '1.0.0' }];
+  list.plugins['agent-work-plan@at-market'] = [{ scope: 'user', installPath: path.join(plugins, 'cache', 'at-market', 'agent-work-plan', '1.0.0'), version: '1.0.0' }];
   fs.mkdirSync(plugins, { recursive: true });
   fs.writeFileSync(installed, JSON.stringify(list, null, 2));
   fs.writeFileSync(marketsFile, JSON.stringify({ ...(marketsBefore ? JSON.parse(marketsBefore) : {}),
-    'team-tools': { source: { source: 'directory', path: market }, installLocation: market } }, null, 2));
+    'team-tools': { source: { source: 'directory', path: market }, installLocation: market },
+    'at-market': { source: { source: 'directory', path: workMarket }, installLocation: workMarket } }, null, 2));
   return () => {
     for (const p of made.reverse()) fs.rmSync(p, { recursive: true, force: true });
     if (before === null) fs.rmSync(installed, { force: true }); else fs.writeFileSync(installed, before);
@@ -530,7 +546,7 @@ const shots = [
   },
   {
     /* The Agent Files side bar over the files of agentFiles(): a few agents' skills and rules in the demo HOME and the
-       workspace, and a Claude Code plugin, its folders open. */
+       workspace, and the Claude Code plugins, release-notes open to its skill. */
     name: 'agent-files',
     async arrange(t) {
       t.agentFilesBack = agentFiles(t);
