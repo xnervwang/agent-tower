@@ -36,12 +36,13 @@ async function run(t) {
   const f = c.f;
   const read = () => f.evaluate(AMV.readView).catch(() => null);
   try {
-    await f.evaluate(() => document.getElementById('mapBtn').click());
     /* The extension sends the page its own map and links as they change, which can come after ours: fed until the
-       view draws ours and still does a moment later. */
+       view draws ours and still does a moment later. The view is entered by the pill under the box, which shows once
+       the page has a map. */
     let r = null;
     for (let i = 0; i < 5 && !r; i++) {
       await AMV.feed(f, 'claude');
+      await f.evaluate(() => { const b = document.querySelector('#background > summary'); if (b && !document.body.classList.contains('map-view')) b.click(); }).catch(() => {});
       r = await until(async () => { const x = await read(); return x && x.on && x.things.length >= 10 ? x : null; }, 4000, 200);
       if (r) { await sleep(1500); const again = await read(); if (!again || again.things.length < 10) r = null; }
     }
@@ -143,7 +144,7 @@ async function run(t) {
     await f.evaluate(() => document.querySelector('#mapView .mv-side .mv-mode-graph').click());
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
-    await f.evaluate(() => { if (document.body.classList.contains('map-view')) document.getElementById('mapBtn').click(); }).catch(() => {});
+    await f.evaluate(() => { if (document.body.classList.contains('map-view')) document.querySelector('#mapView .mv-side .mv-back').click(); }).catch(() => {});
     await c.close();
   }
 }

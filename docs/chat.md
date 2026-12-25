@@ -483,11 +483,11 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation. Both controls look pressed while the map is open.
+The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box. The message box stays below the map, so you can still write to the conversation. The pill looks pressed while the map is open.
 
 ![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
-Halfway down the map's right edge, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. To return, click **Back to conversation** or click the icon button right after **Focus** a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+Halfway down the map's right edge, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. To return, click **Back to conversation** or click the background pill a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 

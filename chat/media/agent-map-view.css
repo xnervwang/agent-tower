@@ -144,8 +144,8 @@ body.map-view #middle {
   height: 26px;
 }
 /* The switch between the picture and the tables: two cells in one frame, the picture's over the tables', as wide as
-   the column's buttons and framed as they are; the one showing is lit as the map button is while the view shows
-   (#mapBtn[aria-pressed] below). In the bar at the top the cells stand side by side, each as high as its buttons. */
+   the column's buttons and framed as they are; the one showing is lit as the pill under the message box is while the
+   view shows (#background.pill below). In the bar at the top the cells stand side by side, each as high as its buttons. */
 #mapView .mv-mode {
   box-sizing: border-box;
   width: 32px;
@@ -438,39 +438,8 @@ body.map-view.map-pane #mapView {
   right: min(440px, 50vw);
 }
 
-/* The map button beside Focus view goes where the extension's other own buttons go as the message box's row runs out
-   of room (composer-fit.js OWN; chat-look.css, claude-map-look.css and codex-chrome.css place those): up with the
-   menu's, and on a Codex page's two lines after the model's. */
-@container composer (max-width: 400px) or style(--fit-lines: 1) {
-  body[data-agent] #tools[data-lowered~="menu"] #mapBtn {
-    order: 3;
-  }
-  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] #mapBtn {
-    order: 4;
-  }
-}
-body.cx-chrome #tools[data-cx-line] #mapBtn {
-  order: 2;
-}
-/* The two ways into the view, pressed while it shows (chat.js setMapView). The map button is written as Focus view's
-   button beside it is (chat-blocks.css #focusBtn, claude-composer-footer.css, codex-composer.css): lit while pressed,
-   and on a Claude Code or OpenCode page its mark, on a Codex page the button, at 0.6 opacity until pressed. It is lit
-   as the pill below is, in a wash of its page's own colour, and in a high contrast theme in the theme's colour of an
-   option that is on. */
-#mapBtn[aria-pressed="true"] {
-  background: var(--vscode-inputOption-activeBackground, var(--pill));
-}
-body[data-agent]:not(.vscode-high-contrast) #mapBtn[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
-}
-body[data-look="panel"] #mapBtn:not([aria-pressed="true"]) > .codicon {
-  opacity: 0.6;
-}
-body[data-look="codex"] #mapBtn:not([aria-pressed="true"]) {
-  opacity: 0.6;
-}
-/* The pill under the message box is lit as the subagent filter's pill is while it filters (chat-composer.css
-   #subBtn.filtered): in a wash of its page's own colour (palette.css --at-page-mark), and in a high contrast theme in
+/* The pill under the message box, the way into the view, is pressed while the view shows (chat.js setMapView), and
+   lit then as the subagent filter's pill is while it filters (chat-composer.css #subBtn.filtered): in a wash of its page's own colour (palette.css --at-page-mark), and in a high contrast theme in
    the theme's colour of an option that is on; not the element of the map /tasks opens with nothing in the background,
    which draws nothing (#background.solo). */
 body[data-agent] #background.pill:not(.solo):has(> summary[aria-pressed="true"]) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.2 - 2026-12-24
+
+### Changes
+
+- On Claude Code, Codex and OpenCode chat pages, the **Show the agent map** button after **Focus** is gone. The background pill under the message box opens the **Agent map**. Clicking it again or choosing **Back to conversation** returns you to the conversation. Esc does the same only when the message box does not have focus.
+
 ## 2.9.1 - 2026-12-24
 
 ### Changes
