@@ -94,7 +94,7 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
       m.polls += 1;
       if (m.polls >= doneAt) done();
       if (resetAt && m.polls === resetAt) box.value = '';
-      if (takeAt && waiting && m.polls - waiting.at >= takeAt) { if (box.value === waiting.text) box.value = ''; waiting = null; }
+      if (waiting && m.polls - waiting.at >= takeAt) { if (box.value === waiting.text) box.value = ''; waiting = null; }
       if (keepUntil && m.polls === keepUntil) {
         window.removeEventListener('keydown', keeper, true);
         const was = kept;
@@ -186,13 +186,6 @@ test('one the box keeps until its panel takes it, and then lets go of before the
   assert.strictEqual(m.fills, 1, 'typed once: the Enter that found the words took them, though the box let go of them later');
 });
 
-test('words the box lost before Enter are typed again and go once on a page that keeps them until its panel takes them', async (t) => {
-  const m = pageModel({ takeAt: 3, drawAfter: 4, lost: true });
-  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
-  assert.deepStrictEqual(texts(m), [WORDS]);
-  assert.strictEqual(m.fills, 2, 'typed again once, when the box was found empty with no Enter having found the words, and not again once the panel took them');
-});
-
 test('an Enter for words the box still held when looked at is not given once the panel has taken them, so it answers no request', async (t) => {
   const m = pageModel({ takeBetween: true, request: true, drawAfter: 3 });
   assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
@@ -236,4 +229,22 @@ test("watchEnters notes each Enter in the box once, however often it is called, 
   while (timers.length) timers.shift()();
   const fresh = inPage(entersSince, { key: ENTERS, from: 3, words: WORDS });
   assert.deepStrictEqual([fresh.taken, fresh.pending], [1, 0]);
+});
+
+/* Two cases on a page that keeps the words it sent until its panel takes them. In the second the panel takes them only
+   between a poll that found them in the box and what send() does next (`takeBetween`), never on the timer of
+   `takeAt`, which with no `takeAt` given would take them at the first poll, before send() could give an Enter. */
+test('words the box lost before Enter are typed again and go once on a page that keeps them until its panel takes them', async (t) => {
+  const m = pageModel({ takeAt: 3, drawAfter: 4, lost: true });
+  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
+  assert.deepStrictEqual(texts(m), [WORDS]);
+  assert.strictEqual(m.fills, 2, 'typed again once, when the box was found empty with no Enter having found the words, and not again once the panel took them');
+});
+
+test('an Enter for words the box held at the last poll is not given to the box the panel emptied since, which would answer a request over it', async (t) => {
+  const m = pageModel({ takeBetween: true, takeAt: Infinity, request: true, drawAfter: 3 });
+  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
+  assert.strictEqual(m.answered, 0, 'no Enter came to the emptied box under the request');
+  assert.deepStrictEqual(texts(m), [WORDS]);
+  assert.strictEqual(m.fills, 1);
 });
