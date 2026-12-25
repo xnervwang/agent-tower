@@ -158,7 +158,8 @@
  * (chat/src/ui/chat-panel.js); a pick without it is refused (BYPASS_UNCONFIRMED), so nothing that has no window, such as
  * a scheduled task, switches to it. Confirmed, it holds for the later programs of this conversation while it is open.
  * Every other way in starts in the default mode instead: a conversation made or opened again with it as its mode (the
- * window's initial mode, the mode kept for it), one whose settings file names it as defaultMode, which the program
+ * window's initial mode, the mode kept for it; a tab that opens it again while its program still runs, reuse(), takes
+ * that program out of it), one whose settings file names it as defaultMode, which the program
  * would start in, and one whose program says it runs in it unconfirmed (its own channel's arguments, managed
  * settings), which is switched out of it at once. A running program that still refuses the switch leaves the mode as
  * it was, the conversation says so in the panel's words (BYPASS_REFUSED_LINE), and the mode option says that this
@@ -3949,8 +3950,20 @@ function createConversation(opts) {
   };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again, and a
      program it let go of finishing a turn is its own again in the processes file. Until the conversation host says
-     otherwise, a window shows it. */
-  conv.reuse = () => { disposed = false; shown = true; if (proc && proc === finishing) noteLetGo(proc, false); };
+     otherwise, a window shows it. As any conversation opened again, it is out of Bypass permissions, which its mode
+     menu enters again once the warning is confirmed anew: a program still running in it is switched to the default
+     mode. */
+  conv.reuse = () => {
+    disposed = false;
+    shown = true;
+    if (proc && proc === finishing) noteLetGo(proc, false);
+    bypassConfirmed = false;
+    if ((mode || initMode) === 'bypassPermissions') {
+      mode = 'default';
+      try { if (typeof opts.onMode === 'function') opts.onMode('default'); } catch (_) { /* the engine's own */ }
+      if (proto && !proto.closed) switchMode('default').catch(() => {});
+    }
+  };
   /* The messages sent and never written to the program, oldest first, as send() was given them; `running` marks the one
      the turn in progress was begun for. A notice of the engine's own is not one. */
   conv.unsent = () => [...unwritten].filter((e) => !e.withdrawn && !e.notice && e.sent).map((e) => ({

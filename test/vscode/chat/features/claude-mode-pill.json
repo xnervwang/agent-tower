@@ -1,6 +1,6 @@
 {
   "id": "claude-mode-pill",
-  "what": "The mode button at the end of the row under a Claude Code page's message box, as the Claude Code panel's new look draws it: its icon 5px in, its words 4px after the icon and 6px from the button's end, in the text colour; in plan mode the words taking the room 'Auto' takes, so the button keeps its width; in Bypass permissions the words and icon in the panel's error label turned to red, the icon a drawn shield struck through instead of the warning sign, and the send button the mode's colour at 16% with nothing to send (its edge dashed in a high contrast theme) and filled in the mode's colour with words to send; and the model button's effort 4px after the model's name; in Dark Modern, Light Modern and Default High Contrast",
+  "what": "The mode button at the end of the row under a Claude Code page's message box, as the Claude Code panel's new look draws it: its icon 5px in, its words 4px after the icon and 6px from the button's end, in the text colour; in plan mode the words taking the room 'Auto' takes, so the button keeps its width; in Bypass permissions, picked with Enter in its warning, the words and icon in the text colour as in the other modes, the icon a drawn shield struck through instead of the warning sign, and the send button the mode's colour at 16% with nothing to send (its edge dashed in a high contrast theme) and filled in the mode's colour with words to send; and the model button's effort 4px after the model's name; in Dark Modern, Light Modern and Default High Contrast",
   "steps": [
     "claude-mode-pill"
   ],
@@ -12,8 +12,7 @@
     "claude-mode-pill-05-bypass-typed-dark"
   ],
   "settings": [
-    "agentTower.chat.claude.channels",
-    "agentTower.chat.claude.allowDangerouslySkipPermissions"
+    "agentTower.chat.claude.channels"
   ],
   "commands": [
     "agentTower.chat.newClaudeConversation"

@@ -53,7 +53,8 @@ test('Shift+Tab moves the permission mode on to the next one, round to the first
   assert.equal(C.nextMode(['default', 'acceptEdits', 'plan'], 'plan'), 'default');
   assert.equal(C.nextMode(['default', 'acceptEdits'], 'gone'), 'default');
   assert.equal(C.nextMode(['default'], 'default'), null, 'one mode, Shift+Tab moves the focus as usual');
-  assert.match(PAGE, /const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(\[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled\)\.map\(\(o\) => o\.value\), sel\.value\) : null;/);
+  assert.match(PAGE, /const ring = sel \? \[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled && o\.value !== 'bypassPermissions'\)\.map\(\(o\) => o\.value\) : \[\];\n\s*const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(ring, sel\.value\) : null;/,
+    'the modes the menu offers but Bypass permissions, which Shift+Tab passes over');
   assert.match(PAGE, /const step = \(value\) => \{\n\s*sel\.value = value;\n[^\n]*\n\s*try \{ sel\.dispatchEvent\(new Event\('change'\)\); \} finally/, 'as if picked in the pill');
   assert.match(PAGE, /if \(!next\) return '';\n\s*step\(next\);\n\s*return 'set';/, 'the next mode, set that way');
 });

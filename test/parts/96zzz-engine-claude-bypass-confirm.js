@@ -120,6 +120,17 @@ module.exports = async ({ eq, tmp, root }) => {
       eq([at(second.args, '--permission-mode'), second.args.includes(FLAG)], ['bypassPermissions', true], 'its program started again stays in it, the warning confirmed for this conversation');
       await c.setOption('mode', 'acceptEdits');
       eq(modeOf(c).value, 'acceptEdits', 'another mode is picked as before');
+      /* Its tab closed while the program runs, and the conversation opened again. */
+      await switched(second, c.setOption('mode', 'bypassPermissions', { confirmed: true }));
+      c.dispose();
+      const reopened = await engine.session(c.id);
+      eq([reopened === c, modeOf(reopened).value, reopened.permissionMode()], [true, 'default', 'default'],
+        'opened again, before its idle program has gone, the conversation is the same one, out of Bypass permissions');
+      await withTimeout(reopened.stopped(), 3000, 'the idle program\'s stop');
+      await withTimeout(reopened.start(), 5000, 'the start once opened again');
+      eq([fake.starts.length, at(fake.starts[2].args, '--permission-mode')], [3, 'default'], 'its next program starts in the default mode');
+      const unconfirmed = await outcome(reopened.setOption('mode', 'bypassPermissions'));
+      eq(/^rejected: /.test(unconfirmed), true, 'and it goes back in only with the warning confirmed anew');
     } finally {
       await engine.dispose();
     }

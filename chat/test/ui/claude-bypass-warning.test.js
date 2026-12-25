@@ -95,6 +95,26 @@ test('other modes, and another agent\'s pick, ask nothing', async () => {
   other.chat.dispose();
 });
 
+test('a supervisor\'s page offers Bypass permissions as any page does, and its pick asks the same warning', async () => {
+  const c = conversation('claude', 'default');
+  const vscode = createFakeVscode({ warning: 'Enter' });
+  const panel = createFakePanel();
+  const supervisor = { badge: () => ({ mode: 'auto', ui: '' }), of: () => ['claude-code:9d0a5b1e-0000-4000-8000-00000000b4b6'], onDidChange: () => ({ dispose() {} }), open: async () => ({}) };
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: c, listModels: async () => [], respond: () => {}, supervisor });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const mode = panel.posted.filter((m) => m.type === 'options').pop().options.find((o) => o.id === 'mode');
+  const row = mode.values.find((v) => v.value === 'bypassPermissions');
+  assert.ok(row && !row.disabledBy, 'listed, not greyed');
+  panel.fromPage({ type: 'setOption', id: 'mode', value: 'bypassPermissions', pick: 1 });
+  await settle();
+  assert.deepEqual([vscode.rec.warnings.length, c.calls], [1, [['mode', 'bypassPermissions', { confirmed: true }]]]);
+  chat.dispose();
+  /* Nothing in the page's mode menu reads whether the conversation is a supervisor. */
+  const menu = PAGE.slice(PAGE.indexOf('  function renderModeMenu() {'), PAGE.indexOf('  let modeByKeys = false;'));
+  assert.ok(menu.length > 100 && !/supervis|steward/i.test(menu), 'the menu is drawn the same for every conversation');
+});
+
 test('Shift+Tab passes over Bypass permissions, from any mode, and asks nothing', () => {
   const C = require('../../media/composer.js');
   assert.match(PAGE, /const ring = sel \? \[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled && o\.value !== 'bypassPermissions'\)\.map\(\(o\) => o\.value\) : \[\];\n\s*const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(ring, sel\.value\) : null;/);
