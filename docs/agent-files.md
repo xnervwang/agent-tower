@@ -8,7 +8,7 @@ The **Agent Files** view lists skills, rules, agents (files that define custom a
 
 Click the library icon, a row of books, in the activity bar. The icon's title is **Agent Tower - Agent Files**, and so is the side bar it opens.
 
-If you moved activity bar icons before updating to a version with this view, VS Code may put the library icon above them. Drag it where you want it; VS Code keeps that order.
+If you had moved activity bar icons before this view was added, the library icon may appear above them. Drag it to where you want it.
 
 ## What the view lists
 

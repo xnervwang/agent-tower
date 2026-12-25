@@ -34,7 +34,7 @@ It is most likely waiting for a free request slot. Agent Tower chat tabs share V
 
 ### VS Code says "No view is registered with id: agentTower.agentFiles".
 
-Agent Tower was updated with **Restart Extensions**, which starts the new version but keeps the views and menus of the earlier one until the window reloads. Click **Reload Window** in Agent Tower's notice, or run **Developer: Reload Window** from the Command Palette.
+**Restart Extensions** starts the new version of Agent Tower, but the window keeps the earlier version's views and menus until it reloads. Click **Reload Window** in the notice, or run **Developer: Reload Window**.
 
 ### How do I keep the agent from spending tokens on Agent Tower's features?
 
