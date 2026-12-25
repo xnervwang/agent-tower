@@ -467,6 +467,18 @@ In Claude Code and OpenCode, select **Open diff** on a successful edit or write 
 
 If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. In Claude Code and OpenCode, the bookmark button next to the copy button adds the error to **Bookmarks**, as it does for a reply. Click a web address in the error text to open it.
 
+On the OpenCode and Antigravity pages, an error starts with its kind, such as `Throttled`, `Conversation too long for this model` or `Model not enabled`, followed by the provider's words. On the Claude Code and Codex pages, you see just the error's words, as you would in those agents' own panels.
+
+A red dot marks the row for a failed turn. **Try again** appears when resending your message may work, such as when the server is busy or didn't answer.
+
+On the Claude Code, OpenCode and Antigravity pages, **Switch model** appears under the error if the provider can't serve the model you requested. The model might not exist, or your account might not have access to it. On Amazon Bedrock, this can also happen if Bedrock serves the model only through an inference profile and refuses the plain model ID. Select **Switch model** to open the model list.
+
+If you reach a quota, a spend limit or your plan's usage limit, the dot for the stopped turn uses your theme's warning color, and the error's first words aren't red, as in Claude Code's panel. You won't see **Try again** under an account limit error. On the OpenCode and Antigravity pages, you can select **Switch model** under the error. The Codex page shows Codex's own message for its usage limit.
+
+If the provider refuses your sign-in and OpenCode has recorded the provider's words for the conversation, the OpenCode page shows those words in place of `provider authentication required`. For example, the provider may say that the security token included in your request has expired. If the provider says your account can't use the model, the error starts with `Model not enabled`.
+
+While OpenCode retries your request, a line under the turn's working row shows when the next attempt will start and gives its attempt number. After a rate limit, the line also shows the provider's words, as in `Retrying in 3s · attempt 1 · Too many tokens, please wait before trying again.` If the server reports that it's overloaded, the row says `Server overloaded`. For other server errors, it says `Server error`.
+
 If the page can't show part of a turn, that part displays `Something went wrong` and `Couldn't show this part.` with the error. The rest of the turn appears as usual. If a conversation opens but its earlier messages can't be read, the top of the page shows `Couldn't load this session's earlier messages.` and a **Retry** button.
 
 #### Context and background work

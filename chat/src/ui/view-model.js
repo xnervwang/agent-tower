@@ -954,6 +954,10 @@ const ERROR_LABELS = {
 
 /* The agents whose own panels show an error's words with no label before them: Claude Code's and Codex's. */
 const UNLABELLED = new Set(['claude', 'codex']);
+/* The agents whose own interfaces point to another model when a limit of the account's stops a turn: OpenCode's TUI
+   ends the notices it draws at OpenCode's own limits with the key that lists the models
+   (packages/tui/src/component/usage.tsx useLimitNotice). */
+const SWITCH_AT_LIMIT = new Set(['opencode', 'antigravity']);
 function errorText(error, engine) {
   if (!error) return 'The turn failed.';
   if (typeof error === 'string') return error;
@@ -1527,11 +1531,15 @@ function endTurn(s, ev, at) {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
        error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
        busy (the error's `busy`, which Codex's engine sets) is of kind serverBusy, under which Codex's page offers Retry. */
-    const limit = !!ev.error && ev.error.kind === 'usageLimit';
+    const atLimit = !!ev.error && ev.error.kind === 'usageLimit';
+    const limit = atLimit && s.engine === 'codex';
     const busy = !limit && !!ev.error && ev.error.busy === true;
     /* `cause`: the error's kind on a Claude Code or OpenCode conversation, by which its page offers Switch model or Try
-       again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). */
-    const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' ? { cause: ev.error.kind } : {};
+       again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). A turn stopped at a limit of
+       the account's on any other page than Codex's is a failed row marked `limit`, which the page draws with a dot in the
+       warning colour, as the panel draws a reply that stopped at a limit; its cause is given where the agent's own
+       interface points to another model at a limit (SWITCH_AT_LIMIT), and the Claude Code panel offers no way on. */
+    const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' && (!atLimit || SWITCH_AT_LIMIT.has(s.engine)) ? { cause: ev.error.kind } : {};
     /* An error that says the agent's program is not installed (its `notInstalled`, or its kind), on every agent's page:
        the row carries `notInstalled` and the error's `engine`, by which the page offers to install it. */
     const missing = !!ev.error && typeof ev.error === 'object' && (ev.error.notInstalled === true || ev.error.kind === 'notInstalled')
@@ -1544,7 +1552,7 @@ function endTurn(s, ev, at) {
     const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
     if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause, ...missing,
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(atLimit ? { limit: true } : {}), ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause, ...missing,
         ...(installOf(ev.error) ? { install: installOf(ev.error) } : {}) }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];

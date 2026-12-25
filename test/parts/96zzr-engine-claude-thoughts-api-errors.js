@@ -171,7 +171,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const requesting = { type: 'system', subtype: 'status', status: 'requesting', session_id: SID, uuid: `st-${++n}` };
 
   const live400 = mapped([requesting, failure(BAD, 1, { error: 'model_not_found', request_id: 'req-fake-9', api_error_status: 400 }), failed(BAD, 1, 400)]);
-  eq(said(live400), [['turnEnd', 'error', { kind: 'badRequest', message: BAD }]],
+  eq(said(live400), [['turnEnd', 'error', { kind: 'modelNotEnabled', message: BAD }]],
     'the reply the program makes up for a model call that failed is not a reply: its words are the error the turn ends with');
   eq(page(live400).filter((it) => it.kind === 'text' || it.kind === 'notice').length, 1, 'so a chat page draws that error once');
   eq(said(mapped([failure(CRED, 1, { error: 'cloud_credential_error' }), failed(CRED, 2)])), [['turnEnd', 'error', { kind: 'auth', message: CRED }]],
@@ -290,7 +290,7 @@ module.exports = async ({ eq, tmp, root }) => {
     keptFailure(ID(17), ID(16), CRED, 11, { error: 'cloud_credential_error' }),
   ]));
   eq(said(failures), [
-    ['turnEnd', 'error', { kind: 'badRequest', message: BAD }],
+    ['turnEnd', 'error', { kind: 'modelNotEnabled', message: BAD }],
     ['text', CRED, null], ['text', 'Hello.', null], ['turnEnd', 'endTurn', null],
     ['turnEnd', 'error', { kind: 'auth', message: CRED }],
   ], 'replayed, a failed call that is the last reply of its turn is the error the turn ends with, as live, and one the model went on after is a reply');

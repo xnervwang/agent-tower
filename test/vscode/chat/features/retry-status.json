@@ -1,6 +1,6 @@
 {
   "id": "retry-status",
-  "what": "The status line of a turn that OpenCode is about to retry: Server overloaded or Server error in place of the turn's word when the error is one of those, the wait and the attempt under it, ending with the error's words when it is neither; cleared once the attempt starts",
+  "what": "The status line of a turn that OpenCode is about to retry: Server overloaded or Server error in place of the turn's word when the server is overloaded or failed, the wait and the attempt under it, ending with the error's words for any other error, a rate limit among them; cleared once the attempt starts",
   "steps": [
     "retry"
   ],

@@ -26,18 +26,33 @@ const { toProviderError } = require('./mapper');
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 
-/* What an error the export records means for the turn: { aborted: true } for a stop, else a ProviderError, or null. */
+/* What an error the export records means for the turn: { aborted: true } for a stop, else a ProviderError, or null. Its
+   type (2.x) or name (1.x) and its status tell its kind as a live turn's do (mapper.js toProviderError): a limit of the
+   account's, a rate limit, a refused sign-in. */
 function errorOf(e) {
   if (!e || typeof e !== 'object') return null;
   const data = e.data && typeof e.data === 'object' ? e.data : {};
   const name = String(e.type || e.name || '');
   if (name === 'aborted' || name === 'MessageAbortedError') return { aborted: true };
   const message = String((typeof e.message === 'string' && e.message) || (typeof data.message === 'string' && data.message) || name || 'OpenCode reported an error');
-  const pe = toProviderError(message);
   const status = Number(e.status || data.statusCode) || 0;
-  if (status === 429 || /rate.?limit/i.test(name)) pe.kind = 'throttled';
-  else if (name === 'ProviderAuthError' || /\bauth/i.test(name)) pe.kind = 'auth';
-  return pe;
+  return toProviderError(message, undefined, '', { errorName: /rate.?limit/i.test(name) && !/^provider\./.test(name) ? 'provider.rate-limit' : name, status });
+}
+
+/* The error the last failed turn of an export records, as the export gives it ({ type, message, status } on 2.x, an
+   assistant message's { name, data } on 1.x), or null: the words a provider gave that OpenCode's ACP leaves out of a
+   failed prompt's error. */
+function lastFailureOf(exported) {
+  const list = exported && Array.isArray(exported.messages) ? exported.messages : [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    if (!m || typeof m !== 'object') continue;
+    if (m.type === 'idle') return m.outcome === 'failed' && m.error && typeof m.error === 'object' ? m.error : null;
+    if (m.type === 'user' || (m.info && m.info.role === 'user')) return null;
+    const e = m.info && typeof m.info === 'object' ? m.info.error : m.error;
+    if (e && typeof e === 'object') return e;
+  }
+  return null;
 }
 
 /* The `<provider>/<model>` of an assistant message, and the effort its variant names; '' for either it does not give. */
@@ -335,4 +350,4 @@ function fillUsage(events, metas, lookup) {
   return { events: outEvents, metas: outMetas };
 }
 
-module.exports = { lookupOf, fillTimes, fillTurns, fillUsage, usedOf, baseId, errorOf };
+module.exports = { lookupOf, fillTimes, fillTurns, fillUsage, usedOf, baseId, errorOf, lastFailureOf };

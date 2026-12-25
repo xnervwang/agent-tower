@@ -527,9 +527,16 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: !/^Renamed:/.test(said) }, ...streamText(/^Renamed:/.test(said) ? 'Renamed.' : 'It was not renamed.', 12)]),
     ];
   }],
-  /* A retry of a rate-limited call, from the error OpenCode 2 gives for it, which mapper.js retryEvent maps to a
-     reason. */
+  /* A retry of a call the server is overloaded for, from the error OpenCode 2 gives for it, which mapper.js retryEvent
+     maps to a reason. */
   [/^Retry once, then reply with only the word (\w+)\.$/, (m) => [
+    retryOf(2, 4000, { type: 'provider.unknown', message: 'Overloaded (fake backend)', status: 529 }),
+    { wait: 2500 },
+    { type: 'retry', attempt: 0 },
+    ...streamText(m[1], 12),
+  ]],
+  /* A retry of a rate-limited call: no reason, and the provider's words as the cause, as OpenCode's TUI shows them. */
+  [/^Retry once after a rate limit, then reply with only the word (\w+)\.$/, (m) => [
     retryOf(2, 4000, { type: 'provider.rate-limit', message: 'Too many requests (fake backend)', status: 429 }),
     { wait: 2500 },
     { type: 'retry', attempt: 0 },
@@ -546,6 +553,11 @@ const PROMPTS = [
   [/^Fail with a model the provider does not serve\.$/, () => [
     { wait: 300 },
     { type: 'turnEnd', reason: 'error', error: { kind: 'modelNotEnabled', message: 'The provided model identifier is invalid. (fake backend)' } },
+  ]],
+  /* A turn a limit of the account's stopped, as OpenCode's engine ends one that OpenCode failed with provider.quota. */
+  [/^Stop at a usage limit\.$/, () => [
+    { wait: 300 },
+    { type: 'turnEnd', reason: 'error', error: { kind: 'usageLimit', message: 'You exceeded your current quota (fake backend)' } },
   ]],
   /* A turn whose program quits while it writes, in the words OpenCode's engine gives for it (src/opencode/client.js). */
   [/^Write a little, then quit\.$/, () => [

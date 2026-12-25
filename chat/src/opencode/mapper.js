@@ -105,28 +105,50 @@ const replyIdOf = (mid) => {
   return /^msg_/.test(id) ? id : '';
 };
 
+/* The types OpenCode gives a limit of the account's, which waiting does not lift (packages/core/src/session/
+   to-session-error.ts): a failed prompt carries its type in its error's data.errorName, an export in the error's
+   `type`. OpenCode's ACP fails a prompt of type provider.quota with the code QUOTA_CODE (packages/cli/src/acp/error.ts). */
+const LIMIT_TYPES = new Set(['provider.quota', 'provider.chatgpt-limit', 'provider.chatgpt-workspace-limit', 'provider.go-limit', 'provider.free-limit',
+  'provider.budget-limit', 'provider.model-budget-limit']);
+const QUOTA_CODE = -32003;
+/* The words of such a limit, for an error that names no type: a quota, a plan's or a workspace's usage limit, a spend
+   limit or cap, credits run out. */
+const LIMIT_WORDS = /\bquota\b|\busage limits?\b|\bspend(?:ing)? (?:limit|cap)\b|\bcredit balance\b|\bexhausted your capacity\b/i;
+const SIGN_IN_WORDS = /authenticat|credential|not authorized|unauthori[sz]ed|security token|expired token|sign in|login/i;
+/* A rate limit is told before a conversation too long: Bedrock words its ThrottlingException "Too many tokens[ per day],
+   please wait before trying again.", which also holds the words of an overflow. */
+const THROTTLED = /throttl|rate.?limit|too many requests|too many tokens(?: per day)?, please wait|\b429\b/i;
+/* A model the account may not use, that the provider does not serve so, or that does not exist; Bedrock's base model
+   ID of a model it serves only through an inference profile ("… with on-demand throughput isn’t supported"). */
+const MODEL_NOT_ENABLED = /model access|don'?t have access to the model|not enabled|use case details|model identifier is invalid|model.*not.*(available|found|supported)|on-demand throughput isn[’']t supported|\bmodel\b[^.\n]*\bdoes not exist|model_not_found/i;
+
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
    after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
    finish); `notInstalled` names the engine of one that did not start because its program is not installed
-   (notInstalledOf), which is an error of kind 'notInstalled' with notInstalled true and that engine. A rate limit is
-   told before a conversation too long: Bedrock words its ThrottlingException "Too many tokens[ per day], please wait
-   before trying again.", which also holds the words of an overflow. */
-const THROTTLED = /throttl|rate.?limit|too many requests|too many tokens(?: per day)?, please wait|\b429\b/i;
-function toProviderError(message, code, notInstalled = '') {
+   (notInstalledOf), which is an error of kind 'notInstalled' with notInstalled true and that engine. `data` is what
+   OpenCode said of the error besides its words: { errorName, status }, its type and the provider's HTTP status, which
+   tell a limit of the account's, a rate limit and a refused sign-in before the words do. A refused sign-in whose words
+   say the model is not open to the account is a model not enabled (Bedrock answers that with a 403). */
+function toProviderError(message, code, notInstalled = '', data = null) {
   const m = String(message || 'OpenCode reported an error');
   if (code === 'notStarted' && notInstalled) return { kind: 'notInstalled', message: m, notInstalled: true, engine: notInstalled };
   if (code === 'stuck') return { kind: 'stuck', message: m };
   if (code === 'notStarted') return { kind: 'notStarted', message: m };
+  const d = data && typeof data === 'object' ? data : {};
+  const type = typeof d.errorName === 'string' ? d.errorName : '';
+  const status = Number(d.status) || 0;
+  const signIn = type === 'ProviderAuthError' || /\bauth/i.test(type) || SIGN_IN_WORDS.test(m);
   const kind =
     /aborted|cancel/i.test(m) ? 'aborted'
-      : /authenticat|credential|not authorized|unauthori[sz]ed|security token|expired token|sign in|login/i.test(m) ? 'auth'
-        : THROTTLED.test(m) ? 'throttled'
-          : /model access|don'?t have access to the model|not enabled|use case details|model identifier is invalid|model.*not.*(available|found|supported)/i.test(m) ? 'modelNotEnabled'
-            : /context|too long|too many tokens|prompt is too long|input.*length/i.test(m) ? 'contextTooLong'
-              : /access ?denied|forbidden|\b403\b|permission/i.test(m) ? 'permission'
-                : /content filter|refus|safety/i.test(m) ? 'refused'
-                  : /invalid|validation|bad request|\b400\b/i.test(m) || code === -32602 ? 'badRequest'
-                    : 'unavailable';
+      : LIMIT_TYPES.has(type) || code === QUOTA_CODE || LIMIT_WORDS.test(m) ? 'usageLimit'
+        : signIn ? (MODEL_NOT_ENABLED.test(m) ? 'modelNotEnabled' : 'auth')
+          : type === 'provider.rate-limit' || status === 429 || THROTTLED.test(m) ? 'throttled'
+            : MODEL_NOT_ENABLED.test(m) ? 'modelNotEnabled'
+              : /context|too long|too many tokens|prompt is too long|input.*length/i.test(m) ? 'contextTooLong'
+                : /access ?denied|forbidden|\b403\b|permission/i.test(m) ? 'permission'
+                  : /content filter|refus|safety/i.test(m) ? 'refused'
+                    : /invalid|validation|bad request|\b400\b/i.test(m) || code === -32602 ? 'badRequest'
+                      : 'unavailable';
   return { kind, message: m };
 }
 
@@ -317,19 +339,19 @@ function attachmentOf(content) {
 }
 
 /*
- * The reason for an OpenCode retry, as one of those the Claude Code panel shows on its working line
- * (media/retry-note.js REASONS), from the ProviderError `pe` of the retry's error `e` ({ type, message, status }):
- * 'overloaded' for a rate limit or a status of 429 or 529, as the panel calls Anthropic's overloaded status;
- * 'serverError' for any other status of 500 or above, or an error of no particular kind and no status; '' for any
- * other, such as a failed sign-in, a model not enabled or another status under 500, whose retry then shows the error's
- * own message. A provider OpenCode could not reach (2.x's provider.transport) is not a server error, so its message is
- * shown too.
+ * The reason for an OpenCode retry, as one of those the working line names (media/retry-note.js REASONS), from the
+ * ProviderError `pe` of the retry's error `e` ({ type, message, status }): 'overloaded' for a status of 529, Anthropic's
+ * overloaded status; 'serverError' for any other status of 500 or above, or an error of no particular kind and no
+ * status; '' for any other, such as a rate limit, a failed sign-in, a model not enabled or another status under 500,
+ * whose retry then shows the error's own words, as OpenCode's TUI shows a retry's ("Retrying in 3s · attempt 1 ·
+ * Too many tokens, please wait before trying again.", packages/tui/src/routes/session/index.tsx AssistantRetry). A
+ * provider OpenCode could not reach (2.x's provider.transport) is not a server error, so its words are shown too.
  */
 function retryReason(pe, e) {
   const status = e && typeof e === 'object' ? Number(e.status) || 0 : 0;
-  if (pe.kind === 'throttled' || status === 529) return 'overloaded';
+  if (status === 529) return 'overloaded';
   if (status >= 500) return 'serverError';
-  if (status) return '';
+  if (status || pe.kind === 'throttled') return '';
   if (pe.kind === 'unavailable' && !(e && typeof e === 'object' && e.type === 'provider.transport')) return 'serverError';
   return '';
 }
@@ -338,8 +360,7 @@ function retryReason(pe, e) {
 function retryEvent(r, at) {
   if (!r || typeof r !== 'object') return { type: 'retry', attempt: 0, at };
   const e = r.error;
-  const pe = toProviderError(typeof e === 'string' ? e : e && e.message);
-  if (e && e.status === 429) pe.kind = 'throttled';
+  const pe = toProviderError(typeof e === 'string' ? e : e && e.message, undefined, '', e && typeof e === 'object' ? { errorName: e.type, status: e.status } : null);
   const next = Date.parse(r.nextRetryAt || '');
   const waitMs = Number.isFinite(next) ? Math.max(0, next - at) : num(r.retryAfterMs);
   const reason = retryReason(pe, e);
@@ -763,7 +784,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     }
     const ev = { type: 'turnEnd', turnId: turn.id, at };
     if (error) {
-      const pe = toProviderError(error.message, error.code, error.notInstalled === true && typeof error.engine === 'string' ? error.engine : '');
+      const pe = toProviderError(error.message, error.code, error.notInstalled === true && typeof error.engine === 'string' ? error.engine : '', error.data);
       if (pe.kind === 'aborted') ev.reason = 'aborted';
       else { ev.reason = 'error'; ev.error = pe; }
       /* Text a failed or stopped turn was writing did not end: it was cut off. */
