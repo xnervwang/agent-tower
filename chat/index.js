@@ -1646,7 +1646,10 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine }));
+    /* The draft a page keeps as it closes; also one its page sends once its panel is gone, where its webview stays, as
+       the sidebar's does when it goes to another conversation (src/host/kept-drafts.js followDrafts). */
+    const keepDraft = (text) => keepClosedDraft({ chat, chats, drafts, engine: conv.engine, text });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepDraft(), keepDraft);
       chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); if (ocRecent) ocRecent.dispose(); });
     return chat;
   }
@@ -4959,7 +4962,9 @@ function start(context, log, gate, channel, core) {
       newInSidebar: () => newConversationId({ where: 'sidebar', waits: true, user: true }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
-      pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
+      /* Each chat page's builds for a missing script, and in `views` those for a view it asked for and did not take
+         (src/ui/page-rebuild.js). */
+      pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds(), views: c.viewBuilds() })),
       /* The HTML last given to the chat page of conversation `id`, which the page starts from, or ''. */
       pageHtml: (id) => { const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id); return c && c.panel ? String(c.panel.webview.html || '') : ''; },
       /* How many chat pages this extension host built for conversation `id` since it started. */

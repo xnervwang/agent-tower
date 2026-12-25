@@ -391,7 +391,10 @@ async function run(t) {
     // is more than a page pixel.
     const edgeNear = (a, b) => SP.near(a, b, PX);
     await f.fill('#input', '@pf-');
-    const at = await until(async () => { const x = await f.evaluate(readAt); return x.open && x.rows.length === FILES.length ? x : null; }, 20000, 200);
+    /* Each file the step made is among the rows; a file another step left in the folder may match "pf-" too, so the
+       rows are not counted. */
+    const ours = (x) => FILES.every((n) => x.rows.some((r) => r.name.includes(n)));
+    const at = await until(async () => { const x = await f.evaluate(readAt); return x.open && ours(x) ? x : null; }, 20000, 200);
     if (check(!!at, `"@pf-" lists the ${FILES.length} files made for the step`, await f.evaluate(readAt))) {
       check(!at.scrolls && at.rows.every((r) => edgeNear(r.right, at.rows[0].right) && at.edge - r.right >= -tol(0.5) && at.edge - r.right <= at.em / 2),
         "while the list does not scroll, the rows all end at one place, a little inside the list's right edge", at);

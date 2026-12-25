@@ -231,11 +231,27 @@ function channel(control) {
   return { call, callNext, hostUp };
 }
 
+/* Whether frame `f` is, or lies in, a page a webview has been given but does not show yet. A webview's own page
+   (VS Code's webview/browser/pre/index.html) writes each page it is given into a new frame of its own with the id
+   'pending-frame', hidden, beside the frame of the page it shows, whose id is 'active-frame'; on the new page's load
+   event, or 200 ms after it is written, that frame takes the id 'active-frame' and is shown, and the one before is
+   removed. A page that stays in the pending frame gets none of the extension's messages, and once the extension builds
+   it again in another frame that one is removed, so a step must not act on it. Frames outside a webview are not. */
+async function pendingFrame(f) {
+  let inner = f;
+  while (inner.parentFrame() && inner.parentFrame().parentFrame() && inner.parentFrame().parentFrame().parentFrame()) inner = inner.parentFrame();
+  if (!inner.parentFrame() || !inner.parentFrame().parentFrame()) return false;
+  const el = await inner.frameElement();
+  return (await el.getAttribute('id')) === 'pending-frame';
+}
+
 /* Finds the webview frame on screen whose page has `selector`. A hidden tab's page stays loaded, so the first frame
    with `selector` may be one the user cannot see. When the editor area shows more than one such page, as chat tabs in
    two editor groups do, the one in the active group is taken; otherwise the first one on screen. With `conversation`,
    only the chat page of that conversation (its body's data-conversation) counts: after a reload the pages of two
-   groups load in no set order, and the first one on screen may be the other group's while the one wanted still loads. */
+   groups load in no set order, and the first one on screen may be the other group's while the one wanted still loads.
+   A page its webview has not shown yet (pendingFrame) does not count: with only such a page, this waits until the
+   webview shows it or the page is built again in its place. */
 async function frameWith(page, selector, ms = 30000, conversation = '') {
   const own = conversation ? `body[data-conversation=${JSON.stringify(String(conversation))}]` : '';
   const placed = async (f) => {
@@ -254,6 +270,7 @@ async function frameWith(page, selector, ms = 30000, conversation = '') {
       try {
         if (!(await f.$(selector))) continue;
         if (own && !(await f.$(own))) continue;
+        if (await pendingFrame(f)) continue;
         const p = await placed(f);
         if (p.shown) found.push({ f, box: p.box });
       } catch (_) { /* detached */ }
@@ -328,4 +345,4 @@ function fitZoom(width, height) {
   return -Math.round(Math.log(short) / Math.log(1.2)) || 0;
 }
 
-module.exports = { NEW_IN_SIDEBAR, open, until, sleep, frameWith, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT, FLAGS };
+module.exports = { NEW_IN_SIDEBAR, open, until, sleep, frameWith, pendingFrame, modelChoices, pickModel, helpers, focusDiffGroup, fitZoom, CHAT, FLAGS };

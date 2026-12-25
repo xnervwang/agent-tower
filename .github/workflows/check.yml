@@ -18,7 +18,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     # The suite takes 10 to 12 minutes; a run that hangs is stopped here rather than at the six-hour default, and the
-    # annotation step below still names the part it stopped in.
+    # annotation step below still runs. A part that does not end fails under its own name before that, at
+    # test/check.js's limit for one part.
     timeout-minutes: 30
     strategy:
       fail-fast: false

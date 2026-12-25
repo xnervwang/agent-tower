@@ -33,8 +33,9 @@
  *              line is a step with a dot (chat.js markLines `remark-step`), its words and time line moved once into
  *              the calls' column, the time line still over the words, and they stay there
  *   queue      a held turn with a message queued behind it, during which the program announces a retry: the working
- *              line grows its note and loses it again, and the queue, read on every frame while it shows, keeps its
- *              top edge (chat.js keepQueuedLast puts it over the working line while it holds a message)
+ *              line grows its note and loses it again, and the queue, read on every frame while it shows, stays right
+ *              under the line, clear of it, as far under its lower edge on every frame (chat.js keepQueuedLast puts
+ *              the line over the queue, as the Claude Code panel draws its spinner row over the prompts it holds)
  * The channel setting is put back as it was, and the tabs close.
  */
 const fs = require('fs');
@@ -157,8 +158,8 @@ async function timer(t, c, say) {
   check(frames.length > 0 && span <= tol, `Claude Code: the time after it keeps its left edge (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
 }
 
-/* In the page: reads the queue's top edge, and whether the working line has a retry's note, on every frame while the
-   queue holds a message (window.__queueSteady). */
+/* In the page: reads the queue's top edge, the working line's top and lower edges and whether it has a retry's note,
+   on every frame while the queue holds a message (window.__queueSteady). */
 function startQueue() {
   const st = { on: true, frames: [] };
   window.__queueSteady = st;
@@ -166,7 +167,8 @@ function startQueue() {
     if (!st.on) return;
     const q = document.getElementById('queued'), s = document.getElementById('status');
     if (q && q.childElementCount && q.getClientRects().length) {
-      st.frames.push({ top: Math.round(q.getBoundingClientRect().top * 100) / 100, note: !!s && s.hasAttribute('data-retry-note'), statusTop: s ? Math.round(s.getBoundingClientRect().top * 100) / 100 : null });
+      const r2 = (v) => Math.round(v * 100) / 100, sr = s ? s.getBoundingClientRect() : null;
+      st.frames.push({ top: r2(q.getBoundingClientRect().top), note: !!s && s.hasAttribute('data-retry-note'), statusTop: sr ? r2(sr.top) : null, statusBottom: sr ? r2(sr.bottom) : null });
     }
     requestAnimationFrame(tick);
   };
@@ -201,11 +203,14 @@ async function queueRetry(t, c, say) {
   const frames = got ? got.frames : [];
   const tol = Math.max(1, got ? got.px : 1) + 0.01;
   const tops = frames.map((x) => x.top);
-  const span = tops.length ? Math.round((Math.max(...tops) - Math.min(...tops)) * 100) / 100 : null;
+  /* How far under the working line's lower edge the queue's top is, on each frame. */
+  const gaps = frames.map((x) => (x.statusBottom === null ? null : Math.round((x.top - x.statusBottom) * 100) / 100));
+  const span = gaps.length && gaps.every((g) => g !== null) ? Math.round((Math.max(...gaps) - Math.min(...gaps)) * 100) / 100 : null;
   const noted = frames.filter((x) => x.note).length;
-  console.log(`  note  Claude Code: the queue read in ${frames.length} frames, ${noted} of them with the retry's note; its top ${JSON.stringify(tops.length ? [Math.min(...tops), Math.max(...tops)] : null)}; the working line's top ${JSON.stringify([...new Set(frames.map((x) => x.statusTop))].slice(0, 6))}`);
+  console.log(`  note  Claude Code: the queue read in ${frames.length} frames, ${noted} of them with the retry's note; its top ${JSON.stringify(tops.length ? [Math.min(...tops), Math.max(...tops)] : null)}; the working line's top ${JSON.stringify([...new Set(frames.map((x) => x.statusTop))].slice(0, 6))}; the queue under the line's lower edge by ${JSON.stringify([...new Set(gaps)].slice(0, 6))}`);
   check(noted > 0 && noted < frames.length, 'Claude Code: the working line grows a retry\'s note and loses it again while the message waits', { frames: frames.length, noted });
-  check(frames.length > 0 && span <= tol, `Claude Code: the queue keeps its top edge (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
+  check(frames.length > 0 && span !== null && span <= tol && gaps.every((g) => g >= -tol),
+    `Claude Code: the queue stays right under the working line, clear of it, as the line grows its note and loses it (the gap between them changed by ${span}px)`, { span, gaps: [...new Set(gaps)], first: frames[0], last: frames[frames.length - 1] });
 }
 
 /* In the page: the selection's pill, its × and how the pill clips what is past it. */

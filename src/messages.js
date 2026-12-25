@@ -31,6 +31,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const sources = require('./sources');
+const sourceIds = require('./source-ids');
 const line = require('./message-line');
 const { writeAtomic, privateDir } = require('./files');
 const { ownDomain } = require('../chat/src/claude-workplan/pythons');
@@ -362,6 +363,15 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     return { sourceId, sessionId, source, label: (source && sources.labelOf(source)) || (known && known.label) || sourceId,
       title: line.cleanTitle(known && known.title, sessionId), known };
   };
+  /* The conversation of the list that has `to`'s session id under another source, when none has it under `to`'s, as a
+     party; else null. Such a key names one agent's source with another agent's conversation, which the source it names
+     may have open in its window as well: handed the message, it would take it with its own checks, not those of the
+     conversation's own source. */
+  const ownedElsewhere = (list, to) => {
+    const same = list.filter((c) => c.sessionId === to.sessionId);
+    if (!same.length || same.some((c) => sourceIds.same(c.sourceId, to.sourceId))) return null;
+    return party(list, same[0].sourceId, to.sessionId);
+  };
 
   async function send(r) {
     const refused = (reason) => ({ outcome: 'refused', reason });
@@ -370,6 +380,8 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const target = parseKey(r.to);
     if (!target) return refused('give the conversation to send to as <source id>:<session id>, the key the list gives');
     if (party(list, target.sourceId, target.sessionId).sourceId === from.sourceId && target.sessionId === from.sessionId) return refused('a conversation cannot send a message to itself');
+    const owner = ownedElsewhere(list, party(list, target.sourceId, target.sessionId));
+    if (owner) return refused(`"${owner.title}" is ${owner.label}'s conversation: send to ${keyOf(owner.sourceId, owner.sessionId)}, the key the list gives`);
     const text = r.text;
     if (!text.trim()) return refused('the message is empty');
     if (text.length > MAX_TEXT) return refused(`the message is ${text.length} characters long; at most ${MAX_TEXT} fit`);

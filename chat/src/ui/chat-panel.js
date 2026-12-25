@@ -163,6 +163,13 @@
  * own, whose `before` is how many events it holds. Show older messages takes about turnPages.OLDER_ROWS rows of them
  * at a time, and, once they are all shown, the turns before the replay's own earlierHistory event from history().
  *
+ * A tab kept open puts its earliest whole turns back behind Show older messages as Claude Code's panel does, on every
+ * agent's page: once its view makes more than turnPages.OVER_ROWS rows over turnPages.SHOWN_ROWS and the rows the
+ * reader brought back (fetchedRows), until it is within that again (trimView), at the end of a turn and as a message is
+ * sent. The turns go at the end of those held (this.olderHeld) and come back as those do; the page gets the view
+ * whole, its reset carrying `drop`, how many items left its top. The page tells the row it reads ('reading' { id }, ''
+ * at the log's end), and no turn goes while that row is among them.
+ *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
@@ -192,7 +199,14 @@
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
- * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * and holds what it would post until the new page is 'ready'. It builds the page again too, twice at most, when the
+ * page asked for its view and did not say it took it ('viewTaken'), as a page the editor never shows does not.
+ * `log(line)`, optional, gets a line for each of those builds.
+ *
+ * Every message of the page carries the id of the panel that built it (`pageId`, the page's data-page-id), and the panel
+ * takes only those with its own (ownsMessage): in the sidebar one webview holds each conversation in turn, and VS Code
+ * keeps the page of the one shown before on the screen until the next one's page has loaded, so that what that page
+ * sends meanwhile, its draft or a message typed on it, would otherwise reach the next conversation.
  */
 const path = require('path');
 const fs = require('fs');
@@ -211,7 +225,7 @@ const pageFiles = require('./page-files');
 const { pageUri } = require('../../../src/page-mark');
 const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
-const { historyFor, withEarlier } = require('../host/history');
+const { historyFor, withEarlier, leftOut } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
@@ -267,6 +281,9 @@ const SAVE_MS = 10000;
 /* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
    that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
 const KEEP_AHEAD_MS = 2000;
+/* How many of the ids of the messages its page sent from the box a panel keeps (onPageMessage): a page sends one again
+   under its id only while the box still holds it, a few seconds after it went. */
+const SENDS_KEPT = 50;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -364,6 +381,9 @@ const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
 /* The ids of the replies a page says it has bookmarked. */
 const pageMarksOf = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.length <= 40).slice(-forkMarks.MARKS_MAX) : []);
 const FILE_MISS_MS = 5000;
+/* What a row of the view is, whatever its id (its place): for telling the view built again from the latest turns
+   (ChatPanel trimView) from the one it had. */
+const sameRow = (it) => (it ? `${it.kind}\n${it.text || ''}\n${it.name || ''}\n${it.title || ''}` : '');
 const FILE_CACHE = new Map();
 const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
@@ -1157,13 +1177,17 @@ class ChatPanel {
     state = vm.reduce(state, { type: 'ui.agent', engine: engineRegistry.pageOf(this.conversation.engine) });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
-    /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
-       drawn from session records has none. */
+    /* The events the view was built from (keepEvent), for the turns before them to go in front and for the earliest
+       ones to be put back (trimView); null for a view drawn from session records, which has none. */
     this.events = Array.isArray(opts.history) && opts.history.length ? null : [];
     this.loadingEarlier = null;
     this.onEarlier = typeof opts.onEarlier === 'function' ? opts.onEarlier : null;
     /* The turns before the latest ones of a long replay, held here until the page asks for them (heldPage()). */
     this.olderHeld = null;
+    /* The rows Show older messages brought into this tab's view since it was drawn, which its cap counts on top of
+       turnPages.SHOWN_ROWS (trimView); and the id of the row the page reads, '' at the log's end ('reading'). */
+    this.fetchedRows = 0;
+    this.readingId = '';
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -1180,6 +1204,17 @@ class ChatPanel {
        first message, told the conversation it shows now ('adopt'), and loads nothing again. */
     const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
     if (adopt) this.panel.adoptsPage = null;
+    /* The id of the pages this panel builds, which each of their messages carries (src/ui/page-rebuild.js pageWatch):
+       the sidebar's conversations share one webview, and VS Code keeps the page shown before on the screen until the
+       next one's page has loaded, so what that page sends meanwhile reaches this panel (ownsMessage). A page taken over
+       (`adopt`) is given this id; until it says it has it, what it sends is taken as this page's (`adopting`). */
+    this.pageId = crypto.randomBytes(12).toString('base64url');
+    this.adopting = !!adopt;
+    /* The ids of the messages sent from the box this panel took, the latest SENDS_KEPT (onPageMessage). */
+    this.sendsTaken = [];
+    /* The sidebar asks it too before it takes a first message as that of the empty view's conversation
+       (src/host/chat-sidebar.js attach). */
+    if (this.panel && this.panel.inSidebar === true) this.panel.ownsMessage = (m) => this.ownsMessage(m);
     /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
     this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
       highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle),
@@ -1219,14 +1254,14 @@ class ChatPanel {
       const cwd = (this.conversation && this.conversation.cwd) || '';
       let real = '';
       try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
-      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n') })).catch(() => {});
+      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n'), pageId: this.pageId })).catch(() => {});
     }
 
     acquireDiffProvider(vscode);
     diffKeyVscode = vscode;
     this.subs = [
       subscribe(this.conversation, (ev) => this.dispatch(ev)),
-      toOff(webview.onDidReceiveMessage((msg) => this.onMessage(msg))),
+      toOff(webview.onDidReceiveMessage((msg) => this.onPageMessage(msg))),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);
@@ -1380,7 +1415,7 @@ class ChatPanel {
     /* The day's tip goes in the page's HTML, so that its first frame has it in place of the line under the wordmark. */
     const tipInfo = towerTipOf(this.towerTip);
     return `<!DOCTYPE html>
-<html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
+<html lang="en" data-place="${place}" data-page-id="${this.pageId}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -1731,14 +1766,15 @@ ${files.scripts}
       } catch (e) { /* the caller's listener must not break the panel */ }
     }
     this.schedule(ev && ev.type === 'subagent' ? CHILD_FLUSH_MS : FLUSH_MS);
+    /* A turn that ended may leave the view over its cap. */
+    if (ev && ev.type === 'turnEnd' && !this.replaying) this.trimView();
   }
 
   /* Adds an event just reduced to this.events, with the time it was reduced at when it has none of its own, so that
-     the view built again from them is the same. They go once the conversation's first event is not earlierHistory:
-     there is nothing before it to load. Consecutive text or reasoning deltas are kept as one, which reduces the same. */
+     the view built again from them is the same. Consecutive text or reasoning deltas are kept as one, which reduces
+     the same. */
   keepEvent(ev, now) {
     if (!ev || typeof ev.type !== 'string') return;
-    if (!this.state.earlier && !ev.type.startsWith('ui.')) { this.events = null; return; }
     const kept = typeof ev.at === 'number' && isFinite(ev.at) ? ev : { ...ev, at: now };
     const list = this.events;
     const last = list[list.length - 1];
@@ -1751,12 +1787,117 @@ ${files.scripts}
 
   /* The view built from `events` alone, with the agent and the model this one has, and the messages held now. */
   rebuilt(events) {
+    return vm.reduceAll(events, this.bareView(), this.now());
+  }
+
+  /* The view rebuilt() starts from: no item, the agent and the model this one has, and the messages held now. */
+  bareView() {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
     if (this.state.pickResolved) state = vm.reduce(state, { type: 'ui.pick', resolvedModel: this.state.pickResolved });
     /* The messages the agent still holds are none of the history's. */
-    state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
-    return vm.reduceAll(events, state, this.now());
+    return { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
+  }
+
+  /* Where each turn of `events` begins (`starts`, the index of its turnStart) and how many items of the view built from
+     them come before it (`items`), with the view built (`view`). */
+  turnItems(events) {
+    const starts = turnPages.turnStarts(events);
+    const now = this.now();
+    let view = vm.reduceAll(events.slice(0, starts.length ? starts[0] : events.length), this.bareView(), now);
+    const items = [];
+    starts.forEach((at, k) => {
+      items.push(view.items.length);
+      view = vm.reduceAll(events.slice(at, k + 1 < starts.length ? starts[k + 1] : events.length), view, now);
+    });
+    return { starts, items, view };
+  }
+
+  /*
+   * Puts the earliest whole turns of the view back behind Show older messages once it makes more than
+   * turnPages.OVER_ROWS rows over its cap, turnPages.SHOWN_ROWS and the rows Show older messages brought back
+   * (fetchedRows), until it is within the cap again, as Claude Code's panel keeps a conversation that goes on in a tab
+   * open long; not while a turn runs, and the last turn and the last OVER_ROWS rows always stay. A turn with a request
+   * still waiting, a call still running or a subagent still at work stays, with every turn after it; with the row the
+   * page reads among those that would go, none go this time. The turns go at the end of those held (this.olderHeld),
+   * where Show older messages takes them from first; the events they leave out that the view still shows by (the
+   * conversation's title, its context, its queue, what it waits for to send, the commands still running in the
+   * background) are kept in front of the rest. The page gets the view whole, its reset carrying `drop`, how many items
+   * left its top. Nothing changes when the view built again does not show the rest of the items as they were.
+   * Returns whether any went.
+   */
+  trimView() {
+    const list = this.events;
+    if (this.disposed || this.replaying || this.loadingEarlier || this.noTrim || !Array.isArray(list) || this.state.status !== 'idle') return false;
+    const cap = turnPages.SHOWN_ROWS + this.fetchedRows;
+    if (turnPages.rowsOf(list) <= cap + turnPages.OVER_ROWS) return false;
+    const { starts, items: before, view } = this.turnItems(list);
+    if (starts.length < 2 || view.items.length !== this.state.items.length) return false;
+    const end = (k) => (k + 1 < starts.length ? starts[k + 1] : list.length);
+    /* The turns that go: from the first, until the rest are within the cap. */
+    let left = 0;
+    const rows = starts.map((at, k) => { const n = turnPages.rowsOf(list.slice(at, end(k))); left += n; return n; });
+    let k = 0;
+    while (k < starts.length - 1 && left > cap && left - rows[k] >= turnPages.OVER_ROWS) left -= rows[k++];
+    /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
+    const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };
+    const items = this.state.items;
+    items.forEach((it, i) => {
+      if (i >= before[k]) return;
+      if (it.state === 'running' || ((it.kind === 'permission' || it.kind === 'question' || it.kind === 'dialog') && !it.decision)) k = Math.min(k, turnOf(i));
+    });
+    for (const c of Object.values(this.state.children || {})) {
+      const at = c && c.status === 'running' && typeof c.host === 'string' ? Number(c.host.slice(1)) - 1 : -1;
+      if (at >= 0 && at < before[k]) k = Math.min(k, turnOf(at));
+    }
+    if (k < 1) return false;
+    const drop = before[k];
+    const read = /^i(\d+)$/.exec(this.readingId || '');
+    if (read && Number(read[1]) - 1 < drop) return false;
+
+    const gone = list.slice(0, starts[k]);
+    const rest = list.slice(starts[k]);
+    /* The turns held already end where the view's earlierHistory event says: these go after them. Otherwise the view
+       began with the engine's own earlierHistory event, or with none, and they begin the turns held, as the replay of
+       the latest turns would. */
+    const mark = list[0] && list[0].type === 'earlierHistory' ? list[0] : null;
+    const own = !!(mark && this.olderHeld && this.olderHeld.before === mark.before);
+    let moved = gone;
+    if (own) { moved = gone.slice(1); if (leftOut(moved[0])) moved = moved.slice(1); }
+    const held = own ? this.olderHeld.events.concat(moved) : moved;
+    const kept = new Set();
+    const lastOf = (type) => { for (let i = gone.length - 1; i >= 0; i--) if (gone[i] && gone[i].type === type) return i; return -1; };
+    for (const type of ['title', 'context', 'queue', 'sendWait']) { const i = lastOf(type); if (i >= 0) kept.add(i); }
+    const running = new Map();
+    gone.forEach((e, i) => {
+      if (!e || e.type !== 'background' || typeof e.id !== 'string') return;
+      if (e.status === 'running') { if (!running.has(e.id)) running.set(e.id, i); } else running.delete(e.id);
+    });
+    for (const i of running.values()) kept.add(i);
+    const cost = turnPages.costOf(held);
+    const at = rest[0] && typeof rest[0].at === 'number' ? { at: rest[0].at } : {};
+    const events = [{ type: 'earlierHistory', before: held.length }, ...(cost > 0 ? [{ type: 'usage', costUsd: cost, ...at }] : []),
+      ...[...kept].sort((a, b) => a - b).map((i) => gone[i]), ...rest];
+    let state = this.rebuilt(events);
+    if (state.items.length !== items.length - drop || state.items.some((it, i) => sameRow(it) !== sameRow(items[i + drop]))) return false;
+    /* What the view keeps of the conversation's tasks, which their calls set, stays as it was. */
+    if (this.state.tasks) state = { ...state, tasks: this.state.tasks };
+
+    /* The bookmarks of the replies that go are kept by their records (fork-marks.js), and the others take their new ids. */
+    const lost = this.pageMarks.filter((id) => Number(String(id).slice(1)) - 1 < drop);
+    if (lost.length) {
+      this.keepMarks();
+      if (!this.marks) this.heldMarks = [...(this.heldMarks || []), ...forkMarks.named(items, lost)];
+    }
+    const moveMark = (id) => { const n = /^i(\d+)$/.exec(id); return n && Number(n[1]) > drop ? `i${Number(n[1]) - drop}` : ''; };
+    this.pageMarks = this.pageMarks.map(moveMark).filter(Boolean);
+    this.sentMarks = this.sentMarks.map(moveMark).filter(Boolean);
+    this.readingId = read ? moveMark(this.readingId) : '';
+    this.olderHeld = { events: held, before: held.length };
+    this.events = events;
+    this.state = state;
+    if (this.ready) this.sendReset(0, { drop });
+    return true;
   }
 
   /* The next page of the turns held (this.olderHeld), as history({ before }) would give it: its latest turns after an
@@ -1771,9 +1912,12 @@ ${files.scripts}
   }
 
   /* `events`, a replay, as the view is drawn from it: its latest turns when it makes too many rows, the ones before them
-     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. */
+     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. The view drawn has
+     none of the rows brought back before. */
   cutReplay(events) {
     this.olderHeld = null;
+    this.fetchedRows = 0;
+    this.readingId = '';
     if (this.conversation && this.conversation.engine === 'codex') return events;
     const p = turnPages.page(events, turnPages.SHOWN_ROWS);
     if (!p) return events;
@@ -1808,11 +1952,16 @@ ${files.scripts}
         const events = withEarlier(older, this.events);
         if (!events) return;
         const had = this.state.items.length;
+        /* The rows brought back count on top of the view's cap (trimView). */
+        this.fetchedRows += Math.max(0, turnPages.rowsOf(events) - turnPages.rowsOf(this.events));
         if (local) this.olderHeld = this.olderHeld && this.olderHeld.next;
         this.state = this.rebuilt(events);
-        this.events = this.state.earlier ? events : null;
+        this.events = events;
+        const shift = Math.max(0, this.state.items.length - had);
+        const read = /^i(\d+)$/.exec(this.readingId || '');
+        if (read) this.readingId = `i${Number(read[1]) + shift}`;
         try { if (this.onEarlier && !local) this.onEarlier(older, before); } catch (_) { /* the caller's */ }
-        if (this.ready) this.sendReset(Math.max(0, this.state.items.length - had));
+        if (this.ready) this.sendReset(shift);
       })
       .catch((err) => fail((err && err.message) || String(err)))
       .then(() => { this.loadingEarlier = null; });
@@ -2255,12 +2404,15 @@ ${files.scripts}
   }
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
-     `events`). The pages can share the state because a view's state is replaced, never changed in place. */
+     `events`). The pages can share the state because a view's state is replaced, never changed in place, and so can
+     they the turns held, which trimView puts in a list of its own. This tab has brought no row back yet. */
   adopt(state, events, held = null) {
     if (this.disposed || !state) return;
     this.state = state;
-    this.events = state.earlier && Array.isArray(events) ? events.slice() : null;
+    this.events = Array.isArray(events) ? events.slice() : null;
     this.olderHeld = state.earlier && held ? { events: held.events, before: held.before } : null;
+    this.fetchedRows = 0;
+    this.readingId = '';
     if (this.ready) this.sendReset();
   }
 
@@ -2300,7 +2452,8 @@ ${files.scripts}
     let state = this.rebuilt(list);
     if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
     this.state = state;
-    this.events = this.state.earlier ? list : null;
+    this.events = list;
+    this.noTrim = false;
     forgetDiffs(this);
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
@@ -2317,6 +2470,15 @@ ${files.scripts}
     const at = this.state.items.findIndex((it) => it.kind === 'user' && it.id === itemId);
     if (at < 0 || (this.state.earlier && !keepEarlier)) { this.replaceHistory(events, draft); return; }
     const earlier = keepEarlier ? this.state.earlier : null;
+    /* The events kept are those of the turns before that message's, when it begins one; otherwise the view is no
+       longer the one they build, and its turns are not put back (trimView). */
+    if (Array.isArray(this.events)) {
+      const t = this.turnItems(this.events);
+      const k = t.items.indexOf(at);
+      if (k >= 0 && t.view.items.length === this.state.items.length) this.events = this.events.slice(0, t.starts[k]);
+      else if (keepEarlier) this.noTrim = true;
+      else this.events = null;
+    }
     const items = this.state.items.slice(0, at);
     const shown = new Set(items.filter((it) => it.kind === 'permission').map((it) => it.requestId));
     const diffOrder = this.state.diffOrder.filter((k) => shown.has(k));
@@ -2350,14 +2512,17 @@ ${files.scripts}
     try { keys = this.peerOrder.get(this.conversation.id); } catch (_) { keys = []; }
     this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
   }
-  /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
+  /* `shift`: how many items came in above the ones the page had (loadEarlier); `drop`: how many items left its top
+     (trimView). The agent map goes before the view: the
      page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
      a reply may link to: the page draws the replies with their links the first time, where a list that came after a
      long conversation's rows would have it draw every reply again. With `inPlace`, the page's rows are the view's
-     first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. */
-  sendReset(shift = 0, { inPlace = false } = {}) {
+     first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. `asked`, when
+     not 0, the number of the view the page's 'ready' asked for, which the page names back once it has the reset
+     ('viewTaken'). */
+  sendReset(shift = 0, { drop = 0, inPlace = false, asked = 0 } = {}) {
     this.posted = this.state;
     this.mapKey = '';
     /* The links go after the reset, below. */
@@ -2366,7 +2531,7 @@ ${files.scripts}
     this.postPeerOrder();
     this.postConversations();
     if (inPlace) this.post({ type: 'update', items: this.state.items, head: this.pageHead(vm.head(this.state)) });
-    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}) });
+    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}), ...(asked > 0 ? { asked } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3263,6 +3428,33 @@ ${files.scripts}
     if (to !== (this.state.pickResolved || '')) this.dispatch({ type: 'ui.pick', resolvedModel: to });
   }
 
+  /* Whether `msg` came from a page of this panel's: one that names no page, one with this panel's pageId, or, while the
+     page taken over has not said it has that id, any (constructor, `adopting`). Another id is that of a page another
+     panel built in the same webview, which is still on the screen while this panel's page loads. */
+  ownsMessage(msg) {
+    const id = msg && typeof msg.pageId === 'string' ? msg.pageId : '';
+    return !id || id === this.pageId || this.adopting === true;
+  }
+
+  /* A message from the webview, which goes on to onMessage when it is this panel's page's. When the panel takes a
+     message up again itself (a send once the folder's trust was asked, one sent again), it calls onMessage directly,
+     and the message is not judged a second time. */
+  onPageMessage(msg) {
+    if (!msg || this.disposed || !this.ownsMessage(msg)) return;
+    if (this.adopting && msg.pageId === this.pageId) this.adopting = false;
+    /* A message sent from the page's box is taken: the page keeps its words in the box until it hears so, with the id
+       it gave the message (media/chat.js sendTaken), so that one no panel takes stays there. One the page sent again
+       under that id, as after it waited too long for this answer, is answered again and not sent a second time. */
+    if (msg.type === 'send' && typeof msg.sendId === 'string' && msg.sendId) {
+      const id = msg.sendId.slice(0, 64);
+      this.post({ type: 'sendTaken', id });
+      if (this.sendsTaken.includes(id)) return;
+      this.sendsTaken.push(id);
+      if (this.sendsTaken.length > SENDS_KEPT) this.sendsTaken.shift();
+    }
+    this.onMessage(msg);
+  }
+
   onMessage(msg) {
     if (!msg || typeof msg.type !== 'string' || this.disposed) return;
     if (this.onPage) { try { this.onPage(); } catch (_) { /* the caller's */ } }
@@ -3326,12 +3518,20 @@ ${files.scripts}
         this.sentMarks = [];
         this.keepMarks();
         break;
+      /* The row the page reads, '' at the log's end: the turns it is in are not put back (trimView). */
+      case 'reading':
+        this.readingId = typeof msg.id === 'string' && /^i\d{1,9}$/.test(msg.id) ? msg.id : '';
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
         break;
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
+        break;
+      /* The page took the view its 'ready' asked for. */
+      case 'viewTaken':
+        this.rebuild.took(msg.asked);
         break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
@@ -3369,7 +3569,9 @@ ${files.scripts}
              ones, so that the row it drew stays the row it shows; a reset would make every row anew. */
           const inPlace = this.adoptedPage && keptRows(msg.rows, this.state.items);
           this.adoptedPage = false;
-          this.sendReset(0, { inPlace });
+          /* A reset goes with the number of the view, which a page the editor never shows does not take
+             (src/ui/page-rebuild.js). An update in place goes to the page already shown, which says nothing of it. */
+          this.sendReset(0, { inPlace, asked: inPlace ? 0 : this.rebuild.asked(msg.tellsTaken === true) });
         }
         /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
            before the page was ready. */
@@ -3479,6 +3681,8 @@ ${files.scripts}
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
+        /* A message sent takes the log to its end: the view's earliest turns may go before its row comes. */
+        this.trimView();
         /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
         const queued = vm.runs(this.state);
         if (queued) {
@@ -4789,9 +4993,17 @@ ${files.scripts}
   /* How the page was built again: { reports, built, waiting, gaveUp } (src/ui/page-rebuild.js). */
   rebuilds() { return this.rebuild.state(); }
 
+  /* How the page was built again for a view it asked for and did not take: { asked, built, gaveUp }. */
+  viewBuilds() { return this.rebuild.views(); }
+
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    /* The page saves at once the draft it saves 300 ms after the last key (media/chat.js draftNow). Where the webview
+       stays, as the sidebar's does when it goes to another conversation, the page is still on the screen for a while,
+       and the draft it sends goes to this conversation's record of drafts (src/host/kept-drafts.js followDrafts). A
+       tab's webview has gone with the tab. */
+    try { Promise.resolve(this.panel.webview.postMessage({ type: 'draftNow' })).catch(() => {}); } catch (_) { /* gone with its tab */ }
     if (this.aheadWatch) this.aheadWatch();
     for (const wake of this.readyWaiters.slice()) wake(false);
     for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);

@@ -148,7 +148,8 @@ test('the window follows each page with the record in the global state, and hand
   assert.ok(added > 0 && follow > added && follow - added < 400, 'the page is followed once it is among the window\'s pages');
   const at = INDEX.indexOf('panel.onDidDispose(() => { off();');
   const dispose = INDEX.slice(at, at + 400);
-  assert.match(dispose, /keptDraft\.close\(keepClosedDraft\(\{ chat, chats, drafts, engine: conv\.engine \}\)\);/);
+  assert.match(INDEX, /const keepDraft = \(text\) => keepClosedDraft\(\{ chat, chats, drafts, engine: conv\.engine, text \}\);/);
+  assert.match(dispose, /keptDraft\.close\(keepDraft\(\), keepDraft\);/, 'and what the page sends once its panel is gone, as keepClosedDraft would keep it');
   assert.ok(dispose.indexOf('keptDraft.close(') < dispose.indexOf('chats.delete(chat)'), 'while the page is still among the window\'s pages');
   assert.match(INDEX, /const forgetDeleted = \(id\) => \{ drafts\.delete\(id\); draftRecord\.set\(id, ''\);/, 'a deleted conversation leaves no draft behind');
 });

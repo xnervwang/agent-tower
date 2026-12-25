@@ -144,7 +144,7 @@ test('the page reports its rows with the ready it answers adopt with, and draws 
   const body = PAGE.slice(at, PAGE.indexOf('} else if (', at + 10));
   assert.match(body, /const rows = ordered\.filter\(\(e\) => e\.item && typeof e\.item\.id === 'string'\)\.map\(\(e\) => \(\{ id: e\.item\.id, kind: e\.item\.kind \}\)\);/,
     'its rows in the order it shows them, by id and kind');
-  assert.match(body, /api\.postMessage\(\{ type: 'ready', tz: zone, bookmarks: \[\.\.\.marked\], rows \}\);/, 'with the ready');
+  assert.match(body, /api\.postMessage\(\{ type: 'ready', tz: zone, bookmarks: \[\.\.\.marked\], rows, tellsTaken: true \}\);/, 'with the ready');
   const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
   assert.match(reset, /\n\s*nodes\.clear\(\);\n/, 'a reset forgets the rows it had');
   assert.match(reset, /makeRows\(m\.items \|\| \[\], \(\) => \{\n\s*log\.replaceChildren\(\);/, 'and puts the rows it makes in their place');

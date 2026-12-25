@@ -34,6 +34,8 @@ If a Claude Code or Codex conversation's work plan has asked you a question sinc
 
 You need to send the first message in a new Codex conversation yourself. Until then, the sender sees `it has had no message yet, and Codex keeps no thread of it until its user sends the first one`.
 
+A message reaches a conversation only through that conversation's own agent, so the key has to be the one the list gives. If this window lists the conversation under a different agent than the key names, the sender sees `"<title>" is <agent>'s conversation: send to <key>, the key the list gives`.
+
 ## A conversation can only send as itself
 
 Before sending a message, Agent Tower checks the sender's own events for a call that sends this text to this recipient. If the sender runs in a VS Code window or the background process, only events seen there since the conversation opened count. For terminal and `claude --bg` sessions, Agent Tower checks the Claude Code transcript for the work plan plugin's `message.js send` command with the same text and recipient. The command has up to 5 minutes from the time of the call in the transcript to run and ask Agent Tower to send the message. This gives you time to approve the command at its permission prompt. Each matching command or call lets one message through. A call from one of the sender's subagents doesn't count.

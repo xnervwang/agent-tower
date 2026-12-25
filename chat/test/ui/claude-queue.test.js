@@ -315,7 +315,7 @@ test('the page draws each held message as your message\'s box with Queued, and i
 
 test('on a page in the Claude Code panel\'s look the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
   assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'by the look of the page, not by its agent');
-  for (const words of ["const [a, b] = queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];\n    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);",
+  for (const words of ['if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);',
     "if (LOOK === 'codex') {\n      if (queuedEl.parentNode !== dock) dock.insertBefore(queuedEl, noteEl);\n      if (log.lastElementChild !== statusEl) log.append(statusEl);\n      return;\n    }",
     'if (agentQueueNow) { keepQueuedLast(); return; }',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) { keepQueuedLast(); packSoon(); }",

@@ -63,7 +63,7 @@ function queueOrder(dataset) {
 }
 
 test('where the queue goes is by the look of the page, not by its agent', () => {
-  assert.equal(queueOrder({ agent: 'Codex', look: 'panel' }), 'queue status; queue in log', 'the panel look: the queue at the log\'s end, the line under it, whoever the agent');
+  assert.equal(queueOrder({ agent: 'Codex', look: 'panel' }), 'status queue; queue in log', 'the panel look: the queue at the log\'s end, the line over it, whoever the agent');
   assert.equal(queueOrder({ agent: 'Claude Code', look: 'codex' }), 'status; queue in dock', "Codex's look: the line alone ends the log, the queue in the bar");
 });
 

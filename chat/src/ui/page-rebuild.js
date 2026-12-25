@@ -28,8 +28,24 @@
  * SLOW_MS was not waited for, and the page is built again 2 and 10 seconds after the reports; one that failed later
  * waited for the worker, and the page is built again QUEUED_MS after the report, by when every request that held a
  * place when it failed has been answered or given up on.
+ *
+ * It also builds the page again when the page asked for its view ('ready') and did not take it. The editor keeps a
+ * page it is given in a hidden frame until that page's load event, or for 200 ms after it wrote the page there, and
+ * then shows it in place of the page before; until then whatever is posted to the webview waits for the new page.
+ * Those 200 ms are one timer for the whole webview, which a load event of any of its frames stops. So when the page
+ * on the screen is still loading as the next one is given, as the sidebar's page is when the sidebar takes another
+ * conversation just after it showed one, and its load event comes within those 200 ms, the new page is never shown
+ * and never gets a message; it still runs, and asks for its view. A page that says it tells which view it took
+ * (media/chat.js, 'ready' with tellsTaken) is sent its view with a number, and says 'viewTaken' with that number as
+ * soon as the view comes. One that has not said so TAKEN_MS after it asked is built again: setting the HTML again
+ * makes the editor put a new page in a new hidden frame, with a timer of its own, which shows it. Twice at most, as for
+ * a missing script, and counted apart from those builds.
  */
 const DELAYS_MS = [2000, 10000];
+/* A view that comes reaches a page that is shown within moments: one held while the page is hidden goes to it once
+   the editor shows it, at most 200 ms after the page was written. */
+const TAKEN_MS = 3000;
+const TAKEN_BUILDS = 2;
 /* A failure later than this came from a request the worker held: one with no worker to go to fails within moments,
    and one the worker held fails only after the 30 seconds it gives an answer. */
 const SLOW_MS = 20000;
@@ -46,13 +62,27 @@ function marked(html, n) {
  * Runs in the page, inline and before the page's other scripts, as `(${pageWatch})(window, acquireVsCodeApi)`. Reports
  * the first of the page's <script src> and style sheet <link> elements that fails to load ('scriptNotDelivered'
  * { file, waited }, `waited` the milliseconds since the page started loading). A page may take its VS Code API object
- * only once, so this shares it with media/chat.js as window.ChatVsCodeApi(), taken when either first needs it. Its
- * source text is what the page runs, so it uses nothing from this module.
+ * only once, so this shares it with media/chat.js as window.ChatVsCodeApi(), taken when either first needs it. Each
+ * message posted through it carries the id of the page (`pageId`, its root element's data-page-id when it has one),
+ * so that a panel can tell its own page's messages from those of a page another panel built in the same webview
+ * (src/ui/chat-panel.js ownsMessage). Its source text is what the page runs, so it uses nothing from this module.
  */
 function pageWatch(win, acquire) {
   if (!win || typeof acquire !== 'function') return;
   let api = null;
-  const get = () => api || (api = acquire());
+  const idNow = () => {
+    try { const root = win.document && win.document.documentElement; return root && root.dataset ? root.dataset.pageId || '' : ''; } catch (_) { return ''; }
+  };
+  const named = (real) => ({
+    postMessage(message, transfer) {
+      const id = idNow();
+      const m = id && message && typeof message === 'object' && !Array.isArray(message) ? { ...message, pageId: id } : message;
+      return transfer === undefined ? real.postMessage(m) : real.postMessage(m, transfer);
+    },
+    getState: () => real.getState(),
+    setState: (state) => real.setState(state),
+  });
+  const get = () => api || (api = named(acquire()));
   win.ChatVsCodeApi = get;
   let told = false;
   win.addEventListener('error', (e) => {
@@ -75,7 +105,7 @@ function watchScript(nonce, also = '') {
 }
 
 /*
- * One panel's rebuilds. create({ webview, build, onBuild, log, setTimer, clearTimer, delays, slow, queued }):
+ * One panel's rebuilds. create({ webview, build, onBuild, log, setTimer, clearTimer, delays, slow, queued, taken, takenBuilds }):
  *   webview     the panel's webview, whose html is set again
  *   build()     the page's HTML, made afresh (its nonce too)
  *   onBuild(n)  called just before the n-th new page is set, so that the caller waits for that page's 'ready'
@@ -83,17 +113,44 @@ function watchScript(nonce, also = '') {
  *   gaveUp(file)  optional: called once, when the page still did not get `file` after the last build, so that the user
  *               is told the page will not work, as Claude Code's panel tells it couldn't load
  * notDelivered(file, waited) is called with each report and returns the delay of the build it scheduled, or 0: none
- * while one is waiting, and none after the last delay. dispose() stops a build not yet made, for a panel that was closed.
+ * while one is waiting, and none after the last delay. asked(tells) is called as the page's 'ready' is answered, and
+ * returns the number its view goes with, or 0 for a page that does not tell which view it took (`tells` false);
+ * took(n) is called with the page's 'viewTaken'. A later ask stands in for an earlier one, whose view no longer
+ * counts; so does a new page built for a missing script, which asks again. dispose() stops a build not yet made, for a
+ * panel that was closed.
  */
 function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
-  delays = DELAYS_MS, slow = SLOW_MS, queued = QUEUED_MS } = {}) {
+  delays = DELAYS_MS, slow = SLOW_MS, queued = QUEUED_MS, taken = TAKEN_MS, takenBuilds = TAKEN_BUILDS } = {}) {
   let reports = 0;
   let built = 0;
   let timer = null;
   let gone = false;
+  /* The pages made so far, whose count ends the HTML (marked). */
+  let made = 0;
+  /* The views asked for so far, the timer of the latest while it waits to be taken, and the builds for one that was not. */
+  let asks = 0;
+  let askTimer = null;
+  let untaken = 0;
+  let untakenGaveUp = false;
   const name = (file) => {
     const f = String(file || '').slice(0, 120);
     return /^[\w.-]+$/.test(f) ? f : 'a script';
+  };
+  const stopAsk = () => {
+    if (askTimer) clearTimer(askTimer);
+    askTimer = null;
+  };
+  /* Sets a new page; false when it could not be made or set. */
+  const setPage = (n) => {
+    let html;
+    try { html = build(); } catch (e) { log(`could not be made again: ${(e && e.message) || e}`); return false; }
+    try {
+      onBuild(n);
+      stopAsk();
+      made += 1;
+      webview.html = marked(html, made);
+      return true;
+    } catch (_) { return false; /* the panel was closed meanwhile */ }
   };
   return {
     notDelivered(file, waited = 0) {
@@ -111,26 +168,46 @@ function create({ webview, build, onBuild = () => {}, log = () => {}, gaveUp = (
       const ms = held ? Math.max(delays[n - 1], queued) : delays[n - 1];
       timer = setTimer(() => {
         timer = null;
-        if (gone) return;
-        let html;
-        try { html = build(); } catch (e) { log(`could not be made again: ${(e && e.message) || e}`); return; }
-        try {
-          onBuild(n);
-          webview.html = marked(html, n);
-          built = n;
-          log(held ? `did not get ${name(file)} after waiting ${Math.round(waited / 1000)} s for it; built again ${Math.round(ms / 1000)} s later (${n} of ${delays.length})`
-            : `did not get ${name(file)}; built again (${n} of ${delays.length})`);
-        } catch (_) { /* the panel was closed meanwhile */ }
+        if (gone || !setPage(n)) return;
+        built = n;
+        log(held ? `did not get ${name(file)} after waiting ${Math.round(waited / 1000)} s for it; built again ${Math.round(ms / 1000)} s later (${n} of ${delays.length})`
+          : `did not get ${name(file)}; built again (${n} of ${delays.length})`);
       }, ms);
       return ms;
     },
+    asked(tells) {
+      stopAsk();
+      if (gone || tells !== true) return 0;
+      asks += 1;
+      const n = asks;
+      askTimer = setTimer(() => {
+        askTimer = null;
+        if (gone || n !== asks) return;
+        if (untaken >= takenBuilds) {
+          if (!untakenGaveUp) log(`still did not take the view it asked for after being built again ${takenBuilds} times; left as it is`);
+          untakenGaveUp = true;
+          return;
+        }
+        if (!setPage(untaken + 1)) return;
+        untaken += 1;
+        log(`did not take the view it asked for within ${Math.round(taken / 1000)} s; built again (${untaken} of ${takenBuilds})`);
+      }, taken);
+      if (askTimer && typeof askTimer.unref === 'function') askTimer.unref();
+      return n;
+    },
+    took(n) {
+      if (Number.isInteger(n) && n === asks) stopAsk();
+    },
     state() { return { reports, built, waiting: !!timer, gaveUp: reports > delays.length }; },
+    /* The views asked for, the builds for one not taken, and whether it gave up on them. */
+    views() { return { asked: asks, built: untaken, gaveUp: untakenGaveUp }; },
     dispose() {
       gone = true;
       if (timer) clearTimer(timer);
       timer = null;
+      stopAsk();
     },
   };
 }
 
-module.exports = { create, marked, pageWatch, watchScript, DELAYS_MS, SLOW_MS, QUEUED_MS };
+module.exports = { create, marked, pageWatch, watchScript, DELAYS_MS, SLOW_MS, QUEUED_MS, TAKEN_MS, TAKEN_BUILDS };

@@ -5,7 +5,8 @@
 'use strict';
 /*
  * test/annotate.js, which turns test/check.js's output into annotations anyone can read without signing in: its FAIL
- * lines under the part they came in, and the part a run that never reached its summary stopped in. Also that
+ * lines under the part they came in, and the part a run that never reached its summary stopped in (for a split run,
+ * the last part that ended, said as such). Also that
  * build/pack.sh keeps that output, as it is printed, in the file PACK_CHECK_OUTPUT names, and that check.yml's check job
  * and vscode.yml's package job keep it there and annotate it even when the job is cancelled or times out.
  */
@@ -28,6 +29,12 @@ module.exports = ({ eq, tmp, root }) => {
     ['::error title=test/check.js stopped::stopped in part a, before its summary line']],
   'a run that passed gives none, one that printed nothing says so, and only the suite\'s own summary line ends it');
   eq(read(Array.from({ length: 12 }, (_, i) => `  FAIL  f${i}`).concat(summary).join('\n')).length, 10, 'at most ten FAIL lines');
+  /* A split run prints a part once it ends, so its last part is the last one to end, not one it was waiting for. */
+  const split = 'test/check.js: 880 parts in 4 shards run side by side, split by count: no record of part times in test/.check-times.json';
+  eq([read([split, ...suite].join('\n')).slice(-1), read([split, ''].join('\n'))],
+    [['::error title=test/check.js stopped::stopped before its summary line; the last part to end was 46e-plan-summary, and the ones it was still running are not named: a split run prints each part as it ends'],
+      ['::error title=test/check.js stopped::stopped before any part ended and before its summary line']],
+    'a split run cut off before its summary names the last part that ended as that, and says the ones still running are not named');
 
   const dir = tmp('check-annotate');
   fs.writeFileSync(path.join(dir, 'check.txt'), suite.join('\n'));

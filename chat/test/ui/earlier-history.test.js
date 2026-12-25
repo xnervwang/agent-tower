@@ -125,7 +125,7 @@ test('the page is offered the older messages only for a transcript with earlier 
   const short = setup({ events: [...turn(0, 'one', 'a', 1)] });
   try {
     assert.equal(resets(short.panel).pop().head.earlier, false);
-    assert.equal(short.chat.events, null, 'a view with nothing before it keeps no events');
+    assert.ok(Array.isArray(short.chat.events), 'a view with nothing before it keeps its events too, for its earliest turns to go back once it is long (trimView)');
   } finally { short.chat.dispose(); }
   const none = setup({ history: false });
   try {
@@ -157,7 +157,7 @@ test('asking for the older messages reads the turns before the earliest one and 
     assert.deepEqual(users(reset.items), ['zero', 'first', 'second', 'third', 'fourth']);
     assert.equal(reset.shift, reset.items.length - before);
     assert.deepEqual([reset.head.earlier, reset.head.costUsd], [false, 5], 'at the start of the transcript the button goes');
-    assert.equal(t.chat.events, null, 'with nothing more to load, the events are let go');
+    assert.ok(Array.isArray(t.chat.events) && t.chat.events.length > 0, 'with nothing more to load, the events are kept, for the earliest turns to go back once the view is long (trimView)');
 
     t.panel.posted.length = 0;
     t.panel.fromPage({ type: 'loadEarlier' });
@@ -295,9 +295,10 @@ test('the page keeps the row being read in place and moves the bookmarks with th
   assert.deepEqual(P.readingRow([{ id: 'i1', top: -80, bottom: -2 }, { id: 'i2', top: -2, bottom: 40 }, { id: 'i3', top: 40, bottom: 90 }]), { id: 'i2', offset: -2 });
   assert.equal(P.readingRow([{ id: 'i1', top: -80, bottom: -2 }]), null);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'loadEarlier' \}\)/, 'a press asks the extension');
-  assert.match(PAGE, /const shift = Number\.isInteger\(m\.shift\) && m\.shift > 0 \? m\.shift : 0;\n\s*const reading = shift && !stick \? readingAt\(\) : null;/,
+  assert.match(PAGE, /const shift = Number\.isInteger\(m\.shift\) && m\.shift > 0 \? m\.shift : 0;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const drop = !shift && Number\.isInteger\(m\.drop\) && m\.drop > 0 \? m\.drop : 0;\n\s*const reading = \(shift \|\| drop\) && !stick \? readingAt\(\) : null;/,
     'the row being read is measured before the log is cleared');
-  assert.match(PAGE, /marked = new Set\(\[\.\.\.marked\]\.map\(\(id\) => P\.shiftedId\(id, shift\)\)\);/, 'bookmarks follow their replies');
+  assert.deepEqual(P.awayMarks([], { marked: ['i3', 'i9'], shift: 4 }).marked, ['i7', 'i13'], 'bookmarks follow their replies');
+  assert.match(PAGE, /const moved = P\.awayMarks\(awayList, \{ marked: \[\.\.\.marked\], [^\n]*drop, shift, [^\n]*\}\);[\s\S]{0,200}marked = new Set\(moved\.marked\);/);
   assert.match(PAGE, /if \(at && holdRow\(at, reading\.offset\)\) stick = false;/);
   assert.match(PAGE, /let at = earlierEl\.parentNode === log \? earlierEl : null;\n.*n\.id === 'loadBar'.*\n\s*if \(at\) at\.after\(slice\); else log\.prepend\(slice\);/,
     'staged rows go in under the button, and under the line saying the messages could not be read');

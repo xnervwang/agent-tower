@@ -1,0 +1,13 @@
+{
+  "id": "side-page-id",
+  "what": "The side bar's chat page of the conversation shown before, still on the screen while the next conversation's page loads, gives the next conversation neither the draft typed on it nor a message sent from it, keeps that draft as its own conversation's and the message in its box, and gets none of the next conversation's messages; a draft typed just before the side bar goes to another conversation stays the draft of the conversation it was typed into",
+  "steps": [
+    "side-page-id"
+  ],
+  "looks": [
+    "sp1-side-own-page"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
