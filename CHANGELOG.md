@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.9.1 - 2026-12-24
+
+### Changes
+
+- On Claude Code, Codex and OpenCode chat pages, an open tab keeps roughly the last 600 conversation rows plus any rows you bring back with **Show older messages**; closing and reopening the tab or reloading the window resets the count. At 100 rows over the limit, the tab moves the oldest whole turns behind **Show older messages** at the top, until it is back within the limit; on Codex pages, scrolling near the top brings those turns back. The row you are reading stays in place: the page waits if you have scrolled up to a turn it would hide, and it keeps a turn visible while the turn or one of its subagents is running or while the turn waits for your answer. A bookmarked reply stays in **Bookmarks** when the page hides it, and both **Show in session** and **Remove bookmark** bring it back first.
+- On Claude Code and OpenCode pages, the status line (`Working` by default) stays above queued messages while a turn runs. Each message you queue appears at the end of the queue, between the status line and the message box, as in the **Claude Code** panel.
+
+### Fixes
+
+- Closing a temporary conversation's tab just after sending its first message could delete the conversation, its running program and its reply if the conversation list had not yet picked up the message. When the list may be out of date, Agent Tower waits for it to refresh after you close the tab. A message in the list triggers a notification and a countdown to deletion (10 minutes by default) measured from when you closed the tab. Agent Tower deletes a conversation that has never had a message immediately without a notification.
+- In the **Agent Tower Chat** view in the sidebar, switching conversations could leave `Opening…` on screen indefinitely if VS Code did not display the new page. If a page has not received its conversation 3 seconds after requesting it, Agent Tower rebuilds the page, up to twice.
+- In the same view, the previous conversation's page stays on screen while the next page loads. The previous page saves its draft, including anything you type in the last 300 ms before switching, to its own conversation and sends messages only there. Pressing Enter leaves your text, pictures, files and selections in the message box until the conversation accepts the message. After 3 seconds without a response, you can press Enter again without sending the message twice.
+- When conversations send each other messages, each agent accepts messages only for its own conversations. If the receiver key (such as `claude-code:<id>`, `codex:<id>` or `opencode:<id>`) names a different agent than the window lists for that conversation, Agent Tower refuses the message and tells the sender which key the window lists. Previously, Agent Tower's OpenCode side could apply OpenCode's settings and submit a message addressed to a Claude Code or Codex conversation with an `opencode:` key, even when the receiver skipped permission prompts or was set to hold incoming messages in its input box. The wrong key also started a separate count for the same pair of conversations, letting the sender bypass `agentTower.messages.maxPerTenMinutes`.
+
 ## 2.9.0 - 2026-12-24
 
 ### New
