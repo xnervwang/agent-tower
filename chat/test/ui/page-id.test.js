@@ -146,3 +146,62 @@ test('the inline script names the page in each message posted through the API it
   api.setState({ draft: 'c' });
   assert.deepEqual(posted, [{ type: 'draftKept', text: 'a', pageId: 'p1' }, [{ type: 'send', text: 'b', pageId: 'p2' }, ['port']], 'plain', { type: 'alive' }, { state: { draft: 'c' } }]);
 });
+
+/* A page in a webview whose saved state is `store.state`, built from HTML that gave its root data-page-id `id` and its
+   body the conversation `conversation`; what it posts goes to `to`. */
+function builtPage(id, conversation, store, to) {
+  const root = { dataset: { pageId: id } };
+  const body = { dataset: { conversation, cwd: '/w/built' } };
+  const real = { postMessage: (m) => to(m), getState: () => store.state, setState: (s) => { store.state = s; } };
+  const win = { addEventListener() {}, document: { documentElement: root, body } };
+  rebuild.pageWatch(win, () => real);
+  return { win, root, body, api: () => win.ChatVsCodeApi() };
+}
+
+test('a page VS Code builds again from the HTML it came with, after another panel took it over, goes by that panel\'s id and gets its view', async (t) => {
+  const { y, xId, page } = sidebarPair(t, { adopt: true });
+  const adopt = page.posted.find((m) => m.type === 'adopt');
+  const yId = adopt.pageId;
+  assert.equal(idOf(page.webview.html), xId, 'the webview keeps the HTML of the panel that gave the page over');
+  const store = { state: { views: { ses_x: { outline: true } } } };
+  /* The page on the screen, told the takeover as media/chat.js's 'adopt' tells it. */
+  const shown = builtPage(xId, 'ses_x', store, (m) => page.fromPage(m));
+  shown.api();
+  shown.root.dataset.pageId = adopt.pageId;
+  shown.body.dataset.conversation = adopt.conversation;
+  if (typeof shown.win.ChatKeepTakeover === 'function') shown.win.ChatKeepTakeover({ pageId: shown.root.dataset.pageId, conversation: shown.body.dataset.conversation, cwd: '/w/app' });
+  shown.api().postMessage({ type: 'ready', tellsTaken: true });
+  await turns();
+  assert.equal(y.ready, true);
+  assert.deepEqual(store.state.views, { ses_x: { outline: true } }, 'what else the page kept stays');
+
+  /* Developer: Reload Webviews: the page built again from the same HTML, with the state the page kept. */
+  const since = page.posted.length;
+  const again = builtPage(idOf(page.webview.html), 'ses_x', store, (m) => page.fromPage(m));
+  again.api().postMessage({ type: 'ready', tellsTaken: true });
+  await turns();
+  assert.equal(page.posted.slice(since).filter((m) => m.type === 'reset').length, 1, 'its ready is answered with its view, the conversation\'s rows');
+  assert.equal(again.root.dataset.pageId, yId, 'for the page goes by the id of the panel that took it over');
+  assert.deepEqual(again.win.ChatTakeover, { pageId: yId, conversation: 'ses_y', cwd: '/w/app' }, 'and has the conversation to name for media/chat.js');
+  again.api().postMessage({ type: 'draftKept', text: 'typed after the reload' });
+  assert.equal(y.keptDraft, 'typed after the reload');
+
+  /* The next conversation's page in the same webview, built from HTML of its own, leaves the takeover alone. */
+  const next = builtPage('zz-another-panel-id', 'ses_z', store, () => {});
+  next.api();
+  assert.equal(next.root.dataset.pageId, 'zz-another-panel-id');
+  assert.equal(next.win.ChatTakeover, undefined);
+});
+
+test('the page keeps a takeover in its saved state as soon as it goes by the new id', () => {
+  const page = chatText.script();
+  const at = page.indexOf("} else if (m.type === 'adopt') {");
+  const branch = page.slice(at, page.indexOf("} else if (m.type === 'earlier') {", at));
+  const named = branch.indexOf('document.documentElement.dataset.pageId = m.pageId');
+  const kept = branch.indexOf('window.ChatKeepTakeover(');
+  assert.ok(kept > named, branch);
+  assert.ok(kept < branch.indexOf("api.postMessage({ type: 'ready'"), 'before it asks for its view');
+  const start = page.indexOf('const api = shared ? shared() : acquireVsCodeApi();');
+  const takenUp = page.indexOf('window.ChatTakeover', start);
+  assert.ok(start > 0 && takenUp > start && takenUp < page.indexOf('const kept = (() => {', start), 'and a page built again names the conversation before it reads what it kept for it');
+});

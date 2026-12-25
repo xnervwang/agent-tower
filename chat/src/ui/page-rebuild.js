@@ -66,13 +66,26 @@ function marked(html, n) {
  * message posted through it carries the id of the page (`pageId`, its root element's data-page-id when it has one),
  * so that a panel can tell its own page's messages from those of a page another panel built in the same webview
  * (src/ui/chat-panel.js ownsMessage). Its source text is what the page runs, so it uses nothing from this module.
+ *
+ * A page another panel takes over in place (src/ui/chat-panel.js adoptsPage) goes by that panel's id and names its
+ * conversation from then on, as media/chat.js sets them on 'adopt', while the webview's HTML keeps the id and the
+ * conversation the page was built with. VS Code builds the page again from that HTML when it reloads the webviews,
+ * and keeps only the state the page saved. So media/chat.js keeps the takeover in that state
+ * (window.ChatKeepTakeover({ pageId, conversation, cwd })), and a page built again from the same HTML takes it up as it
+ * takes the API, before anything is posted: its root goes by the id again, and window.ChatTakeover holds the
+ * conversation and folders for media/chat.js to name its body by. A page built from another HTML, with another id,
+ * leaves it alone.
  */
 function pageWatch(win, acquire) {
   if (!win || typeof acquire !== 'function') return;
   let api = null;
+  const rootOf = () => { try { return (win.document && win.document.documentElement) || null; } catch (_) { return null; } };
   const idNow = () => {
-    try { const root = win.document && win.document.documentElement; return root && root.dataset ? root.dataset.pageId || '' : ''; } catch (_) { return ''; }
+    const root = rootOf();
+    return root && root.dataset ? root.dataset.pageId || '' : '';
   };
+  /* The id the page's HTML gave it, which a takeover kept in its state is told apart by. */
+  const builtAs = idNow();
   const named = (real) => ({
     postMessage(message, transfer) {
       const id = idNow();
@@ -82,8 +95,27 @@ function pageWatch(win, acquire) {
     getState: () => real.getState(),
     setState: (state) => real.setState(state),
   });
-  const get = () => api || (api = named(acquire()));
+  const stateOf = () => { try { const s = api.getState(); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch (_) { return {}; } };
+  const takeUp = () => {
+    const t = stateOf().takenOver;
+    const root = rootOf();
+    if (!builtAs || !root || !root.dataset || !t || typeof t !== 'object' || t.builtAs !== builtAs || typeof t.pageId !== 'string' || !t.pageId) return;
+    root.dataset.pageId = t.pageId;
+    win.ChatTakeover = { pageId: t.pageId, conversation: typeof t.conversation === 'string' ? t.conversation : '', cwd: typeof t.cwd === 'string' ? t.cwd : '' };
+  };
+  const get = () => {
+    if (api) return api;
+    api = named(acquire());
+    takeUp();
+    return api;
+  };
   win.ChatVsCodeApi = get;
+  win.ChatKeepTakeover = (to) => {
+    if (!builtAs || !to || typeof to.pageId !== 'string' || !to.pageId) return;
+    try {
+      get().setState({ ...stateOf(), takenOver: { builtAs, pageId: to.pageId, conversation: String(to.conversation || ''), cwd: String(to.cwd || '') } });
+    } catch (_) { /* not kept */ }
+  };
   let told = false;
   win.addEventListener('error', (e) => {
     const el = e && e.target;
