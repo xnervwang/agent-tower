@@ -5,7 +5,8 @@
 'use strict';
 /* send() of lib/t1-menu.js against a model of a chat page: it types the words into the box again only when the box
    lost them before an Enter took them, never for a message the page took and has not drawn yet, however long its host
-   takes; one the host gives back to the box is sent again, and one the page keeps until it has heard from the host
+   takes, nor for one whose words the box kept until its panel took it and then let go before the log drew it; one the
+   host gives back to the box is sent again, and one the page keeps until it has heard from the host
    (media/early-send.js) goes once. The page functions send() runs in the page (watchEnters, entersSince) run here in a
    context of their own, with the model's window and document, as Playwright runs them. */
 const test = require('node:test');
@@ -26,9 +27,11 @@ const POLL_MS = 1000;
  * the box that many polls after it went. `lost`: the box is emptied just before the first Enter reaches the page.
  * `keepUntil`: the page keeps an Enter until that poll and then does it again, as a page that has not heard from its
  * host does, dropping it when the box no longer holds the words it held; `resetAt`: the box is emptied at that poll.
- * `lateDone`: the page is done with a key (its timers run) only two polls later.
+ * `lateDone`: the page is done with a key (its timers run) only two polls later. `takenAfter`: as media/chat.js does,
+ * the box keeps the words of the message it sent until its panel says it took it (the window message 'sendTaken'),
+ * that many polls after it went, and an Enter while it waits sends nothing more.
  */
-function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, resetAt = 0, lateDone = false } = {}) {
+function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, resetAt = 0, lateDone = false, takenAfter = 0 } = {}) {
   const box = { id: 'input', value: '' };
   const listeners = [];
   const timers = [];
@@ -41,11 +44,27 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
   const m = { box, sent: [], fills: 0, presses: 0, polls: 0 };
   const done = () => { while (timers.length) timers.shift()(); };
   let doneAt = 0, gaveBack = false;
-  /* The page's own Enter: the words go to the host and the box is emptied; an empty box sends nothing. */
+  /* The message sent that its panel has not taken yet (takenAfter). */
+  let waits = null;
+  /* The page's own Enter: the words go to the host and the box is emptied, or kept until the panel takes them; an empty
+     box sends nothing. */
   const own = () => {
     if (!box.value.trim()) return;
+    if (takenAfter) {
+      if (waits) return;
+      waits = { text: box.value, at: m.polls, back: false };
+      m.sent.push(waits);
+      return;
+    }
     m.sent.push({ text: box.value, at: m.polls, back: false });
     box.value = '';
+  };
+  /* The panel takes the message that waits: the box lets go of its words, and the page hears 'sendTaken'. */
+  const taken = () => {
+    const w = waits;
+    waits = null;
+    if (box.value.startsWith(w.text)) box.value = box.value.slice(w.text.length);
+    for (const l of listeners.filter((x) => x.type === 'message')) l.fn({ type: 'message', data: { type: 'sendTaken', id: 's1' } });
   };
   const key = () => {
     let stopped = false;
@@ -75,6 +94,7 @@ function pageModel({ drawAfter = 0, backAt = 0, lost = false, keepUntil = 0, res
       if (fn !== readMenu) return vm.runInContext(`(${fn.toString()})`, ctx)(arg);
       m.polls += 1;
       if (m.polls >= doneAt) done();
+      if (waits && m.polls - waits.at >= takenAfter) taken();
       if (resetAt && m.polls === resetAt) box.value = '';
       if (keepUntil && m.polls === keepUntil) {
         window.removeEventListener('keydown', keeper, true);
@@ -123,6 +143,21 @@ test('one the page took and never draws is not typed again either: send() gives 
   assert.strictEqual(m.fills, 1);
 });
 
+test('one the box keeps until its panel takes it, the box empty before the log draws it, is not typed again', async (t) => {
+  const m = pageModel({ takenAfter: 2, drawAfter: 4 });
+  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
+  assert.deepStrictEqual(texts(m), [WORDS], 'the page sent it once');
+  assert.strictEqual(m.fills, 1, 'the words are typed once');
+  assert.ok(m.presses >= 2, 'Enter is pressed again while the box keeps the words, and sends nothing');
+});
+
+test('one the box keeps and then lost before Enter is typed again and goes once', async (t) => {
+  const m = pageModel({ takenAfter: 2, drawAfter: 4, lost: true });
+  assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
+  assert.deepStrictEqual(texts(m), [WORDS]);
+  assert.strictEqual(m.fills, 2);
+});
+
 test('words the box lost before Enter are typed again, and go once', async (t) => {
   const m = pageModel({ lost: true });
   assert.strictEqual(await kitOn(t).send(m.f, noLog(), WORDS), true);
@@ -163,17 +198,22 @@ test("watchEnters notes each Enter in the box once, however often it is called, 
   const box = { value: '' };
   const listeners = [];
   const timers = [];
-  const window = { addEventListener: (type, fn) => listeners.push(fn) };
+  const window = { addEventListener: (type, fn) => listeners.push({ type, fn }) };
   const ctx = vm.createContext({ window, document: { getElementById: (id) => (id === 'input' ? box : null) }, setTimeout: (fn) => timers.push(fn) });
   const inPage = (fn, arg) => vm.runInContext(`(${fn.toString()})`, ctx)(arg);
   const enter = (words, takes) => {
     box.value = words;
-    for (const fn of listeners) fn({ key: 'Enter', target: box });
+    for (const l of listeners.filter((x) => x.type === 'keydown')) l.fn({ key: 'Enter', target: box });
     if (takes) box.value = '';
+  };
+  /* The panel took the message the page sent: the page hears 'sendTaken', and the box lets go of the words. */
+  const taken = () => {
+    box.value = '';
+    for (const l of listeners.filter((x) => x.type === 'message')) l.fn({ data: { type: 'sendTaken', id: 's1' } });
   };
   assert.strictEqual(inPage(watchEnters, ENTERS), 0);
   assert.strictEqual(inPage(watchEnters, ENTERS), 0);
-  assert.strictEqual(listeners.length, 1, 'one listener');
+  assert.deepStrictEqual(listeners.map((l) => l.type), ['keydown', 'message'], 'one listener for the keys, one for the panel\'s answers');
   enter('other words', true);
   enter(WORDS, false);
   const pending = inPage(entersSince, { key: ENTERS, from: 0, words: WORDS });
@@ -186,6 +226,19 @@ test("watchEnters notes each Enter in the box once, however often it is called, 
   const later = inPage(entersSince, { key: ENTERS, from: 3, words: WORDS });
   assert.deepStrictEqual([later.taken, later.pending], [0, 0], 'none after the first three');
   assert.strictEqual(inPage(watchEnters, ENTERS), 3);
+  /* One whose words the box keeps until the panel takes the message is taken once the page hears the panel took it;
+     one that found the box empty is not. */
+  enter('', false);
+  while (timers.length) timers.shift()();
+  enter(WORDS, false);
+  while (timers.length) timers.shift()();
+  const kept = inPage(entersSince, { key: ENTERS, from: 3, words: WORDS });
+  assert.deepStrictEqual([kept.taken, kept.pending], [0, 0], 'kept in the box, it is not taken yet');
+  taken();
+  const went = inPage(entersSince, { key: ENTERS, from: 3, words: WORDS });
+  assert.deepStrictEqual([went.taken, went.pending], [1, 0], 'taken once the panel says it took the message');
+  assert.deepStrictEqual(inPage(entersSince, { key: ENTERS, from: 3, words: '' }).taken, 0, 'the Enter in the empty box took nothing');
+  assert.strictEqual(inPage(watchEnters, ENTERS), 5);
   /* A page loaded again has a note of its own: from a count past its end, it counts from its start. */
   ctx.window[ENTERS] = undefined;
   assert.strictEqual(inPage(watchEnters, ENTERS), 0);

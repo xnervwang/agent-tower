@@ -98,9 +98,12 @@ const sentIn = (log) => linesOf(log).filter((l) => typeof l.received === 'string
 /* The page's note of the Enters in its message box (watchEnters), under this name on its window. */
 const ENTERS = '__agentTowerTestEnters';
 /* In the page: from now on, notes each Enter that reaches the message box, with the words the box held as the key
-   came and, once the page is done with the key, whether it took them (they are no longer in the box). An Enter the
-   page holds back until it has heard from its host (media/early-send.js) is noted when the page does it again. Gives
-   how many Enters are noted so far; a page loaded again starts a note of its own. */
+   came and, once the page is done with the key, whether it took them: they are no longer in the box, or the panel
+   has since said it took a message the page sent ('sendTaken'). The page keeps a message's words in the box until
+   then (media/chat.js sendTaken), and the panel says so before the conversation draws the message, so an Enter that
+   sent the words can leave the box holding them and then find it empty with the log not showing them yet. An Enter
+   the page holds back until it has heard from its host (media/early-send.js) is noted when the page does it again.
+   Gives how many Enters are noted so far; a page loaded again starts a note of its own. */
 function watchEnters(key) {
   if (!Array.isArray(window[key])) {
     const seen = [];
@@ -110,8 +113,12 @@ function watchEnters(key) {
       if (e.key !== 'Enter' || !box || e.target !== box) return;
       const at = { words: box.value, taken: null };
       seen.push(at);
-      setTimeout(() => { at.taken = box.value !== at.words; }, 0);
+      setTimeout(() => { if (at.taken !== true) at.taken = box.value !== at.words; }, 0);
     }, true);
+    window.addEventListener('message', (e) => {
+      if (!e || !e.data || e.data.type !== 'sendTaken') return;
+      for (const at of seen) if (at.words.trim()) at.taken = true;
+    });
   }
   return window[key].length;
 }
@@ -186,7 +193,8 @@ function kit(t) {
        went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again.
        An empty box is typed into again only when the box had lost the words before an Enter could take them: one the
        page took is on its way, to be drawn once the host has it (or given back), however long that takes, and typing
-       it again would send it twice. */
+       it again would send it twice. The page takes them either way watchEnters notes: out of the box at once, or kept
+       there until the panel says it took the message, which empties the box before the log draws it. */
     send: async (f, log, words, ms = 20000) => {
       const before = sentIn(log).length;
       const went = () => sentIn(log).length > before;
