@@ -217,6 +217,71 @@ function writeBatch(t, on) {
 }
 const BOXES = 'input[type="checkbox"][data-key]';
 
+/* The Agent Files view's box (src/agent-files-view.js). */
+const AGENT_FILES = '[id="workbench.view.extension.agentTowerAgentFiles"]';
+const skillText = (name, description) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${description}.\n`;
+/*
+ * Writes what the agent-files picture lists, as test/vscode/chat/lib/agent-files.js makes its home: skills and rules
+ * of Claude Code, Codex and the agents that share ~/.agents in the demo HOME, a skill and an AGENTS.md in the
+ * workspace, and a Claude Code plugin of a directory marketplace, registered as Claude Code registers it beside the
+ * work plan plugin seed() lists. Returns a function that takes it all away again and puts installed_plugins.json back.
+ */
+function agentFiles(t) {
+  const { home, folder } = t.demo;
+  const made = [];
+  const put = (file, text) => {
+    let top = file;
+    while (!fs.existsSync(path.dirname(top))) top = path.dirname(top);
+    if (!fs.existsSync(top)) made.push(top);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  put(path.join(home, '.claude', 'skills', 'summarize-changes', 'SKILL.md'), skillText('summarize-changes', 'Summarizes the day\'s commits for a standup note'));
+  put(path.join(home, '.claude', 'CLAUDE.md'), '# Personal notes\n\nKeep replies short.\n');
+  put(path.join(home, '.claude', 'rules', 'commit-messages.md'), '# Commit messages\n\nOne line in the imperative mood.\n');
+  put(path.join(home, '.agents', 'skills', 'write-tests', 'SKILL.md'), skillText('write-tests', 'Writes pytest cases for a function'));
+  put(path.join(home, '.codex', 'AGENTS.md'), '# Codex\n\nRun the tests before you finish.\n');
+  put(path.join(folder, '.claude', 'skills', 'import-statement', 'SKILL.md'), skillText('import-statement', 'Imports a bank statement CSV into the ledger'));
+  put(path.join(folder, 'AGENTS.md'), '# expense-tracker\n\nRun `pytest` from the project folder.\n');
+  const market = path.join(home, 'markets', 'team-tools');
+  put(path.join(market, '.claude-plugin', 'marketplace.json'), JSON.stringify({ name: 'team-tools', owner: { name: 'team' },
+    plugins: [{ name: 'release-notes', source: './release-notes', version: '1.0.0' }] }));
+  put(path.join(market, 'release-notes', '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'release-notes', version: '1.0.0' }));
+  put(path.join(market, 'release-notes', 'skills', 'draft-release-notes', 'SKILL.md'), skillText('draft-release-notes', 'Drafts release notes from the merged changes'));
+  const plugins = path.join(home, '.claude', 'plugins');
+  const installed = path.join(plugins, 'installed_plugins.json');
+  const marketsFile = path.join(plugins, 'known_marketplaces.json');
+  const before = fs.existsSync(installed) ? fs.readFileSync(installed, 'utf8') : null;
+  const marketsBefore = fs.existsSync(marketsFile) ? fs.readFileSync(marketsFile, 'utf8') : null;
+  const list = before ? JSON.parse(before) : { version: 2, plugins: {} };
+  list.plugins['release-notes@team-tools'] = [{ scope: 'user', installPath: path.join(plugins, 'cache', 'team-tools', 'release-notes', '1.0.0'), version: '1.0.0' }];
+  fs.mkdirSync(plugins, { recursive: true });
+  fs.writeFileSync(installed, JSON.stringify(list, null, 2));
+  fs.writeFileSync(marketsFile, JSON.stringify({ ...(marketsBefore ? JSON.parse(marketsBefore) : {}),
+    'team-tools': { source: { source: 'directory', path: market }, installLocation: market } }, null, 2));
+  return () => {
+    for (const p of made.reverse()) fs.rmSync(p, { recursive: true, force: true });
+    if (before === null) fs.rmSync(installed, { force: true }); else fs.writeFileSync(installed, before);
+    if (marketsBefore === null) fs.rmSync(marketsFile, { force: true }); else fs.writeFileSync(marketsFile, marketsBefore);
+  };
+}
+/* The Agent Files view's rows as drawn: title, level and whether they are open. */
+const filesRows = (t) => t.page.evaluate((box) => [...document.querySelectorAll(`${box} .monaco-list-row`)].map((r) => ({
+  title: ((r.querySelector('.label-name') || {}).textContent || '').trim(), level: Number(r.getAttribute('aria-level')), expanded: r.getAttribute('aria-expanded') }))
+  .filter((r) => r.title), AGENT_FILES).catch(() => []);
+/* Opens the Agent Files row `title` (at `level`, when given) when it is closed, clicking again while it stays closed: a
+   click that lands as the view draws itself again goes to a row that is no longer there. */
+async function expandRow(t, title, level) {
+  const find = async () => (await filesRows(t)).findIndex((r) => r.title === title && (!level || r.level === level));
+  for (let i = 0; i < 3; i++) {
+    const at = await t.until(async () => { const n = await find(); return n >= 0 ? n + 1 : null; }, 8000, 250);
+    if (!at) { t.log(`agent-files: no row ${title}`); return; }
+    if ((await filesRows(t))[at - 1].expanded !== 'false') return;
+    await t.page.locator(`${AGENT_FILES} .monaco-list-row`).nth(at - 1).click().catch(() => {});
+    if (await t.until(async () => { const n = await find(); return n >= 0 && (await filesRows(t))[n].expanded === 'true' ? true : null; }, 3000, 200)) return;
+  }
+}
+
 const shots = [
   {
     /* The notice Agent Tower gives once it has copied the old extensions' data, at the window's first start. */
@@ -462,6 +527,40 @@ const shots = [
       if (await row.count()) { await row.click(); await t.sleep(1200); } else t.log('work-plan-dialog: the parked row is not in view');
     },
     area: async (t) => t.around(await winBox(t, '.monaco-dialog-box'), 8),
+  },
+  {
+    /* The Agent Files side bar over the files of agentFiles(): a few agents' skills and rules in the demo HOME and the
+       workspace, and a Claude Code plugin, its folders open. */
+    name: 'agent-files',
+    async arrange(t) {
+      t.agentFilesBack = agentFiles(t);
+      await t.exec('agentTower.agentFiles.focus');
+      await t.sleep(1500);
+      const open = ['~/.claude/skills', '~/.agents/skills', '.claude/skills', 'release-notes'];
+      for (const title of open) await expandRow(t, title);
+      /* The plugin's own folders, the rows under its row once they are drawn. */
+      const under = async () => {
+        const rows = await filesRows(t);
+        const at = rows.findIndex((r) => r.title === 'release-notes');
+        const kids = [];
+        for (let i = at + 1; at >= 0 && i < rows.length && rows[i].level > rows[at].level; i++) if (rows[i].level === rows[at].level + 1) kids.push(rows[i]);
+        return at < 0 ? null : { level: rows[at].level + 1, kids };
+      };
+      const plugin = await t.until(async () => { const u = await under(); return u && u.kids.length ? u : null; }, 8000, 250);
+      if (!plugin) t.log('agent-files: the view lists no release-notes plugin with folders');
+      for (const k of plugin ? plugin.kids : []) if (k.expanded === 'false') await expandRow(t, k.title, plugin.level);
+      /* No row selected: the clicks above leave the last one they opened selected. */
+      await t.exec('list.clear').catch(() => {});
+      await t.exec('workbench.action.focusActiveEditorGroup').catch(() => {});
+      await t.sleep(600);
+      await t.away();
+    },
+    area: async (t) => sidebarDown(t, await treeBottom(t)),
+    async restore(t) {
+      if (t.agentFilesBack) t.agentFilesBack();
+      await t.list();
+      await t.sleep(800);
+    },
   },
   {
     /* The plan bar with the list its question pill opens, over the message box. A screenshot makes the page see the
