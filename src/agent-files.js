@@ -341,35 +341,79 @@ const realOr = (p) => { try { return fs.realpathSync.native(p); } catch (_) { re
 const isDir = (p) => { const s = statOr(p); return !!s && s.isDirectory(); };
 const isFile = (p) => { const s = statOr(p); return !!s && s.isFile(); };
 const entries = (d) => { try { return fs.readdirSync(d).sort((a, b) => a.localeCompare(b)); } catch (_) { return []; } };
+/* What one scan keeps: the paths it resolved, so that realOr() of one asked for again gives what it gave the first
+   time without resolving it again, and the stat of each item's file as it was listed. */
+const memo = () => ({ real: new Map(), stats: new Map() });
+const realIn = (m, p) => { let r = m.real.get(p); if (r === undefined) { r = realOr(p); m.real.set(p, r); } return r; };
 /* Where `p` points when it is a symbolic link, else ''. */
-const linkOf = (p) => { const s = lstatOr(p); return s && s.isSymbolicLink() ? realOr(p) : ''; };
+const linkOf = (p, m) => { const s = lstatOr(p); return s && s.isSymbolicLink() ? realIn(m, p) : ''; };
+/* The stat of `p` when it is a file, else null. */
+const fileStat = (p) => { const s = statOr(p); return s && s.isFile() ? s : null; };
 
-/* The first HEAD_BYTES of a file, as text; '' when it cannot be read. */
-function head(file) {
+/* How much of a file is read first; the rest of HEAD_BYTES only when what it is read for is not in that. */
+const FIRST_BYTES = 8 * 1024;
+/* The buffer head() reads into, made once: the reads are synchronous, so one at a time. */
+let headBuf = null;
+
+/*
+ * The first HEAD_BYTES of a file, as text; '' when it cannot be read. It reads FIRST_BYTES first and stops there when
+ * the file is no longer or `enough(text)` says so, `text` the whole lines of that start.
+ */
+function head(file, enough = () => false) {
   let fd = null;
   try {
     fd = fs.openSync(file, 'r');
-    const buf = Buffer.alloc(HEAD_BYTES);
-    const n = fs.readSync(fd, buf, 0, HEAD_BYTES, 0);
+    const buf = headBuf || (headBuf = Buffer.allocUnsafe(HEAD_BYTES));
+    let n = fs.readSync(fd, buf, 0, FIRST_BYTES, 0);
+    if (n === FIRST_BYTES) {
+      const start = buf.toString('utf8', 0, buf.lastIndexOf(10, n - 1) + 1);
+      if (enough(start)) return start;
+      for (let got = n; n < HEAD_BYTES && got > 0; n += got) got = fs.readSync(fd, buf, n, HEAD_BYTES - n, n);
+    }
     return buf.toString('utf8', 0, n);
   } catch (_) { return ''; } finally { if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
+}
+
+const NAME_KEY = /^name:(\s|$)/;
+const DESCRIPTION_KEY = /^description:(\s|$)/;
+const TABLE_LINE = /^\s*\[/;
+
+/*
+ * The lines of the front matter of `s` (a text without its byte order mark), between the line --- that opens it and
+ * the first line --- or ... alone that ends it, as `s.split(/\r?\n/)` gives them; null without front matter. Only that
+ * part of `s` is split.
+ */
+function fenced(s) {
+  if (!s.startsWith('---')) return null;
+  const from = s[3] === '\n' ? 4 : s[3] === '\r' && s[4] === '\n' ? 5 : -1;
+  if (from < 0) return null;
+  for (let at = from - 1; ;) {
+    const a = s.indexOf('\n---', at), b = s.indexOf('\n...', at);
+    /* k is the line end before the closing line: from - 1, the opening line's own, when no line is between them. */
+    const k = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    if (k < 0) return null;
+    const e = k + 4;
+    if (e === s.length || s[e] === '\n' || (s[e] === '\r' && s[e + 1] === '\n')) {
+      return k < from ? [] : s.slice(from, s[k - 1] === '\r' ? k - 1 : k).split(/\r?\n/);
+    }
+    at = k + 1;
+  }
 }
 
 /*
  * The front matter of a Markdown file's text: { name, description } as strings, '' for one it does not give, and
  * `lines`, the front matter's lines with the index of the first in the text's lines (`from`), or null without front
  * matter. Read as YAML's top-level keys are: a quoted value, a plain one with the more indented lines under it, or a
- * block (| or >) of the indented lines under it.
+ * block (| or >) of the indented lines under it. Only the front matter is split into lines, not the text after it.
  */
 function frontMatter(text) {
-  const all = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+  const t = String(text || '');
+  const s = t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t;
   const none = { name: '', description: '', lines: null };
-  if (all[0] !== '---') return none;
-  const end = all.findIndex((l, i) => i > 0 && (l === '---' || l === '...'));
-  if (end < 0) return none;
-  const lines = all.slice(1, end);
-  const value = (key) => {
-    const i = lines.findIndex((l) => new RegExp(`^${key}:(\\s|$)`).test(l));
+  const lines = fenced(s);
+  if (!lines) return none;
+  const value = (key, re) => {
+    const i = lines.findIndex((l) => re.test(l));
     if (i < 0) return '';
     const first = lines[i].slice(key.length + 1).trim();
     const more = [];
@@ -377,11 +421,11 @@ function frontMatter(text) {
     if (/^[>|][-+]?$/.test(first)) return more.join(first[0] === '|' ? '\n' : ' ').trim();
     const q = /^"((?:[^"\\]|\\.)*)"$/.exec(first);
     if (q) { try { return JSON.parse(`"${q[1]}"`); } catch (_) { return q[1]; } }
-    const s = /^'((?:[^']|'')*)'$/.exec(first);
-    if (s) return s[1].replace(/''/g, "'");
+    const sq = /^'((?:[^']|'')*)'$/.exec(first);
+    if (sq) return sq[1].replace(/''/g, "'");
     return [first.replace(/\s+#.*$/, ''), ...more].join(' ').trim();
   };
-  return { name: value('name'), description: value('description'), lines: { from: 1, count: lines.length } };
+  return { name: value('name', NAME_KEY), description: value('description', DESCRIPTION_KEY), lines: { from: 1, count: lines.length } };
 }
 
 /* `text` with the value of its front matter's top-level name set to `name`, in the quotes it had; the same text when
@@ -393,7 +437,7 @@ function withName(text, name) {
   const eol = /\r\n/.test(t) ? '\r\n' : '\n';
   const bom = t.startsWith('\uFEFF') ? '\uFEFF' : '';
   const all = t.replace(/^\uFEFF/, '').split(/\r?\n/);
-  const at = all.findIndex((l, i) => i >= fm.lines.from && i < fm.lines.from + fm.lines.count && /^name:(\s|$)/.test(l));
+  const at = all.findIndex((l, i) => i >= fm.lines.from && i < fm.lines.from + fm.lines.count && NAME_KEY.test(l));
   if (at < 0) return t;
   const old = all[at].slice(5).trim();
   const quote = old.startsWith('"') ? '"' : old.startsWith("'") ? "'" : '';
@@ -404,7 +448,7 @@ function withName(text, name) {
 /* A Codex agent file's top-level description (description = "..." or '...'), '' for none. */
 function tomlDescription(text) {
   for (const l of String(text || '').split(/\r?\n/)) {
-    if (/^\s*\[/.test(l)) break;
+    if (TABLE_LINE.test(l)) break;
     const d = /^description\s*=\s*"((?:[^"\\]|\\.)*)"\s*(#.*)?$/.exec(l);
     if (d) { try { return JSON.parse(`"${d[1]}"`); } catch (_) { return d[1]; } }
     const s = /^description\s*=\s*'([^']*)'\s*(#.*)?$/.exec(l);
@@ -413,19 +457,27 @@ function tomlDescription(text) {
   return '';
 }
 
-/* The description an item's hover gives: its front matter's, or for a .toml agent its description. */
-const description = (file) => (/\.toml$/i.test(file) ? tomlDescription(head(file)) : /\.md$/i.test(file) ? frontMatter(head(file)).description : '');
+/* Whether the start of a file, its whole lines, has what its description is read from: for Markdown, front matter
+   that ends there or none at all; for TOML, the description or the first table. */
+const mdEnough = (t) => { const s = t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t; return !/^---\r?\n/.test(s) || fenced(s) !== null; };
+const tomlEnough = (t) => tomlDescription(t) !== '' || t.split(/\r?\n/).some((l) => TABLE_LINE.test(l));
 
-/* The skills of skills folder `dir`: [{ name, dir, file }], a skill folder one level down too. */
+/* The description an item's hover gives: its front matter's, or for a .toml agent its description. */
+const description = (file) => (/\.toml$/i.test(file) ? tomlDescription(head(file, tomlEnough)) : /\.md$/i.test(file) ? frontMatter(head(file, mdEnough)).description : '');
+
+/* The skills of skills folder `dir`: [{ name, dir, file, st }], a skill folder one level down too; `st` the SKILL.md's
+   stat. */
 function skillsIn(dir) {
   const out = [];
   for (const n of entries(dir)) {
     const p = path.join(dir, n);
     if (n.startsWith('.') || !isDir(p)) continue;
-    if (isFile(path.join(p, 'SKILL.md'))) { out.push({ name: n, dir: p, file: path.join(p, 'SKILL.md') }); continue; }
+    const st = fileStat(path.join(p, 'SKILL.md'));
+    if (st) { out.push({ name: n, dir: p, file: path.join(p, 'SKILL.md'), st }); continue; }
     for (const m of entries(p)) {
       const q = path.join(p, m);
-      if (!m.startsWith('.') && isDir(q) && isFile(path.join(q, 'SKILL.md'))) out.push({ name: path.join(n, m), dir: q, file: path.join(q, 'SKILL.md') });
+      const sq = !m.startsWith('.') && isDir(q) ? fileStat(path.join(q, 'SKILL.md')) : null;
+      if (sq) out.push({ name: path.join(n, m), dir: q, file: path.join(q, 'SKILL.md'), st: sq });
     }
     if (out.length >= MAX_ITEMS) break;
   }
@@ -433,7 +485,7 @@ function skillsIn(dir) {
 }
 
 /* The files of folder `dir` that end in `ext`, in its folders too down to `deep` levels, and with `nested` the file of
-   that name in each of its folders (<folder>/agent.md): [{ name, file }], name the path under `dir`. */
+   that name in each of its folders (<folder>/agent.md): [{ name, file, st }], name the path under `dir`, st its stat. */
 function filesIn(dir, ext, deep = 1, nested = '') {
   const out = [];
   const walk = (d, rel, level) => {
@@ -442,20 +494,20 @@ function filesIn(dir, ext, deep = 1, nested = '') {
       const p = path.join(d, n);
       const st = statOr(p);
       if (!st) continue;
-      if (st.isFile() && n.toLowerCase().endsWith(ext)) out.push({ name: path.join(rel, n), file: p });
+      if (st.isFile() && n.toLowerCase().endsWith(ext)) out.push({ name: path.join(rel, n), file: p, st });
       else if (st.isDirectory() && level < deep) walk(p, path.join(rel, n), level + 1);
-      else if (st.isDirectory() && nested && level === 1 && isFile(path.join(p, nested))) out.push({ name: path.join(n, nested), file: path.join(p, nested) });
+      else if (st.isDirectory() && nested && level === 1) { const sn = fileStat(path.join(p, nested)); if (sn) out.push({ name: path.join(n, nested), file: path.join(p, nested), st: sn }); }
     }
   };
   walk(dir, '', 1);
   return out;
 }
 
-/* The items of one row's folder: [{ name, file, dir }], `dir` a skill's folder. */
+/* The items of one row's folder: [{ name, file, dir, st }], `dir` a skill's folder, `st` the file's stat. */
 function itemsOf(row, dir) {
-  if (row.shape === 'skills') return skillsIn(dir).map((s) => ({ name: s.name, file: s.file, dir: s.dir }));
-  if (row.shape === 'files') return filesIn(dir, row.ext || '.md', row.deep || 1, row.nested || '').map((f) => ({ name: f.name, file: f.file, dir: '' }));
-  return (row.names || []).map((n) => path.join(dir, n)).filter(isFile).map((f) => ({ name: path.basename(f), file: f, dir: '' }));
+  if (row.shape === 'skills') return skillsIn(dir).map((s) => ({ name: s.name, file: s.file, dir: s.dir, st: s.st }));
+  if (row.shape === 'files') return filesIn(dir, row.ext || '.md', row.deep || 1, row.nested || '').map((f) => ({ name: f.name, file: f.file, dir: '', st: f.st }));
+  return (row.names || []).map((n) => path.join(dir, n)).map((f) => ({ name: path.basename(f), file: f, dir: '', st: fileStat(f) })).filter((x) => x.st);
 }
 
 /* The agents that read something, in the registry's order, without the same one twice. */
@@ -464,17 +516,17 @@ const enginesOf = (readers) => registry.ENGINES.map((d) => d.id).filter((id) => 
 /*
  * The folders of `places` ([{ row, dir }]), those reaching one folder merged: [{ path, paths, real, link, readers,
  * creates, items }], each item { name, file, dir, link, readers, plugin }. `plugin` names the plugin of a plugin's
- * folder.
+ * folder; `m` is the scan's memo(), which keeps each item file's stat.
  */
-function gather(places, platform, plugin = '') {
+function gather(places, platform, plugin, m) {
   const byReal = new Map();
   for (const { row, dir } of places) {
     if (!dir || !isDir(dir)) continue;
-    const real = realOr(dir);
+    const real = realIn(m, dir);
     const key = fold(real, platform);
     let f = byReal.get(key);
     if (!f) {
-      f = { path: dir, paths: [], real, link: linkOf(dir), readers: [], creates: '', ruleText: '', items: new Map(), fileOnly: true, plugin };
+      f = { path: dir, paths: [], real, link: linkOf(dir, m), readers: [], creates: '', ruleText: '', items: new Map(), fileOnly: true, plugin };
       byReal.set(key, f);
     }
     if (!f.paths.includes(dir)) f.paths.push(dir);
@@ -482,10 +534,11 @@ function gather(places, platform, plugin = '') {
     if (row.shape !== 'file') f.fileOnly = false;
     if (row.creates && !f.creates) { f.creates = row.creates; f.ruleText = row.ruleText || ''; }
     for (const it of itemsOf(row, dir)) {
-      const k = fold(realOr(it.dir || it.file), platform);
+      m.stats.set(it.file, it.st);
+      const k = fold(realIn(m, it.dir || it.file), platform);
       let x = f.items.get(k);
       if (!x) {
-        x = { name: it.name, file: it.file, dir: it.dir, kind: row.kind, link: linkOf(it.dir || it.file), readers: [], plugin };
+        x = { name: it.name, file: it.file, dir: it.dir, kind: row.kind, link: linkOf(it.dir || it.file, m), readers: [], plugin };
         f.items.set(k, x);
       }
       if (!x.readers.some((r) => r.engine === row.engine)) x.readers.push({ engine: row.engine, kind: row.kind });
@@ -503,32 +556,49 @@ function gather(places, platform, plugin = '') {
 }
 
 /*
+ * The descriptions the last scan gave, by file: { dev, ino, mtimeMs, size, description }, so that a file whose stat
+ * the scan finds as it was is not opened again. A file changed with its time and size as they were keeps the
+ * description it had until it is next changed; the description is only shown, so that is all it costs. Each scan keeps
+ * only the files it listed, so the map is no larger than one scan and a file no longer there leaves it.
+ */
+let described = new Map();
+
+/*
  * What the view draws, for ctx { home, env, platform, folders: the workspace folders' paths }: [{ id, kind: 'user' |
  * 'workspace' | 'plugins', base, folder, folders, plugins }], `folders` as gather() gives them and, for the plugins'
  * group, `plugins` [{ engine, id, name, root, folders }]. Each item's description is read here.
  */
 function scan(ctx) {
   const c = { home: ctx.home, env: ctx.env || {}, platform: ctx.platform || process.platform };
+  const m = memo();
   const rows = (group) => LOCATIONS.filter((r) => r.group === group);
-  const groups = [{ id: 'user', kind: 'user', base: c.home, folder: '', folders: gather(rows('user').map((row) => ({ row, dir: row.at(c) })), c.platform) }];
+  const groups = [{ id: 'user', kind: 'user', base: c.home, folder: '', folders: gather(rows('user').map((row) => ({ row, dir: row.at(c) })), c.platform, '', m) }];
   for (const folder of ctx.folders || []) {
-    groups.push({ id: `workspace:${folder}`, kind: 'workspace', base: folder, folder, folders: gather(rows('workspace').map((row) => ({ row, dir: row.at(c, folder) })), c.platform) });
+    groups.push({ id: `workspace:${folder}`, kind: 'workspace', base: folder, folder, folders: gather(rows('workspace').map((row) => ({ row, dir: row.at(c, folder) })), c.platform, '', m) });
   }
   const plugins = [];
   for (const p of PLUGINS) {
     let list = [];
     try { list = p.list(c) || []; } catch (_) { list = []; }
     for (const x of list) {
-      const folders = gather((x.folders || []).map((d) => ({ row: { engine: p.engine, kind: d.kind, shape: d.shape, ext: d.ext, deep: d.deep, nested: d.nested }, dir: d.dir })), c.platform, x.name);
+      const folders = gather((x.folders || []).map((d) => ({ row: { engine: p.engine, kind: d.kind, shape: d.shape, ext: d.ext, deep: d.deep, nested: d.nested }, dir: d.dir })), c.platform, x.name, m);
       if (folders.length) plugins.push({ engine: p.engine, id: x.id, name: x.name, root: x.root, folders });
     }
   }
   groups.push({ id: 'plugins', kind: 'plugins', base: c.home, folder: '', folders: [], plugins });
+  const next = new Map();
+  const same = (a, b) => a.dev === b.dev && a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size;
   for (const g of groups) {
     for (const f of g.folders.concat(...(g.plugins || []).map((p) => p.folders))) {
-      for (const it of f.items) it.description = description(it.file);
+      for (const it of f.items) {
+        const st = m.stats.get(it.file);
+        const was = st && (next.get(it.file) || described.get(it.file));
+        it.description = was && same(was, st) ? was.description : description(it.file);
+        if (st) next.set(it.file, { dev: st.dev, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, description: it.description });
+      }
     }
   }
+  described = next;
   return groups;
 }
 
