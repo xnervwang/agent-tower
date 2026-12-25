@@ -341,7 +341,8 @@ const realOr = (p) => { try { return fs.realpathSync.native(p); } catch (_) { re
 const isDir = (p) => { const s = statOr(p); return !!s && s.isDirectory(); };
 const isFile = (p) => { const s = statOr(p); return !!s && s.isFile(); };
 const entries = (d) => { try { return fs.readdirSync(d).sort((a, b) => a.localeCompare(b)); } catch (_) { return []; } };
-/* What one scan has resolved: realOr() of a path asked for again gives what it gave the first time. */
+/* What one scan keeps: the paths it resolved, so that realOr() of one asked for again gives what it gave the first
+   time without resolving it again, and the stat of each item's file as it was listed. */
 const memo = () => ({ real: new Map(), stats: new Map() });
 const realIn = (m, p) => { let r = m.real.get(p); if (r === undefined) { r = realOr(p); m.real.set(p, r); } return r; };
 /* Where `p` points when it is a symbolic link, else ''. */
