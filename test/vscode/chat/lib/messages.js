@@ -20,7 +20,8 @@
  * the words, the sender's name, which opens its conversation, and the time; and the words in a grey bubble. The
  * pictures are taken in English and Chinese, in the dark and the light theme. The turns these messages start are not
  * the user's, and lastUserAt stays at the user's own last message. With agentTower.chat.opencode.askPermissions off,
- * tools run without asking, so the next message only goes into the message box. One that comes during a turn waits in
+ * tools run without asking, and the next message still goes straight in, its first line taken off as for the others,
+ * while what the user has typed in the message box stays exactly as it was. One that comes during a turn waits in
  * the queue under its sender's name, and scrolled past, a message's copy pinned over the log has its sender's bar. A
  * message of two lines shows both.
  */
@@ -224,41 +225,26 @@ async function run(t) {
   const opened = await until(async () => ((await inFront()) === X ? true : null), 15000);
   check(!!opened, "a click on Parser fix in the label brings Parser fix's tab to the front", { front: await inFront(), X });
 
-  // M7. Tools that run unasked: the message waits in the box.
+  // M7. Tools that run unasked: the message goes straight in, and the box keeps what the user typed.
   await setting('agentTower.chat.opencode.askPermissions', false);
   yf = await frameOf(Y);
-  const held = await request('claude-code', CC, 'Merge the branch now.');
-  const box = await until(async () => { const x = await look(yf); return x.input ? x : null; }, 10000);
-  check(!!held && held.outcome === 'drafted' && held.count === 2, 'with OpenCode\'s own rules, the message only goes into the message box and the answer says it was drafted', held);
-  check(!!box && box.input === `Message from "Release work" (claude-code:${CC}), not from the user:\nMerge the branch now.` && box.rows.length === 4 && box.status === 'idle',
-    'the box holds the message with its first line, and nothing was sent', box && { input: box.input, rows: box.rows.length, status: box.status });
-  const waits = await until(async () => { const x = await listed(Y); return x && x.activity === 'waiting' && x.waitingFor && x.waitingFor.kind === 'heldMessage' ? x : null; }, 10000);
-  check(!!waits && waits.state === 'prompt', 'Agent Tower lists Fix CI as waiting for the user while the message is held in its box', waits || await listed(Y));
-  // Open Agent Tower's session list whatever steps ran before, so the picture shows Fix CI waiting there too.
-  await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
-  const heldDot = await until(async () => {
-    for (const f of page.frames()) {
-      try {
-        const d = await f.evaluate((key) => { const r = document.querySelector(`.sl-root .sl-section:not([data-key="closed"]) .sl-row[data-key='${key}']`); return r ? r.dataset.dot || '' : null; }, JSON.stringify([OC, Y]));
-        if (d === 'red') return d;
-      } catch (_) { /* not that frame */ }
-    }
-    return null;
-  }, 15000);
-  check(heldDot === 'red', "Agent Tower's session list shows a red dot on the Fix CI row", heldDot);
-  await picture('mc4-message-held-in-box', { features: ['message from another conversation', 'tools run unasked', 'conversation waiting for you'],
-    expect: 'Fix CI as before, scrolled up a little, and the message box at the bottom holding the message from Release work: its first line "Message from \\"Release work\\" (claude-code:fa4efa4e-1111-4000-8000-000000000001), not from the user:", which may wrap onto a second line, then "Merge the branch now." on a line of its own. The send button is lit; no turn is running and no new message has been added to the log. In the whole window, the Fix CI tab\'s icon has a small red dot. Agent Tower\'s session list in the side bar shows the Fix CI row with a red dot and counts at least one under Needs you. The status bar says a conversation needs you.' });
-  await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;').catch(() => {});
-  const refused = await request('claude-code', CC, 'And tag it.');
-  check(!!refused && refused.outcome === 'notReceived' && /message box already has text/.test(refused.reason || '') && refused.count === 2,
-    'a second message while the box holds the first is refused with a reason and not counted', refused);
-  await yf.press('#input', 'Enter');
-  const sent = await rowsSettle(yf, 5);
-  const r5 = sent && sent.rows[4];
-  check(!!r5 && r5.name === 'Release work' && r5.body === 'Merge the branch now.' && sent.input === '',
-    'sent from the box with Enter, the message is shown with Release work as its sender', r5);
-  const afterHeld = await until(async () => { const x = await listed(Y); return x && !(x.waitingFor && x.waitingFor.kind === 'heldMessage') ? x : null; }, 10000);
-  check(!!afterHeld && afterHeld.lastUserAt === userAt, 'sending the held message ends the wait and leaves lastUserAt as it was', { afterHeld: afterHeld || await listed(Y), userAt });
+  const typed = 'My own note, not sent yet.';
+  await yf.fill('#input', typed);
+  const straight = await request('claude-code', CC, 'Merge the branch now.');
+  const got = await rowsSettle(yf, 5);
+  const r5 = got && got.rows[4];
+  check(!!straight && straight.outcome === 'submitted' && straight.count === 2,
+    "with OpenCode's tools running unasked, the message is delivered and the answer says it was sent, the second of its pair", straight);
+  check(!!r5 && r5.name === 'Release work' && r5.body === 'Merge the branch now.' && !got.line,
+    "it is shown as Release work's message, its first line taken off as for the others", r5 && { r5, line: got.line });
+  check(!!got && got.input === typed, 'what the user typed in the message box is left exactly as it was', got && got.input);
+  const notHeld = await listed(Y);
+  check(!!notHeld && !(notHeld.waitingFor && notHeld.waitingFor.kind === 'heldMessage') && notHeld.lastUserAt === userAt,
+    "Agent Tower lists no message held for Fix CI, and lastUserAt is still the user's own message", { notHeld, userAt });
+  await yf.evaluate(() => { const l2 = document.getElementById('log'); l2.scrollTop = l2.scrollHeight; });
+  await picture('mc4-message-unasked-delivered', { features: ['message from another conversation', 'tools run unasked', 'message box keeps your text'],
+    expect: 'Fix CI scrolled to its end. The last message from another conversation is Release work\'s: a round green mark with "R", "Release work" in the link colour and the time above "Merge the branch now." in a faint grey bubble, and a reply under it. No line starting "Message from \\"" shows anywhere. No turn is running. The message box at the bottom holds only "My own note, not sent yet.", the words the user typed, and nothing else.' });
+  await yf.fill('#input', '');
   await setting('agentTower.chat.opencode.askPermissions', undefined);
 
   // M8. During a turn, a message from another conversation waits in the queue under its sender's name.

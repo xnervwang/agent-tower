@@ -62,15 +62,12 @@
  *                          it. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
- *                          (src/message-line.js) to one that runs tools without asking goes into its
- *                          message box in a window that shows it, for the user to send (`drafted`); with no window
- *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
- *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
- *                          message box (`drafted`) while Claude Code does not trust the folder there. For another
+ *                          (src/message-line.js) is handed on as anything else is, also to one that runs tools without
+ *                          asking. Anything for a Claude Code conversation a window shows goes through that window,
+ *                          which refuses it while Claude Code does not trust the folder there. For another
  *                          conversation's message to a Claude Code conversation, Claude Code's crossSessionInbound
- *                          decides first, as in a window (chat/src/host/engine-source.js deliver): 'refuse' refuses it,
- *                          'hold' keeps it in a window's message box as for one that runs tools without asking, and
- *                          'accept' hands it on even where the conversation runs tools without asking
+ *                          decides first, as in a window (chat/src/host/engine-source.js deliver): 'refuse' and 'hold'
+ *                          refuse it with the reason, and no window is asked to put it in a message box
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
@@ -313,14 +310,6 @@ function createModuleApi(inner) {
   const shownBy = (rec) => (c) => !!rec && rec.clients.has(c);
   const windowAction = (name, args, { key } = {}) => inner.actions.run(name, args, { prefer: shownBy(inner.records.get(String(key || ''))) });
 
-  /* Whether conversation `rec` runs tools without asking: its own answer, else its engine's; true when unknown. */
-  function unasked(rec) {
-    let v = null;
-    try { if (typeof rec.conv.runsUnasked === 'function') v = rec.conv.runsUnasked(); } catch (_) { v = null; }
-    if (v === null || v === undefined) { try { v = inner.runsUnasked ? inner.runsUnasked(rec.engine) : null; } catch (_) { v = null; } }
-    return v !== false;
-  }
-
   /* Why conversation `rec` takes no message while its plan has a question for the user asked after the user's latest
      message there, or ''. */
   function planAsks(rec) {
@@ -361,7 +350,8 @@ function createModuleApi(inner) {
     /* For another conversation's message, Claude Code's crossSessionInbound decides first, as in a window: 'refuse'
        takes none, even while the conversation waits for the user. */
     const inbound = message ? inboundOf(rec) : '';
-    if (inbound === 'refuse') return { outcome: 'notReceived', reason: require('../../chat/src/host/engine-source').REFUSED };
+    const reasons = require('../../chat/src/host/engine-source');
+    if (inbound === 'refuse') return { outcome: 'notReceived', reason: reasons.REFUSED };
     const why = codexDeliver.waiting(rec.engine, rec.conv) || waitingWhy(rec.conv);
     if (why) return { outcome: 'notReceived', reason: why, waiting: true };
     /* A Claude Code conversation another process has open, with no program of its own here, keeps a message from its
@@ -384,25 +374,16 @@ function createModuleApi(inner) {
       const asks = planAsks(rec);
       if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     }
-    /* Another conversation's message waits in a window's message box for the user where the conversation runs tools
-       without asking, unless crossSessionInbound is 'accept', and wherever it is 'hold', as in a window. */
-    if (message && (inbound === 'hold' || (inbound !== 'accept' && unasked(rec)))) {
-      /* With no window showing it, a window whose first folder is its folder opens its tab first, as for a
-         supervisor's message (host-supervisors.js). */
-      if (!rec.clients.size) await windowAction('openHere', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, folder: String(rec.conv.cwd || '') }, { key: rec.key });
-      const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      const held = inbound === 'hold' ? 'its user set Claude Code\'s "crossSessionInbound" to "hold"' : 'it runs tools without asking';
-      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: `${held}, so a message from another conversation waits in its message box for the user, and no VS Code window shows it or has its folder as its first folder to open it` };
-      return r;
-    }
-    /* A Claude Code conversation a window shows is handed what comes through that window, which keeps it in the
-       message box while Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). What the
-       window hands on reaches the conversation through this host, whose receipt for it says whether it was taken; a
-       window that went away first may have handed it on already, which is looked for before the host sends it itself. */
+    /* Nor another conversation's message to a Claude Code conversation whose crossSessionInbound is 'hold', as in a
+       window; no window is asked to put it in a message box. */
+    if (message && inbound === 'hold') return { outcome: 'notReceived', reason: reasons.HELD };
+    /* A Claude Code conversation a window shows is handed what comes through that window, which refuses it while
+       Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). What the window hands on
+       reaches the conversation through this host, whose receipt for it says whether it was taken; a window that went
+       away first may have handed it on already, which is looked for before the host sends it itself. */
     if (rec.engine === 'claude' && rec.clients && rec.clients.size > 0) {
       const since = Number(rec.handedSeq) || 0;
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      if (r && r.outcome === 'drafted') return r;
       const handed = () => (Array.isArray(rec.handed) ? rec.handed : []).find((h) => h.seq > since && sameText(h.text, body));
       let h = handed();
       const windowSaid = r && !['noWindow', 'notHere', 'uncertain', 'failed'].includes(r.outcome);

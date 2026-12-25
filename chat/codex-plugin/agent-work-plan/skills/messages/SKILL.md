@@ -30,7 +30,7 @@ Call the work plan server's `message_conversation` tool with `thread` set to the
 
 The call waits up to about a minute for Agent Tower to report what happened to the message. Agent Tower types the message into the other conversation as input, after this first line: `Message from "<this conversation's title>" (<this conversation's key>), not from the user:`.
 
-An idle conversation starts a turn with the message. A conversation already in the middle of a turn receives it in that turn. If the conversation bypasses permission prompts or its user has set it to hold messages from other conversations, the message stays in the input box for its user to send or leave there.
+An idle conversation starts a turn with the message. A conversation already in the middle of a turn receives it in that turn. If its user has set it to hold messages from other conversations, or Claude Code does not trust its folder yet, Agent Tower does not send the message and the answer says why.
 
 ## Message limit
 
@@ -38,11 +38,11 @@ Two conversations can send each other at most `agentTower.messages.maxPerTenMinu
 
 ## What the answer means
 
-"Sent" means the other conversation has the message. If the answer is "Not sent yet", the message is waiting in the other conversation's input box for its user. Do not send it again.
+"Sent" means the other conversation has the message.
 
 If "Not sent" gives another way to reach the conversation, send the message that way. If you reach the limit, the answer says how long it will be before the two conversations can message each other again. Stop messaging that conversation: that many messages in 10 minutes usually means the two of you keep answering each other. Do not try again, even with different wording. Do not wait for that time or set an alarm for it. If you cannot continue the task until the other conversation gets the message, include its text in your reply so that the user, or a supervisor conversation if one looks after this one, can pass it on.
 
-If "Not sent" says the message is empty or too long, fix the text. If the key is wrong, list the conversations again and use the correct key. In either case, retry once. If the other conversation is waiting for its user to approve a tool or answer a question, it does not receive the message and the answer says why. For this or any other refusal, tell the user the reason.
+If "Not sent" says the message is empty or too long, fix the text. If the key is wrong, list the conversations again and use the correct key. In either case, retry once. If the other conversation is waiting for its user to approve a tool or answer a question, it does not receive the message and the answer says why. If it holds messages from other conversations or does not have its folder trusted yet, do not send the message again or reword it. Say in your reply or your work plan that it did not get the message and why, so that the user or a supervisor can pass it on. For this or any other refusal, tell the user the reason.
 
 "Unclear" means a window took the request but no outcome came back in time. The message may still arrive. Do not send it again.
 

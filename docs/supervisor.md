@@ -265,7 +265,7 @@ If a window already shows the conversation, the reply to a resume request names 
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
 
-When a conversation starts waiting for your permission, your answer or your approval of its plan, its lead gets a notice at once. The lead also gets an immediate notice when a message from another conversation is [held in the message box](messages.md#messages-held-for-you-to-review) for you to read and then send or discard. Agent Tower may leave an incoming message there when the receiving conversation runs tools without asking permission. If Claude Code holds one itself, it shows a card asking you to send or discard it.
+When a conversation starts waiting for your permission, your answer or your approval of its plan, its lead gets a notice at once. The lead also gets an immediate notice when Claude Code holds a message from another session for you to review, on a card over the message box that asks you to deliver or deny it (see [Claude Code's dialogs, cards and commands](claude.md#claude-codes-dialogs-cards-and-commands)).
 
 A new question for you in the plan also triggers an immediate notice. Each supervisor gets at most one notice per minute, whatever it's about. Changes that come during the minute after a notice wait until the minute is up. If a conversation starts waiting for you and a new question appears in the plan during that minute, both arrive in one notice with any other changes waiting to be grouped, as the next paragraph describes.
 
