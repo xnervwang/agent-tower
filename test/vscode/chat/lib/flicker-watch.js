@@ -9,7 +9,9 @@
  * and Codex's own pages (lib/cc-probe.js, lib/cx-jumps-compare.js). It judges no pixel. In the page, watch() keeps,
  * with the time of each (wall-clock milliseconds, as the window's screencast stamps its frames):
  *   - every layout-shift entry the page's PerformanceObserver gives, with its score, whether input came just before it,
- *     and the elements that moved (their row's data-id where they have one);
+ *     and the elements that moved (their row's data-id where they have one, and whether they are in the part of the
+ *     page that holds the message box);
+ *   - the words the step sends from the message box itself (sendFromBox()), and the frames the box holds them for;
  *   - every element under the log that is taken out or put in once the page has drawn it: a row of the log (a child of
  *     the element that holds the rows) or a part inside a row, each with its row's id (data-id, or its words where the
  *     row has no id), and whether an element put in is one that was taken out a moment before;
@@ -32,7 +34,8 @@
  * from the changes to the document, which come as the page makes them, rather than from a timer of the page's.
  *
  * In the test, judge() reads one stretch of such a record:
- *   cls        the sum of the layout-shift scores with no input just before them, and the largest one
+ *   cls        the sum of the layout-shift scores with no input just before them, and the largest one, leaving out
+ *              what the message box's part of the page alone moves while the box holds the step's own words
  *   rebuilt    rows drawn, taken out and put in again with the same id within REBUILD_MS: the row built anew
  *   redrawn    parts inside a row drawn, taken out and put in again with the same words within REDRAW_MS, by row
  *   back       frames on which a log that was at its end (END_PX) scrolled up by more than a pixel
@@ -65,6 +68,18 @@ function watch(cfg) {
     cap: cfg.cap || 60000, lsOk: false, lsErr: '', mark: cfg.mark || 'start', conversation: '' };
   window.__fw = st;
   st.markAt = (name) => { st.mark = name; st.marks.push({ t: epoch(), name }); };
+  /* The words the step puts in the page's message box itself (sendFromBox()), each with the stretch the box holds them
+     for: from the frame before the last one drawn before they went in (`after`) to the frame after the first one drawn
+     once the box no longer holds them (`to`, 0 while it does). The page keeps a message's words in its box until its
+     panel says it took the message (media/chat.js sendTaken), which a frame or two can show. */
+  st.boxes = [];
+  st.ownBox = (words) => {
+    const t = epoch();
+    for (const b of st.boxes) if (!b.to) b.to = t;
+    const f = st.frames;
+    if (st.boxes.length < st.cap) st.boxes.push({ after: f.length > 1 ? f[f.length - 2] : f.length ? f[0] : t, at: t, gone: 0, to: 0, words: String(words || '') });
+    return true;
+  };
   st.marks.push({ t: st.from, name: st.mark });
   const push = (arr, x) => { if (arr.length < st.cap) arr.push(x); };
   /* Listens for the messages the page is sent, for its document being hidden and shown, and for its long tasks
@@ -198,6 +213,12 @@ function watch(cfg) {
       const sig = `${vis}|${hid ? 1 : 0}|${s}|${cover ? 1 : 0}|${bare ? 1 : 0}`;
       if (sig !== lastSig) { push(st.seen, { t, vis, hid, s, cover, bare, m: st.mark }); lastSig = sig; }
     }
+    for (const b of st.boxes) {
+      if (b.to) continue;
+      if (b.gone) { b.to = t; continue; }
+      const i = document.getElementById('input');
+      if (!i || !String(i.value || '').includes(b.words)) b.gone = t;
+    }
     if (cfg.maxMs && t - st.from > cfg.maxMs) { st.on = false; if (mo) mo.disconnect(); return; }
     requestAnimationFrame(tick);
   };
@@ -208,13 +229,16 @@ function watch(cfg) {
     st.started = epoch();
     st.conversation = (document.body && document.body.dataset.conversation) || '';
     try {
+      /* The part of the page that holds the message box (Agent Tower's footer#bottom). */
+      const boxPart = () => { const i = document.getElementById('input'); return i ? i.closest('footer') || i.parentElement : null; };
       const po = new PerformanceObserver((list) => {
+        const bp = boxPart();
         for (const e of list.getEntries()) {
           push(st.shifts, { t: Math.round((performance.timeOrigin + e.startTime) * 10) / 10, v: Math.round(e.value * 100000) / 100000, input: !!e.hadRecentInput, m: st.mark,
             src: (e.sources || []).slice(0, 4).map((x) => {
               const n = x.node && x.node.nodeType === 1 ? x.node : x.node && x.node.parentElement;
               const r = n && n.closest ? n.closest('[data-id]') : null;
-              return { n: `${describe(x.node)}${r ? `@${r.dataset.id}` : ''}`, p: rect(x.previousRect), c: rect(x.currentRect) };
+              return { n: `${describe(x.node)}${r ? `@${r.dataset.id}` : ''}`, p: rect(x.previousRect), c: rect(x.currentRect), ...(bp && n && bp.contains(n) ? { box: true } : {}) };
             }) });
         }
       });
@@ -243,6 +267,19 @@ function mark(name) {
   st.markAt(name);
   return st.on;
 }
+/* Sends `words` from the page's message box, as lib/claude-page-steady.js sendThroughForm does (the words put in the
+   box and the form submitted, in one task), first telling the page's watch that the box holds words of the step's own
+   (ownBox()); false where the page has no box. */
+function sendFromBox(words) {
+  const input = document.getElementById('input'), form = document.getElementById('composer');
+  if (!input || !form) return false;
+  const st = window.__fw;
+  if (st && typeof st.ownBox === 'function') st.ownBox(words);
+  input.value = words;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  form.requestSubmit();
+  return true;
+}
 /* What the watch kept from wall-clock time `from` on, without stopping it. */
 function take(from = 0) {
   const st = window.__fw;
@@ -251,6 +288,7 @@ function take(from = 0) {
   return { on: st.on, from: st.from, started: st.started || 0, lsOk: st.lsOk, lsErr: st.lsErr, logs: st.logs, conversation: st.conversation,
     marks: st.marks.filter(after), shifts: st.shifts.filter(after), muts: st.muts.filter(after), scroll: st.scroll.filter(after), seen: st.seen.filter(after),
     frames: st.frames.filter((t) => t >= from), msgs: (st.msgs || []).filter(after), vises: (st.vises || []).filter(after), longs: (st.longs || []).filter(after),
+    boxes: (st.boxes || []).filter((b) => !b.to || b.to >= from).map((b) => ({ after: b.after, at: b.at, gone: b.gone, to: b.to })),
     dpr: window.devicePixelRatio || 1, view: [innerWidth, innerHeight] };
 }
 /* Stops the watch; what it kept. */
@@ -452,18 +490,23 @@ const fromEnd = (s) => s.h - s.top - s.ch;
 function judge(got, from, to, { own = [] } = {}) {
   if (!got) return { read: false };
   const inside = (x) => x.t >= from && x.t <= to;
-  /* Two kinds of layout shift are left out. The first comes under the opening block or while the page is hidden, in the
-     frame it came in or the one before it (got.seen, the page's state on each frame it changed): what moved there was
-     not shown before it moved, or not after. The second is a shift all of whose sources had no box in the frame before
-     (previousRect 0x0): a row the browser skipped while it was out of sight (chat.css content-visibility: auto) has no
-     box for anything in it, and when the row is laid out again as it comes into sight, the browser reports its contents
-     as shifted from nowhere. */
+  /* Three kinds of layout shift are left out. The first comes under the opening block or while the page is hidden, in
+     the frame it came in or the one before it (got.seen, the page's state on each frame it changed): what moved there
+     was not shown before it moved, or not after. The second is a shift all of whose sources had no box in the frame
+     before (previousRect 0x0): a row the browser skipped while it was out of sight (chat.css content-visibility: auto)
+     has no box for anything in it, and when the row is laid out again as it comes into sight, the browser reports its
+     contents as shifted from nowhere. The third is a shift all of whose sources are in the part of the page that holds
+     the message box, while the box holds words the step put in it itself (got.boxes, sendFromBox()): the box made taller
+     by what the step sent and, once the panel took it, short again. A user's words come with their keys, and the
+     browser leaves out what moves just after them (hadRecentInput); the step's are put in by a script. */
   const stateAt = (t) => { let x = null; for (const y of got.seen || []) { if (y.t > t) break; x = y; } return x; };
   const unseen = (sh) => [stateAt(sh.t - 20), stateAt(sh.t)].some((x) => !!x && (x.cover || x.hid));
   const appearing = (sh) => Array.isArray(sh.src) && sh.src.length > 0 && sh.src.every((x) => Array.isArray(x.p) && x.p[2] === 0 && x.p[3] === 0);
+  const boxes = Array.isArray(got.boxes) ? got.boxes : [];
+  const ownBox = (sh) => Array.isArray(sh.src) && sh.src.length > 0 && sh.src.every((x) => x.box === true) && boxes.some((b) => sh.t > b.after && (!b.to || sh.t <= b.to));
   const all = got.shifts.filter((s) => inside(s) && !s.input);
-  const shifts = all.filter((s) => !unseen(s) && !appearing(s));
-  const leftOut = { unseen: all.filter(unseen).length, appearing: all.filter((s) => !unseen(s) && appearing(s)).length };
+  const shifts = all.filter((s) => !unseen(s) && !appearing(s) && !ownBox(s));
+  const leftOut = { unseen: all.filter(unseen).length, appearing: all.filter((s) => !unseen(s) && appearing(s)).length, ownBox: all.filter((s) => !unseen(s) && !appearing(s) && ownBox(s)).length };
   const cls = Math.round(shifts.reduce((a, s) => a + s.v, 0) * 100000) / 100000;
   const top = [...shifts].sort((a, b) => b.v - a.v).slice(0, 5);
   const muts = got.muts.filter(inside);
@@ -576,5 +619,5 @@ function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
   return { frames: mine.length, fps: span ? Math.round(mine.length / span) : 0, events: lines };
 }
 
-module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, INK_STEP, BLANK_INK, watch, openingWatch, mark, take, stop, install, openings, begin, screencast, judge, events, keep,
+module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, INK_STEP, BLANK_INK, watch, openingWatch, mark, sendFromBox, take, stop, install, openings, begin, screencast, judge, events, keep,
   inkOf, inks, blanks };

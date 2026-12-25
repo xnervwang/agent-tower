@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -43,7 +43,6 @@
         "agentTower.chat.opencode.environment",
         "agentTower.chat.claude.channels",
         "agentTower.chat.claude.initialPermissionMode",
-        "agentTower.chat.claude.allowDangerouslySkipPermissions",
         "agentTower.chat.claude.processWrapper",
         "agentTower.chat.codex.channels",
         "agentTower.chat.antigravity.channels"
@@ -129,6 +128,54 @@
         "command": "agentTower.resources.unregister",
         "title": "%agentTower.resources.unregister.title%",
         "icon": "$(close)"
+      },
+      {
+        "command": "agentTower.agentFiles.refresh",
+        "title": "Refresh",
+        "category": "Agent Tower",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentTower.agentFiles.newSkill",
+        "title": "New Skill",
+        "category": "Agent Tower",
+        "icon": "$(new-folder)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.newRule",
+        "title": "New Rule",
+        "category": "Agent Tower",
+        "icon": "$(new-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.open",
+        "title": "Open",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.agentFiles.rename",
+        "title": "Rename...",
+        "category": "Agent Tower",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.delete",
+        "title": "Delete",
+        "category": "Agent Tower",
+        "icon": "$(trash)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.reveal",
+        "title": "Reveal in Folder",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.agentFiles.copyPath",
+        "title": "Copy Path",
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.showAttention",
@@ -736,6 +783,11 @@
           "icon": "images/sidebar.svg"
         },
         {
+          "id": "agentTowerAgentFiles",
+          "title": "Agent Tower - Agent Files",
+          "icon": "$(library)"
+        },
+        {
           "id": "agentTowerChat",
           "title": "Agent Tower Chat",
           "icon": "images/sidebar.svg",
@@ -823,6 +875,13 @@
           "when": "false"
         }
       ],
+      "agentTowerAgentFiles": [
+        {
+          "id": "agentTower.agentFiles",
+          "name": "Agent Tower - Agent Files",
+          "when": "!agentTower.alone"
+        }
+      ],
       "agentTowerChat": [
         {
           "type": "webview",
@@ -865,6 +924,21 @@
         {
           "command": "agentTower.refreshWorkPlan",
           "when": "view == agentTower.workPlan",
+          "group": "navigation@2"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentTower.agentFiles.refresh",
+          "when": "view == agentTower.agentFiles",
           "group": "navigation@2"
         },
         {
@@ -948,9 +1022,73 @@
           "command": "agentTower.resources.unregister",
           "when": "view == agentTower.resources && viewItem =~ /^agentTowerResource\\./",
           "group": "inline@2"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.skills",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.rules",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.skills",
+          "group": "1_new@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.rules",
+          "group": "1_new@1"
+        },
+        {
+          "command": "agentTower.agentFiles.reveal",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(folder|pluginFolder|plugin|skill|file|pluginItem)\\b/ && (!remoteName || remoteName == wsl)",
+          "group": "2_path@1"
+        },
+        {
+          "command": "agentTower.agentFiles.copyPath",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(folder|pluginFolder|plugin|skill|file|pluginItem)\\b/",
+          "group": "2_path@2"
+        },
+        {
+          "command": "agentTower.agentFiles.rename",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(skill|file)$/",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "agentTower.agentFiles.delete",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(skill|file)$/",
+          "group": "3_edit@2"
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentTower.agentFiles.refresh",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.open",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.rename",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.delete",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.reveal",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.copyPath",
+          "when": "false"
+        },
         {
           "command": "agentTower.searchSessions",
           "when": "false"
@@ -2133,17 +2271,11 @@
             "Asks before edits and most commands.",
             "Edits and deletes project files without asking.",
             "Explores and presents a plan before editing.",
-            "Runs even dangerous commands without asking. Requires `#agentTower.chat.claude.allowDangerouslySkipPermissions#`.",
+            "Runs even dangerous commands without asking.",
             "Same as manual."
           ],
           "default": "",
           "markdownDescription": "The permission mode that new Claude Code conversations start in. `default` is the same as `manual`, not Auto."
-        },
-        "agentTower.chat.claude.allowDangerouslySkipPermissions": {
-          "type": "boolean",
-          "default": false,
-          "scope": "machine",
-          "description": "Allow the Bypass permissions mode in Claude Code conversations, in which Claude can run dangerous commands without asking. Use it only in a sandbox with no internet access."
         },
         "agentTower.chat.claude.processWrapper": {
           "type": "string",

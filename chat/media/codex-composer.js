@@ -2122,16 +2122,8 @@
     };
   }
 
-  /* The message box with a message from another conversation added for the user to send, as Codex's own page adds one
-     (chat/src/host/engine-source.js deliver): at the end of what the box holds, after a space unless it is empty or ends in
-     one. */
-  function heldText(had, text) {
-    const h = String(had || ''), t = String(text || '');
-    return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
-  }
-
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, STATUS_LOW, STATUS_CHATS_SHOWN,
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, STATUS_LOW, STATUS_CHATS_SHOWN,
     NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, bufferingMenuAt, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create,
     matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED, winSandboxWords, WIN_SANDBOX_WORDS, WIN_SANDBOX_ERRORS };
 }));

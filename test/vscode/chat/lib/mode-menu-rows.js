@@ -7,19 +7,20 @@
  * The mode menu of a Claude Code page and of an OpenCode page, laid out like the mode menu of the Claude Code panel's
  * new look, for test/vscode/chat/run.js, in Dark Modern at the chat's font size F (13px unless the run sets another):
  *   rows   each mode F/2 - 1.5px over and under its words (43px in all at 13px: its name on an F + 5px line, its line
- *          on an F + 2px line at 0.85 F), each of Claude Code's four lines on one line at the menu's width, the line of
+ *          on an F + 2px line at 0.85 F), each of Claude Code's five lines on one line at the menu's width, the line of
  *          the mode in use reaching under its check as far as the row's words go, so that it is as wide as another
  *          mode's line
  *   head   "Mode" at 12/13 F and weight 500 on an F + 5px line, 4px over and under, and the keys at 0.85 F and weight
  *          400, each key 1.35 times its text high inside a 1px border (16.9px at 13px), at weight 500 with 4px corners,
  *          inside the head, which is clear of the first row
  *   pill   the mode pill as wide as its words and 31px more: 5px, its 16px icon and 4px before them, 6px after them
- * On a Claude Code page with its four modes the menu is 211px high at 13px, as the panel's. In a window zoomed out (one
+ * On a Claude Code page with the panel's four modes and Bypass permissions, always listed after them, the menu is 254px
+ * high at 13px, the panel's 211px and one more row of 43px. In a window zoomed out (one
  * screen pixel more than a page pixel, as on the macOS runners) a key's and the menu's 1px edges are drawn one screen
  * pixel wide each, and their heights are compared with those edges, within a screen pixel (screen-px.js); at one page
  * pixel to a screen pixel the comparisons are made without that allowance. The Claude Code page runs the stand-in
  * claude program, whose profile (helper/stand-in-profiles/claude-look-sizes-auto.js) lists its models as ones that run
- * auto mode, so that the menu has all four of the panel's modes; the OpenCode page is a new conversation with the
+ * auto mode, so that the menu has all four of the panel's modes before Bypass permissions; the OpenCode page is a new conversation with the
  * OpenCode program the run starts.
  */
 const path = require('path');
@@ -81,7 +82,7 @@ function checkMenu(check, x, name) {
   const rows = m.rows.filter((r) => !r.off && r.desc);
   check(rows.length > 0 && rows.every((r) => near(r.name.size, F) && near(r.name.line, F + 5) && near(r.desc.size, F * 0.85) && near(r.desc.line, F + 2)),
     `${name}: a mode's name at ${F}px on ${F + 5}px lines, its line at ${(F * 0.85).toFixed(2)}px on ${F + 2}px lines`, rows.map((r) => [r.mode, r.name, r.desc && [r.desc.size, r.desc.line]]));
-  /* Each of the panel's four modes has its line unwrapped at its menu's width; OpenCode's lines are its own, and one of
+  /* Each of Claude Code's modes has its line unwrapped at its menu's width; OpenCode's lines are its own, and one of
      them is longer. */
   if (name === 'Claude Code') check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line unwrapped`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
   check(rows.every((r) => near(r.pad[0], F / 2 - 1.5) && near(r.pad[2], F / 2 - 1.5) && near(r.box.height, (F / 2 - 1.5) * 2 + (F + 5) + (F + 2) * r.desc.lines)),
@@ -109,11 +110,12 @@ function checkMenu(check, x, name) {
   `${name}: the keys inside the head, which is clear of the first mode`, { head: m.head && m.head.box, kbds: m.kbds.map((k) => [k.top, k.bottom]), first: first && first.box.top });
 }
 
-/* Whether a Claude Code menu `box` with its four modes is 211px high, as the panel's, its top and bottom 1px edges as
-   the screen draws them, within a screen pixel where one is more than a page pixel (screen-px.js). */
+/* Whether a Claude Code menu `box` with its five modes is 254px high, the panel's 211px with its four and a row of
+   43px more, its top and bottom 1px edges as the screen draws them, within a screen pixel where one is more than a page
+   pixel (screen-px.js). */
 function menuHigh(box, screen) {
   const px = screen > 0 ? screen : 1;
-  return SP.near(box.height, 211 - 2 + 2 * SP.edge(1, px), px, 1);
+  return SP.near(box.height, 254 - 2 + 2 * SP.edge(1, px), px, 1);
 }
 
 /* t: { page, call, check, shot, until, folder, root, frameWith } */
@@ -146,12 +148,12 @@ async function run(t) {
       if (x) {
         checkMenu(check, x, 'Claude Code');
         const modes = x.menu.rows.filter((r) => !r.off).map((r) => r.mode).join(',');
-        if (near(x.chat, 13, 0.01) && modes === 'default,acceptEdits,plan,auto') {
-          check(menuHigh(x.menu.box, x.screen), 'Claude Code: with its four modes the menu is 211px high, as the panel\'s menu is', { screen: x.screen, ...x.menu.box });
+        if (near(x.chat, 13, 0.01) && modes === 'default,acceptEdits,plan,auto,bypassPermissions') {
+          check(menuHigh(x.menu.box, x.screen), 'Claude Code: with its five modes the menu is 254px high, the panel\'s 211px with its four and one row more', { screen: x.screen, ...x.menu.box });
         } else check(true, `Claude Code: the menu's height not compared (chat ${x.chat}px, modes ${modes})`);
         check(!!x.pill && near(x.pill.width - x.pill.words, 31), 'Claude Code: the mode pill 31px wider than its words', x.pill);
         await shot('mode-menu-rows-01-claude', { features: ['mode-menu-rows'], part: EDITOR,
-          expect: 'A Claude Code chat tab in Dark Modern with the mode menu open over the message box: "Mode" with the keys Shift and Tab and "to switch" on one line at its top, then Manual, Accept edits, Plan and Auto, each name over a grey line on one line; Auto checked at its right, its line "Runs what it judges lower-risk, blocks the rest, rarely asks" on one line, running under the check\'s column. Not: Auto\'s line wrapping onto a second line.' });
+          expect: 'A Claude Code chat tab in Dark Modern with the mode menu open over the message box: "Mode" with the keys Shift and Tab and "to switch" on one line at its top, then Manual, Accept edits, Plan, Auto and Bypass permissions, each name over a grey line on one line, the name and the struck-through shield of Bypass permissions in red; Auto checked at its right, its line "Runs what it judges lower-risk, blocks the rest, rarely asks" on one line, running under the check\'s column. Not: Auto\'s line wrapping onto a second line.' });
         await page.keyboard.press('Escape').catch(() => {});
       }
     }

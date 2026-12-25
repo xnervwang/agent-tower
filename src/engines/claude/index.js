@@ -710,10 +710,11 @@ function createEngine(ctx = {}) {
       else if (!held || held.value !== value) savedPicks.set(c, { value, undo });
       if (remember.model) choices.set(c.id, { model: value });
     };
-    c.setOption = async (id, value) => {
+    /* `o` goes on as it is: { confirmed } with Bypass permissions (conversation.js). */
+    c.setOption = async (id, value, o) => {
       /* A level CLAUDE_CODE_EFFORT_LEVEL fixes is the program's: a pick is neither passed nor kept. */
       if (id === 'effort' && fixedEffort(c.channel(), c.cwd)) { await setOption(id, ''); return; }
-      await setOption(id, value);
+      await setOption(id, value, o);
       if (id === 'effort' && remember.effort) choices.set(c.id, { effort: value });
       else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
       else if (id === 'mode') choices.set(c.id, { mode: value });

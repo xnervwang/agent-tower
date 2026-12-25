@@ -14,7 +14,7 @@
  *   window beta   a channel that names node and another copy of the program itself, not through the wrapper, and a
  *                 second channel
  * Two windows that configure in turn stop no idle process, each conversation's page is given the channels of its
- * own window, and one window's settings take no conversation of another out of Bypass permissions. A process marked to go once idle is judged again, when it is idle, by its own window's settings at that
+ * own window, and no window's settings take a conversation out of Bypass permissions. A process marked to go once idle is judged again, when it is idle, by its own window's settings at that
  * moment: one whose own window changed back, or that was marked by another window's settings and that window sent
  * nothing since, is kept. A process is never stopped for a start whose program or claude program is not on disk, and
  * the log names the path. Each window's way of starting the program is logged once per change, by the window's name.
@@ -116,8 +116,9 @@ async function alternatePart(h) {
   }
 }
 
-/* A window whose settings do not allow Bypass permissions takes no conversation of another window out of it; its own
-   window's settings still do (conversation.js settingsChanged). */
+/* A conversation in Bypass permissions, confirmed in its window, stays in it while the windows configure in turn, the
+   setting that once allowed it on in one and off in the other, or turned off in its own (conversation.js
+   settingsChanged). */
 async function bypassPart(h) {
   const { eq, tmp } = h;
   const s = twoWindows(h, 'bypass');
@@ -125,15 +126,16 @@ async function bypassPart(h) {
   s.w.A = { ...s.first.A };
   s.start();
   try {
-    const a = await s.inWindow('A', () => s.engine.createSession(tmp('launch-scope-bypass-cwd'), { permissionMode: 'bypassPermissions' }));
+    const a = await s.inWindow('A', () => s.engine.createSession(tmp('launch-scope-bypass-cwd'), {}));
     s.conv.set(a.id, 'A');
+    await s.inWindow('A', () => a.setOption('mode', 'bypassPermissions', { confirmed: true }));
     await s.inWindow('A', () => a.send('hello'));
     const before = a.permissionMode();
     for (let i = 0; i < 4; i++) s.configure(i % 2 ? 'A' : 'B');
     const after = a.permissionMode();
     s.configure('A', { settings: { ...s.first.A.settings, allowDangerouslySkipPermissions: false } });
-    eq([before, after, a.permissionMode()], ['bypassPermissions', 'bypassPermissions', 'default'],
-      'a conversation in Bypass permissions stays in it while another window that does not allow it configures, and leaves it once its own window no longer allows it');
+    eq([before, after, a.permissionMode()], ['bypassPermissions', 'bypassPermissions', 'bypassPermissions'],
+      'a conversation in Bypass permissions stays in it while the windows configure in turn, whatever the setting that once allowed it says in either');
   } finally {
     await s.engine.dispose();
   }

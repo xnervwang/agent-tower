@@ -12,7 +12,8 @@
  *        the line's colour; the same tip in Chinese in Light Modern
  *   TT3  agentTower.chat.dailyTip off and on again: the page takes back its own line, then the tip, without a reload
  *   TT4  a new Codex, OpenCode and Antigravity conversation's page: the same tip under the wordmark
- *   TT5  the chat sidebar's home page (New Conversation starts OpenCode): the same tip right over the message box
+ *   TT5  the chat sidebar's home page (New Conversation starts OpenCode): the same tip right over the message box; every
+ *        tip in each language drawn there in turn, each on two lines at most in a side bar as wide as this test's
  * The link is not clicked: it opens the browser. Settings, channels, the theme and the tabs opened are put back, and
  * the secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
@@ -86,6 +87,33 @@ function readLine({ sel, force, back }) {
     /* data-tip is a tooltip's words on these pages (chat/media/claude-page-tip.js): neither the page nor the line has one. */
     tooltip: document.body.hasAttribute('data-tip') || p.hasAttribute('data-tip'),
   };
+}
+
+/* In a page: every tip drawn in turn in the line `sel` holds, in each language, with the lines it takes and the line's
+   width; then the line gets back the very nodes it had, the day's tip with the page's own link. */
+function readEvery({ sel }) {
+  const TT = window.TowerTips;
+  const p = document.querySelector(sel);
+  if (!TT || !p) return null;
+  const info = TT.infoOf(document.body.dataset.towerTip);
+  const mac = /^Mac/.test(navigator.platform || '');
+  const kept = [...p.childNodes];
+  const out = [];
+  try {
+    for (const t of TT.TIPS) {
+      for (const lang of TT.LANGS) {
+        TT.draw(p, t, { doc: document, lang, mac, docs: info.docs, open: () => {} });
+        const r = p.getBoundingClientRect();
+        const ps = getComputedStyle(p);
+        const lineHeight = parseFloat(ps.lineHeight) || parseFloat(ps.fontSize) * 1.6;
+        out.push({ id: t.id, lang, width: Math.round(r.width - (parseFloat(ps.paddingLeft) || 0) - (parseFloat(ps.paddingRight) || 0)),
+          lines: Math.round((r.height - (parseFloat(ps.paddingTop) || 0) - (parseFloat(ps.paddingBottom) || 0)) / lineHeight) });
+      }
+    }
+  } finally {
+    p.replaceChildren(...kept);
+  }
+  return out;
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
@@ -232,6 +260,13 @@ async function run(t) {
           `tower tips TT5: right over the home page's message box the same tip of the day, with its link, on two lines at most where the line is ${WIDE}px wide or more (three in a narrower side bar)`, h);
         await shot('tower-tips-07-sidebar-home-dark', { features: ['tower-tips'], part,
           expect: `The Agent Tower Chat view in the side bar, in Dark Modern, showing its home page: "Chats" with conversation rows at the top, and right over the message box at the bottom a centred grey line, "${h ? h.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Not: the line inside or under the message box, the line cut off at the view's sides.` });
+        /* Every tip, not only the day's: the day picks a different one tomorrow. */
+        const every = await home.evaluate(readEvery, { sel: '#homeTip' }).catch(() => null);
+        const long = (every || []).filter((x) => x.lines > (x.width >= WIDE ? 2 : 3));
+        if (every) console.log(`  note  tower tips TT5: lines each tip takes on the home page (en/zh/zh-tw), line ${every[0] && every[0].width}px wide: `
+          + [...new Set(every.map((x) => x.id))].map((id) => `${id} ${every.filter((x) => x.id === id).map((x) => x.lines).join('/')}`).join(', '));
+        check(!!every && every.length > 0 && !long.length,
+          `tower tips TT5: every tip, in English and in Chinese, takes two lines at most on the home page where its line is ${WIDE}px wide or more (three in a narrower side bar)`, every ? long : null);
       }
     }
   } finally {
@@ -240,4 +275,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), readLine };
+module.exports = { run: sideLeftAsFound(run), readLine, readEvery };

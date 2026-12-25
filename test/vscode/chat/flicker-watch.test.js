@@ -11,6 +11,10 @@
  * it opens: it tells when the page shows the opening block and when it takes it away from the changes to the document,
  * a block put in and taken out again between two of them included, and stops reading the changes once the page has its
  * log and no block.
+ * The words a step sends from the page's message box itself (sendFromBox()): the page keeps them in its box until its
+ * panel says it took the message, which a frame or two can show, the box taller for them and then short again. The
+ * watch keeps the frames the box holds them for, and judge() leaves out what moves there in the box's part of the page
+ * alone; what moves elsewhere then, and what moves in that part before or after, counts.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,14 +29,14 @@ test('a shift under the opening block or while the page is hidden is left out', 
   const seen = [{ t: 1000, vis: 0, hid: true, s: '', cover: true, bare: false }, { t: 2100, vis: 5, hid: false, s: 'idle', cover: false, bare: false }];
   const j = FW.judge(rec([{ t: 2053, v: 0.5, input: false, src: [moved, fresh] }, { t: 2101, v: 0.3, input: false, src: [moved] }], seen), 0, 5000);
   assert.equal(j.cls, 0, 'the first under the block, the second in the frame the block went');
-  assert.deepEqual(j.shiftsLeftOut, { unseen: 2, appearing: 0 });
+  assert.deepEqual(j.shiftsLeftOut, { unseen: 2, appearing: 0, ownBox: 0 });
 });
 
 test('a shift whose every source had no box before is left out; one with a source that moved counts', () => {
   const seen = [{ t: 0, vis: 5, hid: false, s: 'idle', cover: false, bare: false }];
   const j = FW.judge(rec([{ t: 1300, v: 0.05, input: false, src: [fresh, { ...fresh, n: 'div.tool-head@i4' }] }, { t: 1500, v: 0.07, input: false, src: [fresh, moved] }], seen), 0, 5000);
   assert.equal(j.cls, 0.07);
-  assert.deepEqual(j.shiftsLeftOut, { unseen: 0, appearing: 1 });
+  assert.deepEqual(j.shiftsLeftOut, { unseen: 0, appearing: 1, ownBox: 0 });
 });
 
 /* A stand-in frame for openingWatch(): its documents hold the elements put in their `els` by id, its timers never fire,
@@ -93,4 +97,102 @@ test('openingWatch tells a block put in and taken out again between two readings
   p.changes([{ addedNodes: [block, log], removedNodes: [] }, { addedNodes: [], removedNodes: [block] }]);
   assert.deepEqual(p.told.slice(1).map((e) => [e.splash, e.by, e.conv]), [[true, 'change', 'c2'], [false, 'change', '']]);
   assert.equal(p.observing(), false);
+});
+
+/* A stand-in chat page for watch(): a log of two rows, and footer#bottom holding the form #composer, its row of buttons
+   #tools and the message box #input. frame(t) draws a frame at wall-clock time t (the page's animation-frame callbacks
+   run then), shift(t, v, nodes) hands the page's layout-shift observer an entry of score v whose sources are `nodes`,
+   run(fn, ...args) runs one of lib/flicker-watch.js's in-page functions there, and take(), the page's own clearing of
+   its box once the panel took the message. */
+function standInPage() {
+  let now = 1000;
+  const frames = [];
+  let shifts = null;
+  const el = (tag, id = '', parent = null, data = {}) => {
+    const n = { nodeType: 1, tagName: tag.toUpperCase(), id, className: '', dataset: data, children: [], parentElement: parent, textContent: '', value: '',
+      closest(sel) { for (let e = n; e; e = e.parentElement) if (sel === 'footer' ? e.tagName === 'FOOTER' : sel === '[data-id]' && !!e.dataset.id) return e; return null; },
+      contains(x) { for (let e = x; e; e = e.parentElement) if (e === n) return true; return false; },
+      getBoundingClientRect: () => ({ height: 20 }), getClientRects: () => [{}], dispatchEvent: () => true, matches: () => false, querySelectorAll: () => [] };
+    if (parent) parent.children.push(n);
+    return n;
+  };
+  const body = el('body');
+  const log = el('main', 'log', body);
+  Object.assign(log, { scrollTop: 300, scrollHeight: 900, clientHeight: 600, isConnected: true });
+  const rows = [el('div', '', log, { id: 'i1' }), el('div', '', log, { id: 'i2' })];
+  const footer = el('footer', 'bottom', body);
+  const form = el('form', 'composer', footer);
+  const input = el('textarea', 'input', form);
+  const tools = el('div', 'tools', form);
+  let submitted = 0;
+  form.requestSubmit = () => { submitted++; };
+  const byId = new Map([log, footer, form, input, tools].map((e) => [e.id, e]));
+  const ctx = {
+    document: { body, hidden: false, getElementById: (id) => byId.get(id) || null, querySelector: (sel) => (sel === '#log' ? log : null), addEventListener() {} },
+    location: { protocol: 'vscode-webview:' },
+    performance: { timeOrigin: 0, now: () => now },
+    requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
+    getComputedStyle: () => ({ visibility: 'visible', opacity: '1', overflowY: 'auto' }),
+    MutationObserver: class { observe() {} disconnect() {} },
+    PerformanceObserver: class { constructor(cb) { this.cb = cb; } observe(o) { if (o.type === 'layout-shift') shifts = this.cb; } },
+    Event: class { constructor(type) { this.type = type; } },
+    addEventListener() {}, setTimeout: () => 0, innerHeight: 800, innerWidth: 300, devicePixelRatio: 1,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  /* What it gives back, as plain values of this realm (as Playwright's evaluate gives them). */
+  const run = (fn, ...args) => JSON.parse(JSON.stringify(vm.runInContext(`(${fn})(${args.map((a) => JSON.stringify(a)).join(', ')})`, ctx)) ?? null);
+  run(FW.watch, { log: '#log', maxMs: 600000 });
+  return {
+    input, footer, rows, submitted: () => submitted, run,
+    frame(t) { now = t; for (const fn of frames.splice(0)) fn(t); },
+    at(t) { now = t; },
+    shift(t, v, nodes) { shifts({ getEntries: () => [{ startTime: t, value: v, hadRecentInput: false, sources: nodes.map((node) => ({ node, previousRect: { x: 0, y: 649, width: 289, height: 146 }, currentRect: { x: 0, y: 454, width: 289, height: 341 } })) }] }); },
+    take() { input.value = ''; },
+  };
+}
+
+test('the message box made taller by words the step sent, until the panel takes them, is left out; what else moves counts', () => {
+  const p = standInPage();
+  const script = 'Flicker side card\nPlay: [{"type":"text","delta":"Listing the files first."}]';
+  for (const t of [1000, 1016.7, 1033.3]) p.frame(t);
+  p.at(1040);
+  assert.equal(p.run(FW.sendFromBox, script), true);
+  assert.deepEqual([p.input.value, p.submitted()], [script, 1], 'the words go in the box and the form is sent, as sendThroughForm does');
+  /* As recorded on the side bar's card moment: the footer taller in the next frame, and back in the frame after the
+     panel's answer emptied the box, 26 ms later. */
+  p.frame(1050);
+  p.shift(1050, 0.10517, [p.footer]);
+  p.frame(1066.7);
+  p.at(1070);
+  p.take();
+  p.frame(1083.3);
+  p.shift(1076.4, 0.10517, [p.footer]);
+  p.frame(1100);
+  /* Later on: the footer moving by itself, and a row and the footer moving together while the box held the words. */
+  p.frame(1300);
+  p.shift(1300, 0.004, [p.footer]);
+  const got = p.run(FW.take, 0);
+  assert.deepEqual(got.boxes.map((b) => [b.after, b.at, b.gone, b.to]), [[1016.7, 1040, 1083.3, 1100]], 'held from the frame before the last one drawn before it, to the frame after the box let go');
+  assert.equal(got.shifts.every((s) => s.src.every((x) => x.box === true)), true, 'each source is in the part of the page that holds the box');
+  const before = FW.judge({ ...got, boxes: [] }, 1000, 1400);
+  assert.equal(before.cls, 0.21434, 'read without the box\'s stretch, as before: the two moves of the box counted');
+  const j = FW.judge(got, 1000, 1400);
+  assert.equal(j.cls, 0.004, 'the box holding the step\'s words is left out, the footer moving later is not');
+  assert.deepEqual(j.shiftsLeftOut, { unseen: 0, appearing: 0, ownBox: 2 });
+  const mixed = FW.judge({ ...got, shifts: [...got.shifts, { t: 1060, v: 0.03, input: false, src: [{ n: 'div@i2', p: [0, 100, 289, 20], c: [0, 80, 289, 20] }, got.shifts[0].src[0]] }] }, 1000, 1400);
+  assert.equal(mixed.cls, 0.034, 'a shift with a source outside the box\'s part counts though it comes while the box holds the words');
+});
+
+test('words the panel takes before a frame shows them leave the box\'s stretch closed, and a later move of the box counts', () => {
+  const p = standInPage();
+  for (const t of [1000, 1016.7]) p.frame(t);
+  p.at(1020);
+  p.run(FW.sendFromBox, 'Hold steady, flicker 1');
+  p.take();
+  for (const t of [1033.3, 1050, 1066.7]) p.frame(t);
+  p.shift(1066.7, 0.02, [p.footer]);
+  const got = p.run(FW.take, 0);
+  assert.deepEqual(got.boxes.map((b) => [b.gone, b.to]), [[1033.3, 1050]]);
+  assert.equal(FW.judge(got, 1000, 1100).cls, 0.02);
 });

@@ -330,7 +330,7 @@
   const chatMenu = (opts) => chatActions(opts).flatMap((r, i) => (i ? [{ kind: 'sep', id: `sep${i}` }, r] : [r]));
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
   /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
-  const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
+  const NO_BOX_TAKES = Object.freeze(['prefill', 'compose', 'focus']);
 
   /*
    * The header's buttons as Codex's page words them: each one's hover (`tip`, none for Chat actions, which has none on
@@ -3367,7 +3367,6 @@
     /* ---- what the host sends ---- */
     function onMessage(m) {
       /* A page with no message box takes no text for it: the host says why to whoever sent it. */
-      if (m.type === 'draftMessage') { api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, noBox: true }); return; }
       if (m.type === 'prefill') { api.postMessage({ type: 'prefilled', id: m.id, ok: false, noBox: true }); return; }
       if (m.type === 'compose' || m.type === 'focus') return;
       if (m.type === 'cxChromeEffort') {

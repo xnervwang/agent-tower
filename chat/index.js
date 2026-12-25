@@ -784,10 +784,11 @@ function start(context, log, gate, channel, core) {
       if (inner.engine === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice, which a mode reached by Shift+Tab tells when its run of
-         presses began: `cycle`); a change with `keep: false`, which the user did not choose, is not kept. */
+         presses began: `cycle`); a change with `keep: false`, which the user did not choose, is not kept. `o` goes on
+         to the conversation, Bypass permissions' `confirmed` with it (src/ui/chat-panel.js confirmOption). */
       if (inner.engine === 'claude') {
         const set = conv.setOption.bind(conv);
-        conv.setOption = (optionId, value, o) => Promise.resolve(set(optionId, value)).then((r) => {
+        conv.setOption = (optionId, value, o) => Promise.resolve(o === undefined ? set(optionId, value) : set(optionId, value, o)).then((r) => {
           if (o && o.keep === false) return r;
           Promise.resolve(noteClaudeChoice(context.globalState, optionId, value, { cycle: o ? o.cycle : undefined })).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
           return r;
@@ -1231,14 +1232,6 @@ function start(context, log, gate, channel, core) {
   /* Whether Claude Code trusts a conversation's folder, asked before its program starts as Claude Code's panel asks;
      the answers are this window's (src/host/claude-folder-trust.js). */
   const folderTrust = require('./src/host/claude-folder-trust').createTrustGate({ vscode, log });
-  /* Bypass permissions no longer allowed: each open Claude Code conversation in it goes back to the default mode, as
-     Claude Code's panel takes its sessions out of it (ChatPanel leaveBypass). */
-  subs.push(onDidChangeClaudeSettings(vscode, () => {
-    let allowed = true;
-    try { allowed = claudeSettings(vscode, context.globalState).allowDangerouslySkipPermissions === true; } catch (_) { allowed = true; }
-    if (!allowed) for (const c of chats) if (!c.disposed && typeof c.leaveBypass === 'function') c.leaveBypass();
-  }));
-
   /* How many chat pages this extension host built for each conversation, for the window tests (api.test.pagesMade). */
   const pagesMade = new Map();
   function show(panel, entry) {
@@ -1533,7 +1526,6 @@ function start(context, log, gate, channel, core) {
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
-      onHeld: (on) => manager.setHeld(entry.id, on),
       snapshot: () => { const s = manager.snapshot(entry.id); return s && planAsks.asks(s) ? { ...s, asks: true } : s; },
       stop: codex ? codex.stop && ((work) => stopCodexWork(entry.id, codex, work))
         : (work) => (work.stop === 'engine' ? stopEngineWork(entry.id, conv, work) : detaching.supported() ? stopWork(entry.id, work)
@@ -1819,9 +1811,9 @@ function start(context, log, gate, channel, core) {
   }
 
   /*
-   * Puts a message from another conversation in the message box of `id`'s chat tab here, without sending it,
-   * bringing the tab forward or taking the focus. A box that already holds text is left alone: the chat recognizes the
-   * message's first line only at the top of the box.
+   * Puts the user's own answer from the Answer view in the message box of `id`'s chat tab here, without sending it or
+   * taking the focus, while the page waits for the user to trust the conversation's folder. A box that already holds
+   * text is left alone.
    */
   async function draftMessage(id, text, deadline) {
     const chat = [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
@@ -1829,7 +1821,6 @@ function start(context, log, gate, channel, core) {
     const r = await chat.draftMessage(text, Math.max(0, deadline - Date.now()));
     if (r === 'drafted') return { outcome: 'drafted' };
     if (r === 'busy') return { outcome: 'notReceived', reason: 'its message box already has text in it' };
-    if (r === 'noBox') return { outcome: 'notReceived', reason: 'its chat page shows no message box for it' };
     if (r === null) return { outcome: 'uncertain', reason: 'the chat page did not answer within the deadline' };
     return { outcome: 'notReceived', reason: 'the chat page did not take the text' };
   }
@@ -3659,16 +3650,6 @@ function start(context, log, gate, channel, core) {
     }
     return ids.length;
   }
-  /* Opens the tab of conversation `id` in this window, as a click on its row does, and waits up to SHOW_PAGE_MS for its
-     page: a message from another conversation that waits in its message box for the user goes there. */
-  const SHOW_PAGE_MS = 10000;
-  async function showPage(id) {
-    const hasPage = () => [...chats].some((c) => !c.disposed && c.conversation && c.conversation.id === id);
-    if (hasPage()) return true;
-    if (!(await openSession(id))) return false;
-    for (const until = Date.now() + SHOW_PAGE_MS; Date.now() < until && !hasPage();) await new Promise((r) => setTimeout(r, 100));
-    return hasPage();
-  }
   /* Opens `id` here with no page (manager.openUnshown). In the window its events from then on are kept for the page
      that takes it up (refresh above), up to UNSHOWN_KEEP_MAX of them. */
   async function openUnshown(id) {
@@ -4539,7 +4520,6 @@ function start(context, log, gate, channel, core) {
     load: (id) => loadTab(id),
     hostUnshown,
     openUnshown: (id) => openUnshown(id),
-    show: (id) => showPage(id),
     sidebarFront: () => sidebar.visibleOne(),
     sidebarAhead: () => sidebar.aheadOne(),
     onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
@@ -4586,8 +4566,6 @@ function start(context, log, gate, channel, core) {
     seenInList,
     messages: {
       madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
-      bypasses: () => runsUnasked(),
-      draft: (id, text, deadline) => draftMessage(id, text, deadline),
     },
     supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
     supervises: () => supervisesWith('opencode'),
@@ -4751,7 +4729,7 @@ function start(context, log, gate, channel, core) {
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
         restored: (id) => restoredTab(id), load: (id) => loadTab(id), official: (id) => officialHere(id),
-        officialThreads: () => officialTabs.officialTabs(vscode).filter((t) => t.engine === 'codex' && t.thread).map((t) => t.thread), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id), show: (id) => showPage(id),
+        officialThreads: () => officialTabs.officialTabs(vscode).filter((t) => t.engine === 'codex' && t.thread).map((t) => t.thread), hostEngine, hostUnshown, planAsks: (id) => planAsks.asks(manager.snapshot(id)), openUnshown: (id) => openUnshown(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
@@ -4774,8 +4752,8 @@ function start(context, log, gate, channel, core) {
           madeRequest: (id, kind, text, details, ctx) => messageChecks.madeRequest(id, kind, text, details, ctx),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
-        /* A Claude Code conversation's page in a folder Claude Code does not trust keeps a message in its box (ChatPanel
-           holdsForTrust). */
+        /* A Claude Code conversation's page in a folder Claude Code does not trust takes nothing delivered to it until the
+           user answers there, but the user's own answer, which waits in its box (ChatPanel holdsForTrust). */
         trustHeld: (id) => {
           const chat = [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id);
           return chat && typeof chat.holdsForTrust === 'function' ? chat.holdsForTrust() : false;

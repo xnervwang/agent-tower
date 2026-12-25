@@ -35,7 +35,7 @@
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
- *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
+ *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
  *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
@@ -3809,6 +3809,15 @@
   const shared = typeof window === 'object' && window && typeof window.ChatVsCodeApi === 'function' ? window.ChatVsCodeApi : null;
   if (!shared && typeof acquireVsCodeApi !== 'function') return;
   const api = shared ? shared() : acquireVsCodeApi();
+  /* A page VS Code built again from the HTML it first came with, after the conversation started for its first message
+     took it over ('adopt'): the inline script gave it that conversation's panel's id again from what the page kept, and
+     it names that conversation and its folders again, before anything here reads them (src/ui/page-rebuild.js
+     pageWatch). */
+  const takeover = typeof window === 'object' && window && window.ChatTakeover;
+  if (takeover && document.body) {
+    if (takeover.conversation) document.body.dataset.conversation = takeover.conversation;
+    if (takeover.cwd) document.body.dataset.cwd = takeover.cwd;
+  }
   const C = window.ChatComposer;
   /* The keys that start a new line where Enter would send (media/enter-keys.js). chordSecond says whether the key being
      pressed is the second key of one of VS Code's chords; a capture listener sets it before anything on the page
@@ -17937,10 +17946,16 @@
   const modeOption = () => lastOptions.find((o) => o && o.id === 'mode') || null;
   /* Shift+Tab's move of the permission mode on to the next one, as in Claude Code's panel, from the message box and from
      the mode button while its menu is open: 'set' when it set a mode, 'asked' when Claude Code's "Switch to bypass
-     permissions?" came up in its place (claude-extras.js), '' with no mode to move on to. */
+     permissions?" came up in its place (claude-extras.js), '' with no mode to move on to. Bypass permissions goes round
+     only in a conversation that has been in it (the mode option's bypassAgreed), as the panel has it in the round only
+     once it is allowed; elsewhere it is passed over, its row in the mode menu being the way in, after its warning
+     (src/ui/chat-panel.js confirmOption). */
   function stepMode() {
     const sel = optionSels.mode;
-    const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+    const opt = modeOption() || {};
+    const agreed = opt.bypassAgreed === true || (!!sel && sel.value === 'bypassPermissions');
+    const ring = sel ? [...sel.options].filter((o) => !o.disabled && (agreed || o.value !== 'bypassPermissions')).map((o) => o.value) : [];
+    const next = sel && !sel.hidden && !sel.disabled ? C.nextMode(ring, sel.value) : null;
     /* On a Claude Code page the change says when the run of presses began (MPK.cycleOf). */
     const step = (value) => {
       sel.value = value;
@@ -17948,7 +17963,7 @@
       try { sel.dispatchEvent(new Event('change')); } finally { stepCycle = undefined; }
     };
     /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
-    if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
+    if (next === 'bypassPermissions' && opt.bypassRefused === true) {
       step('default');
       return 'set';
     }
@@ -19666,16 +19681,6 @@
   /* The box grows with its text by itself (field-sizing in chat.css). Typing saves the draft into the page's state
      a moment after the last key; any other change to it, and hiding the page, save it at once. */
   let draftTimer = 0;
-  /* The first line of the message draftMessage put in the box, while the box still starts with it. The host hears
-     'held' each time that changes, and once when the page loads holding one. */
-  let heldLine = '';
-  let heldSaid = false;
-  function tellHeld() {
-    if (heldLine && !input.value.startsWith(heldLine)) heldLine = '';
-    if (!!heldLine === heldSaid) return;
-    heldSaid = !!heldLine;
-    api.postMessage({ type: 'held', on: heldSaid });
-  }
   /* The files picked with @ are marked in the box as the Claude Code panel marks its mentions: a layer under the
      text, laid out as the text is, draws a tinted pill under each token still in the text. */
   const inputWrap = el('div', 'input-wrap');
@@ -19758,8 +19763,7 @@
     clearTimeout(draftTimer);
     draftTimer = 0;
     paintMarks();
-    tellHeld();
-    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '',
+    api.setState({ ...(api.getState() || {}), draft: input.value, draftOf: document.body.dataset.conversation || '',
       pastes: documents.filter((d) => d.pasted && typeof d.text === 'string').map((d) => d.text).slice(0, 20) });
     /* The page's state goes with its tab; the window keeps the draft for the next page of the conversation. */
     api.postMessage({ type: 'draftKept', text: input.value });
@@ -21133,6 +21137,11 @@
       if (typeof m.cwd === 'string' && m.cwd) document.body.dataset.cwd = m.cwd;
       /* The id of the panel that has the page now, which every message from here on carries (page-rebuild.js pageWatch). */
       if (typeof m.pageId === 'string' && m.pageId) document.documentElement.dataset.pageId = m.pageId;
+      /* Kept in the page's saved state, for the page VS Code builds again from the HTML the page came with, which names
+         the panel and the conversation it was built for (page-rebuild.js pageWatch). */
+      if (typeof window.ChatKeepTakeover === 'function') {
+        window.ChatKeepTakeover({ pageId: document.documentElement.dataset.pageId || '', conversation: document.body.dataset.conversation || '', cwd: document.body.dataset.cwd || '' });
+      }
       marked = new Set();
       for (const [part, type] of [[CT, 'cxTimelineReady'], [CX, 'codexReady'], [CC, 'codexCmdsReady'], [CL, 'claudeReady'], [window.ChatHistory, 'historyReady']]) {
         if (part) api.postMessage({ type });
@@ -21297,20 +21306,16 @@
       input.setSelectionRange(want.length, want.length);
       api.postMessage({ type: 'prefilled', id: m.id, ok: !!m.text && input.value === want && input.value.endsWith(m.text) });
     } else if (m.type === 'draftMessage') {
-      /* A message from another conversation, for the user to send. The chat recognizes its first line only at the top
-         of the box, so a box with text in it is not touched, and the focus does not move. A Codex page adds it after
-         what the box holds, as Codex's own page does (media/codex-composer.js heldText). */
+      /* The user's own answer from the Answer view, while the page waits for its folder to be trusted: it goes only
+         into an empty box, and the focus does not move. */
       const text = typeof m.text === 'string' ? m.text : '';
-      const after = !!CX && !!input.value.trim();
-      if (input.value.trim() && !after) {
+      if (input.value.trim()) {
         api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, busy: true });
       } else {
-        const want = after ? window.CodexComposer.heldText(input.value, text) : text;
-        input.value = want;
-        if (!after) heldLine = text.split('\n')[0];
+        input.value = text;
         saveDraft();
         paintSend();
-        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === want });
+        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === text });
       }
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
@@ -21578,10 +21583,8 @@
      window keeps it for its own (src/host/kept-drafts.js). */
   if (saved && typeof saved.draft === 'string' && (!saved.draftOf || saved.draftOf === (document.body.dataset.conversation || ''))) {
     input.value = saved.draft;
-    if (typeof saved.heldLine === 'string') heldLine = saved.heldLine;
     restorePastes(saved.pastes);
   }
-  tellHeld();
   paintSend();
   /* The message box takes the keyboard's focus as the page loads only when the page already has the focus, as the
      Claude Code panel's page does. Otherwise a page that loads without the focus, as a tab restored in front of another

@@ -29,7 +29,8 @@
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
  * Beside the first request over the empty box the stop button, alone at the end of the box's row, stands further from
  * the mode before it than the row's buttons are from each other.
- * Then the turn is sent again in a tab 262px wide, where the row under the box needs fitting steps (composer-fit.js).
+ * Then the turn is sent again in a tab 262px wide, where the row under the box needs fitting steps (composer-fit.js),
+ * in the mode with the longest name, Bypass permissions, taken with Enter in its warning.
  * Each time the box comes back, its row is in its final layout from the box's first frame (lib/frame-rows.js), with
  * the same steps a fresh fit gives. The next request is opened in the box's place, the tab is made 300px wide while
  * the box is hidden, and the request is folded: the same holds at 300px.
@@ -44,6 +45,7 @@ const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
 const FR = require('./frame-rows');
 const { widthTo } = require('./editor-room');
+const BW = require('./bypass-warning');
 const { STATES } = require('../helper/stand-in-turns/claude-card-states');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -354,6 +356,12 @@ async function run(t) {
       return opts.reduce((a, o) => (!a || c.measureText(o.text).width > c.measureText(a.text).width ? o : a), null).value;
     }, MODE).catch(() => '');
     if (widest) await f.selectOption(MODE, widest).catch(() => {});
+    /* The longest name is Bypass permissions, which the menu always lists: a conversation that has not been in it goes
+       into it only through VS Code's warning (chat/src/ui/chat-panel.js confirmOption), a modal box over the window that
+       takes every click until it is answered. Enter in it takes the mode, and the step goes on once the box is shut. */
+    if (widest === 'bypassPermissions') {
+      check(await BW.answer(page, until, 'Enter'), 'the longest mode name, Bypass permissions, is taken with Enter in its warning, which then shuts', await BW.read(page));
+    }
     /* Waits until the picker shows that mode and reserves no space, to within a screen pixel in a zoomed-out window,
        where the select's width and the measured text differ by a fraction of a pixel. Until then it can still hold the
        space reserved for the mode shown before. A failure reports the select's width and the measured width of its

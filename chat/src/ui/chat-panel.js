@@ -86,8 +86,6 @@
  *   recheck    optional false when the host calls lookForDetached itself while any of them runs; the panel then
  *              sets no timer of its own
  *   onDetached (count) => void: the number of detached commands and runs found the last time
- *   onHeld     (on) => void: on once draftMessage has put a message in the box, off when the box no longer starts
- *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
  *              'agentMap' each time it changes, or as the `agentMap` of the 'update' that comes with the change;
@@ -176,7 +174,9 @@
  * compose({ refs, draft, keepLines }) puts @ references or a draft into the message box, after any text already there,
  * and focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
- * puts a message from another conversation in an empty box without taking the focus.
+ * puts the user's own answer from the Answer view in an empty box without taking the focus, while the page waits for
+ * its folder to be trusted ('draftMessage' { id, text } out, 'messageDrafted' { id, ok, busy? } back). Nothing another
+ * conversation sends is put in the box.
  *
  * The page times each key typed into its message box while agentTower.chat.typingDelay is on (media/key-times.js; the
  * settings go with the box's others, 'composer'). A key slower than agentTower.chat.typingDelayLogAbove comes back as
@@ -500,6 +500,8 @@ const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase())
 /* Codex's Full access confirmation word for word (media/codex-home.js), for a Codex page that draws the dialog itself
    (media/codex-chrome.js askFullAccess). */
 const { FULL_ACCESS_WORDS } = require('../../media/codex-home.js');
+/* The warning before a Claude Code conversation goes into Bypass permissions. */
+const { askBypass } = require('../host/claude-bypass-ask');
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when the agent did not do what a held message's button asked, by the agent's name. */
@@ -1088,7 +1090,6 @@ class ChatPanel {
     this.forkFrom = typeof opts.forkFrom === 'function' ? opts.forkFrom : null;
     this.detached = typeof opts.detached === 'function' ? opts.detached : null;
     this.onDetached = typeof opts.onDetached === 'function' ? opts.onDetached : null;
-    this.onHeld = typeof opts.onHeld === 'function' ? opts.onHeld : null;
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
@@ -1599,26 +1600,15 @@ ${files.scripts}
     try { return typeof this.trustGate.basisOf !== 'function' || this.trustGate.basisOf(this.conversation) !== 'record'; } catch (_) { return true; }
   }
 
-  /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
-     mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
-     what the next command does agree. Not kept as the mode chosen last. */
-  leaveBypass() {
-    if (this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
-    const mode = this.readOptions().find((o) => o && o.id === 'mode');
-    if (!mode || mode.value !== 'bypassPermissions') return;
-    Promise.resolve().then(() => this.conversation.setOption('mode', 'default', { keep: false })).then(
-      () => { this.options = this.readOptions(); this.postOptions(); },
-      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
-  }
-
   /* The sidebar's own page for a new conversation kept by the + (chat/index.js keepsOwn): a Claude Code conversation goes
-     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it.
-     Not kept as the mode chosen last. Nothing while it is in that mode, or `mode` is '' or not one it offers. */
+     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it,
+     Bypass permissions with the confirmation the setting that names it gives. Not kept as the mode chosen last.
+     Nothing while it is in that mode, or `mode` is '' or not one it offers. */
   resetMode(mode) {
     if (!mode || this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
     const opt = this.readOptions().find((o) => o && o.id === 'mode');
     if (!opt || opt.value === mode || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === mode)) return;
-    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false })).then(
+    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false, ...(mode === 'bypassPermissions' ? { confirmed: true } : {}) })).then(
       () => { this.options = this.readOptions(); this.postOptions(); },
       (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
   }
@@ -2694,7 +2684,8 @@ ${files.scripts}
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 
-  /* Resolves to true, 'noBox' when the page has no message box (as draftMessage), false, or null with no answer. */
+  /* Resolves to true, 'noBox' when the page has no message box (a Codex sub-agent's that takes no message of its own),
+     false, or null with no answer. */
   prefill(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `p${++this.prefillSeq}`;
@@ -2728,15 +2719,14 @@ ${files.scripts}
     });
   }
 
-  /* Resolves to 'drafted', 'busy' when the box already holds text, 'noBox' when the page has no message box (a Codex
-     sub-agent's that takes no message of its own), false when the page did not take it, or null when it does not
-     answer within `ms`. */
+  /* Resolves to 'drafted', 'busy' when the box already holds text, false when the page did not take it, or null when it
+     does not answer within `ms`. */
   draftMessage(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `m${++this.prefillSeq}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
-      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' || r === 'noBox' ? r : false); });
+      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' ? r : false); });
       const msg = { type: 'draftMessage', id, text };
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     });
@@ -3503,7 +3493,7 @@ ${files.scripts}
       }
       case 'messageDrafted': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
-        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : msg.noBox === true ? 'noBox' : false);
+        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
       case 'draftKept':
@@ -3521,10 +3511,6 @@ ${files.scripts}
       /* The row the page reads, '' at the log's end: the turns it is in are not put back (trimView). */
       case 'reading':
         this.readingId = typeof msg.id === 'string' && /^i\d{1,9}$/.test(msg.id) ? msg.id : '';
-        break;
-      case 'held':
-        this.held = msg.on === true;
-        try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
         break;
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
@@ -4207,10 +4193,13 @@ ${files.scripts}
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
+        /* Bypass permissions goes to a Claude Code conversation with the confirmation of its warning (confirmOption). */
+        const confirms = claudeMode && value === 'bypassPermissions';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
+          const how = { ...(cycle === undefined ? {} : { cycle }), ...(confirms ? { confirmed: true } : {}) };
+          return Object.keys(how).length ? this.conversation.setOption(id, value, how) : this.conversation.setOption(id, value);
         }).then(
           () => {
             if (moves) this.movingTo = '';
@@ -4559,11 +4548,16 @@ ${files.scripts}
     return true;
   }
 
-  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every
-     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. With
-     `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is sent the words
-     ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
+  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel, and a
+     Claude Code conversation's Bypass permissions in VS Code's warning (src/host/claude-bypass-ask.js), unless the
+     conversation has been in it (`bypassAgreed`), as Claude Code's panel asks nothing once the mode is allowed; every
+     other choice goes as it is. A cancelled one leaves the option as it was, which the page is
+     sent again. With `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is
+     sent the words ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
   confirmOption(opt, value, { inPage = false } = {}) {
+    if (this.conversation && this.conversation.engine === 'claude' && opt.id === 'mode' && value === 'bypassPermissions' && opt.value !== value && opt.bypassAgreed !== true) {
+      return this.disposed ? false : askBypass(this.vscode);
+    }
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     let model = '';
     try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }
@@ -5018,7 +5012,6 @@ ${files.scripts}
     if (this.sideAsking) { this.sideAsking.ctl.abort(); this.sideAsking = null; }
     for (const done of [...this.prefills.values()]) done(false);
     if (this.planPreview) { this.planPreview.dispose(); this.planPreview = null; }
-    if (this.held) { this.held = false; try { if (this.onHeld) this.onHeld(false); } catch (_) { /* nobody listening */ } }
     for (const off of this.subs) {
       try {
         off();

@@ -24,6 +24,7 @@
 - [Archive and delete conversations](archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
 - [Resources](resources.md): files, folders and worktrees a conversation registers, removed when you delete it, and the Resources view
+- [Agent files](agent-files.md): the skills, rules, agents, commands and prompts the four agents read, in a view of their own, and making, renaming and deleting them there
 - [Work plan](work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands

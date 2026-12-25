@@ -80,6 +80,81 @@ test('every tip has its words in English, Simplified and Traditional Chinese, ea
   assert.deepEqual(TT.LINK, { en: 'Learn more', zh: '了解更多', 'zh-tw': '了解更多' });
 });
 
+/* The chat sidebar's home page draws the tip in VS Code's UI font at 13px, which on Linux is DejaVu Sans (system-ui with
+   no Ubuntu font), with Chinese in a CJK font at 1em a character; the window step of the day's tip wants two lines at
+   most where that line is 260px wide or more (test/vscode/chat/lib/tower-tips.js WIDE). DejaVu Sans's advance widths
+   in its 2048 units per em, for the characters the tips use. */
+const SIDE_WIDTH = 260;
+const SIDE_PX = 13;
+const DEJAVU = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u2026';
+const DEJAVU_ADV = [651, 821, 942, 1716, 1303, 1946, 1597, 563, 799, 799, 1024, 1716, 651, 739, 651, 690, 1303, 1303, 1303, 1303,
+  1303, 1303, 1303, 1303, 1303, 1303, 690, 690, 1716, 1716, 1716, 1087, 2048, 1401, 1405, 1430, 1577, 1294, 1178, 1587, 1540,
+  604, 604, 1343, 1141, 1767, 1532, 1612, 1235, 1612, 1423, 1300, 1251, 1499, 1401, 2025, 1403, 1251, 1403, 799, 690, 799, 1716,
+  1024, 1024, 1255, 1300, 1126, 1300, 1260, 721, 1300, 1298, 569, 569, 1186, 569, 1995, 1298, 1253, 1300, 1300, 842, 1067, 803,
+  1298, 1212, 1675, 1212, 1212, 1075, 1303, 690, 1303, 1716, 2048];
+const WIDE_CHAR = /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/;
+const pxOf = (s, px = SIDE_PX) => [...s].reduce((n, c) => {
+  if (WIDE_CHAR.test(c)) return n + px;
+  const i = DEJAVU.indexOf(c);
+  assert.ok(i >= 0, `no DejaVu Sans width here for ${JSON.stringify(c)}: add it to DEJAVU`);
+  return n + DEJAVU_ADV[i] / 2048 * px;
+}, 0);
+/* A key cap (tower-tips.css): its key at 2px under the text size, 4px at each side, 16px at least; caps 6px apart. */
+const capsPx = (keys) => keys.reduce((n, k) => n + Math.max(16, pxOf(k, SIDE_PX - 2) + 8), 0) + 6 * (keys.length - 1);
+/* What may not start or end a line in Chinese text. */
+const NO_START = /[，。、；：！？」』）…,.;:!?)]/;
+const NO_END = /[「『（(]/;
+/* The pieces a line may break between, in order: { px } for a piece, { space: true } for a space a line may break at. A
+   line may also break between two Chinese characters, and between one and a Latin word, but not before a mark that may
+   not start a line or after one that may not end it. A row of key caps and the link (white-space: nowrap) are whole. */
+function piecesOf(t, lang, mac) {
+  const out = [];
+  let word = '';
+  const end = () => { if (word) out.push({ px: pxOf(word), text: word }); word = ''; };
+  for (const part of TT.partsOf(t, lang, mac)) {
+    if (typeof part !== 'string') { end(); out.push({ px: capsPx(part.keys), text: `[${part.keys.join('+')}]` }); continue; }
+    for (const c of part) {
+      if (c === ' ') { end(); out.push({ space: true }); continue; }
+      const last = [...word].pop();
+      const wide = WIDE_CHAR.test(c), lastWide = last !== undefined && WIDE_CHAR.test(last);
+      if (last !== undefined && (wide || lastWide) && !NO_START.test(c) && !NO_END.test(last)) end();
+      word += c;
+    }
+  }
+  end();
+  out.push({ space: true }, { px: pxOf(TT.LINK[lang]), text: TT.LINK[lang] });
+  return out;
+}
+/* The lines the tip and its link take in a line `width` px wide, filled one piece at a time, as the browser fills them
+   before text-wrap: balance evens them out without changing how many there are. */
+function sideLines(t, lang, mac, width = SIDE_WIDTH) {
+  const lines = [''];
+  let at = 0, gap = 0;
+  for (const p of piecesOf(t, lang, mac)) {
+    if (p.space) { gap = pxOf(' '); continue; }
+    if (at && at + gap + p.px > width) { lines.push(p.text); at = p.px; } else { lines[lines.length - 1] += (at && gap ? ' ' : '') + p.text; at += (at ? gap : 0) + p.px; }
+    gap = 0;
+  }
+  return lines;
+}
+
+test('every tip and its link take two lines at most in the chat sidebar home page\'s 260px line, in its Linux font', () => {
+  const long = [];
+  for (const t of TT.TIPS) {
+    for (const lang of TT.LANGS) {
+      for (const mac of TT.partsOf(t, lang, false).some((x) => x.keys) ? [false, true] : [false]) {
+        const lines = sideLines(t, lang, mac);
+        if (lines.length > 2) long.push(`${t.id} ${lang}${mac ? ' (macOS keys)' : ''}: ${lines.length} lines: ${lines.join(' | ')}`);
+      }
+    }
+  }
+  assert.deepEqual(long, []);
+  /* The way the lines are counted, on the line the window step read: 265px wide, three lines. */
+  const before = { ...TT.TIPS[0], words: { ...TT.TIPS[0].words, en: ['The Conversations sidebar\'s dependencies button maps who waits on whom.'] } };
+  assert.deepEqual(sideLines(before, 'en', false, 265), ['The Conversations sidebar\'s', 'dependencies button maps who waits', 'on whom. Learn more']);
+  assert.equal(sideLines(TT.TIPS.find((t) => t.id === 'find'), 'en', false, 1000)[0], 'Press [Ctrl+F] in a chat tab to find words in the conversation. Learn more');
+});
+
 test('each tip links to a heading that is in the handbook', () => {
   for (const t of TT.TIPS) {
     const [file, anchor] = t.doc.split('#');
