@@ -149,9 +149,9 @@
       zh: ['Conversations 侧栏的依赖图按钮，画出对话之间谁在等谁。'],
       'zh-tw': ['Conversations 側欄的依賴圖按鈕，畫出對話之間誰在等誰。'] }),
     tip('agent-map', 'chat.md#agent-map', [], {
-      en: ['The button right after Focus opens this conversation\'s Agent map.'],
-      zh: ['点 Focus 后面的按钮，打开这个对话的 Agent map。'],
-      'zh-tw': ['點 Focus 後面的按鈕，開啟這個對話的 Agent map。'] }),
+      en: ['The background pill under the message box opens Agent map.'],
+      zh: ['点输入框下的后台胶囊，打开这个对话的 Agent map。'],
+      'zh-tw': ['點輸入框下的背景膠囊，開啟這個對話的 Agent map。'] }),
     tip('antigravity', 'antigravity.md#start-an-antigravity-conversation', ['antigravityOffered'], {
       en: ['Pick Antigravity on the New bar to chat with Google\'s agent.'],
       zh: ['在 New 栏选 Antigravity，就能和 Google 的 agent 对话。'],
@@ -188,6 +188,54 @@
       en: ['Each editor\'s hierarchy button opens the dependency graph.'],
       zh: ['每个编辑器右上角也有依赖图按钮，点开就看谁在等谁。'],
       'zh-tw': ['每個編輯器右上角也有依賴圖按鈕，點開就看誰在等誰。'] }),
+    tip('scheduled-filter', 'scheduled-tasks-manage.md#conversations-with-an-alarm-clock', ['scheduledTasks'], {
+      en: ['Tick Scheduled in the filter to list scheduled conversations.'],
+      zh: ['标题前有闹钟的对话会收到定时任务；漏斗里勾 Scheduled 只看它们。'],
+      'zh-tw': ['標題前有鬧鐘的對話會收到排程任務；漏斗勾 Scheduled 只看它們。'] }),
+    tip('resources-view', 'resources.md#the-resources-view', ['resources', 'conversationsView'], {
+      en: ['Select a row in the Conversations panel to see its Resources.'],
+      zh: ['在底部 Conversations 面板选中对话，Resources 就列出它建的文件。'],
+      'zh-tw': ['在底部 Conversations 面板選取對話，Resources 就列出它建立的檔案。'] }),
+    tip('map-dependencies', 'conversations.md#see-who-waits-on-whom', ['workPlan'], {
+      en: ['Agent map\'s Dependencies centers the graph on this conversation.'],
+      zh: ['Agent map 里的 Dependencies 打开依赖图，把这个对话放在正中。'],
+      'zh-tw': ['Agent map 裡的 Dependencies 開啟依賴圖，把這個對話放在正中央。'] }),
+    tip('map-table', 'chat.md#agent-map', [], {
+      en: ['Agent map\'s Table can open, stop or pause running work.'],
+      zh: ['Agent map 切到 Table，能打开、停掉或暂停在跑的活。'],
+      'zh-tw': ['Agent map 切到 Table，能開啟、停止或暫停執行中的工作。'] }),
+    tip('stalled-turn', 'supervisor.md#when-a-turn-keeps-working-without-a-change-to-the-plan', ['workPlan'], {
+      en: ['A supervisor hears of a turn stuck 30 minutes on the same plan.'],
+      zh: ['对话一个回合干了 30 分钟计划都没变，它的主管会收到提醒。'],
+      'zh-tw': ['對話一個回合做了 30 分鐘計畫都沒變，它的主管會收到提醒。'] }),
+    tip('delete-branch', 'resources.md#what-deleting-a-conversation-removes', ['resources'], {
+      en: ['Deleting a conversation can delete its worktree\'s merged branch.'],
+      zh: ['删除对话时，它 worktree 上已合入的本地分支也能一起删掉。'],
+      'zh-tw': ['刪除對話時，它 worktree 上已合併的本機分支也能一併刪除。'] }),
+    tip('supervisor-open', 'supervisor.md#ask-a-supervisor-to-act', ['workPlan'], {
+      en: ['Ask a supervisor to start a conversation in a worktree of its own.'],
+      zh: ['让主管开新对话时，可以指定 agent 和模型，还能给它单独的 worktree。'],
+      'zh-tw': ['請主管開新對話時，可以指定 agent 和模型，還能給它獨立的 worktree。'] }),
+    tip('same-files', 'supervisor.md#when-two-conversations-changes-can-collide', ['workPlan'], {
+      en: ['If two conversations edit the same files, the supervisor hears.'],
+      zh: ['两个对话改到同一批文件时，主管会收到通知，列出是哪些文件。'],
+      'zh-tw': ['兩個對話改到同一批檔案時，主管會收到通知，列出是哪些檔案。'] }),
+    tip('failed-turn', 'supervisor.md#when-a-conversation-stops', ['workPlan'], {
+      en: ['If a turn fails, the supervisor leading it gets a notice.'],
+      zh: ['对话的回合出错停下，带它的主管会收到通知。'],
+      'zh-tw': ['對話的回合出錯停下時，帶領它的主管會收到通知。'] }),
+    tip('overlap-mark', 'supervisor.md#when-two-conversations-changes-can-collide', ['workPlan'], {
+      en: ['Stacked sheets in Supervisor count conversations that overlap.'],
+      zh: ['Supervisor 面板里的叠层图标，数出有几个对话和它改了同样的文件。'],
+      'zh-tw': ['Supervisor 面板裡的疊層圖示，算出有幾個對話和它改了同樣的檔案。'] }),
+    tip('codex-desktop', 'codex.md#the-codex-program', [], {
+      en: ['On macOS and Windows, Codex can run from the ChatGPT app.'],
+      zh: ['在 macOS 和 Windows 上，ChatGPT 桌面版自带的 codex 也能用。'],
+      'zh-tw': ['在 macOS 和 Windows 上，ChatGPT 桌面版內建的 codex 也能用。'] }),
+    tip('agent-files', 'agent-files.md#open-the-view', [], {
+      en: ['The activity bar\'s books icon lists your skills and rules.'],
+      zh: ['活动栏里那排书的图标，列出各家 agent 读的 skill 和 rule。'],
+      'zh-tw': ['活動列裡那排書的圖示，列出各家 agent 讀的 skill 與 rule。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
