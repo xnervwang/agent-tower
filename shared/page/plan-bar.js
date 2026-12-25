@@ -11,7 +11,7 @@
  * Each state of BUBBLES (doing, waiting, discussing, todo) that has open rows gets a bubble counting them, except rows
  * waiting for the user's answer: they are counted in a solid "N to decide" part, so the numbers add up to the open rows
  * that are not parked. The waiting rows handed to another conversation (`waitingOn: session`, `handoff` in the summary)
- * are counted in a bubble of their own, `handoff`, before the clock of the other waiting rows and in its grey. Narrower
+ * are counted in a bubble of their own, `handoff`, before the clock of the other waiting rows and in doing's blue. Narrower
  * than COMPACT_BELOW (400 CSS pixels), the bar leaves out the word Plan at its start and the arrow at its end, and "to
  * decide" shows only its number.
  *
@@ -70,8 +70,9 @@ var agentTowerPlanBar = (function () {
   var TINT = { dark: 22, light: 45 };
   /* Tinted at half the others' strength, so the grey of waiting draws the eye less than the colours beside it. */
   var QUIET = { waiting: true };
-  /* A bubble that is not a state is drawn in the colours of this state: the handed-off rows in waiting's grey. */
-  var LIKE = { handoff: 'waiting' };
+  /* A bubble that is not a state is drawn in the colours of this state: the handed-off rows in doing's blue, darkened
+     in a light theme as doing is. */
+  var LIKE = { handoff: 'doing' };
   var hue = function (state) { return LIKE[state] || state; };
   /* In a light theme, the percentage of black mixed into the icon of these states, in the bubbles and the hover list:
      without it the doing and discussing icons read at under 3:1 against their bubble's tint, and the discussing one at
