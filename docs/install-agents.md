@@ -165,7 +165,7 @@ To start a conversation, click the agent logo in the **New** bar at the top of t
 
 Check that you installed the agent on the machine specified at [the top of this page](#install-the-agents).
 
-For each agent, Agent Tower checks `PATH` and the folders that agent's installers use. If an installer added a folder to `PATH`, restart VS Code so it picks up the change. In a Remote-SSH window, run **Remote-SSH: Kill VS Code Server on Host...** in the **Command Palette** and connect again.
+For each agent, Agent Tower checks `PATH` and the folders that agent's installers use. For Codex on macOS and Windows, it also checks the ChatGPT desktop app. If an installer added a folder to `PATH`, restart VS Code so it picks up the change. In a Remote-SSH window, run **Remote-SSH: Kill VS Code Server on Host...** in the **Command Palette** and connect again.
 
 Instead of restarting, you can enter the program's full path in your agent's setting.
 

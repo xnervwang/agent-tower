@@ -143,7 +143,8 @@ async function run(t) {
       if (!check(!!button && button.text === 'Install Codex', `${NAME}: the turn that cannot start codex ends with its error and Install Codex under it`, button && button.text)) return;
       check(turnsWith(AGAIN) === 0, `${NAME}: that message did not reach the model`, turnsWith(AGAIN));
       await shot('install-agent-06-turn-error', { on: w.page, part: EDITOR, features: ['install-agent'],
-        expect: 'A Codex conversation in front: the reply to "Say hello.", then the message "Say hello again." and under it the error "Codex is not installed: no codex program on PATH, in Codex\'s VS Code extension or where its installers put it. …", with an Install Codex button. No dialog.' });
+        expect: 'A Codex conversation in front: the reply to "Say hello.", then the message "Say hello again." and under it the error "Codex is not installed: no codex program on PATH, '
+          + `in Codex's VS Code extension${process.platform === 'darwin' ? ', where its installers put it or in the ChatGPT desktop app' : ' or where its installers put it'}. …", with an Install Codex button. No dialog.` });
       await button.f.click('.error-install').catch(() => {});
       const asked = await dialogSaying(/Codex is not installed\./);
       check(!!asked && offers(asked, ['Install Codex']), `${NAME}: Install under the error brings up the dialog`, asked);

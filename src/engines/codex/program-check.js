@@ -22,6 +22,9 @@
  *   notInstalled(platform)                  the EngineError ('notFound') of no codex found where it is looked for, with
  *                                           notInstalled true and engine 'codex', which offers to install it
  *                                           (chat/src/host/agent-install.js), and how to install it on `platform`.
+ *   searched(platform)                      where a codex is looked for on `platform` (index.js defaultProgram), as
+ *                                           words after "no codex program": the ChatGPT desktop app only on macOS and
+ *                                           Windows, where it is looked in (index.js desktopPrograms).
  *   installHint(platform)                   how to install Codex: OpenAI's install script, whose command is the one
  *                                           src/engines/registry.js gives, or OpenAI's Codex extension.
  */
@@ -77,11 +80,17 @@ function notStarted(channel, command, why, { platform = process.platform } = {})
   return new EngineError('notFound', `Codex could not be started: ${command} ${why}. ${fix}${note ? ` ${note}` : ''}`);
 }
 
+function searched(platform = process.platform) {
+  return platform === 'darwin' || platform === 'win32'
+    ? 'on PATH, in Codex\'s VS Code extension, where its installers put it or in the ChatGPT desktop app'
+    : 'on PATH, in Codex\'s VS Code extension or where its installers put it';
+}
+
 function notInstalled(platform = process.platform) {
-  const e = new EngineError('notFound', `Codex is not installed: no codex program on PATH, in Codex's VS Code extension or where its installers put it. ${installHint(platform)}`);
+  const e = new EngineError('notFound', `Codex is not installed: no codex program ${searched(platform)}. ${installHint(platform)}`);
   e.notInstalled = true;
   e.engine = 'codex';
   return e;
 }
 
-module.exports = { unusable, notStarted, notInstalled, installHint, INSTALL, SETTING };
+module.exports = { unusable, notStarted, notInstalled, searched, installHint, INSTALL, SETTING };
