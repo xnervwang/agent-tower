@@ -277,13 +277,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     panels.set(CC, { viewColumn: 1, reveal: () => {} });
     calls.length = 0;
     const message = 'Message from "Release checks" (codex:' + CX + '), not from the user:\nRun the tests.';
-    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'drafted' }, 1, 0],
-      'while it is not known whether the conversation asks before running tools, another conversation\'s message waits in its box');
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls], [{ outcome: 'submitted' }, 0, [['send', CC, message]]],
+      'while it is not known whether the conversation asks before running tools, another conversation\'s message is sent as it came, and nothing goes in its box');
     conv.unasked = true;
-    eq([await cc.deliverAnswer(CC, message), drafted.length], [{ outcome: 'drafted' }, 2], 'and so while it runs tools unasked');
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'submitted' }, 0, 2], 'and so while it runs tools unasked');
     conv.unasked = false;
-    eq([await cc.deliverAnswer(CC, message), drafted.length, calls], [{ outcome: 'submitted' }, 2, [['send', CC, message]]],
-      'a conversation that asks first gets it sent as a message');
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'submitted' }, 0, 3], 'and while it asks first');
     eq([await cc.prefill(CC, 'Yes, go ahead.'), prefilled], [{ outcome: 'drafted' }, [[CC, 'Yes, go ahead.']]], 'a suggested answer is put in its box');
     eq([(await cc.runSessionAction('close', [CC], {})).results[0].outcome, closed], ['done', [CC]], 'close closes its chat tab');
     panels.delete(CC);

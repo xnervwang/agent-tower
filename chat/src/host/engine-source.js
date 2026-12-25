@@ -45,18 +45,20 @@
  *                  as it takes what the user types in its box meanwhile
  *   messages       on Agent Tower's own channel ('messages', when deps.messages is given): a Claude Code conversation
  *                  sends with message.py send, a Codex one with the work plan server's tool, and madeRequest() finds the
- *                  call in its events (src/host/messages.js). A message from another conversation goes into the message
- *                  box unsent when the conversation runs tools without asking, or when that is not known yet
- *                  (runsUnasked() of the engine's conversation). For a Claude Code conversation, Claude Code's own
- *                  crossSessionInbound setting decides first, as for SendMessage (src/host/peer-inbound.js): 'refuse'
- *                  refuses the message, 'hold' puts it in the box, 'accept' sends it. Whatever is delivered to a Claude
- *                  Code conversation goes into the box unsent while its chat page is up in a folder Claude Code does
- *                  not trust (deps.trustHeld), so that nothing starts before the user answers the page
+ *                  call in its events (src/host/messages.js). A message from another conversation goes in as any
+ *                  answer does, its first line saying it is not the user's, whether or not the conversation runs
+ *                  tools without asking. For a Claude Code conversation, Claude Code's own crossSessionInbound
+ *                  setting decides first, as for SendMessage (src/host/peer-inbound.js): 'refuse' and 'hold' refuse
+ *                  the message with the reason, 'accept' sends it. Whatever is delivered to a Claude Code
+ *                  conversation is refused while its chat page is up in a folder Claude Code does not trust
+ *                  (deps.trustHeld), so that nothing starts before the user answers the page. Nothing that comes from
+ *                  elsewhere is put in a message box
  *   supervise      'supervise', when deps.supervise is given, deps.supervises(engine) does not say no (the work plan
  *                  plugin that gives the supervisor's tools is not loaded) and the work plan runs in the agent
  *                  (deps.planOn with `full`): the supervisor request kinds, confirmed from the conversation's
  *                  steward-relay.py commands or supervise_* calls (src/host/supervise.js)
- *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
+ *   prefill        'prefill', when deps.prefill is given: the text the Work plan view's pen puts in the message box at
+ *                  the user's click (docs/protocol.md Writing about a row)
  *   close          the session list's close action closes the conversation's chat tab here
  *   accountInfo    'accountInfo', when the engine gives accountInfo() (src/engines/contract.js): its part of Account &
  *                  usage, passed on as it is
@@ -83,8 +85,6 @@
  *   openUnshown(id)         optional: Promise; opens the conversation here with no page of it (session-manager.js
  *                           openUnshown), for a message, a model change or a rename, in place of bringing a restored
  *                           tab to the front while the conversations run in the conversation host
- *   show(id)                optional: Promise; opens the conversation's tab in this window and waits for its page, for a
- *                           message that waits in its message box
  *   planAsks(id)            optional: whether conversation `id`'s plan asks the user a question since the user's last
  *                           message while no turn runs (src/host/plan-asks.js)
  *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
@@ -142,10 +142,10 @@
  *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw;
  *                           with `missing` too while its program is not found (src/host/logo.js missingIconSets)
  *   onDidChangeRowIcons(fn) optional: fn() once rowIcons(engine) gives or takes away `missing`
- *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
- *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
- *                           delivered to it in its message box because its folder is not trusted (ChatPanel
- *                           holdsForTrust)
+ *   messages                optional: { madeRequest(sessionId, kind, text, details) }
+ *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page waits for the
+ *                           user to answer whether its folder is trusted (ChatPanel holdsForTrust), when nothing is
+ *                           delivered to it
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
  *   prefill(sessionId, text, deadline)   optional: Promise<{ outcome, reason? }>, putting text in the chat tab's box
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
@@ -193,10 +193,14 @@ const { realPath } = require('../../../src/folders');
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
 const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", so it takes no messages from other conversations';
-/* Why a read-only sub-agent takes nothing from elsewhere: its page shows no message box (chat/index.js draftMessage). */
+/* Why a read-only sub-agent takes nothing from elsewhere: its page shows no message box. */
 const NO_BOX = 'its chat page shows no message box for it';
-/* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
+/* Why a Claude Code conversation takes nothing delivered to it while its page waits for the user to trust its folder
+   (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
+/* Why a Claude Code conversation takes no message from another conversation while its user set Claude Code's
+   crossSessionInbound to 'hold', and who can still give it one: a supervisor's word is not such a message. */
+const HELD = 'its user set Claude Code\'s "crossSessionInbound" to "hold", so it takes no messages from other conversations; its user, or a supervisor that leads it, can pass this one on';
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages register a source of their own for (src/engines/registry.js ownSource): Claude Code, Codex
    and Antigravity, OpenCode's being the pages' own source. `extension` is the agent's own extension, which the notice
@@ -255,7 +259,6 @@ const choiceOf = (args) => ({ model: args && typeof args.model === 'string' ? ar
 const folderOf = (args) => (args && typeof args.folder === 'string' && path.isAbsolute(args.folder) ? { folder: args.folder } : {});
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
-const DRAFT_MS = 9500;
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 
 function emitter() {
@@ -717,14 +720,6 @@ function createEngineSource(agent, deps) {
     try { await deps.load(sessionId); } catch (e) { log(`loading the restored tab of ${sessionId} failed: ${(e && e.message) || e}`); }
     return deps.manager.has(sessionId);
   }
-  /* A message that waits in the message box needs a page: one opened here with no page gets its tab, in this window
-     (deps.show). */
-  async function paged(sessionId) {
-    try { if (deps.manager.panelOf && deps.manager.panelOf(sessionId)) return; } catch (_) { return; }
-    if (typeof deps.show !== 'function') return;
-    try { await deps.show(sessionId); } catch (e) { log(`opening the tab of ${sessionId} for a message failed: ${(e && e.message) || e}`); }
-  }
-
   /* The sentence a read-only sub-agent gives for its message box sending nothing (a Codex sub-agent's readOnly()), or ''. */
   const readOnlyOf = (sessionId) => {
     try {
@@ -735,13 +730,6 @@ function createEngineSource(agent, deps) {
   };
   /* Whether the conversation's plan asks the user a question since the user's last message while no turn runs. */
   const planAsks = (sessionId) => { try { return typeof deps.planAsks === 'function' && deps.planAsks(sessionId) === true; } catch (_) { return false; } };
-  /* Whether the conversation runs tools without asking first; true when its engine cannot tell yet. */
-  const runsUnasked = (sessionId) => {
-    try {
-      const c = deps.manager.get ? (deps.manager.get(sessionId) || {}).conversation : null;
-      return !(c && typeof c.runsUnasked === 'function' && c.runsUnasked() === false);
-    } catch (_) { return true; }
-  };
 
   /* Whether Codex keeps a thread of the conversation, as it says itself (a Codex conversation's hasThread()); undefined
      when it does not say. */
@@ -760,11 +748,6 @@ function createEngineSource(agent, deps) {
       const s = snapshotOf(sessionId);
       return (deps.inbound || crossSessionInbound)({ config: agent.home(env, home), cwd: s && s.cwd ? s.cwd : '' }) || '';
     } catch (_) { return ''; }
-  };
-
-  /* The chat tab of the conversation to the front of its group, the focus left where it is. */
-  const bringForward = (sessionId) => {
-    try { const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null; if (p) p.reveal(p.viewColumn, true); } catch (_) { /* left behind */ }
   };
 
   /* Why conversation `sessionId` takes no message while its plan has a question for the user asked after the user's
@@ -804,23 +787,11 @@ function createEngineSource(agent, deps) {
     const asks = message ? planAsksWhy(sessionId) : '';
     if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
-       page: what comes meanwhile waits in the message box. */
-    if (agent.engine === 'claude' && await trustHeld(sessionId)) {
-      if (!messages || typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: UNTRUSTED };
-      await paged(sessionId);
-      return settled(() => Promise.resolve(messages.draft(sessionId, String(text), Date.now() + DRAFT_MS))
-        .then((r) => (r && r.outcome === 'drafted' ? { outcome: 'drafted', reason: UNTRUSTED } : r)), DRAFT_MS);
-    }
-    /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
-       so it waits in the message box for the user to send it, as Claude Code holds such a message. */
-    if (message && (inbound === 'hold' || (inbound !== 'accept' && runsUnasked(sessionId)))) {
-      if (typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: 'this window cannot put the message in its message box' };
-      /* Codex's own extension brings the tab forward, leaving the focus where it is, and its page adds the message at
-         the end of the box. */
-      if (agent.engine === 'codex') bringForward(sessionId);
-      await paged(sessionId);
-      return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
-    }
+       page: what comes meanwhile is refused, and nothing is put in its message box. */
+    if (agent.engine === 'claude' && await trustHeld(sessionId)) return { outcome: 'notReceived', reason: UNTRUSTED };
+    /* Nor does another conversation's message where its user holds such messages; it does not go into the message box
+       either. */
+    if (message && inbound === 'hold') return { outcome: 'notReceived', reason: HELD };
     /* A Claude Code conversation another process has open, with no program of its own here, keeps what its page sends
        until that process lets it go (src/engines/claude/conversation.js wouldWait()); what is handed on from elsewhere
        is not taken then, so that its sender reaches that process through its inbox socket instead. */
@@ -1547,4 +1518,5 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, inFolders, temporaryPlaces, AGENTS, REFUSED };
+module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, inFolders, temporaryPlaces, AGENTS, REFUSED,
+  UNTRUSTED, HELD };

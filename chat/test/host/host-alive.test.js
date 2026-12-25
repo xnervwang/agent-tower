@@ -6,7 +6,7 @@
 /*
  * A conversation whose agent goes on in the conversation host after its tab closed, with no window showing it, is
  * still open: a message reaches it without its tab coming to the front, opened here with no page (the session
- * manager's openUnshown); a message that waits in its message box opens its tab here first; a supervisor's model
+ * manager's openUnshown), where tools run unasked too; one refused for Claude Code's "hold" opens no tab here; a supervisor's model
  * change applies to it now; and its own rename request is taken and confirmed. For each of the three agents, and with
  * the conversations in the window the restored tab is still brought forward as before.
  */
@@ -81,13 +81,24 @@ for (const [engine, id, name] of KINDS) {
       'it opened with no page and took the message; no tab came to the front');
   });
 
-  test(`${name}: a message from another conversation that waits in the message box opens its tab here first`, async () => {
+  test(`${name}: a message from another conversation where tools run unasked reaches it opened here with no page, and goes into no box`, async () => {
     const m = manager();
-    const { source, shown, drafted } = sourceOf(engine, m, { alive: [id], more: engine === 'claude' ? { inbound: () => 'hold' } : {} });
+    const { source, shown, drafted } = sourceOf(engine, m, { alive: [id] });
     const r = await source.deliverAnswer(id, MESSAGE, { deliveryId: `m-${engine}` });
-    assert.equal(r.outcome, 'drafted');
-    assert.deepEqual([shown, drafted.map((d) => d[0]), m.sent], [[id], [id], []], 'its tab opened here, and the message went into its box unsent');
+    assert.equal(r.outcome, 'submitted');
+    assert.deepEqual([m.unshown, m.sent, shown, drafted], [[id], [[id, MESSAGE]], [], []], 'sent as it came, with no tab and nothing in a box');
   });
+
+  if (engine === 'claude') {
+    test(`${name}: a message refused for crossSessionInbound "hold" opens no tab here, and goes into no box`, async () => {
+      const m = manager();
+      const { source, shown, drafted } = sourceOf(engine, m, { alive: [id], more: { inbound: () => 'hold' } });
+      const r = await source.deliverAnswer(id, MESSAGE, { deliveryId: `h-${engine}` });
+      assert.equal(r.outcome, 'notReceived');
+      assert.match(r.reason, /"crossSessionInbound" to "hold"/);
+      assert.deepEqual([shown, drafted, m.sent], [[], [], []], 'no tab opened here, and nothing went into its box or the conversation');
+    });
+  }
 
   test(`${name}: with no host holding it, or the conversations in the window, it takes no message`, async () => {
     const gone = sourceOf(engine, manager(), { alive: [] });

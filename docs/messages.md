@@ -4,9 +4,11 @@ Your conversations on this machine can message each other whether they run Claud
 
 ## How a message arrives
 
-An idle conversation starts a new turn with the message unless it's [held for you](#messages-held-for-you-to-review). Codex adds the message to a turn already in progress. OpenCode keeps it for the next turn.
+An idle conversation starts a new turn with the message. Codex adds the message to a turn already in progress. OpenCode keeps it for the next turn.
 
 Claude Code uses the message in the running turn only while it waits for a tool. If it arrives while the model is writing, Claude Code keeps the message until the turn ends, then starts the next turn with it.
+
+A conversation that runs tools without asking you first gets the message in the same way, including Claude Code in **Bypass permissions** mode, Codex in **Full access**, and OpenCode when its tools run without asking. The first line still reads `Message from "<title>" (<key>), not from the user:`. Agent Tower never puts a message from another conversation in a conversation's message box.
 
 ![A conversation's page with a message from another conversation, its first line naming the sender](../images/shots/messages.png)
 
@@ -34,6 +36,10 @@ If a Claude Code or Codex conversation's work plan has asked you a question sinc
 
 You need to send the first message in a new Codex conversation yourself. Until then, the sender sees `it has had no message yet, and Codex keeps no thread of it until its user sends the first one`.
 
+A Claude Code conversation doesn't take messages from other conversations while its [`crossSessionInbound` setting](#claude-codes-own-setting-for-incoming-messages) is `"hold"`, but a supervisor's words still reach it. The sender sees `its user set Claude Code's "crossSessionInbound" to "hold", so it takes no messages from other conversations; its user, or a supervisor that leads it, can pass this one on`. While Claude Code waits for you to [trust its folder](claude.md#folder-trust), nothing reaches the conversation, including a supervisor's words, until you answer in its chat page. The sender sees `Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page`.
+
+In both cases, Agent Tower doesn't deliver the message or put it in the conversation's message box, so what you've typed there stays as it was. An undelivered message doesn't count toward the [limit](#limit-messages-between-two-conversations) of messages between two conversations. Agent Tower's work plan plugin tells the sending agent not to send the message again or reword it, and to say in its reply or its work plan that the other conversation didn't get the message and why. You or a supervisor that leads the receiving conversation can then pass it on.
+
 A message reaches a conversation only through that conversation's own agent, so the key has to be the one the list gives. If this window lists the conversation under a different agent than the key names, the sender sees `"<title>" is <agent>'s conversation: send to <key>, the key the list gives`.
 
 ## A conversation can only send as itself
@@ -42,35 +48,25 @@ Before sending a message, Agent Tower checks the sender's own events for a call 
 
 If it finds no such call within 10 seconds, Agent Tower refuses the message with `<agent> found no record that this conversation asked to send this message`.
 
-## Messages held for you to review
-
-You'll see the message waiting in the receiving conversation's message box if that conversation runs tools without permission prompts. It also waits there while Agent Tower doesn't yet know whether the conversation prompts before running tools. For a Claude Code conversation, Agent Tower applies Claude Code's `crossSessionInbound` setting before it checks for permission prompts. Until Claude Code trusts the conversation's folder, any message it accepts waits in the box, even with `"accept"`. `"refuse"` still turns messages away.
-
-If the conversation has no tab in that window, Agent Tower opens one. A Codex tab comes to the front without taking focus. If you've already got text in the message box, Agent Tower doesn't deliver the message and tells the sender `its message box already has text in it`.
-
-You get the notification `"<title>" has a message from another conversation for you to review.` See [What the notification says](notifications.md#what-the-notification-says). The sender sees `Not sent yet: the message is in the input box of "<title>" (<key>), and its user decides whether to send it.`
-
-For a conversation that runs tools without permission prompts and has no tab in any VS Code window, Agent Tower opens a tab so you can review a message delivered by its background process. The tab opens in a window whose first folder is the conversation's folder. If no window can open the tab, Agent Tower doesn't deliver the message.
-
-### Claude Code's own setting for incoming messages
+## Claude Code's own setting for incoming messages
 
 Agent Tower reads `crossSessionInbound` only for Claude Code conversations. You can set it to one of three values:
 
-- `"hold"`: Leave each message in the box for review, even when tools ask for permission.
+- `"hold"`: Turn away each message and tell the sender why. See [When a conversation can't receive a message](#when-a-conversation-cant-receive-a-message).
 - `"refuse"`: Turn away each message and tell the sender `its user set Claude Code's "crossSessionInbound" to "refuse", so it takes no messages from other conversations`.
-- `"accept"`: Send messages straight into the conversation, even when tools run without prompts.
+- `"accept"`: Send messages straight into the conversation.
 
-With no value set, the rule at the start of [Messages held for you to review](#messages-held-for-you-to-review) applies. Agent Tower reads the managed drop-in files in `managed-settings.d`, `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and `settings.json` in Claude Code's configuration folder.
+With no value set, messages go straight into the conversation, as with `"accept"`. Agent Tower reads the managed drop-in files in `managed-settings.d`, `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and `settings.json` in Claude Code's configuration folder.
 
 An unrecognized value counts as `"hold"`, or as `"refuse"` in managed settings. `"refuse"` in any file takes precedence, then `"hold"` in any file, and `"accept"` counts only in managed or user settings.
 
-A Claude Code conversation running only in the background can receive messages directly if it asks before running tools. For that delivery, the background process skips `crossSessionInbound`.
+Agent Tower's background process applies the same setting to a Claude Code conversation it runs with no window showing it.
 
 ## Limit messages between two conversations
 
 `agentTower.messages.maxPerTenMinutes` sets how many messages two conversations can send each other in any 10 minutes. The default is 30, and `0` sets no limit. Both directions count toward the same limit.
 
-The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear, but not messages Agent Tower couldn't deliver. If a Claude Code conversation calls its `SendMessage` tool anyway to message another session, the call counts toward the same limit as soon as the agent makes it.
+The count includes messages whose delivery is unclear, but not messages Agent Tower couldn't deliver. If a Claude Code conversation calls its `SendMessage` tool anyway to message another session, the call counts toward the same limit as soon as the agent makes it.
 
 When two conversations reach the message limit for the last 10 minutes, Agent Tower refuses the next message between them, including a `SendMessage` call. The sender sees `this conversation and "<title>" have sent each other <n> messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now <max>). They can message each other again in about <m> minutes`. With less than a minute left, the message ends `in <s> seconds`. The wait ends when the earliest of those messages is 10 minutes old.
 

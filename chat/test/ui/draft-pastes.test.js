@@ -28,7 +28,7 @@ test('the draft is saved when a paste becomes a card and when a card is removed'
 });
 
 test('a page reloaded with its draft restores its Pasted text cards, up to 20 of them', () => {
-  assert.match(PAGE, /input\.value = saved\.draft;\n\s*if \(typeof saved\.heldLine === 'string'\) heldLine = saved\.heldLine;\n\s*restorePastes\(saved\.pastes\);/);
+  assert.match(PAGE, /input\.value = saved\.draft;\n\s*restorePastes\(saved\.pastes\);/);
   const restore = PAGE.slice(PAGE.indexOf('function restorePastes(list) {'), PAGE.indexOf('/* The base64 of `bytes`'));
   assert.match(restore, /filter\(\(t\) => typeof t === 'string' && t\)\.slice\(0, 20\)/);
   assert.match(restore, /documents\.push\(\{ id: \+\+attSeq, kind: 'text', name: C\.PASTE_NAME, mediaType: 'text\/plain', data: base64Of\(utf8\), size: utf8\.length, pasted: true, text \}\);/,

@@ -48,9 +48,10 @@ test('a prefill a page with no message box turns away resolves as noBox, and oth
   chat.dispose();
 });
 
-test('the host says a prefill was not received because the page shows no message box, as for a drafted message', () => {
+test('the host says a prefill was not received because the page shows no message box', () => {
   const index = read('index.js');
-  const prefill = index.slice(index.indexOf('async function prefill('), index.indexOf('async function draftMessage('));
+  const prefill = index.slice(index.indexOf('async function prefill('), index.indexOf('const runsUnasked = () =>'));
+  assert.ok(prefill.length > 0 && prefill.length < 2000, 'prefill() and the comment after it');
   assert.match(prefill, /if \(ok === 'noBox'\) return \{ outcome: 'notReceived', reason: 'its chat page shows no message box for it' \};/);
   assert.ok(prefill.indexOf("ok === 'noBox'") < prefill.indexOf('ok === false'), 'before the general refusal');
 });

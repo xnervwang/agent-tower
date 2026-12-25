@@ -238,13 +238,17 @@ test('OpenCode to OpenCode, the other way: B\'s message reaches A through the pl
   assert.equal((await m.oc.source.listConversations()).find((c) => c.sessionId === A).lastTurnByUser, false);
 });
 
-test('in an OpenCode conversation that runs tools without asking, a message from Claude Code only goes into its box, and the sender is told it waits there', async (t) => {
+test('an OpenCode conversation that runs tools without asking takes a message from Claude Code at once, its first line as it came, and nothing goes into its box', async (t) => {
   const m = await machine(t, { bypass: true });
   const sentBefore = m.convs[A].sent.length;
   const got = await m.sendFromThere(KEYS.cc, KEYS.a, 'Merge it.');
-  assert.deepEqual([got.outcome, got.count], ['drafted', 1]);
-  assert.deepEqual(m.drafts, [{ id: A, text: `${line('Release work', KEYS.cc)}\nMerge it.` }]);
-  assert.equal(m.convs[A].sent.length, sentBefore, 'nothing was typed in');
+  assert.deepEqual([got.outcome, got.count], ['submitted', 1]);
+  assert.deepEqual(m.drafts, [], 'nothing was put in its box');
+  assert.deepEqual(m.convs[A].sent.slice(sentBefore), [`${line('Release work', KEYS.cc)}\nMerge it.`]);
+  const last = vm.reduceAll(m.convs[A].events).items.filter((i) => i.kind === 'user').pop();
+  assert.deepEqual([last.sender, last.text], [{ sourceId: 'claude-code', sessionId: CC, title: 'Release work' }, 'Merge it.'], 'shown as Release work\'s message');
+  const said = await m.sendFromHere(B, KEYS.a, 'Merge it too.');
+  assert.match(said, /^Sent: "Fix CI" /, 'the sending agent is told it was sent');
 });
 
 /* ---------- a key that names OpenCode with another engine's conversation ---------- */

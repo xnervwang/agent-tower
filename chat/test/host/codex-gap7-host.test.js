@@ -6,8 +6,8 @@
 /*
  * The host's side of what a Codex page has as Codex's own has it: the home page's MCP list has only the servers
  * Codex's status list has, a sign-in Codex does not know said to support none; the Share feedback dialog only sends,
- * with no copy kept on this machine; a sub-agent's page is given its nickname and own title; and a message drafted
- * from elsewhere for a page with no message box is not received, saying why.
+ * with no copy kept on this machine; a sub-agent's page is given its nickname and own title; and the Work plan view's
+ * text for a page with no message box is not received, saying why.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -60,11 +60,11 @@ test('the Share feedback dialog only sends: it offers no saving, and a page aski
   assert.equal('feedbackFileName' in X, false);
 });
 
-test('a sub-agent\'s page is given its nickname and own title, and a page with no message box takes no drafted message', () => {
+test('a sub-agent\'s page is given its nickname and own title, and a page with no message box takes no prefill', () => {
   const panel = read('src', 'ui', 'chat-panel.js');
   assert.match(panel, /const own = word\('agentName'\), nickname = word\('nickname'\), ownTitle = word\('ownTitle'\);/);
   assert.match(panel, /\.\.\.\(nickname \? \{ nickname \} : \{\}\), \.\.\.\(ownTitle \? \{ ownTitle \} : \{\}\),\n\s+\.\.\.\(own \? \{ agentName: own \} : \{\}\) \} : null;/);
-  assert.match(panel, /if \(done\) done\(msg\.ok === true \? 'drafted' : msg\.busy === true \? 'busy' : msg\.noBox === true \? 'noBox' : false\);/);
-  assert.match(panel, /resolve\(r === 'drafted' \|\| r === 'busy' \|\| r === 'noBox' \? r : false\);/);
-  assert.match(read('index.js'), /if \(r === 'noBox'\) return \{ outcome: 'notReceived', reason: 'its chat page shows no message box for it' \};/);
+  assert.match(panel, /if \(done\) done\(msg\.ok === true \? true : msg\.noBox === true \? 'noBox' : false\);/);
+  assert.match(panel, /resolve\(ok === true \|\| ok === 'noBox' \? ok : false\);/);
+  assert.match(read('index.js'), /if \(ok === 'noBox'\) return \{ outcome: 'notReceived', reason: 'its chat page shows no message box for it' \};/);
 });

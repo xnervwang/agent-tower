@@ -9,7 +9,8 @@
  * newConversationId() in index.js, and every chat page comes from show() there, which gives a Claude Code page the
  * trust gate (src/host/claude-folder-trust.js; the page's side is in test/ui/folder-trust.test.js). A supervisor's
  * --open and a message from another conversation reach it through the source's deliverAnswer() (engine-source.js
- * deliver()), which keeps what they bring in the message box while the page holds for trust (ChatPanel holdsForTrust).
+ * deliver()), which refuses what they bring while the page holds for trust (ChatPanel holdsForTrust), with the reason,
+ * and puts nothing in the message box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,11 +95,11 @@ test('New Conversation in Sidebar shows the conversation through the chat editor
   assert.match(bodyOf('openSession'), /if \(where === 'sidebar'\) \{\s*const shown = await sidebar\.open\(id\);/);
 });
 
-test("a supervisor's word to a conversation whose page holds for trust waits in its box, with the reason, and nothing is sent", async () => {
+test("a supervisor's word to a conversation whose page holds for trust is refused with the reason, and nothing goes into its box or is sent", async () => {
   const t = sources({ held: true });
   const word = `${supervisorLine.firstLine({ title: 'Boss', key: `codex:${CX}` })}\nStart on the release notes.`;
   const r = await t.cc.deliverAnswer(CC, word);
-  assert.deepEqual([r.outcome, t.drafted, t.sent], ['drafted', [[CC, word]], []]);
+  assert.deepEqual([r.outcome, t.drafted, t.sent], ['notReceived', [], []]);
   assert.match(r.reason, /Claude Code does not trust its folder yet/);
   t.dispose();
   const free = sources({ held: false });
@@ -106,10 +107,10 @@ test("a supervisor's word to a conversation whose page holds for trust waits in 
   free.dispose();
 });
 
-test("another conversation's message to such a conversation waits in its box too, even where Claude Code's setting accepts it; a Codex conversation is not held", async () => {
+test("another conversation's message to such a conversation is refused too, even where Claude Code's setting accepts it; a Codex conversation is not held", async () => {
   const t = sources({ held: true, inbound: 'accept' });
   const r = await t.cc.deliverAnswer(CC, MESSAGE);
-  assert.deepEqual([r.outcome, t.drafted.length, t.sent], ['drafted', 1, []]);
+  assert.deepEqual([r.outcome, t.drafted.length, t.sent], ['notReceived', 0, []]);
   assert.deepEqual(await t.cx.deliverAnswer(CX, 'Carry on.'), { outcome: 'submitted' }, 'trust is Claude Code\'s: Codex is not asked about it');
   t.dispose();
   const none = sources();

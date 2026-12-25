@@ -177,39 +177,23 @@ test("the page learns this conversation's supervisors when it loads and once for
   } finally { chat.dispose(); }
 });
 
-test("a message held for the user goes into the page's box without taking the focus", async () => {
+test("nothing another conversation sends is put in the page's box: the panel and the pages take no such text", async () => {
   const { panel, chat } = setup();
   try {
     panel.fromPage({ type: 'ready' });
     await settle(5);
-    const text = message(SENDERS[0][1], 'Push the tag.');
-    const one = chat.draftMessage(text, 1000);
-    const out = panel.posted.filter((m) => m.type === 'draftMessage').pop();
-    assert.deepEqual([out.text, typeof out.id], [text, 'string']);
-    panel.fromPage({ type: 'messageDrafted', id: out.id, ok: true });
-    assert.equal(await one, 'drafted');
-    const two = chat.draftMessage(text, 1000);
-    panel.fromPage({ type: 'messageDrafted', id: panel.posted.filter((m) => m.type === 'draftMessage').pop().id, ok: false, busy: true });
-    assert.equal(await two, 'busy');
-    assert.equal(await chat.draftMessage(text, 30), null, 'no answer in time');
-    assert.equal(await chat.draftMessage('', 30), false);
-    assert.ok(!panel.posted.some((m) => m.type === 'focus' || m.type === 'prefill'), 'the box is filled without taking the focus');
-  } finally { chat.dispose(); }
-});
-
-test('the page says when its box holds a message from another conversation, and the hold ends with the tab', async () => {
-  const held = [];
-  const { panel, chat } = setup();
-  chat.onHeld = (on) => held.push(on);
-  try {
-    panel.fromPage({ type: 'ready' });
-    await settle(5);
+    panel.fromPage({ type: 'draftKept', text: 'My own words, not sent yet.' });
+    assert.equal(chat.keptDraft, 'My own words, not sent yet.');
+    assert.equal(typeof chat.draftMessage, 'undefined', 'the panel has no call that fills the box with a message');
+    panel.fromPage({ type: 'messageDrafted', id: 'm1', ok: true });
     panel.fromPage({ type: 'held', on: true });
-    panel.fromPage({ type: 'held', on: false });
-    panel.fromPage({ type: 'held', on: true });
-    assert.deepEqual(held, [true, false, true]);
+    assert.equal(chat.keptDraft, 'My own words, not sent yet.', 'what the user typed is left as it is');
+    assert.ok(!panel.posted.some((m) => ['draftMessage', 'prefill', 'compose', 'focus'].includes(m.type)), 'nothing was sent to the box');
   } finally { chat.dispose(); }
-  assert.deepEqual(held, [true, false, true, false], 'closing the tab ends the hold');
+  for (const file of ['chat.js', 'codex-chrome.js']) {
+    const page = fs.readFileSync(path.join(ROOT, 'media', file), 'utf8');
+    assert.ok(!/draftMessage|messageDrafted|type: 'held'/.test(page), `media/${file} takes no message for its box`);
+  }
 });
 
 test("a message delivered during a turn is queued with its sender, and the model gets its first line", async () => {

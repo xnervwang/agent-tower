@@ -86,8 +86,6 @@
  *   recheck    optional false when the host calls lookForDetached itself while any of them runs; the panel then
  *              sets no timer of its own
  *   onDetached (count) => void: the number of detached commands and runs found the last time
- *   onHeld     (on) => void: on once draftMessage has put a message in the box, off when the box no longer starts
- *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
  *              'agentMap' each time it changes, or as the `agentMap` of the 'update' that comes with the change;
@@ -175,8 +173,8 @@
  *
  * compose({ refs, draft, keepLines }) puts @ references or a draft into the message box, after any text already there,
  * and focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
- * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
- * puts a message from another conversation in an empty box without taking the focus.
+ * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). Nothing another
+ * conversation sends is put in the box.
  *
  * The page times each key typed into its message box while agentTower.chat.typingDelay is on (media/key-times.js; the
  * settings go with the box's others, 'composer'). A key slower than agentTower.chat.typingDelayLogAbove comes back as
@@ -1088,7 +1086,6 @@ class ChatPanel {
     this.forkFrom = typeof opts.forkFrom === 'function' ? opts.forkFrom : null;
     this.detached = typeof opts.detached === 'function' ? opts.detached : null;
     this.onDetached = typeof opts.onDetached === 'function' ? opts.onDetached : null;
-    this.onHeld = typeof opts.onHeld === 'function' ? opts.onHeld : null;
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
@@ -2694,7 +2691,8 @@ ${files.scripts}
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 
-  /* Resolves to true, 'noBox' when the page has no message box (as draftMessage), false, or null with no answer. */
+  /* Resolves to true, 'noBox' when the page has no message box (a Codex sub-agent's that takes no message of its own),
+     false, or null with no answer. */
   prefill(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `p${++this.prefillSeq}`;
@@ -2725,20 +2723,6 @@ ${files.scripts}
         ...(note && typeof note.text === 'string' && note.text ? { note: { kind: note.kind === 'error' ? 'error' : 'said', text: note.text } } : {}),
         choices: options.map((c) => ({ label: c.label, ...(typeof c.description === 'string' && c.description ? { description: c.description } : {}), code: c.code === true, picked: c.picked === true })),
         buttons: list.map((b) => ({ label: b.label, ...(typeof b.description === 'string' && b.description ? { description: b.description } : {}), ...(b.disabled ? { disabled: true } : {}) })) });
-    });
-  }
-
-  /* Resolves to 'drafted', 'busy' when the box already holds text, 'noBox' when the page has no message box (a Codex
-     sub-agent's that takes no message of its own), false when the page did not take it, or null when it does not
-     answer within `ms`. */
-  draftMessage(text, ms) {
-    if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
-    const id = `m${++this.prefillSeq}`;
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
-      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' || r === 'noBox' ? r : false); });
-      const msg = { type: 'draftMessage', id, text };
-      if (this.ready) this.post(msg); else this.waiting.push(msg);
     });
   }
 
@@ -3501,11 +3485,6 @@ ${files.scripts}
         if (done) done(msg.ok === true ? true : msg.noBox === true ? 'noBox' : false);
         break;
       }
-      case 'messageDrafted': {
-        const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
-        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : msg.noBox === true ? 'noBox' : false);
-        break;
-      }
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
         if (this.keptDraft.trim()) this.startTyped();
@@ -3521,10 +3500,6 @@ ${files.scripts}
       /* The row the page reads, '' at the log's end: the turns it is in are not put back (trimView). */
       case 'reading':
         this.readingId = typeof msg.id === 'string' && /^i\d{1,9}$/.test(msg.id) ? msg.id : '';
-        break;
-      case 'held':
-        this.held = msg.on === true;
-        try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
         break;
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
@@ -5018,7 +4993,6 @@ ${files.scripts}
     if (this.sideAsking) { this.sideAsking.ctl.abort(); this.sideAsking = null; }
     for (const done of [...this.prefills.values()]) done(false);
     if (this.planPreview) { this.planPreview.dispose(); this.planPreview = null; }
-    if (this.held) { this.held = false; try { if (this.onHeld) this.onHeld(false); } catch (_) { /* nobody listening */ } }
     for (const off of this.subs) {
       try {
         off();

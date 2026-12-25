@@ -273,9 +273,6 @@ function createSessionManager(deps) {
       out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' })
         : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : e.waitingTool ? { kind: 'permission', tool: e.waitingTool } : { kind: 'permission' };
     }
-    /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
-       is what the conversation waits on. */
-    else if (e.state === 'stopped' && e.held) { out.activity = 'waiting'; out.waitingFor = { kind: 'heldMessage' }; }
     /* What the call to approve is about, for the notices and the status bar's hover (src/wait-reason.js). */
     if (out.waitingFor && out.waitingFor.kind === 'permission') {
       const last = [...e.asking.keys()].pop();
@@ -800,12 +797,6 @@ function createSessionManager(deps) {
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
     /* A page of it came to the front of a focused window: the user has it in front of them now. */
     viewed(id) { const e = entries.get(id); if (e) { e.viewedAt = Date.now(); fire(id); } },
-    setHeld(id, on) {
-      const e = entries.get(id);
-      if (!e || !!e.held === !!on) return;
-      e.held = !!on;
-      fire(id);
-    },
     setDetached(id, count) {
       const e = entries.get(id);
       const n = Math.max(0, Math.floor(Number(count) || 0));
