@@ -8,7 +8,8 @@
  * test/vscode/chat/run.js:
  * an OpenCode conversation on the fake backend, a Codex one on the stand-in app-server (test/fake-codex-app-server.js,
  * the conversation lib/cx-reopentime.js opens) and a Claude Code one on the stand-in claude program
- * (lib/t3-replies-common.js), each with a message and its reply, opened with agentTower.chat.openConversation while no
+ * (lib/t3-replies-common.js), slow to start as the real program is (CLAUDE_START_MS), each with a message and its
+ * reply, opened with agentTower.chat.openConversation while no
  * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page
  * is read just before each message the host sends it, including the first, and on every animation frame, by a script
  * put in every frame the window loads (earlyRead). On each page:
@@ -38,6 +39,12 @@ const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const CODEX_THREAD = '01a2c0de-0000-7000-8000-0000000000e1';
 const CODEX_CHANNEL = 'Codex stand-in';
 const CLAUDE_FIRST = 'Reply with the single word READY';
+/* How long the Claude Code stand-in takes to start (CLAUDE_STAND_IN_START_MS) before it answers initialize. The stand-in
+   answers within a few ms; the real program takes over 100 ms on a fast machine with no settings of its own, and more
+   with a user's plugins and servers. The page has the model list from the engine's kept copy at once, so with the real
+   program the page always has the models, and shows the row of buttons, before the program says its mode and effort:
+   the stand-in waits as long, for the checks to see that order every time. */
+const CLAUDE_START_MS = 800;
 const OPENCODE_FIRST = 'Reply with only the word delta.';
 const EDITOR = '#workbench\\.parts\\.editor';
 /* How long the page is read after its log has its rows, and how long it has to show them. */
@@ -264,7 +271,7 @@ async function run(t) {
       await gone(oc);
     }
     /* The Claude Code channel stays until the end, for the conversation to open again on it. */
-    claude = await common.open(t, 'open-flash', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
+    claude = await common.open(t, 'open-flash', { CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_START_MS: String(CLAUDE_START_MS) });
     if (claude) {
       await claude.send(CLAUDE_FIRST);
       check(!!(await claude.ended('READY')), 'the stand-in answers a first message, which gives the conversation its transcript', await claude.state().catch(() => null));
