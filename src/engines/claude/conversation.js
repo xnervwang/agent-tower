@@ -4058,6 +4058,16 @@ function createConversation(opts) {
     letGo();
     return true;
   };
+  /* Whether leaveRunning() would leave the program to the next host as it runs, its input open, with nothing of the
+     conversation left behind: it has answered initialize, is not starting or on its way out, runs in a runner, has
+     something going, and no message waits to be written to it (unsent()), which only this conversation holds. For a
+     host that hands its conversations over one at a time (the engine's leaveOne()). */
+  conv.leavesRunning = () => {
+    const child = proc;
+    if (suspended || disposed || !child || child === ending || starting || !info || !proto || proto.closed || child.leaves !== true) return false;
+    if (leftTurn || carrying || [...unwritten].some((e) => !e.withdrawn)) return false;
+    return goingOn();
+  };
   /* Whether the program has something going that stopping it would cut off: a turn, messages it was sent, a prompt or
      a dialog open, work in the background or a prompt it scheduled. */
   const goingOn = () => !!current || inbox.size > 0 || pendingAsks.size > 0 || otherWaits.size > 0 || sideAsks > 0 || mapper.pendingNow().items.length > 0;

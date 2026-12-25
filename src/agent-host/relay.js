@@ -14,8 +14,10 @@
  *   createRelay({ d, info, version, build, installed, log, onMoved(key), onClosed(key), onList(list), onGone() })
  *                                the connection to that host's own entry (remote.js with options.relay), which says
  *                                `successor` as it connects. onList hears the conversations that host has open, on
- *                                each connection; onMoved(key, ops), that it let go of one for this host to open (its
- *                                `moved`), `ops` the operation ids of the windows' messages that conversation took there;
+ *                                each connection; onMoved(key, ops, { running }), that it let go of one for this host to
+ *                                open (its `moved`), `ops` the operation ids of the windows' messages that conversation
+ *                                took there, `running` true when it left the conversation's program running for this host
+ *                                to take on;
  *                                onClosed, that it closed one for another reason (deleted, or let go of with no
  *                                message); onGone, once that host has gone, after its last notification
  *     start()                    connects
@@ -76,7 +78,7 @@ function createRelay({ d, info, version = '', build = '', installed = 0, log = (
     relay: {
       onNote(method, params) {
         if (method === 'stopping') leaving = true;
-        else if (method === 'moved' && params && params.key) onMoved(String(params.key), Array.isArray(params.ops) ? params.ops.map(String) : []);
+        else if (method === 'moved' && params && params.key) onMoved(String(params.key), Array.isArray(params.ops) ? params.ops.map(String) : [], { running: params.running === true });
         else if (method === 'closed' && params && params.key && params.moved !== true) onClosed(String(params.key));
       },
       onSuccessor(answer) { onList(Array.isArray(answer && answer.conversations) ? answer.conversations : []); },
