@@ -114,7 +114,7 @@ If a window lists the conversation but doesn't respond, the status reads `the VS
 
 ## A supervisor's suggested answer
 
-A [supervisor conversation](supervisor.md#ask-a-supervisor-to-act) of any agent can suggest answers for conversations it leads in Claude Code, Codex, Antigravity or OpenCode. The suggestion fills the answer box. When a suggestion arrives, **Answer** switches to the question it answers. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
+You can use Claude Code, Codex, Antigravity or OpenCode for a [supervisor conversation](supervisor.md#ask-a-supervisor-to-act). The supervisor can suggest answers for conversations it leads in any of those agents. When a suggestion arrives, **Answer** switches to the question it answers and the suggestion fills the answer box. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
 
 A newer suggestion replaces one you haven't changed, but any text you type stays in the box. Once you clear a suggestion, later suggestions leave the box empty.
 
