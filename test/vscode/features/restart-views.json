@@ -1,0 +1,13 @@
+{
+  "id": "restart-views",
+  "what": "A window whose VS Code has not registered every view of package.json, as after Restart Extensions starts a later version that declares a view the earlier one did not: the later code runs, the other views are built, and one notice says to reload the window, with Reload Window (src/view-check.js). In a window as the run started it, every view has the focus command that check reads, and nothing is said. test/parts/50t-view-check.js covers a view whose making throws",
+  "steps": [
+    "restart-views"
+  ],
+  "looks": [
+    "restart-views-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
