@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.11.1 - 2026-12-25
+
+### Changes
+
+- The daily tip now also covers features added in 2.3.0 to 2.11.0, such as the **Scheduled** filter, the **Table** view of **Agent map** and the **Agent Files** view; there are 47 tips in all.
+
+### Fixes
+
+- The daily tip about **Agent map** says to open it from the background pill under the message box. It used to point to the button after **Focus**, which 2.9.2 removed.
+- On OpenCode and Antigravity pages, Bedrock's rate-limit errors, such as `Too many tokens, please wait before trying again.`, were shown as **Conversation too long for this model**. They now show as **Throttled**.
+- After an update with **Restart Extensions**, VS Code shows the views and menus of the earlier version until the window reloads. Agent Tower now says when a view is missing and offers **Reload Window**.
+
 ## 2.11.0 - 2026-12-25
 
 ### New

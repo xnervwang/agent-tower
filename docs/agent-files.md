@@ -8,6 +8,8 @@ The **Agent Files** view lists skills, rules, agents (files that define custom a
 
 Click the library icon, a row of books, in the activity bar. The icon's title is **Agent Tower - Agent Files**, and so is the side bar it opens.
 
+If you had moved activity bar icons before this view was added, the library icon may appear above them. Drag it to where you want it.
+
 ## What the view lists
 
 The view groups items by where it finds them and hides empty groups. Within a group, each item sits under a row for the folder it is in.

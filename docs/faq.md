@@ -32,6 +32,10 @@ In the **Work plan** view's title bar, select **Agent Tower: Open the Work Plan 
 
 It is most likely waiting for a free request slot. Agent Tower chat tabs share VS Code's limit of 32 requests at once with every other webview tab in every window. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
 
+### VS Code says "No view is registered with id: agentTower.agentFiles".
+
+**Restart Extensions** starts the new version of Agent Tower, but the window keeps the earlier version's views and menus until it reloads. Click **Reload Window** in the notice, or run **Developer: Reload Window**.
+
 ### How do I keep the agent from spending tokens on Agent Tower's features?
 
 Click the token mode entry in the status bar, which shows a dashboard icon and the mode's short name. **Interface features** adds nothing to the agent's context. **Essential features** leaves out the brief, wake-ups and detached-command notices; **Custom** lets you turn features off one at a time. See [token costs](token-costs.md).

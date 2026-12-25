@@ -25,6 +25,8 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
 - [Agent Tower - Agent Files](docs/agent-files.md): the **library** icon lists skills, rules, agents, commands and prompts for Claude Code, Codex, Antigravity and OpenCode from your home folder, workspace folders and installed plugins; in this view you can create skills and rules and open, rename or delete files, and files installed by plugins can't be renamed or deleted.
 
+Drag an icon to move it in the activity bar. VS Code remembers the order, and a new icon from an update can land above icons you moved.
+
 ### Secondary side bar
 
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the four agents and works like a chat tab.

@@ -150,6 +150,27 @@ test('error messages map to ProviderError kinds; default titles are blank', () =
   assert.equal(normalizeTitle(' Counting files '), 'Counting files');
 });
 
+test('Bedrock\'s throttling words are a rate limit, not a conversation too long, however OpenCode wraps them', () => {
+  /* Bedrock answers a ThrottlingException (HTTP 429) with "Too many tokens, please wait before trying again." when the
+     tokens per minute run out, and "Too many tokens per day, ..." for the daily quota; OpenCode passes the words on
+     alone, after its error's tag, or after its own "Throttling error:". */
+  for (const m of [
+    'Too many tokens, please wait before trying again.',
+    'AI.Error: Too many tokens, please wait before trying again.',
+    'Throttling error: Too many tokens, please wait before trying again.',
+    'Too many tokens per day, please wait before trying again.',
+    'Too many requests, please wait before trying again.',
+    'ThrottlingException',
+  ]) assert.equal(toProviderError(m).kind, 'throttled', m);
+  /* The same words with no wait in them still say the conversation is too long. */
+  assert.equal(toProviderError('Too many tokens').kind, 'contextTooLong');
+  assert.equal(toProviderError('Input is too long for requested model.').kind, 'contextTooLong');
+  /* A retry OpenCode makes for it is the panel's overloaded retry, with no status to go by too. */
+  const retry = retryEvent({ attempt: 1, nextRetryAt: '1970-01-01T00:00:03.000Z', error: { type: 'provider.unknown', message: 'Too many tokens, please wait before trying again.' } }, 1000);
+  assert.equal(retry.reason, 'overloaded');
+  assert.equal(retry.error.kind, 'throttled');
+});
+
 test('text for the model only becomes a synthetic userMessage and starts no turn', () => {
   const m = createMapper({ now: clock() });
   m.replayStart();
