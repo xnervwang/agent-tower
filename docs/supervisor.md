@@ -30,7 +30,7 @@ The conversation's gold crown icon follows the title when it manages at least on
 
 In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
 
-- `, <A> active` appears while some conversations on the list aren't active and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don't count toward that.`
+- `, <A> active` appears while some conversations on the list aren't active and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. Once the list has 100 active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed 100 for a while. The others don't count toward the limit.`
 - `, <M> not open` appears if some conversations aren't [open](#groups-of-rows). Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
 - `, K observed` counts conversations on the list that this supervisor doesn't lead (see [See who leads a conversation](#see-who-leads-a-conversation)).
 
@@ -114,7 +114,7 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 ### Conversation limits
 
-A list can have at most 100 active conversations; inactive ones don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
+Once a list has 100 active conversations, no other conversation can join it; inactive ones don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
 
 A conversation is open if a VS Code window shows it or its agent keeps running in Agent Tower's background process. The same active conditions apply to Claude Code, Codex, Antigravity and OpenCode. When you run Codex or OpenCode outside Agent Tower, in its own VS Code extension or on the command line, Agent Tower sees only changes to the conversation's record. It counts the conversation as active for an hour after its last activity.
 
