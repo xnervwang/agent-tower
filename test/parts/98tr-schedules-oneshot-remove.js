@@ -19,6 +19,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const S = (f) => require(path.join(root, 'src', 'schedules', f));
   const { createStore, writeJson } = S('store.js');
   const { createScheduler } = S('scheduler.js');
+  const time = S('time.js');
   const Z = (s) => Date.parse(s);
   const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
   const START = Z('2026-12-01T00:00:00Z');
@@ -231,8 +232,10 @@ module.exports = async ({ eq, tmp, root }) => {
     m.sched.update({ id, revision: 1, patch: { schedule: { type: 'at', at: '2026-12-02T00:00' } } });
     eq([m.store.state(id).status, m.store.state(id).endedAt, itemOf(m, id).removeAt], ['active', undefined, undefined], 'given a time still to come, it is active again, with no end and no removal');
     await m.clock.advance(DAY);
+    /* It runs at its new slot plus the task's own offset (0 to 44 s, from its id), and its run ends at that instant. */
+    const ranAt = Z('2026-12-02T00:00:00Z') + time.offsetOf(id);
     const ended = m.store.state(id).endedAt;
-    eq([m.store.state(id).status, ended > Z('2026-12-02T00:00:00Z')], ['done', true], 'it runs then, and its days start from that end');
+    eq([m.store.state(id).status, ended, itemOf(m, id).removeAt], ['done', ranAt, ranAt + 3 * DAY], 'it runs then, and its days start from that end');
     m.sched.stop();
   }
 
