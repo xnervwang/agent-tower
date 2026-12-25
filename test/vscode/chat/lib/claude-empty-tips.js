@@ -23,8 +23,10 @@ const tol = (d, px = PX) => (px > 1 ? Math.max(d, px) : d);
 
 const NEAR = 0.5;
 const KEY = TIPS.KEY;
-/* A tip's words as the page's textContent reads them: a line break and the gaps between caps add nothing. */
-const words = (i) => TIPS.partsOf(i, false).map((p) => (typeof p === 'string' ? p : p.keys ? p.keys.join('') : '')).join('').replace(/\s+/g, ' ').trim();
+/* A tip's words as the page's textContent reads them: a line break and the gaps between caps add nothing. `mac` is
+   whether the page is on a Mac, as readTip reads it the page's way (chat/media/chat.js tipMac), where the key combined
+   with K is named Option rather than Alt. */
+const words = (i, mac = false) => TIPS.partsOf(i, mac).map((p) => (typeof p === 'string' ? p : p.keys ? p.keys.join('') : '')).join('').replace(/\s+/g, ' ').trim();
 /* The tip with Shift and Tab on its caps. */
 const SHIFT_TAB = TIPS.TIPS.findIndex((t) => t[0] === 'Press ');
 
@@ -38,8 +40,10 @@ function readTip({ mode, key, pick, count }) {
   const words = p.parentElement;
   if (mode === 'back') { if (words.dataset.testRecent) { delete words.dataset.testRecent; words.classList.add('has-recent'); } return true; }
   if (words.classList.contains('has-recent')) { words.dataset.testRecent = '1'; words.classList.remove('has-recent'); }
-  if (mode === 'first') { localStorage.removeItem(key); window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: 'Claude Code' }); }
-  if (mode === 'pick') window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: 'Claude Code', random: () => (pick + 0.5) / count });
+  /* Whether the page is on a Mac, read as the page reads it (chat/media/chat.js tipMac). */
+  const mac = /^Mac/.test(navigator.platform || '');
+  if (mode === 'first') { localStorage.removeItem(key); window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: 'Claude Code', mac }); }
+  if (mode === 'pick') window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: 'Claude Code', random: () => (pick + 0.5) / count, mac });
   const ps = getComputedStyle(p);
   const caps = [...p.querySelectorAll('.empty-key')].map((k) => {
     const s = getComputedStyle(k), b = getComputedStyle(k, '::before'), r = k.getBoundingClientRect();
@@ -47,7 +51,7 @@ function readTip({ mode, key, pick, count }) {
     return { text: k.textContent, left: r.left, right: r.right, width: r.width, textWidth: rg.getBoundingClientRect().width, size: parseFloat(s.fontSize), weight: s.fontWeight, colour: s.color,
       edge: b.borderTopColor, top: parseFloat(b.borderTopWidth), bottom: parseFloat(b.borderBottomWidth), radius: parseFloat(b.borderTopLeftRadius), inset: parseFloat(b.top) };
   });
-  return { text: p.textContent.replace(/\s+/g, ' ').trim(), tip: p.classList.contains('empty-tip'), colour: ps.color, shown: p.getBoundingClientRect().width > 0, caps,
+  return { text: p.textContent.replace(/\s+/g, ' ').trim(), tip: p.classList.contains('empty-tip'), colour: ps.color, shown: p.getBoundingClientRect().width > 0, caps, mac,
     sent: localStorage.getItem(key), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
 }
 
@@ -84,11 +88,11 @@ async function run(t) {
     second = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: 't4-context-models' }, 'claude-empty-tips');
     if (!second) return;
     const b = await second.f.evaluate(readTip, { key: KEY });
-    const texts = TIPS.TIPS.map((_, i) => words(i));
+    const texts = TIPS.TIPS.map((_, i) => words(i, !!b && b.mac));
     check(!!b && b.shown && b.tip && texts.includes(b.text),
       'claude-empty-tips: a new conversation\'s empty page then shows one of the panel\'s eleven tips under the wordmark', { line: b, tips: texts });
     const c = await second.f.evaluate(readTip, { key: KEY, mode: 'pick', pick: SHIFT_TAB, count: TIPS.TIPS.length });
-    check(!!c && c.text === words(SHIFT_TAB) && c.caps.length === 2 && c.caps[0].text === 'Shift' && c.caps[1].text === 'Tab',
+    check(!!c && c.text === words(SHIFT_TAB, c.mac) && c.caps.length === 2 && c.caps[0].text === 'Shift' && c.caps[1].text === 'Tab',
       'claude-empty-tips: the tip "Press Shift Tab to switch modes" draws Shift and Tab as two key caps', c);
     if (c && c.caps.length === 2) {
       const [s, k] = c.caps;
