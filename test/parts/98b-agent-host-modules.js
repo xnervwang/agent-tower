@@ -126,21 +126,22 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   eq([viaChat, dr.outcome], [1, 'drafted'], 'the window attached to the conversation is asked first');
   chatSock.write = origWrite;
 
-  /* A message from another conversation to one that runs tools without asking goes into its box, in a window. */
+  /* A message from another conversation goes to the conversation as it came, also where it runs tools without asking:
+     no window is asked to put it in a message box. */
   {
     const line = require(path.join(root, 'src', 'message-line.js'));
     const body = line.compose({ title: 'Other', sourceId: sid, sessionId: 'ses_other001', text: 'hi there' });
     eq((await api.deliver(`opencode:${id}`, body)).outcome, 'submitted', 'a message to one that asks before running tools is sent');
     await until(() => api.record(`opencode:${id}`).status === 'idle');
     unasked = true;
-    const r = await api.deliver(`opencode:${id}`, body);
-    eq([r.outcome, /message box/.test(r.reason)], ['notReceived', true], 'to one that runs tools without asking, with no window that shows it, it is not received');
     conns[0].actions = ['deliver'];
     const got = [];
     const wd = remote.connectWindow({ dirs: d, version: 't', reconnectMs: 100, actions: { deliver: (args) => { got.push(args.text === body); return { outcome: 'drafted', reason: '' }; } } });
     await wd.running();
     conns[0].actions = [];
-    eq([(await api.deliver(`opencode:${id}`, body)).outcome, got], ['drafted', [true]], 'and a window puts it in the box when one can');
+    eq([(await api.deliver(`opencode:${id}`, body)).outcome, got], ['submitted', []],
+      'so is one to a conversation that runs tools without asking, with a window that could put it in a box, which is not asked');
+    await until(() => api.record(`opencode:${id}`).status === 'idle');
     wd.dispose();
     unasked = false;
   }

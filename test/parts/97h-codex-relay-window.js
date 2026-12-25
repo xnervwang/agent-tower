@@ -5,10 +5,9 @@
 'use strict';
 /*
  * The window's side of handing a Codex conversation something from elsewhere, as Codex's own extension does it: the
- * Codex source (chat/src/host/engine-source.js) sends a message into the turn that runs, and for a message from another
- * conversation that waits for the user it brings the chat tab forward without the focus while the page adds it after
- * what the box holds (chat/media/codex-composer.js heldText); a conversation that waits for an approval with its tab
- * closed still says which tool it waits for. A supervisor's notice folds to all of its lines on a Codex page
+ * Codex source (chat/src/host/engine-source.js) sends a message into the turn that runs, a message from another
+ * conversation as well where tools run unasked, neither bringing the chat tab forward nor putting it in the box; a
+ * conversation that waits for an approval with its tab closed still says which tool it waits for. A supervisor's notice folds to all of its lines on a Codex page
  * (chat/src/notices.js, chat/src/ui/view-model.js, chat/media/agent-own.js). And while the conversation host keeps the
  * supervisors, a window tells its chat pages when the host changes who supervises whom (src/supervisors/table-watch.js).
  * A supervisor's model change in a window that shows a conversation running in the host answers, tells and records the
@@ -50,8 +49,8 @@ module.exports = async ({ eq, root, tmp }) => {
       "what is handed to a Codex conversation goes into the turn that runs, as Codex's own extension hands it");
     conv.unasked = true;
     const message = `Message from "Other" (codex:${CX_GONE}), not from the user:\nCheck the totals.`;
-    eq([await codex.deliverAnswer(CX, message), drafted, revealed], [{ outcome: 'drafted' }, [[CX, message]], [[CX, 2, true]]],
-      'a message from another conversation for the user to send brings its tab forward without the focus, and goes in its box');
+    eq([await codex.deliverAnswer(CX, message), drafted, revealed, sent.slice(1)], [{ outcome: 'submitted' }, [], [], [[CX, message, { followUp: 'steer' }]]],
+      'a message from another conversation to one in Full access goes into the turn as it came: its tab is not brought forward, and nothing goes in its box');
     /* A conversation waiting for an approval with no page of it here, as the conversation host runs one. */
     rows = [{ id: CX_GONE, engine: 'codex', title: 'Gone', cwd: '/w', createdAt: 1, lastActiveAt: 2, status: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } }];
     const listed = (await codex.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX_GONE);
@@ -62,11 +61,8 @@ module.exports = async ({ eq, root, tmp }) => {
     one.dispose();
   }
 
-  /* ── The page: the box, and a notice folded to a line ── */
+  /* ── The page: a notice folded to a line ── */
   {
-    const CC = require(path.join(root, 'chat', 'media', 'codex-composer.js'));
-    eq([CC.heldText('', 'A'), CC.heldText('Mine', 'A'), CC.heldText('Mine\n', 'A'), CC.heldText('Mine ', 'A')], ['A', 'Mine A', 'Mine\nA', 'Mine A'],
-      "the box gets a message from another conversation after what it holds, as Codex's own page adds one");
     const { noticeParts } = require(path.join(root, 'chat', 'src', 'notices.js'));
     const notice = `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n- "[B0] Second conversation." (codex:${CX}) finished its turn.\n  Its reply began: "Checked the totals." / "Groceries are over."\n  Now: idle\nRead one with supervise_peek only if you need more.`;
     const p = noticeParts(notice);

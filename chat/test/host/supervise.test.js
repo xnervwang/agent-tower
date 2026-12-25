@@ -204,7 +204,7 @@ test("with deps.supervise the source lists 'supervise', and madeRequest hands 's
   assert.equal(neither.source.madeRequest, undefined);
 });
 
-test('a notice or a hand-off goes straight into a supervisor whose tools run unasked; a message from another conversation is only drafted', async () => {
+test('a notice, a hand-off and a message from another conversation go straight into a supervisor whose tools run unasked', async () => {
   const drafts = [];
   const s = await source({
     deliver: (id, text) => s.convs[id].send(text),
@@ -216,6 +216,6 @@ test('a notice or a hand-off goes straight into a supervisor whose tools run una
   const peer = `Message from "Docs pass" (${CX}), not from the user:\nMerge it.`;
   assert.deepEqual(await s.source.deliverAnswer(OC, notice, { deliveryId: 'n1' }), { outcome: 'submitted' });
   assert.deepEqual(await s.source.deliverAnswer(OC, handoff, { deliveryId: 'n2' }), { outcome: 'submitted' });
-  assert.equal((await s.source.deliverAnswer(OC, peer, { deliveryId: 'n3' })).outcome, 'drafted');
-  assert.deepEqual([s.convs[OC].sent, drafts], [[notice, handoff], [peer]]);
+  assert.deepEqual(await s.source.deliverAnswer(OC, peer, { deliveryId: 'n3' }), { outcome: 'submitted' });
+  assert.deepEqual([s.convs[OC].sent, drafts], [[notice, handoff, peer], []]);
 });

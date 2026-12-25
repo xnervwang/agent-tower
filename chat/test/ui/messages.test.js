@@ -177,12 +177,14 @@ test("the page learns this conversation's supervisors when it loads and once for
   } finally { chat.dispose(); }
 });
 
-test("a message held for the user goes into the page's box without taking the focus", async () => {
+test("the user's own answer goes into an empty box of the page without taking the focus, and the page marks no message held", async () => {
   const { panel, chat } = setup();
+  const held = [];
+  chat.onHeld = (on) => held.push(on);
   try {
     panel.fromPage({ type: 'ready' });
     await settle(5);
-    const text = message(SENDERS[0][1], 'Push the tag.');
+    const text = 'My answer to row 2 ("Which day?"):\nFriday.';
     const one = chat.draftMessage(text, 1000);
     const out = panel.posted.filter((m) => m.type === 'draftMessage').pop();
     assert.deepEqual([out.text, typeof out.id], [text, 'string']);
@@ -190,26 +192,19 @@ test("a message held for the user goes into the page's box without taking the fo
     assert.equal(await one, 'drafted');
     const two = chat.draftMessage(text, 1000);
     panel.fromPage({ type: 'messageDrafted', id: panel.posted.filter((m) => m.type === 'draftMessage').pop().id, ok: false, busy: true });
-    assert.equal(await two, 'busy');
+    assert.equal(await two, 'busy', 'a box that holds text is left as it is');
     assert.equal(await chat.draftMessage(text, 30), null, 'no answer in time');
     assert.equal(await chat.draftMessage('', 30), false);
+    panel.fromPage({ type: 'held', on: true });
     assert.ok(!panel.posted.some((m) => m.type === 'focus' || m.type === 'prefill'), 'the box is filled without taking the focus');
   } finally { chat.dispose(); }
-});
-
-test('the page says when its box holds a message from another conversation, and the hold ends with the tab', async () => {
-  const held = [];
-  const { panel, chat } = setup();
-  chat.onHeld = (on) => held.push(on);
-  try {
-    panel.fromPage({ type: 'ready' });
-    await settle(5);
-    panel.fromPage({ type: 'held', on: true });
-    panel.fromPage({ type: 'held', on: false });
-    panel.fromPage({ type: 'held', on: true });
-    assert.deepEqual(held, [true, false, true]);
-  } finally { chat.dispose(); }
-  assert.deepEqual(held, [true, false, true, false], 'closing the tab ends the hold');
+  assert.deepEqual(held, [], 'nothing marks the conversation as holding a message from another conversation');
+  const page = chatText.script();
+  const at = page.indexOf("m.type === 'draftMessage'");
+  const handler = page.slice(at, page.indexOf('} else if (m.type ===', at + 1));
+  assert.ok(at > 0 && /input\.value\.trim\(\)/.test(handler) && /busy: true/.test(handler), 'the page fills only an empty box');
+  assert.ok(!/heldLine|type: 'held'/.test(page), 'and marks nothing held');
+  assert.ok(!/draftMessage|messageDrafted/.test(fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8')), 'a Codex page takes none');
 });
 
 test("a message delivered during a turn is queued with its sender, and the model gets its first line", async () => {

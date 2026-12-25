@@ -44,8 +44,8 @@
  *      extra(): Codex's turnTrigger agent_tower_schedule). A turn begun since the wait ended is waited for again where
  *      the conversation would take the message into it (midTurnMessage 'steer'), up to TRIES times; where it keeps the
  *      message for a turn of its own ('queue'), the message is sent and the run's turn is the one after the running
- *      one. A message the window keeps in its message box (`drafted`: Claude Code does not trust the folder there) is
- *      failed, drafted; one whose taking is not known is unknown.
+ *      one. A message a window answers `drafted` for (one of an earlier build put it in the message box while Claude
+ *      Code did not trust the folder there) is failed, drafted; one whose taking is not known is unknown.
  *   6. Waits for the turn to end: failed when it ended in an error, done otherwise, with the turn's reply as the summary
  *      (the core takes its first paragraph and leaves out what looks like a credential). A Claude Code conversation
  *      whose mode could not be read before the message read wider after it pauses the task (permission-widened).
