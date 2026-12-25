@@ -35,6 +35,9 @@ const FLAG = '--allow-dangerously-skip-permissions';
 const INITIAL = 'agentTower.chat.claude.initialPermissionMode';
 const SOURCE = 'claude-code';
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+/* How long a page's mode list has to stay the same to count as settled, and the longest wait for that. */
+const STEADY_MS = 2000;
+const SETTLE_MS = 15000;
 
 /* In the page: the mode the select holds, the modes it offers, the mode button's icon, and with the mode menu open its
    rows, each with its mode, whether it is off, and its name's and icon's
@@ -97,6 +100,19 @@ async function run(t) {
       await sleep(200);
     }
     return { seen, warned };
+  };
+  /* Page `f`'s mode as readMode() reads it once the modes it offers have stayed the same for STEADY_MS (at most
+     SETTLE_MS on). */
+  const settled = async (f) => {
+    let last = await f.evaluate(readMode), since = Date.now();
+    const end = Date.now() + SETTLE_MS;
+    while (Date.now() < end && Date.now() - since < STEADY_MS) {
+      await sleep(200);
+      const x = await f.evaluate(readMode);
+      if (x.offered.join() !== last.offered.join()) since = Date.now();
+      last = x;
+    }
+    return last;
   };
   /* A new Claude Code conversation's page once its mode list has Bypass permissions: { id, f } or null. */
   const fresh = async (what) => {
@@ -198,11 +214,15 @@ async function run(t) {
     // In a conversation that has not been in it, Shift+Tab passes over it.
     const lead = await fresh('the supervisor');
     if (lead) {
-      const x = await lead.f.evaluate(readMode);
+      /* A new conversation's list can still lose Auto just after it opens, once the channel's models say none runs it,
+         so the modes to go round are those of the list once it has stopped changing, and the same after the round. */
+      const x = await settled(lead.f);
       const round = await shiftRound(lead.f, x.offered.length + 1);
+      const after = await lead.f.evaluate(readMode);
+      const others = after.offered.filter((v) => v !== 'bypassPermissions');
       check(x.mode !== 'bypassPermissions' && !round.warned && round.seen.length > 0 && !round.seen.includes('bypassPermissions')
-        && new Set(round.seen).size === x.offered.filter((v) => v !== 'bypassPermissions').length,
-      'in a conversation that has not been in Bypass permissions presses of Shift+Tab go round the other modes and never into it, with no warning', { ...round, offered: x.offered });
+        && after.offered.join() === x.offered.join() && new Set(round.seen).size === others.length && round.seen.every((v) => others.includes(v)),
+      'in a conversation that has not been in Bypass permissions presses of Shift+Tab go round the other modes and never into it, with no warning', { ...round, offered: x.offered, after: after.offered });
     }
 
     // A supervisor picks it as any conversation does.
