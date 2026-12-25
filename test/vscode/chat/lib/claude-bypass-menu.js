@@ -15,14 +15,16 @@
  *   agreed        in that conversation, once in it, the row and Shift+Tab take the mode again with no warning, and
  *                 presses of Shift+Tab go round every mode, Bypass permissions among them
  *   not agreed    in a conversation that has not been in it, presses of Shift+Tab go round the other modes and never
- *                 into it, with no warning
+ *                 into it, with no warning: a new one with no mode used last, whose program answers initialize late,
+ *                 the modes read once its mode button is no longer pending, which is once that answer's options came
  *   opened again  the conversation in Bypass permissions, its tab closed and opened again, is in it, with no warning
  *   new           a new conversation while agentTower.chat.claude.initialPermissionMode is bypassPermissions starts in
  *                 it, with no warning
  *   a supervisor  a conversation that leads another (the supervisors' table) has the row to pick like any other, and
  *                 Enter in the warning takes it
  * The program starts with --allow-dangerously-skip-permissions each time. The channel setting, the initial mode
- * setting, the theme, the supervisors' table and the tabs are put back as they were.
+ * setting, the mode used last (api.test.claudeLastMode), the theme, the supervisors' table and the tabs are put back as
+ * they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,13 +37,15 @@ const FLAG = '--allow-dangerously-skip-permissions';
 const INITIAL = 'agentTower.chat.claude.initialPermissionMode';
 const SOURCE = 'claude-code';
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
-/* How long a page's mode list has to stay the same to count as settled, and the longest wait for that. */
-const STEADY_MS = 2000;
-const SETTLE_MS = 15000;
+const CHANNELS = 'agentTower.chat.claude.channels';
+/* How long the stand-in reads nothing after it starts in the conversation that has not been in Bypass permissions, so
+   that its page draws the modes offered before the program's answer to initialize changes them. */
+const LATE_MS = 3000;
 
-/* In the page: the mode the select holds, the modes it offers, the mode button's icon, and with the mode menu open its
-   rows, each with its mode, whether it is off, and its name's and icon's
-   colours, with the colour the theme's error foreground gives in the menu. */
+/* In the page: the mode the select holds, the modes it offers, whether the mode button is pending (no mode named yet,
+   media/claude-start-pills.js), the mode button's icon, and with the mode menu open its rows, each with its mode,
+   whether it is off, and its name's and icon's colours, with the colour the theme's error foreground gives in the
+   menu. */
 function readMode() {
   const sel = document.getElementById('mode');
   const pick = document.querySelector('.send-group .mode-pick');
@@ -52,8 +56,8 @@ function readMode() {
   if (menu) { const p = document.createElement('span'); p.style.color = 'var(--vscode-errorForeground)'; menu.append(p); error = getComputedStyle(p).color; p.remove(); }
   const rows = menu ? [...menu.querySelectorAll('.mode-row')].map((r) => ({ mode: r.dataset.mode || '', off: r.classList.contains('off') || r.getAttribute('aria-disabled') === 'true',
     current: r.classList.contains('current'), name: color(r.querySelector('.menu-name')), icon: color(r.firstElementChild) })) : [];
-  return { mode: sel ? sel.value : '', offered: sel ? [...sel.options].filter((o) => !o.disabled).map((o) => o.value) : [], pill: icon ? icon.dataset.mode || '' : '',
-    menu: !!menu, rows, error };
+  return { mode: sel ? sel.value : '', offered: sel ? [...sel.options].filter((o) => !o.disabled).map((o) => o.value) : [],
+    pending: !!(pick && pick.hasAttribute('data-pending')), pill: icon ? icon.dataset.mode || '' : '', menu: !!menu, rows, error };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
@@ -101,19 +105,12 @@ async function run(t) {
     }
     return { seen, warned };
   };
-  /* Page `f`'s mode as readMode() reads it once the modes it offers have stayed the same for STEADY_MS (at most
-     SETTLE_MS on). */
-  const settled = async (f) => {
-    let last = await f.evaluate(readMode), since = Date.now();
-    const end = Date.now() + SETTLE_MS;
-    while (Date.now() < end && Date.now() - since < STEADY_MS) {
-      await sleep(200);
-      const x = await f.evaluate(readMode);
-      if (x.offered.join() !== last.offered.join()) since = Date.now();
-      last = x;
-    }
-    return last;
-  };
+  /* The stand-in's channel, with `env` added to its environment. */
+  const channelOf = (env = {}) => ({ name: 'Stand-in bypass menu', program: process.execPath, args: [STAND_IN],
+    env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: '', CLAUDE_STAND_IN_TRANSCRIPT: '1', ...env } });
+  /* The mode used last, which a new conversation starts in, as the window tests' handle api.test.claudeLastMode gives
+     it; null where the window has no such handle. */
+  const lastWas = ext ? await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null) : null;
   /* A new Claude Code conversation's page once its mode list has Bypass permissions: { id, f } or null. */
   const fresh = async (what) => {
     const c = await k.open();
@@ -123,8 +120,7 @@ async function run(t) {
     return check(!!listed, `the mode list of the page has Bypass permissions (${what})`, await c.f.evaluate(readMode)) ? c : null;
   };
   try {
-    await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in bypass menu', program: process.execPath, args: [STAND_IN],
-      env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: '', CLAUDE_STAND_IN_TRANSCRIPT: '1' } }]);
+    await k.setting(CHANNELS, [channelOf()]);
     await k.setting(INITIAL, '');
     await theme('Default Dark Modern');
     const trust = await k.trust(folder);
@@ -209,20 +205,29 @@ async function run(t) {
       const x = await until(async () => { const y = await n.f.evaluate(readMode); return y.mode === 'bypassPermissions' ? y : null; }, 10000, 200) || await n.f.evaluate(readMode);
       check(x.mode === 'bypassPermissions' && !(await BW.read(page)), 'with agentTower.chat.claude.initialPermissionMode set to bypassPermissions a new conversation starts in it, with no warning', x);
     }
-    await k.setting(INITIAL, initialWas);
+    await k.setting(INITIAL, '');
 
     // In a conversation that has not been in it, Shift+Tab passes over it.
+    /* The modes it goes round are those of the options its program's answer to initialize brings: the list drawn before
+       that answer still has Auto, which the answer takes out where no model of the program runs auto mode
+       (src/engines/claude/conversation.js options(), program-dialogs.js autoModeOf()). With the initial mode setting
+       on "last used" and no mode used last, nothing names the new conversation's mode before that answer, so its mode
+       button stays pending until the options the answer brings (media/chat.js applyOptions(), paintModePill()): the
+       list is read once the mark has gone and the select holds a mode. The program reads nothing for LATE_MS after it
+       starts, so that its answer comes after the page has drawn the list it changes. */
+    const cleared = lastWas !== null && await ext('return api.test.claudeLastMode(arg);', '').catch(() => false);
+    await k.setting(CHANNELS, [channelOf({ CLAUDE_STAND_IN_START_MS: String(LATE_MS) })]);
     const lead = await fresh('the supervisor');
     if (lead) {
-      /* A new conversation's list can still lose Auto just after it opens, once the channel's models say none runs it,
-         so the modes to go round are those of the list once it has stopped changing, and the same after the round. */
-      const x = await settled(lead.f);
-      const round = await shiftRound(lead.f, x.offered.length + 1);
-      const after = await lead.f.evaluate(readMode);
-      const others = after.offered.filter((v) => v !== 'bypassPermissions');
-      check(x.mode !== 'bypassPermissions' && !round.warned && round.seen.length > 0 && !round.seen.includes('bypassPermissions')
-        && after.offered.join() === x.offered.join() && new Set(round.seen).size === others.length && round.seen.every((v) => others.includes(v)),
-      'in a conversation that has not been in Bypass permissions presses of Shift+Tab go round the other modes and never into it, with no warning', { ...round, offered: x.offered, after: after.offered });
+      const x = cleared ? await until(async () => { const y = await lead.f.evaluate(readMode); return y.mode && !y.pending ? y : null; }, 30000, 100) : null;
+      if (check(!!x, 'with no mode used last, a new conversation\'s mode button is no longer pending once its program has answered, and holds a mode', { cleared, now: await lead.f.evaluate(readMode) })) {
+        const round = await shiftRound(lead.f, x.offered.length + 1);
+        const after = await lead.f.evaluate(readMode);
+        const others = x.offered.filter((v) => v !== 'bypassPermissions');
+        check(x.mode !== 'bypassPermissions' && !round.warned && round.seen.length > 0 && !round.seen.includes('bypassPermissions')
+          && after.offered.join() === x.offered.join() && new Set(round.seen).size === others.length && round.seen.every((v) => others.includes(v)),
+        'in a conversation that has not been in Bypass permissions presses of Shift+Tab go round the other modes and never into it, with no warning', { ...round, offered: x.offered, after: after.offered });
+      }
     }
 
     // A supervisor picks it as any conversation does.
@@ -254,6 +259,7 @@ async function run(t) {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     for (const id of ids) await k.close(id);
     await k.setting(INITIAL, initialWas).catch(() => {});
+    if (lastWas !== null) await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
     await k.putBack(was).catch(() => {});
     await sleep(500);
   }
