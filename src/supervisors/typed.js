@@ -13,6 +13,9 @@
  *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms, alone on its
  *                        line; kept KEEP_MS
  *   <dir>/arrived-from/<hash>  that time again and, on the next line, that supervisor's key; kept KEEP_MS
+ *   <dir>/messaged-from/<hash> { <key>: at }, when each of the conversations that last sent the conversation with that
+ *                        key a message through Agent Tower or with Claude Code's SendMessage did so (messageSender()),
+ *                        the MAX_SENDERS latest; kept KEEP_MS
  *
  * Windows of every build read and write these. The earliest read an arrived file as one number, so it holds the time
  * alone; the supervisor's key, which they do not know of, is in the file beside it, which counts only while its time is
@@ -28,11 +31,16 @@
  *                      time steward-peek.py --said prints, from the transcript), or null
  *   knows(k, at)       whether it has followed the conversation since before `at`, so that typedAt() can tell
  *   arrivedAt(k)       when the latest message a supervisor sent reached it, or 0
- *   arrivedFrom(k)     { s, at }: the supervisor that sent that message and the same time, or null
+ *   arrivedFrom(k)     { s, at }: the supervisor that sent that message and the same time, with `messages`, { <key>: at },
+ *                      when the conversations that sent it a message through Agent Tower or with SendMessage last did
+ *                      so, while there are any; { s: '', at: 0, messages } when no supervisor's message is known; or null
  * A synthetic message, a hook's, a notice and a message from another conversation (chat/src/notices.js notTyped) are not
  * typed. A supervisor's message counts as typed, as the engines count it, and arrivedAt() says when the latest one
  * reached the conversation, a moment after the relay handed it over. With `dir`, that moment is also written to
- * <dir>/arrived/<hash of k>, so that a window learns it of a conversation another window shows.
+ * <dir>/arrived/<hash of k>, so that a window learns it of a conversation another window shows. A message another
+ * conversation sent still does not count as typed; `messages` only tells the notices which conversation's message
+ * started a turn, as a supervisor may ask a conversation it leads something that way (service.js started), and with
+ * `dir` it is written to <dir>/messaged-from/<hash of k> too.
  *
  * No editor API here.
  */
@@ -41,13 +49,18 @@ const path = require('path');
 const { writeAtomic } = require('../files');
 const { textHash } = require('./table');
 const { isNotice } = require('../../chat/src/notices');
-const { isMessage } = require('../../chat/src/shared/message-line');
+const { isMessage, messageFrom } = require('../../chat/src/shared/message-line');
 const { senderOf } = require('../supervisor-line');
+const keys = require('./keys');
 
 const TYPED_DIR = 'typed';
 const ARRIVED_DIR = 'arrived';
 const ARRIVED_FROM_DIR = 'arrived-from';
+const MESSAGED_DIR = 'messaged-from';
 const KEEP_MS = 24 * 3600000;
+/* How many senders of messages through Agent Tower or SendMessage a conversation's record keeps, the latest first. */
+const MAX_SENDERS = 20;
+const MESSAGE_WHY = 'it is a message from another conversation through Agent Tower';
 /* How many of the messages typed in a conversation are kept for typedAt(), and how far from the second it names one
    may be: the engine stamps a message when it is sent, the transcript a moment later. */
 const RECENT = 20;
@@ -66,7 +79,7 @@ function noteTyped(dir, text, now = Date.now()) {
   } catch (_) { return false; }
   if (now - prunedAt > PRUNE_MS) {
     prunedAt = now;
-    for (const each of [folder, path.join(dir, ARRIVED_DIR), path.join(dir, ARRIVED_FROM_DIR)]) {
+    for (const each of [folder, path.join(dir, ARRIVED_DIR), path.join(dir, ARRIVED_FROM_DIR), path.join(dir, MESSAGED_DIR)]) {
       try {
         for (const n of fs.readdirSync(each)) {
           const f = path.join(each, n);
@@ -98,8 +111,43 @@ function whyNotTyped(ev, text) {
   const t = text.replace(/^\s+/, '');
   if (t.startsWith('Handoff from ')) return 'it is a handoff from a managed conversation';
   if (isNotice(t)) return 'it is a supervisor notice';
-  if (isMessage(t)) return 'it is a message from another conversation through Agent Tower';
+  if (isMessage(t)) return MESSAGE_WHY;
   return '';
+}
+
+/*
+ * The conversation that sent message `ev` (its text `text`, `why` as whyNotTyped() gives it) through Agent Tower or
+ * with Claude Code's SendMessage, keyed as the supervisors' table keys it; '' for any other message, or when the sender
+ * is not named. A message through Agent Tower is typed into the conversation under its first line (src/messages.js),
+ * which names the sender; one sent with SendMessage counts only with `fromSession`, the session id that Claude Code's
+ * record of the sending process gives (src/engines/claude/mapper.js peerSession), and not by the name it was sent
+ * under (`from`), which any conversation may take.
+ */
+function messageSender(ev, text, why) {
+  if (why === MESSAGE_WHY) {
+    const m = messageFrom(text.replace(/^\s+/, ''));
+    return m ? keys.managedId(m.key) : '';
+  }
+  if (ev.synthetic === true && ev.origin === 'peer' && typeof ev.fromSession === 'string') return keys.managedId(ev.fromSession);
+  return '';
+}
+
+/* `by`, { <key>: at }, with only well-formed keys and times of the last KEEP_MS, the MAX_SENDERS latest. */
+function sendersIn(by) {
+  const now = Date.now();
+  const list = Object.entries(by && typeof by === 'object' && !Array.isArray(by) ? by : {})
+    .map(([k, at]) => [k, Number(at) || 0])
+    .filter(([k, at]) => keys.managedId(k) === k && at > 0 && now - at < KEEP_MS)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_SENDERS);
+  return Object.fromEntries(list);
+}
+
+/* The later time of each sender in `a` and `b`. */
+function laterOf(a, b) {
+  const out = Object.assign({}, a);
+  for (const [k, at] of Object.entries(b || {})) if (!(out[k] >= at)) out[k] = at;
+  return sendersIn(out);
 }
 
 function createLastTyped({ onEvent, dir = '' } = {}) {
@@ -108,9 +156,23 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
   const recent = new Map();
   const since = new Map();
   const arrived = new Map(), arrivedBy = new Map();
+  /* Each conversation's senders of messages through Agent Tower or SendMessage, { <key>: at }. */
+  const messaged = new Map();
   const keep = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > MAX_KEPT) m.delete(m.keys().next().value); };
   const fileOf = (k) => path.join(dir, ARRIVED_DIR, textHash(String(k)));
   const fromFileOf = (k) => path.join(dir, ARRIVED_FROM_DIR, textHash(String(k)));
+  const messagedFileOf = (k) => path.join(dir, MESSAGED_DIR, textHash(String(k)));
+  const readMessaged = (k) => {
+    if (!dir) return {};
+    try { return sendersIn(JSON.parse(fs.readFileSync(messagedFileOf(k), 'utf8'))); } catch (_) { return {}; }
+  };
+  /* What the file holds and `by`, the later time of each sender winning, as another place may have written it. */
+  const writeMessaged = (k, by) => {
+    try {
+      fs.mkdirSync(path.join(dir, MESSAGED_DIR), { recursive: true });
+      writeAtomic(messagedFileOf(k), JSON.stringify(laterOf(readMessaged(k), by)) + '\n');
+    } catch (_) { /* this place's own record still holds it */ }
+  };
   /* The file with the key first and the arrived file last, so that a reader that finds the new time finds its key. */
   const write = (k, at, s) => {
     try {
@@ -132,6 +194,11 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
       const why = whyNotTyped(ev, text);
       if (!since.has(x.key)) keep(since, x.key, at);
       keep(all, x.key, (all.get(x.key) || []).concat({ at, why }).slice(-RECENT));
+      const by = messageSender(ev, text, why);
+      if (by) {
+        keep(messaged, x.key, laterOf(messaged.get(x.key), { [by]: at }));
+        if (dir) writeMessaged(x.key, { [by]: at });
+      }
       if (why) return;
       keep(last, x.key, { text, at });
       keep(recent, x.key, (recent.get(x.key) || []).concat({ text, at }).slice(-RECENT));
@@ -182,11 +249,15 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
     arrivedAt: (k) => Math.max(arrived.get(String(k || '')) || 0, fromFile(String(k || ''))),
     arrivedFrom: (k) => {
       const key = String(k || ''), here = arrived.get(key) || 0, file = recordOf(key);
-      if (here >= file.at && here) return { s: arrivedBy.get(key) || '', at: here };
-      return file.at && file.s ? { s: file.s, at: file.at } : null;
+      const by = laterOf(readMessaged(key), messaged.get(key));
+      const more = Object.keys(by).length ? { messages: by } : null;
+      if (here >= file.at && here) return Object.assign({ s: arrivedBy.get(key) || '', at: here }, more);
+      if (file.at && file.s) return Object.assign({ s: file.s, at: file.at }, more);
+      return more ? Object.assign({ s: '', at: 0 }, more) : null;
     },
-    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; for (const m of [last, all, recent, since, arrived, arrivedBy]) m.clear(); },
+    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; for (const m of [last, all, recent, since, arrived, arrivedBy, messaged]) m.clear(); },
   };
 }
 
-module.exports = { noteTyped, typedForOthers, createLastTyped, whyNotTyped, TYPED_DIR, ARRIVED_DIR, ARRIVED_FROM_DIR, KEEP_MS, SAID_SLACK_MS };
+module.exports = { noteTyped, typedForOthers, createLastTyped, whyNotTyped, messageSender, TYPED_DIR, ARRIVED_DIR, ARRIVED_FROM_DIR, MESSAGED_DIR, MAX_SENDERS, KEEP_MS,
+  SAID_SLACK_MS };

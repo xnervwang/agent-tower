@@ -14,7 +14,10 @@
  *              longer asked: its lead only
  *   done       the first turn to end after the supervisor's latest message reached it (`started`): that supervisor only,
  *              once per message, as its file in NOTICES_DIR records (`reported`); not when the user typed in it after
- *              that message. A later turn, started by its background work's end, a notice or a hook, is not told of.
+ *              that message. A message its lead sent it through Agent Tower or with Claude Code's SendMessage counts as
+ *              the lead's message, as one it relays does (service.js started); one another conversation sent that way,
+ *              an observing supervisor's too, is no supervisor's. A later turn, started by its background work's end, a
+ *              notice or a hook, is not told of.
  *              When that turn ended with an error (`failed`, heard no earlier than LATE_MS before the message reached
  *              it and no later than LATE_MS after the pass that saw the turn end), the notice quotes the error, and that
  *              failed turn counts as told, so that no `failed` notice follows for it
@@ -104,7 +107,8 @@
  *                      `failed`, optional, { at, error } when its latest turn ended with an error, as the same places
  *                      heard it (turn-ends.js createFailedTurns)
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
- *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
+ *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or '': one it
+ *                      relayed, or, for its lead, one it sent through Agent Tower or with SendMessage
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
  *   graceMs            optional: UNWOKEN_GRACE_MS in its place
  *   failedMs           optional: FAILED_MS in its place
