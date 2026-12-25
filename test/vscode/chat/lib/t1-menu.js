@@ -98,8 +98,9 @@ const sentIn = (log) => linesOf(log).filter((l) => typeof l.received === 'string
 /* The page's note of the Enters in its message box (watchEnters), under this name on its window. */
 const ENTERS = '__agentTowerTestEnters';
 /* In the page: from now on, notes each Enter that reaches the message box, with the words the box held as the key
-   came. An Enter the page holds back until it has heard from its host (media/early-send.js) is noted when the page
-   does it again. Gives how many Enters are noted so far; a page loaded again starts a note of its own. */
+   came and, once the page is done with the key, whether it took them (they are no longer in the box). An Enter the
+   page holds back until it has heard from its host (media/early-send.js) is noted when the page does it again. Gives
+   how many Enters are noted so far; a page loaded again starts a note of its own. */
 function watchEnters(key) {
   if (!Array.isArray(window[key])) {
     const seen = [];
@@ -107,16 +108,19 @@ function watchEnters(key) {
     window.addEventListener('keydown', (e) => {
       const box = document.getElementById('input');
       if (e.key !== 'Enter' || !box || e.target !== box) return;
-      seen.push({ words: box.value });
+      const at = { words: box.value, taken: null };
+      seen.push(at);
+      setTimeout(() => { at.taken = box.value !== at.words; }, 0);
     }, true);
   }
   return window[key].length;
 }
-/* In the page: how many of the Enters noted after the first `from` found `words` in the box. Each of them gave the
-   page the words, which it sends, or keeps until it can, and whose box it empties once its panel took them. */
+/* In the page: of the Enters noted after the first `from`, how many found `words` in the box and the page took them,
+   and how many found them and the page is not done with yet. */
 function entersSince({ key, from, words }) {
   const seen = Array.isArray(window[key]) ? window[key] : [];
-  return { found: seen.slice(seen.length < from ? 0 : from).filter((x) => x.words === words).length };
+  const mine = seen.slice(seen.length < from ? 0 : from).filter((x) => x.words === words);
+  return { taken: mine.filter((x) => x.taken === true).length, pending: mine.filter((x) => x.taken === null).length };
 }
 
 /* `t` as run.js gives it: { page, call, check, shot, until, sleep, folder, root }. */
@@ -179,12 +183,10 @@ function kit(t) {
       return got || null;
     },
     /* Sends `words` from the box of page `f`, the conversation's stand-in writing to `log`, and resolves whether it
-       went: the stand-in read it, or the page draws it as a message. Enter is pressed again while the box holds the
-       words: the page keeps the words of a message it sent until its panel says it took it, and sends one that has
-       waited for that too long again under the id it went with, which the panel takes once (media/chat.js sendWaits);
-       one the page gave back to the box is sent again. An empty box is typed into again only when the box lost the
-       words before any Enter found them there: the page empties the box of one an Enter gave it once its panel took
-       it, before the log draws it, however long its host takes, and typing it again then would send it twice. */
+       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again.
+       An empty box is typed into again only when the box had lost the words before an Enter could take them: one the
+       page took is on its way, to be drawn once the host has it (or given back), however long that takes, and typing
+       it again would send it twice. */
     send: async (f, log, words, ms = 20000) => {
       const before = sentIn(log).length;
       const went = () => sentIn(log).length > before;
@@ -199,7 +201,7 @@ function kit(t) {
         if (!x.input) {
           await f.evaluate(watchEnters, ENTERS);
           const e = await f.evaluate(entersSince, { key: ENTERS, from, words });
-          if (!e.found) { await f.fill('#input', words); await f.press('#input', 'Enter'); }
+          if (!e.taken && !e.pending) { await f.fill('#input', words); await f.press('#input', 'Enter'); }
         }
         return null;
       }, ms, 1000);
