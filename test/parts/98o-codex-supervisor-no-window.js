@@ -129,14 +129,14 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       ['refused', 'the call the request carries does not ask for what the request says', true], 'a close request in the Codex supervisor\'s name whose call names the relay script is refused');
 
     /* The same close made with its tool: the host takes it as the supervisor's own call and carries it out, and with no
-       window, no tab of it is open anywhere; with no call for it, it is refused. An open of another agent with a model
-       gets as far as the folder, which no window has first. */
+       window, no tab of it is open anywhere, so there is none to close; with no call for it, it is refused. An open of
+       another agent with a model needs no window, and gets as far as the model, which that agent does not list. */
     const byTool = await turnCalling('supervise_close', { thread: S, to: kC });
     const uncalled = await callTool('supervise_close', { thread: S, to: kC, confirmed: true });
     const opened = await turnCalling('supervise_open', { thread: S, folder: base, text: 'Start on the docs.', agent: 'codex', model: 'gpt-5.1' });
     eq([byTool.isError, byTool.text, uncalled.isError, /Codex does not confirm that this conversation itself ran supervise_close/.test(uncalled.text),
-      opened.isError, /^Not done: no VS Code window has .* as its first folder/.test(opened.text)],
-    [true, 'Not done: no VS Code window on this machine has a tab of it open.', true, true, true, true],
+      opened.isError, /^Not done: Codex cannot start a conversation with gpt-5\.1; it can start with: /.test(opened.text)],
+    [true, 'Not done: no VS Code window on this machine has a tab of it open, so there is no tab to close; it goes on in the background as before.', true, true, true, true],
     'the Codex supervisor\'s supervise_close is confirmed from its own call and carried out by the host, one it did not call is refused, and its supervise_open reaches the host\'s checks');
 
     /* What the plugin's supervisor skill tells the model, which the above bears out. */

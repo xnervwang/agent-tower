@@ -96,6 +96,20 @@ module.exports = async ({ eq, tmp, root }) => {
       '--close of a Codex or OpenCode conversation writes a request for its key, with --confirmed when given, and prints that it was closed');
     eq([busy.code, busy.out], [1, 'Not done: busy: it is working; ask the user, and run --close --confirmed if they still want it closed'],
       'when the window refuses a close because the conversation is busy, the script prints the window\'s reason');
+    const untabbed = await relay(LEAD, ['--close', CX], { answer: () => ({ outcome: 'submitted',
+      reason: 'it had no tab open; it is a temporary conversation, so it is deleted 10 minutes after its turn ends, unless a window opens it first' }) });
+    eq([untabbed.code, untabbed.out], [0, 'Closed: it had no tab open; it is a temporary conversation, so it is deleted 10 minutes after its turn ends, unless a window opens it first.'],
+      'a close of one with no tab prints what closing it did, as the conversation host says it');
+  }
+
+  /* --open whose first message did not go */
+  {
+    const folder = path.dirname(dir);
+    const unsent = await relay(LEAD, ['--open', folder], { input: 'Count the rows.', answer: () => ({ outcome: 'notReceived', reason: 'it waits for the user to approve a command',
+      opened: true, sessionId: '6c000000-0000-4000-8000-0000000000e5', shown: 'none', ticked: true }) });
+    eq([unsent.code, unsent.out.split('\n')], [1, ['Opened a new conversation with no tab, but the message was not sent: it waits for the user to approve a command. '
+      + 'It is now ticked for you in the Supervisor panel. You are its lead supervisor.', 'Session id: 6c000000-0000-4000-8000-0000000000e5']],
+    'one started whose first message did not go is said to be opened, with its session id, so that it is resumed rather than opened again');
   }
 
   /* --resume */
