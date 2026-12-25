@@ -266,13 +266,58 @@ function installedPrograms({ env = process.env, platform = process.platform, hom
   ];
 }
 
-/* Whether `f` is a file a process can be started from; on Windows any file. */
-function startable(f, platform) {
+/* Whether `f` is a file a process can be started from; on Windows any file. `fsx` is fs, for the checks. */
+function startable(f, platform, fsx = fs) {
   let st;
-  try { st = fs.statSync(f); } catch (_) { return false; }
+  try { st = fsx.statSync(f); } catch (_) { return false; }
   if (!st.isFile()) return false;
   if (platform === 'win32') return true;
-  try { fs.accessSync(f, fs.constants.X_OK); return true; } catch (_) { return false; }
+  try { fsx.accessSync(f, fs.constants.X_OK); return true; } catch (_) { return false; }
+}
+
+/* The names OpenAI's desktop app has had on macOS: ChatGPT.app, and Codex.app before it, which an app installed under
+   that name keeps, as Sparkle updates it in place. */
+const DESKTOP_APPS = ['ChatGPT.app', 'Codex.app'];
+/* The name of each folder the Windows app copies its programs into: 16 lowercase hex digits of their digest. */
+const DESKTOP_COPY = /^[0-9a-f]{16}$/;
+
+/*
+ * The codex OpenAI's ChatGPT desktop app ships, which it does not put on PATH. On macOS the app's
+ * Contents/Resources/codex-cli/bin/codex, the entry point its codex-package.json names, for each of DESKTOP_APPS in
+ * /Applications, then ~/Applications. On Windows the app is an MSIX package, whose files under WindowsApps it does not
+ * run: it copies codex.exe with the programs it needs beside it to %LOCALAPPDATA%\OpenAI\Codex\bin\<DESKTOP_COPY>\ and
+ * runs that copy, making a folder of another name when its codex changes and removing the old one when it can; the
+ * newest such folder that holds codex.exe is taken. None elsewhere. Each call looks again.
+ *   applications   in place of /Applications, and fsx (fs) for the checks
+ */
+function desktopPrograms({ env = process.env, platform = process.platform, home = os.homedir(), applications = '/Applications', fsx = fs } = {}) {
+  if (platform === 'darwin') {
+    const p = path.posix;
+    return DESKTOP_APPS.flatMap((app) => [applications, p.join(home, 'Applications')].map((dir) => p.join(dir, app, 'Contents', 'Resources', 'codex-cli', 'bin', 'codex')));
+  }
+  if (platform !== 'win32') return [];
+  const p = path.win32;
+  const local = (typeof env.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim()) || p.join(home, 'AppData', 'Local');
+  const bin = p.join(local, 'OpenAI', 'Codex', 'bin');
+  let names;
+  try { names = fsx.readdirSync(bin); } catch (_) { return []; }
+  let newest = '';
+  let at = -Infinity;
+  for (const name of names) {
+    if (!DESKTOP_COPY.test(name)) continue;
+    const dir = p.join(bin, name);
+    let st;
+    try { st = fsx.statSync(dir); } catch (_) { continue; }
+    if (!st.isDirectory() || !startable(p.join(dir, 'codex.exe'), platform, fsx)) continue;
+    if (st.mtimeMs > at) { newest = p.join(dir, 'codex.exe'); at = st.mtimeMs; }
+  }
+  return newest ? [newest] : [];
+}
+
+/* The first of desktopPrograms() that can be started, or ''. */
+function desktopCodex(o = {}) {
+  const platform = o.platform || process.platform;
+  return desktopPrograms(o).find((f) => startable(f, platform, o.fsx || fs)) || '';
 }
 
 /* The first of installedPrograms() that can be started without a shell: a codex.cmd stands for the codex.exe behind it
@@ -292,15 +337,17 @@ function installedCodex({ env = process.env, platform = process.platform, arch =
  * The codex a channel that names none runs: the one Codex's VS Code extension ships, which its panel runs (it runs its
  * chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one on PATH),
  * else the first codex on PATH (onPath, which fills `skipped`), else one where Codex's installers put it
- * (installedCodex). Each is looked for at each call, so a codex installed meanwhile is found without a reload. The
- * engine's program() and the window's work plan pass (chat/src/host/codex-work-plan.js) both pick it here, so the plugin
- * is installed by the program the conversations run. `extension` is the folder VS Code reports for Codex's extension
+ * (installedCodex), else the one OpenAI's ChatGPT desktop app ships (desktopCodex): a codex the user installed for the
+ * terminal is the one a terminal there runs, and comes before one an app brought along. Each is looked for at each
+ * call, so a codex installed meanwhile, or a new copy the desktop app made, is found without a reload. The engine's
+ * program() and the window's work plan pass (chat/src/host/codex-work-plan.js) both pick it here, so the plugin is
+ * installed by the program the conversations run. `extension` is the folder VS Code reports for Codex's extension
  * (ctx.codexSettings().extensionPath): VS Code started with --extensions-dir keeps its extensions outside the home
- * folder, where codexExtension() does not look.
+ * folder, where codexExtension() does not look. `applications` and `fsx` go to desktopPrograms(), for the checks.
  */
-function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], extension = '' } = {}) {
+function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], extension = '', applications, fsx } = {}) {
   return bundledCodex(extension, { platform, arch }) || bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped })
-    || installedCodex({ env, platform, arch, home, skipped }) || '';
+    || installedCodex({ env, platform, arch, home, skipped }) || desktopCodex({ env, platform, home, applications, fsx }) || '';
 }
 
 /* The folder of Codex's extension the window's VS Code reports, as ctx.codexSettings() gives it, or ''. */
@@ -2167,4 +2214,4 @@ function createEngine(ctx = {}) {
   return engine;
 }
 
-module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, installedPrograms, installedCodex, ID, LABEL };
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, installedPrograms, installedCodex, desktopPrograms, desktopCodex, ID, LABEL };
