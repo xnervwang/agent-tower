@@ -61,9 +61,14 @@
  * to that entry as its successor and relays each conversation the earlier host still has (relay.js). The earlier host
  * lets go of each conversation once its turn is over and nothing of it runs or waits (movesNow()): its program stops as
  * the idle close stops it, and the successor opens it again from the engine's records, its windows reading it whole.
- * New conversations start in the successor. When what is left has work going on and no turn (leavesNow()), the earlier
- * host hands it over at once as above, the successor taking the programs and journals on once it has gone; when nothing
- * is left, it exits. The successor takes no hand-over request of its own while the earlier host runs.
+ * A successor of the earlier host's own build, which asks it to stop nothing (stopEarlier()), as one that took its lock
+ * as stale, gets each conversation that runs a turn or work in the background with its program as it runs instead
+ * (leavesRunningNow(), leaveOut(), the engine's leaveOne()), and takes that program on before it opens the conversation
+ * (takeMovedOn()). New conversations start in the successor. When what is left has work going on and no turn
+ * (leavesNow()), the earlier host hands it over at once as above, the successor taking the programs and journals on once
+ * it has gone; when nothing is left, it exits. The successor takes no hand-over request of its own while the earlier host
+ * runs. Once that host has gone, its folder, and that of any other instance whose process is gone, is removed
+ * (cleanupInstances()).
  *
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
  * (reportsPending in contract.js), the conversation's latest `pending` list is empty (before its first one, when no
@@ -346,6 +351,9 @@ const MOVED = 'it moved to the conversation host of a newer build';
    it tries meanwhile (openLocalWhenFree()). */
 const HOME_WAIT_MS = 30000;
 const HOME_STEP_MS = 500;
+/* An instance folder that names no process is left while it changed this recently: a host that is starting makes it
+   before it writes its state (cleanupInstances()). */
+const YOUNG_INSTANCE_MS = 60000;
 /* The kinds a pending item may have (src/engines/contract.js). */
 const PENDING_KINDS = Object.freeze(['timer', 'loop', 'monitor', 'wakeUp', 'goal', 'command', 'subagent']);
 
@@ -924,14 +932,53 @@ function createHost(deps) {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
     return !(e && e.sharedProgram === true && retiring && retiring.opencode);
   }
+  /*
+   * Whether `rec` goes to the newer host now with its program as it runs (leaveOut()), where moving it (movesNow())
+   * would wait for its turn or its work: the newer host is of this host's own build, which asks this one to stop nothing
+   * (stopEarlier() stops a host of an older build only), so the turn, the work in the background and the prompts it has
+   * would keep it here for as long as they go on, and every message for it would wait for a relay. Its engine leaves
+   * that program to the next host as it runs, input open (leavesRunning(), leaveOne()), and does not run one program for
+   * all its conversations; every message handed to it is taken, nothing but a send that waits for its turn is being asked of it, and with no turn running
+   * none waits to start one, as for the hand-over at once (leavesNow()).
+   */
+  function leavesRunningNow(rec) {
+    if (!retiring || !retiring.successor || closing || records.get(rec.key) !== rec || rec.leaving) return false;
+    if (!self.build || retiring.successorBuild !== self.build) return false;
+    if (rec.receipts.size || rec.takingUp.size || rec.dueUntil > now() || (rec.asking || 0) - (rec.sending || 0) > 0 || rec.sideAsking || opening.has(rec.id)) return false;
+    if (turnOver(rec.conv) && (waitsToStart(rec) || settling(rec) > 0 || sinceTurn(rec) > 0)) return false;
+    if (!keepsAll(rec)) return false;
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+    if (!e || e.sharedProgram === true || typeof e.leaveOne !== 'function' || typeof e.leavesRunning !== 'function') return false;
+    try { return e.leavesRunning(rec.id) === true; } catch (_) { return false; }
+  }
+  /* `rec` goes to the newer host with its program as it runs: its engine leaves that program to the next host, the record
+     is closed with its journal kept for that host, and the newer host hears that it moved with its program (`running`),
+     which it takes on before it opens the conversation (host.js takeMovedOn() there). A program its engine could not
+     leave so (its input then closed, finishing what it runs) goes as any other conversation does (moveOut()). */
+  async function leaveOut(rec) {
+    rec.leaving = true;
+    const e = backend.engine(rec.engine);
+    const ops = rec.journal.ops();
+    log(`${rec.key} goes to the newer host with its program as it runs: ${turnOver(rec.conv) ? 'work of it goes on' : 'it runs a turn'}, and the newer host is of this build`);
+    let kept = false;
+    try { kept = (await e.leaveOne(rec.id)) === true; } catch (err) { log(`${rec.key}: leaving its program to the newer host: ${(err && err.message) || err}`); }
+    rec.leaving = false;
+    if (records.get(rec.key) !== rec || !retiring) return;
+    if (!kept) { log(`${rec.key}: its program could not be left to the newer host as it runs; the conversation goes there as it is`); moveOut(rec); reviewRetire(); return; }
+    closeRecord(rec, { keep: true, why: 'it went to the newer host with its program running' });
+    if (retiring.successor) send(retiring.successor, { method: 'moved', params: { key: rec.key, id: rec.id, engine: rec.engine, ops, running: true } });
+    reviewRetire();
+  }
   /* A conversation of a host that hands its conversations over one at a time goes to the newer host once it can
-     (movesNow()), and the host looks again whether anything is left to keep it (reviewRetire()). */
+     (movesNow()), or with its program as it runs (leavesRunningNow()), and the host looks again whether anything is left
+     to keep it (reviewRetire()). */
   function reviewMove(rec) {
     if (!retiring || rec.moveSoon) return;
     rec.moveSoon = true;
     setImmediate(() => {
       rec.moveSoon = false;
       if (!retiring || records.get(rec.key) !== rec) return;
+      if (!movesNow(rec) && leavesRunningNow(rec)) { leaveOut(rec).catch((e) => log(`${rec.key}: ${(e && e.message) || e}`)); return; }
       if (!movesNow(rec)) {
         /* Kept for a turn its program may begin: looked at again once that time is over. */
         const left = retiring.successor && turnOver(rec.conv) ? Math.max(settling(rec), sinceTurn(rec)) : 0;
@@ -1506,6 +1553,8 @@ function createHost(deps) {
         kept = kept.concat(Array.isArray(list) ? list : []);
       } catch (e) { log(`looking at the runners the host that was held here left: ${e.message}`); }
       try { await adoptLeft(); } catch (e) { log(`taking on what the host that was held here left: ${(e && e.stack) || e}`); }
+      /* The folder of that host, ended or exited, and of any other instance whose process is gone, as at a host's start. */
+      cleanupInstances();
     })();
     leftStopped = work.then(() => {
       leftDone = true;
@@ -1706,6 +1755,35 @@ function createHost(deps) {
       }
       await new Promise((r) => setTimeout(r, homeStepMs));
     }
+  }
+  /* The earlier host left conversation `key` to this one with its program running (its leaveOut()): that program is
+     taken on as a host that starts takes on what an earlier one left (runners.js inventory(), adoptLeft()), the
+     conversation going on in the record that makes, in the place of the relayed one, whose calls wait meanwhile; after
+     what was being taken on already. With no program of it taken on, it opens here as one that moved does
+     (homeRecord()). */
+  function takeMovedOn(key, ops = []) {
+    const rec = records.get(key);
+    if (rec && rec.relay) rec.relay.moving(ops);
+    const before = leftStopped;
+    const work = (async () => {
+      await Promise.resolve(before).catch(() => {});
+      await configured;
+      try {
+        const list = runners && typeof runners.inventory === 'function' ? await runners.inventory() : [];
+        kept = kept.concat(Array.isArray(list) ? list : []);
+      } catch (e) { log(`looking at the runners the earlier host left: ${e.message}`); }
+      try { await adoptLeft(); } catch (e) { log(`taking on what the earlier host left: ${(e && e.stack) || e}`); }
+      const now2 = records.get(key);
+      if (now2 && !now2.relay) {
+        for (const op of Array.isArray(ops) ? ops : []) now2.journal.noteOp(op);
+        log(`${key}: the earlier host left it with its program running; it goes on here with that program`);
+        return;
+      }
+      log(`${key}: the earlier host left it with its program running, and no program of it was taken on here; opening it here`);
+      await homeRecord(key, ops);
+    })();
+    leftStopped = work.then(() => { reviewHost(); handoff.review(); }, (e) => { log(`${key}: ${(e && e.message) || e}`); });
+    return leftStopped;
   }
   /* Opens conversation `key` ({ engine, id, cwd }) of the earlier host here, as homeRecord() opens a relayed one; one
      that cannot be opened within homeWaitMs is unhomed. */
@@ -2477,6 +2555,7 @@ function createHost(deps) {
       if (retiring.successor && retiring.successor !== c && !retiring.successor.sock.destroyed) throw new HostError('busy', 'Another conversation host takes these conversations over.');
       c.successor = true;
       retiring.successor = c;
+      retiring.successorBuild = String((p && p.build) || '');
       retiring.opencode = !!(p && p.opencode);
       if (retiring.timer) { clearTimeout(retiring.timer); retiring.timer = null; }
       log(`the host of build ${String((p && p.build) || 'unknown')} takes the conversations over; ${records.size} conversation(s) here`);
@@ -2550,8 +2629,11 @@ function createHost(deps) {
     if (counted) inflight += 1;
     /* What is being asked of a conversation keeps a host that hands its conversations over from letting go of it. */
     const asked = params && typeof params.key === 'string' ? records.get(params.key) : null;
-    if (asked) asked.asking = (asked.asking || 0) + 1;
-    const unask = () => { if (asked) { asked.asking -= 1; if (retiring) reviewMove(asked); } };
+    /* A send is counted apart (`sending`): one that waits for its turn to end is answered as taken once the conversation
+       goes with its program as it runs (leavesRunningNow()), which the other requests are not. */
+    const sending = method === 'send';
+    if (asked) { asked.asking = (asked.asking || 0) + 1; if (sending) asked.sending = (asked.sending || 0) + 1; }
+    const unask = () => { if (asked) { asked.asking -= 1; if (sending) asked.sending -= 1; if (retiring) reviewMove(asked); } };
     let r;
     /* What a request does for a conversation runs with that conversation's environment, anything else with the
        asking window's. */
@@ -2906,15 +2988,20 @@ function createHost(deps) {
     return { listening: true };
   }
 
-  /* The folders of instances that are gone. */
+  /* The folders of instances that are gone: at a host's start, and once a host this one relayed from or found holding
+     conversations here has gone (predecessorGone(), takeOverLeft()), as a host ended from a window leaves its folder.
+     An instance is gone when the process its state.json, else its retiring.json, names no longer runs, as relay.js
+     tells an earlier host that has gone; one that names none is gone too, unless its folder changed in the last
+     YOUNG_INSTANCE_MS, as that of a host that is starting and has not written its state yet. */
   function cleanupInstances() {
     let names = [];
     try { names = fs.readdirSync(d.instances); } catch (_) { return; }
     for (const n of names) {
       if (n === instanceId) continue;
-      const st = readJson(path.join(d.instances, n, 'state.json'));
+      const st = readJson(path.join(d.instances, n, 'state.json')) || readJson(path.join(d.instances, n, 'retiring.json'));
       if (st && processAlive(Number(st.pid))) continue;
-      try { fs.rmSync(path.join(d.instances, n), { recursive: true, force: true }); } catch (_) { /* in use */ }
+      if (!st) { let young = false; try { young = Date.now() - fs.statSync(path.join(d.instances, n)).mtimeMs < YOUNG_INSTANCE_MS; } catch (_) { young = false; } if (young) continue; }
+      try { fs.rmSync(path.join(d.instances, n), { recursive: true, force: true }); log(`removed the folder of instance ${n}, whose process${st && st.pid ? ` ${st.pid}` : ''} is gone`); } catch (_) { /* in use */ }
     }
   }
 
@@ -3064,7 +3151,7 @@ function createHost(deps) {
     if (retiring || closing) return;
     retiring = { to: String((w && w.build) || ''), at: now(), successor: null, timer: null, opencode: false, soon: false };
     handingTo(retiring.to);
-    log(`handing the conversations over to build ${retiring.to || 'unknown'} one at a time, each once its turn is over and nothing of it runs`);
+    log(`handing the conversations over to build ${retiring.to || 'unknown'} one at a time, each once its turn is over and nothing of it runs${retiring.to && retiring.to === self.build ? ', or with its program as it runs, as that host is of this build' : ''}`);
     try {
       if (process.platform !== 'win32') { try { fs.unlinkSync(inst.socket); } catch (_) { /* none left over */ } }
       const s = net.createServer(onConnection);
@@ -3119,7 +3206,7 @@ function createHost(deps) {
     log(`an earlier host (instance ${info.instanceId}, process ${info.pid}, build ${info.build || 'unknown'}) hands its conversations over to this one; relaying them until it lets go of each`);
     const rl = relays.createRelay({ d, info, version: self.version, build: self.build, installed: self.installed, log, connectHost: deps.connectEarlier || null,
       onList: (list) => { relayAll(list); tellEarlier(); stopEarlier(rl, list); },
-      onMoved: (key, ops) => { homeRecord(key, ops); },
+      onMoved: (key, ops, how) => { if (how && how.running) takeMovedOn(key, ops); else homeRecord(key, ops); },
       onClosed: (key) => {
         const rec = records.get(key);
         if (!rec || !rec.relay) return;
@@ -3356,12 +3443,15 @@ function createHost(deps) {
     if (r.stopAsked) { for (const rec of records.values()) if (rec.relay) keepHeld(rec, r.stopAt); cutQueues(r.stopAt); }
     for (const rec of records.values()) if (rec.relay) rec.relay.moving();
     leftDone = false;
+    /* After a program it left running with one conversation was taken on (takeMovedOn()), which goes on meanwhile. */
+    const before = leftStopped;
     const work = (async () => {
+      await Promise.resolve(before).catch(() => {});
       await configured;
       try {
         const list = runners && typeof runners.inventory === 'function' ? await runners.inventory() : [];
-        kept = Array.isArray(list) ? list : [];
-      } catch (e) { log(`looking at the runners the earlier host left: ${e.message}`); kept = []; }
+        kept = kept.concat(Array.isArray(list) ? list : []);
+      } catch (e) { log(`looking at the runners the earlier host left: ${e.message}`); }
       relay = null;
       /* The records waiting for this (relayedRecord()) go on once the engines have taken their programs on, before
          the messages carried over are sent, which may open those conversations. */
@@ -3371,6 +3461,8 @@ function createHost(deps) {
       /* What it listed as it was asked to stop, not open here yet: each opens here now. */
       if (r.stopAsked) await Promise.all([...listedEarlier].map(([key, u]) => (records.has(key) ? null : openHere(key, u))));
       listedEarlier.clear();
+      /* Its folder, and that of any other instance whose process is gone, as at a host's start. */
+      cleanupInstances();
     })();
     leftStopped = work.then(() => {
       leftDone = true;

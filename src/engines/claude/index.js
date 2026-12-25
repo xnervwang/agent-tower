@@ -1923,6 +1923,21 @@ function createEngine(ctx = {}) {
       account.dispose();
       editor.dispose();
     },
+    /* One conversation of a host that hands them over one at a time goes to the next host with its program as it runs
+       (host.js leaveOut()), as suspend() leaves each: whether it can now (conversation.js leavesRunning()), and that
+       leave, after which the engine lets go of the conversation as dispose() does. leaveOne() resolves whether the
+       program was left so; one that was not finishes what it runs, its input closed (leaveRunning()). */
+    leavesRunning: (id) => { const c = open.get(String(id)); return !!c && typeof c.leavesRunning === 'function' && c.leavesRunning() === true; },
+    leaveOne: async (id) => {
+      const c = open.get(String(id));
+      if (!c || typeof c.leaveRunning !== 'function') return false;
+      let left = false;
+      try { left = (await c.leaveRunning()) === true; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
+      /* What the send() of its messages resolved with reaches whoever waits on it before the conversation is let go. */
+      await new Promise((resolve) => setImmediate(resolve));
+      try { c.dispose({ why: 'it went to the next conversation host with its program' }); } catch (e) { log(`letting go of ${c.id}: ${(e && e.message) || e}`); }
+      return left;
+    },
     /* The runners an earlier host left (suspend()): one it left as it runs comes back with its conversation, opened here
        and taking the program on (conversation.js takeOver()), which start() lets go on (goOn()); one it kept finishing
        runs to its end, read from the end of its output so that its exit comes; any other is stopped. The conversations
