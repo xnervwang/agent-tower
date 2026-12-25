@@ -31,7 +31,8 @@ const brand = require('../brand');
 const shared = require('../../media/recent-models.js');
 
 const { MAX_RECENT, withRecent, recentRows } = shared;
-const RECENT_KEYS = Object.freeze({ codex: `${brand.prefix}.codexRecentModels`, opencode: `${brand.prefix}.openCodeRecentModels` });
+const OPENCODE_RECENT_KEY = `${brand.prefix}.openCodeRecentModels`;
+const RECENT_KEYS = Object.freeze({ codex: `${brand.prefix}.codexRecentModels`, opencode: OPENCODE_RECENT_KEY });
 const EFFORTS_KEY = `${brand.prefix}.openCodeEfforts`;
 const EFFORTS_KEPT = 100;
 const PICK_QUIET_MS = 1500;
@@ -192,4 +193,4 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
 }
 
 module.exports = { createRecentModels, createRecentPicks, recentRows, withRecent, lastOpenCodeModel, openCodeEffortOf, keepOpenCodePick,
-  settleRecentPicks, RECENT_KEYS, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };
+  settleRecentPicks, RECENT_KEYS, OPENCODE_RECENT_KEY, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };

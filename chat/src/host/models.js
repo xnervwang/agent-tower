@@ -13,7 +13,7 @@ const noticeTime = require('../../../src/notice-time');
 const { engineOfModel } = require('../../../src/engines/index');
 const { ORDER } = require('./new-engine');
 const engineRegistry = require('../../../src/engines/registry');
-const { lastOpenCodeModel, keepOpenCodePick, RECENT_KEYS } = require('./recent-models');
+const { lastOpenCodeModel, keepOpenCodePick, OPENCODE_RECENT_KEY: KEPT_KEY } = require('./recent-models');
 
 const SECTION = brand.prefix;
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? m.id : `${m.providerId}/${m.id}`);
@@ -36,8 +36,8 @@ function visibleModels(list, mode, current) {
    model menu or Recent models goes there, and so does one picked here. New OpenCode conversations start with it unless
    agentTower.chat.model is an OpenCode model. The picker of an OpenCode conversation's first message keeps its choice
    only there unless agentTower.chat.engine is opencode, leaving the model setting as the user set it. The model carried
-   over from OpenCode Agent Plus also goes there rather than to the setting (src/host/plus-settings.js). */
-const KEPT_KEY = RECENT_KEYS.opencode;
+   over from OpenCode Agent Plus also goes there rather than to the setting (src/host/plus-settings.js). That list's key
+   is KEPT_KEY. */
 /* The key of the global state the extension once kept that model under alone: a model found there is put first in
    Recent models, unless that list already names a model, and the key is taken out. */
 const OLD_KEPT_KEY = 'agentTower.chat.openCodeModel';
