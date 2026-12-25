@@ -32,6 +32,8 @@ const mb = (kb) => (Number.isFinite(kb) ? Math.round((kb / 1024) * 10) / 10 : nu
 const mbOf = (bytes) => (Number.isFinite(bytes) ? Math.round((bytes / 1048576) * 10) / 10 : null);
 const num = (x) => (Number.isFinite(x) ? x : null);
 const at = (o, ...keys) => keys.reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), o);
+/* The open probe's time from moment `from` to moment `to` (both from its command), or null when either was not seen. */
+const part = (s, to, from) => { const a = num(at(s, 'latency', 'openLong', to)); const b = num(at(s, 'latency', 'openLong', from)); return a !== null && b !== null ? a - b : null; };
 
 /*
  * The metrics: key, label, unit, the process or part it is about, whether a rise in it is judged (`judged`), and get(s,
@@ -90,6 +92,11 @@ const METRICS = Object.freeze([
   { key: 'latency.typing.median', label: 'Typing on a 600-row page, median', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'median')) },
   { key: 'latency.typing.p95', label: 'Typing on a 600-row page, 95th percentile', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'typing', 'p95')) },
   { key: 'latency.openLong', label: 'Opening a 300-turn conversation', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'openLong', 'ms')) },
+  /* The three parts of that open, one after another (probes.js openLong()): the command until its tab is in the window,
+     the tab until the conversation's history reaches the page, and the history until the last reply shows. */
+  { key: 'latency.openLongTab', label: 'Opening a 300-turn conversation: until its tab is there', unit: 'ms', who: 'page', judged: true, get: (s) => num(at(s, 'latency', 'openLong', 'tabMs')) },
+  { key: 'latency.openLongHistory', label: 'Opening a 300-turn conversation: from its tab until its history reaches the page', unit: 'ms', who: 'page', judged: true, get: (s) => part(s, 'historyMs', 'tabMs') },
+  { key: 'latency.openLongDraw', label: 'Opening a 300-turn conversation: from its history reaching the page until the last reply shows', unit: 'ms', who: 'page', judged: true, get: (s) => part(s, 'ms', 'historyMs') },
   { key: 'latency.relay', label: "A supervisor's message reaching its conversation", unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'latency', 'relay', 'ms')) },
   { key: 'counts.probeDom', label: 'DOM nodes of the 600-row page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'probeDom')) },
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },

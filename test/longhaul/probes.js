@@ -18,7 +18,9 @@
  *              test/vscode/chat/lib/typing-lag.js times a key (key down to the end of the frame that shows it): the
  *              median and the 95th percentile
  *   openLong   a Claude Code conversation of 300 turns opened in a tab for the first time, until its page shows the
- *              last reply (test/vscode/chat/lib/claude-long-open.js); each sample opens a new copy, then closes it
+ *              last reply (test/vscode/chat/lib/claude-long-open.js), and the two moments on the way: its tab in the
+ *              window, and its history reaching its page (openLong() below); each sample opens a new copy, then
+ *              closes it
  *   relay      the lead passes a message to an idle Claude Code conversation with supervise_relay, until the stand-in
  *              program reads it
  *   counts     the DOM nodes of the 600-row page and of the largest chat page, and the rows of the session list
@@ -50,6 +52,55 @@ const KEY_GAP_MS = 30;
 const HOST_MAIN = /agent-host[\\/]+main\.js/;
 
 const err = (e) => ({ error: String((e && e.message) || e).slice(0, 300) });
+
+/* For a call(): opens conversation `arg` in a tab and resolves to { tabAt }, the extension host's Date.now() when the
+   window first had a tab of it, from a listener put before the command runs; 0 when no tab came within 30 s of the
+   command's end. */
+const OPEN_TIMED = [
+  'const mine = (x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg;',
+  'const there = () => vscode.window.tabGroups.all.some((g) => g.tabs.some(mine));',
+  'let tabAt = 0;',
+  'const sub = vscode.window.tabGroups.onDidChangeTabs(() => { if (!tabAt && there()) tabAt = Date.now(); });',
+  'try {',
+  '  await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg });',
+  '  for (let i = 0; !tabAt && i < 300; i++) { if (there()) { tabAt = Date.now(); break; } await new Promise((ok) => setTimeout(ok, 100)); }',
+  '} finally { sub.dispose(); }',
+  'return { tabAt };',
+].join(' ');
+
+/*
+ * Put in every frame the window loads until `cfg.until` (Playwright's addInitScript, before any script of the page
+ * runs): once the frame is the chat page of conversation `cfg.id`, keeps in window.__longOpenHistory[cfg.id] the
+ * page's Date.now() as it takes the first message of the host's with rows ('reset' or 'update' with items), that is,
+ * as the conversation's history reaches the page and before the page draws any of it. VS Code writes a webview's page
+ * into a frame that first holds an empty document (document.open), which drops what was listening there, so the
+ * listener goes on when the page's scripts add their first listener for messages, ahead of theirs, as
+ * test/vscode/chat/lib/open-flash.js earlyRead() does. A frame that is not that page takes its listener off once the
+ * time is up.
+ */
+function historyWatch(cfg) {
+  if (typeof window === 'undefined' || location.protocol === 'vscode-file:' || Date.now() > cfg.until) return false;
+  const hooked = window.__longOpenHooks || (window.__longOpenHooks = new Set());
+  if (hooked.has(cfg.id)) return false;
+  hooked.add(cfg.id);
+  const add = EventTarget.prototype.addEventListener;
+  const take = (e) => {
+    const late = Date.now() > cfg.until;
+    const b = document.body;
+    const mine = !!b && b.dataset.conversation === cfg.id;
+    const m = e && e.data;
+    if (mine && m && (m.type === 'reset' || m.type === 'update') && Array.isArray(m.items) && m.items.length) {
+      (window.__longOpenHistory || (window.__longOpenHistory = {}))[cfg.id] = Date.now();
+      window.removeEventListener('message', take, true);
+    } else if (late) window.removeEventListener('message', take, true);
+  };
+  let put = false;
+  EventTarget.prototype.addEventListener = function (type, fn, opts) {
+    if (!put && this === window && type === 'message') { put = true; add.call(window, 'message', take, true); }
+    return add.call(this, type, fn, opts);
+  };
+  return true;
+}
 
 /* A Playwright CDPSession as inspector.js takes a session: send() with a time limit, on() returning its off(). */
 function adapt(cdp) {
@@ -171,23 +222,32 @@ function create(t) {
     return { median: s.drawn.median, p95: s.drawn.p95, max: s.drawn.max, n: s.keys, landed: s.landed, dom };
   }
 
-  /* A new copy of the 300-turn conversation opened in a tab: { ms }, the time until its last reply shows. With
-     t.steady the copy's transcript is deleted after its tab is closed. */
+  /* A new copy of the 300-turn conversation opened in a tab: { ms, tabMs, historyMs }, each from the command: until its
+     last reply shows (ms), until its tab is in the window (tabMs, by the extension host's clock, from a listener put
+     before the command runs), and until its page takes the host's first message with rows of the conversation
+     (historyMs, by the page's clock, from historyWatch()), so that a slower open says which of the three parts grew.
+     tabMs or historyMs is null when that moment was not seen. With t.steady the copy's transcript is deleted after its
+     tab is closed. */
   async function openLong() {
     const id = crypto.randomUUID();
     const file = data.write(t.home, t.folder, id, data.long(id, t.folder, Date.now() - 2 * 3600e3, longOpen.TURNS));
+    await t.page.addInitScript(historyWatch, { id, until: Date.now() + 60000 }).catch(() => {});
     const t0 = Date.now();
-    await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg }); return true;', id, 60000).catch(() => {});
+    const tab = await call(OPEN_TIMED, id, 60000).catch(() => null);
+    let page = null;
     const seen = await until(async () => {
-      for (const fr of t.page.frames()) { try { if (await fr.evaluate(longOpen.showing, { id, last: longOpen.LAST })) return true; } catch (_) { /* not that frame */ } }
+      for (const fr of t.page.frames()) { try { if (await fr.evaluate(longOpen.showing, { id, last: longOpen.LAST })) { page = fr; return true; } } catch (_) { /* not that frame */ } }
       return null;
     }, 60000, 100);
     const ms = seen ? Date.now() - t0 : null;
+    const historyAt = page ? await page.evaluate((x) => (window.__longOpenHistory && window.__longOpenHistory[x]) || 0, id).catch(() => 0) : 0;
+    const since = (at) => (at > 0 ? at - t0 : null);
+    const parts = { tabMs: since(tab && tab.tabAt), historyMs: since(historyAt) };
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
     opened++;
     let deleted;
     if (t.steady) { try { fs.rmSync(file, { force: true }); deleted = true; } catch (_) { deleted = false; } }
-    return seen ? { ms, opened, ...(deleted === undefined ? {} : { deleted }) } : { error: 'the last reply did not show in 60 s', opened };
+    return seen ? { ms, ...parts, opened, ...(deleted === undefined ? {} : { deleted }) } : { error: 'the last reply did not show in 60 s', ...parts, opened };
   }
 
   /* The DevTools protocol session of chat page frame `f`'s renderer: the nearest of the frame and its parents that has
@@ -373,4 +433,4 @@ function create(t) {
   return { setup, sample, quick, snapshot, profile, pageSnapshot, pageProfile, pages, close, processes, get probeId() { return probe && probe.id; } };
 }
 
-module.exports = { create, adapt, KEYS };
+module.exports = { create, adapt, KEYS, OPEN_TIMED, historyWatch };
