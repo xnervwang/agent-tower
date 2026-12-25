@@ -46,7 +46,8 @@ const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
 const { createResources, TRASH_DAYS } = require('./resources');
 const { createResourcesView } = require('./resources-view');
-const { createAgentFilesView } = require('./agent-files-view');
+const { createAgentFilesView, VIEW_ID: AGENT_FILES_VIEW } = require('./agent-files-view');
+const { createViewCheck } = require('./view-check');
 const { createDepGraph } = require('./dep-graph-host');
 const { createDepGraphView } = require('./dep-graph-view');
 
@@ -71,6 +72,9 @@ const WRITING_MS = 2000;
    after how long a list still outstanding is shown as a problem. */
 const LIST_WAIT_MS = 3000;
 const SLOW_MS = 20000;
+/* How long after the views are made this window's registered views are compared with package.json's
+   (src/view-check.js). */
+const VIEW_CHECK_MS = 2000;
 const ZONE_KEY = 'agentTower.timeZone';
 /* Where the chat pages keep the zone their pages reported (chat/index.js). */
 const CHAT_ZONE_KEY = `${require('../chat/src/brand').prefix}.timeZone`;
@@ -96,7 +100,7 @@ const mdText = (s) => String(s).replace(/\s+/g, ' ').replace(/[!-/:-@[-`{-~]/g, 
 /*
  * `host` is what src/host.js passes: vscode, context, say, registry, trusted(). `opts.home` replaces the shared folder,
  * `opts.limit` is the webview request limit (src/request-limit.js), started once the window is trusted, and
- * `opts.listWaitMs`, `opts.slowMs` and `opts.refreshMs` replace the timings, in tests.
+ * `opts.listWaitMs`, `opts.slowMs`, `opts.refreshMs` and `opts.viewCheckMs` replace the timings, in tests.
  */
 function create(host, opts = {}) {
   const { context, registry, say } = host;
@@ -107,6 +111,9 @@ function create(host, opts = {}) {
   const cfg = () => vscode.workspace.getConfiguration(CONFIG);
   const subs = [];
   const keep = (d) => { if (d) subs.push(d); return d; };
+  /* The views added after the first release of Agent Tower are made so that one failing leaves the rest; a window that
+     lacks one of them is told to reload (src/view-check.js). */
+  const viewCheck = createViewCheck({ vscode, memento: context.globalState, say });
   let closing = false;
   let active = true;
   /* On close each pending timeout's callback runs at once, so no promise waiting on one is left pending. */
@@ -880,7 +887,8 @@ function create(host, opts = {}) {
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
     /* The chat pages' look for the agents' programs, as a menu of the agents opens (src/host.js newAgent.onDidWantAgents). */
-    lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined) }, opts.sessionList || {});
+    lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),
+    viewFailed: viewCheck.failed }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   depGraph = keep(createDepGraph({ vscode, registry, say, sessionList: sessionList.list, home: opts.home,
@@ -902,9 +910,14 @@ function create(host, opts = {}) {
   /* The Agent Files view, alone in its activity bar container: the skills, rules, agents, commands and prompts the
      agents read (src/agent-files-view.js). What it deletes goes to Agent Tower's trash when the window has none, which
      purgeTrash above empties. */
-  keep(createAgentFilesView({ vscode, trusted, say, home: require('os').homedir(), env: process.env,
-    folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath),
-    trashDirFor: typeof resources.trashDirFor === 'function' ? (p) => resources.trashDirFor(p) : null, trashDays: TRASH_DAYS }));
+  try {
+    keep(createAgentFilesView({ vscode, trusted, say, home: require('os').homedir(), env: process.env,
+      folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath),
+      trashDirFor: typeof resources.trashDirFor === 'function' ? (p) => resources.trashDirFor(p) : null, trashDays: TRASH_DAYS }));
+  } catch (e) { viewCheck.failed(AGENT_FILES_VIEW, e); }
+  keep({ dispose: ((t) => () => clearTimeout(t))(setTimeout(() => {
+    if (!closing) viewCheck.check().catch((e) => say(`views: ${(e && e.message) || e}`));
+  }, Number.isFinite(opts.viewCheckMs) ? opts.viewCheckMs : VIEW_CHECK_MS)) });
   /* The conversation of the row selected in the Conversations view: a conversation's row, or a question or doing row
      under it. None for no selection, the Stopped group or the problem row, and none for a conversation the list no
      longer has, as after it was deleted, so the Resources view goes back to the one in front. */

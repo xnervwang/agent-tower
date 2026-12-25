@@ -76,9 +76,11 @@ function stepped(model, dir, { front = model ? model.front : '', skip = null } =
 
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
- * openElsewhere(target), sendHome(target), newDefault(), lookForAgents(), resources } from src/views.js; `planOf` gives
- * { plan }, and `waits`, `openElsewhere`, `sendHome`, `newDefault` and `lookForAgents` become the list's `waits`, `open`,
- * `sendHome`, `newDefault` and `lookForAgents` (src/session-list.js), and `resources` (src/resources.js) its own.
+ * openElsewhere(target), sendHome(target), newDefault(), lookForAgents(), resources, viewFailed(id, error) } from
+ * src/views.js; `planOf` gives { plan }, and `waits`, `openElsewhere`, `sendHome`, `newDefault` and `lookForAgents` become
+ * the list's `waits`, `open`, `sendHome`, `newDefault` and `lookForAgents` (src/session-list.js), and `resources`
+ * (src/resources.js) its own. `viewFailed` hears of the count view failing to be made, which leaves the list without
+ * the count on the activity bar (src/view-check.js).
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -121,8 +123,13 @@ function startSessionList(host, opts = {}) {
     const m = list.model();
     return m.newSource ? list.create(m.newSource, m.newWhere, '', { temporary: list.takeTemporaryNext(m.newSource) }) : 'nowhere';
   };
-  const counter = typeof vscode.window.createTreeView === 'function'
-    ? keep(vscode.window.createTreeView(COUNT_VIEW_ID, { treeDataProvider: { getChildren: () => [], getTreeItem: (x) => x } })) : null;
+  let counter = null;
+  if (typeof vscode.window.createTreeView === 'function') {
+    try { counter = keep(vscode.window.createTreeView(COUNT_VIEW_ID, { treeDataProvider: { getChildren: () => [], getTreeItem: (x) => x } })); } catch (e) {
+      if (typeof host.viewFailed === 'function') host.viewFailed(COUNT_VIEW_ID, e);
+      else say(`session list: the count view could not be made: ${(e && e.message) || e}`);
+    }
+  }
   const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say, counter,
     missed: () => { startHere().catch((e) => say(`session list: New Session: ${(e && e.message) || e}`)); } });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));
