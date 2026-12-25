@@ -9,7 +9,7 @@
  * passes it to Agent Tower, as for a Claude Code conversation; --resume skips the search for a Claude Code
  * conversation's folder, and --archive takes session ids and keys together. An observer's request is refused before
  * anything is written, and so is one for a key whose agent a supervisor cannot act on. A small stand-in for a window
- * answers the requests.
+ * answers the requests; a resume or an open that nothing takes says who would have taken it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -54,7 +54,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const fd = fs.openSync(f, 'r');
     const quick = ["const path = require('path');",
       "const m = require(process.argv[1]), { run_cli } = require(path.join(path.dirname(process.argv[1]), 'pycompat.js'));",
-      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = 1;',
+      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = m.OPEN_WAIT_SECONDS = m.OPEN_WORKTREE_WAIT_SECONDS = 1;',
       'run_cli(m.main, { argv: process.argv.slice(2) });'].join('\n');
     const script = path.join(hooks, 'steward-relay.js');
     const kid = cp.spawn(process.execPath, answer ? [script, ...args, data] : ['-e', quick, script, ...args, data],
@@ -180,5 +180,17 @@ module.exports = async ({ eq, tmp, root }) => {
     const untaken = await relay(LEAD, ['--resume', WATCHED]);
     eq([untaken.code, untaken.out.startsWith('Not done: nothing took the request. Agent Tower\'s background process carries out such requests only while agentTower.chat.runInBackground is on')], [1, true],
       'a resume of another agent\'s conversation that nothing takes says so, and who would have taken it');
+    /* The window that shows the supervisor takes an --open, whatever folder it names, and only then looks for the
+       window to open the conversation in; when nothing takes it, the answer says who would have, as for the others. */
+    const folder = tmp('other-actions-open');
+    const said = 'Not done: nothing took the request. Agent Tower\'s background process carries out such requests only while '
+      + 'agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower\'s own chat pages; '
+      + 'otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window. '
+      + 'The VS Code window "Main" shows it but took no request; it may run an older build of Agent Tower, which does not take '
+      + 'requests from this one. Ask the user to reload that window.';
+    const opened = [await relay(LEAD, ['--open', folder], { input: 'Port the reader.' }),
+      await relay(LEAD, ['--open', folder, '--worktree', 'reader'], { input: 'Port the reader.' })];
+    eq(opened.map((r) => [r.code, r.out, r.asked.length]), [[1, said, 1], [1, said, 1]],
+      'an --open that nothing takes, with or without --worktree, says that nothing took it and who would have, not that no window has the folder');
   }
 };

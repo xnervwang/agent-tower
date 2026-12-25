@@ -1390,10 +1390,8 @@ function run(argv) {
     }
     return 1;
   }
-  if (opening) {
-    print(fmt('Not done: no VS Code window whose first folder is %s took the request. Run --windows to see the open ones.',
-      own(chosen, 'worktree') ? 'in that folder\'s git repository' : 'that folder'));
-  } else if (other || drafting) {
+  /* The window that shows this steward takes its requests, an --open's too, whatever folder it names. */
+  if (opening || other || drafting) {
     print(fmt('Not done: nothing took the request. %s.', fmt(steward_table.CARRIED_BY, 'this supervisor')) + old_build(sup, me));
   } else if (handing) {
     print(fmt('Not done: nothing took the request. %s.', fmt(steward_table.CARRIED_BY, 'the conversation handing it off')) + NOT_HANDED);
