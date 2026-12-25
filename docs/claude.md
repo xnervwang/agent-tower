@@ -68,6 +68,12 @@ Select **Open here anyway** to start Agent Tower's `claude` process and send you
 
 To keep a queued message from being sent, hover over it and select **Remove from queue**.
 
+#### When an earlier background process leaves Claude Code running
+
+If your Claude Code conversation runs in Agent Tower's background process, replacing that background process (for example, during an update) can leave a `claude` process running with the conversation open. If the current background process can't send it messages or read its replies, the old `claude` process stays open after its turn, waiting for input that never comes. You can see its turns in the tab as it writes them to the transcript. The tab uses Claude Code's record to show the conversation as working during a turn and idle afterward. On Windows, Agent Tower can't distinguish this process from one that exits when its turn ends, so the tab shows the conversation as working until the process exits.
+
+A message you send waits at the end of the conversation, marked `Queued`. The line above it reads `This conversation goes on in Claude Code process <pid>, which an earlier Agent Tower background process left running. No window here can reach that process, so these messages go once it is stopped.` Here, `<pid>` is the process ID. If a supervisor or another conversation sends a message, the sender sees that it wasn't sent, which process has the conversation open, and that you can stop it. Select **Switch now** on the line to stop the old `claude` process, or select **Stop** in the tab while the conversation shows as working. Background commands, monitors and subagents in the old process stop with it. Once it exits, your queued messages start a turn in a new `claude` process under the current background process.
+
 ### Before your first message
 
 You may see **Learn Claude Code**, a checklist of five things to try. As in the panel, the checklist appears only when Claude Code uses its saved claude.ai account to sign in and analytics are on. Either the `DISABLE_TELEMETRY` or the `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` environment variable turns analytics off. The checklist does not appear with Amazon Bedrock, Google Vertex AI, Microsoft Foundry or an API key.

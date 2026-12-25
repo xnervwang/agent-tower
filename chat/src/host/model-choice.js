@@ -210,6 +210,7 @@ function withModelChoice(inner, deps) {
     'hooksInfo',
     'implementPlan',
     'info',
+    'leftHeld',
     'listModels',
     'mcpAuthenticate',
     'mcpClearAuth',

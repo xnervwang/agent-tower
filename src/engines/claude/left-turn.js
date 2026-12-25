@@ -31,6 +31,14 @@
  * (process-stop.js); the turn then ends as stopped. A last turn whose replay has a tool call with no result ends as
  * stopped too: the program was gone before the call came back. close() leaves the program to go on unfollowed, as
  * when the conversation is let go, and resolves `done` without giving anything more.
+ *
+ * A program that `stays` does not end with its turn: the runner of the host that left it still holds its input
+ * (processes.js inputHeld()), and no host here reaches that runner. It goes on after its turn waiting for input, and may
+ * begin turns of its own (a background command that ended, a prompt it scheduled). What its own session record says
+ * (`idle()`) decides then: while it says the program is idle the replay is given as it is, the end of its last turn
+ * included, and `onIdle(true)` is told; once it says otherwise again the last turn is left open as above and
+ * `onIdle(false)` is told. Each change of what the record says reads the transcript again. One whose input closes
+ * meanwhile is followed from then on as any other, to its exit, and `onIdle(false)` is told.
  */
 const { isAlive } = require('./processes');
 
@@ -123,10 +131,14 @@ function cutOff(list) {
  *   give(events, last)   gives events to the conversation's listeners; `last` with the end of what the program ran
  *   stop(pid)     Promise of process-stop.js stopProcess()'s answer for one of the pids
  *   onEnd({ stopped })   once the program is gone and the rest given: `stopped` when stop() stopped it
+ *   stays         whether the program goes on after its turn, its input held open (above): a boolean, or a function
+ *                 asked again at each look, as its input may close meanwhile (an engine that lets it finish)
+ *   idle()        for one that stays: whether its session record says it is idle now
+ *   onIdle(idle)  for one that stays: what idle() says, at the first look and at each change
  *   log(line), alive(pid), pollMs, setTimer, clearTimer   the last four for the checks
  */
 function createLeftTurn({ pids, events, replay, size, give, stop = () => Promise.resolve({ stopped: false }), onEnd = () => {}, log = () => {},
-  alive = isAlive, pollMs = POLL_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  stays = false, idle = () => false, onIdle = () => {}, alive = isAlive, pollMs = POLL_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let list = leftOpen(events);
   const start = lastStart(list);
   const turnId = start >= 0 ? String(list[start].turnId || '') : '';
@@ -135,6 +147,11 @@ function createLeftTurn({ pids, events, replay, size, give, stop = () => Promise
      and the first look replays it again. */
   let seen = null;
   let closed = false, timer = null, busy = false, again = false, asked = false, stopped = false;
+  /* Whether the program stays, as last asked; and for one that stays, what its record said at the last look, null
+     before the first. */
+  const staysOf = () => { try { return typeof stays === 'function' ? stays() === true : stays === true; } catch (_) { return false; } };
+  let staysNow = staysOf();
+  let idleNow = null;
   let finish = null;
   const done = new Promise((resolve) => { finish = resolve; });
   const close = () => {
@@ -152,7 +169,7 @@ function createLeftTurn({ pids, events, replay, size, give, stop = () => Promise
   const read = async (last) => {
     const next = await replay(last);
     if (closed || !Array.isArray(next) || (!next.length && list.length)) return;
-    const after = last ? next.slice() : leftOpen(next);
+    const after = last || (staysNow && idleNow === true) ? next.slice() : leftOpen(next);
     let out = fresh(list, after, turnId);
     list = after;
     if (last && (stopped || cutOff(after))) {
@@ -175,11 +192,23 @@ function createLeftTurn({ pids, events, replay, size, give, stop = () => Promise
         close();
         return;
       }
+      /* What the record of a program that stays says: a change reads the transcript again, as one of its size does. */
+      let changed = false;
+      if (typeof stays === 'function') {
+        const s = staysOf();
+        if (s !== staysNow) { staysNow = s; changed = true; if (!s) idleNow = null; }
+      }
+      if (staysNow) {
+        let said = false;
+        try { said = idle() === true; } catch (_) { said = false; }
+        if (said !== idleNow) { idleNow = said; changed = true; }
+      }
       const now = size();
-      if (now !== seen) {
+      if (now !== seen || changed) {
         seen = now;
         try { await read(false); } catch (e) { log(`the transcript could not be read again: ${(e && e.message) || e}`); }
       }
+      if (changed && !closed) { try { onIdle(staysNow && idleNow === true); } catch (_) { /* the conversation's own */ } }
     } finally {
       busy = false;
     }
@@ -193,6 +222,9 @@ function createLeftTurn({ pids, events, replay, size, give, stop = () => Promise
     events: () => list.slice(),
     /* Whether the program is still followed. */
     get following() { return !closed; },
+    /* Whether the program goes on after its turn, its input held open, as last looked at; and its pids. */
+    get stays() { return staysNow; },
+    pids: running.slice(),
     stop() {
       if (closed || asked) return;
       asked = true;

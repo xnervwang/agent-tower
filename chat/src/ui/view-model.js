@@ -37,7 +37,7 @@
  *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
  *
  * Why the messages the agent holds cannot be written to the program yet (a sendWait event, src/engines/contract.js):
- * head().sendWait is { reason: 'stale' | 'elsewhere', waitsFor, canSwitch, where }, with `openHere: true` once an
+ * head().sendWait is { reason: 'stale' | 'elsewhere' | 'left', waitsFor, canSwitch, where }, with `openHere: true` once an
  * 'elsewhere' one offers Open here anyway, until one with no reason clears it; the page draws it as a line over the held
  * rows.
  *
@@ -3494,7 +3494,7 @@ function reduce(s, ev, now) {
     }
 
     case 'sendWait': {
-      const reason = ev.reason === 'stale' || ev.reason === 'elsewhere' ? ev.reason : '';
+      const reason = ev.reason === 'stale' || ev.reason === 'elsewhere' || ev.reason === 'left' ? ev.reason : '';
       if (!reason) return s.sendWait ? { ...s, sendWait: null } : s;
       return { ...s, sendWait: { reason, waitsFor: ['turn', 'answer'].includes(ev.waitsFor) ? ev.waitsFor : '', canSwitch: ev.canSwitch === true,
         where: oneLine(String(ev.where || ''), 120), ...(reason === 'elsewhere' && ev.openHere === true ? { openHere: true } : {}) } };

@@ -1532,7 +1532,11 @@ function createEngine(ctx = {}) {
          The list asks about the processes from one snapshot. */
       const snap = snapshotNow();
       const leftBy = typeof snap.leftAll === 'function' ? snap.leftAll() : new Map();
-      for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
+      /* One whose runner still holds its input goes on after its turn (processes.js inputHeld()): its session record
+         says whether it works, as the conversation that follows it says (conversation.js followLeft()). */
+      const idleLeft = (id, pids) => typeof processes.inputHeld === 'function' && pids.length > 0 && pids.every((p) => processes.inputHeld(p) === true)
+        && homes().some((h) => sessions.statusOfPids(id, pids, { env: h.env }) === 'idle');
+      for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle') && !idleLeft(r.id, leftBy.get(r.id))) r.status = 'working';
       let procs = new Map();
       let turns = new Map();
       let ownCopies = new Map();
