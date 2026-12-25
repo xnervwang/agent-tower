@@ -14120,12 +14120,14 @@
      and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
      once. While another process has the conversation open, once the messages have waited as long as Claude Code's
      panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
-     Open here anyway, which has the agent start its program here anyway. */
+     Open here anyway, which has the agent start its program here anyway. While the conversation goes on in a program
+     an earlier host left, which nothing here reaches (`left`), it names that program, and Switch now stops it. */
   const SEND_WAIT = Object.freeze({
     turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
     answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
     going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
+    left: (where) => `This conversation goes on in ${where}. No window here can reach that process, so these messages go once it is stopped.`,
     held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
     openHere: 'Open here anyway',
     button: 'Switch now',
@@ -14143,7 +14145,8 @@
     }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
-    const words = w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
+    const words = w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
+      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
       : w.waitsFor === 'turn' ? SEND_WAIT.turn(AGENT) : w.waitsFor === 'answer' ? SEND_WAIT.answer(AGENT) : SEND_WAIT.going(AGENT);
     line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', words));
     if (w.canSwitch) {

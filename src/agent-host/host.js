@@ -1605,6 +1605,14 @@ function createHost(deps) {
     let inner = null;
     try { inner = await earlierInTurn(() => rl.open(sid, cwd)); } catch (e) {
       if (!(e && (e.code === 'moved' || e.code === 'notOpen' || e.code === 'notRunning'))) throw e;
+      /* The earlier host has gone: what it left is taken on first (predecessorGone()), so that a program it left
+         running goes on here with its conversation (the engine's adopt()), rather than this one opening the
+         conversation first and leaving that program to finish unread. The record that taking on made is the one. */
+      if (e.code === 'notRunning' || !rl.alive) {
+        await rl.taken;
+        const had = records.get(key);
+        if (had) { log(`${key}: the earlier host has gone; it goes on here as what that host left was taken on`); return had; }
+      }
       log(`${key}: the earlier host let go of it as this host asked for it; opening it here`);
       const ops = movedEarly.get(key) || [];
       movedEarly.delete(key);
@@ -1907,7 +1915,7 @@ function createHost(deps) {
    * it (runners.js inventory()). They are neither read nor removed; a host that starts after that one has gone removes
    * them.
    */
-  async function adoptLeft() {
+  async function adoptLeft(onTaken = null) {
     const began = now();
     const folders = new Map();
     /* The journals of the conversations this host has open already (after an earlier host that handed them over one at a
@@ -1935,6 +1943,7 @@ function createHost(deps) {
     await Promise.all(ids.map((eid) => adoptBy(eid, byEngine, folders, taken)));
     for (const children of byEngine.values()) for (const c of children) c.stop(3000);
     for (const f of journal.list()) if (!taken.has(f) && !own.has(f) && !held.has(f)) journal.remove(f);
+    if (typeof onTaken === 'function') { try { onTaken(); } catch (_) { /* the caller's */ } }
     await goOnCarried();
     log(`took on what an earlier host left in ${now() - began} ms`);
   }
@@ -3119,6 +3128,12 @@ function createHost(deps) {
       },
       onGone: () => predecessorGone(),
     });
+    /* Resolves once the engines have taken on what that host left after it has gone (predecessorGone()), or once
+       homeWaitMs has passed since this was first waited for, as a record that waits for that host does at most. */
+    let tookOn = null;
+    const taking = new Promise((resolve) => { tookOn = resolve; });
+    rl.tookOn = () => tookOn();
+    Object.defineProperty(rl, 'taken', { get: () => Promise.race([taking, new Promise((r) => { const t = setTimeout(r, homeWaitMs); if (t.unref) t.unref(); })]) });
     relay = rl;
     relay.start().catch(() => {});
   }
@@ -3346,7 +3361,10 @@ function createHost(deps) {
         kept = Array.isArray(list) ? list : [];
       } catch (e) { log(`looking at the runners the earlier host left: ${e.message}`); kept = []; }
       relay = null;
-      try { await adoptLeft(); } catch (e) { log(`taking on what the earlier host left: ${(e && e.stack) || e}`); }
+      /* The records waiting for this (relayedRecord()) go on once the engines have taken their programs on, before
+         the messages carried over are sent, which may open those conversations. */
+      try { await adoptLeft(() => { if (typeof r.tookOn === 'function') r.tookOn(); }); } catch (e) { log(`taking on what the earlier host left: ${(e && e.stack) || e}`); }
+      if (typeof r.tookOn === 'function') r.tookOn();
       for (const rec of [...records.values()]) if (rec.relay) await homeRecord(rec.key);
       /* What it listed as it was asked to stop, not open here yet: each opens here now. */
       if (r.stopAsked) await Promise.all([...listedEarlier].map(([key, u]) => (records.has(key) ? null : openHere(key, u))));

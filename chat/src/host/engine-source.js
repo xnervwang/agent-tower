@@ -811,6 +811,12 @@ function createEngineSource(agent, deps) {
       let away = null;
       try { away = e && e.conversation && typeof e.conversation.wouldWait === 'function' ? e.conversation.wouldWait() : null; } catch (_) { away = null; }
       if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true };
+      /* Nor while it goes on in a program an earlier conversation host left, which nothing here reaches and which does
+         not end by itself, as the host answers it (src/agent-host/module-api.js leftReason()): the conversation says
+         so through leftHeld(), which a conversation the host runs gives this window among its fields. */
+      let held = null;
+      try { held = e && e.conversation && typeof e.conversation.leftHeld === 'function' ? e.conversation.leftHeld() : null; } catch (_) { held = null; }
+      if (held && typeof held === 'object') return { outcome: 'notReceived', reason: require('../../../src/agent-host/module-api').leftReason(String(held.where || '')), waiting: true };
     }
     let taking;
     try {

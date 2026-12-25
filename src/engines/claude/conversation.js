@@ -129,7 +129,12 @@
  * a session list's Stop the old process does (process-stop.js), and the turn ends as stopped. A message sent meanwhile
  * waits for the program to exit and then begins its turn in a program of this window; dispose() stops following, and
  * leaves the program to finish. A program another window or the conversation host let go of with a turn running is
- * followed the same way.
+ * followed the same way. A program an earlier conversation host left in its runner, its input still open, that no host
+ * took on (processes.js inputHeld()) does not exit at the end of its turn, and nothing here can write to it: while
+ * the conversation follows it, its status and the end of each of its turns are what that program's session record
+ * says (left-turn.js `stays`), as steward-peek.js says from the same record; a message sent meanwhile is held at once
+ * with a line that names that program (sendWait reason 'left'), whose Switch now stops it (switchNow()), and
+ * wouldWait() names it, so that the conversation host takes nothing handed on from elsewhere for it.
  *
  * The model and effort the program first says it applies (get_settings) go to `onApplied(applied)`, so that the engine
  * can keep the ones the conversation was shown with. A message that is only `/model <name>` is the program's own model
@@ -2304,6 +2309,8 @@ function createConversation(opts) {
   function waitNow() {
     const list = [...waiting].filter((e) => !e.withdrawn && !e.shown);
     if (!list.length || suspended) return { type: 'sendWait', reason: '' };
+    const left = list.find((e) => e.left);
+    if (left) return { type: 'sendWait', reason: 'left', where: left.left, canSwitch: !!leftTurn && leftTurn.stays };
     const away = list.find((e) => e.away);
     if (away) return { type: 'sendWait', reason: 'elsewhere', where: away.away, ...(list.some((e) => e.away && e.offered) ? { openHere: true } : {}) };
     const busy = current ? 'turn' : pendingAsks.size || otherWaits.size || sideAsks ? 'answer' : '';
@@ -2314,7 +2321,7 @@ function createConversation(opts) {
     const key = JSON.stringify(ev);
     if (key === waitNote || (!waitNote && !ev.reason)) return;
     waitNote = ev.reason ? key : '';
-    if (ev.reason) say(`${id}: ${waiting.size} message(s) wait to be written: ${ev.reason === 'elsewhere' ? `the conversation is open in ${ev.where}` : ev.waitsFor ? `the stale program's ${ev.waitsFor === 'turn' ? 'turn' : 'prompt for the user'} has to end first` : 'the stale program is going'}`);
+    if (ev.reason) say(`${id}: ${waiting.size} message(s) wait to be written: ${ev.reason === 'left' ? `the conversation goes on in ${ev.where}, which has to be stopped first` : ev.reason === 'elsewhere' ? `the conversation is open in ${ev.where}` : ev.waitsFor ? `the stale program's ${ev.waitsFor === 'turn' ? 'turn' : 'prompt for the user'} has to end first` : 'the stale program is going'}`);
     emit({ ...ev, at: now() });
   }
   /* Where another process has the conversation open, in the words of the page's line. */
@@ -2542,8 +2549,14 @@ function createConversation(opts) {
          was left running (leaveRunning()). */
       if (e.withdrawn || suspended) return;
       /* A program an earlier window left goes on with its turn: the message begins a turn here once it has exited and
-         that turn has ended (followLeft()). */
-      while (leftTurn) await leftTurn.done;
+         that turn has ended (followLeft()). One that stays does not end by itself: the message is held at once, with
+         the line that names that program and offers Switch now (waitNow()). */
+      while (leftTurn) {
+        const t = leftTurn;
+        if (t.stays && !e.withdrawn) { e.left = leftWhere(); hold(e); }
+        await t.done;
+      }
+      if (e.left) { e.left = ''; unwait(e); noteWait(); }
       if (e.withdrawn || suspended) return;
       if (!(await waitToWrite(e))) return;
       for (;;) {
@@ -3404,8 +3417,17 @@ function createConversation(opts) {
       return Promise.all((open.length ? open : [{ pid }]).map((p) => stopOne(id, { pid: p.pid, ...(p.startedAt ? { startedAt: p.startedAt } : {}) }, deps)))
         .then((answers) => answers.find((a) => a && a.stopped) || answers[0]);
     };
+    /* A program whose runner still holds its input goes on after its turn: what its session record says decides the
+       conversation's status meanwhile, as steward-peek.js reads it from that record. */
+    const staysNow = () => {
+      if (typeof opts.processes.inputHeld !== 'function') return false;
+      try { return pids.some((p) => opts.processes.inputHeld(p) === true); } catch (_) { return false; }
+    };
+    const stays = staysNow();
+    const idleThere = () => sessions.statusOfPids(id, pids, { env: here() }) === 'idle';
     const t = createLeftTurn({
-      pids, events: Array.isArray(shown) ? shown : [], replay: read, give, log: say, stop: stopLeft,
+      pids, events: Array.isArray(shown) ? shown : [], replay: read, give, log: say, stop: stopLeft, stays: staysNow, idle: idleThere,
+      onIdle: (idle) => { if (leftTurn === t && !current && !proc && !starting) setStatus(idle ? 'idle' : 'working'); },
       size: () => { const file = ownTranscript(); return file ? sizeOf(file) : -1; },
       onEnd: ({ stopped }) => {
         if (leftTurn !== t) return;
@@ -3422,10 +3444,14 @@ function createConversation(opts) {
       ...(opts.leftPollMs > 0 ? { pollMs: opts.leftPollMs } : {}),
     });
     leftTurn = t;
-    say(`claude process ${pids.join(', ')}, which an earlier window started, goes on with a turn of ${id}: the turn is shown running, from its transcript, until that process exits`);
+    if (stays) say(`claude process ${pids.join(', ')}, which an earlier conversation host left running, goes on with ${id} in a runner that still holds its input and that no host here reaches: it does not end by itself, and the conversation says what its session record says until that process is stopped`);
+    else say(`claude process ${pids.join(', ')}, which an earlier window started, goes on with a turn of ${id}: the turn is shown running, from its transcript, until that process exits`);
     setStatus('working');
     return t.events();
   };
+  /* Where a program an earlier host left goes on, while the conversation follows one that stays (followLeft()), in the
+     words of the page's line and of what the conversation host answers for a message handed on; '' otherwise. */
+  const leftWhere = () => (leftTurn && leftTurn.stays ? `Claude Code process ${leftTurn.pids.join(', ')}, which an earlier Agent Tower background process left running` : '');
   /* The model a replay marks its turns by (pickNow()): until the running program has said what it runs on in place of
      the one it was given, the one the transcript last recorded running on in place of it. */
   function replayPick(file) {
@@ -3833,6 +3859,13 @@ function createConversation(opts) {
    * with a prompt still waiting for the user. False when no message waits for a stale program.
    */
   conv.switchNow = () => {
+    /* Messages held for a program an earlier host left that stays (followLeft()): that program is stopped, as Stop
+       stops it, and the messages go once it has exited. */
+    if (leftTurn && leftTurn.stays && [...waiting].some((e) => e.left && !e.withdrawn)) {
+      say(`claude process ${leftTurn.pids.join(', ')}: the user asked to stop it, for the messages held for it`);
+      leftTurn.stop();
+      return true;
+    }
     if (!stale || !proc || proc === ending || !waiting.size) return false;
     const child = proc;
     say(`claude (pid ${child.pid}): the user asked for a new program now (${STALE})`);
@@ -3848,11 +3881,13 @@ function createConversation(opts) {
     if (t.unref) t.unref();
     return true;
   };
-  /* Whether a message sent now would wait to be written (waitToWrite()), and why: { reason: 'stale' } while a stale
-     program has not gone, { reason: 'elsewhere', where } while no program runs here and another process has the
-     conversation open, else null. For what the conversation host hands on from elsewhere (module-api.js deliver()),
-     whose senders have other ways to reach such a conversation. */
+  /* Whether a message sent now would wait to be written (waitToWrite()), and why: { reason: 'left', where, pids } while
+     the conversation follows a program an earlier host left that does not end by itself (followLeft()), { reason:
+     'stale' } while a stale program has not gone, { reason: 'elsewhere', where } while no program runs here and another
+     process has the conversation open, else null. For what the conversation host hands on from elsewhere
+     (module-api.js deliver()), whose senders have other ways to reach such a conversation. */
   conv.wouldWait = () => {
+    if (leftTurn && leftTurn.stays) return { reason: 'left', where: leftWhere(), pids: leftTurn.pids.slice() };
     if (stale && proc && proc !== ending) return { reason: 'stale' };
     if (proc && proc !== ending && proto && !proto.closed) return null;
     let other = null;
@@ -4018,6 +4053,8 @@ function createConversation(opts) {
     const left = typeof child.leave === 'function' ? await child.leave({ engine: conv.engine, sessionId: id, finishing: true }) : false;
     if (!left) { if (child !== finishing) endInput('the conversation host handed over', false); return false; }
     say(`claude (pid ${child.pid}): left to the next conversation host, its input closed: it finishes what it runs, then exits`);
+    /* Let go of with its input closed, as the processes file says of a program that ends by itself (inputHeld()). */
+    noteLetGo(child, true);
     letGo();
     return true;
   };
@@ -4198,7 +4235,11 @@ function createConversation(opts) {
   /* The version that answer gives (contract.js programVersion), '' before it; read in the conversation host after each
      event for the windows' copies (remoteFields). */
   conv.programVersion = () => (info && typeof info.claude_code_version === 'string' ? info.claude_code_version : '');
-  conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion'])];
+  /* While the conversation follows a program an earlier host left that does not end by itself (followLeft()): { where,
+     pids }, as wouldWait() names it; else null. Among the remoteFields, so that a window that shows a conversation the
+     host runs takes nothing handed on for it either (chat/src/host/engine-source.js deliver()). */
+  conv.leftHeld = () => (leftTurn && leftTurn.stays ? { where: leftWhere(), pids: leftTurn.pids.slice() } : null);
+  conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion', 'leftHeld'])];
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
      turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply
      kept without a window, shown with none or with a million for the [1m] mark, is kept with the one its model now has,
