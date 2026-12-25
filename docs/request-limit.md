@@ -50,7 +50,7 @@ On Linux, Microsoft's `.deb` and `.rpm` packages install VS Code under `/usr/sha
 
 A snap installation is on a read-only file system, so even `sudo` can't change its files. Agent Tower leaves the limit alone without asking. You see `webview request limit: <folder> is a snap installation, read-only, left alone` in the **Agent Tower** channel of the **Output** panel.
 
-You can also choose **Change It in an Editor** from a local desktop VS Code window. This opens the file with the limit already changed to 1000000.
+You can also choose **Change It in an Editor** from a local desktop VS Code window.
 
 On macOS and Linux, you see `The request limit reads 1000000 in the editor; save the file, choose Retry as Sudo when VS Code offers it, enter your password, then quit and reopen VS Code.` On macOS, VS Code writes the file itself, so you can save it without changing anything in App Management.
 
