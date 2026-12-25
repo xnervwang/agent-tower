@@ -644,6 +644,19 @@ function createEngine(ctx = {}) {
       peerOf: (pid, start) => launches.peerOf(pid, start),
     });
     open.set(c.id, c);
+    /* The mode the conversation is first shown in once nothing holds it back (its option no longer `pending`: picked,
+       named by the window's settings, or said by its program after any decision on auto mode, startInAuto) is kept for
+       it with the model and effort it was first shown with (choices.js keepShown), as Claude Code's panel keeps each
+       conversation's mode: it opens in that mode again, its page naming it from the start, and its program starts in
+       it. */
+    let modeShown = false;
+    c.on((ev) => {
+      if (modeShown || !ev || ev.type !== 'options') return;
+      const m = (Array.isArray(ev.options) ? ev.options : []).find((x) => x && x.id === 'mode');
+      if (!m || m.pending === true || !MODES.includes(m.value)) return;
+      modeShown = true;
+      choices.keepShown(c.id, { mode: m.value });
+    });
     /* The conversation host says which windows show the conversation, each by its extension host's pid, in the order
        they took it up (src/agent-host/host.js noteState); its row's own process is then in the last of them, and once
        none shows it, in the last that showed it while the same program ran. */

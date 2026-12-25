@@ -849,9 +849,12 @@ function createConversation(opts) {
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
+  /* The protocol of the program that has answered get_settings, or failed to: until the running program has, the effort
+     option is `pending` (options()). */
+  let appliedBy = null;
   /* The effort a program of the conversation last said it applies to each model, by channel and model (the same with
-     its context window named or not): what the effort option shows while no program runs, such as after a program
-     exited or once the model changed while none ran. */
+     its context window named or not), '' for none: what the effort option shows while no program runs, such as after a
+     program exited or once the model changed while none ran. */
   const appliedEfforts = new Map();
   const effortKey = () => `${mine().name}\n${modelName(conv.getModel()).replace(/\[[^\]]*\]$/, '')}`;
   /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
@@ -1567,7 +1570,9 @@ function createConversation(opts) {
    */
   const readApplied = () => {
     if (!proto || proto.closed) return Promise.resolve();
+    const from = proto;
     return proto.request('get_settings', {}, { timeout: SETTINGS_WAIT_MS }).then((r) => {
+      appliedBy = from;
       const a = r && r.applied && typeof r.applied === 'object' ? r.applied : {};
       const eff = r && r.effective && typeof r.effective === 'object' ? r.effective : {};
       applied = { model: typeof a.model === 'string' ? a.model : '', effort: EFFORTS.includes(a.effort) ? a.effort : '',
@@ -1585,12 +1590,12 @@ function createConversation(opts) {
       if (/claude-/.test(asked) && got && (full ? bare(applied.model) !== bare(model)
         : got !== asked && !got.startsWith(`${asked}-`) && !asked.startsWith(`${got}-`))) ranOnNow(applied.model);
       if (!model && applied.model) mapper.state.model = applied.model;
-      if (applied.effort) appliedEfforts.set(effortKey(), applied.effort);
+      appliedEfforts.set(effortKey(), applied.effort);
       if (!appliedTold && (applied.model || applied.effort) && typeof opts.onApplied === 'function') {
         appliedTold = true;
         try { opts.onApplied({ model: appliedName, effort: applied.effort }); } catch (_) { /* the engine's own */ }
       }
-    }, () => {});
+    }, () => { appliedBy = from; });
   };
   /* After the turn of a `/model` message: the program says the model it now applies, which is the conversation's. */
   const afterModelCommand = () => {
@@ -2885,7 +2890,13 @@ function createConversation(opts) {
       const value = effort || applied.effort || (proto && !proto.closed ? '' : appliedEfforts.get(effortKey()) || '');
       const values = levels.map((e) => ({ value: e, name: EFFORT_NAMES[e] }));
       if (value && !levels.includes(value)) values.push({ value, name: EFFORT_NAMES[value] || value });
-      out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });
+      /* `pending` while that Auto stands only because no program has said yet: the running one has not answered
+         get_settings (readApplied()), or, while none runs, none has said for this model, as before the first start.
+         The page's model button keeps the words it last showed meanwhile, as Claude Code's panel keeps its pill's
+         (media/claude-start-pills.js heldEffort). */
+      const said = proto && !proto.closed ? appliedBy === proto : appliedEfforts.has(effortKey());
+      const unsaid = !value && !said;
+      out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values], ...(unsaid ? { pending: true } : {}) });
     }
     /* Before the program has said, the mode its settings start it in. */
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
@@ -4159,7 +4170,8 @@ function createConversation(opts) {
     watchJobs();
     if (proto) proto.resume();
     if (exitLater) { const x = exitLater; exitLater = null; x(); }
-    else readApplied();
+    /* Once it has said, an effort option that was pending is sent again (options()). */
+    else readApplied().then(() => emit({ type: 'options', options: conv.options() }));
   };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;

@@ -17122,6 +17122,30 @@
     const id = menuCurrent();
     return MN.menuName(models.list.find((x) => x.id === id) || null, models.list, servedNow(), modelSel.dataset.current || '');
   };
+  /* The model button's words this page last kept in its storage (modelWordsHeld), so that they are written once each. */
+  let wordsKept = null;
+  /* The effort the model button shows beside model `name` (`unknown` when it names none), given the effort option's
+     (effortNow()): on a Claude Code page while no program has said the effort (the engine's option is `pending`), the
+     effort the button last showed for this model; once one has said, the option's, whose words are kept for the next
+     time (claude-start-pills.js heldEffort). As the Claude Code panel's pill keeps its words until its program has said,
+     the button's words do not change as the program answers. */
+  function modelWordsHeld(effort, name, unknown) {
+    if (!SP || unknown || models.error) return effort;
+    const opt = (lastOptions || []).find((o) => o && o.id === 'effort');
+    if (opt && opt.pending === true) {
+      let kept = null;
+      try { kept = window.localStorage.getItem(SP.WORDS_KEY); } catch (_) { kept = null; }
+      const held = SP.heldEffort(kept, name);
+      if (held === null) return effort;
+      return held && effort ? { ...effort, name: held } : null;
+    }
+    const words = SP.keptWords(name, effort ? effort.name : '');
+    if (words !== wordsKept) {
+      wordsKept = words;
+      try { window.localStorage.setItem(SP.WORDS_KEY, words); } catch (_) { /* no storage */ }
+    }
+    return effort;
+  }
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
@@ -17139,7 +17163,7 @@
       ? SP.unsetName(models.list, models.selection || 'claude/default', { pill: MN.pillName, listed: (m) => m.name, unlisted: (id) => MN.fromId(id, SP.UNKNOWN) }) : null;
     const name = loading ? 'Loading models…' : current ? pill ? pill.name || (SP ? SP.UNKNOWN : 'Model') : (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const unknown = !loading && ((unset && unset.unknown) || (!!pill && !pill.name));
-    const effort = loading || (unset && unset.unknown) ? null : effortNow();
+    const effort = loading || (unset && unset.unknown) ? null : modelWordsHeld(effortNow(), name, unknown);
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
