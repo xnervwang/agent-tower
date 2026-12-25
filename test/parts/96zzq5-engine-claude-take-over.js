@@ -104,12 +104,17 @@ module.exports = async ({ eq, ok, tmp, root, wait }) => {
     output.write('{"type":"user","n":"par');
     await wait(10);
     eq([p.position, got, p.openRequests()], [Buffer.byteLength(text), ['é'], ['r1']], 'the position is the byte after the last whole line handled, counted in bytes, and the request served is open');
+    /* A request of the host's own with no answer yet as it freezes. */
+    const inFlight = p.request('get_context_usage', { detail: 'summary' }, { timeout: 300 }).then(() => 'answered', (e) => e.code);
+    const sent = written.length;
     const cut = p.freeze();
     output.write('tial"}\n{"type":"user","n":"after"}\n');
     await wait(10);
     const asked = await p.request('get_settings').then(() => 'answered', (e) => e.code);
-    eq([cut, p.position, got, asked, written.length], [Buffer.byteLength(text), Buffer.byteLength(text), ['é'], 'closed', 0],
+    eq([cut, p.position, got, asked, written.length - sent], [Buffer.byteLength(text), Buffer.byteLength(text), ['é'], 'closed', 0],
       'frozen, it handles nothing more and writes nothing, and says where it stopped');
+    eq(await Promise.race([inFlight, wait(800).then(() => 'still waiting')]), 'handedOver',
+      'a request sent from here and not answered yet is rejected as handed over, nothing written for it, rather than left waiting for ever');
 
     /* Read again up to the cut: the request still open is served again, an answered one is not, a response is not
        settled, and what follows waits for resume(). */

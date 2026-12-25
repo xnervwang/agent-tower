@@ -18,6 +18,7 @@ const path = require('path');
  * every name it gives (init, get_settings' applied, the transcript), the settings' own name in get_settings' effective.
  * get_usage names the models the session used, those of FAKE_USED and the one a turn here ran, each with a window of
  * FAKE_WINDOW. A message is answered with one reply, written to the transcript FAKE_TRANSCRIPT as Claude Code writes it.
+ * Its model list is Default and the entries of FAKE_MODELS (JSON), none with a window, as Claude Code's list has none.
  */
 function windowsProgram() {
   const fs = require('fs');
@@ -32,6 +33,8 @@ function windowsProgram() {
   const served = model.replace(/^.*?(?=claude-)/, '');
   const WINDOW = Number(process.env.FAKE_WINDOW) || 1000000;
   const used = new Set(String(process.env.FAKE_USED || '').split(',').filter(Boolean));
+  let listed = [];
+  try { listed = JSON.parse(process.env.FAKE_MODELS || '[]'); } catch (_) { listed = []; }
   let seq = 0, cost = 0;
   const out = (m) => process.stdout.write(JSON.stringify(m) + '\n');
   const uuid = () => `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
@@ -42,7 +45,7 @@ function windowsProgram() {
     const req = m.request || {};
     const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
     if (req.subtype === 'initialize') {
-      ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }],
+      ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }, ...listed],
         current_permission_mode: 'default', account: { apiProvider: 'bedrock' }, claude_code_version: '2.1.346', pid: process.pid });
     } else if (req.subtype === 'get_settings') {
       ok({ effective: settings ? { model: settings } : {}, sources: [], applied: { model, effort: 'medium' } });
@@ -169,9 +172,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const sid = ID(name.length * 100);
     const tx = terminal(config, sid, cwd);
     const make = () => createEngine({ env: { ...process.env, CLAUDE_CONFIG_DIR: config }, storageDir, log: () => {},
-      channels: () => [{ name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_USED: 'global.anthropic.claude-fake-9', FAKE_TRANSCRIPT: tx } }] });
+      channels: () => [{ name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_USED: 'global.anthropic.claude-fake-9', FAKE_TRANSCRIPT: tx, FAKE_MODELS: JSON.stringify(LISTED) } }] });
     return { make, sid, cwd, tx, storageDir, config };
   };
+  /* Two more entries of the program's list: one that resolves to the model whose window the program reports, one named
+     with the [1m] mark. */
+  const LISTED = [{ value: 'fake-9', resolvedModel: 'global.anthropic.claude-fake-9', displayName: 'Fake 9' }, { value: 'claude-fake-7[1m]', displayName: 'Fake 7 (1M context)' }];
   const windowsKept = (storageDir) => { try { return JSON.parse(fs.readFileSync(path.join(storageDir, 'claude-windows.json'), 'utf8')); } catch (_) { return null; } };
 
   {
@@ -185,8 +191,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const shown = await c.history();
       eq([tails(shown), models(shown), windowsKept(t.storageDir)], [['fake-9', 'ctx 150.1k · cost $0.100 · fake-9'], ['claude/claude-fake-9', 'claude/claude-fake-9'], null],
         'with no turn of its model run here the newest reply shows its context and no share: the window is not known, nor taken from the model\'s name');
+      const windows = async () => (await engine.listModels()).map((m) => [m.id, m.contextWindow]);
+      eq(await windows(), [['claude/default', 0], ['claude/opus', 0], ['claude/sonnet', 0], ['claude/haiku', 0]],
+        'before a program has listed its models, the model list names no window for them: none is guessed');
       await withTimeout(c.start(), 20000, 'the program\'s start');
       await until(() => events.some((e) => e.type === 'usage'), 20000, 'the window of the newest reply');
+      await until(() => events.map((e) => e.type).lastIndexOf('modelsChanged') > events.findIndex((e) => e.type === 'usage'), 5000,
+        'the conversation saying its models changed once the window its program reported is kept');
+      eq(await windows(), [['claude/default', 0], ['claude/fake-9', 1000000], ['claude/claude-fake-7[1m]', 1000000]],
+        'the list then names an entry by the window kept for the model it resolves to, and one with the [1m] mark by a million; one whose model reported none, none');
       const late = events.filter((e) => e.type === 'usage');
       eq([late, windowsKept(t.storageDir)], [[{ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 150130, contextWindow: 1000000 }], { 'claude-fake-9': 1000000 }],
         'once the program starts, the window its get_usage answer gives for the session\'s model is kept, and the newest reply gets it in a usage event outside any turn');

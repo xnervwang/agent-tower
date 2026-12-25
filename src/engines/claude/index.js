@@ -243,10 +243,15 @@ const ALIASES = Object.freeze([
    `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's).
    `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out.
    `overflow` and `disabled`, when the program sets them on an entry: the model menu puts an `overflow` entry inside its
-   More models row, and does not count a `disabled` one among the rows it shows on each side of that row. */
-function modelInfo(m, known) {
+   More models row, and does not count a `disabled` one among the rows it shows on each side of that row.
+   `contextWindow`: the program's list names no window, so it is the one `windowOf(model)` gives for the entry, or for
+   the model the entry resolves to (the engine's windowFor(): a window a program reported for it, a million for the [1m]
+   mark), else 0, unknown: no window is guessed. */
+function modelInfo(m, known, windowOf = null) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
+  const windowFor = (name) => { try { return typeof windowOf === 'function' && name ? Number(windowOf(name)) || 0 : 0; } catch (_) { return 0; } };
+  const window = Number(m.contextWindow) || windowFor(value) || windowFor(typeof m.resolvedModel === 'string' ? m.resolvedModel : '');
   return {
     id: `${PROVIDER}/${value}`, invokeId: value, name: String(m.displayName || value), vendor: 'Anthropic', providerId: PROVIDER,
     ...(m.description ? { description: String(m.description) } : {}),
@@ -255,7 +260,7 @@ function modelInfo(m, known) {
     ...(m.overflow === true ? { overflow: true } : {}),
     ...(m.disabled === true ? { disabled: true } : {}),
     ...(m.supportsEffort === false ? {} : { efforts: levels.length ? levels : EFFORTS.slice() }),
-    contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
+    contextWindow: window, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
     supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
       reasoning: m.supportsEffort ? 'effort' : m.supportsAdaptiveThinking ? 'always' : 'none' },
     known,
@@ -521,9 +526,13 @@ function createEngine(ctx = {}) {
     } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
     return true;
   };
-  /* Each conversation open here that showed its newest reply's context with no window gets it once it is known. */
-  const windowsLearned = () => {
+  /* Each conversation open here that showed its newest reply's context with no window gets it once it is known. The
+     model list names each model by the window kept for it (modelInfo), so `from`, the conversation whose program
+     reported the window, says its models changed: its pages list them again, the other tabs of the agent with them,
+     and the window of the model a page is on reaches its ring (chat-panel.js loadModels). */
+  const windowsLearned = (from = null) => {
     for (const c of open.values()) { try { if (typeof c.windowsChanged === 'function') c.windowsChanged(); } catch (_) { /* its next replay has it */ } }
+    if (from && typeof from.emitOwn === 'function') { try { from.emitOwn({ type: 'modelsChanged' }); } catch (_) { /* its next list has it */ } }
   };
   /* A reply's figures handed over from a replay of conversation `c` with no window, with the one kept for its model,
      marked as the pick of `c` marks it (ranOn()), as windowFor() gives it to the usage event the page shows; a window
@@ -549,7 +558,7 @@ function createEngine(ctx = {}) {
     const on = c ? ranOn(c) : '';
     let changed = false;
     for (const [name, u] of Object.entries(usage)) if (u && typeof u === 'object' && keepWindow(withMillionMark(name, on), Number(u.contextWindow) || 0)) changed = true;
-    if (changed) windowsLearned();
+    if (changed) windowsLearned(c);
   };
 
   /* The extension folder the window reported when program() last looked for the program. */
@@ -1812,7 +1821,7 @@ function createEngine(ctx = {}) {
       const list = offered.length ? offered : null;
       /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
       const listedFor = list && listAccounts.has(ch.name) ? { listedFor: listAccounts.get(ch.name) } : {};
-      return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list), ...listedFor }));
+      return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list, windowFor), ...listedFor }));
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),

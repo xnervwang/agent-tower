@@ -5,9 +5,10 @@
 'use strict';
 /*
  * A new Claude Code conversation's context ring and the box over it, for test/vscode/chat/run.js on the fake backend,
- * drawn as in the Claude Code panel's new look before anything is in use: the ring named "0% context used, see usage or
- * compact" before and after a hover; on hover, a box with only "100% of context remaining until auto-compact." and
- * "Click to see usage or compact.", inside the page with neither line cut short, from the ring's left edge, ending a
+ * drawn as in the Claude Code panel's new look before anything is in use: the ring named "0% context used. Opens the
+ * context breakdown" before and after a hover; on hover, a box with only "100% of context remaining until auto-compact."
+ * and "Click to see what fills the context. You can compact from there.", inside the page with neither line cut short (the second may wrap), from the ring's left
+ * edge, ending a
  * little above the message box and not over it, with round corners and the menu's background, its lines no bigger than
  * the chat's text, the second no bigger than the first; the ring hovered with the 14% fill (--at-fill-hover) in Dark
  * Modern, and in Default High Contrast with no fill and a thin dashed outline of the accent. The theme is put back as
@@ -22,8 +23,8 @@ let PX = 1;
 /* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
 const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
-const EMPTY_NAME = '0% context used, see usage or compact';
-const LINES = ['100% of context remaining until auto-compact.', 'Click to see usage or compact.'];
+const EMPTY_NAME = '0% context used. Opens the context breakdown';
+const LINES = ['100% of context remaining until auto-compact.', 'Click to see what fills the context. You can compact from there.'];
 const near = (a, b) => SP.near(a, b, PX);
 
 /* In the page: the box's place and look, the ring's and the composer's places, the ring's hover look, and the colours
@@ -76,7 +77,7 @@ async function run(t) {
     // RE2. Hovered, the box has the two lines alone.
     const box = await hoverRing(t, f, (b) => b.lines.length >= 1);
     check(!!box && JSON.stringify(box.lines) === JSON.stringify(LINES) && !box.figures && !box.rows.length,
-      'hovered, the box over the ring says only "100% of context remaining until auto-compact." and "Click to see usage or compact."', box);
+      'hovered, the box over the ring says only "100% of context remaining until auto-compact." and "Click to see what fills the context. You can compact from there."', box);
     const l = await f.evaluate(look);
     const b = l.box;
     const above = b ? l.composer.top - b.bottom : NaN;
@@ -91,7 +92,7 @@ async function run(t) {
     const again = await conv.read();
     check(!!again.ring && again.ring.label === EMPTY_NAME, 'after the hover the ring is still named 0% used', again.ring);
     await shot('claude-ring-empty-01-dark', { features: ['claude-context-usage'], part: EDITOR,
-      expect: 'A new Claude Code chat tab in Dark Modern with no messages. Over the left part of the message box, its bottom edge a few pixels above the box\'s top edge and its left edge at the context ring\'s, a small rounded box with a thin grey edge holding two lines only: "100% of context remaining until auto-compact." in light text and, under it in smaller grey text, "Click to see usage or compact.". It has no model name, no token count, no coloured bar and no rows of categories. The context ring under it, between the "/" button and the model\'s name, has a faint grey square behind it.' });
+      expect: 'A new Claude Code chat tab in Dark Modern with no messages. Over the left part of the message box, its bottom edge a few pixels above the box\'s top edge and its left edge at the context ring\'s, a small rounded box with a thin grey edge holding two lines only: "100% of context remaining until auto-compact." in light text and, under it in smaller grey text, "Click to see what fills the context. You can compact from there.", on one line or wrapped onto two. It has no model name, no token count, no coloured bar and no rows of categories. The context ring under it, between the "/" button and the model\'s name, has a faint grey square behind it.' });
     await pointerAway(t.page, f, until);
 
     // RE3. In a high contrast theme the hovered ring has a dashed outline of the accent and no fill.

@@ -27,13 +27,17 @@ const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat
 test('a new conversation\'s ring is named 0% used and its box says all of the context is left', () => {
   const empty = { contextUsed: 0, contextWindow: 200000 };
   assert.equal(U.ringShare(empty), null);
-  assert.equal(U.ringName(U.ringShare(empty), true), '0% context used, see usage or compact');
-  assert.equal(U.ringName(null, false), '0% context used, see usage');
+  assert.equal(U.ringName(U.ringShare(empty)), '0% context used. Opens the context breakdown');
+  assert.equal(U.ringName(null), '0% context used. Opens the context breakdown');
   assert.equal(U.remainingLine(empty), '100% of context remaining until auto-compact.');
-  assert.equal(U.hintLine(false, true), 'Click to see usage or compact.');
-  assert.equal(U.hintLine(true, true), 'Press Enter to see usage or compact.');
+  /* What a click or Enter does: open what fills the context, from which the conversation is compacted; a click on the
+     ring compacts nothing. */
+  assert.equal(U.hintLine(false, true), 'Click to see what fills the context. You can compact from there.');
+  assert.equal(U.hintLine(true, true), 'Press Enter to see what fills the context. You can compact from there.');
+  assert.equal(U.hintLine(false, false), 'Click to see what fills the context.', 'an agent without a compact command');
+  assert.equal(U.hintLine(true, false), 'Press Enter to see what fills the context.');
   const used = { contextUsed: 8000, contextWindow: 200000 };
-  assert.equal(U.ringName(U.ringShare(used), true), '4% context used, see usage or compact');
+  assert.equal(U.ringName(U.ringShare(used)), '4% context used. Opens the context breakdown');
   assert.equal(U.remainingLine(used), '96% of context remaining.');
 });
 

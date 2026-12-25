@@ -20,8 +20,11 @@
  *
  * `position` is the byte of the program's output after the last line handled, counted from `offset`, the byte the
  * output given starts at. A conversation host that hands the program over to the next one freezes the protocol
- * (freeze()): from then on nothing more is handled or written, and no request is settled or withdrawn, so that the
- * program goes on waiting for what it asked; freeze() gives the position, which the next host reads the output again
+ * (freeze()): from then on nothing more is handled or written, and none of the program's requests is answered or
+ * withdrawn, so that the program goes on waiting for what it asked. The requests sent from here that have no answer
+ * yet are rejected then with a ControlError of code 'handedOver', nothing written for them: their answers come to the
+ * next host, which does not settle them, and what waits for them here goes on as after a timeout. freeze() gives the
+ * position, which the next host reads the output again
  * up to (`replay`). There, the lines that end at or before `replay.to` are those the host before handled: a
  * control_request among them is served only when its id is one that host had not answered yet (`replay.open`), a
  * control_response is not settled (it answers that host's requests), and every other message goes to onMessage as it
@@ -242,7 +245,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
         const timer = timeout > 0 ? setTimeout(() => {
           if (pending.delete(id)) { unhook(); reject(new ControlError(`Claude Code did not answer the ${subtype} request in time.`, 'timeout')); }
         }, timeout) : null;
-        pending.set(id, { resolve: (v) => { unhook(); resolve(v); }, reject: (e) => { unhook(); reject(e); }, timer, ...(typeof onAnswer === 'function' ? { onAnswer } : {}) });
+        pending.set(id, { subtype, resolve: (v) => { unhook(); resolve(v); }, reject: (e) => { unhook(); reject(e); }, timer, ...(typeof onAnswer === 'function' ? { onAnswer } : {}) });
         if (!write({ type: 'control_request', request_id: id, request: { subtype, ...fields } })) {
           pending.delete(id);
           clearTimeout(timer);
@@ -265,15 +268,19 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     feed(chunk) { split(String(chunk)); },
     close,
     /*
-     * Stops here for a host that hands the program over (see above): nothing more is handled or written, and the
-     * requests sent and served are dropped as they are, the program still waiting for its answers. Returns the
-     * position, the byte of the output the next host goes on from.
+     * Stops here for a host that hands the program over (see above): nothing more is handled or written, the
+     * program's requests served are dropped as they are, the program still waiting for their answers, and those sent
+     * from here are rejected ('handedOver'). Returns the position, the byte of the output the next host goes on from.
      */
     freeze() {
       if (!frozen) {
         frozen = true;
-        for (const [, p] of pending) clearTimeout(p.timer);
+        const left = [...pending.values()];
         pending.clear();
+        for (const p of left) {
+          clearTimeout(p.timer);
+          p.reject(new ControlError(`The conversation host handed Claude Code over before it answered the ${p.subtype} request.`, 'handedOver'));
+        }
         incoming.clear();
         due.clear();
         held.length = 0;

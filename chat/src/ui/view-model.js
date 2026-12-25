@@ -556,9 +556,12 @@ function meterOf(prev, ev) {
   };
 }
 
-/* Whether the window a usage event reports comes before the model list's: in a Claude Code conversation, whose list
-   gives a window it does not know as 200,000. Codex's list gives the window Codex is set to, of which it reports 95%. */
-const reportedFirst = (s) => s.engine === 'claude';
+/* Whether the model list's window is one a turn's calls do not count in until the agent reports one (the turn's
+   `windowGuessed`): in a Claude Code conversation, whose program's list names no window, the list's is the one the
+   engine inferred from the [1m] mark or kept from an earlier report. Whatever the agent, the window a usage event
+   reports comes before the list's, which is at most an earlier report: Codex's and OpenCode's lists keep the window
+   last reported for the model. */
+const listGuessed = (s) => s.engine === 'claude';
 
 /* Where the window a usage event reports comes from (Codex's contextWindowFrom): { kind: 'setting' | 'config' |
    'default', value, asked?, file? }, or null. */
@@ -642,7 +645,7 @@ const shareWindow = (s, turn) => {
   return own > 0 ? own : turn.contextWindow;
 };
 /* The window a row's share is of while its turn runs: shareWindow's, but not the model list's alone, which in a Claude
-   Code conversation says 200,000 for a model it knows no window of (reportedFirst, the turn's `windowGuessed`). Until
+   Code conversation is one the engine inferred or kept from an earlier report (listGuessed, the turn's `windowGuessed`). Until
    the agent reports one, a call waits for it (callShares): no share is written without a window. */
 const callWindow = (s, turn) => {
   const w = shareWindow(s, turn);
@@ -661,6 +664,14 @@ const LONG_MARK = /\[1m\]$/i;
 const bareModel = (m) => {
   const name = String(m || '');
   return unmarked(name.slice(name.lastIndexOf('/') + 1)).replace(/^(?:[a-z]+\.)?anthropic\./i, '').toLowerCase();
+};
+/* Whether `a` and `b` name one model with one window: the same id, or the same bareModel() with the [1m] mark on both
+   or on neither, as a replayed reply's model (claude/claude-opus-5-5[1m]) names the pick it ran on
+   (claude/global.anthropic.claude-opus-5-5[1m]). A model and its [1m] version may have windows of their own. */
+const sameWindowModel = (a, b) => {
+  const x = String(a || ''), y = String(b || '');
+  if (!x || !y) return false;
+  return x === y || (!!bareModel(x) && bareModel(x) === bareModel(y) && LONG_MARK.test(x) === LONG_MARK.test(y));
 };
 /* Whether `id`, a model named with the [1m] mark, is `to`, the model the conversation's pick resolves to, named
    without the mark: one whose own window is the long one, as Claude Code's list resolves
@@ -1285,7 +1296,7 @@ function startTurn(s, id, at, effort) {
       effort: typeof effort === 'string' ? effort : '',
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
-      windowGuessed: !!model && model.contextWindow > 0 && !model.windowFromUsage && reportedFirst(s),
+      windowGuessed: !!model && model.contextWindow > 0 && !model.windowFromUsage && listGuessed(s),
       tools: {},
       others: [],
       costUsd: 0,
@@ -3319,10 +3330,9 @@ function reduce(s, ev, now) {
     case 'usage': {
       const cost = typeof ev.costUsd === 'number' && isFinite(ev.costUsd) ? ev.costUsd : null;
       const used = typeof ev.contextUsed === 'number' ? ev.contextUsed : s.contextUsed;
-      /* A usage event may carry the context window; it fills in the model's window while the model list has none, the
-         latest one counting (`windowFromUsage`): a replay's usage events carry each turn's window as it was then. In a
-         Claude Code conversation the reported window replaces the list's too: Claude Code's list says 200,000 for a model
-         it knows no window of, which may have a million (reportedFirst). */
+      /* A usage event may carry the context window; it is the model's window, over the model list's, the latest one
+         counting (`windowFromUsage`): a replay's usage events carry each turn's window as it was then, and a
+         conversation the agent loaded before a setting changed keeps the window it was loaded with (listGuessed). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
       s = { ...s, contextUsed: used, retry: null, ...(typeof ev.contextUsed === 'number' ? { callContext: ev.contextUsed } : {}) };
       if (s.ringReset && used > 0 && !s.ringReset.stale.includes(used)) s = { ...s, ringReset: null };
@@ -3330,7 +3340,7 @@ function reduce(s, ev, now) {
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
       if (meter !== s.meter) s = { ...s, meter };
-      if (win && s.model && (!s.model.contextWindow || s.model.windowFromUsage || reportedFirst(s)) && win !== s.model.contextWindow
+      if (win && s.model && win !== s.model.contextWindow
         && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win, windowFromUsage: true } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       /* A usage event outside any turn with the window of the newest reply's context, which that reply showed without
@@ -3450,19 +3460,20 @@ function reduce(s, ev, now) {
     case 'ui.model': {
       const m = ev.model;
       if (!m || !m.id) return s;
-      /* Without a window of its own, the same model keeps the one the usage events gave it, and in a Claude Code
-         conversation over the one the list has (reportedFirst). */
-      const kept = s.model && s.model.id === m.id && s.model.windowFromUsage && (!m.contextWindow || reportedFirst(s)) ? s.model.contextWindow : 0;
+      /* The same model keeps the window the usage events gave it over the one the list has (listGuessed), also under
+         another name of it (sameWindowModel), as a replay names the model of its replies. */
+      const kept = s.model && sameWindowModel(s.model.id, m.id) && s.model.windowFromUsage ? s.model.contextWindow : 0;
       const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow,
-          windowGuessed: kept ? false : model.contextWindow > 0 ? reportedFirst(s) : !!s.turn.windowGuessed } : s.turn;
+          windowGuessed: kept ? false : model.contextWindow > 0 ? listGuessed(s) : !!s.turn.windowGuessed } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
-         conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
+         conversation names it with the mark while a turn runs and without it between turns, and so is the same model
+         named with or without its provider and geography (bareModel). One the agent gave for the
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */
       const forIt = s.contextDetail && s.contextDetail.modelId && unmarked(s.contextDetail.modelId) === unmarked(m.id);
-      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id) && !forIt;
+      const moved = s.model && unmarked(s.model.id) !== unmarked(m.id) && bareModel(s.model.id) !== bareModel(m.id) && !forIt;
       return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 

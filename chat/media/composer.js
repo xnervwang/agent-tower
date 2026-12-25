@@ -1545,8 +1545,9 @@
     const window = num(d.window) || num(head.contextWindow) || cats.reduce((a, c) => a + c.tokens, 0);
     const at = num(d.autoCompactAt);
     const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
-    const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
-      : used && window ? `${left(window)}% of context remaining.` : 'Context usage shows after the first reply.';
+    /* With no window known, only the tokens in use (context-usage.js remainingLine). */
+    const remaining = used && at ? `${left(window ? Math.min(at, window) : at)}% of context remaining until auto-compact.`
+      : used && window ? `${left(window)}% of context remaining.` : used ? `${k(used)} tokens in context.` : 'Context usage shows after the first reply.';
     const figures = used ? `${k(used)}${window ? ` / ${k(window)}` : ''} tokens${window ? ` (${Math.round((used / window) * 100)}%)` : ''}` : '';
     const colored = cats.filter((c) => c.free !== true);
     /* The categories add up to the window the agent counts them in, which may be less than the model's: Claude Code

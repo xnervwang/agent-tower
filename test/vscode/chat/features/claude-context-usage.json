@@ -1,6 +1,6 @@
 {
   "id": "claude-context-usage",
-  "what": "A Claude Code conversation's context ring under the message box, the box over it and its Context usage dialog, as the Claude Code panel's: the ring's fill, its name for a screen reader, the box's head line, the dialog's head and the figures under a reply say one share of the window the program counts in; hovered, the box says what is left until the program compacts, Click to see usage or compact. and the count, with no Compact now or cost of its own; a click on the ring or /context opens the dialog, with the model, the count, a bar, the program's categories with the buffer kept for compacting last, the memory files read and Compact, and Esc closes it",
+  "what": "A Claude Code conversation's context ring under the message box, the box over it and its Context usage dialog, as the Claude Code panel's: the ring's fill, its name for a screen reader and the box's first line say one share of what the program fills before it compacts, and the box's head line, the dialog's head and the figures under a reply count in the window it counts in; hovered, the box says what is left until the program compacts, Click to see what fills the context. You can compact from there. and the count, with no Compact now or cost of its own; a click on the ring or /context opens the dialog, with the model, the count, a bar, the program's categories with the buffer kept for compacting last, the memory files read and Compact, and Esc closes it",
   "steps": [
     "t4-context-ring"
   ],
