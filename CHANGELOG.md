@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.10.0 - 2026-12-25
+
+### New
+
+- When a Codex channel names no program, Agent Tower searches Codex's VS Code extension, then `PATH`, then the installers' folders for `codex`; on macOS and Windows, it now tries OpenAI's ChatGPT desktop app last. On macOS, Agent Tower checks `ChatGPT.app` before `Codex.app` (the app's earlier name) and checks `/Applications` before `~/Applications` for each. On Windows, each time Agent Tower starts Codex from the desktop app, it runs `codex.exe` from the most recently changed folder under `%LOCALAPPDATA%\OpenAI\Codex\bin` to pick up app updates. In **Agent Tower: Show Status**, the `Codex program` line now lists the installers' folders when Agent Tower cannot find `codex`; on macOS and Windows, it also lists the desktop app, as does the missing-Codex message, or says `in the ChatGPT desktop app` when Agent Tower finds `codex` there.
+
+### Changes
+
+- On Claude Code pages, Agent Tower remembers the first permission mode shown for each conversation. The page shows the saved mode as soon as you reopen the conversation, and Agent Tower starts Claude Code in that mode with `--permission-mode`, even if you have since changed `permissions.defaultMode`.
+
+### Fixes
+
+- When you reopen a Claude Code conversation, the buttons under the message box stay in place. Until Claude Code reports its effort, the model button shows the effort text it last displayed for that model.
+- In an open OpenCode conversation, Agent Tower keeps only the newest 2000 tool calls. Each call retains its full input while it runs and drops inputs longer than 2000 characters when it finishes. Previously, every call and its full input stayed in memory until the conversation closed.
+
 ## 2.9.3 - 2026-12-24
 
 ### Changes
