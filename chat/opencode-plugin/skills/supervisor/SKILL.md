@@ -67,15 +67,17 @@ you can. Use these options in order:
    observe that conversation, read "Leading and observing" first. Before you assign it, ask: does the task fall within
    the work that conversation's title and summary describe? Having touched the same code, or having context about the
    task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
-   scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
-   new conversation in one sentence, naming its folder, its agent, the model and the thinking effort it starts with,
-   and what it is for, and put the facts the existing conversation holds into the new conversation's first message.
-   For example: "Shall I start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the
-   lexer?" That sentence asks for the user's permission without stopping you: carry on with what does not wait on the
-   answer. With the user's yes, open just what the sentence named: that folder, agent, model and effort. If the user
-   names another agent, model or effort, open it with theirs.
-2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
-   starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
+   scope crowds its plan and its context. If no conversation suits the task, go to option 2. Put the facts the
+   existing conversation holds into the new conversation's first message.
+2. Otherwise, choose a temporary or ordinary conversation based on the task, and open it in the project where the work
+   belongs. For a one-off task, open a temporary conversation with `temp` set to true without asking. Antigravity
+   conversations must be ordinary. Before you open an ordinary conversation, ask in one sentence whether to start it and
+   whether to open its tab. Name the folder, agent, starting model, thinking effort and task. For example: "Shall I
+   start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its
+   tab open?" Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the
+   folder you named with the agent, model and effort you proposed. If the user names another agent, model or effort, use
+   theirs. Set `tab` to true only if the user asks for a tab. If the answer leaves the tab out, open the conversation
+   without a tab. Follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
 
 Before you assign a task, pass on a request or propose a plan, weigh the work it would take to build. Consider how
@@ -270,9 +272,10 @@ Use the tools to rename or close a conversation you lead, to open a new one, or 
 window shows and whose agent is not running in Agent Tower's background process. Only close or open a conversation at
 the user's request. Renaming, below, says when to rename one.
 
-To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
-work". You may give a conversation you have just opened a short title naming its task without asking. Renaming,
-closing or opening a conversation you observe is refused, like passing it a message.
+You may open a temporary conversation without asking. Open an ordinary conversation only if the user requests one or
+agrees to one you propose under "Who does the work". You may give a conversation you have just opened a short title
+naming its task without asking. Renaming, closing or opening a conversation you observe is refused, like passing it a
+message.
 
 To close a conversation, call `supervise_close` with `to` set to its session id or key. Closing only closes the editor
 tab, and the conversation can be opened again from the session list. If the tool refuses because the conversation is

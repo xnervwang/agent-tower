@@ -6,8 +6,9 @@ window shows it and its agent is not running in Agent Tower's background process
 at the user's request, except when you close and reopen a tab once because it is stuck loading (see the `Still opening`
 item below). Renaming, below, says when to rename one.
 
-To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
-work". Renaming, closing or reopening a conversation you observe is refused, like passing it a message.
+You may open a temporary conversation without asking. Open an ordinary conversation only if the user requests one or
+agrees to one you propose under "Who does the work". Renaming, closing or reopening a conversation you observe is
+refused, like passing it a message.
 
 To close a conversation, run:
 

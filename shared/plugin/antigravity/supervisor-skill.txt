@@ -48,8 +48,15 @@ The user changes the list in the Supervisor panel or by asking you in this conve
 turn All or New conversations on or off (see "Changing your list" below).
 
 === new-conversation
-2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
-   starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
+2. Otherwise, choose a temporary or ordinary conversation based on the task, and open it in the project where the work
+   belongs. For a one-off task, open a temporary conversation with `--temp` without asking. Antigravity conversations
+   must be ordinary. Before you open an ordinary conversation, ask in one sentence whether to start it and whether to
+   open its tab. Name the folder, agent, starting model, thinking effort and task. For example: "Shall I start a Codex
+   conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?"
+   Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the folder you
+   named with the agent, model and effort you proposed. If the user names another agent, model or effort, use theirs.
+   Add `--tab` only if the user asks for a tab. If the answer leaves the tab out, open the conversation without a tab.
+   Follow "Renaming, closing and opening conversations".
 
 === run-yourself
 Run the scripts yourself, from this conversation, to pass messages, to open, rename, close or archive conversations, or
@@ -186,8 +193,9 @@ window shows it and its agent is not running in Agent Tower's background process
 at the user's request, except when you close and reopen a tab once because it is stuck loading (see the `Still opening`
 item below). Renaming, below, says when to rename one.
 
-To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
-work". Renaming, closing or reopening a conversation you observe is refused, like passing it a message.
+You may open a temporary conversation without asking. Open an ordinary conversation only if the user requests one or
+agrees to one you propose under "Who does the work". Renaming, closing or reopening a conversation you observe is
+refused, like passing it a message.
 
 To close a conversation, run:
 
@@ -694,8 +702,8 @@ turn." line. `steward-peek.js` with the conversation's session id or key shows i
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
      background process, use `--resume` with the message (above).
-   - Otherwise, open a new conversation with `--open` in the folder of the project the words are about, but only if the
-     user asks for a new conversation or agrees to one you propose.
+   - Otherwise, follow option 2 of "Who does the work" and use `--open` in the folder of the project the words are
+     about.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
 

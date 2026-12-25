@@ -42,15 +42,17 @@ you can. Use these options in order:
    observe that conversation, read "Leading and observing" first. Before you assign it, ask: does the task fall within
    the work that conversation's title and summary describe? Having touched the same code, or having context about the
    task, does not make it suit: what it knows can go to another conversation in a message, while work outside its
-   scope crowds its plan and its context. If no conversation suits the task, go to option 2: in your reply, propose a
-   new conversation in one sentence, naming its folder, its agent, the model and the thinking effort it starts with,
-   and what it is for, and put the facts the existing conversation holds into the new conversation's first message.
-   For example: "Shall I start a Codex conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the
-   lexer?" That sentence asks for the user's permission without stopping you: carry on with what does not wait on the
-   answer. With the user's yes, open just what the sentence named: that folder, agent, model and effort. If the user
-   names another agent, model or effort, open it with theirs.
-2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
-   starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
+   scope crowds its plan and its context. If no conversation suits the task, go to option 2. Put the facts the
+   existing conversation holds into the new conversation's first message.
+2. Otherwise, choose a temporary or ordinary conversation based on the task, and open it in the project where the work
+   belongs. For a one-off task, open a temporary conversation with `--temp` without asking. Antigravity conversations
+   must be ordinary. Before you open an ordinary conversation, ask in one sentence whether to start it and whether to
+   open its tab. Name the folder, agent, starting model, thinking effort and task. For example: "Shall I start a Codex
+   conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?"
+   Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the folder you
+   named with the agent, model and effort you proposed. If the user names another agent, model or effort, use theirs.
+   Add `--tab` only if the user asks for a tab. If the answer leaves the tab out, open the conversation without a tab.
+   Follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
 
 Before you assign a task, pass on a request or propose a plan, weigh the work it would take to build. Consider how
@@ -270,9 +272,10 @@ window shows it and its agent is not running in Agent Tower's background process
 at the user's request, except when you close and reopen a tab once because it is stuck loading (see the `Still opening`
 item below). Renaming, below, says when to rename one.
 
-To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
-work". You may give a conversation you have just opened a short title naming its task without asking. Renaming, closing
-or reopening a conversation you observe is refused, like passing it a message.
+You may open a temporary conversation without asking. Open an ordinary conversation only if the user requests one or
+agrees to one you propose under "Who does the work". You may give a conversation you have just opened a short title
+naming its task without asking. Renaming, closing or reopening a conversation you observe is refused, like passing it a
+message.
 
 To close a conversation, run:
 
@@ -1152,8 +1155,8 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
      background process, use `--resume` with the message (above).
-   - Otherwise, open a new conversation with `--open` in the folder of the project the words are about, but only if the
-     user asks for a new conversation or agrees to one you propose.
+   - Otherwise, follow option 2 of "Who does the work" and use `--open` in the folder of the project the words are
+     about.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
 4. Write the message as you would any message you pass on (steps 1 to 4 under "Each message from the user"). Put in
