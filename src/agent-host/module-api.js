@@ -71,6 +71,9 @@
  *                          conversation's message to a Claude Code conversation, Claude Code's crossSessionInbound
  *                          decides first, as in a window (chat/src/host/engine-source.js deliver): 'refuse' and 'hold'
  *                          refuse it with the reason, and no window is asked to put it in a message box
+ *   inbound(engine, id, { cwd, channel })
+ *                          Claude Code's crossSessionInbound for a conversation of its, open here or not ('refuse',
+ *                          'hold' or ''), as deliver() reads it; '' for another agent's conversation
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
@@ -332,11 +335,16 @@ function createModuleApi(inner) {
      (chat/src/host/engine-source.js inboundOf): in Claude Code's configuration folder and the conversation's folder.
      '' for another agent's conversation, or when none applies. inner.inbound stands in for the reading in the checks. */
   function inboundOf(rec) {
-    if (rec.engine !== 'claude') return '';
+    return inboundAt(rec.engine, rec.id, { cwd: String(rec.conv.cwd || ''), channel: channelOf(rec.conv) });
+  }
+  /* inboundOf() for conversation `id` of `engine` whether or not the host has it open: `cwd` and `channel` as its row
+     of sessions() gives them. */
+  function inboundAt(engine, id, { cwd = '', channel = '' } = {}) {
+    if (engine !== 'claude') return '';
     try {
       const agent = require('../../chat/src/host/engine-source').AGENTS.find((a) => a.engine === 'claude');
       const read = typeof inner.inbound === 'function' ? inner.inbound : require('../../chat/src/host/peer-inbound').crossSessionInbound;
-      return String(read({ config: agent.home(envFor('claude', rec.id, channelOf(rec.conv)) || process.env, require('os').homedir()), cwd: String(rec.conv.cwd || '') }) || '');
+      return String(read({ config: agent.home(envFor('claude', String(id || ''), String(channel || '')) || process.env, require('os').homedir()), cwd: String(cwd || '') }) || '');
     } catch (_) { return ''; }
   }
 
@@ -579,6 +587,7 @@ function createModuleApi(inner) {
     runsUnasked,
     programHere,
     deliver,
+    inbound: (engine, id, at) => inboundAt(String(engine || ''), String(id || ''), at || {}),
     setModel,
     rename,
     close: (hostKey, opts = {}) => { const rec = inner.records.get(String(hostKey || '')); if (rec) inner.close(rec, { abort: opts.abort === true }); return !!rec; },

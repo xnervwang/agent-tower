@@ -337,11 +337,13 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
  * with no window showing it, so that a message reaches it, and `unstarted` (optional) for one that takes no message
  * yet, which the list leaves out; `showsSender(sourceId, sessionId)` whether this window shows that conversation;
  * `claiming()` whether this window may take requests now (not in Restricted Mode, not closing); `domain` this machine's
- * pid domain; `countNow()` the clock a message is counted by.
+ * pid domain; `countNow()` the clock a message is counted by. `stoppedListedMs`, 0 by default, is given where
+ * `deliver` starts a conversation that does not run (the conversation host, host-messages.js): the list then also names
+ * those an index row marks `stopped` that were active in that long, marked stopped, after those that run.
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
   claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, elsewhereLaterMs = ELSEWHERE_LATER_MS,
-  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout, countNow = clock }) {
+  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout, countNow = clock, stoppedListedMs = 0 }) {
   const dir = path.join(home, DIR);
   const handling = new Set();
   /* request file -> the timer that looks at it again once the other windows' wait is over */
@@ -414,15 +416,22 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const list = index();
     const from = party(list, r.from.sourceId, r.from.sessionId);
     const out = [];
+    const at = now();
     for (const c of list) {
-      if ((c.sourceId === from.sourceId && c.sessionId === from.sessionId) || !(c.open || c.running) || c.unstarted) continue;
+      /* One that does not run now is listed when a message would start it (deliver() opens it first) and it was active
+         lately. */
+      const stopped = !c.open && !c.running && c.stopped === true && stoppedListedMs > 0 && at - (Number(c.lastActiveAt) || 0) < stoppedListedMs;
+      if ((c.sourceId === from.sourceId && c.sessionId === from.sessionId) || !(c.open || c.running || stopped) || c.unstarted) continue;
       const to = party(list, c.sourceId, c.sessionId);
       const way = route(from, to);
       out.push(Object.assign({ key: keyOf(c.sourceId, c.sessionId), title: to.title, agent: to.label, open: !!c.open, running: !!c.running,
         background: !c.open && !!c.background,
-        lastActiveAt: c.lastActiveAt || 0, channel: way.channel }, way.instruction ? { instruction: way.instruction } : {}, way.reason ? { reason: way.reason } : {}));
+        lastActiveAt: c.lastActiveAt || 0, channel: way.channel }, stopped ? { stopped: true } : {},
+      way.instruction ? { instruction: way.instruction } : {}, way.reason ? { reason: way.reason } : {}));
     }
-    out.sort((x, y) => (x.open === y.open ? y.lastActiveAt - x.lastActiveAt : x.open ? -1 : 1));
+    /* Those a window shows first, then those that run, then those that do not; each the latest active first. */
+    const rank = (c) => (c.open ? 0 : c.stopped ? 2 : 1);
+    out.sort((x, y) => (rank(x) === rank(y) ? y.lastActiveAt - x.lastActiveAt : rank(x) - rank(y)));
     return { outcome: 'listed', reason: '', conversations: out.slice(0, MAX_LIST).map(({ lastActiveAt, ...c }) => c), max: max() };
   }
 

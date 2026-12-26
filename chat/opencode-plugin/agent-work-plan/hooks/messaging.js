@@ -1039,6 +1039,7 @@ function _listing(result, how) {
       let where;
       if (truthy(get(c, 'open'))) where = 'open in a VS Code window';
       else if (truthy(get(c, 'background'))) where = "running in Agent Tower's background process, not open in a VS Code window";
+      else if (truthy(get(c, 'stopped'))) where = "not running now; a message starts it again in Agent Tower's background process";
       else where = 'not seen open in a VS Code window, so a message may not reach it';
       lines.push(`${head}, ${where}: send with ${pyPercent(how, c.key)}`);
     } else if (truthy(channel)) {
