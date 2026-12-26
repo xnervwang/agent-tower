@@ -34,7 +34,9 @@
  * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
- * service.js, table.js transfer).
+ * service.js, table.js transfer). The answer to a move the user asked for names the user's message it went by (`said`,
+ * its time and text: the one --said-at names, else the latest the user typed there), as the answer to a rename the user
+ * asked for does, so that the supervisor can check which of the user's messages it was.
  *
  *   <dir>/relay/<id>.v4.json        the request
  *   <dir>/relay/<id>.taken-<pid>-<machine>    taken by the window of process <pid> on that machine
@@ -244,8 +246,10 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        --said-at names one the user typed there in the 30 minutes before it
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
- *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
- *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by, first }),
+ *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base, first }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *                        `first(key)` of open and resume is called with the conversation's key once it is there and
+ *                        before its first message is delivered
  *   archive(asker, keys)  -> Promise of the core's results
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
  *   tickOpened(asker, key) -> true, { unticked, title }, a reason or false: ticks a conversation the supervisor opened
@@ -367,14 +371,27 @@ function create(deps) {
     let latest = null;
     try { latest = deps.lastTyped ? deps.lastTyped(asker) : null; } catch (_) { latest = null; }
     if (latest && Number(latest.at) > last) last = Number(latest.at);
+    /* Its text, when the latest typed message this place saw is that message: its agent's time for it can be a moment
+       earlier than the time this place saw it arrive. */
+    const text = latest && typeof latest.text === 'string' && last - Number(latest.at) <= SLACK_MS ? latest.text : '';
     const label = keys.labelOf(asker) || 'its agent';
-    if (!last) return { at: 0, why: `${label} reports no message the user typed in this supervisor conversation` };
-    if (at - last > SAID_MS) return { at: last, why: `the latest message the user typed there, as ${label} reports it, is more than 30 minutes older than the request` };
+    if (!last) return { at: 0, text: '', why: `${label} reports no message the user typed in this supervisor conversation` };
+    if (at - last > SAID_MS) return { at: last, text, why: `the latest message the user typed there, as ${label} reports it, is more than 30 minutes older than the request` };
     if (latest && typed.typedForOthers(deps.dir, latest.text, now())) {
-      return { at: last, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
+      return { at: last, text, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
         + 'from its Answer view' };
     }
-    return { at: last, why: '' };
+    return { at: last, text, why: '' };
+  };
+  /* The user's message that asked for what request `req` asks, as its answer names it for the supervisor to check: the
+     one --said-at names (`saidAt`), the time alone when this place did not see it, else the one userSaid() went by
+     (`said`); its text '' when this place did not see it. */
+  const saidOf = (asker, req, said) => {
+    const saidAt = Number(req.saidAt) || 0;
+    if (!(saidAt > 0)) return { at: said.at, text: String(said.text || '').slice(0, MAX_TEXT) };
+    let m = null;
+    try { m = deps.typedAt ? deps.typedAt(asker, saidAt) : null; } catch (_) { m = null; }
+    return m && typeof m.text === 'string' ? { at: Number(m.at) || saidAt, text: m.text.slice(0, MAX_TEXT) } : { at: saidAt, text: '' };
   };
 
   /* For a supervisor that asks with the script (via 'command'), a Claude Code or an Antigravity one, read from the
@@ -480,9 +497,10 @@ function create(deps) {
   };
 
   /* Why supervisor `s`'s list takes no more conversations now (deps.full, service.js fullFor), which keeps it from opening
-     one, since what it opens is ticked for it; '' when this place cannot tell. */
+     one, since what it opens is ticked for it; '' when this place cannot tell. The room is the user's to make: the
+     supervisor's own --drop or supervise_manage drop is carried out only at the user's request (USER_ONLY). */
   const fullFor = (s) => { try { return typeof deps.full === 'function' ? String(deps.full(s) || '') : ''; } catch (_) { return ''; } };
-  const fullRefusal = (why, who) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so untick one first with ${toolUser(who) ? 'supervise_manage and op drop' : FLAGS.drop}, or wait until one is no longer active` });
+  const fullRefusal = (why) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so first ask the user to untick one in the Supervisor panel, or wait until one is no longer active` });
 
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
@@ -539,7 +557,7 @@ function create(deps) {
       const treeWhy = req.worktree ? openWorktree.nameFault(req.worktree) || openWorktree.baseFault(req.base) : '';
       if (treeWhy) return { outcome: 'refused', reason: treeWhy };
       const full = mine.all ? '' : fullFor(asker);
-      if (full) return fullRefusal(full, asker);
+      if (full) return fullRefusal(full);
     } else if (archiving) {
       if (!ids.length || ids[0] !== to || ids.some((x) => !keys.isClaude(x) && !keys.allowed(x))) return { outcome: 'refused', reason: 'the request names something that is not a conversation a supervisor can archive' };
       if (ids.length > ARCHIVE_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${ARCHIVE_MAX} go in one request` };
@@ -550,7 +568,7 @@ function create(deps) {
     } else if (action !== 'take-lead' && action !== 'hand-over' && action !== 'resume' && !table.manages(t0, asker, to)) {
       return { outcome: 'refused', reason: 'that conversation is not one this supervisor manages' };
     } else if (action === 'resume' && !table.manages(t0, asker, to) && fullFor(asker)) {
-      return fullRefusal(fullFor(asker), asker);
+      return fullRefusal(fullFor(asker));
     }
     const model = action === 'model' ? trimmed(req.model) : '', effort = action === 'model' ? trimmed(req.effort) : '';
     if (action === 'model') {
@@ -609,6 +627,14 @@ function create(deps) {
     carrying.add(sentKey);
     let r;
     const title = (deps.titleOf && deps.titleOf(asker)) || '';
+    /* A conversation the supervisor opens or resumes is ticked for it once it is there and before its first message is
+       delivered (`first`, which deps.open and deps.resume call), so that the turn that message starts already finds its
+       lead; a place that does not call it has it ticked once it answers. */
+    let early = null;
+    const first = (key) => {
+      if (early || !key || !deps.tickOpened) return;
+      try { early = { m: deps.tickOpened(asker, key) }; } catch (_) { early = { m: false }; }
+    };
     try {
       const intro = !handoff && action !== 'hand-over' && entry && entry.intro && entry.lead === asker ? introLine(asker, entry.was, entry.intro, entry.reason) + '\n' : '';
       const body = action === 'hand-over' ? handLine(asker, entry.pending.to) + '\n' + text : intro + text;
@@ -624,16 +650,22 @@ function create(deps) {
       } else if (action === 'close') {
         const got = await deps.close(to, confirmed) || {};
         const anyway = toolUser(asker) ? 'call supervise_close again with confirmed true' : 'run --close --confirmed';
-        r = got.outcome === 'closed' ? { outcome: 'submitted', reason: '' } : got.outcome === 'notShown' ? { outcome: 'notReceived', reason: got.reason || '' }
+        /* A reason with `closed` says what closing a conversation with no tab did (host-supervisors.js close). */
+        r = got.outcome === 'closed' ? { outcome: 'submitted', reason: typeof got.reason === 'string' ? got.reason : '' } : got.outcome === 'notShown' ? { outcome: 'notReceived', reason: got.reason || '' }
           : got.outcome === 'busy' ? { outcome: 'refused', reason: `busy: ${got.reason || 'it is at work'}; ask the user, and ${anyway} if they still want it closed` } : got;
       } else if (action === 'resume') {
-        const got = await deps.resume(to, signed, { open, by: title }) || {};
+        const got = await deps.resume(to, signed, { open, by: title, first: () => first(to) }) || {};
         r = got.outcome === 'opened' ? { outcome: 'submitted', reason: '', opened: true }
-          : got.outcome === 'notOpened' ? { outcome: 'notReceived', reason: got.reason || '' }
+          : got.outcome === 'notOpened' ? Object.assign({ outcome: 'notReceived', reason: got.reason || '' }, got.opened === true ? { opened: true } : {})
             : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: got.reason || 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
               : Object.assign({}, got, { opened: got.opened === true });
       }
-      else if (action === 'open') r = await deps.open(asker, to, signed, Object.assign({ temp: req.temp === true, open, by: title, agent: '', model: '', effort: '', worktree: '', base: '' }, chosen(req), treeOf(req)));
+      else if (action === 'open') {
+        r = await deps.open(asker, to, signed, Object.assign({ temp: req.temp === true, open, by: title, agent: '', model: '', effort: '', worktree: '', base: '', first }, chosen(req), treeOf(req)));
+        /* Started, with its first message not delivered: it is there, for the supervisor to resume rather than open
+           another. */
+        if (r && r.outcome !== 'submitted' && typeof r.sessionId === 'string' && r.sessionId) r = Object.assign({}, r, { opened: true });
+      }
       else if (transferring) {
         r = deps.transfer ? await deps.transfer(asker, to, ids, { auto, reason: text })
           : { outcome: 'refused', reason: 'this place cannot move conversations to another supervisor' };
@@ -669,7 +701,7 @@ function create(deps) {
     }
     if (r.outcome === 'submitted' || r.opened === true || (action === 'draft' && r.outcome === 'drafted')) noteSent(dir, sentKey, now());
     const out = { outcome: r.outcome || 'uncertain', reason: r.reason || '' };
-    const opened = action === 'open' ? (r.outcome === 'submitted' ? r.sessionKey || '' : '') : action === 'resume' && r.opened === true ? to : '';
+    const opened = action === 'open' ? (r.outcome === 'submitted' || r.opened === true ? r.sessionKey || '' : '') : action === 'resume' && r.opened === true ? to : '';
     if (action === 'open' && typeof r.sessionId === 'string' && r.sessionId) out.sessionId = r.sessionId;
     /* Another agent's new conversation is named by its key, `<source id>:<session id>`. */
     if (action === 'open' && opened && opened !== out.sessionId) out.key = opened;
@@ -678,7 +710,8 @@ function create(deps) {
     if (opened) out.shown = open === 'show' ? 'front' : open === 'tab' ? 'background' : 'none';
     if (opened && deps.tickOpened) {
       let m = false;
-      try { m = deps.tickOpened(asker, opened); } catch (_) { m = false; }
+      if (early) m = early.m;
+      else { try { m = deps.tickOpened(asker, opened); } catch (_) { m = false; } }
       if (m === true || (m && typeof m === 'object')) {
         out.ticked = true;
         if (m && typeof m === 'object' && m.unticked) out.madeRoom = { key: m.unticked, title: String(m.title || '') };
@@ -702,7 +735,8 @@ function create(deps) {
       out.worktree = { path: r.worktree.path.slice(0, 4096), branch: String(r.worktree.branch || '').slice(0, MAX_CHOICE) };
     }
     if (r.from && typeof r.from === 'object') out.from = { model: String(r.from.model || ''), effort: String(r.from.effort || '') };
-    if (action === 'rename' && !said.why && (req.asked === true || Number(req.saidAt) > 0)) out.said = { at: said.at, text: '' };
+    /* The user's message a move or a rename the user asked for went by, which the script and the tools print. */
+    if ((asked || (transferring && !auto)) && !said.why) out.said = saidOf(asker, req, said);
     return out;
   }
 

@@ -142,6 +142,31 @@ module.exports = async ({ eq, tmp, root, wait, claudeData }) => {
     } finally { w.svc.dispose(); }
   }
 
+  /* The answer names the user's message that asked for it, for the supervisor to check: the one --said-at names, else
+     the latest the user typed there; a rename the user asked for does the same. A move with --auto names none. */
+  {
+    const typed = [{ at: clock - 120000, text: 'Move the build to the weekend supervisor' }, { at: clock - 60000, text: 'And look at the docs after' }];
+    const w = world('sup-transfer-said', () => clock, () => ({ lastTyped: (k) => (k === SUP ? typed[1] : null),
+      typedAt: (k, at) => (k === SUP ? typed.find((m) => Math.abs(m.at - at) < 1000) || null : null), knows: () => true,
+      rename: async () => ({ outcome: 'done', reason: '' }) }));
+    try {
+      table.setManaged(SUP, [M1, M2], {}, { dir: w.d, title: 'Day', now: clock });
+      await w.svc.pass();
+      const renamed = await w.request({ action: 'rename', to: M1, text: 'Weekend build', asked: true, saidAt: typed[0].at,
+        call: { tool: 'steward-relay.py', text: 'Weekend build', to: M1, action: 'rename', asked: true } });
+      clock += 1000;
+      const named = await w.request({ action: 'transfer', to: T, ids: [M1], named: [M1], text: '', saidAt: typed[0].at,
+        call: { tool: 'steward-relay.py', text: '', to: T, ids: M1, auto: false } });
+      clock += 1000;
+      const latest = await w.request({ action: 'transfer', to: T, ids: [M2], named: [M2], text: '', saidAt: 0,
+        call: { tool: 'steward-relay.py', text: '', to: T, ids: M2, auto: false } });
+      eq([renamed && renamed.outcome, renamed && renamed.said, named && named.outcome, named && named.said, outcomes(named),
+        latest && latest.said, outcomes(latest)],
+      ['submitted', typed[0], 'submitted', typed[0], [[M1, 'moved']], typed[1], [[M2, 'moved']]],
+      'a move names the message --said-at names, and without --said-at the latest one the user typed there; a rename the user asked for names it too');
+    } finally { w.svc.dispose(); }
+  }
+
   /* The shipped script, run as the supervisor runs it, moves a conversation through the service and prints what moved. */
   {
     const now = () => Date.now();

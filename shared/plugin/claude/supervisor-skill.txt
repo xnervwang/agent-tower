@@ -18,8 +18,19 @@ or turn All or New conversations on or off (see "Changing your list" below). Age
 open with `--open` or `--resume`, and you are its lead.
 
 === new-conversation
-2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
-   starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
+2. Otherwise, choose a temporary or ordinary conversation based on the task, and open it in the project where the work
+   belongs. Open a temporary conversation with `--temp` without asking; a one-off task, such as a quick check or a
+   single question, is one kind that suits it. Antigravity conversations must be ordinary. Before you open an ordinary
+   conversation, ask in one sentence whether to start it and whether to open its tab. Name the folder, agent, starting
+   model, thinking effort and task. No command lists the models and efforts a new conversation can start with before it
+   opens. If you omit the model, say the conversation will start with the agent's default model and effort. To see which
+   models and efforts an existing conversation of the same agent can switch to, run `steward-peek.js <session id>` on
+   it. It prints `It can switch to: <label> (<model id>; <effort>/<effort>), ...`. For example: "Shall I start a Codex
+   conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?"
+   Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the folder you
+   named with the agent, model and effort you proposed. If the user names another agent, model or effort, use theirs.
+   Add `--tab` only if the user asks for a tab. If the answer leaves the tab out, open the conversation without a tab.
+   Follow "Renaming, closing and opening conversations".
 
 === run-yourself
 Run relay script commands yourself to pass messages or to open, rename, close or archive conversations. Agent Tower
@@ -150,9 +161,10 @@ window shows it and its agent is not running in Agent Tower's background process
 at the user's request, except when you close and reopen a tab once because it is stuck loading (see the `Still opening`
 item below). Renaming, below, says when to rename one.
 
-To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
-work". You may give a conversation you have just opened a short title naming its task without asking. Renaming, closing
-or reopening a conversation you observe is refused, like passing it a message.
+You may open a temporary conversation without asking. Open an ordinary conversation only if the user requests one or
+agrees to one you propose under "Who does the work". You may give a conversation you have just opened a short title
+naming its task without asking. Renaming, closing or reopening a conversation you observe is refused, like passing it a
+message.
 
 To close a conversation, run:
 
@@ -167,13 +179,20 @@ This is deliberate, not a feature still to come, so do not look for another way 
 delete a conversation, point them to the session list. A supervisor can archive conversations; see Archiving
 conversations below.
 
-If the script refuses because the conversation is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it anyway. Only if the user says yes, run:
+If the script refuses because a conversation with a tab open is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it anyway. Only if the user says yes, run:
 
 ```bash
 node <this plugin>/hooks/steward-relay.js --close --confirmed <session id>
 ```
 
-A conversation shown only in the sidebar cannot be closed this way. If the script says so, tell the user.
+A conversation shown only in the sidebar cannot be closed this way. If the script says so, tell the user. If no tab is
+open, `--close` does not ask whether the conversation is busy. For a temporary conversation you opened, run `--close`
+without asking the user. It prints `Closed: it had no tab open; it is a temporary conversation, so its countdown has
+started, and it is deleted in <N> minutes unless a window opens it first.` If a turn is running, it prints `Closed: it
+had no tab open; it is a temporary conversation, so it is deleted <N> minutes after its turn ends, unless a window opens
+it first.` The conversation takes no more messages after `--close`. For any other conversation with no tab, it prints
+`Not done: no VS Code window on this machine has a tab of it open, so there is no tab to close; it goes on in the
+background as before`.
 
 To open a new conversation:
 
@@ -184,7 +203,10 @@ To open a new conversation:
    ```
 
 2. Pick the project folder the user named. If you proposed the project, use its folder only if the user agreed. The
-   folder need not be open in a VS Code window.
+   folder need not be open in a VS Code window. When `agentTower.chat.runInBackground` is off, the VS Code window that
+   shows you carries out the request and can open a conversation only in its first folder. For any other folder, the
+   script prints `Not done: the VS Code window that shows this supervisor does not have <folder> as its first folder;
+   open it there, or open that folder in this window first`.
 3. Open the conversation with the first message in a here-document:
 
    ```bash
@@ -195,10 +217,14 @@ To open a new conversation:
 
 Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts the conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
 
-For a one-off task, such as a quick check or a single question, add `--temp` after the folder. The new conversation is
-then temporary: the session list does not show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes
-it from disk after a grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). Only
-the user makes an existing conversation temporary, in the session list; the script cannot.
+To open a temporary conversation, add `--temp` after the folder. The new conversation is then temporary: the session
+list does not show it, its tab title starts with ⏳, and the background process deletes it from disk after its last turn
+ends and no tab shows it. It waits for the grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10
+minutes by default). Until then, you can still send it messages. A new message or turn cancels the countdown. It starts
+again when that turn ends. If the user opens the tab, the conversation becomes theirs. When the user closes the tab,
+Agent Tower asks whether to keep the conversation, delete it now or open it again. With
+`agentTower.chat.runInBackground` off, Agent Tower deletes the conversation after the grace period following tab
+closure. Only the user makes an existing conversation temporary, in the session list; the script cannot.
 
 The new conversation is a Claude Code conversation unless you name another agent with `--agent`: `claude`, `codex`,
 `antigravity` or `opencode`. `--model <model>` starts it with that model and `--effort <effort>` with that thinking
@@ -211,22 +237,23 @@ EOF
 ```
 
 Name the model by its id, as `steward-peek.js` lists a conversation's choices: `opus` for Claude Code, the slug for
-Codex, `<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists.
-For one it does not list, the script prints `Not done:` with the models and efforts the agent can start with, and
-nothing is opened; tell the user and open it with another only if they choose one. An Antigravity conversation cannot
-be temporary, so the script refuses `--agent antigravity` with `--temp`. On `Opened:` the script says which agent,
-model and effort the conversation started with. For another agent's conversation it prints its key, `Its key:
-<source id>:<session id>`; name the conversation by that key from then on.
+Codex, `<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists. For
+one it does not list, the script prints `Not done:` with the models and efforts the agent can start with, and nothing is
+opened; tell the user and open it with another only if they choose one. An Antigravity conversation cannot be temporary,
+so the script refuses `--agent antigravity` with `--temp`. On `Opened:` the script says which agent, model and effort
+the conversation started with only if you gave `--agent` or `--model`. For another agent's conversation it prints its
+key, `Its key: <source id>:<session id>`; name the conversation by that key from then on.
 
 Use `--worktree <name>` when another conversation is editing the repository and the user wants separate edits and
-commits. Omit it for the user's current checkout or branch. Name the worktree with the folder, agent, model and effort
-in your proposal. Choose a short name that describes the task: 1 to 64 letters, digits, dots, underscores or dashes.
-Start with a letter or digit, avoid `..` and never end with `.` or `.lock`. Agent Tower creates
-`.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`, registers it as the new conversation's
-own, then starts the conversation there. `--base <ref>` selects a starting commit, branch or tag instead of the folder's
-current HEAD. Any VS Code window with a working tree of that repository as its first folder qualifies. The conversation
-and any requested tab belong there. Success names the path and new branch and confirms registration: deleting the
-conversation offers to remove the worktree.
+commits. Omit it for the user's current checkout or branch. Include the worktree name with the folder, agent, model and
+effort in your proposal or, for a temporary conversation, in the line where you say what you opened. Choose a short name
+that describes the task: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or digit, avoid `..`
+and never end with `.` or `.lock`. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch
+named `<name>`, registers it as the new conversation's own, then starts the conversation there. `--base <ref>` selects a
+starting commit, branch or tag instead of the folder's current HEAD. The background process can create the worktree and
+start the conversation there without a VS Code window. If you request a tab, it opens in a VS Code window whose first
+folder is a working tree of that repository. Success names the path and new branch and confirms registration: deleting
+the conversation offers to remove the worktree.
 
 ```bash
 node <this plugin>/hooks/steward-relay.js --open <folder> --worktree <name> <<'EOF'
@@ -259,10 +286,9 @@ user may have said it to you this turn, or in another conversation whose transcr
 own words, as with a handoff (below).
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
-conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
-with `--open`, unless you manage all conversations; the script says so. The message counts there as the user's own,
-like any message you pass on. Opening the conversation does not answer anything waiting in it, such as a permission
-prompt.
+conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start with
+`--open`; the script says so. The message counts there as the user's own, like any message you pass on. Opening the
+conversation does not answer anything waiting in it, such as a permission prompt.
 
 Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
 Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and you
@@ -277,18 +303,28 @@ Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
 - `--show`: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
   window comes to the front.
 
+With `--open`, either option needs a VS Code window whose first folder is `<folder>` (with `--worktree`, a working tree
+of that repository); without one, the script starts nothing and prints `Not done: no VS Code window has <folder> as its
+first folder, so no tab can open there; open it without a tab` (with `--worktree`: `Not done: no VS Code window has a
+folder of the git repository of <folder> as its first folder, so no tab can open there; open it without a tab`).
+
 The script prints one of these:
 
 - `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
-- `Opened in a VS Code window, but the message was not sent` or `... unclear whether the message was sent`: the
-  conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
-  steward-peek.js before you send it anything else.
+- `Opened a new conversation with no tab, but the message was not sent: <reason>.` (`--open`) or `Opened with no tab,
+  but the message was not sent: <reason>.` (`--resume`): the conversation is open and ticked for you. With a tab, `with
+  no tab` reads `in a VS Code window`. If the script cannot tell whether it sent the message, `the message was not sent`
+  reads `it is unclear whether the message was sent`. For `--open`, the next line is `Session id: <session id>` (for
+  another agent's conversation, `Its key: <key>`). Tell the user the reason in one line. If it is unclear whether the
+  message was sent, read the conversation with `steward-peek.js` before you send it anything else.
 - `Still opening: ...` or `Unclear whether it was opened: ...`: wait a few minutes, then check
   `steward-peek.js <session id>`. The first means a window accepted the request and is still loading the conversation;
   the second, that a window took the request but gave no answer in time. If the conversation still shows as not
   running, its transcript has nothing newer than the time `steward-relay.js` printed this, and the conversation has a tab (you added
   `--tab` or `--show`), close the tab with `steward-relay.js --close <session id>` and reopen it once with `--resume`
   without asking the user first. If it has no tab, or it still does not load, tell the user.
+- `Unclear whether it was done:` starts the line when `--open` gets no answer in time. The conversation may have
+  started. If it did, it appears on your list at the start of your next turn.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 
@@ -303,7 +339,7 @@ its plan and latest reply. Do not look for titles to change. If you observe the 
 a title suggestion (`--suggest-title`, below). The script refuses both.
 
 === rename-peek
-Read the first line of output from `steward-peek.js <session id>` for the title and who set it: the user, the
+Read the `title:` line of output from `steward-peek.js <session id>` for the title and who set it: the user, the
 conversation itself, a supervisor, or its agent or extension automatically.
 
 === rename-how
@@ -312,8 +348,9 @@ only in brackets or when set off at the start or end of the title by a colon, a 
 for the 24-hour check, the earliest time you can rename again.
 
 If your last rename or title suggestion for any conversation was within the past 30 minutes, ask the user in your reply
-before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename or title
-suggestion was N minutes ago" and still renames.
+before renaming, and rename only once they agree, unless you are giving a conversation you have just opened a short
+title naming its task. Within that interval, the script prints "Your last rename or title suggestion was N minutes ago"
+and still renames.
 
 Use this command:
 
@@ -396,9 +433,10 @@ You cannot take a supervisor. If several conversations have the same title, the 
 their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
 is on, the script refuses `--drop`. Turn All off first only if the user wants that.
 
-Agent Tower carries out these commands only when you run them yourself rather than through a subagent, and only when the
-user typed in this conversation within the 30 minutes before the command. Otherwise the script changes nothing and
-prints the reason.
+Agent Tower carries out these commands only when you run them yourself rather than through a subagent, the user typed in
+this conversation within the 30 minutes before the command, and the latest message before the command is one the user
+typed. A notice or another conversation's message after the user's message makes the script refuse. Otherwise the script
+changes nothing and prints the reason.
 
 Say in one line what changed or why it did not. If the script refused because of the latest message, add that the
 user can tick or untick conversations in the Supervisor panel.
@@ -429,11 +467,11 @@ Supervisor panel.
    EOF
    ```
 
-   `--open <folder>` starts the conversation only in a VS Code window whose first folder is `<folder>`. Otherwise,
-   the script prints that no such window took the request. Use `steward-relay.js --windows` to see each open VS Code
-   window's name and folders; it prints no session IDs. When `--open` succeeds, it prints the new conversation's ID as
-   `Session id: <session id>`.
-   Agent Tower ticks the new conversation for you in the Supervisor panel. You lead it until the move.
+   By default, `--open <folder>` starts the conversation in the background process with no tab. The folder can be
+   anywhere on this machine. If you request a tab, a matching VS Code window must be open. Use `steward-relay.js
+   --windows` to see each open VS Code window's name and folders; it prints no session IDs. When `--open` succeeds, it
+   prints the new conversation's ID as `Session id: <session id>`. Agent Tower ticks the new conversation for you in the
+   Supervisor panel. You lead it until the move.
 
 3. Rename the new conversation. Use the name the user gave, or a short name for the work.
 
@@ -691,8 +729,8 @@ the user that its lead has not been given yet. Most notices need no tool call. R
 conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call for.
 
 === unclear-delivery
-If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
-`steward-peek.js --said` and its session id, and send the message again only if it is missing.
+If the script cannot tell whether a message reached the conversation, it prints a line beginning `Unclear whether it was
+sent:` followed by the reason. Follow step 7 under "Each message from the user".
 
 === stopped-peek
 Read its latest reply and plan with `steward-peek.js` to judge whether it is stuck or waiting for something else. If it
@@ -732,24 +770,25 @@ retrying a little later if the notice does not reach you. A row closed in a turn
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
      background process, use `--resume` with the message (above).
-   - Otherwise, open a new conversation with `--open` in the folder of the project the words are about, but only if the
-     user asks for a new conversation or agrees to one you propose.
+   - Otherwise, follow option 2 of "Who does the work" and use `--open` in the folder of the project the words are
+     about.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
 
 === wait-reports
 When a work plan row is waiting for the user to run a step, grant permission or make a decision needed to continue, a
-conversation you lead can report the wait once instead of asking again in every reply. In Claude Code, the report comes
-through `SendMessage`; from an OpenCode conversation, it comes as a handoff beginning with "Handoff from". Tell the user in one
-line which conversation and row need their attention and exactly what to do and where. The report grants no approval. Do
-not route anything or reply to the conversation.
+conversation you lead can report the wait once instead of asking again in every reply. A Claude Code, Codex or
+Antigravity conversation sends the report through Agent Tower as a message beginning with `Message from "<title>"
+(<key>), not from the user:`. An OpenCode conversation sends it as a handoff beginning with "Handoff from". Tell the
+user in one line which conversation and row need their attention and exactly what to do and where. The report grants no
+approval. Do not route anything or reply to the conversation.
 
 From an OpenCode conversation, both a handoff and a wait report begin with "Handoff from", followed by the
-conversation's title and key, then "passed on by Agent Tower". Check the next sentence. A handoff says, "It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to
-you." If you see the following sentence instead, the message is a wait report: "It is not a message from the user: that
-conversation has a plan row waiting on something only the user can do, and it is telling you once instead of asking in
-every reply." Only OpenCode conversations send wait reports this way. Claude Code conversations report waits
-with `SendMessage`.
+conversation's title and key, then "passed on by Agent Tower". Check the next sentence. A handoff says, "It is not a
+message from the user: that conversation thinks what follows belongs elsewhere and hands it to you." If you see the
+following sentence instead, the message is a wait report: "It is not a message from the user: that conversation has a
+plan row waiting on something only the user can do, and it is telling you once instead of asking in every reply." Only
+OpenCode conversations send wait reports this way.
 
 === quiet
 When a notice, or a message from a conversation you manage, needs nothing from the user, reply with exactly
@@ -813,9 +852,12 @@ comes when the user moved the conversation to another supervisor in the Supervis
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
 approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
-ended with no turn run since to look at it, including a `claude --bg` session or `claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes the first turn after a
-message you sent it, once per message. Later turns, such as one its own background work's end started, are not
-reported, and a row of your own plan that names the conversation brings no notice.
+ended with no turn run since to look at it, including a `claude --bg` session or `claude -p` worker of its own that
+ended without finishing. You get one "finished its turn" notice per message you send a conversation with
+`steward-relay.js` or through Agent Tower. It comes when the conversation finishes the first turn after your message,
+unless the user typed there after your message. A message you send through Agent Tower arrives there as `Message from
+"<your title>" (<your key>), not from the user:`. Later turns, such as one its own background work's end started, are
+not reported, and a row of your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -829,24 +871,33 @@ user's own words in this conversation, including any approval it gives.
 === queued
 
 === idle-notice
-In "Conversations you manage changed:", a line can say that an OpenCode conversation "has been idle for <N> minutes,
-since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the
-conversation.
+In "Conversations you manage changed:", a line can say that a conversation "has been idle for <N> minutes, since <HH:MM>
+UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the conversation.
+Agent Tower sends this notice for Claude Code, Codex and OpenCode conversations.
 
 Agent Tower sends this notice only to you as the conversation's lead, after the conversation has been idle for 30
-minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the row stop when the
-conversation starts something that watches, the row stops waiting or starts waiting on the user.
+minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the
+row stop when the conversation starts something that watches, the row stops waiting or starts waiting on the user.
 
-The line names the conversation "<title>" (opencode:<session id>) and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
-Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
-there.
+The line for a Claude Code conversation names it "<title>" (<session id>). It says the conversation runs no background
+command, `claude --bg` or `claude -p` job, subagent, scheduled prompt or alarm that would wake it.
+
+The line for a Codex or OpenCode conversation names it "<title>" (<key>). The key is `codex:<session id>` or
+`opencode:<session id>`. The line says that no background command, subagent, `codex exec run` for Codex or `opencode
+run` for OpenCode, or detached command of the conversation's own is running to wake it. On macOS and Windows it lists
+only background commands and subagents, and adds that Agent Tower cannot see detached commands or those runs there.
+
+If no chat page in a VS Code window shows the conversation, whichever agent it is, its line says it runs no background
+command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm that would wake it. Agent Tower sends that
+line only when the conversation's agent extension reports its background work.
 
 === closed-rows
 ### A conversation closes plan rows
 
-In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan: <num> "<title>" (<done or
-dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
-closed inside another row is not reported.
+In "Conversations you manage changed:", the line `closed a top-level row of its plan: <num> "<title>" (<done or
+dropped>).`, or for more than one row `closed <N> top-level rows of its plan: <num> "<title>" (<done or dropped>); ...`,
+refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row closed inside
+another row is not reported.
 
 === two-processes
 

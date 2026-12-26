@@ -12,9 +12,9 @@ Supervisor panel.
 1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
    note.
 
-2. If the user wants a new supervisor, ask them to start a Claude Code conversation in the folder the new supervisor
-   should work in and give you its session id (see step 3 for where it shows); the move makes it a supervisor. Any
-   conversation you start with `--open` is an Antigravity conversation like yours.
+2. If the user wants a new supervisor, open a Claude Code conversation in the project folder they named with `--open
+   <folder> --agent claude`. Give it the conversation titles and session IDs, the work plan rows and the user's
+   instructions in its first message. Moving the conversations to it makes it a supervisor.
 
 3. Move up to 100 conversations per command. Give the target's session ID first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the

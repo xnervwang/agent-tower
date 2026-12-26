@@ -15,9 +15,11 @@
  *   send, notices      the host's deliver(): not while the conversation waits for an approval or an answer. A supervisor's
  *                      message to one no window shows goes to it here as the user's message, and no tab opens for it
  *   rename             the engine renames it
- *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
- *                      on in the host, its turn and background work too, until the host lets go of it as of any
- *                      conversation no window shows (host.js review)
+ *   close              the tab that shows it is closed, a busy conversation's only when confirmed, and the conversation
+ *                      goes on in the host, its turn and background work too, until the host lets go of it as of any
+ *                      conversation no window shows (host.js review). One with no tab open has nothing to close and
+ *                      nothing to confirm: a temporary one this host keeps is closed (its countdown starts now, or once
+ *                      its turn ends), another goes on as it is, and the answer says so
  *   resume             the host opens it (if it does not already hold it open with no window showing it) and hands it
  *                      the message, with no tab. With --tab or --show a window whose first folder is its folder opens
  *                      its tab (behind the one in front, or in front), and with --show it is handed the message once
@@ -25,15 +27,15 @@
  *                      Refused only while a window shows it, naming that window
  *   open               a new conversation of the agent the supervisor named (its own when it named none) in `folder`, with
  *                      the model and effort it named when that agent lists them (module API models()), started in the
- *                      host and given its first message the same way, only while a window has `folder` as its first
- *                      folder: a supervisor's new
- *                      conversation is one the user is to see. With a worktree (--worktree), the host first makes it
- *                      in the folder's repository (src/supervisors/open-worktree.js), only while a window has a working
- *                      tree of that repository first, starts the conversation in it, registers it as the
+ *                      host (create(), as a scheduled task's new conversation is, src/agent-host/schedule-dispatch.js)
+ *                      and given its first message the same way, whether or not a window has `folder` open: with no
+ *                      tab, the user finds it in the session list. --tab and --show need a window whose first folder is
+ *                      `folder` to open its tab in, and are refused with nothing started while none has. With a
+ *                      worktree (--worktree), the host first makes it in the folder's repository
+ *                      (src/supervisors/open-worktree.js), starts the conversation in it, registers it as the
  *                      conversation's before the first message, and takes it back when the conversation does not
- *                      start. The new conversation a scheduled task starts each run does not come here and needs no
- *                      window (src/agent-host/schedule-dispatch.js, the host's create()); the user finds it in the
- *                      session list and from the task's run in the Scheduled tasks view
+ *                      start; its tab opens in a window whose first folder is in that repository. A temporary one
+ *                      (--temp) is this host's to count down and delete (`temps`, below), not a window's
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -43,6 +45,13 @@
  * window is stopped, with its engine's stopProcess() (moduleApi stopProcess), and its lead is told. The session table's
  * `procs` come from the engines' list, which is read in the background and may be some seconds old, so it is read again
  * before a stop.
+ *
+ * The temporary conversations it opens are kept by a keeper of src/agent-host/schedule-temps.js of their own
+ * (`by: 'supervisorHost'`, `reopen`), its list in <shared>/supervisors/temps.json: registered as temporary before the
+ * first message, they are deleted deleteAfterMinutes (agentTower.temporaryConversations.deleteAfterMinutes, which the
+ * windows write into enabled.json) after their last turn ends, whether or not a window is open, unless a window shows
+ * one, which makes it the user's; a turn or a message after the countdown began cancels it. While the keeper has one
+ * to count down or delete it holds the host (holdsHost()), for host.js not to end as idle and leave it undeleted.
  *
  * A conversation a scheduled task of Agent Tower's will wake (src/schedules/wakes.js) counts as having an alarm of its
  * own, as in a window's table, so its supervisor is not told it stopped or that its rows wait on something outside it.
@@ -76,11 +85,35 @@ const ATTACH_STEP_MS = 100;
 const PANEL_OPS = Object.freeze(['tick', 'setSwitch', 'selectAll', 'clear', 'untickClosed', 'leadFromHere']);
 
 const no = (reason) => ({ outcome: 'notReceived', reason });
+/* The keeper's one list of the temporary conversations supervisors opened here (schedule-temps.js keeps a list a task). */
+const TEMP_LIST = 'supervisors';
+const TEMPS_FILE = 'temps.json';
+const GRACE_MS = 10 * 60e3;
+
+/* What the keeper keeps, in `file`, as schedule-temps.js reads and writes a store (src/schedules/store.js tempsAll,
+   putTemps): the file replaced whole, through a new file renamed over it. */
+function tempStore(file) {
+  return {
+    tempsAll() {
+      let d = null;
+      try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+      return d && Array.isArray(d.items) && d.items.length ? [{ id: TEMP_LIST, items: d.items }] : [];
+    },
+    putTemps(id, items) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const next = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(next, JSON.stringify({ items: Array.isArray(items) ? items : [] }), { mode: 0o600 });
+      fs.renameSync(next, file);
+    },
+  };
+}
 
 /*
  * api: the host's moduleApi(); checks: checks.js; engines: the engines running in the host; shared (the shared folder,
  * whose supervisors/ holds the table); passMs, now(), log(line); wakes (src/schedules/wakes.js createWakes(), over the
- * host's folder when left out).
+ * host's folder when left out); tempGraceMs() (the wait once a temporary one's turn ended, from enabled.json when left
+ * out), tempPassMs (how often the keeper looks; 0 for never, as a check passes by hand), tempShared (the session list's
+ * folder, <shared>/session-list when left out).
  */
 function createHostSupervisors(api, deps) {
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
@@ -94,6 +127,22 @@ function createHostSupervisors(api, deps) {
   const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
   /* The latest message typed in each conversation, which a request only the user may make needs to be the user's. */
   const typedLast = createLastTyped({ onEvent: api.onEvent });
+  /* The minutes a temporary conversation waits once its turn has ended, as the windows wrote them (enabled.json, read
+     through the scheduled tasks' store, which the host carries, as its scheduled runs read it). */
+  let schedulesStore = null;
+  const graceMs = () => {
+    if (typeof deps.tempGraceMs === 'function') return deps.tempGraceMs();
+    let got = null;
+    try {
+      if (!schedulesStore) schedulesStore = require('../schedules/store').createStore({ base: require('./dirs').home() });
+      got = schedulesStore.enabled();
+    } catch (_) { got = null; }
+    return got && Number(got.deleteAfterMinutes) > 0 ? Number(got.deleteAfterMinutes) * 60e3 : GRACE_MS;
+  };
+  /* The temporary conversations supervisors opened here. */
+  const temps = require('./schedule-temps').createScheduleTemps({ api, store: tempStore(path.join(dir, TEMPS_FILE)), now, log: say, graceMs,
+    by: 'supervisorHost', reopen: true, label: 'supervisors\' temporary conversations',
+    shared: deps.tempShared || path.join(deps.shared || sharedHome(), sessionStore.STORE_DIR), ...(deps.tempPassMs !== undefined ? { passMs: deps.tempPassMs } : {}) });
 
   const parse = (k) => keys.parse(k);
   /* What conversations registered as their own (src/resources.js), where the worktree of one a supervisor opens is
@@ -143,12 +192,27 @@ function createHostSupervisors(api, deps) {
     return { outcome: w.outcome, reason: typeof w.reason === 'string' ? w.reason : '' };
   }
 
+  /* Whether a window of this machine has a tab of conversation `k` (`hk` in the host): a chat page of it attached, or a
+     window's entry listing it, as a tab opened behind or put back after a reload is before its page is built. */
+  const tabbed = (k, hk) => shownNow(hk) || entries().some((e) => Array.isArray(e.sessions) && e.sessions.includes(k));
+
   async function close(k, confirmed) {
     const hk = hostKey(k), p = parse(k);
     const r = api.record(hk);
     /* A tab VS Code restored with its window and nobody has looked at yet shows a conversation the host has not opened:
        the window that has that tab closes it. Not running here, it has no turn to be busy with. */
     if (!r) return closeTab(p, '');
+    /* No tab to close, so nothing to ask the user whether it is busy: a temporary conversation this host keeps is
+       closed, counting down to its deletion; another goes on as it is. */
+    if (!tabbed(k, hk)) {
+      const t = temps.close(hk);
+      if (t) {
+        const mins = Math.max(1, Math.round(graceMs() / 60e3));
+        return { outcome: 'closed', reason: t.inTurn ? `it had no tab open; it is a temporary conversation, so it is deleted ${mins} minutes after its turn ends, unless a window opens it first`
+          : `it had no tab open; it is a temporary conversation, so its countdown has started, and it is deleted in ${mins} minutes unless a window opens it first` };
+      }
+      return { outcome: 'notShown', reason: 'no VS Code window on this machine has a tab of it open, so there is no tab to close; it goes on in the background as before' };
+    }
     if (!confirmed && (r.state === 'working' || r.state === 'waiting' || r.state === 'background')) {
       return { outcome: 'busy', reason: r.state === 'waiting' ? 'it is waiting for the user' : r.state === 'background' ? 'its background work still runs' : 'it is at work' };
     }
@@ -170,6 +234,8 @@ function createHostSupervisors(api, deps) {
     const row = rowOf(k);
     /* With no tab unless asked for one (src/supervisors/relay.js openOf): the host runs it and is handed the message. */
     if (how.open === 'tab' || how.open === 'show') await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '', key, how);
+    /* It is there: ticked for the supervisor before it is given the message (src/supervisors/relay.js). */
+    if (typeof how.first === 'function') { try { how.first(k); } catch (_) { /* ticked once it answers */ } }
     const body = String(text || '');
     if (body) {
       const d = await api.deliver(key, body);
@@ -187,7 +253,7 @@ function createHostSupervisors(api, deps) {
     return api.deliver(hostKey(k), text);
   }
 
-  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '' } = {}) {
+  async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '', first = null } = {}) {
     const p = parse(asker);
     /* The agent the supervisor named, else its own. */
     const engine = agent ? String(agent) : p ? api.engineOfSource(p.sourceId) : '';
@@ -199,12 +265,12 @@ function createHostSupervisors(api, deps) {
     /* With a worktree, everything is checked before it is made (open-worktree.js prepare()). */
     const prep = worktree ? await openWorktree.prepare(folder, { name: worktree, base }) : null;
     if (prep && prep.why) return { outcome: 'refused', reason: prep.why };
-    /* A supervisor's new conversation is opened only where a window can show it; a scheduled task's does not pass here.
-       One in a new worktree belongs to a window whose first folder is in the same repository, and its tab opens there. */
+    /* The window whose first folder is `folder` (for a new worktree, in the same repository), where its tab opens when
+       one is asked for. The conversation itself needs none; a tab does, and without one nothing is started. */
     const shownBy = entries().map((e) => (Array.isArray(e.folders) ? e.folders[0] : '')).find((f) => f && (prep ? openWorktree.sameRepo(f, folder) : sameFolder(f, folder))) || '';
-    if (!shownBy) {
-      return { outcome: 'refused', reason: prep ? `no VS Code window has a folder of the git repository of ${folder} as its first folder, so no window would show the new conversation; the user opens the repository in VS Code first`
-        : `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
+    if (!shownBy && (place === 'tab' || place === 'show')) {
+      return { outcome: 'refused', reason: prep ? `no VS Code window has a folder of the git repository of ${folder} as its first folder, so no tab can open there; open it without a tab`
+        : `no VS Code window has ${folder} as its first folder, so no tab can open there; open it without a tab` };
     }
     /* The model and effort it starts with, from what that agent lists here (chat/src/host/open-choice.js). */
     let picked = { model: '', effort: '' };
@@ -237,10 +303,13 @@ function createHostSupervisors(api, deps) {
     /* A start kept until the agent is installed would make the worktree's conversation later, with no one to register
        the worktree as its own: with a worktree, the agent has to be here now. */
     const notHere = () => ({ outcome: 'refused', reason: `${label} is not installed here, so no worktree was made and nothing was started; open it without a worktree to have the user install ${label}, or ask the user to install it first` });
+    /* With no window that has the folder first, none offers the user to install it. */
+    const notKept = () => ({ outcome: 'refused', reason: `${label} is not installed here, and no VS Code window has ${folder} as its first folder to offer the user to install it, so nothing was started; ask the user to install ${label}, or to open that folder in VS Code` });
     if (here === false) {
       if (prep) return notHere();
       const kept = await keepIn();
       if (kept) return kept;
+      if (!shownBy) return notKept();
     }
     const tree = prep ? await openWorktree.make(prep) : null;
     if (tree && tree.why) return no(tree.why);
@@ -258,6 +327,7 @@ function createHostSupervisors(api, deps) {
       if (e && e.notInstalled === true) {
         const kept = await keepIn();
         if (kept) return kept;
+        if (!shownBy) return notKept();
       }
       return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`);
     }
@@ -268,14 +338,24 @@ function createHostSupervisors(api, deps) {
       const why = await openWorktree.register(resources(), sourceId, made.id, prep, tree);
       if (why) return Object.assign(no(await takeBack(`the worktree could not be registered as the new conversation's (${why}), so the conversation was not given its message`)), { sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) });
     }
+    const sessionKey = keys.keyOf(sourceId, made.id);
+    /* A temporary one is this host's from the start, registered before it is given anything to do. */
+    let kept = false, keptWhy = '';
+    if (temp) {
+      try { kept = temps.add({ id: TEMP_LIST }, null, { key: made.key, id: made.id, engine: made.engine || engine, cwd: tree ? tree.dir : folder }) === true; } catch (e) { keptWhy = String((e && e.message) || e).slice(0, 200); }
+      if (!kept && !keptWhy) keptWhy = 'the conversation host could not keep it';
+    }
+    /* Ticked for the supervisor before its first message, so that the turn it starts finds its lead (relay.js). */
+    if (typeof first === 'function') { try { first(sessionKey); } catch (_) { /* ticked once it answers */ } }
     if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, shownBy, made.key, { open: place, by });
     const d = await api.deliver(made.key, String(text || ''));
-    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey: keys.keyOf(sourceId, made.id) }, said,
+    /* Its countdown starts once its turn has ended, sent its message or not: a supervisor may still resume it. */
+    if (kept) { try { temps.settled(made.key, { sent: true }); } catch (_) { /* counted at the next look */ } }
+    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey }, said,
       tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {});
     if (temp) {
-      const t = await api.windowAction('temporary', { sourceId, sessionId: made.id }, { key: made.key }).catch(() => null);
-      out.temporary = !!(t && t.ok === true);
-      if (!out.temporary) out.temporaryReason = (t && t.outcome === 'noWindow') ? 'no VS Code window is open to keep it in its session list' : (t && t.reason) || 'Agent Tower did not say why';
+      out.temporary = kept;
+      if (!kept) out.temporaryReason = keptWhy;
     }
     return out;
   }
@@ -391,8 +471,12 @@ function createHostSupervisors(api, deps) {
   return {
     dir,
     service: () => svc,
-    /* For tests: what a supervisor's close, resume and open requests do here. */
+    /* For tests: what a supervisor's close, resume and open requests do here, and the keeper of its temporary ones. */
     requests: { close, resume, open },
+    temps,
+    /* While the keeper has a temporary conversation to count down or delete. */
+    holdsHost: () => temps.holds(),
+    onHoldsHost: (fn) => temps.onHolds(fn),
     step,
     pass,
     running: () => running,
@@ -424,6 +508,7 @@ function createHostSupervisors(api, deps) {
       svc = null;
       ends.dispose();
       typedLast.dispose();
+      temps.dispose();
       panel.dispose();
     },
   };

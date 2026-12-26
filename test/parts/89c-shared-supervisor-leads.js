@@ -69,9 +69,11 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.writeFileSync(f, input);
     return fs.openSync(f, 'r');
   };
-  /* Runs steward-relay.js as `as`; `answer(request)` plays the window and answers each request it writes. With `open`,
-     standard input is a socket that never ends, like the agent's own input, and the run is stopped after 20 seconds. */
-  const relay = async (data, as, args, { input = '', answer, skip = [], open = false } = {}) => {
+  /* Runs steward-relay.js as `as`; `answer(request)` plays the window and answers each request it writes. With `serve`,
+     Agent Tower's own service answers instead: each request is noted as it is written and serve() is called to take it.
+     With `open`, standard input is a socket that never ends, like the agent's own input, and the run is stopped after
+     20 seconds. */
+  const relay = async (data, as, args, { input = '', answer, serve, skip = [], open = false } = {}) => {
     const dir = path.join(data, 'relay');
     const fd = open ? null : fromFile(input);
     const kid = cp.spawn(process.execPath, [path.join(hooks, 'steward-relay.js'), ...args, data],
@@ -82,18 +84,23 @@ module.exports = async ({ eq, tmp, root }) => {
     kid.stderr.on('data', (d) => { err += d; });
     const stop = open ? setTimeout(() => { stuck = true; kid.kill(); }, 20000) : null;
     const asked = [];
+    let serving = false;
     const timer = setInterval(() => {
       let names = [];
       try { names = fs.readdirSync(dir); } catch (_) { return; }
       for (const n of names) {
-        const m = /^([0-9a-f-]{36})(\.v4)?\.json$/.exec(n);
+        /* The service renames a request it takes to <id>.taken-<pid>-<machine>, then .doing-, keeping its text. */
+        const m = (serve ? /^([0-9a-f-]{36})(?:(\.v4)?\.json|\.(?:taken|doing)-.*)$/ : /^([0-9a-f-]{36})(\.v4)?\.json$/).exec(n);
         if (!m || skip.includes(m[1])) continue;
         let req;
         try { req = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
+        if (serve) { if (req && req.id && !asked.some((x) => x.id === req.id)) asked.push(Object.assign({ file: n }, req)); continue; }
         fs.unlinkSync(path.join(dir, n));
         asked.push(Object.assign({ file: n }, req));
         fs.writeFileSync(path.join(dir, m[1] + '.result.json'), JSON.stringify(answer ? answer(req) : { outcome: 'submitted' }));
       }
+      /* Only once a request is noted, so that none is taken before it is. */
+      if (serve && asked.length && !serving) { serving = true; Promise.resolve(serve()).catch(() => {}).then(() => { serving = false; }); }
     }, 40);
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
@@ -416,16 +423,32 @@ module.exports = async ({ eq, tmp, root }) => {
       'out([m.resume_said({ outcome: "submitted", ticked: false }, "Go on.")[0],',
       '  m.resume_said({ outcome: "submitted" }, "Go on.")[0]]);',
     ].join('\n'));
+    /* The tools' words for the same answers (supervising.js describe()). */
+    const toolSaid = js([
+      "const s = need('supervising');",
+      'const local = { answered: true, via: "tool" };',
+      'out([s.describe({ outcome: "submitted", ticked: false, tickedReason: "your list has 100 conversations.", sessionId: "x", local }, "open").split("\\n")[0],',
+      '  s.describe({ outcome: "submitted", ticked: false, local }, "resume")]);',
+    ].join('\n'));
+    /* --drop and supervise_manage's drop need the user's own request, so the room is the user's to make. */
+    const room = 'ask the user to untick one in the Supervisor panel, or wait until one is no longer active';
     const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.'
+      + `Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, first ${room}.`
       : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
-        + 'If your list has 100 active conversations, untick another with --drop, then run --take for this one.');
-    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
+        + `If your list has 100 active conversations, ${room}; then run --take for this one.`);
+    const notTickedTool = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
+      + `Act on the reason in brackets, then tick it with supervise_manage, op take; when your list has 100 active conversations, first ${room}.`
+      : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
+        + `If your list has 100 active conversations, ${room}; then tick this one with supervise_manage, op take.`);
+    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs, toolSaid],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
         [`Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message.${notTicked('')}`,
-          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.']],
-      'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
+          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.'],
+        [`Opened: a new conversation was started and its first message sent.${notTickedTool('your list has 100 conversations')}`,
+          `Opened: the conversation was opened in a VS Code window.${notTickedTool('')}`]],
+      'an answer with ticked false gives the reason and the commands to take the conversation, the script\'s and the tools\', and leaves '
+        + 'making room to the user; one without ticked names no lead');
   }
 
   /* Input that never ends, as the agent's own is when another command on the line has a here-document. On Linux and
@@ -462,23 +485,35 @@ module.exports = async ({ eq, tmp, root }) => {
   }
 
   /* --transfer: the script refuses what this supervisor does not lead before it writes a request, names the user's
-     message by --said-at, and prints the window's answer a line per conversation. */
+     message by --said-at, and prints the answer a line per conversation. The answer is Agent Tower's own
+     (src/supervisors/service.js, relay.js), so the line naming the user's message is the one it gives back. */
   {
-    const d = world(), T = S(7), said = Date.UTC(2026, 0, 15, 9, 30, 0);
-    const answer = (req) => ({ outcome: 'submitted', said: { at: said, text: 'Give the build work to a new supervisor' },
-      results: req.ids.map((k) => ({ key: k, title: k === M ? 'Fix the build' : '', outcome: 'moved' })),
-      targetLine: `"Build supervisor" (${T}) leads them now; it was sent one notice listing them.` });
-    const some = await relay(d, LEAD, ['--transfer', T, M, M2, NOBODY, '--said-at', '2026-01-15 09:30:00 UTC'], { answer });
+    const d = world(), T = S(7), said = Math.floor((Date.now() - 60000) / 1000) * 1000;
+    const stamp = new Date(said).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+    const words = { text: 'Give the build work to a new supervisor', at: said };
+    const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
+    const rows = [[LEAD, TITLES[LEAD]], [OBS, TITLES[OBS]], [OBS2, TITLES[OBS2]], [M, 'Fix the build'], [M2, 'Port the parser'], [T, 'Build supervisor']]
+      .map(([key, title]) => ({ key, title, activity: 'stopped', running: true, open: true, lastUserAt: said }));
+    const svc = service.create({ dir: d, pid: process.pid, sessions: () => rows, actsFor: (k) => k === LEAD,
+      deliver: async () => ({ outcome: 'submitted', reason: '' }), confirm: async () => true,
+      lastTyped: (k) => (k === LEAD ? words : null), typedAt: (k, at) => (k === LEAD && Math.abs(at - said) < 1000 ? words : null), knows: () => true });
+    let some;
+    try {
+      await svc.pass();
+      some = await relay(d, LEAD, ['--transfer', T, M, M2, NOBODY, '--said-at', stamp], { serve: () => svc.take() });
+    } finally { svc.dispose(); }
     const r = some.asked[0] || {};
     eq([some.code, some.out.trim().split('\n'), some.asked.length, r.action, r.to, r.ids, r.saidAt, r.terms, r.steward],
       [1, [`Not moved: "Port the parser" (${M2}): it is led by ${NAME(OBS)}; you observe it.`,
         `Not moved: ${NOBODY}: it is not on your list.`,
-        'The user\'s message that asked for it: 2026-01-15 09:30:00 UTC, "Give the build work to a new supervisor"',
-        `Moved: "Fix the build" (${M}).`, `"Build supervisor" (${T}) leads them now; it was sent one notice listing them.`],
+        `The user's message that asked for it: ${stamp}, "Give the build work to a new supervisor"`,
+        `Moved: "Fix the build" (${M}).`, `"Build supervisor" (${T}) is a supervisor now and leads it; Agent Tower sent it one notice that lists it.`],
       1, 'transfer', T, [M], said, { [M]: 3 }, LEAD],
       '--transfer refuses what another supervisor leads and what is not on the list before writing the request, which names '
-        + 'the target, the conversations with their lead terms and the user\'s message, and prints the window\'s answer');
-    const all = await relay(d, LEAD, ['--transfer', T], { input: `${M}\n${M}\n`, answer });
+        + 'the target, the conversations with their lead terms and the user\'s message, and prints Agent Tower\'s answer, '
+        + 'the user\'s message that asked for the move first');
+    const answer = (req) => ({ outcome: 'submitted', results: req.ids.map((k) => ({ key: k, title: '', outcome: 'moved' })) });
+    const all = await relay(world(), LEAD, ['--transfer', T], { input: `${M}\n${M}\n`, answer });
     const none = await relay(d, LEAD, ['--transfer', T], { input: '' });
     const bad = await Promise.all([
       relay(d, LEAD, ['--transfer', 'opencode-plus:ses_1', M]), relay(d, LEAD, ['--transfer', LEAD, M]),

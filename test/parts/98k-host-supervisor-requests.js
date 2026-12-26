@@ -13,7 +13,10 @@
  *   - send: a message to a conversation no window shows goes to it in the host, and no window is asked to show it; one
  *     shown goes straight in too; the end of the turn it starts is told to the supervisor, counted from when the
  *     message reached the conversation;
- *   - open: refused while no window has the folder as its first folder, with nothing started; carried out once one has;
+ *   - open: started in the host with no tab whether or not a window has the folder as its first folder, ticked for the
+ *     supervisor, its lead, before its first message is delivered; --tab and --show refused with nothing started while
+ *     no window has it first; one whose first message is not delivered is still reported opened, under its session id,
+ *     and ticked; a temporary one is registered as the host's, with no window asked;
  *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
  *     others go to a window;
  *   - a request only the user may make is refused when the latest message typed in the supervisor is one Agent Tower
@@ -33,6 +36,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const { createHostSupervisors } = require(path.join(root, 'src', 'agent-host', 'host-supervisors.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const typed = require(path.join(root, 'src', 'supervisors', 'typed.js'));
+  const leads = require(path.join(root, 'src', 'supervisors', 'leads.js'));
+  const sessionStore = require(path.join(root, 'src', 'session-store.js'));
+  const { projectOf } = require(path.join(root, 'src', 'agent-host', 'schedule-temps.js'));
   const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await wait(25); } };
 
   const shared = tmp('host-sup-requests');
@@ -40,7 +46,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const project = tmp('host-sup-project');
   const other = tmp('host-sup-other');
   const listeners = new Set();
-  const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [] };
+  const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [], leadAt: [] };
+  /* What a delivery to a conversation the host just created finds in the table: whether the supervisor manages it, and
+     its lead. */
+  let made = new Set();
+  let refuse = '';
   /* Host records by host key: attached is how many windows have a chat page of it open. */
   const recs = new Map([[`claude:${SUP}`, { attached: 1 }], [`claude:${M}`, { attached: 0 }], [`claude:${IDLE}`, { attached: 1 }]]);
   const rows = new Map([SUP, M, IDLE, NR].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
@@ -53,8 +63,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     sessions: () => [...rows.values()].map((r) => ({ ...r })),
     record: (hk) => { const r = recs.get(hk); return r ? { key: hk, id: hk.slice(7), engine: 'claude', cwd: project, status: 'idle', state: 'stopped', attached: r.attached } : null; },
     open: async (id) => { log.opened.push(id); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id }; },
-    create: async (folder) => { const id = crypto.randomUUID(); log.created.push(folder); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id, engine: 'claude' }; },
-    deliver: async (hk, text) => { log.delivered.push([hk, text]); log.attachedAt.push((recs.get(hk) || {}).attached || 0); return { outcome: 'submitted', reason: '' }; },
+    create: async (folder) => { const id = crypto.randomUUID(); log.created.push(folder); made.add(id); recs.set(`claude:${id}`, { attached: 0 }); return { key: `claude:${id}`, id, engine: 'claude' }; },
+    deliver: async (hk, text) => {
+      log.delivered.push([hk, text]); log.attachedAt.push((recs.get(hk) || {}).attached || 0);
+      const id = hk.slice(7);
+      if (made.has(id)) { const st = table.state(dir); log.leadAt.push([((st.table[SUP] || {}).manages || []).includes(id), leads.leadOf(st.table, st.leads, id) || '']); }
+      if (refuse) return { outcome: 'notReceived', reason: refuse };
+      return { outcome: 'submitted', reason: '' };
+    },
     windowAction: async (name, args) => {
       log.actions.push([name, args]);
       /* The chat page a window opens attaches to the host's record a moment later. */
@@ -65,7 +81,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     rename: async () => ({ outcome: 'done' }), close: () => true, setModel: async () => ({ outcome: 'set' }),
     handle: () => ({ dispose() {} }),
   };
-  const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, log: () => {} });
+  const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, log: () => {}, tempPassMs: 0 });
   await sup.start();
   const svc = sup.service();
   table.setManaged(SUP, [M, IDLE, NR], { [M]: 'b2', [IDLE]: 'c3', [NR]: 'd4' }, { dir, title: 'Lead', now: Date.now() });
@@ -142,14 +158,37 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(ended.length, 1, 'a supervisor is told of the end of a turn its message started, though the message, which Claude Code counts as typed by the user, reached the conversation a moment after the relay handed it over');
 
     /* ── open ── */
-    const open = (folder, text) => ask({ action: 'open', to: folder, text, temp: false, call: { tool: SCRIPT, text, folder, temp: false } });
+    const open = (folder, text, how = {}) => ask(Object.assign({ action: 'open', to: folder, text, temp: false, call: Object.assign({ tool: SCRIPT, text, folder, temp: false }, how) }, how));
+    log.actions.length = 0;
+    const ot = await open(other, 'Start the report.', { tab: true });
+    const os = await open(other, 'Start the report.', { show: true });
+    eq([ot && ot.outcome, ot && ot.reason, os && os.outcome, os && os.reason, log.created],
+      ['refused', `no VS Code window has ${other} as its first folder, so no tab can open there; open it without a tab`, 'refused',
+        `no VS Code window has ${other} as its first folder, so no tab can open there; open it without a tab`, []],
+      'with --tab or --show, a new conversation is not started in a folder no window has as its first folder, and the answer says to open it without a tab');
     const o1 = await open(other, 'Start the report.');
-    eq([o1 && o1.outcome, /no VS Code window has .* as its first folder/.test((o1 && o1.reason) || ''), log.created],
-      ['refused', true, []], 'a new conversation is not started in a folder no window has as its first folder');
+    eq([o1 && o1.outcome, o1 && o1.shown, log.created, log.actions.filter(([n]) => n === 'openHere').length, log.attachedAt.slice(-1), o1 && o1.ticked],
+      ['submitted', 'none', [other], 0, [0], true],
+      'with no tab it is started in the host though no window has that folder, its first message goes to it there, and it is ticked for the supervisor');
+    eq(log.leadAt, [[true, SUP]], 'when its first message is delivered, the supervisor already manages it and leads it, so that the turn that message starts knows its lead');
     windowEntry([other], [SUP]);
     const o2 = await open(other, 'Start the report.');
-    eq([o2 && o2.outcome, o2 && o2.shown, log.created, log.actions.filter(([n]) => n === 'openHere').length, log.attachedAt.slice(-1)], ['submitted', 'none', [other], 0, [0]],
-      'it is started once a window has that folder first, with no tab, and its first message goes to it in the host');
+    eq([o2 && o2.outcome, o2 && o2.shown, log.created, log.actions.filter(([n]) => n === 'openHere').length, log.attachedAt.slice(-1)], ['submitted', 'none', [other, other], 0, [0]],
+      'and so with a window that has that folder first');
+    /* ── opened, its first message not delivered ── */
+    refuse = 'it waits for the user to approve a command';
+    const o4 = await open(other, 'Start the summary.');
+    refuse = '';
+    eq([o4 && o4.outcome, o4 && o4.reason, o4 && o4.opened, typeof (o4 && o4.sessionId), o4 && o4.shown, o4 && o4.ticked, log.leadAt.slice(-1)],
+      ['notReceived', 'it waits for the user to approve a command', true, 'string', 'none', true, [[true, SUP]]],
+      'one started whose first message is not delivered is reported opened, with its session id, and ticked for the supervisor, so that it is resumed rather than opened again');
+    /* ── a temporary one, the host's from the start ── */
+    log.actions.length = 0;
+    const o5 = await ask({ action: 'open', to: other, text: 'Count the rows.', temp: true, call: { tool: SCRIPT, text: 'Count the rows.', folder: other, temp: true } });
+    const rec5 = o5 && o5.sessionId ? sessionStore.recordIn(path.join(shared, 'session-list'), projectOf(other), 'claude-code', o5.sessionId) : null;
+    eq([o5 && o5.outcome, o5 && o5.temporary, log.actions.map(([n]) => n), rec5 && rec5.temp && rec5.temp.by, rec5 && rec5.temp && rec5.temp.closedAt],
+      ['submitted', true, [], 'supervisorHost', 0],
+      'a temporary one is registered as the host\'s to count down and delete, with no window asked to keep it, and is not closed while it may still be given messages');
     log.actions.length = 0;
     const o3 = await ask({ action: 'open', to: other, text: 'Start the notes.', temp: false, show: true, call: { tool: SCRIPT, text: 'Start the notes.', folder: other, temp: false, show: true } });
     eq([o3 && o3.outcome, o3 && o3.shown, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => a.open), log.attachedAt.slice(-1)], ['submitted', 'front', ['show'], [1]],

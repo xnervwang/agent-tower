@@ -80,25 +80,25 @@
   },
   {
    "value": [
-    "Opened: the conversation was opened in a VS Code window. Its tab opened in front, and its window was brought to the front. It was not ticked for you in the Supervisor panel (your list is full), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.",
+    "Opened: the conversation was opened in a VS Code window. Its tab opened in front, and its window was brought to the front. It was not ticked for you in the Supervisor panel (your list is full), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, first ask the user to untick one in the Supervisor panel, or wait until one is no longer active.",
     true
    ]
   },
   {
    "value": [
-    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. Its tab opened in front, and its window was brought to the front. It was not ticked for you in the Supervisor panel (your list is full), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.",
+    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. Its tab opened in front, and its window was brought to the front. It was not ticked for you in the Supervisor panel (your list is full), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, first ask the user to untick one in the Supervisor panel, or wait until one is no longer active.",
     true
    ]
   },
   {
    "value": [
-    "Opened: the conversation was opened in a VS Code window. It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, untick another with --drop, then run --take for this one.",
+    "Opened: the conversation was opened in a VS Code window. It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, ask the user to untick one in the Supervisor panel, or wait until one is no longer active; then run --take for this one.",
     true
    ]
   },
   {
    "value": [
-    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, untick another with --drop, then run --take for this one.",
+    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, ask the user to untick one in the Supervisor panel, or wait until one is no longer active; then run --take for this one.",
     true
    ]
   },
@@ -404,10 +404,10 @@
    "value": " You are its lead supervisor."
   },
   {
-   "value": " It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first."
+   "value": " It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, first ask the user to untick one in the Supervisor panel, or wait until one is no longer active."
   },
   {
-   "value": " It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, untick another with --drop, then run --take for this one."
+   "value": " It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, ask the user to untick one in the Supervisor panel, or wait until one is no longer active; then run --take for this one."
   },
   {
    "value": " To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold."

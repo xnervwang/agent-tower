@@ -19,6 +19,10 @@ const TITLES = { [LEAD]: 'Release supervisor', [OBS]: 'Night supervisor', [OBS2]
 const NAME = (s) => `"${TITLES[s]}" (${s})`;
 const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in public only on the user\'s own words: what the user '
   + 'types here, or what your lead supervisor\'s messages say apart from sentences marked as the supervisor\'s arrangement.';
+/* The one line repeats how to hand work back while the lead is open (steward.js HAND_BACK). */
+const HAND_BACK = 'When you have done what a message of its asked, send it one message between conversations through Agent '
+  + 'Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
+  + 'the work back. Send it no other progress.';
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 
 module.exports = async ({ eq, tmp, root }) => {
@@ -35,15 +39,16 @@ module.exports = async ({ eq, tmp, root }) => {
   const config = tmp('told-config');
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
 
-  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js active_of). */
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js
+     active_of); with `since` hours ago, nothing else here makes them active, and the lists leave them out. */
   const joined = Date.now();
-  const stewards = () => ({
-    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
-    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
-    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: joined } },
+  const stewards = (at = joined) => ({
+    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: at, [M2]: at } },
+    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: at, [M2]: at } },
+    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: at } },
   });
-  const write = (d, { version = 4, lead = {}, noLeads = false, more = {} } = {}) => {
-    const t = { version, stewards: Object.assign(stewards(), more) };
+  const write = (d, { version = 4, lead = {}, noLeads = false, more = {}, since = joined } = {}) => {
+    const t = { version, stewards: Object.assign(stewards(since), more) };
     if (!noLeads) {
       t.leads = { [M]: Object.assign({ lead: LEAD, term: 3, at: 1, why: 'first' }, lead), [M2]: { lead: OBS, term: 1, at: 1, why: 'first' } };
     }
@@ -76,7 +81,7 @@ module.exports = async ({ eq, tmp, root }) => {
     [true, true, true, true, [], false],
     'a managed conversation\'s first turn names only its lead, by title and session id, and says that decisions count only from the '
       + 'user\'s own words and that hand-offs go to the lead');
-    eq([short, observers(short), told], [`Your lead supervisor is still ${NAME(LEAD)}. ${DECISIONS}`, [],
+    eq([short, observers(short), told], [`Your lead supervisor is still ${NAME(LEAD)}. ${DECISIONS} ${HAND_BACK}`, [],
       { lead: LEAD, term: 3, title: TITLES[LEAD], tell: '', compacted: '' }],
     'the next turn gets one line that still names the lead and says decisions count only from the user\'s own words; what was told is kept '
       + 'in stewards-told/<session id>.json');
@@ -90,7 +95,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const changed = turn(d, M).split('\n'), next = turn(d, M);
     eq([changed[0], changed[1].startsWith(`Your lead supervisor is ${NAME(OBS)}. It watches`), changed.slice(1).join('\n').includes(TITLES[LEAD]),
       changed.slice(1).join('\n').includes(LEAD), next],
-    ['Your lead supervisor is now "Night supervisor" (was "Release supervisor").', true, false, false, `Your lead supervisor is still ${NAME(OBS)}. ${DECISIONS}`],
+    ['Your lead supervisor is now "Night supervisor" (was "Release supervisor").', true, false, false, `Your lead supervisor is still ${NAME(OBS)}. ${DECISIONS} ${HAND_BACK}`],
     'after a change of lead the next turn says once who the lead was and is, then gets the whole note; the turn after that gets one line');
 
     write(d, { lead: { lead: OBS, term: 6, why: 'takeover', was: LEAD } });
@@ -139,6 +144,20 @@ module.exports = async ({ eq, tmp, root }) => {
     [true, true, false, [false, false], true],
     'a change of lead counts as a change of the list, and the next turn says once which conversations the supervisor gained or lost '
       + 'the lead of');
+  }
+  {
+    /* Inactive, so that no list shows them: a change of lead leaves the lines as they were. */
+    const since = Date.now() - 5 * 3600000;
+    const d = world({ since });
+    const before = [turn(d, LEAD), turn(d, OBS)];
+    write(d, { lead: { lead: OBS, term: 4, why: 'takeover', was: LEAD }, since });
+    const lost = turn(d, LEAD), won = turn(d, OBS), lostAgain = turn(d, LEAD), wonAgain = turn(d, OBS);
+    eq([before.map((t) => t.includes(`(${M})`)),
+      lost.includes(`\nLead changes since your previous turn: you no longer lead "Fix the build" (${NAME(OBS)} does) and observe it now.`),
+      won.includes('\nLead changes since your previous turn: you now lead "Fix the build".'),
+      [lost, won].map((t) => t.includes('Nothing has changed')), [lostAgain, wonAgain].map((t) => [t.includes('Lead changes'), t.includes('Nothing has changed')])],
+    [[false, false], true, true, [false, false], [[false, true], [false, true]]],
+    'a change of lead of a conversation the list leaves out, as an inactive one, is said once all the same, on the turn after it');
   }
 
   /* --said marks a lead's hand-over note and a new lead's first message. */

@@ -29,6 +29,14 @@
  *               (`by: 'user'`) and cancels the countdown; from then it goes by the usual rules, and this host leaves
  *               it to the windows, only noting from its record whether the user kept it or it was deleted.
  *
+ * The temporary conversations a supervisor opens in the conversation host (host-supervisors.js open) are kept by a
+ * keeper of their own, made with `by: 'supervisorHost'` and `reopen`: the same rules, with these changes, as a
+ * supervisor goes on with such a conversation after its first turn. Its countdown is not its closing: its record keeps
+ * no closing time, so that it takes the supervisor's messages and runs their turns with no window, and a turn or a
+ * message after the countdown began cancels it, to start again once that turn ends. close(key) closes it (the
+ * supervisor's --close of one with no tab): its closing time goes into its record from the end of its turn, and from
+ * then it is a closed temporary conversation counting down, as a scheduled run's is.
+ *
  * Deleting the task deletes those counting down at once, and one still in its turn once that turn ends; one the user
  * has made theirs is left. The previous run's conversation holds the next run back (blocks()) while its turn runs or it
  * waits for the user, and while it is the user's and still runs; once counted down, deleted or kept, it does not.
@@ -49,7 +57,7 @@
  * shared (the session list's folder, sharedHome()/session-list), now(), graceMs() (the wait once a turn has ended),
  * passMs (how often it looks; 0 for never, as a check passes by hand), retryMs (the wait after a refused delete),
  * timers ({ setTimeout, clearTimeout, setInterval, clearInterval }), emit(taskId) (a task's runs read otherwise now),
- * log(line).
+ * log(line); by (the record's `by`, 'schedule' unless given), reopen (see above), label (the log's first words).
  *
  * No editor API here.
  */
@@ -75,7 +83,8 @@ const str = (v, max = 4096) => (typeof v === 'string' ? v.slice(0, max) : '');
 function itemOf(x) {
   return { key: str(x.key, 260), id: str(x.id, 200), engine: str(x.engine, 40), sourceId: str(x.sourceId, 80), cwd: str(x.cwd), project: str(x.project, 40),
     task: str(x.task, 20), runId: str(x.runId, 60), state: STATES.includes(x.state) ? x.state : 'running', addedAt: ms(x.addedAt), endedAt: ms(x.endedAt),
-    deleteAt: ms(x.deleteAt), title: str(x.title, 200), taskGone: x.taskGone === true, retryAt: ms(x.retryAt), deletedAt: ms(x.deletedAt) };
+    deleteAt: ms(x.deleteAt), title: str(x.title, 200), taskGone: x.taskGone === true, retryAt: ms(x.retryAt), deletedAt: ms(x.deletedAt),
+    ...(x.closed === true ? { closed: true } : {}) };
 }
 
 function createScheduleTemps(opts = {}) {
@@ -84,7 +93,10 @@ function createScheduleTemps(opts = {}) {
   const now = opts.now || Date.now;
   const timers = opts.timers || { setTimeout, clearTimeout, setInterval, clearInterval };
   const shared = opts.shared || path.join(sharedHome(), sessionStore.STORE_DIR);
-  const say = (l) => { try { if (opts.log) opts.log(`scheduled tasks: ${l}`); } catch (_) { /* not logged */ } };
+  const label = typeof opts.label === 'string' && opts.label ? opts.label : 'scheduled tasks';
+  const say = (l) => { try { if (opts.log) opts.log(`${label}: ${l}`); } catch (_) { /* not logged */ } };
+  const by = typeof opts.by === 'string' && opts.by ? opts.by : 'schedule';
+  const reopen = opts.reopen === true;
   const safe = (fn, d = null) => { try { return fn(); } catch (_) { return d; } };
   const graceMs = () => { const v = Number(safe(() => (typeof opts.graceMs === 'function' ? opts.graceMs() : GRACE_MS), GRACE_MS)); return v > 0 ? v : GRACE_MS; };
   const retryMs = Number(opts.retryMs) > 0 ? Number(opts.retryMs) : RETRY_MS;
@@ -112,7 +124,9 @@ function createScheduleTemps(opts = {}) {
     if (!s) { s = sessionStore.createStore({ dir: shared, key: project, now, log: say }); records.set(project, s); }
     return s;
   };
-  const valueOf = (it) => ({ by: 'schedule', addedAt: it.addedAt, closedAt: it.state === 'counting' ? it.endedAt : 0, deleteAt: it.state === 'counting' ? it.deleteAt : 0,
+  /* Closed while counting down; with `reopen`, only once close() closed it. */
+  const closedNow = (it) => it.state === 'counting' && (!reopen || it.closed === true);
+  const valueOf = (it) => ({ by, addedAt: it.addedAt, closedAt: closedNow(it) ? it.endedAt : 0, deleteAt: closedNow(it) ? it.deleteAt : 0,
     ...(it.title ? { title: it.title } : {}) });
   function writeRecord(it) {
     try { const s = storeOf(it.project); s.setTemp([[it.sourceId, it.id]], valueOf(it)); s.flush(); } catch (e) { say(`the session list's record of ${it.key}: ${(e && e.message) || e}`); }
@@ -149,12 +163,13 @@ function createScheduleTemps(opts = {}) {
     if (soonTimer && typeof soonTimer.unref === 'function') soonTimer.unref();
   };
 
-  /* A run of task `task` started conversation `made` ({ key, id, engine, cwd }): it is the schedule's temporary one. */
+  /* A run of task `task` started conversation `made` ({ key, id, engine, cwd }): it is the schedule's temporary one.
+     Whether it is kept. */
   function add(task, run, made) {
     const taskId = String((task && task.id) || '');
     const it = itemOf({ key: made.key, id: made.id, engine: made.engine, sourceId: safe(() => api.sourceIdOf(made.engine), '') || made.engine,
       cwd: made.cwd, project: projectOf(made.cwd), task: taskId, runId: (run && run.runId) || '', state: 'running', addedAt: now() });
-    if (!it.key || !it.id || !taskId) return;
+    if (!it.key || !it.id || !taskId) return false;
     starting.add(it.key);
     const list = (lists.get(taskId) || []).filter((x) => x.key !== it.key);
     list.push(it);
@@ -163,6 +178,27 @@ function createScheduleTemps(opts = {}) {
     save(taskId);
     say(`task ${taskId}: ${it.key} is a temporary conversation, deleted ${Math.round(graceMs() / 60e3)} minutes after its turn ends unless a window opens it`);
     tellHolds();
+    return true;
+  }
+  /* Closes the conversation of `key` (reopen): its countdown starts now, or once the turn it is in ends, and is not
+     cancelled. { deleteAt, inTurn }, deleteAt 0 while the turn runs; null for one not kept here or no longer the host's. */
+  function close(key) {
+    const f = find(String(key || ''));
+    if (!f || FINAL.includes(f.it.state) || f.it.state === 'opened') return null;
+    const it = f.it;
+    const rec = conv(it.key);
+    it.closed = true;
+    const inTurn = starting.has(it.key) || (!!rec && IN_TURN.includes(rec.state));
+    if (!inTurn && it.state === 'running') {
+      const at = now();
+      Object.assign(it, { state: 'counting', endedAt: at, deleteAt: at + graceMs(), title: str((rec && rec.title) || it.title, 200) });
+    } else if (it.state === 'counting' && !(it.deleteAt > 0)) it.deleteAt = now() + graceMs();
+    writeRecord(it);
+    save(f.taskId);
+    say(`task ${f.taskId}: ${key} is closed; ${inTurn ? 'it is deleted once its turn ends and the wait after it is over' : `it is deleted at ${new Date(it.deleteAt).toISOString()}`}`);
+    tellHolds();
+    soon();
+    return { deleteAt: it.state === 'counting' ? it.deleteAt : 0, inTurn };
   }
   /* The run of `key` is over in this host: its prompt went (`sent`), or the conversation got nothing and goes at once. */
   function settled(key, { sent = false } = {}) {
@@ -235,9 +271,19 @@ function createScheduleTemps(opts = {}) {
         }
         /* Made ordinary (Keep in a build that took the record for the user's), or the user's now. */
         if (r.found && !r.temp) { it.state = 'kept'; changed = true; say(`task ${taskId}: ${it.key} was kept`); continue; }
-        if (r.temp && r.temp.by !== 'schedule') { it.state = 'opened'; changed = true; say(`task ${taskId}: ${it.key} was opened in a window; it is the user's now`); continue; }
+        if (r.temp && r.temp.by !== by) { it.state = 'opened'; changed = true; say(`task ${taskId}: ${it.key} was opened in a window; it is the user's now`); continue; }
         /* A record the lock held back, or one gone from under it: written again as kept here. */
         if (!r.found) writeRecord(it);
+        /* With `reopen`, one not closed whose turn runs again, or that was given a message since its countdown began,
+           waits again for that turn to end. */
+        if (reopen && it.state === 'counting' && it.closed !== true) {
+          const rec = conv(it.key);
+          if (rec && (IN_TURN.includes(rec.state) || Number(rec.lastUserAt) > it.endedAt)) {
+            Object.assign(it, { state: 'running', endedAt: 0, deleteAt: 0, retryAt: 0 });
+            changed = true;
+            say(`task ${taskId}: ${it.key} has a turn again; its countdown starts again once that turn ends`);
+          }
+        }
         if (it.state === 'running') {
           if (starting.has(it.key)) continue;
           const rec = conv(it.key);
@@ -283,6 +329,7 @@ function createScheduleTemps(opts = {}) {
 
   return {
     add,
+    close,
     settled,
     blocks,
     runState,

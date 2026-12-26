@@ -28,7 +28,8 @@
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
  *   arrivedFrom(key)     optional: { s, at }, that supervisor's key and the same time, as typed.js keeps it on disk,
- *                        for a message another place relayed; or null
+ *                        for a message another place relayed, with `messages`, { <key>: at }, when the conversations
+ *                        that sent it a message through Agent Tower or with SendMessage last did so; or null
  *   limits()             optional: the refusal records of conversation pairs at their message limit
  *                        (src/messages.js limitNotices()), as notices.js takes them
  *   overlaps             optional: the reader of the files each conversation changed (overlap.js create()), as
@@ -56,6 +57,8 @@ const RECENT_MS = 60 * 60000;
 /* How many plan files the answer to "does it ask the user a question" is kept for, by size and modification time. */
 const ASKS_KEPT = 2000;
 const MAX_TITLE = 200;
+/* How many of the conversations a title names a refusal lists, when more than one has it. */
+const TITLE_HITS = 20;
 /* Why a conversation in each of these states is not archived. */
 const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
 
@@ -234,7 +237,13 @@ function create(deps) {
     if (!key) {
       const hits = sessions.filter((c) => c.title === named).map((c) => c.key).concat(me.manages.filter((k) => me.names[k] === named));
       const found = [...new Set(hits)];
-      if (found.length !== 1) return refuse(found.length ? `${found.length} conversations have the title "${named}"; name one by its key` : `no conversation has the title "${named}"`);
+      if (!found.length) return refuse(`no conversation has the title "${named}"`);
+      /* Each by its key and folder: a supervisor has no other way to learn the key of one that is not on its list. */
+      if (found.length > 1) {
+        const each = found.slice(0, TITLE_HITS).map((k) => { const c = byKey.get(k); return c && c.cwd ? `${k} (in ${c.cwd})` : `${k} (folder not known)`; });
+        const more = found.length > TITLE_HITS ? `, and ${found.length - TITLE_HITS} more` : '';
+        return refuse(`${found.length} conversations have the title "${named}": ${each.join(', ')}${more}; name one by its key`);
+      }
       key = found[0];
     }
     const label = who(key);
@@ -247,7 +256,8 @@ function create(deps) {
       if (me.all && !(me.allSkip || []).includes(key)) return { outcome: 'submitted', reason: `All, including new ones, is on, so this supervisor manages ${label} already` };
       const r = tick(s, key);
       if (r.outcome === 'already') return { outcome: 'submitted', reason: `${label} was already ticked for this supervisor` };
-      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; untick one first, or wait until one is no longer active' : ''}`);
+      /* The room is the user's to make: a --drop of the supervisor's own needs the user's request as this one did. */
+      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; ask the user to untick one in the Supervisor panel first, or wait until one is no longer active' : ''}`);
       return { outcome: 'submitted', reason: `${label} is now ticked for this supervisor in the Supervisor panel${r.unticked ? `; to make room, ${who(r.unticked)}, the inactive conversation on the list idle longest, was unticked` : ''}` };
     }
     if (me.all) return refuse('All, including new ones, is on, so this supervisor manages every conversation; turn it off first');
@@ -365,15 +375,25 @@ function create(deps) {
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. One that another place relayed, or
-       this one before a restart, is known from the record of its arrival. */
+       this one before a restart, is known from the record of its arrival. A message the conversation's lead sent it
+       through Agent Tower or with SendMessage (arrivedFrom's `messages`) is the lead's latest message when it came
+       later; such a message from anyone else, an observing supervisor's too, is no supervisor's. */
     started: (k) => {
       const e = lastSent.get(k);
       let from = null;
       try { from = deps.arrivedFrom ? deps.arrivedFrom(k) : null; } catch (_) { from = null; }
-      if (!e) return from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
-      let came = 0;
-      try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
-      return came > e.at ? { s: e.s, at: came } : e;
+      let by = '';
+      if (!e) by = from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
+      else {
+        let came = 0;
+        try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
+        by = came > e.at ? { s: e.s, at: came } : e;
+      }
+      const sentBy = from && from.messages && typeof from.messages === 'object' ? from.messages : null;
+      if (!sentBy) return by;
+      const st = table.state(dir), lead = leads.leadNow(st.table, st.leads, k, leads.candidates(st.table, k));
+      const asked = lead ? Number(sentBy[lead]) || 0 : 0;
+      return asked > (by ? Number(by.at) || 0 : 0) ? { s: lead, at: asked } : by;
     },
     /* A notice whose delivery is uncertain may have reached the supervisor, and is not sent again. */
     send: async (s, text) => { const r = await notice(s, text); return !!r && (r.outcome === 'submitted' || r.outcome === 'uncertain'); },

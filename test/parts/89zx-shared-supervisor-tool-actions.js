@@ -110,6 +110,18 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([[sup.describe(resumed, 'resume'), sup.succeeded(resumed, 'resume')], [sup.describe(closed, 'close'), sup.succeeded(closed, 'close')], sup.succeeded(drafted, 'draft')],
       [['Opened: the conversation was opened in a VS Code window. Its tab opened in front, and its window was brought to the front.', true],
         ["Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.", true], true], 'and each says what was done');
+    /* A new conversation started whose first message did not go, a resume whose message did not go, a close of one with no tab. */
+    const answered = { local: { answered: true } };
+    const unsent = Object.assign({ outcome: 'notReceived', reason: 'it waits for the user to approve a command', opened: true, sessionId: 'Thread7', key: 'codex:Thread7', shown: 'none', ticked: true }, answered);
+    const unsentResume = Object.assign({ outcome: 'notReceived', reason: 'it is waiting for the user', opened: true, shown: 'none' }, answered);
+    const closedUntabbed = Object.assign({ outcome: 'submitted', reason: 'it had no tab open; it is a temporary conversation, so its countdown has started, and it is deleted in 10 minutes unless a window opens it first' }, answered);
+    eq([[sup.describe(unsent, 'open').split('\n'), sup.succeeded(unsent, 'open')], [sup.describe(unsentResume, 'resume'), sup.succeeded(unsentResume, 'resume')],
+      [sup.describe(closedUntabbed, 'close'), sup.succeeded(closedUntabbed, 'close')]],
+    [[['Opened a new conversation with no tab, but the message was not sent: it waits for the user to approve a command. It is now ticked for you in the Supervisor panel. You are its lead supervisor.',
+      'Its key: codex:Thread7'], false],
+    ['Opened with no tab, but the message was not sent: it is waiting for the user.', false],
+    ['Closed: it had no tab open; it is a temporary conversation, so its countdown has started, and it is deleted in 10 minutes unless a window opens it first.', true]],
+    'one started whose first message did not go says it was opened, with its key, so that it is resumed rather than opened again; a resume\'s says the message was not sent; a close of one with no tab says what it did');
     const [observed, none1] = await ask(false, sup.request_close, [CX, OTHER, {}]);
     const [badRow, none2] = await ask(false, sup.request_draft, [CX, CXM, 'two', 'Yes.', {}]);
     eq([observed.outcome, /is led by "Release supervisor" .*; you observe it\. To act on it, call supervise_take_lead/.test(observed.reason), none1, badRow.outcome, badRow.local.check, none2],

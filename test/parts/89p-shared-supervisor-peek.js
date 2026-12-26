@@ -319,17 +319,27 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
     const own = tmp('peek-codex-own');
     fs.writeFileSync(path.join(own, '019a-Thread1.compacted'), '2026-12-04T10:00:00.000Z\n');
     const compacted = run('codex', 'steward.js', ['--key', CX, own]);
-    eq([compacted.out.includes('Where they stand now:'), run('codex', 'steward.js', ['--key', CX, own]).out.endsWith('Nothing has changed since your previous turn.')],
+    const compactedAgain = run('codex', 'steward.js', ['--key', CX, own]);
+    const reread = (text) => text.split('\n').filter((l) => l.startsWith('Your context was compacted since your previous turn'));
+    eq([compacted.out.includes('Where they stand now:'), compactedAgain.out.endsWith('Nothing has changed since your previous turn.')],
       [true, true], 'after a compaction in the supervisor\'s own plan folder the whole list comes back once');
+    eq([reread(compacted.out).length, /^Your context was compacted since your previous turn, and the supervisor skill \(version [0-9a-f]{8}\) you read before is no longer in it: read /
+      .test(reread(compacted.out)[0] || ''), (reread(compacted.out)[0] || '').endsWith(`: read ${of.codex.skill} again before you act.`),
+    /Skill tool|Read tool/.test(compacted.out), reread(compactedAgain.out)],
+    [1, true, true, false, []],
+    'after a compaction a Codex supervisor, which read the skill with its shell, is told once to read the skill file again by its path, with no Claude Code tool named');
     fs.writeFileSync(of.codex.skill, '---\nname: supervisor\n---\nSecond version.\n');
+    fs.writeFileSync(path.join(own, '019a-Thread1.compacted'), '2026-12-04T11:00:00.000Z\n');
     const changed = run('codex', 'steward.js', ['--key', CX, own]);
-    eq([/\nThe supervisor skill has changed since your previous turn \(it is now version [0-9a-f]{8}\): read it again before you act/.test(changed.out),
-      /Skill tool/.test(changed.out)], [true, false], 'a skill changed in Codex\'s plugin is noticed and the model is told to read it again, with no Claude Code tool named');
+    eq([changed.out.includes(`\nThe supervisor skill has changed since your previous turn (it is now version `)
+      && changed.out.includes(`): read ${of.codex.skill} again before you act`), /Skill tool|Read tool/.test(changed.out), reread(changed.out)], [true, false, []],
+    'a skill changed in Codex\'s plugin is noticed and the model is told to read that file again by its path, with no Claude Code tool named, '
+      + 'and only that once when a compaction came too');
 
     const opencode = [run('opencode', 'steward.js', ['--key', OC])];
     fs.writeFileSync(of.opencode.skill, '---\nname: supervisor\n---\nSecond version.\n');
     opencode.push(run('opencode', 'steward.js', ['--key', OC]));
-    eq([opencode[0].code, opencode[0].out, /\nThe supervisor skill has changed since your previous turn \(it is now version [0-9a-f]{8}\): read it again/.test(opencode[1].out)],
+    eq([opencode[0].code, opencode[0].out, opencode[1].out.includes(`): read ${of.opencode.skill} again before you act`)],
       [0, 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode); follow the supervisor skill. '
         + 'A message you pass on with supervise_relay to a conversation you lead is the user\'s own message there, approvals included. Do not ask the user to say it there '
         + `themselves. Where they stand now:\n- "Review docs" (${OCM2}, OpenCode): lead; idle, or not open in any window\n`
@@ -337,6 +347,12 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
         + 'conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt '
         + 'in that window; nobody else can.', true],
     'an OpenCode supervisor gets its list in full, and a changed skill is noticed where the OpenCode plugin keeps it, one folder above the hooks');
+    const ocOwn = tmp('peek-opencode-own');
+    run('opencode', 'steward.js', ['--key', OC, ocOwn]);
+    fs.writeFileSync(path.join(ocOwn, `${OC.split(':')[1]}.compacted`), '2026-12-04T10:00:00.000Z\n');
+    const ocCompacted = run('opencode', 'steward.js', ['--key', OC, ocOwn]);
+    eq([ocCompacted.out.includes('Where they stand now:'), reread(ocCompacted.out)], [true, []],
+      'an OpenCode supervisor, whose plugin puts the whole skill back after a compaction, gets the whole list after one and no line to read the skill again');
 
     const keyed = run('claude', 'steward.js', ['--key', LEAD]);
     fs.unlinkSync(path.join(data, `${LEAD}.steward-seen`));
@@ -349,6 +365,52 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
     'a Claude Code supervisor gets the same text with --key, printed plain, as from Claude Code\'s hook, wrapped as the hook\'s output, naming steward-relay.js');
     eq([run('codex', 'steward.js', ['--key']).code, run('codex', 'steward.js', ['--key', 'CODEX:x']).code, run('codex', 'steward.js', ['--key', 'codex:Nobody']).out],
       [2, 2, ''], '--key needs a key, and a conversation nobody manages and that manages nothing is told nothing');
+
+    /* Claude Code's Skill tool gives back the copy a conversation loaded before, and compaction keeps that copy: a Claude
+       Code supervisor is told the skill file's path and to read it with Read, on the turn the skill changes and after each
+       compaction while the copy it loaded is not the skill installed now. */
+    const turn = () => {
+      const r = run('claude', 'steward.js', [data], JSON.stringify({ session_id: LEAD, hook_event_name: 'UserPromptSubmit' }));
+      try { return JSON.parse(r.out).hookSpecificOutput.additionalContext; } catch (_) { return r.out; }
+    };
+    const seenOf = () => JSON.parse(fs.readFileSync(path.join(data, `${LEAD}.steward-seen`), 'utf8'));
+    const first = seenOf();
+    const notices = (text) => text.split('\n').filter((l) => /^The supervisor skill (has changed|this conversation loaded)/.test(l));
+    fs.writeFileSync(of.claude.skill, '---\nname: supervisor\n---\nSecond version.\n');
+    const second = turn();
+    const second2 = turn();
+    eq([first.skillHeld === first.skill, notices(second).length, notices(second)[0].includes(`so read ${of.claude.skill} with the Read tool before you act`),
+      notices(second)[0].includes('The Skill tool gives back the copy this conversation loaded before'), seenOf().skillHeld === first.skill, notices(second2)],
+    [true, 1, true, true, true, []],
+    'a Claude Code supervisor told of a changed skill is told its path and to read it with Read, since the Skill tool gives back the copy it loaded; '
+      + 'the copy it loaded stays recorded, and the next turn says nothing more');
+    fs.writeFileSync(path.join(data, `${LEAD}.compacted`), '2026-12-05T10:00:00.000Z\n');
+    const behind = turn();
+    const behind2 = turn();
+    eq([notices(behind).length, /^The supervisor skill this conversation loaded is older than the one installed now \(version [0-9a-f]{8}\), and after the compaction/.test(notices(behind)[0] || ''),
+      (notices(behind)[0] || '').includes(`read ${of.claude.skill} with the Read tool`), notices(behind2)],
+    [1, true, true, []],
+    'after a compaction, while the copy it loaded is older than the installed skill, it is told again to read the file, once per compaction');
+    fs.writeFileSync(of.claude.skill, '---\nname: supervisor\n---\nFirst version.\n');
+    const back = turn();
+    fs.writeFileSync(path.join(data, `${LEAD}.compacted`), '2026-12-06T10:00:00.000Z\n');
+    eq([notices(back).length, notices(turn())], [1, []],
+      'once the installed skill is the one it loaded again, a compaction brings no reminder (the change back is told as a change)');
+
+    /* A skill with a references/ folder beside it, as Antigravity's: a change only there changes its version, and the
+       line names the folder too. */
+    const refs = path.join(path.dirname(of.claude.skill), 'references');
+    const versionNow = () => js('claude', "out([need('steward').skill_version(), need('steward').skill_where(need('steward').skill_file())]);");
+    const [plainVersion, plainWhere] = versionNow();
+    fs.mkdirSync(refs, { recursive: true });
+    fs.writeFileSync(path.join(refs, 'notices.md'), 'One.\n');
+    const [withRef, refWhere] = versionNow();
+    fs.writeFileSync(path.join(refs, 'notices.md'), 'Two.\n');
+    const [changedRef] = versionNow();
+    fs.rmSync(refs, { recursive: true, force: true });
+    eq([plainWhere, plainVersion === versionNow()[0], withRef !== plainVersion, changedRef !== withRef, refWhere],
+      [of.claude.skill, true, true, true, `${of.claude.skill} and the files in ${refs} that you read from it`],
+      'the skill version counts the files in references/ beside it, so a change only there is told, and the line names that folder');
   }
 
   /* ── A managed conversation's note about its lead ── */
@@ -381,5 +443,13 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
     eq([plain.split('\n')[0], plain.includes('`Sent by the supervisor "<title>" (<session id>) for the user:`'), /--handoff with a here-document/.test(plain)],
       ['Your lead supervisor is now "Release supervisor" (was "Codex supervisor").', true, true],
       'a Claude Code conversation whose lead is a Claude Code supervisor again hears of the change and gets the hand-off as before');
+    const noteOf = () => JSON.parse(run('claude', 'steward.js', [data], JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' })).out).hookSpecificOutput.additionalContext;
+    const still = noteOf();
+    fs.unlinkSync(path.join(data, 'windows', `${process.pid}.json`));
+    const stillAway = noteOf();
+    eq([still.startsWith(`Your lead supervisor is still "Release supervisor" (${LEAD}).`), still.includes('saying what you did and what came of it: that hands the work back'),
+      stillAway.includes('it is not open in a VS Code window now'), stillAway.includes('that hands the work back')],
+    [true, true, true, false],
+    'the one-line note on later turns repeats how to hand work back while the lead is open, and leaves it out while no window shows the lead');
   }
 };

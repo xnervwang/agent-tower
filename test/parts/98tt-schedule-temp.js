@@ -16,6 +16,9 @@
  *   - a window that showed it makes it the user's (the record's `by` changes): the host leaves it, and learns whether
  *     the user kept it or it was deleted;
  *   - one the run sent nothing to is deleted at once;
+ *   - a supervisor's, kept with `reopen`: its record says it is not closed while it counts down, a message or a turn
+ *     after the countdown began starts it again from that turn's end, and once due it is deleted with no window open;
+ *     close() closes it, from the end of its turn, and a closed one is not reopened;
  *   - deleting the task deletes those counting down at once, and one still in its turn once that turn ends;
  *   - what it keeps is on disk: a host started later goes on with it;
  *   - it holds the host while it has one to count down or delete;
@@ -166,6 +169,61 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await later.pass();
     eq([s.deleted.slice(2), later.holds()], [[['opencode', 'c2']], false], 'a host started later reads what was kept on disk: once that turn has ended it is deleted at once, as its task is gone');
     later.dispose();
+  }
+
+  /* ── A supervisor's, kept with `reopen` (src/agent-host/host-supervisors.js) ── */
+  {
+    const s = setup();
+    const t = s.make({ by: 'supervisorHost', reopen: true });
+    const sup = { id: 'supervisors' };
+    s.recs.set('claude:v1', { key: 'claude:v1', state: 'working', attached: 0, lastUserAt: clock });
+    eq(t.add(sup, null, { key: 'claude:v1', id: 'v1', engine: 'claude', cwd }), true, 'a supervisor\'s temporary conversation is kept');
+    t.settled('claude:v1', { sent: true });
+    const by = () => { const r = sessionRec(s, 'claude-code', 'v1'); return r.found ? [r.temp && r.temp.by, r.temp && r.temp.closedAt] : null; };
+    await t.pass();
+    eq([by(), t.runState('supervisors', '')], [['supervisorHost', 0], { state: 'running', deleteAt: 0 }], 'registered as the host\'s, not counted down while its turn runs');
+    s.recs.get('claude:v1').state = 'stopped';
+    clock += MIN;
+    await t.pass();
+    const counting = t.runState('supervisors', '');
+    eq([counting.state, counting.deleteAt - clock, by()], ['counting', 10 * MIN, ['supervisorHost', 0]],
+      'once its turn has ended it counts down, and its record still says it is not closed, so that it takes the supervisor\'s messages');
+    clock += 4 * MIN;
+    Object.assign(s.recs.get('claude:v1'), { lastUserAt: clock });
+    await t.pass();
+    eq(t.runState('supervisors', '').state, 'counting', 'a message after the countdown began, whose turn is already over, starts the countdown again from now');
+    eq(t.runState('supervisors', '').deleteAt - clock, 10 * MIN, 'from the end of that turn');
+    clock += 2 * MIN;
+    s.recs.get('claude:v1').state = 'working';
+    await t.pass();
+    eq(t.runState('supervisors', ''), { state: 'running', deleteAt: 0 }, 'a turn that runs again cancels the countdown');
+    s.recs.get('claude:v1').state = 'stopped';
+    await t.pass();
+    clock += 10 * MIN + 1;
+    s.recs.get('claude:v1').attached = 1;
+    await t.pass();
+    eq(s.deleted, [], 'not deleted while a window shows it');
+    s.recs.get('claude:v1').attached = 0;
+    await t.pass();
+    eq([s.deleted, sessionRec(s, 'claude-code', 'v1').found, t.holds()], [[['claude', 'v1']], false, false],
+      'once due with no page of it open, the host deletes it, with no window open, and its record goes');
+
+    /* close(): the supervisor's --close of one with no tab. */
+    s.recs.set('claude:v2', { key: 'claude:v2', state: 'working', attached: 0, lastUserAt: clock });
+    t.add(sup, null, { key: 'claude:v2', id: 'v2', engine: 'claude', cwd });
+    t.settled('claude:v2', { sent: true });
+    eq(t.close('claude:v2'), { deleteAt: 0, inTurn: true }, 'closed in its turn, it counts down once that turn ends');
+    s.recs.get('claude:v2').state = 'stopped';
+    await t.pass();
+    const r2 = sessionRec(s, 'claude-code', 'v2');
+    eq([t.runState('supervisors', '') && 'kept', r2.temp && r2.temp.closedAt === clock, r2.temp && r2.temp.deleteAt - clock], ['kept', true, 10 * MIN],
+      'then its record says it is closed, so that it takes no more messages, deleted the minutes after');
+    clock += MIN;
+    s.recs.get('claude:v2').lastUserAt = clock;
+    await t.pass();
+    eq(sessionRec(s, 'claude-code', 'v2').temp.closedAt > 0, true, 'and a closed one is not reopened');
+    eq(t.close('claude:none'), null, 'one the host does not keep is not closed here');
+    t.dispose();
   }
 
   /* ── A run's dispatch ── */
