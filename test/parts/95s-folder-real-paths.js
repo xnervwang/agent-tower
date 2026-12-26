@@ -31,6 +31,7 @@ const KEPT = new Map([
   ['chat/src/opencode/session-index.js', [1, 'the folders as OpenCode keys them']],
   ['chat/src/ui/chat-panel.js', [2, 'both names of the folder handed to the page, which links either where a program prints it']],
   ['chat/src/workplan/index.js', [1, 'both names of a plans folder, either of which a plan path may use']],
+  ['src/scheduled-tasks/window.js', [1, 'this window\'s folders offered for a new task as the window names them, which its conversations and project go by']],
 ]);
 
 function jsFiles(dir, root) {
@@ -54,7 +55,7 @@ module.exports = ({ eq, root }) => {
   }
   const more = [...found].filter(([f, n]) => n > ((KEPT.get(f) || [0])[0])).map(([f, n]) => `${f}: ${n} (at most ${(KEPT.get(f) || [0])[0]})`);
   eq(more, [], 'no file in src/ or chat/src/ calls fs.realpathSync but for those kept for their reason: compare folders with src/folders.js realPath()');
-  eq(['src/resources.js', 'src/supervisors/window.js', 'src/agent-host/host-supervisors.js', 'src/scheduled-tasks/window.js', 'src/agent-host/main.js',
+  eq(['src/resources.js', 'src/supervisors/window.js', 'src/agent-host/host-supervisors.js', 'src/agent-host/main.js',
     'src/engines/codex/plugin-strays.js', 'chat/src/host/claude-extras.js'].filter((f) => found.has(f)), [],
   'the comparisons of folders from two places (registered resources, the window to open in, the trusted folders, the host\'s own folder, '
     + 'Codex\'s home, a project\'s output styles) use the real path the system gives');
