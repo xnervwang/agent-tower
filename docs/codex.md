@@ -349,6 +349,8 @@ To manage a conversation's goal, right-click its row in the **Conversations** si
 
 The model sets a wake-up with the work plan's `set_wakeup` tool by giving it a prompt and an interval in minutes. Each time the wake-up is due, Agent Tower sends the prompt as a message marked `Scheduled wake-up` once the conversation is idle and open in a VS Code window, in a tab or in the sidebar.
 
+Agent Tower sends a Codex wake-up only when the token mode is All features or when the mode is Custom and `agentTower.chat.codex.wakeUps` is on. Otherwise, the work plan leaves `set_wakeup` out of the tools it offers Codex. If Codex calls `set_wakeup`, the call is refused with a reason, so Codex asks you to turn on wake-ups instead of waiting for one.
+
 ![A message sent by a wake-up, shown as a one-line Scheduled wake-up row, with Codex's reply and a 1 timer pill in the message box.](../images/shots/codex-wakeup.png)
 
 ![The Agent map of a Codex conversation, listing its wake-up with the next time it runs and its goal with Pause and Clear.](../images/shots/codex-agent-map.png)
@@ -501,6 +503,8 @@ If the builds have the same version and their install times can't be compared, t
 Agent Tower 1.4.0 and earlier do not record which build installed the plugin. A window running one of those builds puts its copy back within seconds of another window replacing it. The first time this happens in a newer window, you see a warning that names the older versions installed on your machine. It asks you to reload or close the window running the older build to stop it from putting its copy back. The newer window leaves the older copy in place for 1 minute before installing its own again. If the older window puts its copy back soon after each retry, the newer window waits 2 minutes before the next retry, then 4, 8, 16 and 30 minutes, and 30 minutes between retries after that. Once its own copy stays in place for 30 minutes, the wait resets to 1 minute.
 
 Codex runs the hooks only after you trust them. It keeps one trusted hash per hook, so it asks again when another build's copy replaces the one you trusted. Only a window running the build whose copy is in Codex asks you to trust the hooks. In that window, the card appears above the message box when you next send a message to a Codex conversation. You can also use the row above the plan.
+
+Until you trust the work plan plugin's hooks again, Codex skips them. A Codex supervisor gets neither its list of conversations at the start of a turn nor the note that the supervisor skill changed. While the hooks are waiting for trust, Agent Tower sends each Codex supervisor one notice explaining this, and the supervisor asks you to trust the hooks. You can do this from Review hooks by a Codex conversation's message box or from Codex's Settings > Hooks.
 
 A newer window may leave an older build's copy in place. If it does, it asks you to trust its hooks only after it installs its own copy again. In windows running other builds, the row says the hooks are waiting for trust. Clicking the row there only tells you which window will ask. Codex Settings > Hooks also lets you trust the hooks.
 
