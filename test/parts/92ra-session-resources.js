@@ -110,6 +110,36 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.rmdirSync(tree);
   } else note('no git here: the worktree cases were not run');
 
+  /* ── a folder named in two ways ──
+     On Windows a folder has a short name as well (C:\Users\RUNNER~1 for C:\Users\runneradmin), which the temporary
+     folder often comes as. Node's fs.realpathSync leaves that name as it is, while fs.realpathSync.native and git give
+     the long one. Here a link stands for the short name, and fs.realpathSync leaves paths through it as they are. */
+  if (haveGit) {
+    const long = path.join(base, 'longer-name');
+    const alias = path.join(base, 'LONGER~1');
+    fs.mkdirSync(path.join(long, 'tmp'), { recursive: true });
+    fs.symlinkSync(long, alias, 'dir');
+    const repo2 = path.join(long, 'repo');
+    fs.mkdirSync(repo2);
+    git(repo2, 'init', '-q');
+    fs.writeFileSync(path.join(repo2, 'a.txt'), 'a');
+    git(repo2, 'add', 'a.txt');
+    git(repo2, 'commit', '-q', '-m', 'a');
+    git(repo2, 'worktree', 'add', '-q', path.join(long, 'wt'));
+    const kept = path.join(long, 'tmp', 'kept');
+    fs.mkdirSync(kept);
+    register('claude-code', A, [entry(path.join(alias, 'wt'), 'worktree', { repo: repo2 }), entry(kept, 'dir')]);
+    const realJs = fs.realpathSync;
+    const short = (p) => { const s = path.resolve(String(p)); return s === alias || s.startsWith(alias + path.sep); };
+    fs.realpathSync = Object.assign((p, ...rest) => (short(p) ? path.resolve(String(p)) : realJs(p, ...rest)), { native: realJs.native });
+    let named = null;
+    try { [named] = await make({ tmpdirs: () => [path.join(alias, 'tmp')] }).plan([{ sourceId: 'claude-code', sessionId: A }]); } finally { fs.realpathSync = realJs; }
+    const two = Object.fromEntries((named ? named.items : []).map((i) => [path.basename(i.path), [i.picked, i.why]]));
+    eq(two, { wt: [true, ''], kept: [true, ''] },
+      'a worktree registered by the short name of its folder is the one git lists by the long name, and a folder under the long name is in a temporary folder given by the short name');
+    git(repo2, 'worktree', 'remove', '--force', path.join(long, 'wt'));
+  }
+
   /* ── removing ── */
   {
     const gitCalls = () => calls.filter((c) => c[0] === 'git' && c[1].includes('remove'));
