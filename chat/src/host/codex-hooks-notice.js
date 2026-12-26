@@ -25,6 +25,7 @@ const path = require('path');
 const keys = require('../../../src/supervisors/keys');
 const table = require('../../../src/supervisors/table');
 const { withEnd } = require('../notices');
+const { writeAtomic } = require('../../../src/files');
 
 const FILE = 'codex-hooks-told.json';
 const FORMAT = 1;
@@ -51,9 +52,7 @@ function createCodexHooksNotice(deps) {
   const writeTold = (told) => {
     try {
       fs.mkdirSync(deps.dir, { recursive: true });
-      const tmp = `${file()}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: FORMAT, told }));
-      fs.renameSync(tmp, file());
+      writeAtomic(file(), JSON.stringify({ format: FORMAT, told }));
     } catch (e) { log(`writing ${FILE} failed: ${(e && e.message) || e}`); }
   };
   let busy = null;
