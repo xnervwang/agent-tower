@@ -445,8 +445,12 @@ function connectHost(options = {}) {
      still unsent. */
   let catching = Promise.resolve();
   let comebacks = 0;
+  /* A window's conversations let go of as closed (closedByHost()) catch up too: a send that waited too long for the
+     host marks its conversation so and attaches again, and when that attach fails as well its page would show the turn
+     that ran until the user did something there. The next host's connection to an earlier one leaves those alone: the
+     earlier host closed them as it handed them over. */
   client.onReconnect(() => {
-    const behind = [...proxies.values()].filter((p) => !p.disposed && p.attached);
+    const behind = [...proxies.values()].filter((p) => !p.disposed && (p.attached || (!relay && p.gone)));
     if (relay) {
       const n = ++comebacks;
       catching = (async () => {

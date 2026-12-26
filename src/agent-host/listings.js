@@ -33,7 +33,8 @@
  * busy() gives how long the thread has been busy so far, in milliseconds (by default the event loop's own count,
  * performance.eventLoopUtilization); where it gives no number, a listing's whole run counts as busy. A listing that
  * ended slowMs or more after it was asked is logged with how long it waited to start, how long it ran and how much of
- * that the thread was busy, and how many asks waited behind it in its lane.
+ * that the thread was busy, with the listing and whatever else ran between its steps, and how many asks waited behind
+ * it in its lane.
  */
 const { AsyncResource } = require('async_hooks');
 const { performance } = require('perf_hooks');
@@ -91,7 +92,7 @@ function createListings({ holding = () => false, now = Date.now, setTimer = setT
         const waited = began - item.askedAt, ran = now() - began;
         if (typeof log === 'function' && waited + ran >= slowMs) {
           try {
-            log(`listing (${l.name || 'every engine'}) waited ${waited} ms to start and ran ${ran} ms, the thread busy ${Number.isFinite(spent) ? `${Math.round(spent)} ms` : 'an unknown time'} of it;`
+            log(`listing (${l.name || 'every engine'}) waited ${waited} ms to start and ran ${ran} ms, the thread busy ${Number.isFinite(spent) ? `${Math.round(spent)} ms` : 'an unknown time'} meanwhile with it and all else;`
               + ` ${l.queue.length} more waiting in its lane`);
           } catch (_) { /* not logged */ }
         }

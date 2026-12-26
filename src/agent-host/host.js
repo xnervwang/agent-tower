@@ -632,7 +632,14 @@ function createHost(deps) {
   let moduleParts = null;
 
   const authed = () => [...conns].filter((c) => c.authed);
-  const send = (c, msg) => write(c.sock, msg, bufferMax);
+  const send = (c, msg) => {
+    /* Said once: the window then connects again and catches up, and the log is all that tells why it dropped. */
+    if (!c.cut && c.sock && !c.sock.destroyed && c.sock.writableLength > bufferMax) {
+      c.cut = true;
+      log(`ending the connection of process ${c.pid || 'unknown'}: ${Math.round(c.sock.writableLength / 1048576)} MB it has not read yet is past the limit`);
+    }
+    return write(c.sock, msg, bufferMax);
+  };
   const broadcast = (method, params) => { for (const c of authed()) send(c, { method, params }); };
   const notify = (rec, method, params) => { for (const c of rec.clients) send(c, { method, params }); };
 
@@ -2725,6 +2732,7 @@ function createHost(deps) {
         if (!closing) { log('the newer host that took the conversations over is gone; waiting for another'); waitForSuccessor(); }
       }
       for (const rec of records.values()) letGoOf(rec, c);
+      if (c.records.size && !closing) log(`the window of process ${c.pid || 'unknown'} went away with ${c.records.size} conversation(s) attached`);
       for (const rec of c.records) { rec.clients.delete(c); noteState(rec); windowLeft(rec); }
       c.records.clear();
       reviewHost();
