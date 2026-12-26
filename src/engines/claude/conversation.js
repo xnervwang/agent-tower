@@ -1935,6 +1935,8 @@ function createConversation(opts) {
   /* The program's exit and its error output (begin(), takeOver()). An exit that comes while the conversation reads
      again a program it took on, muted, is taken once it goes on (goOn()). */
   const watch = (child) => {
+    /* The lines about the process name its pid alone; this one ties the pid to the conversation. */
+    say(`claude (pid ${child.pid}) runs ${conv.id}`);
     child.onExit((code, signal) => {
       logErrorOutput(child, '', true);
       const by = stopReasons.get(child);

@@ -118,7 +118,7 @@ module.exports = async ({ eq, tmp, root }) => {
     c.dispose();
   }
 
-  /* The engine stopping its program, and the program exiting, are logged. */
+  /* The program's start with its conversation's id, the engine stopping it, and its exit are logged. */
   {
     const lines = [];
     const fake = scripted(async (api) => {
@@ -135,6 +135,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await withTimeout(c.stopped(), 5000, 'the stop');
     eq([lines.includes(`claude (pid ${pid}): the engine stops it: a check asked for it`), lines.some((l) => l === `claude (pid ${pid}) exited with code 0, stopped by the engine: a check asked for it`)], [true, true],
       'the engine says in the log that it stops the program and why, and the exit line says the engine stopped it');
+    eq(lines.includes(`claude (pid ${pid}) runs ${c.id}`), true, 'and the line the program starts with ties its pid to the conversation');
     c.dispose();
   }
 };
