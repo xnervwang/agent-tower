@@ -326,6 +326,12 @@ out(res);
     const ms = await run(['--model', OCM, '', '--effort', 'low', '--said-at', '1765526400000'], Object.assign({}, SET, { model: 'bedrock/model-a', effort: 'low', label: 'Model A' }));
     eq([ms[0], ms[2] && [ms[2].model, ms[2].effort, ms[2].saidAt]], [0, ['', 'low', 1765526400000]],
       'an empty model changes the effort only, and --said-at also takes the time in epoch milliseconds');
+    /* Windows PowerShell 5.1 drops an empty argument on its way to a program, so --effort alone, with no model, is the
+       form that changes the effort only there. */
+    const effortOnly = await run(['--model', OCM, '--effort', 'low', '--said-at', '1765526400000'], Object.assign({}, SET, { model: 'bedrock/model-a', effort: 'low', label: 'Model A' }));
+    eq([effortOnly[0], effortOnly[2] && [effortOnly[2].model, effortOnly[2].effort, effortOnly[2].saidAt, effortOnly[2].call && effortOnly[2].call.model]],
+      [0, ['', 'low', 1765526400000, '']], 'with no model given, --effort changes the effort only, as an empty model does');
+    eq((await run(['--model', OCM, '--said-at', '1765526400000']))[0], 2, 'and with neither a model nor --effort it is a usage error');
     const unsaid = await run(['--model', OCM, 'bedrock/model-b']);
     eq(unsaid, [1, 'Not done: change a conversation\'s model only once the user has asked for it: run it again with --said-at and the time of the user\'s message, as steward-peek.js --said <your session id> prints it.', null],
       'without --said-at it is refused and nothing is written');
