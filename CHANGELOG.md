@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.13.3 - 2026-12-26
+
+### Fixes
+
+- Each Codex supervisor receives one notice when Codex asks you to trust Agent Tower's hooks again, regardless of how many VS Code windows are open.
+
 ## 2.13.2 - 2026-12-26
 
 ### Fixes
