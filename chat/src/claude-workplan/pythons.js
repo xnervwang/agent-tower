@@ -23,10 +23,10 @@
  * that finds its own file as it would write it marks it as rewritten only once it is MARK_EVERY_MS old: the windows
  * stage the copy every few minutes, and the copy, on a home folder other machines may share, is not written at each.
  */
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { pidDomain } = require('../../../src/engines/claude/machine');
+const { writeAtomic } = require('../../../src/files');
 
 const DIR = 'pythons';
 const DOMAIN_ENV = 'AGENT_WORK_PLAN_PID_DOMAIN';
@@ -88,13 +88,8 @@ function writeRecord(dir, name, python, { now = Date.now(), ttl = RECORD_TTL_MS,
   try { have = fs.readFileSync(file, 'utf8'); } catch (_) { have = null; }
   let changed = false;
   if (have !== want) {
-    const tmp = path.join(folder, `.${name}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
-    try {
-      fs.writeFileSync(tmp, want);
-      fs.renameSync(tmp, file);
-    } finally {
-      try { fs.unlinkSync(tmp); } catch (_) { /* renamed */ }
-    }
+    /* Under a name with a leading dot while it is written, which NAME does not take for a machine's file. */
+    writeAtomic(file, want, undefined, { tmp: (_, unique) => path.join(folder, `.${name}.${unique}.tmp`) });
     changed = true;
   } else {
     let at = -Infinity;

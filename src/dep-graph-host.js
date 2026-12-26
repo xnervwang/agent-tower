@@ -44,7 +44,7 @@ const table = require('./supervisors/table');
 const { readPlanAt } = require('./workplan');
 const sources = require('./sources');
 const sessionWindows = require('./session-windows');
-const { sharedHome } = require('./files');
+const { sharedHome, writeAtomic } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const engineRegistry = require('./engines/registry');
 const rules = require('./session-rules');
@@ -503,9 +503,7 @@ function createDepGraph(host, opts = {}) {
       if (!k) return;
       try {
         fs.mkdirSync(wantDir, { recursive: true });
-        const tmp = tmpName('new');
-        fs.writeFileSync(tmp, JSON.stringify({ key: k, at: now() }));
-        fs.renameSync(tmp, wantFile);
+        writeAtomic(wantFile, JSON.stringify({ key: k, at: now() }));
       } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); }
       if (!folders.has(wantDir) || !folders.get(wantDir).watcher) watchAll();
       const ids = keys.parse(k);

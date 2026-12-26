@@ -91,6 +91,7 @@ const buildId = require('../../build-id');
 const procStart = require('../../supervisors/proc-start');
 /* The lock on a file every window writes (TOKEN_CHOICE). */
 const { withLock, writeLocked, readWhole } = require('../../supervisors/lock');
+const { renameOver } = require('../../files');
 
 const { MARKETPLACE, PLUGIN, PLUGIN_ID, planDir, cacheDir } = names;
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
@@ -355,9 +356,9 @@ function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, pla
     fs.writeFileSync(path.join(next, PLUGIN, DIGEST_FILE), `${sourceDigest(source)}\n${fitOf(python, { platform, agentTowerHome })}\n`);
     if (build) fs.writeFileSync(path.join(next, STAGED_BY), `${JSON.stringify(build)}\n`);
     let moved = false;
-    try { fs.renameSync(stage, aside); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
-    try { fs.renameSync(next, stage); } catch (e) {
-      if (moved) { try { fs.renameSync(aside, stage); } catch (_) { /* left aside */ } }
+    try { renameOver(stage, aside); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    try { renameOver(next, stage); } catch (e) {
+      if (moved) { try { renameOver(aside, stage); } catch (_) { /* left aside */ } }
       throw e;
     }
   } finally {

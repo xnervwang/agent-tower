@@ -114,12 +114,12 @@
  *     Code's panel does; for /export <name> (`typed`) a line in the conversation says how that went.
  */
 const childProcess = require('child_process');
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const url = require('url');
 const noticeTime = require('../../../src/notice-time');
+const { writeAtomic } = require('../../../src/files');
 const { openPlan: openPlanText } = require('./codex-timeline');
 const { loginPromptOff, loginPromptAffected, launchAffected } = require('./claude-settings');
 const { askBypass } = require('./claude-bypass-ask');
@@ -1231,9 +1231,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const file = path.join(dir, `${name}.md`);
     const body = styleFile({ ...draft, name, description, instructions: str(draft.instructions, MEMORY_MAX) });
     if (replace) {
-      const tmp = path.join(dir, `.${crypto.randomUUID()}.tmp`);
-      fs.writeFileSync(tmp, body, { flag: 'wx' });
-      try { fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch (_) { /* gone */ } throw e; }
+      /* Under a name with a leading dot and without .md while it is written, which no reader of the folder takes for a
+         style. */
+      writeAtomic(file, body, undefined, { tmp: (_, unique) => path.join(dir, `.${unique}.tmp`) });
     } else {
       try { fs.writeFileSync(file, body, { flag: 'wx' }); } catch (e) { if (e && e.code === 'EEXIST') return { kind: 'exists' }; throw e; }
     }

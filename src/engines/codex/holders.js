@@ -35,7 +35,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
-const replaceFile = require('./replace-file');
+const { writeAtomic } = require('../../files');
 const procScan = require('../../proc-scan');
 
 const LOCK_DIR = 'thread-writer-locks';
@@ -241,14 +241,11 @@ function writeHostRecord(dir, rec, { now = Date.now(), host = '' } = {}) {
   for (const [k, v] of Object.entries(r.closed)) if (now - v > 2 * LET_GO_MS || r.open.includes(k)) delete r.closed[k];
   const folder = recordFolder(dir, host);
   const file = recordFile(dir, r.pid, host);
-  const tmp = path.join(folder, `.${r.pid}.${process.pid}.${now}.tmp`);
   try {
     fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(tmp, JSON.stringify({ ...r, host: machineOf(host), at: now }));
-    replaceFile.renameSync(tmp, file);
+    writeAtomic(file, JSON.stringify({ ...r, host: machineOf(host), at: now }));
     return true;
   } catch (_) {
-    try { fs.unlinkSync(tmp); } catch (_e) { /* not there */ }
     return false;
   }
 }

@@ -80,6 +80,7 @@ const owner = require('./detached-owner');
 const claude = require('./claude-left');
 const { createEnds } = require('./left-ends');
 const procScan = require('../../proc-scan');
+const { writeAtomic } = require('../../files');
 
 const THREAD_KEY = 'CODEX_THREAD_ID=';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -663,10 +664,8 @@ function create(api) {
     if (!shareFile) return;
     try {
       fs.mkdirSync(shareDir, { recursive: true });
-      const tmp = `${shareFile}.${process.pid}`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: SHARE_FORMAT, at: r.at, found: [...r.found], foreign: r.foreign, checked: r.checked,
+      writeAtomic(shareFile, JSON.stringify({ format: SHARE_FORMAT, at: r.at, found: [...r.found], foreign: r.foreign, checked: r.checked,
         launched: r.launched, live: r.live, locks: r.locks }));
-      fs.renameSync(tmp, shareFile);
       shared = { checkedAt: now(), reading: r };
     } catch (e) { api.log(`left running: the shared reading could not be written: ${e.message}`); }
   }
@@ -760,9 +759,7 @@ function create(api) {
     if (!bgSeenFile) { bgSeenHere = next; return; }
     try {
       fs.mkdirSync(shareDir, { recursive: true });
-      const tmp = `${bgSeenFile}.${process.pid}`;
-      fs.writeFileSync(tmp, JSON.stringify(next));
-      fs.renameSync(tmp, bgSeenFile);
+      writeAtomic(bgSeenFile, JSON.stringify(next));
     } catch (e) { api.log(`left running: the claude --bg states could not be written: ${e.message}`); }
   }
 

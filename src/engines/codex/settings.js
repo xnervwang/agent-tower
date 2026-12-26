@@ -74,7 +74,7 @@
 const fs = require('fs');
 const path = require('path');
 const names = require('./plugin-names');
-const replaceFile = require('./replace-file');
+const files = require('../../files');
 const { catalog } = require('./model-catalog');
 
 /* The kinds Codex's Share feedback dialog offers in VS Code, in its order, with its words. */
@@ -320,15 +320,7 @@ function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(into), { recursive: true });
   let mode = null;
   try { mode = fs.statSync(into).mode & 0o777; } catch (_) { mode = null; }
-  const tmp = `${into}.${process.pid}.${Date.now()}.tmp`;
-  try {
-    fs.writeFileSync(tmp, text);
-    if (mode !== null) fs.chmodSync(tmp, mode);
-    replaceFile.renameSync(tmp, into);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* not there */ }
-    throw e;
-  }
+  files.writeAtomic(into, text, undefined, mode === null ? {} : { prepare: (tmp) => fs.chmodSync(tmp, mode) });
 }
 
 function overridden(r) {

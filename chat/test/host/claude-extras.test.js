@@ -13,6 +13,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+/* A home folder of this file's own, set before anything reads one: the extras read what the user closed on this
+   computer and Claude Code's settings from the home folder, and a real one has its own. */
+const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cl-extras-home-'));
+process.env.HOME = home;
+process.env.USERPROFILE = home;
+delete process.env.CLAUDE_CONFIG_DIR;
+delete process.env.AGENT_WORK_PLAN_HOME;
+process.on('exit', () => { try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* left for the system to clear */ } });
 const X = require('../../src/host/claude-extras');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');

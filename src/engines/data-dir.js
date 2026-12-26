@@ -24,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const { home } = require('../agent-host/dirs');
+const { writeAtomic } = require('../files');
 
 const MARK = '.merged-from.json';
 const MAX_PROFILES = 50;
@@ -94,9 +95,7 @@ async function mergeOnce({ to, from = [], log = () => {} } = {}) {
       }
       out.merged.push(src);
     }
-    const part = `${markFile}.${process.pid}.tmp`;
-    fs.writeFileSync(part, `${JSON.stringify({ format: 1, merged: [...mark, ...out.merged] }, null, 1)}\n`);
-    fs.renameSync(part, markFile);
+    writeAtomic(markFile, `${JSON.stringify({ format: 1, merged: [...mark, ...out.merged] }, null, 1)}\n`);
     if (out.copied) log(`brought ${out.copied} file${out.copied === 1 ? '' : 's'} into ${target} from ${out.merged.join(', ')}`);
   } catch (e) { log(`bringing the engine's files into ${to} failed: ${(e && e.message) || e}`); }
   return out;

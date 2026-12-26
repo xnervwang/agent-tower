@@ -102,6 +102,7 @@ const { pathToFileURL } = require('url');
 const brand = require('../brand');
 const turnPages = require('../host/turn-pages');
 const { EngineError } = require('../../../src/engines/contract');
+const { writeAtomic } = require('../../../src/files');
 /* What a turn's error keeps of the EngineError its program's start failed with: notInstalled and the engine, where the
    dialect's search found no program. */
 const notInstalledOf = (e) => (e && e.notInstalled === true && typeof e.engine === 'string' && e.engine ? { notInstalled: true, engine: e.engine } : {});
@@ -316,9 +317,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     if (!dirty) return current;
     try {
       fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-      const tmp = `${cacheFile}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(cache), { mode: 0o600 });
-      fs.renameSync(tmp, cacheFile);
+      writeAtomic(cacheFile, JSON.stringify(cache), 0o600);
     } catch (e) { log(`saving the model list failed: ${e.message}`); }
     return current;
   }

@@ -85,6 +85,7 @@ const hookSettings = require('../../../chat/src/shared/hook-settings');
 const pythons = require('../../../chat/src/claude-workplan/pythons');
 const nodeLauncher = require('../../node-launcher');
 const agyProcesses = require('./agy-processes');
+const { writeAtomic, renameOver } = require('../../files');
 /* Which of two builds of Agent Tower is newer, as for the other agents' copies of the plugin. */
 const { buildOrder, newerBuild } = require('../../build-order');
 /* When a process started, to tell the one that put a copy in place from a later process given its pid. */
@@ -122,10 +123,6 @@ const readJson = (file) => {
     return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
   } catch (_) { return null; }
 };
-function writeAtomic(file, text) {
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); } finally { fs.rmSync(tmp, { force: true }); }
-}
 
 const pluginVersion = (source = SOURCE) => (readJson(path.join(source, 'plugin.json')) || {}).version || '';
 
@@ -306,9 +303,9 @@ function stage(dir, { source, launcher, platform, disabled, marker, keep = [] })
     setDisabled(next, disabled);
     fs.writeFileSync(path.join(next, MARKER), `${JSON.stringify(marker)}\n`);
     let moved = false;
-    try { fs.renameSync(dir, aside); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
-    try { fs.renameSync(next, dir); } catch (e) {
-      if (moved) { try { fs.renameSync(aside, dir); } catch (_) { /* left aside */ } }
+    try { renameOver(dir, aside); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    try { renameOver(next, dir); } catch (e) {
+      if (moved) { try { renameOver(aside, dir); } catch (_) { /* left aside */ } }
       throw e;
     }
   } finally {

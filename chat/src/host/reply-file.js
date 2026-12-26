@@ -30,6 +30,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../../src/files');
 const { notTyped } = require('../notices');
 const { senderOf, taskNoticeOf } = require('../ui/view-model');
 const { isTimerMessage } = require('../timer-line');
@@ -124,9 +125,7 @@ function createReplyFiles(deps) {
     const file = fileOf(id);
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(body), { mode: 0o600 });
-      fs.renameSync(tmp, file);
+      writeAtomic(file, JSON.stringify(body), 0o600);
       return true;
     } catch (e) {
       log(`writing the latest reply of ${id} failed: ${(e && e.message) || e}`);

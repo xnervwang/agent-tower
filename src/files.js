@@ -17,7 +17,8 @@ const path = require('path');
 /*
  * Windows refuses to rename over a file while another process has it open, and these files are read all the time: a
  * panel fetches its revision image every few seconds, and every window and hook reads the steward table. On Windows a
- * refused rename is tried again up to five times, over about a fifth of a second, before the write fails.
+ * refused rename is tried again up to five times, over about a fifth of a second, before the write fails. A folder
+ * moved into the place of another goes through renameOver() too.
  */
 const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const RENAME_WAITS_MS = [10, 20, 40, 60, 80];
@@ -36,17 +37,25 @@ function renameOver(tmp, file) {
 /*
  * The temporary name carries this process and a random part: several windows write the same files, and with one shared
  * name a second writer would replace the first one's temporary file, whose rename would then fail. `tag` goes into that
- * name; `tries` above 1 starts a failed write over from scratch.
+ * name; `tmp(file, unique)` gives the whole name instead, from `unique` (this process's id and the random part), for a
+ * folder whose readers leave out only names of a form of their own, such as one with a leading dot. The temporary file
+ * is made new, so that a file or link already under its name is neither written through nor removed. `prepare(tmp)`
+ * is called on it once written and before the rename, for what a write cannot give it: a mode as it is, unchanged by
+ * the umask, or its times. `tries` above 1 starts a failed write over from scratch.
  */
-function writeAtomic(file, text, mode, { tag = '', tries = 1 } = {}) {
+function writeAtomic(file, text, mode, { tag = '', tries = 1, tmp: nameOf = null, prepare = null } = {}) {
   for (let attempt = 1; ; attempt++) {
-    const tmp = `${file}${tag}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    const unique = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+    const tmp = nameOf ? nameOf(file, unique) : `${file}${tag}.${unique}.tmp`;
+    let made = false;
     try {
-      fs.writeFileSync(tmp, text, mode === undefined ? undefined : { mode });
+      fs.writeFileSync(tmp, text, mode === undefined ? { flag: 'wx' } : { mode, flag: 'wx' });
+      made = true;
+      if (prepare) prepare(tmp);
       renameOver(tmp, file);
       return;
     } catch (e) {
-      try { fs.unlinkSync(tmp); } catch (_) { /* never written, or already moved */ }
+      if (made || !e || e.code !== 'EEXIST') { try { fs.unlinkSync(tmp); } catch (_) { /* never written, or already moved */ } }
       if (attempt >= tries) throw e;
     }
   }
@@ -91,4 +100,4 @@ function privateDir(dir) {
   return dir;
 }
 
-module.exports = { writeAtomic, moveBack, sharedHome, privateDir };
+module.exports = { writeAtomic, renameOver, moveBack, sharedHome, privateDir };
