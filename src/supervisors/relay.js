@@ -34,7 +34,9 @@
  * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
- * service.js, table.js transfer).
+ * service.js, table.js transfer). The answer to a move the user asked for names the user's message it went by (`said`,
+ * its time and text: the one --said-at names, else the latest the user typed there), as the answer to a rename the user
+ * asked for does, so that the supervisor can check which of the user's messages it was.
  *
  *   <dir>/relay/<id>.v4.json        the request
  *   <dir>/relay/<id>.taken-<pid>-<machine>    taken by the window of process <pid> on that machine
@@ -369,14 +371,27 @@ function create(deps) {
     let latest = null;
     try { latest = deps.lastTyped ? deps.lastTyped(asker) : null; } catch (_) { latest = null; }
     if (latest && Number(latest.at) > last) last = Number(latest.at);
+    /* Its text, when the latest typed message this place saw is that message: its agent's time for it can be a moment
+       earlier than the time this place saw it arrive. */
+    const text = latest && typeof latest.text === 'string' && last - Number(latest.at) <= SLACK_MS ? latest.text : '';
     const label = keys.labelOf(asker) || 'its agent';
-    if (!last) return { at: 0, why: `${label} reports no message the user typed in this supervisor conversation` };
-    if (at - last > SAID_MS) return { at: last, why: `the latest message the user typed there, as ${label} reports it, is more than 30 minutes older than the request` };
+    if (!last) return { at: 0, text: '', why: `${label} reports no message the user typed in this supervisor conversation` };
+    if (at - last > SAID_MS) return { at: last, text, why: `the latest message the user typed there, as ${label} reports it, is more than 30 minutes older than the request` };
     if (latest && typed.typedForOthers(deps.dir, latest.text, now())) {
-      return { at: last, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
+      return { at: last, text, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
         + 'from its Answer view' };
     }
-    return { at: last, why: '' };
+    return { at: last, text, why: '' };
+  };
+  /* The user's message that asked for what request `req` asks, as its answer names it for the supervisor to check: the
+     one --said-at names (`saidAt`), the time alone when this place did not see it, else the one userSaid() went by
+     (`said`); its text '' when this place did not see it. */
+  const saidOf = (asker, req, said) => {
+    const saidAt = Number(req.saidAt) || 0;
+    if (!(saidAt > 0)) return { at: said.at, text: String(said.text || '').slice(0, MAX_TEXT) };
+    let m = null;
+    try { m = deps.typedAt ? deps.typedAt(asker, saidAt) : null; } catch (_) { m = null; }
+    return m && typeof m.text === 'string' ? { at: Number(m.at) || saidAt, text: m.text.slice(0, MAX_TEXT) } : { at: saidAt, text: '' };
   };
 
   /* For a supervisor that asks with the script (via 'command'), a Claude Code or an Antigravity one, read from the
@@ -719,7 +734,8 @@ function create(deps) {
       out.worktree = { path: r.worktree.path.slice(0, 4096), branch: String(r.worktree.branch || '').slice(0, MAX_CHOICE) };
     }
     if (r.from && typeof r.from === 'object') out.from = { model: String(r.from.model || ''), effort: String(r.from.effort || '') };
-    if (action === 'rename' && !said.why && (req.asked === true || Number(req.saidAt) > 0)) out.said = { at: said.at, text: '' };
+    /* The user's message a move or a rename the user asked for went by, which the script and the tools print. */
+    if ((asked || (transferring && !auto)) && !said.why) out.said = saidOf(asker, req, said);
     return out;
   }
 
