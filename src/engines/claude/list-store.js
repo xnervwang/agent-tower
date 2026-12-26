@@ -33,6 +33,11 @@
  * stays under about ten megabytes, which a process reads once; a transcript left out is read again, as it was before
  * any of it was kept. At the first write of a process and then every SWEEP_MS, the entries whose transcripts are gone
  * are left out, and the files of other builds that none has written for PRUNE_MS are removed.
+ *
+ * A session's kind (`k`) does not depend on the rest of the code the stamp covers, and reading it means reading the head
+ * of each transcript, hundreds of megabytes at the first listing of a build: a process that finds no file of its own
+ * build takes the kinds from the latest file of another build whose `kinds` is KINDS, each with the size and time it
+ * was kept at. KINDS goes up whenever the way a kind is read changes (sessions.js kindOfLines and what it uses).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -40,6 +45,7 @@ const path = require('path');
 const files = require('../../files');
 
 const FORMAT = 1;
+const KINDS = 1;
 const KEPT = 10000;
 const TEXT_MAX = 2000;
 const SAVE_MS = 10000;
@@ -137,6 +143,31 @@ function createListStore({ dir, code, entry = path.join(__dirname, 'sessions.js'
     if (mem) return;
     seenAs = statOf();
     mem = read();
+    if (!mem.size) takeKinds();
+  };
+  /* The kinds kept by the build that wrote last among the others whose `kinds` is KINDS (see above): put in as read
+     here, so that this build's file keeps them once written. */
+  const takeKinds = () => {
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => OWN_NAME.test(n) && n !== path.basename(fileOf())); } catch (_) { return; }
+    const by = names.map((n) => { try { return { p: path.join(dir, n), at: fs.statSync(path.join(dir, n)).mtimeMs }; } catch (_) { return null; } })
+      .filter(Boolean).sort((a, b) => b.at - a.at);
+    for (const { p } of by) {
+      let d = null;
+      try { d = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { continue; }
+      if (!d || d.kinds !== KINDS || !d.files || typeof d.files !== 'object') continue;
+      for (const [root, list] of Object.entries(d.files)) {
+        if (!list || typeof list !== 'object') continue;
+        for (const [rel, e] of Object.entries(list)) {
+          if (!entryOk(e) || typeof e.k !== 'string') continue;
+          const k = { size: e.size, mtimeMs: e.mtimeMs, k: e.k };
+          mem.set(path.join(root, rel), k);
+          dirty.set(path.join(root, rel), k);
+        }
+      }
+      if (dirty.size) later(saveMs);
+      return;
+    }
   };
 
   const text = (map) => {
@@ -145,7 +176,7 @@ function createListStore({ dir, code, entry = path.join(__dirname, 'sessions.js'
       const root = path.dirname(path.dirname(f));
       (byRoot[root] || (byRoot[root] = {}))[path.relative(root, f)] = e;
     }
-    return JSON.stringify({ format: FORMAT, code: stamp, files: byRoot });
+    return JSON.stringify({ format: FORMAT, code: stamp, kinds: KINDS, files: byRoot });
   };
 
   const lock = () => `${fileOf()}.lock`;
@@ -266,4 +297,4 @@ function createListStore({ dir, code, entry = path.join(__dirname, 'sessions.js'
   };
 }
 
-module.exports = { createListStore, codeStamp, FORMAT, KEPT, TEXT_MAX, SAVE_MS, LOCK_STALE_MS, SWEEP_MS, PRUNE_MS };
+module.exports = { createListStore, codeStamp, FORMAT, KINDS, KEPT, TEXT_MAX, SAVE_MS, LOCK_STALE_MS, SWEEP_MS, PRUNE_MS };

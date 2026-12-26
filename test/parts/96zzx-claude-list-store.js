@@ -159,6 +159,31 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       'a file another build has not written for long is removed, and a temporary file left behind; one written lately, and what is not the record\'s, stay');
   }
 
+  /* ---------- a new build takes the kinds an earlier one kept ---------- */
+  {
+    const dir = tmp('list-store-kinds');
+    const earlier = make(dir, { code: 'eaa1e700' });
+    earlier.put(T(1), 10, 10, { k: 'bg', ...fact('Earlier') });
+    earlier.put(T(2), 20, 20, { k: '' });
+    earlier.put(T(3), 30, 30, fact('No kind yet'));
+    earlier.flush();
+    const d = JSON.parse(fs.readFileSync(earlier.file(), 'utf8'));
+    eq(d.kinds, L.KINDS, 'a file says which way of reading kinds it kept them by');
+    const next = make(dir, { code: 'ba5eba11' });
+    eq([next.get(T(1), 10, 10), next.get(T(2), 20, 20), next.get(T(3), 30, 30), next.get(T(1), 11, 11)],
+      [{ size: 10, mtimeMs: 10, k: 'bg' }, { size: 20, mtimeMs: 20, k: '' }, undefined, undefined],
+      'a build with no file of its own takes each kind kept by the earlier one, at the size and time it was kept at, and nothing else of it');
+    fire();
+    const mine = JSON.parse(fs.readFileSync(next.file(), 'utf8'));
+    eq([mine.code, Object.keys(Object.values(mine.files)[0] || {}).length], ['ba5eba11', 2], 'and keeps them in its own file');
+    const older = JSON.parse(fs.readFileSync(earlier.file(), 'utf8'));
+    delete older.kinds;
+    const other = tmp('list-store-kinds-older');
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(path.join(other, '1-eaa1e700.json'), JSON.stringify(older));
+    eq(make(other, { code: 'ba5eba11' }).get(T(1), 10, 10), undefined, 'a file that does not say how its kinds were read gives none');
+  }
+
   /* ---------- a folder it cannot write ---------- */
   {
     const base = tmp('list-store-blocked');

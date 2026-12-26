@@ -1002,7 +1002,8 @@ function promptKind(r) {
 }
 
 /* The kind the whole records `lines` give, or undefined when they hold no record linked to a parent, or no prompt after
-   it. */
+   it. A change to how a kind is read here raises list-store.js KINDS, or a new build would take the kinds an earlier
+   one read. */
 function kindOfLines(lines) {
   const at = lines.findIndex((l) => l.includes('"parentUuid":'));
   if (at < 0) return undefined;
@@ -1125,17 +1126,33 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false,
 /* recentTranscripts() of the transcripts `out`, [{ id, file, mtimeMs, size }] of every project folder, as read
    elsewhere (transcript-index.js). */
 function recentOf(out, { limit = 200, keep = () => false } = {}) {
-  /* A conversation with copies in several project folders is listed from its live one (liveCopy). */
-  const byId = new Map();
-  for (const t of out) { if (byId.has(t.id)) byId.get(t.id).push(t.file); else byId.set(t.id, [t.file]); }
-  const live = new Map([...byId].filter(([, l]) => l.length > 1).map(([id, l]) => [id, liveCopy(l)]));
-  const listed = live.size ? out.filter((t) => !live.has(t.id) || live.get(t.id) === t.file) : out;
   const shown = [];
-  for (const t of listed.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+  for (const t of listedOf(out)) {
     if (shown.length >= limit) break;
     if (keep(t.id) || !isBackground(t.file, t)) shown.push(t);
   }
   return shown;
+}
+/* recentOf() letting the event loop turn every `sliceMs`: telling the kind of a transcript not read before reads its
+   head, and a listing after a new build reads hundreds of them. */
+async function recentOfPaced(out, { limit = 200, keep = () => false, sliceMs = 15 } = {}) {
+  const shown = [];
+  let slice = Date.now();
+  for (const t of listedOf(out)) {
+    if (shown.length >= limit) break;
+    if (Date.now() - slice >= sliceMs) { await new Promise((resolve) => setImmediate(resolve)); slice = Date.now(); }
+    if (keep(t.id) || !isBackground(t.file, t)) shown.push(t);
+  }
+  return shown;
+}
+/* Transcripts `out`, of a conversation with copies in several project folders only the live one (liveCopy), most
+   recently written first. */
+function listedOf(out) {
+  const byId = new Map();
+  for (const t of out) { if (byId.has(t.id)) byId.get(t.id).push(t.file); else byId.set(t.id, [t.file]); }
+  const live = new Map([...byId].filter(([, l]) => l.length > 1).map(([id, l]) => [id, liveCopy(l)]));
+  const listed = live.size ? out.filter((t) => !live.has(t.id) || live.get(t.id) === t.file) : out;
+  return listed.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
 /* The replay of a transcript (history.js): the last `turns` turns, or those before `before`. */
@@ -1753,7 +1770,7 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, folderKey, aliasesOf, transcriptOf, keepWatched, transcriptCopies,
-  rootFolders, recentOf, WORKTREES_NAME,
+  rootFolders, recentOf, recentOfPaced, WORKTREES_NAME,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, summaryKept, setListFolder, flushList, FACTS, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, statusOfPids, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
