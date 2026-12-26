@@ -495,9 +495,10 @@ function create(deps) {
   };
 
   /* Why supervisor `s`'s list takes no more conversations now (deps.full, service.js fullFor), which keeps it from opening
-     one, since what it opens is ticked for it; '' when this place cannot tell. */
+     one, since what it opens is ticked for it; '' when this place cannot tell. The room is the user's to make: the
+     supervisor's own --drop or supervise_manage drop is carried out only at the user's request (USER_ONLY). */
   const fullFor = (s) => { try { return typeof deps.full === 'function' ? String(deps.full(s) || '') : ''; } catch (_) { return ''; } };
-  const fullRefusal = (why, who) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so untick one first with ${toolUser(who) ? 'supervise_manage and op drop' : FLAGS.drop}, or wait until one is no longer active` });
+  const fullRefusal = (why) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so first ask the user to untick one in the Supervisor panel, or wait until one is no longer active` });
 
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
@@ -554,7 +555,7 @@ function create(deps) {
       const treeWhy = req.worktree ? openWorktree.nameFault(req.worktree) || openWorktree.baseFault(req.base) : '';
       if (treeWhy) return { outcome: 'refused', reason: treeWhy };
       const full = mine.all ? '' : fullFor(asker);
-      if (full) return fullRefusal(full, asker);
+      if (full) return fullRefusal(full);
     } else if (archiving) {
       if (!ids.length || ids[0] !== to || ids.some((x) => !keys.isClaude(x) && !keys.allowed(x))) return { outcome: 'refused', reason: 'the request names something that is not a conversation a supervisor can archive' };
       if (ids.length > ARCHIVE_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${ARCHIVE_MAX} go in one request` };
@@ -565,7 +566,7 @@ function create(deps) {
     } else if (action !== 'take-lead' && action !== 'hand-over' && action !== 'resume' && !table.manages(t0, asker, to)) {
       return { outcome: 'refused', reason: 'that conversation is not one this supervisor manages' };
     } else if (action === 'resume' && !table.manages(t0, asker, to) && fullFor(asker)) {
-      return fullRefusal(fullFor(asker), asker);
+      return fullRefusal(fullFor(asker));
     }
     const model = action === 'model' ? trimmed(req.model) : '', effort = action === 'model' ? trimmed(req.effort) : '';
     if (action === 'model') {

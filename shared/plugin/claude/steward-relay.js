@@ -308,13 +308,14 @@ const SHOWN = {
   front: ' Its tab opened in front, and its window was brought to the front.',
 };
 const LEADS = ' You are its lead supervisor.';
-/* For a conversation the window opened without ticking it. */
+/* For a conversation the window opened without ticking it. Room on a full list is the user's to make: --drop is carried
+   out only at the user's request. */
 const NOT_TICKED = ' It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in '
-  + 'brackets, then run --take for this one; when your list has 100 active conversations, untick another '
-  + 'with --drop first.';
+  + 'brackets, then run --take for this one; when your list has 100 active conversations, first ask the user to untick '
+  + 'one in the Supervisor panel, or wait until one is no longer active.';
 const NOT_TICKED_UNSAID = ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no '
-  + 'reason. If your list has 100 active conversations, untick another with --drop, then run --take for '
-  + 'this one.';
+  + 'reason. If your list has 100 active conversations, ask the user to untick one in the Supervisor panel, or wait until '
+  + 'one is no longer active; then run --take for this one.';
 const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
   + 'your list held 1000 conversations, the most it can hold.';
 const DONE = {
