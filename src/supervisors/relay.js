@@ -841,4 +841,4 @@ function create(deps) {
   return { take, release, settled: () => Promise.all([...queues.values()]), dir };
 }
 
-module.exports = { create, SCRIPT, SCRIPT_TOOLS, handoffText, handOverAsked, introWhy, RELAY_DIR, MAX_AGE_MS, SAID_MS, FLAGS, ACTIONS, KIND_OF, LIST, TRANSFER_MAX, SENT_FILE, SENDS_FILE };
+module.exports = { create, SCRIPT, SCRIPT_TOOLS, SCRIPT_FIELDS, TOOL_OF, handoffText, handOverAsked, introWhy, RELAY_DIR, MAX_AGE_MS, SAID_MS, FLAGS, ACTIONS, KIND_OF, LIST, TRANSFER_MAX, SENT_FILE, SENDS_FILE };
