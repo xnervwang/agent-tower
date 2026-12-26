@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.13.0 - 2026-12-25
+
+### New
+
+- A supervisor can start a conversation in any folder on this machine with `steward-relay.js --open` or `supervise_open`. Agent Tower's background process runs it without a tab even when no VS Code window is open. If the supervisor requests a tab with `--tab` or `--show`, or with the tool's `tab` or `show` parameter, the conversation starts only if the requested folder is the first folder of a VS Code window.
+
+### Changes
+
+- When a temporary conversation opened by a supervisor has finished its last turn and has no open tab, the background process starts a grace period. It deletes the conversation once the grace period in `agentTower.temporaryConversations.deleteAfterMinutes` has passed (10 minutes by default). A new message or turn cancels the pending deletion. If the conversation already has no tab, `--close` starts the grace period immediately without asking you.
+- A supervisor opens a temporary conversation for a one-off task without asking you. For an ordinary conversation, it asks whether you want to start it and whether you want a tab.
+- A conversation cannot join a supervisor's list while 100 on the list are active. A conversation already on the list stays there when it becomes active again. This behavior is described in the tooltip on the active count in the **Supervisor** panel, the handbook and the supervisor skill.
+- A running supervisor gets a notice when Agent Tower updates its skill, with the path of the skill file; a Claude Code supervisor uses its Read tool for it, because its Skill tool returns the copy it loaded before. After context compaction, Agent Tower reminds a Claude Code or Codex supervisor to reread the file if its loaded copy is older than the installed skill. If an OpenCode or Codex supervisor's plugin process is older than the installed version, Agent Tower warns the supervisor that its tools may lack parameters and its conversation process needs a restart.
+- A Codex supervisor gets a notice directly from Agent Tower when Codex waits for you to trust Agent Tower's hooks again, for example after an upgrade. The notice says the supervisor's list will not arrive and its skill may have changed. It tells the supervisor to ask you to trust the hooks.
+- When a lead's message starts a turn in a conversation it leads, the lead gets a `finished its turn` notice at the end. This applies to messages sent through Agent Tower or `SendMessage`, as well as relayed messages.
+- The background process places a supervisor's suggested answer in the window showing the supervisor. If there is no such window, it uses the conversation's window when available and another window otherwise. The supervisor's reply says where the suggestion went.
+- A supervisor cannot take or drop a conversation by title if more than one matches. The refusal lists the key and folder of each match. When its list is full, the supervisor asks you to untick a conversation in the **Supervisor** panel or wait until one is no longer active. On Windows, an Antigravity supervisor gets a notice each turn naming the Node program to use for its scripts.
+- The supervisor skill for Claude Code, Codex, OpenCode and Antigravity now matches the scripts' short form for an unchanged list, lead and observer lines, notice to a new lead, and wait time for each request.
+- The background process stops a conversation's program after 30 minutes with no window showing it and nothing pending. To deliver a message from another conversation, it starts the program again without opening a tab. Exceptions are archived conversations, temporary conversations whose tabs have closed, messages that Claude Code's `crossSessionInbound` setting refuses or holds, and Claude Code conversations open in another program such as a terminal. In those cases, the sender is told why the message cannot be delivered.
+
+### Fixes
+
+- In the conversation list, an OpenCode conversation held by the background process used to show as closed as soon as the list appeared. It now counts as open and stays out of **Recently closed**, as Claude Code and Codex conversations do.
+- If the first message fails after a supervisor starts a conversation, the reply confirms that the conversation opened and gives its key. The supervisor uses the key to resume the conversation. If nothing accepts an `--open` request, the reply says so and tells the supervisor what would handle the request.
+- A supervisor's list tells the supervisor when it gains or loses the lead of a conversation, even when the list omits that row. Under **New conversations**, Codex, OpenCode and Antigravity supervisors now get the plan summary and folder for each conversation, as Claude Code supervisors do. Both the list and the **Supervisor** panel count a Claude Code conversation whose process has exited as active for one hour after its last message.
+- When you ask a supervisor to move or rename a conversation, its reply includes the time and your words from the message it acted on.
+- A Codex conversation started without wake-up support omits `set_wakeup` from its tools and gives the reason if a caller tries to use it. Previously, the tool reported that it had set a wake-up that never arrived.
+- OpenCode handoff and wait-for-you reports end with a closing line so the supervisor can tell where the text you typed begins. When a supervisor reads a Codex, OpenCode or Antigravity conversation with `--said`, the output includes messages received during the current turn so the supervisor does not send them again.
+- `steward-relay.js --model <key> --effort <effort>` changes only the effort when a supervisor runs it with no model in Windows PowerShell. Previously, PowerShell 5.1 dropped the empty model argument and the script returned its usage.
+- On Windows, deleting a conversation removes its Git worktrees and their local branches even when the temporary folder's path uses a short name such as `RUNNER~1`. Agent Tower previously missed these worktrees because Git lists them by their long names.
+
 ## 2.12.0 - 2026-12-25
 
 ### New
