@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.13.1 - 2026-12-26
+
+### Changes
+
+- When a supervisor sends a message to a conversation it leads, the background process restarts the conversation's program if it has stopped. No tab opens, and the conversation receives the message. For archived conversations, temporary conversations with closed tabs, and conversations open in another program, the supervisor's reply explains why the program stays stopped. The supervisor decides on its own whether to reopen a conversation it leads; for a conversation outside its list, you have to name it.
+
+### Fixes
+
+- On Windows, Agent Tower treats a folder's short name (such as `RUNNER~1`) and its long name as the same folder. A supervisor that asks for a tab finds the VS Code window for that folder, and the folder list for a new scheduled task shows it once.
+- On a conversation page, a turn could still appear to be running if it ended while the VS Code window was disconnected from Agent Tower's unresponsive background process. The page now shows missed replies and the turn's current status when the window reconnects.
+- Agent Tower's background process now rereads `~/.claude.json` only after the file changes. It used to read the whole file, which can be several megabytes, each time it checked whether Claude Code trusts a folder. Those reads no longer make the VS Code window sluggish or delay messages when several conversations write output at once.
+- When Antigravity is not installed, Agent Tower's background process logs that only once.
+
 ## 2.13.0 - 2026-12-25
 
 ### New
