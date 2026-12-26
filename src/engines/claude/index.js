@@ -738,8 +738,9 @@ function createEngine(ctx = {}) {
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
     /* switchNow: the page's Switch now over messages that wait for a stale program; openHereAnyway: its Open here anyway
-       over messages that wait while another process has the conversation open (conversation.js). */
-    c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames, 'switchNow', 'openHereAnyway'])];
+       over messages that wait while another process has the conversation open; stopInfo and stopAll: the session
+       list's Stop... (conversation.js). */
+    c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames, 'switchNow', 'openHereAnyway', 'stopInfo', 'stopAll'])];
     /* The locked models its program lists (unavailable_models in its initialize answer). A Claude Code page's model
        menu draws them after the others. Until the program answers, these are the ones its channel's program listed
        last. */

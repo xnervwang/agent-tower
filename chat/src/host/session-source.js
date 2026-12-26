@@ -38,6 +38,9 @@
  *              (`by` 'supervisor', its session id in `steward`) must meet the rules of src/host/title-record.js.
  *   notice     why the rows could not be read, above the list: OpenCode not found (no rows, with a button to download
  *              it where a build exists for this platform), or the error; gone once a reading succeeds.
+ *   stop       Stop... on a row open in this window while its turn runs or waits, or it runs background work of its
+ *              own: what src/host/conversation-stop.js stops for OpenCode. OpenCode's program, which other
+ *              conversations share, goes on.
  */
 
 const fs = require('fs');
@@ -46,6 +49,7 @@ const { within } = require('../opencode/session-index');
 const { realPath } = require('../../../src/folders');
 const { descendants } = require('./temporary');
 const { backgroundCount } = require('./background-count');
+const conversationStop = require('./conversation-stop');
 const titles = require('./title-record');
 const { reasonOf } = require('../../../src/wait-reason');
 
@@ -173,6 +177,8 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   commands         { download, logs, install }: the commands the notice's buttons run (install: Install an Agent)
  *   programRuns(id)  optional: whether the program of a conversation open in this window runs now, or null when that
  *                    is not known (chat/index.js programRunsHere): its row's `alive`
+ *   stopCommand(id, entry)  optional: Promise of { ok, said }; stops one of the background commands of conversation
+ *                    `id`'s snapshot (src/host/session-manager.js), by its pid, for Stop... (src/host/agent-stop.js)
  *   noted(records)   optional: called with OpenCode's records each time they are read for the list
  *   steward(id)      optional: true for a supervisor, whose row then has `steward: true`
  *   onPoll()         optional: called before each poll of OpenCode's database, every DB_POLL_MS once the list has
@@ -466,6 +472,13 @@ function createSessionSource(deps) {
     return best ? best.name : '';
   }
 
+  /* The engine's conversation open here, as the session manager holds it, or null. */
+  const convOf = (id) => {
+    try { const e = typeof deps.manager.get === 'function' ? deps.manager.get(id) : null; return (e && e.conversation) || null; } catch (_) { return null; }
+  };
+  /* Whether a row open here offers Stop...: its turn runs or waits, or it runs background work of its own. */
+  const stoppableHere = (id, here) => conversationStop.canStop('opencode', convOf(id))
+    && (['working', 'waiting'].includes(here.activity) || conversationStop.workOf(here).stops.length > 0);
   function rowOf(r, known, far, trees, branches, locked, hosted) {
     const here = deps.manager.has(r.id) ? deps.manager.snapshot(r.id) : null;
     const away = far.get(r.id);
@@ -538,6 +551,7 @@ function createSessionSource(deps) {
     const work = backgroundCount(here);
     if (work) row.backgroundCount = work;
     if (deps.canFork && deps.canFork(r.id) && !r.parentId) row.actions = ['fork'];
+    if (here && stoppableHere(r.id, here)) row.stoppable = true;
     let steward = false;
     try { steward = typeof deps.steward === 'function' && deps.steward(r.id) === true; } catch (_) { steward = false; }
     if (steward) row.steward = true;
@@ -712,6 +726,17 @@ function createSessionSource(deps) {
         deps.index.invalidate();
         return { sessionId: id, outcome: 'done' };
       }
+      /* Stop... once the user confirmed it (docs/protocol.md): the messages that wait to go in are dropped with
+         `discardHeld`, and kept otherwise, to run once the turn has stopped. */
+      case 'stop': {
+        if (!deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'Not stopped: it is not open in this window.' };
+        const discard = !!args && args.discardHeld === true;
+        log(`stopping ${id} from the session list${discard ? ', discarding the messages that wait to go in' : ''}`);
+        const stopCommand = typeof deps.stopCommand === 'function' ? (entry) => deps.stopCommand(id, entry) : null;
+        const r = await conversationStop.stopNow({ engine: 'opencode', conv: convOf(id), snap: deps.manager.snapshot(id), discard, stopCommand });
+        if (r.outcome !== 'done') log(`stopping ${id}: ${r.reason}`);
+        return { sessionId: id, ...r };
+      }
       default:
         return { sessionId: id, outcome: 'refused', reason: `Agent Tower has no action named ${action}.` };
     }
@@ -739,7 +764,7 @@ function createSessionSource(deps) {
       try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
       /* The first place of `open` is where the list opens a row that names none and has no last place. */
       return Object.freeze({ open: first === 'sidebar' ? ['sidebar', 'tab'] : ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'],
-        rename: !!deps.canRename(), delete: true, close: canClose(),
+        rename: !!deps.canRename(), delete: true, close: canClose(), stop: true,
         own: deps.canFork && deps.canFork() ? [{ id: 'fork', title: 'Fork Conversation' }] : [] });
     },
 
@@ -785,6 +810,20 @@ function createSessionSource(deps) {
         const scratch = [id, ...descendants(all, id)].flatMap(scratchOf);
         return { sessionId: id, what: children ? `The conversation and the sessions of its ${children} subagent${children === 1 ? '' : 's'}, from OpenCode's database` : "The conversation, from OpenCode's database", scratch };
       });
+    },
+
+    /* What Stop... stops and leaves running in each conversation open here, and the messages that wait to go in, for its
+       confirmation (docs/protocol.md describeStop); one not open here is left out. */
+    async describeStop(sessionIds) {
+      const out = [];
+      for (const id of (Array.isArray(sessionIds) ? sessionIds : []).map(String).slice(0, 20)) {
+        const conv = deps.manager.has(id) ? convOf(id) : null;
+        if (!conversationStop.canStop('opencode', conv)) continue;
+        try { out.push({ sessionId: id, ...(await conversationStop.planOf({ engine: 'opencode', conv, snap: deps.manager.snapshot(id) })) }); } catch (e) {
+          log(`what stopping ${id} stops: ${(e && e.message) || e}`);
+        }
+      }
+      return out;
     },
 
     /* Every row comes with its state already read. */

@@ -1713,6 +1713,11 @@ function createOpenCode(opts = {}) {
         withdrawAll('discarded');
         stopRunning();
       },
+      /* Stops the running turn and keeps the messages queued behind it, which run once it has stopped: the session
+         list's Stop... with its messages kept (src/host/conversation-stop.js). */
+      stopTurn() {
+        stopRunning();
+      },
       async setModel(model) {
         const v = modelValue(model);
         if (!v) return;
@@ -1889,7 +1894,7 @@ function createOpenCode(opts = {}) {
         out.files = sessionChanges.filesOf(v);
         return out;
       },
-      remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan'],
+      remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan', 'stopTurn'],
       remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges', 'runsNow'],
       /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the OpenCode that
          runs, as summary() gives `live`. */

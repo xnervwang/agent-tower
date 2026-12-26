@@ -248,6 +248,10 @@
       en: ['A supervisor can start a conversation without a VS Code window.'],
       zh: ['主管能在没有窗口打开的文件夹里开新对话，在后台跑。'],
       'zh-tw': ['主管能在沒有視窗開著的資料夾裡開新對話，在背景執行。'] }),
+    tip('stop', 'organize-conversations.md#stop-a-conversation', [], {
+      en: ['Right-click a running conversation, then Stop..., to end it.'],
+      zh: ['右键正在跑的对话选 Stop...，停掉这一轮和它的后台命令。'],
+      'zh-tw': ['在執行中的對話右鍵選 Stop...，停止這一輪和它的背景指令。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

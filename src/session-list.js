@@ -222,6 +222,8 @@ function sessionOf(raw) {
     ...(moment(g('quietAt')) > 0 ? { quietAt: moment(g('quietAt')) } : {}),
     /* How many background commands and sub-agents it runs, which deleting a temporary one stops; kept only when given. */
     ...(Number.isInteger(g('backgroundCount')) && g('backgroundCount') > 0 ? { backgroundCount: Math.min(g('backgroundCount'), 99) } : {}),
+    /* Its source can stop it now (Stop...: its turn, its program and its background work); kept only when true. */
+    ...(g('stoppable') === true ? { stoppable: true } : {}),
     actions: (Array.isArray(g('actions')) ? g('actions') : []).filter((a) => typeof a === 'string').slice(0, 20),
     hover: lines(g('hover'), 6, 200),
   });
@@ -242,11 +244,11 @@ function capsOf(source) {
      when the conversation was last closed elsewhere in this window, as Claude Code's session list honours its
      preferred location. */
   return { open: places(sources.get(a, 'open')), ...(sources.get(a, 'openAsSet') === true ? { openAsSet: true } : {}), create, temporary, rename: sources.get(a, 'rename') === true,
-    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, own };
+    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
 
 /* For a row whose source is no longer registered. */
-const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false }, label: sources.labelOf(null), temp: false });
+const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false, stop: false }, label: sources.labelOf(null), temp: false });
 
 const settle = (p, ms, fallback) => new Promise((resolve) => {
   let done = false;
@@ -1781,6 +1783,65 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return failed.length ? 'partly' : 'done';
   }
 
+  /* ── Stop... (docs/protocol.md describeStop and 'stop') ── */
+  /* The most lines of each list the confirmation takes from the source, the most held messages it names, and how many
+     characters of each it shows. */
+  const STOP_LINES = 12;
+  const HELD_SHOWN = 10;
+  const HELD_CHARS = 60;
+  const DISCARD_HELD = 'Stop and Discard Messages';
+  const KEEP_HELD = 'Stop and Keep Messages';
+  const heldLine = (t) => {
+    const chars = Array.from(String(t).replace(/\s+/g, ' ').trim());
+    if (!chars.length) return '(a message with no text)';
+    return `“${chars.length <= HELD_CHARS ? chars.join('') : `${chars.slice(0, HELD_CHARS - 1).join('').trimEnd()}…`}”`;
+  };
+  /* What source `e` says stopping conversation `id` stops: { stops, keeps, held, kept }, `held` the words of the
+     messages that wait to go in; null when it says nothing of it in time. */
+  async function stopPlanOf(e, id) {
+    const fn = sources.get(e.source, 'describeStop');
+    if (typeof fn !== 'function') return null;
+    let said = null;
+    try { said = await settle(Promise.resolve().then(() => fn.call(e.source, [id])), pageMs, null); } catch (_) { said = null; }
+    const w = Array.isArray(said) ? said.find((x) => sources.get(x, 'sessionId') === id) : null;
+    if (!w) return null;
+    const held = sources.get(w, 'held');
+    return { stops: lines(sources.get(w, 'stops'), STOP_LINES, 200), keeps: lines(sources.get(w, 'keeps'), STOP_LINES, 200),
+      held: (Array.isArray(held) ? held : []).filter((x) => typeof x === 'string').slice(0, 200), kept: str(sources.get(w, 'kept'), 200) };
+  }
+  /*
+   * Stop... on a row: a modal names what its source says stopping stops and what keeps running, and the messages that
+   * wait to go in, which the user then chooses to discard or keep; with none, it is Stop or Cancel. The source is sent
+   * 'stop' with `discardHeld` once the user chose.
+   */
+  async function stopRow(key) {
+    const r = rows.get(key);
+    const e = r ? entryOf(r.sourceId) : null;
+    if (!r || !e || !capsOf(e.source).stop || r.stoppable !== true) return 'nothing';
+    const plan = await stopPlanOf(e, r.sessionId);
+    if (!plan) { warn(`Not stopped: ${sources.labelOf(e.source)} did not say in time what stopping ${quoted(r)} would stop.`); return 'nothing'; }
+    const bullet = (x) => `• ${x}`;
+    const detail = [];
+    if (plan.stops.length) detail.push('This stops:', ...plan.stops.map(bullet));
+    if (plan.keeps.length) detail.push(...(detail.length ? [''] : []), 'These keep running:', ...plan.keeps.map(bullet));
+    const n = plan.held.length;
+    if (n) {
+      detail.push(...(detail.length ? [''] : []), `${n === 1 ? 'A message waits' : `${n} messages wait`} to go in:`, ...plan.held.slice(0, HELD_SHOWN).map((t) => bullet(heldLine(t))));
+      if (n > HELD_SHOWN) detail.push(bullet(`and ${n - HELD_SHOWN} more`));
+      if (plan.kept) detail.push(plan.kept);
+    }
+    let pick;
+    try {
+      pick = await vscode.window.showWarningMessage(`Stop ${quoted(r)}?`, { modal: true, detail: detail.join('\n') }, ...(n ? [DISCARD_HELD, KEEP_HELD] : ['Stop']));
+    } catch (_) { pick = undefined; }
+    if (pick !== 'Stop' && pick !== DISCARD_HELD && pick !== KEEP_HELD) return 'cancelled';
+    const [res] = await runAction(e, 'stop', [r.sessionId], { discardHeld: pick === DISCARD_HELD });
+    if (res.outcome === 'refused') warn(`Not stopped: ${quoted(r)}: ${res.reason || 'its agent refused'}`);
+    else if (res.outcome !== 'done') warn(`${quoted(r)} did not stop entirely: ${res.reason || 'its agent did not say why'}`);
+    schedule(0);
+    return res.outcome === 'done' ? 'done' : res.outcome;
+  }
+
   /* ── what a deletion removes besides the conversation (src/resources.js) ── */
   const resources = host.resources || null;
   /* What source `e` says deleting each of `ids` removes: id -> { what, scratch }, or null when it says nothing in time. */
@@ -1957,6 +2018,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'makeTemp': if (!ro) return makeTemp(list); break;
       case 'unarchive': if (!ro) store.archive(pairs, false); break;
       case 'delete': if (!ro) return remove(list); break;
+      case 'stop': if (!ro && list[0]) return stopRow(list[0]); break;
       case 'addToGroup': if (!ro && pick && store.groupKnown(pick)) store.setGroup(pairs.filter((p) => !store.record(...p).archived), pick); break;
       case 'removeFromGroup': if (!ro) store.setGroup(pairs, null); break;
       case 'newGroupFrom': if (!ro) { const id = store.newGroup('New group'); if (id) { store.setGroup(pairs.filter((p) => !store.record(...p).archived), id); fire(); return { renameGroup: id }; } } break;
@@ -2063,6 +2125,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'markRead', title: 'Mark as Read', group: '5_read', when: 'row && unread' },
       { name: 'copyId', title: 'Copy Session ID', group: '6_copy', when: 'row && single', rows: 'copyable' },
       ...own,
+      /* For one conversation whose source can stop it now (stopRow()). */
+      { name: 'stop', title: 'Stop...', group: '7_stop', when: 'row && single && stoppable' },
       { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable' },
       { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable' },
       { name: 'unarchive', title: 'Unarchive', group: '8_archive', when: 'row && archived', rows: 'archived' },
@@ -2147,6 +2211,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
         archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
+        stoppable: !!caps.stop && r.stoppable === true,
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
       /* One that something has open keeps Delete..., which then says why it waits (remove()), as in the Claude Code panel. */

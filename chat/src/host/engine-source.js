@@ -25,6 +25,9 @@
  *                  those files go too (src/workplan removeThreadPlan); for Claude Code what its engine deletes besides
  *                  the transcript. One the engine refuses because another process holds it is refused rather than
  *                  failed
+ *   stop           Stop... on a row (describeStop, the 'stop' action): what chat/src/host/conversation-stop.js stops for
+ *                  the agent, for a conversation open here, or one the conversation host runs with no window showing
+ *                  it while its turn or background work runs there, which opens here with no page first
  *   notice         'sessionsNotice', for Codex and Antigravity: the row above the session list while its program is not
  *                  found, saying how to install it, with Install, which offers to (agentTower.installAgent), and a
  *                  button for the channels setting; gone once it is found
@@ -191,6 +194,7 @@ const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const { outcomeOf } = require('../../../src/delivery-receipt');
 const { backgroundCount } = require('./background-count');
+const conversationStop = require('./conversation-stop');
 const { realPath } = require('../../../src/folders');
 
 const PROTOCOL = 1;
@@ -228,7 +232,7 @@ const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
    Claude Code's session list opens one; a Codex one also where it was last closed in this window. */
 const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES,
   ...(agent.engine === 'codex' ? {} : { openAsSet: true }), create: PLACES,
-  temporary: temporaryPlaces(agent), rename: agent.rename !== false, delete: agent.remove !== false, close: true,
+  temporary: temporaryPlaces(agent), rename: agent.rename !== false, delete: agent.remove !== false, close: true, stop: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
@@ -416,8 +420,10 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt, quietAt }, hostRuns()), or null;
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
-   that the conversation is a supervisor, whose row the list draws with the supervisor's icon. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false, alive = null } = {}) {
+   that the conversation is a supervisor, whose row the list draws with the supervisor's icon; `stoppable` that its row
+   offers Stop... (docs/protocol.md Session). */
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false, alive = null,
+  stoppable = false } = {}) {
   /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
     || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
@@ -463,6 +469,7 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   if (marks) out.badges = [marks.badge];
   const actions = [...(fork ? [FORK_OWN.id] : []), ...(marks ? marks.actions : [])];
   if (actions.length) out.actions = actions;
+  if (stoppable === true) out.stoppable = true;
   /* Where else it is open. While this window has it open, Codex's places are this window's own app-server or one
      letting go of it; Claude Code's are other processes all the same. */
   if ((!here || othersOnly) && Array.isArray(row.elsewhere) && row.elsewhere.length) {
@@ -725,6 +732,22 @@ function createEngineSource(agent, deps) {
     try { await deps.load(sessionId); } catch (e) { log(`loading the restored tab of ${sessionId} failed: ${(e && e.message) || e}`); }
     return deps.manager.has(sessionId);
   }
+  /* The engine's conversation open here, as the session manager holds it, or null. */
+  const convOf = (sessionId) => {
+    try { const e = typeof deps.manager.get === 'function' ? deps.manager.get(sessionId) : null; return (e && e.conversation) || null; } catch (_) { return null; }
+  };
+  /* Whether a row offers Stop... (conversation-stop.js). One open here: a Claude Code conversation while its program
+     runs; one of an engine whose program other conversations share while its turn runs or waits, or it runs background
+     work of its own. One the conversation host runs with no window showing it, while its turn or background work runs
+     there: it opens here with no page to be stopped, as for a message (loaded()). */
+  const stoppableRow = (id, here, host) => {
+    if (here) {
+      if (!conversationStop.canStop(agent.engine, convOf(id))) return false;
+      if (['working', 'waiting'].includes(here.activity) || conversationStop.workOf(here).stops.length > 0) return true;
+      return agent.engine === 'claude' && programRuns(id) === true;
+    }
+    return !!host && ['working', 'waiting', 'background'].includes(host.activity) && opensUnshown(id);
+  };
   /* The sentence a read-only sub-agent gives for its message box sending nothing (a Codex sub-agent's readOnly()), or ''. */
   const readOnlyOf = (sessionId) => {
     try {
@@ -942,7 +965,8 @@ function createEngineSource(agent, deps) {
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
-        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex', alive: here ? programRuns(r.id) : null }); });
+        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex', alive: here ? programRuns(r.id) : null,
+        stoppable: stoppableRow(String(r.id), here, hosted.get(String(r.id)) || null) }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message, and
        a conversation from another project whose page is in this window, which the list gets with that project's name
        (`project`) so that a tab open here is found in it. */
@@ -951,7 +975,7 @@ function createEngineSource(agent, deps) {
       const outside = folders.length > 0 && !inHere(s.cwd);
       if (outside && !s.cwd) continue;
       const row = toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row,
-        steward: stewardOf(s.sessionId) });
+        steward: stewardOf(s.sessionId), stoppable: stoppableRow(s.sessionId, s, null) });
       if (outside) row.project = path.basename(s.cwd) || s.cwd;
       sessions.push(row);
     }
@@ -1075,6 +1099,18 @@ function createEngineSource(agent, deps) {
         if (typeof deps.closeTabs !== 'function') return { sessionId: id, outcome: 'refused', reason: 'Not closed: this window cannot close conversation tabs.' };
         await deps.closeTabs(id);
         return { sessionId: id, outcome: 'done', reason: '' };
+      }
+      /* Stop... once the user confirmed it (docs/protocol.md): what conversation-stop.js stops for this engine, the
+         messages that wait to go in taken back first with `discardHeld`. One the conversation host runs with no page
+         here opens here with no page first, as for a message. */
+      if (action === 'stop') {
+        if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
+        if (!(await loaded(id))) return { sessionId: id, outcome: 'refused', reason: 'Not stopped: it is not open in this window.' };
+        const discard = !!args && args.discardHeld === true;
+        log(`stopping ${id} from the session list${discard ? ', discarding the messages that wait to go in' : ''}`);
+        const r = await conversationStop.stopNow({ engine: agent.engine, conv: convOf(id), snap: snapshotOf(id), discard });
+        if (r.outcome !== 'done') log(`stopping ${id}: ${r.reason}`);
+        return { sessionId: id, ...r };
       }
       return { sessionId: id, outcome: 'refused', reason: `${action} is not an action of this source` };
     } catch (e) {
@@ -1361,6 +1397,22 @@ function createEngineSource(agent, deps) {
       });
     };
   }
+  /* What Stop... stops and leaves running in each conversation, and the messages that wait to go in, for its
+     confirmation (docs/protocol.md describeStop). One the conversation host runs with no page here opens here with no
+     page first, as runOne('stop') opens it; one that cannot be stopped from here is left out. */
+  source.describeStop = async (sessionIds) => {
+    if (!trusted()) return [];
+    const out = [];
+    for (const id of (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter((x) => SESSION_ID.test(x) && mine(x)).slice(0, 20)) {
+      try {
+        if (!(await loaded(id))) continue;
+        const conv = convOf(id);
+        if (!conversationStop.canStop(agent.engine, conv)) continue;
+        out.push({ sessionId: id, ...(await conversationStop.planOf({ engine: agent.engine, conv, snap: snapshotOf(id) })) });
+      } catch (e) { log(`what stopping ${id} stops: ${(e && e.message) || e}`); }
+    }
+    return out;
+  };
   /* The row above the session list while Codex's or Antigravity's program is not found where the engine looks for it
      (its program()), and no channel of its channels setting names one. It is looked for again each time the list is
      read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found. A look the engine could not

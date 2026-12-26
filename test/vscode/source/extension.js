@@ -47,6 +47,8 @@ function activate(context) {
     /* The session list's part (docs/protocol.md, Session list): what it was asked to do and told, what it imports, its
        Account & usage part and its note. */
     calls: [], seen: [], imported: { archived: [], groups: [], pinned: [], colors: {} }, account: null, sessionsNotice: null, made: 0,
+    /* What describeStop answers for each conversation it is asked about, { stops, keeps, held, kept }, or null for none. */
+    stopPlan: null,
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
@@ -186,7 +188,8 @@ function activate(context) {
       return { sessions: all.slice(from, from + limit), cursor: from + limit < all.length ? String(from + limit) : null };
     },
     onDidChangeSessions: changed.event,
-    sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true, close: true, own: [{ id: 'goal.pause', title: 'Pause Goal' }] },
+    sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true, close: true, stop: true, own: [{ id: 'goal.pause', title: 'Pause Goal' }] },
+    describeStop: async (ids) => (state.stopPlan ? ids.map((id) => Object.assign({ sessionId: id }, state.stopPlan)) : []),
     runSessionAction: async (action, ids, args) => {
       state.calls.push([action, ids, args]);
       /* Closes the conversation's tab in this window; the conversation stays in the list. */
