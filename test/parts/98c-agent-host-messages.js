@@ -113,6 +113,70 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
   eq(r4 && (r4.conversations || []).map((c) => [c.open, c.background]), [[false, true]],
     'which no window shows: it is listed as running in the background, not as open in a window');
 
+  /* B let go of, as the host does once it has nothing pending and no window shows it: listed as not running, and a
+     message opens it again in the host and reaches it. */
+  api.close(`opencode:${B}`, {});
+  await until(() => !api.record(`opencode:${B}`));
+  const k6 = request(A, '', '', 'list');
+  const r6 = await resultOf(k6);
+  eq(r6 && (r6.conversations || []).map((c) => [c.key, c.open, c.background, c.stopped === true]), [[`${sid}:${B}`, false, false, true]],
+    'a conversation the host let go of is listed as not running');
+  const before = seenB.length;
+  await call(A, `${sid}:${B}`, 'wake up B');
+  const k7 = request(A, `${sid}:${B}`, 'wake up B');
+  const r7 = await resultOf(k7);
+  eq([r7 && r7.outcome, !!api.record(`opencode:${B}`)], ['submitted', true], 'a message for it opens it in the host again and is delivered');
+  await until(() => seenB.slice(before).some((e) => e.type === 'userMessage'));
+  eq(seenB.slice(before).filter((e) => e.type === 'userMessage').map((e) => e.text),
+    [line.compose({ title: line.cleanTitle('first', A), sourceId: sid, sessionId: A, text: 'wake up B' })], 'and it takes the message');
+
+  /* What keeps a message from opening a conversation the host does not have open. */
+  {
+    const src = { protocol: 1, id: 's', label: 'S', features: ['messages'], messaging: { generic: true, channels: [] }, madeRequest: async () => true,
+      canDeliver: () => false, deliverAnswer: async () => ({ outcome: 'notReceived' }) };
+    const reg = { entry: (id) => (id === 's' ? { id: 's', source: src } : null), get: (id) => (id === 's' ? src : null), all: () => [src] };
+    const engineSource = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+    const tempWords = require(path.join(root, 'src', 'temp-words.js'));
+    const outcome = async (name, { archived = false, temp = false, inbound = '', openError = null } = {}) => {
+      const mhome = tmp(`host-messages-wake-${name}`);
+      const recs = new Set();
+      const opened = [];
+      const stub = {
+        hostKeyOf: (s, id) => `claude:${id}`,
+        record: (k) => (recs.has(k) ? { key: k } : null),
+        sessions: () => [{ sourceId: 's', sessionId: 'me', open: true, shown: true, running: true, lastActiveAt: Date.now() },
+          { sourceId: 's', sessionId: 'off', open: false, shown: false, running: false, cwd: '/w', lastActiveAt: Date.now() - 60e3 },
+          { sourceId: 's', sessionId: 'old', open: false, shown: false, running: false, cwd: '/w', lastActiveAt: Date.now() - 48 * 3600e3 }],
+        inbound: () => inbound,
+        open: async (id, o) => { opened.push([id, o.engine]); if (openError) throw openError; recs.add(`claude:${id}`); return { key: `claude:${id}` }; },
+        deliver: async (k) => (recs.has(k) ? { outcome: 'submitted' } : { outcome: 'notReceived', reason: 'it is not running in the conversation host' }),
+      };
+      const hm = createHostMessages(stub, { checks: { registry: reg }, home: mhome, claimLaterMs: 0, verifyMs: 500, pollMs: 50,
+        archived: () => archived, closedTemp: () => temp });
+      hm.start();
+      const read = (key) => until(() => { try { return JSON.parse(fs.readFileSync(path.join(mhome, messages.DIR, `${key}.result.json`), 'utf8')); } catch (_) { return null; } });
+      const list = await read(messages.writeRequest(mhome, { kind: 'list', from: { sourceId: 's', sessionId: 'me' } }));
+      const sent = await read(messages.writeRequest(mhome, { kind: 'send', from: { sourceId: 's', sessionId: 'me' }, to: 's:off', text: 'hi', via: 'tool' }));
+      await hm.stop();
+      hm.dispose();
+      return { listed: (list && list.conversations || []).map((c) => [c.key, c.stopped === true]), sent: sent && [sent.outcome, sent.reason || ''], opened };
+    };
+    const plain = await outcome('plain');
+    eq(plain, { listed: [['s:off', true]], sent: ['submitted', ''], opened: [['off', 'claude']] },
+      'the list names one active in the last day that does not run, not one idle for two days; a message to it opens it, then reaches it');
+    const elsewhere = Object.assign(new Error('it is open in a terminal, which has to let it go first'), { code: 'elsewhere' });
+    const kept = await Promise.all([outcome('archived', { archived: true }), outcome('temp', { temp: true }), outcome('refuse', { inbound: 'refuse' }),
+      outcome('hold', { inbound: 'hold' }), outcome('elsewhere', { openError: elsewhere })]);
+    eq(kept.map((o) => [o.sent, o.opened.length]), [
+      [['notReceived', 'its conversation was archived'], 0],
+      [['notReceived', tempWords.REFUSED], 0],
+      [['notReceived', engineSource.REFUSED], 0],
+      [['notReceived', engineSource.HELD], 0],
+      [['notReceived', 'it is open in a terminal, which has to let it go first'], 1]],
+    'it is not opened when archived, when it is a temporary conversation whose tab closed, or when its user set Claude Code to refuse or hold '
+      + 'messages from other conversations; when another process has it open, the message is not received with that reason');
+  }
+
   /* The session table's rows as the list takes them, and a Codex conversation with no message yet left out. */
   {
     const { indexOf } = H('host-messages.js');
