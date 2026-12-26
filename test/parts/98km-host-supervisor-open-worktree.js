@@ -5,7 +5,9 @@
 'use strict';
 /*
  * A supervisor's --open --worktree <name> [--base <ref>] in the conversation host (src/agent-host/host-supervisors.js,
- * src/supervisors/open-worktree.js), in a real git repository, with a stand-in for the host's moduleApi:
+ * src/supervisors/open-worktree.js), in a real git repository, with a stand-in for the host's moduleApi and the host's
+ * own checks (src/agent-host/checks.js), which confirm each request from the supervisor's Bash call of steward-relay.js
+ * that the stand-in reports first, as the host confirms a Claude Code supervisor's:
  *   - refused, with nothing made: a name that is not one folder and branch name, a start without a worktree (both in
  *     the relay, src/supervisors/relay.js), a folder in no repository, a worktree folder or branch that exists, a start
  *     that is no commit, and, with --tab, a repository no window has a folder of first;
@@ -30,6 +32,7 @@ module.exports = async ({ eq, tmp, root, note }) => {
   const { createHostSupervisors } = require(path.join(root, 'src', 'agent-host', 'host-supervisors.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const { createResources } = require(path.join(root, 'src', 'resources.js'));
+  const { createChecks } = require(path.join(root, 'src', 'agent-host', 'checks.js'));
 
   const real = (p) => fs.realpathSync(p);
   const repo = real(tmp('open-wt-repo'));
@@ -56,8 +59,11 @@ module.exports = async ({ eq, tmp, root, note }) => {
   const log = { created: [], delivered: [], actions: [], registeredAtDeliver: [] };
   let failCreate = false;
   const recs = new Map([[`claude:${SUP}`, { attached: 1 }]]);
+  /* The host's listeners for its conversations' events: the supervisor's calls go to its checks. */
+  const heard = new Set();
   const api = {
-    onEvent() { return { dispose() {} }; },
+    onEvent(fn) { heard.add(fn); return { dispose() { heard.delete(fn); } }; },
+    conversations: () => [{ id: SUP, engine: 'claude' }],
     hostKeyOf: (sourceId, sessionId) => (sourceId === 'claude-code' && sessionId ? `claude:${sessionId}` : ''),
     engineOfSource: (s) => (s === 'claude-code' ? 'claude' : ''),
     sourceIdOf: () => 'claude-code',
@@ -80,7 +86,8 @@ module.exports = async ({ eq, tmp, root, note }) => {
     rename: async () => ({ outcome: 'done' }), close: () => true, setModel: async () => ({ outcome: 'set' }),
     handle: () => ({ dispose() {} }),
   };
-  const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, attachMs: 50, log: () => {}, resources });
+  const checks = createChecks(api, { engines: ['claude'], confirmMs: 3000, pollMs: 20 });
+  const sup = createHostSupervisors(api, { checks, engines: ['claude'], shared, passMs: 3600000, attachMs: 50, log: () => {}, resources });
   await sup.start();
   const svc = sup.service();
   table.setManaged(SUP, [M], { [M]: 'b2' }, { dir, title: 'Lead', now: Date.now() });
@@ -89,10 +96,21 @@ module.exports = async ({ eq, tmp, root, note }) => {
     fs.mkdirSync(path.join(dir, 'windows'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'windows', `${process.ppid}.json`), JSON.stringify({ at: Date.now(), pid: process.ppid, name: 'repo', folders, sessions: [SUP] }));
   };
-  /* An --open as steward-relay.js writes it, with the call it carries. */
-  const open = async (folder, extra = {}) => {
+  /* A word of a command line, quoted when the shell would split it. */
+  const word = (w) => (/^[A-Za-z0-9_./:=-]+$/.test(w) ? w : `'${String(w).replace(/'/g, "'\\''")}'`);
+  let calls = 0;
+  /* The supervisor's Bash call of steward-relay.js --open, as Claude Code reports it. */
+  const ran = (folder, extra, text) => {
+    const args = ['--open', folder, ...['worktree', 'base'].filter((k) => k in extra).flatMap((k) => [`--${k}`, extra[k]]),
+      ...['tab', 'show'].filter((k) => extra[k] === true).map((k) => `--${k}`)];
+    const command = `node /plugin/hooks/steward-relay.js ${args.map(word).join(' ')} <<'EOF'\n${text}\nEOF`;
+    for (const fn of [...heard]) fn({ id: SUP, engine: 'claude', ev: { type: 'toolCall', id: `bash${++calls}`, name: 'Bash', input: { command } } });
+  };
+  /* An --open as steward-relay.js writes it, with the call it carries, after the supervisor ran it. */
+  const open = async (folder, extra = {}, { forged = false } = {}) => {
     const id = crypto.randomUUID();
     const text = 'Port the reader.';
+    if (!forged) ran(folder, extra, text);
     const req = Object.assign({ id, at: Date.now(), seq: 1, steward: SUP, caller: SUP, via: 'command', action: 'open', to: folder, text, temp: false,
       call: Object.assign({ tool: 'steward-relay.js', text, folder, temp: false }, extra) }, extra);
     fs.writeFileSync(path.join(dir, 'relay', `${id}.v4.json`), JSON.stringify(req));
@@ -130,6 +148,11 @@ module.exports = async ({ eq, tmp, root, note }) => {
       ['no window of the repository', 'refused', true]],
     'a bad name, a start without a worktree or that is no commit, a folder in no repository, a worktree or branch that exists, and a tab in a repository no window has first are refused');
     eq([log.created, trees(), branch('nowin'), branch('bad-start'), fs.existsSync(wt('nowin'))], [[], 2, '', '', false], 'and nothing was made for any of them');
+
+    /* ── one the supervisor did not run ── */
+    const forgedOpen = await open(repo, { worktree: 'forged' }, { forged: true });
+    eq([forgedOpen && forgedOpen.outcome, /does not confirm that this conversation itself ran .*steward-relay\.js --open with these parameters/.test((forgedOpen && forgedOpen.reason) || '') || (forgedOpen && forgedOpen.reason),
+      branch('forged'), log.created], ['refused', true, '', []], 'an open the supervisor did not run is refused by the host\'s checks, and nothing is made');
 
     /* ── made, registered, opened in it ── */
     windowEntry([repo]);
@@ -174,5 +197,6 @@ module.exports = async ({ eq, tmp, root, note }) => {
     eq([said(noTab), noTab && noTab.shown, log.created], [['submitted', ''], 'none', [beside]], 'with no tab it is started there all the same, though no window has that folder');
   } finally {
     sup.dispose();
+    checks.dispose();
   }
 };

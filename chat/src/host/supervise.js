@@ -41,10 +41,11 @@ const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model|
 /* Per kind: its tool, whether the request's `text` comes from the tool's `text` parameter (else it is ''; with
    `textDefault` the tool may leave it out), the tool's other parameters with their defaults (`undefined` for a required
    one), `flags`: the parameters a request carries only when they are true (--tab and --show, as steward-relay.js writes
-   them), and `optional`: those it carries only when they are non-empty strings (an open's agent, model and effort). A
-   flag or an optional parameter that is false, empty or left out counts the same on both sides. */
+   them), and `optional`: those it carries only when they are non-empty strings (an open's agent, model and effort, and
+   its new worktree and the commit that starts from). A flag or an optional parameter that is false, empty or left out
+   counts the same on both sides. */
 const SHOWN = Object.freeze(['tab', 'show']);
-const CHOICE = Object.freeze(['agent', 'model', 'effort']);
+const CHOICE = Object.freeze(['agent', 'model', 'effort', 'worktree', 'base']);
 const KINDS = Object.freeze({
   relay: Object.freeze({ tool: 'supervise_relay', text: true, fields: Object.freeze({ to: undefined, action: 'send', asked: false }) }),
   manage: Object.freeze({ tool: 'supervise_manage', text: false, fields: Object.freeze({ op: undefined, key: '', value: '' }) }),

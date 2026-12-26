@@ -322,7 +322,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     const closed = await both('supervise_close', 'close', { to: c.key, confirmed: true });
     const drafted = await both('supervise_draft', 'draft', { to: c.key, row: '2.1', text: 'Yes, go on.' });
     const resumed = await both('supervise_resume', 'resume', { to: c.key, text: 'Go on with it.', tab: false });
-    const made = await both('supervise_open', 'open', { folder: m.plans, text: 'Write the release notes.', agent: 'claude', model: 'opus', effort: 'high' });
+    const made = await both('supervise_open', 'open', { folder: m.plans, text: 'Write the release notes.', agent: 'claude', model: 'opus', effort: 'high', worktree: 'notes', base: 'main' });
     const archived = await both('supervise_archive', 'archive', { ids: c.key });
     const moved = await both('supervise_transfer', 'transfer', { to: CC_SUP, ids: c.key });
     assert.equal(forged, 'Not done: OpenCode does not confirm that this conversation itself ran supervise_close with these parameters in the 5 minutes '
@@ -341,7 +341,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
       [...D('close', '', { to: c.key, confirmed: true }), true],
       [...D('draft', 'Yes, go on.', { to: c.key, row: '2.1' }), true],
       [...D('resume', 'Go on with it.', { to: c.key }), true],
-      [...D('open', 'Write the release notes.', { folder: m.plans, temp: false, agent: 'claude', model: 'opus', effort: 'high' }), true],
+      [...D('open', 'Write the release notes.', { folder: m.plans, temp: false, agent: 'claude', model: 'opus', effort: 'high', worktree: 'notes', base: 'main' }), true],
       [...D('archive', '', { ids: c.key }), true],
       [...D('transfer', '', { to: CC_SUP, ids: c.key, auto: false }), true]],
     'the relay asks the OpenCode source about each call as the tool made it, with the tool\'s defaults, a false tab left out');
@@ -349,8 +349,8 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     assert.deepEqual([ofKind('close'), ofKind('draft').map((a) => a.slice(0, 3)), ofKind('archive')],
       [[[c.key, true]], [[c.key, '2.1', 'Yes, go on.']], [[OC_KEY, [c.key]]]], 'one close, one draft and one archive, of the conversation named');
     const open = ofKind('open');
-    assert.deepEqual([open.length, open[0][0], open[0][1], open[0][3].agent, open[0][3].model, open[0][3].effort, open[0][3].open, open[0][3].temp],
-      [1, OC_KEY, m.plans, 'claude', 'opus', 'high', 'none', false], 'the new conversation of the agent, model and effort named, with no tab');
+    assert.deepEqual([open.length, open[0][0], open[0][1], open[0][3].agent, open[0][3].model, open[0][3].effort, open[0][3].worktree, open[0][3].base, open[0][3].open, open[0][3].temp],
+      [1, OC_KEY, m.plans, 'claude', 'opus', 'high', 'notes', 'main', 'none', false], 'the new conversation of the agent, model and effort named, in the new worktree from the start named, with no tab');
     assert.equal(ofKind('resume').length, 1);
     assert.deepEqual(m.svc.stewardsOf(c.key).map((s) => [s.key, s.lead]), [[CC_SUP, true]], 'moved: the Claude Code supervisor leads it now');
   });
