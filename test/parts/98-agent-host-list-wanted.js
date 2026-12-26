@@ -6,7 +6,8 @@
 /*
  * A listing that names the engines whose rows it wants (src/list-wanted.js), through the router of src/engines/index.js
  * as the conversation host makes it: only the named engines are asked, without the field, and the router learns whose
- * rows they are; a listing that names none asks every engine with the options as they are.
+ * rows they are; a listing that names none asks every engine with the options as they are. An engine whose listing
+ * keeps failing (a program that is not installed) is logged once, though listings that do not name it come between.
  */
 const path = require('path');
 
@@ -45,4 +46,18 @@ module.exports = async ({ eq }) => {
 
   asked.length = 0;
   eq([await router.listSessions({ engines: [] }), asked], [[], []], 'none named: no engine asked and no rows');
+
+  {
+    const lines = [];
+    const failing = (id) => ({
+      createEngine: () => ({
+        id, label: id, owns: () => false,
+        listSessions: async () => { if (id === 'antigravity') throw new Error('agy is not installed'); return []; },
+      }),
+    });
+    const r = wanted(createBackend({ engines: { claude: {}, antigravity: {} }, loadEngine: failing, log: (line) => lines.push(line) }));
+    for (const opts of [{}, { engines: ['claude'] }, { engines: ['antigravity'] }, { engines: ['claude'] }, {}]) await r.listSessions(opts);
+    eq(lines.filter((l) => /agy is not installed/.test(l)).length, 1,
+      'a listing failure that repeats is logged once, though listings that name another engine alone come between');
+  }
 };

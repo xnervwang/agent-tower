@@ -21,6 +21,7 @@
  */
 const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
 const registry = require('./registry');
+const { NOT_ASKED } = require('../list-wanted');
 
 /* The ids of an engine no other engine's ids look like (registry.js idShape): an id none of them owns that has one
    goes to that engine. */
@@ -108,7 +109,12 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   }
   async function gatherOf(only, name, what, ...args) {
     const lists = await Promise.all([...loaded].filter(([eid]) => !only || eid === only).map(([eid, e]) => Promise.resolve().then(() => e[name](...args)).then(
-      (l) => { failedLast.delete(`${eid}\0${name}`); if (name === 'listModels') noteModels(eid); return [eid, Array.isArray(l) ? l : []]; },
+      (l) => {
+        /* An engine a listing did not name answers with no rows unasked (src/list-wanted.js): its last failure stays. */
+        if (!(l && l[NOT_ASKED])) failedLast.delete(`${eid}\0${name}`);
+        if (name === 'listModels') noteModels(eid);
+        return [eid, Array.isArray(l) ? l : []];
+      },
       (err) => {
         if (name === 'listModels') noteModels(eid, err);
         const line = `listing ${labelOf(eid)} ${what} failed: ${(err && err.message) || err}`;

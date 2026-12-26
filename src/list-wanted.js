@@ -13,6 +13,10 @@
  */
 const { ENGINE_IDS: ENGINES } = require('./engines/registry');
 const MARK = Symbol('listWanted');
+/* Set on the empty answer of an engine a listing did not name: it was not asked, so its listing neither worked nor
+   failed (src/engines/index.js keeps the failure it last logged for it). */
+const NOT_ASKED = Symbol('notAsked');
+const notAsked = () => { const none = []; Object.defineProperty(none, NOT_ASKED, { value: true }); return none; };
 
 function wanted(router, ids = ENGINES) {
   if (!router || typeof router.engine !== 'function') return router;
@@ -23,7 +27,7 @@ function wanted(router, ids = ENGINES) {
     const list = e.listSessions;
     const only = function listSessions(opts, ...more) {
       if (!opts || typeof opts !== 'object' || !Array.isArray(opts.engines)) return list.call(this, opts, ...more);
-      if (!opts.engines.includes(id)) return Promise.resolve([]);
+      if (!opts.engines.includes(id)) return Promise.resolve(notAsked());
       const { engines, ...rest } = opts;
       return list.call(this, rest, ...more);
     };
@@ -33,4 +37,4 @@ function wanted(router, ids = ENGINES) {
   return router;
 }
 
-module.exports = { wanted, ENGINES };
+module.exports = { wanted, ENGINES, NOT_ASKED };
