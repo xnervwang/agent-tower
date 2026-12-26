@@ -238,6 +238,43 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   t.plan.dispose();
 });
 
+test('waitingHooks() gives the hooks waiting for trust as the last pass listed them, and a Codex supervisor is told so once by Agent Tower, until it has received it', async () => {
+  const t = make();
+  assert.deepEqual(t.plan.waitingHooks(), [], 'none before a pass listed them');
+  t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  const waiting = t.plan.waitingHooks();
+  assert.deepEqual(waiting.map((h) => [h.key, h.currentHash, h.trustStatus]), [[HOOK(0).key, HOOK(0).currentHash, HOOK(0).trustStatus], [HOOK(1).key, HOOK(1).currentHash, 'modified']]);
+  t.plan.dispose();
+
+  const { createCodexHooksNotice, NOTICE, FILE } = require('../../src/host/codex-hooks-notice');
+  const table = require('../../../src/supervisors/table');
+  const dir = tmp();
+  const SUP = 'codex:019a0000-0000-7000-8000-0000000000a1';
+  const IDLE = 'codex:019a0000-0000-7000-8000-0000000000b2';
+  const CLAUDE = '5a000000-0000-4000-8000-0000000000c3';
+  table.setManaged(SUP, [CLAUDE], { [CLAUDE]: 'c3' }, { dir, title: 'Lead', now: Date.now() });
+  table.setManaged(CLAUDE, [IDLE], { [IDLE]: 'b2' }, { dir, title: 'Claude lead', now: Date.now() });
+  const sent = [];
+  let answer = { outcome: 'notReceived', reason: 'it is waiting for an approval' };
+  const notice = createCodexHooksNotice({ dir, isCodex: (s) => s === 'codex', deliver: async (sourceId, sessionId, text) => { sent.push([sourceId, sessionId, text]); return answer; } });
+  assert.deepEqual(await notice.look(waiting), [], 'a notice not received is not recorded');
+  answer = { outcome: 'submitted', reason: '' };
+  assert.deepEqual(await notice.look(waiting), [SUP], 'it is tried again at the next look');
+  assert.deepEqual(await notice.look(waiting), [], 'and not sent again for the same hooks');
+  assert.deepEqual(sent.map(([s, id]) => [s, id]), [['codex', SUP.slice(6)], ['codex', SUP.slice(6)]], 'only the Codex conversation that supervises others is told, not the one it manages nor a Claude Code supervisor');
+  assert.match(sent[0][2], /^Supervisor notice from Agent Tower, not a message from the user: the work plan plugin's hooks in Codex are waiting for the user to trust them again/);
+  assert.match(sent[0][2], /Call supervise_list for the list, read the supervisor skill again/);
+  assert.ok(sent[0][2].endsWith(require('../../src/notices').NOTICE_END), 'with the end line of every notice');
+  assert.equal(sent[0][2], NOTICE);
+  assert.deepEqual(await notice.look([HOOK(2)]), [SUP], 'hooks that changed again are told again');
+  assert.ok(fs.existsSync(path.join(dir, FILE)), 'what was told is kept beside the table, for the other windows');
+  assert.deepEqual(await createCodexHooksNotice({ dir, isCodex: (s) => s === 'codex', deliver: async () => { throw new Error('not again'); } }).look([HOOK(2)]), [],
+    'another window sharing the folder does not tell it again');
+  assert.deepEqual(await notice.look([]), [], 'with no hook waiting, nobody is told');
+});
+
 test('when a message starts a turn, the pages ask to trust the waiting hooks and the turn does not wait for the answer; only the hooks named in the request are trusted, and a changed list brings a new request', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];

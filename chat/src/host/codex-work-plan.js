@@ -1063,6 +1063,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     onDidChangeChecking: checkingChanged.event,
     /* Fires when the hooks waiting for trust are not those last listed (the header above). */
     onDidChangeHooks: hooksListed.event,
+    /* The plugin's hooks waiting for trust in Codex now, [{ key, currentHash, trustStatus, eventName }], as the window's
+       last pass listed them; [] before a pass listed them, and while Codex holds another build's copy, whose trust is
+       that build's window's to ask for. */
+    waitingHooks: () => (listed && trustable ? review.map((h) => ({ key: String((h && h.key) || ''), currentHash: String((h && h.currentHash) || ''),
+      trustStatus: String((h && h.trustStatus) || ''), eventName: String((h && h.eventName) || '') })) : []),
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,
