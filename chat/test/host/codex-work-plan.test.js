@@ -275,6 +275,43 @@ test('waitingHooks() gives the hooks waiting for trust as the last pass listed t
   assert.deepEqual(await notice.look([]), [], 'with no hook waiting, nobody is told');
 });
 
+test('two windows that look at the same waiting hooks at once tell a Codex supervisor once, and a note a window that went away left is passed over once it is old', async () => {
+  const { createCodexHooksNotice, FILE, SENDING_MS } = require('../../src/host/codex-hooks-notice');
+  const table = require('../../../src/supervisors/table');
+  const dir = tmp();
+  const SUP = 'codex:019a0000-0000-7000-8000-0000000000d4';
+  const CLAUDE = '5a000000-0000-4000-8000-0000000000e5';
+  table.setManaged(SUP, [CLAUDE], { [CLAUDE]: 'e5' }, { dir, title: 'Lead', now: Date.now() });
+  const sent = [];
+  let clock = Date.now();
+  const gates = [];
+  /* Each window's delivery answers only once the check lets it, as one that takes a while does. */
+  const windowAt = (name) => createCodexHooksNotice({ dir, now: () => clock, isCodex: (s) => s === 'codex',
+    deliver: (sourceId, sessionId) => { sent.push([name, sessionId]); return new Promise((resolve) => { gates.push(() => resolve({ outcome: 'submitted', reason: '' })); }); } });
+  const a = windowAt('a');
+  const b = windowAt('b');
+  const both = Promise.all([a.look([HOOK(3)]), b.look([HOOK(3)])]);
+  await new Promise((r) => setTimeout(r, 50));
+  for (const open of gates.splice(0)) open();
+  const [byA, byB] = await both;
+  assert.deepEqual([sent.length, byA.length + byB.length], [1, 1], 'only one of the two windows delivers the notice');
+  assert.deepEqual(await b.look([HOOK(3)]), [], 'and neither tells it again afterwards');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, FILE), 'utf8')).sending, {}, 'the note that it was being told is gone once it was answered');
+
+  /* A window noted that it tells the supervisor of other hooks, and went away before the answer. */
+  const record = JSON.parse(fs.readFileSync(path.join(dir, FILE), 'utf8'));
+  record.sending = { [SUP]: { sig: require('../../src/host/codex-hooks-notice').signatureOf([HOOK(4)]), at: clock } };
+  fs.writeFileSync(path.join(dir, FILE), JSON.stringify(record));
+  sent.length = 0;
+  const pending = a.look([HOOK(4)]);
+  assert.deepEqual(await pending, [], 'while that note is young, another window passes the supervisor over');
+  clock += SENDING_MS + 1;
+  const late = b.look([HOOK(4)]);
+  await new Promise((r) => setTimeout(r, 50));
+  for (const open of gates.splice(0)) open();
+  assert.deepEqual([await late, sent.map(([n]) => n)], [[SUP], ['b']], 'once it is old, the next look tells it');
+});
+
 test('when a message starts a turn, the pages ask to trust the waiting hooks and the turn does not wait for the answer; only the hooks named in the request are trusted, and a changed list brings a new request', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];

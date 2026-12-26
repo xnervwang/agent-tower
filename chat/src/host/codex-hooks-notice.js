@@ -11,24 +11,31 @@
  * while this window's pass finds the plugin's hooks waiting for trust (codex-work-plan.js waitingHooks()), each Codex
  * conversation the supervisors' table has as a supervisor gets a notice that no hook carries, delivered by Agent Tower
  * itself (the core's deliver): what it is missing, and to ask the user to trust the hooks. Each is told once for each
- * set of hooks waiting, as codex-hooks-told.json in the table's folder records ({ format, told: { [key]: signature } }),
- * so that the windows sharing that folder tell it once. A notice not received is tried again at the next look.
+ * set of hooks waiting, as codex-hooks-told.json in the table's folder records ({ format, told: { [key]: signature },
+ * sending: { [key]: { sig, at } } }), so that the windows sharing that folder tell it once. Before a window delivers a
+ * notice it notes in `sending`, under the file's lock (src/supervisors/lock.js), that it is telling that supervisor of
+ * those hooks, and another window passes that supervisor over while the note is younger than SENDING_MS: windows that
+ * start together after an update look at once, and a delivery can take tens of seconds. Once it is answered the note
+ * goes, and a notice received is recorded in `told`; one not received is tried again at the next look.
  *
  *   createCodexHooksNotice(deps)  { look(waiting) }: `waiting` is waitingHooks()'s list; Promise of the keys told
  *   NOTICE                        what each is told
  *
  * deps: dir (the supervisors' folder), deliver(sourceId, sessionId, text) -> Promise<{ outcome, reason }>, isCodex(sourceId),
- * log(line).
+ * log(line), now() (Date.now, for the checks).
  */
 const fs = require('fs');
 const path = require('path');
 const keys = require('../../../src/supervisors/keys');
 const table = require('../../../src/supervisors/table');
 const { withEnd } = require('../notices');
-const { writeAtomic } = require('../../../src/files');
+const lock = require('../../../src/supervisors/lock');
 
 const FILE = 'codex-hooks-told.json';
 const FORMAT = 1;
+/* How long a note that a window is telling a supervisor keeps the other windows from telling it: longer than a delivery
+   takes, and short enough that one a window that went away left is tried again soon. */
+const SENDING_MS = 5 * 60 * 1000;
 const NOTICE = withEnd(`${table.NOTICE_HEAD}, not a message from the user: the work plan plugin's hooks in Codex are waiting `
   + 'for the user to trust them again, as after an update of Agent Tower. Until the user does, Codex skips them, so your '
   + 'turns do not start with the list of the conversations you manage, and you are not told when the supervisor skill '
@@ -43,18 +50,43 @@ const signatureOf = (waiting) => (Array.isArray(waiting) ? waiting : [])
 function createCodexHooksNotice(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const file = () => path.join(deps.dir, FILE);
-  const readTold = () => {
+  const now = typeof deps.now === 'function' ? deps.now : Date.now;
+  const readRecord = () => {
     try {
       const d = JSON.parse(fs.readFileSync(file(), 'utf8'));
-      return d && d.format === FORMAT && d.told && typeof d.told === 'object' ? d.told : {};
-    } catch (_) { return {}; }
+      if (!d || d.format !== FORMAT || !d.told || typeof d.told !== 'object') return { told: {}, sending: {} };
+      return { told: d.told, sending: d.sending && typeof d.sending === 'object' ? d.sending : {} };
+    } catch (_) { return { told: {}, sending: {} }; }
   };
-  const writeTold = (told) => {
+  /* change(record) under the file's lock, written back when it returns true: true then, false when it did not change it
+   or another window held the lock, null when the folder could not be written. */
+  const update = (change) => {
     try {
       fs.mkdirSync(deps.dir, { recursive: true });
-      writeAtomic(file(), JSON.stringify({ format: FORMAT, told }));
-    } catch (e) { log(`writing ${FILE} failed: ${(e && e.message) || e}`); }
+      return lock.withLock(file(), () => {
+        const d = readRecord();
+        if (change(d) !== true) return false;
+        lock.writeLocked(file(), JSON.stringify({ format: FORMAT, told: d.told, sending: d.sending }));
+        return true;
+      }, { log });
+    } catch (e) {
+      log(`writing ${FILE} failed: ${(e && e.message) || e}`);
+      return e instanceof lock.LockTimeout || e instanceof lock.LockLost ? false : null;
+    }
   };
+  /* Notes that this window tells supervisor `k` of hooks `sig`, unless it has been told them or another window is
+     telling it: true when this window is to deliver, also where the folder cannot be written and nothing can be noted. */
+  const claim = (k, sig) => update((d) => {
+    const s = d.sending[k];
+    if (d.told[k] === sig || (s && s.sig === sig && now() - Number(s.at || 0) < SENDING_MS)) return false;
+    d.sending[k] = { sig, at: now() };
+    return true;
+  }) !== false;
+  const settle = (k, sig, received) => update((d) => {
+    delete d.sending[k];
+    if (received) d.told[k] = sig;
+    return true;
+  });
   let busy = null;
   /* What was logged of each notice not received, so that the look each minute logs it once. */
   const logged = new Set();
@@ -70,16 +102,17 @@ function createCodexHooksNotice(deps) {
     });
     const told = [];
     for (const k of supervisors) {
-      if (readTold()[k] === sig) continue;
+      if (readRecord().told[k] === sig || !claim(k, sig)) continue;
       const p = keys.parse(k);
       let r = null;
       try { r = await deps.deliver(p.sourceId, p.sessionId, NOTICE); } catch (e) { r = { outcome: 'notReceived', reason: String((e && e.message) || e) }; }
-      if (!r || r.outcome !== 'submitted') {
+      const received = !!r && r.outcome === 'submitted';
+      settle(k, sig, received);
+      if (!received) {
         const line = `telling ${k} the hooks wait for trust: ${(r && r.outcome) || 'no answer'}${r && r.reason ? ` (${r.reason})` : ''}`;
         if (!logged.has(line)) { logged.add(line); log(line); }
         continue;
       }
-      writeTold(Object.assign(readTold(), { [k]: sig }));
       told.push(k);
     }
     return told;
@@ -95,4 +128,4 @@ function createCodexHooksNotice(deps) {
   };
 }
 
-module.exports = { createCodexHooksNotice, NOTICE, FILE, signatureOf };
+module.exports = { createCodexHooksNotice, NOTICE, FILE, SENDING_MS, signatureOf };
