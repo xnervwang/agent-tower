@@ -115,10 +115,9 @@ request can come from the user this turn or from their own words in another conv
 `steward-peek.js --said <key>` shows the user's latest messages in that conversation with their times.
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
-conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
-with `--open`, unless you manage all conversations; the script says so. The message counts there as the user's own,
-like any message you pass on. Opening the conversation does not answer anything waiting in it, such as a permission
-prompt.
+conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start with
+`--open`; the script says so. The message counts there as the user's own, like any message you pass on. Opening the
+conversation does not answer anything waiting in it, such as a permission prompt.
 
 Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
 Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and you
@@ -166,7 +165,7 @@ When you lead the conversation and the user has not asked, change its title only
 
 Choose a title that sums up the conversation's work as a whole.
 
-The first line of what `steward-peek.js` prints gives the title and who set it: the user, the conversation itself, a
+The `title:` line of what `steward-peek.js` prints gives the title and who set it: the user, the conversation itself, a
 supervisor, or its agent or extension automatically.
 
 For a rename you initiate, keep the title at most 32 wide. Count each CJK or full-width character, or emoji, as 2 and

@@ -26,9 +26,9 @@ module.exports = async ({ eq, root }) => {
     '"This message replaces your earlier one, which the panel had not taken yet"', 'after 30 minutes, you get a notice']
     .filter((x) => step7.includes(x)).concat(['the message you sent" and says the message "was not sent"', 'Send it again if it still applies']
     .filter((x) => notices.includes(x))),
-  ['"it is unclear whether the message you sent"', 'send the message again only if it is missing',
+  ['`Unclear whether it was sent:`', 'Follow step 7 under "Each message from the user"',
     '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
-    '"Its plan says:"', '"Its reply began:"', 'the first turn after a message you sent it, once per message',
+    '"Its plan says:"', '"Its reply began:"', 'notice per message you send a conversation with', 'unless the user typed there after your message',
     'a row of your own plan that names the conversation brings no notice', 'only once the conversation has gone 5 minutes without starting a turn',
     '"Of that work, its"', 'Closed top-level rows come this way too', "Withdrawn questions don't bring a notice of their own",
     'waits until 10 minutes after the last notice that reached you', 'you hear about it at once (at most one notice a minute)',
@@ -40,7 +40,8 @@ module.exports = async ({ eq, root }) => {
   ['"has been idle for <N> minutes', 'only to you as the conversation\'s lead', 'If the row waits for a person to act',
     'send nothing, do not tell the user and reply `[[quiet]]`', 'ask it to start one background command that exits when the event happens',
     'ask it to check once now', '"is still idle"', '"This is the last notice about this row."', 'do not set your own alarm or check on a schedule',
-    '"Supervisor notice from Agent Tower, not a message from the user"', '(opencode:<session id>)', 'lists only background commands and subagents', 'it cannot see detached commands or `opencode run` there']
+    '"Supervisor notice from Agent Tower, not a message from the user"', '`opencode:<session id>`', 'lists only background commands and subagents', 'Agent Tower cannot see detached commands or those runs there',
+    '`codex exec run` for Codex or `opencode run` for OpenCode', 'If no chat page in a VS Code window shows the conversation, whichever agent it is']
     .filter((x) => !notices.includes(x))],
   [[], [], []],
   'the supervisor skill says nothing of a queued message, and covers the notices about a message, a conversation stopped with rows in progress, the first '

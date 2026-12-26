@@ -47,12 +47,15 @@ turn All or New conversations on or off (see "Changing your list" below).
    belongs. Open a temporary conversation with `temp` set to true without asking; a one-off task, such as a quick check
    or a single question, is one kind that suits it. Antigravity conversations must be ordinary. Before you open an
    ordinary conversation, ask in one sentence whether to start it and whether to open its tab. Name the folder, agent,
-   starting model, thinking effort and task. For example: "Shall I start a Codex conversation in ~/src/parser, with
-   gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?" Carry on with work that does not
-   depend on the answer. If the user agrees, open the conversation in the folder you named with the agent, model and
-   effort you proposed. If the user names another agent, model or effort, use theirs. Set `tab` to true only if the user
-   asks for a tab. If the answer leaves the tab out, open the conversation without a tab. Follow "Renaming, closing and
-   opening conversations".
+   starting model, thinking effort and task. No command lists the models and efforts a new conversation can start with
+   before it opens. If you omit the model, say the conversation will start with the agent's default model and effort. To
+   see which models and efforts an existing conversation of the same agent can switch to, call `supervise_peek` on it.
+   It returns `It can switch to: <label> (<model id>; <effort>/<effort>), ...`. For example: "Shall I start a Codex
+   conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?"
+   Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the folder you
+   named with the agent, model and effort you proposed. If the user names another agent, model or effort, use theirs.
+   Set `tab` to true only if the user asks for a tab. If the answer leaves the tab out, open the conversation without a
+   tab. Follow "Renaming, closing and opening conversations".
 
 === run-yourself
 Call the tools yourself, from this conversation, to pass messages, rename conversations or change your list. Before it
@@ -250,7 +253,7 @@ its plan and latest reply. Do not look for titles to change. If you observe the 
 tool refuses it.
 
 === rename-peek
-The first line of what `supervise_peek` returns gives the title and who set it: the user, the conversation itself, a
+The `title:` line of what `supervise_peek` returns gives the title and who set it: the user, the conversation itself, a
 supervisor, or its agent or extension automatically.
 
 === rename-how
@@ -503,9 +506,8 @@ conversation's latest reply or to inspect a stopped conversation's reply and pla
 for.
 
 === unclear-delivery
-If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
-`supervise_peek` with `said` set to true and the conversation's session id or key, and send the message again only if
-it is missing.
+If the tool cannot tell whether a message reached the conversation, it prints a line beginning `Unclear whether it was
+sent:` followed by the reason. Follow step 7 under "Each message from the user".
 
 === stopped-peek
 Read its latest reply and plan with `supervise_peek` to judge whether it is stuck or waiting for something else. If it
@@ -547,10 +549,11 @@ retrying a little later if the notice does not reach you. A row closed in a turn
 
 === wait-reports
 When a work plan row is waiting for the user to run a step, grant permission or make a decision needed to continue, a
-conversation you lead can report the wait once instead of asking again in every reply. An OpenCode
-conversation sends the report as a handoff beginning with "Handoff from". Tell the user in one line which conversation
-and row need their attention and exactly what to do and where. The report grants no approval. Do not route anything or
-reply to the conversation.
+conversation you lead can report the wait once instead of asking again in every reply. A Claude Code, Codex or
+Antigravity conversation sends the report through Agent Tower as a message beginning with `Message from "<title>"
+(<key>), not from the user:`. An OpenCode conversation sends it as a handoff beginning with "Handoff from". Tell the
+user in one line which conversation and row need their attention and exactly what to do and where. The report grants no
+approval. Do not route anything or reply to the conversation.
 
 In Agent Tower's chat pages, both a handoff and a wait report begin with "Handoff from", followed by the conversation's
 title and key, then "passed on by" and the extension's name. Check the next sentence. A handoff says, "It is not a
@@ -628,9 +631,11 @@ comes when the user moved the conversation to another supervisor in the Supervis
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
 approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
-ended and that no turn has looked at since. You also get a notice when the conversation finishes the first turn after a
-message you sent it, once per message. Later turns, such as a turn that starts when its own background work ends, are
-not reported, and a row of your own plan that names the conversation brings no notice.
+ended and that no turn has looked at since. You get one "finished its turn" notice per message you send a conversation
+with `supervise_relay` or through Agent Tower. It comes when the conversation finishes the first turn after your
+message, unless the user typed there after your message. A message you send through Agent Tower arrives there as
+`Message from "<your title>" (<your key>), not from the user:`. Later turns, such as a turn that starts when its own
+background work ends, are not reported, and a row of your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -644,24 +649,33 @@ user's own words in this conversation, including any approval it gives.
 === queued
 
 === idle-notice
-In "Conversations you manage changed:", a line can say that an OpenCode conversation "has been idle for <N> minutes,
-since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the
-conversation.
+In "Conversations you manage changed:", a line can say that a conversation "has been idle for <N> minutes, since <HH:MM>
+UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the conversation.
+Agent Tower sends this notice for Claude Code, Codex and OpenCode conversations.
 
 Agent Tower sends this notice only to you as the conversation's lead, after the conversation has been idle for 30
-minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the row stop when the
-conversation starts something that watches, the row stops waiting or starts waiting on the user.
+minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the
+row stop when the conversation starts something that watches, the row stops waiting or starts waiting on the user.
 
-The line names the conversation "<title>" (opencode:<session id>) and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
-Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
-there.
+The line for a Claude Code conversation names it "<title>" (<session id>). It says the conversation runs no background
+command, `claude --bg` or `claude -p` job, subagent, scheduled prompt or alarm that would wake it.
+
+The line for a Codex or OpenCode conversation names it "<title>" (<key>). The key is `codex:<session id>` or
+`opencode:<session id>`. The line says that no background command, subagent, `codex exec run` for Codex or `opencode
+run` for OpenCode, or detached command of the conversation's own is running to wake it. On macOS and Windows it lists
+only background commands and subagents, and adds that Agent Tower cannot see detached commands or those runs there.
+
+If no chat page in a VS Code window shows the conversation, whichever agent it is, its line says it runs no background
+command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm that would wake it. Agent Tower sends that
+line only when the conversation's agent extension reports its background work.
 
 === closed-rows
 ### A conversation closes plan rows
 
-In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan: <num> "<title>" (<done or
-dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
-closed inside another row is not reported.
+In "Conversations you manage changed:", the line `closed a top-level row of its plan: <num> "<title>" (<done or
+dropped>).`, or for more than one row `closed <N> top-level rows of its plan: <num> "<title>" (<done or dropped>); ...`,
+refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row closed inside
+another row is not reported.
 === two-processes
 
 === alarm-notices

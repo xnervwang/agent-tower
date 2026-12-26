@@ -15,8 +15,9 @@ When the user asks you in this conversation to change your list, run one of thes
 manage every conversation that starts after it was turned on, except supervisors. A key is how the list names a
 conversation of another agent (see "Conversations of other agents"). Give a title exactly as it is.
 
-Taking a conversation works only once you are a supervisor, that is, once the user has ticked at least one conversation
-for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
+You must be a supervisor to take or open a conversation. Agent Tower removes you as a supervisor when your list is empty
+and both All and New conversations are off, for example after you drop your last conversation. Your list then stops
+arriving. If you are not a supervisor, ask the user to tick a conversation for you in the Supervisor panel first.
 
 Once your list has 100 active conversations, no conversation can join it: Agent Tower refuses to take a conversation for
 you, to open one, and to resume one that is not on your list, since a conversation you open or resume is ticked for you.

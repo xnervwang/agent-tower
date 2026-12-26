@@ -31,10 +31,11 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
    them to. The conversation that handed them off has already told the user it passed them on, so send it nothing back.
 
 When a work plan row is waiting for the user to run a step, grant permission or make a decision needed to continue, a
-conversation you lead can report the wait once instead of asking again in every reply. An OpenCode conversation
-sends the report as a handoff beginning with "Handoff from". Tell the user in one line which conversation
-and row need their attention and exactly what to do and where. The report grants no approval. Do not route anything or
-reply to the conversation.
+conversation you lead can report the wait once instead of asking again in every reply. A Claude Code, Codex or
+Antigravity conversation sends the report through Agent Tower as a message beginning with `Message from "<title>"
+(<key>), not from the user:`. An OpenCode conversation sends it as a handoff beginning with "Handoff from". Tell the
+user in one line which conversation and row need their attention and exactly what to do and where. The report grants no
+approval. Do not route anything or reply to the conversation.
 
 From an OpenCode conversation, both a handoff and a wait report begin with "Handoff from", followed by the conversation's
 title and key, then "passed on by" and the extension's name. Check the next sentence. A handoff says, "It is not a
