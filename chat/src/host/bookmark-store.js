@@ -18,6 +18,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../../src/files');
 const { MARKS_MAX, placeOf, fieldOf } = require('../ui/fork-marks');
 
 /* A conversation id that can name a file. */
@@ -43,9 +44,7 @@ function createBookmarkStore({ dir, log = () => {} } = {}) {
       if (!f) return false;
       try {
         fs.mkdirSync(dir, { recursive: true });
-        const tmp = `${f}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify({ marks: clean(marks), at: Date.now() }));
-        fs.renameSync(tmp, f);
+        writeAtomic(f, JSON.stringify({ marks: clean(marks), at: Date.now() }));
         return true;
       } catch (e) { log(`could not keep the bookmarks of ${id}: ${(e && e.message) || e}`); return false; }
     },

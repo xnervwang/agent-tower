@@ -18,9 +18,13 @@
  * A path it is given must be a plan file in this plugin's data directory of the Codex home the server was started for,
  * named by a thread id: the tools write only there.
  *
+ * A supervise_* tool's answer ends with a note while this server runs an earlier copy of the plugin than Codex holds
+ * now (old_copy()), whose tools may lack what the supervisor skill of the new copy names.
+ *
  * set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Agent
  * Tower extension reads it in every window and, when it is due, queues the prompt for that conversation
- * (src/engines/codex/wakeup.js there).
+ * (src/engines/codex/wakeup.js there). While the plugin's config.json says the extension sends none (`wakeUps` false,
+ * from its token mode and agentTower.chat.codex.wakeUps), tools/list leaves set_wakeup out and a call of it is refused.
  *
  * resources hands its call to resources.js's run(), so the rules for what may be registered live in one place: it
  * records the files, folders and worktrees this conversation made, in Agent Tower's own folder, for Agent Tower to offer
@@ -1005,8 +1009,15 @@ function wakeup_file(args) {
   return [join(PLAN_DIR, thread + WAKEUP_SUFFIX), thread];
 }
 
+/* Why set_wakeup sets none: the extension does not send wake-ups now, as config.json says. */
+const WAKEUPS_OFF = 'Not set: Agent Tower sends no wake-ups while its token mode is not All features, nor in Custom while '
+  + 'agentTower.chat.codex.wakeUps is off, so this one would never come. If the work needs one, ask the user to turn '
+  + 'wake-ups on in Agent Tower, then set it again.';
+const wakeups_on = (given) => get(given, 'wakeUps', true) !== false;
+
 function set_wakeup(args) {
   const [path, thread] = wakeup_file(args);
+  if (!wakeups_on(plan_common.settings(PLAN_DIR))) throw new Refused(WAKEUPS_OFF);
   const prompt = get(args, 'prompt');
   if (typeof prompt !== 'string' || !strip(prompt)) throw new Refused('prompt is the message each wake-up sends, and it is empty.');
   if (cpLength(prompt) > MAX_PROMPT_CHARS) throw new Refused(`prompt is ${cpLength(prompt)} characters; keep it to ${MAX_PROMPT_CHARS}.`);
@@ -1328,13 +1339,14 @@ function call(name, args) {
   }
 }
 
-/* The tools tools/list gives: resources only while config.json switches registering on, and the schedule_* tools only
-   while it switches them on, as the extension writes both from its token mode. Codex asks once, when it starts the
-   server for a conversation, so a conversation started while one is off is not offered a tool that would refuse. A
-   call of it is still answered. */
+/* The tools tools/list gives: resources only while config.json switches registering on, the schedule_* tools only
+   while it switches them on, and set_wakeup only while it does not turn wake-ups off, as the extension writes all three
+   from its token mode. Codex asks once, when it starts the server for a conversation, so a conversation started while
+   one is off is not offered a tool that would refuse. A call of it is still answered. */
 function listed_tools() {
   const given = plan_common.settings(PLAN_DIR);
   const left = new Set(truthy(get(given, 'resources', true)) ? [] : ['resources']);
+  if (!wakeups_on(given)) left.add('set_wakeup');
   if (!scheduling.on(given)) for (const n of SCHEDULE_TOOLS) left.add(n);
   return TOOLS.filter((t) => !left.has(t.name));
 }
@@ -1345,6 +1357,36 @@ class MethodNotFound extends Error {
     super(pyRepr(method));
     this.name = 'KeyError';
   }
+}
+
+/*
+ * Whether this server runs an earlier copy of the plugin than Codex holds now. Codex keeps a server it started, with
+ * the tools of the copy it started from, while the supervisor skill reaches the conversation from the copy installed
+ * now: this file has changed or gone since the server started, or Codex's cache, where each version of the plugin has
+ * a folder of its own (<cache>/<version>/hooks/), has another version's folder made since. A supervise_* tool's answer
+ * then ends with OLD_COPY.
+ */
+const STARTED_MS = Date.now();
+const digest_of = (file) => { try { return require('crypto').createHash('sha1').update(fs.readFileSync(file)).digest('hex'); } catch (_) { return ''; } };
+const LOADED_DIGEST = digest_of(__filename);
+const OLD_COPY = 'Note: this conversation\'s work plan MCP server runs an earlier copy of the plugin than Codex holds now, so its '
+  + 'supervise_* tools may lack what the supervisor skill names. Tell the user in one line that the new tools come once '
+  + 'Codex starts the server again, as it does when this conversation\'s Codex process starts again.';
+function old_copy() {
+  if (!LOADED_DIGEST || digest_of(__filename) !== LOADED_DIGEST) return !!LOADED_DIGEST;
+  const own = nodePath.dirname(nodePath.dirname(__filename));
+  const cache = nodePath.dirname(own);
+  let names = [];
+  try { names = fs.readdirSync(cache); } catch (_) { return false; }
+  return names.some((v) => {
+    const dir = nodePath.join(cache, v);
+    if (dir === own) return false;
+    try {
+      if (!fs.statSync(nodePath.join(dir, 'hooks', 'plan-mcp.js')).isFile()) return false;
+      const st = fs.statSync(dir);
+      return Math.max(st.mtimeMs, st.ctimeMs) > STARTED_MS;
+    } catch (_) { return false; }
+  });
 }
 
 function respond(msg) {
@@ -1374,6 +1416,7 @@ function respond(msg) {
       text = e instanceof Refused ? e.message : `The work plan tool failed: ${errorText(e)}`;
       error = true;
     }
+    if (typeof name === 'string' && name.startsWith('supervise_') && old_copy()) text = `${text}\n\n${OLD_COPY}`;
     return { content: [{ type: 'text', text }], isError: error };
   }
   if (method === 'ping') return {};
@@ -1454,6 +1497,7 @@ function main(argv = [], io = SERVER_IO) {
 }
 
 module.exports = {
+  OLD_COPY, old_copy,
   load_script, load_row_command, ROW, RESOURCES, TELL_ZONE, PROTOCOL, WAKEUP_DAYS, MAX_EVERY_MINUTES, MAX_PROMPT_CHARS,
   RESOURCE_ACTIONS, RESOURCE_KINDS, THREAD, PLAN, WAITING_ON_NONE, COMMON, ANNOTATIONS, TOOLS, SUPERVISE_KEY,
   SUPERVISE_ANSWER, SCHEDULE_TASK, SCHEDULE_ID, SCHEDULE_TOOLS, SEND_HOW, NOT_SENT, WAITING, LIST_SECONDS, Refused,

@@ -12,7 +12,9 @@
  * `windowResult { id, result }`.
  *
  * run(name, args, { prefer }) asks one window at a time: first the ones `prefer(conn)` names (those showing the
- * conversation), then the others, in the order they connected. A window that cannot do it there answers
+ * conversation), then the others, in the order they connected. `prefer` may be a list of such tests instead, asked in
+ * its order: the windows the first names, then those the second names, and so on, then the others; the answer then
+ * says in `tier` which test named the window that gave it (its index, or -1 for none). A window that cannot do it there answers
  * { outcome: 'notHere' } and the next one is asked; one that does not answer within ACTION_MS, or goes away, counts the
  * same. With no window that takes `name` the answer is { outcome: 'noWindow' }, and so it is when every window said
  * notHere. run() never rejects.
@@ -61,12 +63,14 @@ function createWindowActions(deps) {
     if (!NAMES.includes(name)) return { outcome: 'refused', reason: `no window action ${name}` };
     const all = deps.conns().filter((c) => takes(c, name));
     if (!all.length) return { ...NO_WINDOW };
-    const first = prefer ? all.filter((c) => { try { return prefer(c) === true; } catch (_) { return false; } }) : [];
-    const order = first.concat(all.filter((c) => !first.includes(c)));
-    for (const c of order) {
+    const tests = Array.isArray(prefer) ? prefer : prefer ? [prefer] : [];
+    const tierOf = (c) => tests.findIndex((t) => { try { return typeof t === 'function' && t(c) === true; } catch (_) { return false; } });
+    const rank = (t) => (t < 0 ? tests.length : t);
+    const order = all.map((c, i) => ({ c, i, t: tierOf(c) })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i);
+    for (const { c, t } of order) {
       let r;
       try { r = await ask(c, name, args); } catch (e) { r = { outcome: NOT_HERE, reason: String((e && e.message) || e) }; }
-      if (r && typeof r === 'object' && r.outcome !== NOT_HERE) return r;
+      if (r && typeof r === 'object' && r.outcome !== NOT_HERE) return Array.isArray(prefer) ? Object.assign({}, r, { tier: t }) : r;
     }
     return { outcome: 'noWindow', reason: 'no VS Code window connected to the conversation host could do it' };
   }

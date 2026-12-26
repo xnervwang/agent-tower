@@ -244,6 +244,10 @@
       en: ['An effort below Max sets the Claude Code model\'s default.'],
       zh: ['在 Claude Code 选的思考强度（Max 除外）会成为该模型新对话的默认。'],
       'zh-tw': ['在 Claude Code 選的思考強度（Max 除外）會成為該模型新對話的預設。'] }),
+    tip('supervisor-no-window', 'supervisor.md#what-needs-an-open-window', ['workPlan'], {
+      en: ['A supervisor can start a conversation without a VS Code window.'],
+      zh: ['主管能在没有窗口打开的文件夹里开新对话，在后台跑。'],
+      'zh-tw': ['主管能在沒有視窗開著的資料夾裡開新對話，在背景執行。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

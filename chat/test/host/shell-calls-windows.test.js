@@ -112,6 +112,16 @@ test('PowerShell: steward-relay.py with its text piped in', () => {
   assert.deepEqual(scriptRuns(`'x' | py ${RELAY} ${CX}`, 'steward-relay', PS), [{ args: [CX], stdin: 'x\n' }]);
 });
 
+test('PowerShell: steward-relay.js --model with the effort only, with an empty model or with none', () => {
+  /* Windows PowerShell 5.1 drops the empty argument on its way to the script, which then reads no model; the command
+     read back keeps it. Either way the call changes the effort only. --effort alone, with no model, gives the same. */
+  const node = `& 'C:\\Users\\dev\\.agent-tower\\bin\\run-node.cmd' '${HOOKS}\\steward-relay.js'`;
+  const effort = [{ kind: 'model', text: '', fields: { key: CX, model: '', effort: 'high' } }];
+  assert.deepEqual(relayRequests(`${node} --model ${CX} '' --effort high --said-at '2026-01-15 09:30:00 UTC'`, PS), effort);
+  assert.deepEqual(relayRequests(`${node} --model ${CX} --effort high --said-at '2026-01-15 09:30:00 UTC'`, PS), effort);
+  assert.deepEqual(relayRequests(`${node} --model ${CX} --said-at '2026-01-15 09:30:00 UTC'`, PS), [], 'neither a model nor --effort');
+});
+
 test('a POSIX shell reads the same forms as before', () => {
   /* What each form gave before PowerShell was known. */
   const forms = [
@@ -183,10 +193,23 @@ test('an Antigravity supervisor on Windows makes its requests with steward-relay
   const linux = setup(createSuperviseChecks, 'antigravity', AG, 'linux');
   linux.conv.call('run_command', { CommandLine: `@'\nRun the tests.\n'@ | py -3 ${RELAY} ${CX}` });
   assert.equal(await linux.checks.madeRequest(AG, 'relay', 'Run the tests.', { to: CX, action: 'send', asked: false, at: linux.at(), via: 'command' }), false);
+  /* A change of the effort only: the script read no model from either command (PowerShell 5.1 drops ''), and the call
+     it wrote names an empty one. */
+  const effort = { key: CX, model: '', effort: 'high', at: t.at(), via: 'command' };
+  t.conv.call('run_command', { CommandLine: `py -3 ${RELAY} --model ${CX} '' --effort high --said-at '2026-01-15 09:30:00 UTC'` });
+  assert.equal(await t.checks.madeRequest(AG, 'model', '', effort), true, 'with an empty model');
+  t.conv.call('run_command', { CommandLine: `py -3 ${RELAY} --model ${CX} --effort high --said-at '2026-01-15 09:30:00 UTC'` });
+  assert.equal(await t.checks.madeRequest(AG, 'model', '', effort), true, 'with none');
 });
 
 test('the PowerShell form the Antigravity skills teach is one these checks read', () => {
-  const skill = (name) => fs.readFileSync(path.join(__dirname, '..', '..', 'antigravity-plugin', 'agent-work-plan', 'skills', name, 'SKILL.md'), 'utf8');
+  /* A skill's SKILL.md with the files of its references/ folder, which the Antigravity copy moves sections into. */
+  const skill = (name) => {
+    const dir = path.join(__dirname, '..', '..', 'antigravity-plugin', 'agent-work-plan', 'skills', name);
+    const refs = path.join(dir, 'references');
+    const more = fs.existsSync(refs) ? fs.readdirSync(refs).filter((f) => f.endsWith('.md')).sort().map((f) => fs.readFileSync(path.join(refs, f), 'utf8')) : [];
+    return [fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'), ...more].join('\n');
+  };
   /* Each ```powershell block, without the indent of the list item it sits in, its placeholders filled in. */
   const blocks = (text) => [...text.matchAll(/^( *)```powershell\n([\s\S]*?)^\1```$/gm)]
     .map((m) => m[2].split('\n').map((l) => l.slice(m[1].length)).join('\n')

@@ -29,6 +29,7 @@ const url = require('url');
 const paths = require('../paths');
 const ownId = require('../host/source-id');
 const pythons = require('../claude-workplan/pythons');
+const { writeAtomic, renameOver } = require('../../../src/files');
 const { openCodeStarts } = require('./opencode-starts');
 /* The note of the build that put a copy in place (STAGED_BY), the digest of a copy and how two builds compare, as for
    the Claude Code plugin's copy. */
@@ -96,14 +97,7 @@ function writeIfDifferent(file, data) {
     if (fs.readFileSync(file).equals(data)) return false;
   } catch (_) { /* absent */ }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, data);
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
+  writeAtomic(file, data);
   return true;
 }
 
@@ -227,9 +221,9 @@ function install({ root = paths.root(), from = sourceRoot(), build = null, machi
     if (noted && !stamps.newerBuild(me, noted) && !stamps.sameBuild(noted, me) && !stamps.sameFolder(noted, me)) return { dir, changed: false, tie: noted };
     fs.writeFileSync(path.join(next, stamps.STAGED_BY), JSON.stringify(me) + '\n');
     pythons.carry(path.join(to, PLUGIN_ID, 'hooks'), path.join(next, PLUGIN_ID, 'hooks'));
-    try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
-    try { fs.renameSync(next, to); } catch (e) {
-      if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
+    try { renameOver(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    try { renameOver(next, to); } catch (e) {
+      if (aside && !fs.existsSync(to)) { try { renameOver(old, to); aside = false; } catch (_) { /* left beside it */ } }
       /* Another window renamed the same copy into place first. */
       if (stamps.digest(to) !== want) throw e;
     }

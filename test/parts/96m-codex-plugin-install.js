@@ -173,6 +173,64 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     'Interface turns the plan, the brief, the time zone and the search off and marks the plugin unloaded, Essential keeps the plan and the time zone, All everything, and Custom follows each setting');
     eq([v({ mode: 'interface' }).replyImages, v({ mode: 'interface', replyImages: false }).replyImages, v({ mode: 'all', replyImages: false }).replyImages],
       [false, false, false], 'the reply images follow agentTower.chat.replyImages, and Interface features adds no note on them');
+    eq(['interface', 'essential', 'all', 'custom'].map((mode) => v({ mode }).wakeUps).concat(v({ mode: 'custom', wakeUps: false }).wakeUps, v({ mode: 'all', wakeUps: false }).wakeUps),
+      [false, false, true, true, false, true], 'config.json says wake-ups are sent in All features, and in Custom while agentTower.chat.codex.wakeUps is on');
+    /* The MCP server leaves set_wakeup out of its list, and refuses a call of it, while config.json says none is sent. */
+    {
+      const cp = require('child_process');
+      const wakeHome = tmp('codex-home-wakeups');
+      const server = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'plan-mcp.js');
+      const thread = '01a2eeee-0000-7000-8000-0000000002b7';
+      const ask = (env) => {
+        const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
+          { id: 3, method: 'tools/call', params: { name: 'set_wakeup', arguments: { thread, prompt: 'Go on with the work.' } } }];
+        const r = cp.spawnSync(process.execPath, [server], { input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
+          env: { ...process.env, CODEX_HOME: wakeHome, ...env }, encoding: 'utf8', timeout: 60000 });
+        const answers = String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
+        const of = (id) => (answers.find((a) => a.id === id) || {}).result || {};
+        return { listed: (of(2).tools || []).some((x) => x.name === 'set_wakeup'), error: of(3).isError === true, text: ((of(3).content || [])[0] || {}).text || '',
+          file: fs.existsSync(path.join(names.planDir(wakeHome), `${thread}.wakeup`)) };
+      };
+      const wakeMarker = tmp('codex-marker-wakeups');
+      plugin.writeSettings(wakeHome, v({ mode: 'essential' }), { marker: wakeMarker });
+      const off = ask({});
+      plugin.writeSettings(wakeHome, v({ mode: 'all' }), { marker: wakeMarker });
+      const on = ask({});
+      eq([off.listed, off.error, /^Not set: Agent Tower sends no wake-ups/.test(off.text), off.file, on.listed, on.error, /^Wake-up set: /.test(on.text), on.file],
+        [false, true, true, false, true, false, true, true],
+        "Codex's MCP server does not offer set_wakeup while config.json says no wake-up is sent, refuses a call of it saying why, and sets one once they are sent");
+    }
+    /* A server Codex started from an earlier copy of the plugin says so in each supervise_* answer: its own file changed,
+       or Codex's cache has another version's folder made since it started. */
+    {
+      const cp = require('child_process');
+      const cache = tmp('codex-cache-old-copy');
+      const hooksOf = (v) => path.join(cache, v, 'hooks');
+      const from = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks');
+      fs.mkdirSync(hooksOf('1.0.0'), { recursive: true });
+      for (const f of fs.readdirSync(from)) if (fs.statSync(path.join(from, f)).isFile()) fs.copyFileSync(path.join(from, f), path.join(hooksOf('1.0.0'), f));
+      const script = `const m = require(process.argv[1]); const fs = require('fs'); const path = require('path');
+const said = () => m.respond({ method: 'tools/call', params: { name: 'supervise_list', arguments: {} } }).content[0].text;
+const plain = () => m.respond({ method: 'tools/call', params: { name: 'clear_wakeup', arguments: {} } }).content[0].text;
+const out = [m.old_copy(), said().endsWith(m.OLD_COPY)];
+/* The file system's clock is coarser than Date.now(): the later version comes a moment after the server started. */
+const until = Date.now() + 200; while (Date.now() < until) { /* wait */ }
+const next = path.join(process.argv[2], '1.0.1', 'hooks');
+fs.mkdirSync(next, { recursive: true });
+fs.copyFileSync(process.argv[1], path.join(next, 'plan-mcp.js'));
+out.push(m.old_copy(), said().endsWith('\\n\\n' + m.OLD_COPY), plain().includes(m.OLD_COPY));
+fs.rmSync(path.join(process.argv[2], '1.0.1'), { recursive: true });
+out.push(m.old_copy());
+fs.appendFileSync(process.argv[1], '\\n// changed\\n');
+out.push(m.old_copy());
+process.stdout.write(JSON.stringify(out));`;
+      const r = cp.spawnSync(process.execPath, ['-e', script, path.join(hooksOf('1.0.0'), 'plan-mcp.js'), cache],
+        { encoding: 'utf8', env: { ...process.env, CODEX_HOME: tmp('codex-home-old-copy'), CODEX_THREAD_ID: '' }, timeout: 60000 });
+      let got;
+      try { got = JSON.parse(r.stdout); } catch (_) { got = { unparsed: r.stdout, err: (r.stderr || '').slice(-400) }; }
+      eq(got, [false, false, true, true, false, false, true],
+        "Codex's MCP server notes in a supervise_* answer, and no other, that it runs an earlier copy than Codex holds: once another version's folder is made in the cache, or its own file changed");
+    }
     const n = v({ offerMinTurns: 5, offerMinToolCalls: -1, quietWhenReplyMatches: '^relay', compactTokenLimit: 200000 });
     eq([n.offerMinTurns, n.offerMinToolCalls, n.quietWhenReplyMatches, n.compactTokenLimit, v({}).compactTokenLimit],
       [5, 25, '^relay', 200000, 0], 'the thresholds and the quiet pattern are passed on, an unusable one falls back to the plugin\'s default');

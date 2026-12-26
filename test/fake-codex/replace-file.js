@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Putting a file written next to another in its place with rename, for a file other processes read while it is
- * replaced: a window's host record, the plugin's skill list, a kept supervisor choice, a wake-up's record, the
- * AGENTS.md of Codex's home that Codex's settings save, the context windows kept for each model (codex-windows.json).
+ * Putting a file written next to another in its place with rename, for the stand-in Codex app-server's threads.json,
+ * which the session list check reads while it is replaced (session-list.js, windows-renames.js). Agent Tower's own
+ * files are written with src/files.js writeAtomic(), which tries a refused rename again on Windows with waits of its
+ * own.
  *
  * On Windows a rename onto a file fails with EPERM, EBUSY or EACCES while another process has that file open in a way
  * that does not let it be replaced, and programs that look at every new file (an antivirus, the search indexer) open

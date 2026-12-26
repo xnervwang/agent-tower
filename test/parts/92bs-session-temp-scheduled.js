@@ -10,7 +10,8 @@
  * its countdown and its deletion to the host: it does not close it, count it down on a line above the list, tell the
  * user of it, or ask its source to delete it, whatever its due time. Once this window shows it, it is the user's
  * temporary conversation like any other: its countdown is cancelled, and closing its tab starts the usual one, with
- * the notice.
+ * the notice. One a supervisor opened in the conversation host (`by: 'supervisorHost'`, src/agent-host/
+ * host-supervisors.js) is left to the host in the same way, and becomes the user's once this window shows it.
  */
 const path = require('path');
 
@@ -36,7 +37,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const ev = new fake.EventEmitter();
   const conv = (id, o = {}) => Object.assign({ sessionId: id, title: id, cwd: folder, activity: 'stopped', createdAt: now0, lastActiveAt: now0, lastUserAt: now0, lastReplyAt: now0 }, o);
   const src = {
-    protocol: 1, id: 'codex', label: 'codex', features: ['sessions', 'temporary'], sessions: [conv('st1', { title: 'Throwaway 2026-12-19' }), conv('keep', { title: 'Ordinary' })], calls: [],
+    protocol: 1, id: 'codex', label: 'codex', features: ['sessions', 'temporary'], sessions: [conv('st1', { title: 'Throwaway 2026-12-19' }), conv('keep', { title: 'Ordinary' }), conv('sv1', { title: 'Count the rows' })], calls: [],
     listSessions: async () => ({ sessions: src.sessions.slice(), cursor: null }), onDidChangeSessions: ev.event,
     sessionActions: { open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, own: [] },
     runSessionAction: async (action, ids, args) => { src.calls.push([action, ids, args]); return { results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) }; },
@@ -50,8 +51,9 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* The host's record, as schedule-temps.js writes it, in the project of the task's folder. */
   const hostStore = () => S.createStore({ dir: path.join(shared, S.STORE_DIR), key: S.projectOf([folder]).key, now });
-  const hostWrite = (value) => { const s = hostStore(); s.setTemp([['codex', 'st1']], value); s.flush(); s.dispose(); };
+  const hostWrite = (value, id = 'st1') => { const s = hostStore(); s.setTemp([['codex', id]], value); s.flush(); s.dispose(); };
   hostWrite({ by: 'schedule', addedAt: now0 });
+  hostWrite({ by: 'supervisorHost', addedAt: now0 }, 'sv1');
 
   const list = L.createSessionList(host, { now });
   const rowIds = () => list.model().sections.flatMap((x) => x.rows.map((r) => r.id));
@@ -65,6 +67,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const rec = list.store().record('codex', 'st1').temp;
   eq([rec.by, rec.closedAt, rec.deleteAt, told().length, list.model().temps.length, deletes().length], ['schedule', 0, 0, 0, 0, 0],
     'with no window showing it, the list does not close it, tell anyone of it, draw its countdown or delete it: that is the host\'s');
+  const sv = list.store().record('codex', 'sv1').temp;
+  eq([list.isTemporary('codex', 'sv1'), rowIds().includes('sv1'), sv.by, sv.closedAt, sv.deleteAt], [true, false, 'supervisorHost', 0, 0],
+    'and so with one a supervisor opened in the host: temporary, left out of the list, not closed or counted down here');
 
   hostWrite({ by: 'schedule', addedAt: now0, closedAt: now0 + 5 * MIN, deleteAt: now0 + 15 * MIN, title: 'Throwaway 2026-12-19' });
   clock = now0 + 20 * MIN;
@@ -91,5 +96,10 @@ module.exports = async ({ eq, tmp, root }) => {
   await list.refresh();
   await list.deleteDueTemps();
   eq(deletes().map((c) => [c[1], c[2]]), [[['st1'], { temporary: true }]], 'and once it is due this window deletes it, as any temporary conversation');
+  control.setTabs([tab('sv1')], 0);
+  await list.refresh({ relist: true });
+  const svShown = list.store().record('codex', 'sv1').temp;
+  eq([svShown.by, svShown.closedAt, svShown.deleteAt, list.isTemporary('codex', 'sv1')], ['user', 0, 0, true],
+    'once this window shows the one a supervisor opened in the host, it is the user\'s temporary conversation, as a scheduled run\'s is');
   list.dispose();
 };

@@ -373,7 +373,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     const typed = (supSource === 'codex' ? m.codex : m.cc).typed;
     assert.deepEqual([result.outcome, typed.length, typed[0][0]], ['submitted', 1, supSession]);
     assert.ok(typed[0][1].startsWith(`Handoff from "${c.title}" (${c.key}), passed on by Agent Tower. It is not a message from the user`));
-    assert.ok(typed[0][1].endsWith('\nThis belongs to the release work.'));
+    assert.ok(typed[0][1].endsWith(`\nThis belongs to the release work.\n${require('../../src/notices').NOTICE_END}`), 'its text, then the line that says where the notice stops');
   });
 
   test(`${c.name}: a message the supervisor passes on is typed in as the user's, drawn under the supervisor's badge, even when tools run without asking; a forged one is refused`, async (t) => {

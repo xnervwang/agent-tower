@@ -151,7 +151,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
         relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
         [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
         missing(s, ['steward-relay.js', 'steward-peek.js', '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --list', 'run_command',
-          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
+          OPEN.codex, 'Not done: nothing took the request', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
           'The Codex conversations you lead cannot hand you a message this way',
           '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --suggest-title <session id or key>']),
@@ -202,10 +202,10 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
             'if there is none, it has no lead']],
         antigravity: [['`steward-relay.js` refuses a rename', TAB, 'If it has no tab, or it still does not load',
           'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation',
-          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'in the folder the new supervisor should work in',
+          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'open a Claude Code conversation in the project folder they named with `--open <folder> --agent claude`',
           'Close your rows for the moved conversations as dropped', LEAD],
         ['The script refuses a rename', 'Open a conversation only if the user named it', 'waiting in that window', 'For either target',
-          'You may give a conversation you have just opened', 'in the project folder they named', 'if there is none, it has no lead']],
+          'You may give a conversation you have just opened', 'if there is none, it has no lead']],
       };
       want.opencode = want.codex;
       const flatOf = (s) => (s || '').replace(/\s+/g, ' ');

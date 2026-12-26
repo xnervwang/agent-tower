@@ -3,6 +3,12 @@
 
 Notices normally wake you (see Notices).
 
+In Auto mode, or when the channel's `args` in `agentTower.chat.antigravity.channels` include `--sandbox`, agy runs
+commands in its terminal sandbox. The scripts cannot write their request there. If the script prints `Not done: the
+request could not be written (<reason>).` followed by `agy runs commands in its terminal sandbox (with --sandbox in the
+channel's args in agentTower.chat.antigravity.channels, or in Auto mode), which does not let them write here: run this
+command again outside the sandbox, or take --sandbox out of the channel's args and try again.`, follow that instruction.
+
 Agent Tower also tells you when a conversation you lead has stopped with rows in progress or has worked a long time in
 one turn with no change to its plan, so you need no alarm of your own to watch the conversations you lead, also while
 the user is away.

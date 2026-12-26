@@ -104,9 +104,10 @@ function inUse(d) {
 
 /* Who made a conversation temporary: the user from the New bar, its source, a supervisor, the user with Make
    Temporary on an open conversation, or a scheduled task's run, whose conversation the conversation host counts down
-   and deletes until a window shows it (src/agent-host/schedule-temps.js), when it becomes the user's ('user'). A build
-   that does not know 'schedule' reads it as 'user'. */
-const TEMP_BY = ['user', 'source', 'supervisor', 'convert', 'schedule'];
+   and deletes until a window shows it (src/agent-host/schedule-temps.js), when it becomes the user's ('user'), or a
+   supervisor that opened it in the conversation host ('supervisorHost', src/agent-host/host-supervisors.js), which the
+   host keeps in the same way. A build that does not know 'schedule' or 'supervisorHost' reads it as 'user'. */
+const TEMP_BY = ['user', 'source', 'supervisor', 'convert', 'schedule', 'supervisorHost'];
 function tempOf(v) {
   if (!v || typeof v !== 'object') return null;
   const ms = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);

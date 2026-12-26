@@ -1002,6 +1002,18 @@ function supervisorSkill() {
 }
 const skillToldPath = (sessionID) => path.join(plansDir(), 'stewards-told', `${sessionID}.supervisor.json`);
 
+/* This file as the process loaded it. An OpenCode process keeps the tools of the copy of the plugin it loaded, while
+   the skill is read from disk each time it changes (supervisorSkill()): after Agent Tower replaced the copy, a skill of
+   the new one can name a parameter of a supervise_* tool that these tools do not take. The note that goes with the
+   skill then says so (OLD_TOOLS). */
+const digestOf = (file) => { try { return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex'); } catch (_) { return ''; } };
+const LOADED = digestOf(__filename);
+const OLD_TOOLS = 'This OpenCode process loaded an earlier copy of the work plan plugin than the one installed now, so its '
+  + 'supervise_* tools are that copy\'s and may lack a parameter the skill below names. Tell the user in one line that '
+  + "this conversation's OpenCode process has to be started again for the new tools, and until then use only what a tool "
+  + 'takes.';
+const oldTools = () => !!LOADED && digestOf(__filename) !== LOADED;
+
 /*
  * Skill search. The conversation's skill list (plan_common.read_skills) is built from ctx.skill.list(), keeping the
  * skills OpenCode lists to the model whose SKILL.md is on disk; one at a skill:// address has no file and is left out.
@@ -1103,7 +1115,7 @@ function skillNote(sessionID) {
     try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
     log('told', { sessionID, error: String((e && e.message) || e) });
   }
-  return `You are a supervisor: follow the supervisor skill below (version ${skill.version}).\n\n${skill.text}`;
+  return `You are a supervisor: follow the supervisor skill below (version ${skill.version}).${oldTools() ? ` ${OLD_TOOLS}` : ''}\n\n${skill.text}`;
 }
 
 const usable = (s) => !!s && typeof s === 'object' && typeof s.sourceId === 'string' && !!s.sourceId && typeof s.sessionId === 'string' && !!s.sessionId;

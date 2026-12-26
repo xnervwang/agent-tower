@@ -35,8 +35,9 @@
  * in it does not hold that back: closing its page stopped its turn, and deleting it stops the rest. Every refresh asks
  * the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
- * One a scheduled task's run started (`by` 'schedule') the conversation host counts down and deletes while no window
- * has shown it (src/agent-host/schedule-temps.js): the list leaves it out as any temporary conversation and leaves it
+ * One a scheduled task's run started (`by` 'schedule'), or a supervisor opened in the conversation host (`by`
+ * 'supervisorHost'), the conversation host counts down and deletes while no window has shown it
+ * (src/agent-host/schedule-temps.js): the list leaves it out as any temporary conversation and leaves it
  * alone, closing, counting down, telling of and deleting nothing of it; once this window shows it, it becomes the
  * user's (`by` 'user'), its countdown cancelled, and goes as any other from then on.
  *
@@ -66,7 +67,7 @@ const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
 const { fileName: windowEntryName, checkable: checkableEntry } = require('../chat/src/shared/window-entries');
 const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const processLines = require('./process-lines');
-const { sharedHome } = require('./files');
+const { sharedHome, writeAtomic } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
@@ -859,10 +860,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const file = shownFile();
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
+      writeAtomic(file, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
         { project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) })));
-      fs.renameSync(tmp, file);
       shownSig = sig;
       shownAt = now();
     } catch (e) { say(`session list: writing ${file} failed: ${(e && e.message) || e}`); }
@@ -1168,9 +1167,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* Open again once closed: shown here or in another VS Code window, or open in a terminal or the desktop app. A program
      of its own that is still finishing, or the agent's background process, does not count. */
   const tempBack = (r) => r.here || r.elsewhere.some((x) => x.background !== true && ['vscode', 'terminal', 'desktop'].includes(x.kind));
-  /* A scheduled run's temporary conversation that no window has shown: the conversation host's to count down and
-     delete. */
-  const hostHeld = (t) => !!t && t.by === 'schedule';
+  /* A temporary conversation that no window has shown, of a scheduled run's or of a supervisor's that the conversation
+     host opened: the host's to count down and delete. */
+  const hostHeld = (t) => !!t && (t.by === 'schedule' || t.by === 'supervisorHost');
   /* Whether the rows of source `sourceId` can be older than what it has said since: it changed after it was last asked,
      a reading asked since has not been taken yet (one on its way, one that missed or failed, a late answer), or the last
      reading taken is not the one the rows were made of. */
@@ -1260,7 +1259,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         setRowTemp(r, t);
         r.temp = t;
         tempSeenHere.add(r.key);
-        say(`session list: "${r.title || r.sessionId}", a scheduled task's temporary conversation, is shown here; it is the user's now, and its countdown is cancelled`);
+        say(`session list: "${r.title || r.sessionId}", a temporary conversation the conversation host kept, is shown here; it is the user's now, and its countdown is cancelled`);
         continue;
       }
       if (r.here) tempSeenHere.add(r.key);

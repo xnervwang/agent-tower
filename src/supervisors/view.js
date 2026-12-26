@@ -377,7 +377,7 @@ function body(m) {
   const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. `
     + `One that isn't open counts toward the list's limit of ${table.MAX_ACTIVE} active conversations only while it is active otherwise.`)}">${m.closed} not open</span>` : '';
   const active = m.count && typeof m.active === 'number' && m.active < m.count ? `, <span class="active" data-why="${esc(`${m.active} of the ${m.count} conversations on this list ${m.active === 1 ? 'is' : 'are'} active: `
-    + `${ACTIVE_WHAT}. A list can have ${table.MAX_ACTIVE} active conversations at most; the others don't count toward that.`)}">${m.active} active</span>` : '';
+    + `${ACTIVE_WHAT}. Once the list has ${table.MAX_ACTIVE} active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed ${table.MAX_ACTIVE} for a while. The others don't count toward the limit.`)}">${m.active} active</span>` : '';
   const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`

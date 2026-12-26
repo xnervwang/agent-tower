@@ -43,6 +43,15 @@ const realHome = require('./lib/real-home');
 const { pack, median, about } = require('./lib/shards');
 const { descriptorOf, holdersOf } = require('./lib/pipe-holders');
 
+/* A signal sent to pid 0 goes to the whole process group of the process sending it: a part that does so, with a pid
+   it meant to fill in, ends this run, the other shards and what started them. Such a call throws in a part instead.
+   Signal 0 only asks whether the group's processes exist, so it goes through. */
+const kill = process.kill.bind(process);
+process.kill = function guardedKill(pid, signal) {
+  if (Number(pid) === 0 && signal !== 0 && signal !== '0') throw new Error(`process.kill(${pid}, ${signal === undefined ? 'SIGTERM' : signal}) would signal this test run's own process group`);
+  return signal === undefined ? kill(pid) : kill(pid, signal);
+};
+
 const root = path.join(__dirname, '..');
 const dir = path.join(__dirname, 'parts');
 /* The environment as this run found it, for the processes of its shards: each makes its own scratch folder. */

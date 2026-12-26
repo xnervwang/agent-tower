@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* With the service's count of the active ones (service.js activeOf), the heading gives it after the count. */
   const ma = view.model(svc({ 'codex:S1': sup(['codex:C1', 'codex:A1', 'codex:A2']) }, {}, { activeOf: () => ['codex:A1', 'codex:A2'] }), front, { windows });
   eq([ma.active, view.body(ma).includes('<span>: 3, <span class="active" data-why="2 of the 3 conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, '
-    + 'running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don&#39;t count toward that.">2 active</span>, ')],
+    + 'running background work it started, put on the list in the last hour, or active in the last hour. Once the list has 100 active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed 100 for a while. The others don&#39;t count toward the limit.">2 active</span>, ')],
   [2, true], 'the heading counts the active ones after the whole list, its hover saying what is active and that the limit of 100 counts only those');
   const allActive = view.model(svc({ 'codex:S1': sup(['codex:A1', 'codex:A2']) }, {}, { activeOf: () => ['codex:A1', 'codex:A2'] }), front, { windows });
   eq([allActive.active, view.body(allActive).includes('class="active"'), /<span>: 2(<\/span>|, \d+ observed)/.test(view.body(allActive))], [2, false, true],

@@ -6,7 +6,7 @@
 /*
  * A stand-in for Windows refusing to replace a file another process has open, preloaded (node -r) into a run of
  * test/check.js by test/parts/96u-codex-windows.js. Renames onto a file named threads.json fail as Windows fails them,
- * and renames are retried as on Windows (src/engines/codex/replace-file.js onWindows). FAKE_WINDOWS_RENAMES says how:
+ * and renames are retried as on Windows (replace-file.js onWindows). FAKE_WINDOWS_RENAMES says how:
  *
  *   twice    each such rename fails twice, with EPERM and then EBUSY, and then goes through
  *   unlock   a rename that would take failList out of the file fails every time, the others go through
@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 
-require(path.join(__dirname, '..', '..', 'src', 'engines', 'codex', 'replace-file.js')).onWindows = true;
+require(path.join(__dirname, 'replace-file.js')).onWindows = true;
 
 const mode = process.env.FAKE_WINDOWS_RENAMES || '';
 const logFile = process.env.FAKE_WINDOWS_RENAMES_LOG || '';

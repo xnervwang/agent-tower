@@ -52,6 +52,7 @@
  *     EOF
  *     run-node steward-relay.js --model <session id or key> <model or ''> [--effort <effort>] --said-at <time>
  *         [<plugin data directory>]
+ *     run-node steward-relay.js --model <session id or key> --effort <effort> --said-at <time> [<plugin data directory>]
  *
  * Run from the steward conversation: its session id comes from the variable its agent names in plan_agent.SELF_ENV,
  * CLAUDE_CODE_SESSION_ID in Claude Code, and its requests name it by its key (caller()), a Claude Code session id or
@@ -200,14 +201,17 @@
  * --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
  * VS Code window that shows this steward to put it in Agent Tower's Answer view as a draft for the question on that row,
  * given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
- * the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
+ * the window drafted the answer. If no window showing this steward takes the request, the script prints that none did;
+ * where the conversation host carries it out and no window shows this steward, a window that shows that conversation, or
+ * else another window, takes it, and the script says which.
  *
  * --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> asks for the conversation to use that
- * model, that effort or both from its next message; an empty model ('') changes only the effort. It is for a change the
- * user asked for, so --said-at is required: the time steward-peek.js --said <this steward's session id> prints for the
- * user's message, or that time in epoch milliseconds. supervising.request_model writes the request, first checking the
- * model and the effort against the choices in the conversation's model record when it has any; the window does the rest,
- * through Agent Tower for another agent's conversation.
+ * model, that effort or both from its next message; an empty model ('') changes only the effort, and so does --effort
+ * with no model, the form for Windows PowerShell 5.1, which drops an empty argument on its way to a program. It is for
+ * a change the user asked for, so --said-at is required: the time steward-peek.js --said <this steward's session id>
+ * prints for the user's message, or that time in epoch milliseconds. supervising.request_model writes the request,
+ * first checking the model and the effort against the choices in the conversation's model record when it has any; the
+ * window does the rest, through Agent Tower for another agent's conversation.
  *
  * A key "<source id>:<session id>" (steward_table.js) names another agent's conversation. An OpenCode session id, which
  * starts with ses_, also names one alone, and so does a Codex thread id or an Antigravity session id that this steward's
@@ -308,13 +312,14 @@ const SHOWN = {
   front: ' Its tab opened in front, and its window was brought to the front.',
 };
 const LEADS = ' You are its lead supervisor.';
-/* For a conversation the window opened without ticking it. */
+/* For a conversation the window opened without ticking it. Room on a full list is the user's to make: --drop is carried
+   out only at the user's request. */
 const NOT_TICKED = ' It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in '
-  + 'brackets, then run --take for this one; when your list has 100 active conversations, untick another '
-  + 'with --drop first.';
+  + 'brackets, then run --take for this one; when your list has 100 active conversations, first ask the user to untick '
+  + 'one in the Supervisor panel, or wait until one is no longer active.';
 const NOT_TICKED_UNSAID = ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no '
-  + 'reason. If your list has 100 active conversations, untick another with --drop, then run --take for '
-  + 'this one.';
+  + 'reason. If your list has 100 active conversations, ask the user to untick one in the Supervisor panel, or wait until '
+  + 'one is no longer active; then run --take for this one.';
 const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
   + 'your list held 1000 conversations, the most it can hold.';
 const DONE = {
@@ -324,6 +329,16 @@ const DONE = {
 const DRAFTED_HERE = 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in the VS Code window that '
   + 'shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one '
   + 'line that it is there.';
+/* Where the conversation host put it in another window's Answer view, as its answer says (`where`). */
+const DRAFTED_IN = {
+  conversation: 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in the VS Code window that '
+    + 'shows that conversation, since no VS Code window shows you. Nothing was sent; the user may change it and send it '
+    + 'as their own answer. Tell the user in one line that it is there, in the window that shows that conversation.',
+  other: 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in a VS Code window that shows '
+    + 'neither you nor that conversation, since no window that shows either took it. Nothing was sent; the user may '
+    + 'change it and send it as their own answer. Tell the user in one line that it is in the Answer view of another '
+    + 'VS Code window.',
+};
 const DRAFT_NOT = {
   kept: 'Not drafted: the user has written their own answer to it there, and that stays.',
   notAsked: 'Not drafted: %s.',
@@ -962,6 +977,9 @@ function model(args) {
   }
   /* A model id is never an absolute path, so one last is the plugin data directory. */
   const [data, sup] = folders(rest.length > 1 && isabs(rest[rest.length - 1]) ? rest.pop() : '');
+  /* With no model, --effort changes the effort only, as an empty model does: Windows PowerShell 5.1 drops an empty
+     argument on its way to a program, so '' cannot say that there. */
+  if (rest.length === 1 && own(given, '--effort')) rest.push('');
   if (rest.some((a) => [...FLAGS, ...MODIFIERS, ...VALUED].includes(a)) || rest.length !== 2) {
     print(USAGE);
     return 2;
@@ -1336,12 +1354,17 @@ function run(argv) {
       }
       if (drafting) {
         if (outcome === 'drafted') {
-          print(DRAFTED_HERE);
+          print(lookup(DRAFTED_IN, get(r, 'where'), DRAFTED_HERE));
           return 0;
         }
         const said = lookup(DRAFT_NOT, outcome, 'Not drafted: %s.');
         print(said.includes('%s') ? fmt(said, end(or(reason, outcome)).replace(/\.+$/, '')) : said);
         return 1;
+      }
+      /* With a reason, the conversation had no tab, and the reason says what closing it did. */
+      if (outcome === 'submitted' && action === '--close' && truthy(reason)) {
+        print(fmt('Closed: %s', end(reason)));
+        return 0;
       }
       if (outcome === 'submitted') {
         const made = !temporary ? '' : get(r, 'temporary') === true ? TEMPORARY
@@ -1357,6 +1380,16 @@ function run(argv) {
           print(key ? fmt('Its key: %s', key) : truthy(sid) ? fmt('Session id: %s', sid) : 'Its session id was not known yet; it is in the Supervisor panel.');
         }
         return 0;
+      }
+      /* Started, its first message not sent: it is there, under its session id, for a --resume rather than another
+         --open. */
+      const sid = opening ? or(get(r, 'sessionId'), '') : '';
+      if (opening && get(r, 'opened') === true && typeof sid === 'string' && sid) {
+        const key = typeof get(r, 'key') === 'string' ? r.key : '';
+        print(fmt('Opened a new conversation %s, but %s: %s.%s', get(r, 'shown') === 'none' ? 'with no tab' : 'in a VS Code window',
+          outcome === 'uncertain' ? 'it is unclear whether the message was sent' : 'the message was not sent', end(or(reason, outcome)).replace(/\.+$/, ''), ticked_said(r)));
+        print(key ? fmt('Its key: %s', key) : fmt('Session id: %s', sid));
+        return 1;
       }
       print(hinted(fmt('%s: %s', outcome !== 'uncertain' ? 'Not done' : SAID.uncertain, or(reason, outcome)), given, target));
       return 1;
@@ -1375,10 +1408,8 @@ function run(argv) {
     }
     return 1;
   }
-  if (opening) {
-    print(fmt('Not done: no VS Code window whose first folder is %s took the request. Run --windows to see the open ones.',
-      own(chosen, 'worktree') ? 'in that folder\'s git repository' : 'that folder'));
-  } else if (other || drafting) {
+  /* The window that shows this steward takes its requests, an --open's too, whatever folder it names. */
+  if (opening || other || drafting) {
     print(fmt('Not done: nothing took the request. %s.', fmt(steward_table.CARRIED_BY, 'this supervisor')) + old_build(sup, me));
   } else if (handing) {
     print(fmt('Not done: nothing took the request. %s.', fmt(steward_table.CARRIED_BY, 'the conversation handing it off')) + NOT_HANDED);

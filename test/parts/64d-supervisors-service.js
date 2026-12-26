@@ -7,7 +7,8 @@
  * The supervisors while Agent Tower keeps them (src/supervisors/service.js, relay.js, notices.js), with a stand-in
  * session table and stand-ins for what a window does: a supervisor's request confirmed by its own source and carried
  * out, signed with the line that names the supervisor, once per call; refused when the source does not confirm it, when
- * another supervisor leads, and for a list change the user did not ask for; a take-over asked, agreed and handed over; a
+ * another supervisor leads, and for a list change the user did not ask for or that names a title more than one
+ * conversation has, each of those then named by its key and folder; a take-over asked, agreed and handed over; a
  * close, a handoff, and a move whose call does not match, refused; the notices of a turn the supervisor started and of a wait; the switches; and
  * what the core's stewardsOf() and managedBy() are given.
  */
@@ -106,6 +107,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await w.svc.pass();
     eq([answer(w, drop).outcome, /more than 30 minutes older/.test(answer(w, drop).reason), table.read(w.dir)[SUP].manages], ['refused', true, [M, N]],
       'a list change is refused when the user last typed there more than 30 minutes before');
+    /* A title more than one conversation has: the supervisor has no other way to learn the key of one off its list. */
+    const L = S(8);
+    w.add(S(6), { title: 'Release notes', cwd: '/w/app' }); w.add(S(7), { title: 'Release notes', cwd: '/w/docs' });
+    table.setManaged(SUP, [M, N, L], { [M]: 'Fix the build', [N]: 'Docs pass', [L]: 'Release notes' }, { dir: w.dir, now: 1 });
+    w.svc.refresh();
+    const twice = w.svc.list(SUP, 'take', 'Release notes');
+    eq([twice.outcome, twice.reason], ['refused', `3 conversations have the title "Release notes": ${S(6)} (in /w/app), ${S(7)} (in /w/docs), `
+      + `${L} (folder not known); name one by its key`],
+    'a title more than one conversation has is refused with the key and the folder of each, the folder of one known only by its name on the list not known');
   }
 
   /* ── Taking a conversation over, with the user's yes, and the hand-over ── */

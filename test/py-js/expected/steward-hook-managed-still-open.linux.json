@@ -8,5 +8,5 @@
  },
  "status": 0,
  "stderr": "",
- "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"Your lead supervisor is still \\\"Release supervisor\\\" (11111111-0000-4000-8000-111111111111). Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement.\"}}\n"
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"Your lead supervisor is still \\\"Release supervisor\\\" (11111111-0000-4000-8000-111111111111). Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. When you have done what a message of its asked, send it one message between conversations through Agent Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands the work back. Send it no other progress.\"}}\n"
 }

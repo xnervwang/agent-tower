@@ -36,6 +36,7 @@ const path = require('path');
 const codexPlans = require('../engines/codex/plugin-plans');
 const claudeData = require('../engines/claude/data-merge');
 const engineRegistry = require('../engines/registry');
+const files = require('../files');
 
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* Names                                                                                                            */
@@ -259,15 +260,8 @@ function walk(root, skip = () => false) {
    too unless `keepTimes` is false. */
 function writeAtomic(file, data, like, keepTimes = true) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.migrate-${process.pid}-${random()}.tmp`;
-  try {
-    fs.writeFileSync(tmp, data);
-    if (like) { fs.chmodSync(tmp, like.mode & 0o7777); if (keepTimes) fs.utimesSync(tmp, like.atime, like.mtime); }
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
+  const prepare = (tmp) => { fs.chmodSync(tmp, like.mode & 0o7777); if (keepTimes) fs.utimesSync(tmp, like.atime, like.mtime); };
+  files.writeAtomic(file, data, undefined, like ? { prepare } : {});
 }
 
 /* Copies `from` to `to` with its mode and times, through a temporary name. */

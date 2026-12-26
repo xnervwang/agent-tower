@@ -100,10 +100,12 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     ]);
     kids.push(a.pid, b.pid, c.pid);
     eq([a.pid > 0, b.pid > 0, c.pid > 0], [true, true, true], 'set up: each conversation\'s detached command is listed as running');
+    /* A command not seen running has no pid to end, and what follows would only time out. */
+    if (!(a.pid > 0 && b.pid > 0 && c.pid > 0)) return;
     /* The third one the host lets go of before its command ends. */
     api.close(key(c.id), {});
     await until(() => !recOf(c.id));
-    for (const x of [a, b, c]) { try { process.kill(x.pid, 'SIGTERM'); } catch (_) { /* gone */ } }
+    for (const x of [a, b, c]) { try { if (x.pid > 0) process.kill(x.pid, 'SIGTERM'); } catch (_) { /* gone */ } }
     const both = await until(() => told(a.events).length > 0 && told(b.events).length > 0, 90000, 200);
     /* The tab's copy of its notice comes after the host's; the pause after it is for a notice that should not come. */
     await until(() => told(b.seen).length > 0, 90000, 200);
@@ -115,7 +117,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   } catch (e) {
     bad(`the host's Claude Code notices of detached commands: ${(e && e.stack) || e}; host log: ${hostLog.slice(-6).join(' | ').slice(0, 800)}`);
   } finally {
-    for (const pid of kids) { try { if (pid) process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
+    for (const pid of kids) { try { if (pid > 0) process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
     await w.dispose();
     host.close({});
     await wait(300);

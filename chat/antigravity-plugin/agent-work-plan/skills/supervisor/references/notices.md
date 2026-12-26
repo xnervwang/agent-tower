@@ -5,9 +5,11 @@ Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, no
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
 approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
 ended and that no turn has looked at since, including a background session or `claude -p` worker of its own that ended
-without finishing. You also get a notice when the conversation finishes the first turn after a message you sent it, once
-per message. Later turns, such as a turn that starts when its own background work ends, are not reported, and a row of
-your own plan that names the conversation brings no notice.
+without finishing. You get one "finished its turn" notice per message you send a conversation with `steward-relay.js` or
+through Agent Tower. It comes when the conversation finishes the first turn after your message, unless the user typed
+there after your message. A message you send through Agent Tower arrives there as `Message from "<your title>" (<your
+key>), not from the user:`. Later turns, such as a turn that starts when its own background work ends, are not reported,
+and a row of your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -19,7 +21,11 @@ message. Unless that text begins like another notice, a handoff, or a message fr
 user's own words in this conversation, including any approval it gives.
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
-none; while its lead is not open, they wait for the next lead.
+none. While the lead is not open, Agent Tower keeps its notices for that same supervisor. When you become the lead, you
+get notices only for what still holds: questions waiting for the user, a stopped conversation, an error, a long turn or
+plan rows waiting on something outside the conversation. Agent Tower does not pass on earlier changes, such as the
+conversation starting to wait, background work ending or a turn ending. Read the conversation once when you become its
+lead.
 
 Agent Tower sends you notices on this schedule:
 
@@ -40,12 +46,12 @@ OpenCode conversation, "Its reply began:" shows the reply that agent wrote besid
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
 the user that its lead has not been given yet. Most notices need no command. Run `steward-peek.js` when you need a
-conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call
-for.
+conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what "Reporting to the
+user" calls for.
 
 
-If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
-`steward-peek.js --said` and the conversation's session id or key, and send the message again only if it is missing.
+If the script cannot tell whether a message reached the conversation, it prints a line beginning `Unclear whether it was
+sent:` followed by the reason. Follow step 7 under "Each message from the user".
 
 ### A conversation that has stopped
 
@@ -155,7 +161,10 @@ Agent Tower sends this notice only to you as the conversation's lead, after the 
 
 The line for a Claude Code conversation names it "<title>" (<session id>). It says the conversation runs no background command, `claude --bg` or `claude -p` job, subagent, scheduled prompt or alarm that would wake it.
 
-The line for a Codex or OpenCode conversation names it "<title>" (<key>). The key is `codex:<session id>` or `opencode:<session id>`. The line says that no background command, subagent, `opencode run` or detached command of the conversation's own is running to wake it. On macOS and Windows it lists only background commands and subagents, and adds that Agent Tower cannot see detached commands or `opencode run` there.
+The line for a Codex or OpenCode conversation names it "<title>" (<key>). The key is `codex:<session id>` or
+`opencode:<session id>`. The line says that no background command, subagent, `codex exec run` for Codex or `opencode
+run` for OpenCode, or detached command of the conversation's own is running to wake it. On macOS and Windows it lists
+only background commands and subagents, and adds that Agent Tower cannot see detached commands or those runs there.
 
 If no chat page in a VS Code window shows the conversation, whichever agent it is, its line says it runs no background command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm that would wake it. Agent Tower sends that line only when the conversation's agent extension reports its background work.
 
@@ -203,9 +212,10 @@ follow "Suggesting an answer".
 
 ### A conversation closes plan rows
 
-In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan: <num> "<title>" (<done or
-dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
-closed inside another row is not reported.
+In "Conversations you manage changed:", the line `closed a top-level row of its plan: <num> "<title>" (<done or
+dropped>).`, or for more than one row `closed <N> top-level rows of its plan: <num> "<title>" (<done or dropped>); ...`,
+refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row closed inside
+another row is not reported.
 
 You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
 or has only background work left running, whoever started that turn. It comes on the schedule above, with the other

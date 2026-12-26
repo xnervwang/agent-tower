@@ -45,7 +45,8 @@
  * (COMPACTED_SUFFIX, written by resume-work-plan).
  *
  * For a conversation the steward observes, the line also names its lead (steward_table). The seen file keeps each
- * conversation's role too, so the turn after one changes says so once.
+ * conversation's role too, so the turn after one changes says so once, with the whole list, also for a conversation the
+ * list leaves out: a steward that loses a lead is told nowhere else.
  *
  * Both forms start with lead(), which also gives RELAYED: a message the lead passes on with steward-relay.js (or, for a
  * steward with the supervise_* tools, with supervise_relay) is the user's own in that conversation.
@@ -62,8 +63,19 @@
  * one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
  *
  * A running steward keeps following the steward skill it loaded, even after an update of Agent Tower brings a new one.
- * The seen file keeps a short hash of the skill the steward was last told about. When the hash differs, or the seen file
- * is from a build that kept none, the turn also gives SKILL_CHANGED, which tells it to load the skill again.
+ * The seen file keeps a short hash of the skill the steward was last told about (`skill`; with Antigravity's, the files
+ * in references/ beside it count too). When the hash differs, or the seen file is from a build that kept none, the turn
+ * also gives SKILL_CHANGED with the skill file's path, which tells it to read the file again. Claude Code's Skill tool
+ * gives back the copy a conversation loaded before, and compaction keeps that copy, so a Claude Code steward is told
+ * to read the file with its Read tool. The seen file also keeps the hash of the skill a Claude Code steward loaded
+ * (`skillHeld`: the one it was first told about, or for a seen file from a build that kept none the one in `skill`);
+ * on the turn after a compaction, while that one is not the skill installed now, the turn gives SKILL_BEHIND, which
+ * tells it to read the file again. A Codex steward read the skill with its shell, which a compaction drops from its
+ * context: the turn after one gives SKILL_COMPACTED, which names the file to read again.
+ *
+ * The note about conversations the New conversations switch added names each other steward with its folder and its
+ * plan's summary: another agent's steward has no plan recorded in the table, so it is looked for by its session id in
+ * the folders that agent's plans are in (supervisor_plan()).
  *
  * The files it reads are read as Python's json.load() read them: a number written with a fraction or an exponent is a
  * float (pycompat.PyFloat), NaN and Infinity are read, and a file that is not UTF-8 or starts with a byte order mark does
@@ -101,6 +113,7 @@ let proc_alive;
 let agent_states;
 let A;
 let steward_table;
+let source_ids;
 function load() {
   crypto = require('crypto');
   P = require('./pycompat');
@@ -109,6 +122,7 @@ function load() {
   agent_states = require('./agent_states');
   A = require('./plan_agent');
   steward_table = require('./steward_table');
+  source_ids = require('./source_ids');
 }
 
 const SEEN_SUFFIX = '.steward-seen';
@@ -116,6 +130,16 @@ const MAX_LISTED = 30;
 // A conversation on a list is active for this long after it joined it and after its last activity (Agent Tower's
 // src/supervisors/service.js JUST_TICKED_MS and RECENT_MS).
 const ACTIVE_MS = 3600 * 1000;
+// How Claude Code names the project folder of a conversation's folder: what it puts between a folder's project name and
+// a worktree's name, and the length past which it cuts the name and adds a hash (src/engines/claude/sessions.js
+// WORKTREES_NAME and NAME_MAX).
+const WORKTREES_NAME = '--claude-worktrees-';
+const PROJECT_NAME_MAX = 200;
+// How much of a Claude Code transcript is read for the time of its last message, as Agent Tower's session list reads
+// it (src/engines/claude/sessions.js HEAD_BYTES, TAIL_BYTES and LONG_TAIL_BYTES).
+const HEAD_BYTES = 65536;
+const TAIL_BYTES = 256 * 1024;
+const LONG_TAIL_BYTES = 4 << 20;
 // The states() words of a Claude Code conversation at work or waiting for the user, and the activities of another
 // agent's in agent_states.read().
 const BUSY_WORDS = ['working', 'running a command', 'waiting for the user', 'running'];
@@ -138,10 +162,23 @@ const RELAY = join(HOOKS, 'steward-relay.js');
 // named after its folder, and an older plugin shipped this one as "steward".
 const SKILLS = ['supervisor', 'steward'].map((name) => join(path.dirname(HOOKS), 'skills', name, 'SKILL.md'))
   .concat([join(path.dirname(path.dirname(HOOKS)), 'skills', 'supervisor', 'SKILL.md')]);
-const SKILL_CHANGED = 'The supervisor skill has changed since your previous turn (it is now version %s): load it again with the '
-  + 'Skill tool before you act, and follow the new one where the two differ.';
-const SKILL_CHANGED_ELSEWHERE = 'The supervisor skill has changed since your previous turn (it is now version %s): read it '
+// The skill-changed lines name the file to read (skill_where()). Claude Code's Skill tool gives back the copy the
+// conversation loaded before, so a Claude Code supervisor is told to read the file with its Read tool.
+const SKILL_CHANGED = 'The supervisor skill has changed since your previous turn (it is now version %s). The Skill '
+  + 'tool gives back the copy this conversation loaded before, so read %s with the Read tool before you act, and follow '
+  + 'the new one where the two differ.';
+const SKILL_CHANGED_ELSEWHERE = 'The supervisor skill has changed since your previous turn (it is now version %s): read %s '
   + 'again before you act, and follow the new one where the two differ.';
+// After a compaction, the copy a Claude Code supervisor loaded is the one in its context again (skillHeld).
+const SKILL_BEHIND = 'The supervisor skill this conversation loaded is older than the one installed now (version %s), and '
+  + 'after the compaction that older copy is what your context and the Skill tool hold: read %s with the Read tool before '
+  + 'you act, and follow the new one where the two differ.';
+// After a compaction of a Codex supervisor, which read the skill with its shell: the compaction drops what it read.
+// OpenCode's plugin puts the whole skill back into the context after a compaction itself.
+const SKILL_COMPACTED = 'Your context was compacted since your previous turn, and the supervisor skill (version %s) you read '
+  + 'before is no longer in it: read %s again before you act.';
+// skill_where() for a skill with a references/ folder beside it, as Antigravity's has.
+const SKILL_WITH_REFERENCES = '%s and the files in %s that you read from it';
 const WORKING_FILE = 'working.json';
 const OTHERS_HINT = 'While one of the conversations of other agents above waits at a prompt for tool approval or an answer to a '
   + 'question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
@@ -162,7 +199,12 @@ const NO_LEAD = 'No supervisor watches this conversation now; put questions for 
 const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in public only on the user\'s own words: what the user '
   + 'types here, or what your lead supervisor\'s messages say apart from sentences marked as the supervisor\'s '
   + 'arrangement.';
-const FIRST_LINE = '`Sent by the supervisor "<title>" (<session id>) for the user:`';
+// How a managed conversation hands work back to its lead, in the whole note (watched()) and while the lead is open in
+// the one-line note (still_led()).
+const HAND_BACK = 'When you have done what a message of its asked, send it one message between conversations through Agent '
+  + 'Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
+  + 'the work back. Send it no other progress.';
+const FIRST_LINE ='`Sent by the supervisor "<title>" (<session id>) for the user:`';
 const FIRST_LINE_KEY = '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`';
 const TOLD_NOTE = 'This note was left for you while no window had this conversation open:';
 const JOINED = 'joined through New conversations';
@@ -668,19 +710,182 @@ function plan_of(m, directory, ...rest) {
   return or(get(or(paths, {}), m), steward_table.is_other(m) ? '' : join(or(claude, directory), `${m}.json`));
 }
 
+/* The folders of Claude Code's projects folder, where its transcripts are, in the order the system lists them; none when
+   it cannot be listed. */
+function project_dirs() {
+  try {
+    return listdir(join(claude_dir(), 'projects'));
+  } catch (e) {
+    if (os_error(e)) return [];
+    throw e;
+  }
+}
+
+/* A line of a transcript as a record, or null; the record's time in milliseconds, 0 when it has none that parses (to
+   the second, by plan_common.epoch()); and whether it is a message, of the user or of Claude and not a sidechain's or a
+   meta one: as Agent Tower's session list reads them (src/engines/claude/sessions.js parse, timeOf and isMessage). */
+function transcript_record(line) {
+  if (!line || line[0] !== '{') return null;
+  try {
+    return JSON.parse(line);
+  } catch (_) {
+    return null;
+  }
+}
+const record_time = (r) => {
+  const at = r && r.timestamp ? C.epoch(r.timestamp) : null;
+  return at !== null && at > 0 ? at * 1000 : 0;
+};
+const is_message = (r) => !!r && (r.type === 'user' || r.type === 'assistant') && r.isSidechain !== true && !r.isMeta;
+
+/* The time of the last message with a time in `lines` of a transcript, the newest last; 0 when there is none. */
+function last_message(lines) {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const l = lines[i];
+    if (!l || !(l.includes('"type":"user"') || l.includes('"type":"assistant"'))) continue;
+    const r = transcript_record(l);
+    if (is_message(r) && record_time(r)) return record_time(r);
+  }
+  return 0;
+}
+
+/**
+ * folder_projects(folders, dirs): those of `dirs` (project_dirs()) in which Claude Code keeps the transcripts of a
+ * conversation run in one of `folders` or in a worktree it made in one, as src/engines/claude/sessions.js
+ * folderProjects() finds them: the one named after the folder, or after its real path, with each character but a letter
+ * or a digit made a dash, and those whose names start with that name and WORKTREES_NAME. A name past PROJECT_NAME_MAX
+ * is cut there and followed by a hash, so for such a folder each one whose name starts with the cut name and a dash is
+ * taken. Where file names have no case (Windows and macOS), case does not count.
+ */
+function folder_projects(folders, dirs) {
+  const fold = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
+  const names = new Set();
+  for (const f of folders) {
+    if (typeof f !== 'string' || !f) continue;
+    let real = f;
+    try {
+      real = fs.realpathSync(f);
+    } catch (e) {
+      if (!os_error(e)) throw e;
+    }
+    for (const form of [f, real]) {
+      const name = fold(form.replace(/[^a-zA-Z0-9]/g, '-'));
+      if (name && !/^-+$/.test(name)) names.add(name);
+    }
+  }
+  if (!names.size) return [];
+  const takes = (n, name) => (name.length > PROJECT_NAME_MAX ? n.startsWith(`${name.slice(0, PROJECT_NAME_MAX)}-`)
+    : n === name || n.startsWith(name + WORKTREES_NAME));
+  return dirs.filter((d) => {
+    const n = fold(d);
+    for (const name of names) if (takes(n, name)) return true;
+    return false;
+  });
+}
+
+/* Session id -> the folders the records of claude processes give for it (their cwd). */
+function session_folders() {
+  const out = new Map();
+  const folder = join(claude_dir(), 'sessions');
+  for (const name of session_records() || []) {
+    let rec;
+    try {
+      rec = load_file(join(folder, name));
+    } catch (e) {
+      if (os_error(e) || value_error(e)) continue;
+      throw e;
+    }
+    if (!is_dict(rec) || typeof get(rec, 'cwd') !== 'string') continue;
+    const sid = py_str(or(get(rec, 'sessionId'), '')).toLowerCase();
+    out.set(sid, (out.get(sid) || []).concat([rec.cwd]));
+  }
+  return out;
+}
+
+/**
+ * message_at(sid, dirs, after, first=null): when Claude Code conversation `sid` last had a message, from its
+ * transcripts in `dirs` (project_dirs()), as Agent Tower's session list gives a transcript's lastActiveAt, which
+ * src/supervisors/service.js isActive() goes by once no process runs it (src/engines/claude/sessions.js readFacts): the
+ * time of the last message in the last TAIL_BYTES of the transcript, or of LONG_TAIL_BYTES when those hold none; when
+ * neither does, that of its first record with a time, if its first HEAD_BYTES hold a message; 0 for none. A transcript
+ * written before `after` is not read, since none of its messages can be newer. Of a transcript in more than one of the
+ * folders read, the latest counts. Only `first` (the folders folder_projects() gives for the folders it may run in) is
+ * read when one of them holds a transcript of it.
+ */
+function message_at(sid, dirs, after, ...rest) {
+  const { first } = args_of(rest, ['first'], { first: null });
+  return message_where(sid, dirs, after, first)[0];
+}
+
+/* [message_at(sid, dirs, after, first), the folder that held the transcript it read the time from, or one that held a
+   transcript of `sid` when none was read, "" when none held one]. */
+function message_where(sid, dirs, after, first) {
+  if (first && first.length) {
+    const found = message_in(sid, first, after);
+    if (found[1]) return found;
+  }
+  return message_in(sid, dirs, after);
+}
+
+/* message_where() for the folders of `dirs` alone. */
+function message_in(sid, dirs, after) {
+  const projects = join(claude_dir(), 'projects');
+  let best = 0;
+  let held = '';
+  for (const d of dirs) {
+    let fd = null;
+    try {
+      fd = fs.openSync(join(projects, d, `${sid}.jsonl`), 'r');
+      const st = fs.fstatSync(fd);
+      if (!st.isFile()) continue;
+      if (!held) held = d;
+      if (st.mtimeMs < after) continue;
+      const read = (at, len) => {
+        const b = Buffer.alloc(len);
+        return b.toString('utf8', 0, fs.readSync(fd, b, 0, len, at));
+      };
+      const tail = (len) => {
+        const lines = read(st.size - len, len).split('\n');
+        if (len < st.size) lines.shift();
+        return lines;
+      };
+      let at = last_message(tail(Math.min(st.size, TAIL_BYTES)));
+      if (!at && TAIL_BYTES < st.size) at = last_message(tail(Math.min(st.size, LONG_TAIL_BYTES)));
+      if (!at) {
+        const head = read(0, Math.min(st.size, HEAD_BYTES)).split('\n');
+        if (HEAD_BYTES < st.size) head.pop();
+        const records = head.map(transcript_record);
+        if (records.some(is_message)) at = record_time(records.find(record_time));
+      }
+      if (at > best) {
+        best = at;
+        held = d;
+      }
+    } catch (e) {
+      if (!os_error(e)) throw e;
+    } finally {
+      if (fd !== null) fs.closeSync(fd);
+    }
+  }
+  return [best, held];
+}
+
 /**
  * active_of(table, sid, ids, now, directory, paths=null, claude=null, found=null, times=null): the conversations of
  * `ids`, on steward `sid`'s list, that are active, in the order of `ids`, as Agent Tower's src/supervisors/service.js
  * isActive() has it, from what this hook can see: one is active while a window shows it or its agent goes on in the
  * conversation host, while it is at work, waiting for the user or running background work, while its plan asks the
  * user a question, for ACTIVE_MS after it joined the list, and for ACTIVE_MS after its last activity. That is, for a
- * Claude Code conversation, the last change of state of its running process (`times`, from states()), and for another
- * agent's, the latest a window's attention file gives; for a Claude Code conversation no process runs, nothing here
- * tells it. `now` maps a key to its words (states(), and agent_states.words() for another agent's), `found` is
- * agent_states.read().
+ * Claude Code conversation, the last change of state of its running process (`times`, from states()) or, later, the
+ * last message in its transcript (message_at()), and for another agent's, the latest a window's attention file gives.
+ * `now` maps a key to its words (states(), and agent_states.words() for another agent's), `found` is
+ * agent_states.read(). A transcript is looked for first in the one project folder `where` gives and in those named
+ * after the folders a claude process of the conversation runs in and those an open window has, and in every project
+ * folder only when none of those holds one. `where` maps a session id to the project folder that last held its
+ * transcript, and is kept up to date.
  */
 function active_of(table, sid, ids, now, directory, ...rest) {
-  const given = args_of(rest, ['paths', 'claude', 'found', 'times'], { paths: null, claude: null, found: null, times: null });
+  const given = args_of(rest, ['paths', 'claude', 'found', 'times', 'where'], { paths: null, claude: null, found: null, times: null, where: null });
   const found = or(given.found, {});
   const times = or(given.times, {});
   const since = or(get(or(get(table, sid), {}), 'since'), {});
@@ -689,6 +894,11 @@ function active_of(table, sid, ids, now, directory, ...rest) {
   const hosted = agent_states.hosted();
   const listed = ids.some((m) => steward_table.is_other(m)) ? agent_states.windows_of() : {};
   const running = background(directory);
+  const where = given.where;
+  let dirs = null;
+  let names = null;
+  let cwds = null;
+  let shown_in = null;
   const out = [];
   for (const m of ids) {
     const other = steward_table.is_other(m);
@@ -700,6 +910,23 @@ function active_of(table, sid, ids, now, directory, ...rest) {
     else {
       const plan = plan_of(m, directory, given.paths, given.claude);
       if (py_truthy(plan) && plan_summary(plan)[1]) out.push(m);
+      else if (!other) {
+        if (dirs === null) {
+          dirs = project_dirs();
+          names = new Set(dirs);
+          cwds = session_folders();
+          shown_in = folder_projects(windows.flatMap((w) => C.listed(get(w, 'folders'))), dirs);
+        }
+        const kept = is_dict(where) && P.match(C.SESSION_NAME, m) ? get(where, m) : null;
+        const first = [...new Set((typeof kept === 'string' && names.has(kept) ? [kept] : [])
+          .concat(folder_projects(cwds.get(m) || [], dirs), shown_in))];
+        const [at, held] = message_where(m, dirs, clock - ACTIVE_MS, first);
+        if (is_dict(where) && P.match(C.SESSION_NAME, m)) {
+          if (held) where[m] = held;
+          else delete where[m];
+        }
+        if (clock - at < ACTIVE_MS) out.push(m);
+      }
     }
   }
   return out;
@@ -766,10 +993,7 @@ function watched(lead, table, ...rest) {
       + 'new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.'
     : 'say in your reply where it seems to belong, so the user decides.';
   const questions = py_truthy(open_now)
-    ? 'Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done '
-      + 'what a message of its asked, send it one message between conversations through Agent Tower (the '
-      + 'agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
-      + 'the work back. Send it no other progress.'
+    ? `Put questions for the user in your plan as rows waiting on the user, where it sees them. ${HAND_BACK}`
     : 'It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the '
       + 'user for now.';
   return `Your lead supervisor is ${steward_table.name_of(table, lead)}. It watches this conversation for the user through Agent Tower: `
@@ -779,11 +1003,14 @@ function watched(lead, table, ...rest) {
     + `another one), do not start background work for it here: ${where}`;
 }
 
-/* The one-line note for a conversation that has already had the whole note: still_led(lead, table, open_now=true). */
+/* The one-line note for a conversation that has already had the whole note: still_led(lead, table, open_now=true).
+   While the lead is open it repeats HAND_BACK, so that a conversation the whole note reached on another turn, or whose
+   context no longer holds it, still hands its work back. */
 function still_led(lead, table, ...rest) {
   const { open_now } = args_of(rest, ['open_now'], { open_now: true });
   return `Your lead supervisor is still ${steward_table.name_of(table, lead)}${py_truthy(open_now)
-    ? '' : '; it is not open in a VS Code window now, so put questions for the user in your plan'}. ${DECISIONS}`;
+    ? '' : '; it is not open in a VS Code window now, so put questions for the user in your plan'}. ${DECISIONS}${py_truthy(open_now)
+    ? ` ${HAND_BACK}` : ''}`;
 }
 
 function told_file(directory, sid) {
@@ -904,11 +1131,12 @@ function lines_of(ids, names, now, directory, ...rest) {
 }
 
 /**
- * The folder Claude Code conversation `sid` runs in: from the record of a running claude process, else from the first
- * lines of its transcript; "" for another agent's conversation or when neither says.
+ * The folder conversation `sid` runs in: for a Claude Code conversation, from the record of a running claude process,
+ * else from the first lines of its transcript; for another agent's, from a live window's attention file, else from the
+ * conversation host's state file (agent_states.folder_of()); "" when none of them says.
  */
 function folder_of(sid) {
-  if (steward_table.is_other(sid)) return '';
+  if (steward_table.is_other(sid)) return agent_states.folder_of(sid);
   const folder = join(claude_dir(), 'sessions');
   for (const name of session_records() || []) {
     let rec;
@@ -954,12 +1182,58 @@ function folder_of(sid) {
   return '';
 }
 
-/* The summary from supervisor `key`'s plan ("brief"), or "" for another agent's supervisor. */
-function summary_of(directory, key) {
-  if (steward_table.is_other(key)) return '';
+/**
+ * The plan folder another agent's plugin keeps its conversations' plans in when nothing tells it another, as Agent
+ * Tower's src/engines/registry.js names Codex's and Antigravity's (ownSource) and the OpenCode plugin's plan_agent
+ * FALLBACK names OpenCode's; "" for any other source.
+ */
+function default_plans(source) {
+  if (source === 'codex') return join(process.env.CODEX_HOME || join(home(), '.codex'), 'plugins', 'data', claude_data.NAME);
+  if (source === 'antigravity') return join(home(), '.gemini', 'plugins', 'data', claude_data.NAME);
+  if (source_ids.OPENCODE_IDS.includes(source)) return join(process.env.AGENT_TOWER_CHAT_HOME || join(home(), '.agent-tower-chat'), 'plans');
+  return '';
+}
+
+/**
+ * supervisor_plan(table, key, own=null, claude=null): the plan file of supervisor `key`. A Claude Code supervisor's is in
+ * `claude`, the folder of Claude Code's plans. The table records no plan for a supervisor, only for the conversations on
+ * the lists, so another agent's is looked for, by its session id, in `own` when it is this agent's (`own` being this
+ * agent's plan folder), in each folder the table records a plan of one of that agent's conversations in, and in that
+ * agent's default_plans(); "" when none of them has it.
+ */
+function supervisor_plan(table, key, ...rest) {
+  const { own: mine, claude } = args_of(rest, ['own', 'claude'], { own: null, claude: null });
+  const p = steward_table.parse(key);
+  if (!p) return '';
+  if (!steward_table.is_other(key)) return join(or(claude, steward_table.claude_plans()), `${p[1]}.json`);
+  const places = [];
+  if (py_truthy(mine) && p[0] === A.SOURCE_ID) places.push(mine);
+  for (const s of steward_ids(table)) {
+    for (const [k, file] of items(or(get(get(table, s), 'paths'), {}))) {
+      if ((steward_table.parse(k) || [''])[0] === p[0] && typeof file === 'string') places.push(path.dirname(file));
+    }
+  }
+  places.push(default_plans(p[0]));
+  for (const dir of new Set(places.filter((d) => d))) {
+    const file = join(dir, `${p[1]}.json`);
+    try {
+      if (fs.statSync(file).isFile()) return file;
+    } catch (e) {
+      if (!os_error(e)) throw e;
+    }
+  }
+  return '';
+}
+
+/* summary_of(directory, key, plan=null): the summary ("brief") from supervisor `key`'s plan: `plan` when given, else, for
+   a Claude Code supervisor, its plan in `directory`; "" for none. */
+function summary_of(directory, key, ...rest) {
+  const { plan: given } = args_of(rest, ['plan'], { plan: null });
+  const file = py_truthy(given) ? given : steward_table.is_other(key) ? '' : join(directory, `${key}.json`);
+  if (!file) return '';
   let plan;
   try {
-    plan = load_file(join(directory, `${key}.json`));
+    plan = load_file(file);
   } catch (e) {
     if (os_error(e) || value_error(e)) return '';
     throw e;
@@ -970,11 +1244,12 @@ function summary_of(directory, key) {
 }
 
 /**
- * route_note(table, sid, ids, roles, names, directory, routed, claude=null) -> [text, keys]. turn_text records the keys
- * this returns, so each conversation is named once.
+ * route_note(table, sid, ids, roles, names, directory, routed, claude=null, own=null) -> [text, keys]: each other
+ * supervisor comes with its folder and its plan's summary, its plan found by supervisor_plan(), `own` being this
+ * agent's plan folder. turn_text records the keys this returns, so each conversation is named once.
  */
 function route_note(table, sid, ids, roles, names, directory, routed, ...rest) {
-  const { claude } = args_of(rest, ['claude'], { claude: null });
+  const { claude, own: mine } = args_of(rest, ['claude', 'own'], { claude: null, own: null });
   const fresh = steward_table.by_new(table, sid).filter((m) => contains(ids, m) && get(roles, m, [''])[0] === 'lead' && !contains(routed, m));
   if (!fresh.length) return ['', []];
   const joined = [];
@@ -989,12 +1264,41 @@ function route_note(table, sid, ids, roles, names, directory, routed, ...rest) {
   for (const s of others) {
     const where = folder_of(s);
     text += `\n- "${cut(py_str(or(get(get(table, s), 'title'), s)), TITLE_CHARS)}" (${s}${where ? `, in ${where}` : ''}): `
-      + `${or(summary_of(or(claude, directory), s), NO_SUMMARY)}`;
+      + `${or(summary_of(or(claude, directory), s, supervisor_plan(table, s, mine, or(claude, directory))), NO_SUMMARY)}`;
   }
   return [text, fresh];
 }
 
-/* skill_version(paths=null): a short hash of the first of `paths` (SKILLS by default) that can be read, or "". */
+/* The .md files in the references/ folder beside skill file `file`, sorted, as [name, path]; none when it has none. */
+function skill_references(file) {
+  const dir = join(path.dirname(file), 'references');
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch (e) {
+    if (os_error(e)) return [];
+    throw e;
+  }
+  return sorted_strings(names.filter((n) => n.endsWith('.md'))).map((n) => [n, join(dir, n)]);
+}
+
+/* skill_file(paths=null): the first of `paths` (SKILLS by default) that can be read, or "". */
+function skill_file(...rest) {
+  const { paths } = args_of(rest, ['paths'], { paths: null });
+  for (const file of paths === null || paths === undefined ? SKILLS : paths) {
+    try {
+      fs.accessSync(file, fs.constants.R_OK);
+      return file;
+    } catch (e) {
+      if (!os_error(e)) throw e;
+    }
+  }
+  return '';
+}
+
+/* skill_version(paths=null): a short hash of the first of `paths` (SKILLS by default) that can be read, or "": of its
+   bytes, and when a references/ folder beside it holds .md files, of each one's name and bytes after them, so that a
+   change only there counts as a change of the skill. */
 function skill_version(...rest) {
   const { paths } = args_of(rest, ['paths'], { paths: null });
   for (const file of paths === null || paths === undefined ? SKILLS : paths) {
@@ -1005,9 +1309,26 @@ function skill_version(...rest) {
       if (os_error(e)) continue;
       throw e;
     }
-    return crypto.createHash('sha1').update(data).digest('hex').slice(0, 8);
+    const h = crypto.createHash('sha1').update(data);
+    for (const [name, f] of skill_references(file)) {
+      let more;
+      try {
+        more = fs.readFileSync(f);
+      } catch (e) {
+        if (os_error(e)) continue;
+        throw e;
+      }
+      h.update(`\0${name}\0`).update(more);
+    }
+    return h.digest('hex').slice(0, 8);
   }
   return '';
+}
+
+/* What a skill-changed line tells the supervisor to read: the skill file's path, and with a references/ folder beside
+   it, that folder's files it read too. */
+function skill_where(file) {
+  return skill_references(file).length ? fmt(SKILL_WITH_REFERENCES, file, join(path.dirname(file), 'references')) : file;
 }
 
 /* The first sentences for a supervisor: lead(ids, roles=null, tools=false), `tools` for one that asks with the
@@ -1065,6 +1386,18 @@ function block(ids, names, now, seen, lines, ...rest) {
     text += `\n${py_truthy(elsewhere) ? NO_PROMPT : OTHERS_HINT}`;
   }
   if (changed.length) text += `\nChanged since your previous turn: ${changed.join('; ')}.`;
+  const moved = lead_changes(ids, names, roles, was, table);
+  if (moved.length) text += `\nLead changes since your previous turn: ${moved.join('; ')}.`;
+  return text;
+}
+
+/**
+ * lead_changes(ids, names, roles, was, table=null): for each conversation of `ids` this supervisor led on its previous
+ * turn and observes now (`was` to `roles`), or the other way round, the words that say so, whether or not the list
+ * shows that conversation: a supervisor that loses a lead is told nowhere else.
+ */
+function lead_changes(ids, names, roles, was, ...rest) {
+  const { table } = args_of(rest, ['table'], { table: null });
   const moved = [];
   for (const m of ids) {
     const name = cut(py_str(or(get(names, m), m)), TITLE_CHARS);
@@ -1074,8 +1407,7 @@ function block(ids, names, now, seen, lines, ...rest) {
       moved.push(`you no longer lead "${name}"${py_truthy(now_lead) ? ` (${steward_table.name_of(table, now_lead)} does)` : ''} and observe it now`);
     }
   }
-  if (moved.length) text += `\nLead changes since your previous turn: ${moved.join('; ')}.`;
-  return text;
+  return moved;
 }
 
 /**
@@ -1150,7 +1482,17 @@ function turn_text(sid, directory, ...rest) {
   const roles = roles_of(table, sid, ids);
   const joined = new Set(steward_table.by_new(table, sid));
   const models = {};
-  const active = active_of(table, sid, ids, now, directory, paths, claude, found, times);
+  // Where the transcripts of the Claude Code conversations on the list were found, so that a turn looks in those
+  // folders first (active_of()).
+  const kept_projects = get(last, 'projects');
+  const projects = {};
+  if (is_dict(kept_projects)) {
+    for (const m of ids) {
+      const v = get(kept_projects, m);
+      if (P.match(C.SESSION_NAME, m) && typeof v === 'string' && v) projects[m] = v;
+    }
+  }
+  const active = active_of(table, sid, ids, now, directory, paths, claude, found, times, projects);
   // What the list says, the counting sentence with how to see the whole list: `lines` without that last part, which
   // names the relay script in this script's own form, so that the digest kept is the same from either form.
   let shown;
@@ -1178,25 +1520,40 @@ function turn_text(sid, directory, ...rest) {
     if (Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'string')) seen_models[m] = v;
   }
   const digest = sha1(lines.join('\n'));
+  // A change of lead of a conversation the list does not show leaves the digest as it was; the whole list then says it.
   let text;
-  if (get(last, 'digest') === digest && py_eq(get(last, 'compacted', ''), compacted)) {
+  if (get(last, 'digest') === digest && py_eq(get(last, 'compacted', ''), compacted) && !lead_changes(ids, names, roles, was, table).length) {
     text = `${lead(ids, roles, tools)} Nothing has changed since your previous turn.`;
   } else text = block(ids, names, now, seen, told || lines, roles, was, table, elsewhere, models, seen_models, tools);
   // Without a seen file this is the steward's first turn, which reads the skill anyway.
   const version = skill_version();
-  if (version && known && !py_eq(get(last, 'skill'), version)) text += `\n${fmt(elsewhere ? SKILL_CHANGED_ELSEWHERE : SKILL_CHANGED, version)}`;
+  const where = version ? skill_where(skill_file()) : '';
+  // The skill a Claude Code steward loaded: kept from an earlier turn, else the one it was last told about, else on
+  // its first turn the one installed now.
+  const kept_held = get(last, 'skillHeld');
+  const held = elsewhere || !version ? '' : typeof kept_held === 'string' && kept_held ? kept_held
+    : known && typeof get(last, 'skill') === 'string' && get(last, 'skill') ? get(last, 'skill') : version;
+  if (version && known && !py_eq(get(last, 'skill'), version)) {
+    text += `\n${fmt(elsewhere ? SKILL_CHANGED_ELSEWHERE : SKILL_CHANGED, version, where)}`;
+  } else if (held && known && compacted && !py_eq(get(last, 'compacted', ''), compacted) && held !== version) {
+    text += `\n${fmt(SKILL_BEHIND, version, where)}`;
+  } else if (version && known && compacted && !py_eq(get(last, 'compacted', ''), compacted) && (steward_table.parse(sid) || [''])[0] === 'codex') {
+    text += `\n${fmt(SKILL_COMPACTED, version, where)}`;
+  }
   const note = managed_note(directory, sid, table, compacted, record);
   if (note) text += `\n${note}`;
   if (!py_truthy(record)) return text;
   const routed = py_set(C.listed(get(last, 'routed')));
-  const [route, fresh] = route_note(table, sid, ids, roles, names, directory, routed, claude);
+  const [route, fresh] = route_note(table, sid, ids, roles, names, directory, routed, claude, mine);
   if (route) text += `\n${route}`;
   const kept_now = {};
   for (const m of shown) kept_now[m] = get(now, m, STOPPED);
   const kept_roles = {};
   for (const m of ids) kept_roles[m] = roles[m][0];
   const kept = { states: kept_now, digest, compacted, skill: version, roles: kept_roles };
+  if (held) kept.skillHeld = held;
   if (Object.keys(models).length) kept.models = models;
+  if (Object.keys(projects).length) kept.projects = projects;
   // Only keys still on "byNew" are kept, so the file stays small; a key that left it is never offered again.
   const offered = sorted_strings([...new Set([...routed, ...fresh])].filter((m) => typeof m === 'string' && joined.has(m))).slice(0, MAX_ROUTED);
   if (offered.length) kept.routed = offered;
@@ -1266,11 +1623,12 @@ if (!EARLY) load();
 
 module.exports = {
   nothing_to_say, SEEN_SUFFIX, MAX_LISTED, ACTIVE_MS, BUSY_WORDS, BUSY_ACTIVITIES, INACTIVE, SEE_ALL, SEE_ALL_TOOLS, IDLE_PART, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED,
-  HOOKS, RELAY, SKILLS, SKILL_CHANGED,
+  HOOKS, RELAY, SKILLS, SKILL_CHANGED, SKILL_BEHIND, SKILL_COMPACTED, SKILL_WITH_REFERENCES, HAND_BACK, HEAD_BYTES, TAIL_BYTES, LONG_TAIL_BYTES,
   SKILL_CHANGED_ELSEWHERE, WORKING_FILE, OTHERS_HINT, RELAYED, RELAYED_ELSEWHERE, BY_TOOLS, NO_PROMPT, OBSERVED, TOLD_DIR, NO_LEAD,
   DECISIONS, FIRST_LINE, FIRST_LINE_KEY, TOLD_NOTE, JOINED, ROUTE_NEW, NO_OTHERS, NO_SUMMARY, MAX_SUMMARY, MAX_ROUTED, claude_dir, states,
-  background, plan_summary, managed_by, plan_of, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
-  managed_note, roles_of, model_words, lines_of, folder_of, summary_of, route_note, skill_version, lead, block, compacted_mark,
+  background, plan_summary, managed_by, plan_of, project_dirs, last_message, message_at, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
+  managed_note, roles_of, model_words, lines_of, folder_of, default_plans, supervisor_plan, summary_of, route_note, skill_version, skill_file, skill_where,
+  skill_references, lead, block, lead_changes, compacted_mark,
   turn_text, own_dir, main,
 };
 

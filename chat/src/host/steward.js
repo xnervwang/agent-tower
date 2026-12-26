@@ -30,6 +30,8 @@ const path = require('path');
 const brand = require('../brand');
 const ownId = require('./source-id');
 const ids = require('../../../src/source-ids');
+const { withEnd } = require('../notices');
+const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
 const SUFFIX = '.steward.json';
@@ -51,7 +53,9 @@ const NO_TITLE = 'New conversation';
 
 /* The message the steward gets: handoffText of Agent Tower's src/supervisors/relay.js, naming this extension. Its steward takes a
    message that starts "Handoff from " as not typed by the user. With `kind` 'user', the conversation tells the steward
-   once about a plan row that waits on something only the user can do. */
+   once about a plan row that waits on something only the user can do. It is sent with the end line of every notice
+   (../notices.js withEnd), as Agent Tower sends its own handoffs, so that a supervisor can tell it from the words that
+   came after it in the same message. */
 function handoffText(sessionId, title, text, kind = '') {
   const from = `Handoff from ${title ? `"${title}"` : 'a conversation you manage'} (${ownId.current()}:${sessionId}), passed on by ${brand.displayName}. `;
   if (kind === 'user') {
@@ -91,14 +95,7 @@ const nameOf = (s) => (s.title && s.title !== s.sessionId ? `"${s.title}" (${s.s
 
 function writeJson(file, body) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, JSON.stringify(body), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
+  writeAtomic(file, JSON.stringify(body), 0o600);
 }
 
 /*
@@ -259,7 +256,7 @@ function createStewards(deps) {
     if (!lead.open) return { outcome: 'notReceived', reason: `its lead supervisor ${nameOf(lead)} is not open in a VS Code window now`, ...who };
     let title = '';
     try { title = String(deps.title(id) || ''); } catch (_) { /* none */ }
-    const text = handoffText(id, title === NO_TITLE ? '' : title, said, body.kind === 'user' ? 'user' : '');
+    const text = withEnd(handoffText(id, title === NO_TITLE ? '' : title, said, body.kind === 'user' ? 'user' : ''));
     if (text.length > MAX_TEXT) return { outcome: 'notReceived', reason: `the text is over the ${MAX_TEXT} characters Agent Tower sends once its heading is added` };
     if (!core || typeof core.deliver !== 'function') return { outcome: 'notReceived', reason: 'Agent Tower cannot send messages in this window' };
     let r;

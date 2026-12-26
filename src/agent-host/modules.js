@@ -113,6 +113,9 @@ function create(opts = {}) {
 
     return {
       running: () => running,
+      /* While the supervisors' keeper has a temporary conversation to count down or delete (host-supervisors.js). */
+      holdsHost: () => supervisors.holdsHost(),
+      onHoldsHost: (fn) => supervisors.onHoldsHost(fn),
       supervisors,
       messages: mail,
       checks,

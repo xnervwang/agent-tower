@@ -21,8 +21,11 @@ As with a plain message, you can use the key `<source id>:<session id>` to name 
 conversation's lead can draft. The relay refuses both drafts and plain messages from observers.
 
 In the VS Code window displaying your conversation, Agent Tower opens the row's question in the Answer view beside
-Conversations in the panel and fills in your draft. Nothing is sent. The user reads the draft, can edit it, and clicks
-Send. The receiving conversation gets the answer as a message from the user.
+Conversations in the panel and fills in your draft. If no VS Code window shows you, the background process sends the
+draft to a window that shows the conversation you are answering. If no window that shows either conversation takes the
+draft, it goes to another VS Code window. The script tells you which kind of window took it and asks you to tell the
+user where it is. Nothing is sent. The user reads the draft, can edit it, and clicks Send. The receiving conversation
+gets the answer as a message from the user.
 
 If the user has already typed an answer to that question in this window or cleared the draft, the window preserves what
 they left in the Answer view. The script prints `Not drafted:` and the reason. Do not try again for that question. The
@@ -31,6 +34,6 @@ script also prints `Not drafted:` when the row is not waiting for the user's ans
 Unless the user has edited the draft, it goes away when the row no longer asks that question, for example because
 someone answered it elsewhere or reworded it.
 
-After the window accepts the draft, tell the user in one line which conversation and row it is for and that a suggested
-answer is in this window's Answer view for them to check and send. Never tell the user it was sent or that the
-conversation received it.
+After the window accepts the draft, tell the user in one line which conversation and row it is for and which VS Code
+window has the suggested answer in its Answer view for them to check and send. Use the window description the script
+gives you. Never tell the user it was sent or that the conversation received it.

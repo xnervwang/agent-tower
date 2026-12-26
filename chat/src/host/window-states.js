@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const { fileName, checkable } = require('../shared/window-entries');
 const { ownDomain } = require('../claude-workplan/pythons');
+const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
 const MAX_FILE = 4 * 1024 * 1024;
@@ -61,9 +62,7 @@ function createWindowStates(deps) {
         try { fs.unlinkSync(own); } catch (_) { /* not there */ }
       } else {
         fs.mkdirSync(deps.dir, { recursive: true, mode: 0o700 });
-        const tmp = `${own}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify({ format: FORMAT, pid, domain, at: now(), conversations: list }), { mode: 0o600 });
-        fs.renameSync(tmp, own);
+        writeAtomic(own, JSON.stringify({ format: FORMAT, pid, domain, at: now(), conversations: list }), 0o600);
       }
       written = key;
       return true;
