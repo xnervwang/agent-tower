@@ -69,7 +69,7 @@ const service = require('../supervisors/service');
 const { createTurnEnds } = require('../supervisors/turn-ends');
 const { createLastTyped } = require('../supervisors/typed');
 const processStop = require('../supervisors/process-stop');
-const { sharedHome } = require('../files');
+const { sharedHome, writeAtomic } = require('../files');
 const sessionStore = require('../session-store');
 const engineRegistry = require('../engines/registry');
 const openChoice = require('../../chat/src/host/open-choice');
@@ -101,9 +101,7 @@ function tempStore(file) {
     },
     putTemps(id, items) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const next = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(next, JSON.stringify({ items: Array.isArray(items) ? items : [] }), { mode: 0o600 });
-      fs.renameSync(next, file);
+      writeAtomic(file, JSON.stringify({ items: Array.isArray(items) ? items : [] }), 0o600);
     },
   };
 }

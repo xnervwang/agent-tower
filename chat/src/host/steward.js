@@ -30,6 +30,7 @@ const path = require('path');
 const brand = require('../brand');
 const ownId = require('./source-id');
 const ids = require('../../../src/source-ids');
+const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
 const SUFFIX = '.steward.json';
@@ -91,14 +92,7 @@ const nameOf = (s) => (s.title && s.title !== s.sessionId ? `"${s.title}" (${s.s
 
 function writeJson(file, body) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, JSON.stringify(body), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
+  writeAtomic(file, JSON.stringify(body), 0o600);
 }
 
 /*

@@ -47,6 +47,7 @@ const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { scriptRuns, shellCommand, shellDialect, programDialect, listScript, lineScript } = require('./shell-calls');
 const engineRegistry = require('../../../src/engines/registry');
+const { writeAtomic } = require('../../../src/files');
 const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
 const { isTimerMessage } = require('../timer-line');
@@ -206,17 +207,6 @@ function rolloutCall(file, want, { now = Date.now(), used = new Set(), platform 
     return { id, at, typedAt };
   }
   return null;
-}
-
-function writeJson(file, body) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, JSON.stringify(body), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
 }
 
 function cleanTitle(title, strip) {
@@ -489,7 +479,7 @@ function createRetitles(deps) {
       try { r = here || !where ? await answer(body, here, { opened: alone }) : refused(held(spec.agent, where.slice(0, 120))); }
       finally { if (alone && typeof deps.letGo === 'function') { try { deps.letGo(body.sessionId); } catch (_) { /* it goes when its time is up */ } } }
       log(`retitle of ${body.sessionId}: ${r.outcome}${r.reason ? ` (${r.reason})` : ''}`);
-      try { writeJson(path.join(dir, `${m[1]}.result.json`), { format: FORMAT, key: m[1], ...r, at: now() }); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
+      try { writeAtomic(path.join(dir, `${m[1]}.result.json`), JSON.stringify({ format: FORMAT, key: m[1], ...r, at: now() }), 0o600); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
       try { fs.unlinkSync(claimed); } catch (_) { /* gone */ }
     } finally {
       busy.delete(name);

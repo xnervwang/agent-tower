@@ -15,8 +15,9 @@
  *   kept      a file of a live conversation; one changed within SETTLED_MS, whatever the rollouts say, so that nothing
  *             still being written is touched; and one whose id a last look in those folders still finds
  *   deleted   the plan (<id>.json), the files beside it (src/workplan's suffixes) and closed/<id>.json of any other
- *   cleared   lock folders (<name>.lock) and temporary files (<name>.<pid>.tmp) older than STALE_MS, which their writer
- *             left when it was killed; a lock folder is removed only when empty
+ *   cleared   lock folders (<name>.lock) and temporary files (<name>.<pid>.tmp, or with a random number or hex part
+ *             after the pid) older than STALE_MS, which their writer left when it was killed; a lock folder is removed
+ *             only when empty
  *
  * Only Agent Tower's own folder is swept (agent-work-plan-agent-tower): while Codex Plus keeps the work plan, its
  * folder is its to sweep.
@@ -35,7 +36,7 @@ const SUFFIXES = [...new Set([...workplan.SIDE_SUFFIXES, ...workplan.OWN_SUFFIXE
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SIDE_FILE = new RegExp(`^(${UUID})(?:${SUFFIXES.map(escape).join('|')})$`, 'i');
 const LOCK = /\.lock$/i;
-const TEMP = /\.\d+(?:\.\d+)?\.tmp$/i;
+const TEMP = /\.\d+(?:\.[0-9a-f]+)?\.tmp$/i;
 const MAX_DEPTH = 5;
 
 /* The thread ids named by the rollouts under `home`'s sessions/ and archived_sessions/, or null when a folder there

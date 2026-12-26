@@ -37,6 +37,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../../src/files');
 
 const THEMES = Object.freeze(['light', 'dark']);
 /* The colours of the conversations' states where a dot shows them, as the Supervisor panel's dots do: a string is a
@@ -129,9 +130,7 @@ function keep(file, body) {
   let old = null;
   try { old = fs.readFileSync(file, 'utf8'); } catch (_) { /* not written yet */ }
   if (old === body) return;
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, body);
-  fs.renameSync(tmp, file);
+  writeAtomic(file, body);
 }
 
 /* The box { x0, y0, x1, y1 } round path data `d` that is one closed figure of straight lines in absolute coordinates

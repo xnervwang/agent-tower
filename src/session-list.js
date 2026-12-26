@@ -67,7 +67,7 @@ const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
 const { fileName: windowEntryName, checkable: checkableEntry } = require('../chat/src/shared/window-entries');
 const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const processLines = require('./process-lines');
-const { sharedHome } = require('./files');
+const { sharedHome, writeAtomic } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
@@ -860,10 +860,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const file = shownFile();
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
+      writeAtomic(file, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
         { project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) })));
-      fs.renameSync(tmp, file);
       shownSig = sig;
       shownAt = now();
     } catch (e) { say(`session list: writing ${file} failed: ${(e && e.message) || e}`); }

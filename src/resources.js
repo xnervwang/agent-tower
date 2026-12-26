@@ -62,6 +62,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const sourceIds = require('./source-ids');
+const { writeAtomic } = require('./files');
 
 const FORMAT = 1;
 const KINDS = Object.freeze(['file', 'dir', 'worktree']);
@@ -448,11 +449,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
       const gone = r.data.resources.length - kept.length;
       if (!gone) return 0;
       if (!kept.length) fs.unlinkSync(file);
-      else {
-        const tmp = `${file}.${process.pid}.${Math.floor(Math.random() * 1e9)}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify(Object.assign({}, r.data, { resources: kept }), null, 2) + '\n');
-        fs.renameSync(tmp, file);
-      }
+      else writeAtomic(file, JSON.stringify(Object.assign({}, r.data, { resources: kept }), null, 2) + '\n');
       return gone;
     });
   }
@@ -483,9 +480,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
       if (r.readOnly) throw new Error(r.error || `${file} was written by a newer Agent Tower`);
       const data = r.missing ? { format: FORMAT, resources: [] } : r.data;
       const kept = data.resources.filter((x) => !(x && typeof x === 'object' && x.path === p)).map(withIdsAsText);
-      const tmp = `${file}.${process.pid}.${Math.floor(Math.random() * 1e9)}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(Object.assign({}, data, { resources: kept.concat([rec]) }), null, 2) + '\n');
-      fs.renameSync(tmp, file);
+      writeAtomic(file, JSON.stringify(Object.assign({}, data, { resources: kept.concat([rec]) }), null, 2) + '\n');
     });
     changed();
     return rec;
