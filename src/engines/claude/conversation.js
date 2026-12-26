@@ -1941,8 +1941,6 @@ function createConversation(opts) {
   /* The program's exit and its error output (begin(), takeOver()). An exit that comes while the conversation reads
      again a program it took on, muted, is taken once it goes on (goOn()). */
   const watch = (child) => {
-    /* The lines about the process name its pid alone; this one ties the pid to the conversation. */
-    say(`claude (pid ${child.pid}) runs ${conv.id}`);
     child.onExit((code, signal) => {
       logErrorOutput(child, '', true);
       const by = stopReasons.get(child);
@@ -2138,7 +2136,14 @@ function createConversation(opts) {
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
     let recorded = false;
-    const record = () => { if (!recorded && opts.processes && Number.isInteger(child.pid)) { recorded = true; opts.processes.started(child.pid, id); } };
+    /* The lines about the process name its pid alone; the one written here, once the pid is known, ties it to the
+       conversation. */
+    const record = () => {
+      if (recorded || !Number.isInteger(child.pid)) return;
+      recorded = true;
+      say(`claude (pid ${child.pid}) runs ${conv.id}`);
+      if (opts.processes) opts.processes.started(child.pid, id);
+    };
     record();
     await new Promise((resolve, reject) => {
       let failed = false;
@@ -4293,7 +4298,10 @@ function createConversation(opts) {
     muted = true;
     costAtStart = typeof st.costAtStart === 'number' ? st.costAtStart : null;
     mapper.state.costSoFar = costAtStart;
-    if (opts.processes && Number.isInteger(link.pid)) opts.processes.started(link.pid, id);
+    if (Number.isInteger(link.pid)) {
+      say(`claude (pid ${link.pid}) runs ${conv.id}`);
+      if (opts.processes) opts.processes.started(link.pid, id);
+    }
     say(`claude (pid ${link.pid}): taken on from an earlier conversation host; reading its output again up to byte ${cut}`);
     /* The session's prompts the program took up as it started, as listed in the answer to initialize it gave the
        earlier host. What it scheduled and cancelled since comes again with its output. For a program that lists none,
