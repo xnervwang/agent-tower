@@ -212,6 +212,10 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
           ['ready', [[id, 'working']], 'working', ['turnStart', 'userMessage', 'text', 'toolCall']],
           'opened while the program an earlier window left runs its turn, the conversation is working and its history ends with that turn running: its message, its reply so far and the Bash call with no result, no usage and no turnEnd');
         eq(c.followsOnly(), true, 'it says the turn it shows runs in a process it did not start, with no program of its own (followsOnly())');
+        /* The fields a conversation the host runs gives the windows and a newer host (host.js snapOf()). */
+        const fieldsOf = () => Object.fromEntries(c.remoteFields.filter((n) => typeof c[n] === 'function').map((n) => [n, c[n]()]));
+        eq((fieldsOf().wouldWait || {}).reason, 'elsewhere',
+          'and among the fields the host gives a window, wouldWait() says the conversation is open in another process, so that what is handed on there is not taken');
         eq(await left.tell({ append: r.result(ID(103), ID(102), 'toolu_fake_left1', 'LEFT-SHELL') }), 'appended', 'the program writes the call\'s result');
         const result = await rec.event((ev) => ev.type === 'toolResult' && ev.id === 'toolu_fake_left1');
         eq(result && result.content, 'LEFT-SHELL', 'the call\'s result the program wrote to the transcript afterwards is given');
@@ -229,6 +233,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
           [0, true, 'endTurn', 'idle', [], [[id, 'idle']]],
           'once the program exits the turn ends here, the conversation is idle and its list row is no longer working');
         eq(c.followsOnly(), false, 'and once that program has exited it no longer says so');
+        eq(fieldsOf().wouldWait, null, 'nor does that field');
         eq([rec.seen.filter((ev) => ev.type === 'toolResult').length, rec.seen.filter((ev) => ev.type === 'text' && ev.delta === 'LEFT-DONE').length,
           rec.seen.filter((ev) => ev.type === 'turnStart').length, await c.catchUp()], [1, 1, 0, 0],
           'each thing the program wrote is given once, no turn is begun again, and catchUp() gives nothing more of that turn');

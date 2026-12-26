@@ -9,7 +9,8 @@
  * program an earlier conversation host left, which nothing here reaches and which does not end by itself: the
  * conversation says so through leftHeld(), a field a conversation the host runs gives the window. Nothing is sent, and
  * the answer is not received, with where it goes on and what the user can do; once leftHeld() says nothing, a message
- * goes as before. Ids and words are made up.
+ * goes as before. The same for one whose turn runs in another process the host follows, which wouldWait(), another such
+ * field, names. Ids and words are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,6 +51,22 @@ test('a message handed on to a conversation that goes on in a program an earlier
     assert.match(r.reason, /Switch now|Stop/, 'and how the user stops it');
     assert.deepEqual(sent, [], 'nothing is sent');
     held = null;
+    const again = await w.deliver('From a supervisor: carry on.');
+    assert.deepEqual([again.outcome, sent], ['submitted', ['From a supervisor: carry on.']], 'once it says nothing, the message goes as before');
+  } finally { w.dispose(); }
+});
+
+test('a message handed on to a conversation the host runs whose turn runs in another process is not received, and nothing is sent', async () => {
+  let away = { reason: 'elsewhere', where: 'another Claude Code process' };
+  const sent = [];
+  const conv = { id: ID, engine: 'claude', cwd: HOME, on: () => () => {}, abort() {}, runsUnasked: () => false,
+    leftHeld: () => null, wouldWait: () => away, send: (text) => { sent.push(text); return Promise.resolve(); } };
+  const w = windowWith(conv);
+  try {
+    const r = await w.deliver('From a supervisor: carry on with the review.');
+    assert.deepEqual([r.outcome, r.reason, sent], ['notReceived', 'it is open in another Claude Code process, which has to let it go first', []],
+      'it is not received, and the answer says where it is open');
+    away = null;
     const again = await w.deliver('From a supervisor: carry on.');
     assert.deepEqual([again.outcome, sent], ['submitted', ['From a supervisor: carry on.']], 'once it says nothing, the message goes as before');
   } finally { w.dispose(); }
