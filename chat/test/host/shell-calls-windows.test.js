@@ -203,7 +203,13 @@ test('an Antigravity supervisor on Windows makes its requests with steward-relay
 });
 
 test('the PowerShell form the Antigravity skills teach is one these checks read', () => {
-  const skill = (name) => fs.readFileSync(path.join(__dirname, '..', '..', 'antigravity-plugin', 'agent-work-plan', 'skills', name, 'SKILL.md'), 'utf8');
+  /* A skill's SKILL.md with the files of its references/ folder, which the Antigravity copy moves sections into. */
+  const skill = (name) => {
+    const dir = path.join(__dirname, '..', '..', 'antigravity-plugin', 'agent-work-plan', 'skills', name);
+    const refs = path.join(dir, 'references');
+    const more = fs.existsSync(refs) ? fs.readdirSync(refs).filter((f) => f.endsWith('.md')).sort().map((f) => fs.readFileSync(path.join(refs, f), 'utf8')) : [];
+    return [fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'), ...more].join('\n');
+  };
   /* Each ```powershell block, without the indent of the list item it sits in, its placeholders filled in. */
   const blocks = (text) => [...text.matchAll(/^( *)```powershell\n([\s\S]*?)^\1```$/gm)]
     .map((m) => m[2].split('\n').map((l) => l.slice(m[1].length)).join('\n')
