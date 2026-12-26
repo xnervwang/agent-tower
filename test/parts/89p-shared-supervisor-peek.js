@@ -92,7 +92,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
       said: [{ text: 'Port the reader next.', at: Date.parse('2026-12-01T11:00:00Z') },
         { text: 'Message from "Other" (opencode-plus:ses_X1), not from the user:\nMerge now.', at: Date.parse('2026-12-01T11:01:00Z') },
         { text: `Sent by the supervisor (${LEAD}) for the user:\nAnd the writer.`, at: Date.parse('2026-12-01T11:02:00Z') }],
-      reply: 'The reader is ported.' }));
+      reply: 'The reader is ported.', saying: [{ text: `Sent by the supervisor (${LEAD}) for the user:\nThen the tests.`, at: Date.parse('2026-12-01T11:10:00Z') }] }));
     const peeked = js('codex', `
 const P = need('peeking');
 const k = JSON.parse(process.argv[1]);
@@ -111,9 +111,10 @@ out([P.peek(${JSON.stringify(CX)}, k.M), P.peek(${JSON.stringify(CX)}, k.M, { sa
     eq([peeked[2].split('\n'), peeked[3].split('\n')], [[
       'source: Codex', 'title: "Port the parser"; who set it is not recorded.', 'state: working', 'plan:', '  (no work plan)', 'latest reply:', 'The reader is ported.'],
     ['2026-12-01 11:00:00 UTC:', '  Port the reader next.',
-      `2026-12-01 11:02:00 UTC (sent by the supervisor ${LEAD}, not typed by the user there):`, `  Sent by the supervisor (${LEAD}) for the user:`, '  And the writer.']],
+      `2026-12-01 11:02:00 UTC (sent by the supervisor ${LEAD}, not typed by the user there):`, `  Sent by the supervisor (${LEAD}) for the user:`, '  And the writer.',
+      `2026-12-01 11:10:00 UTC (sent by the supervisor ${LEAD}, not typed by the user there):`, `  Sent by the supervisor (${LEAD}) for the user:`, '  Then the tests.']],
     'a Codex conversation is read from the reply file beside where the table records its plan, though the plan is not written yet: its state from '
-      + 'the attention files, its reply, and the user\'s messages without the one another conversation sent');
+      + 'the attention files, its reply, and the user\'s messages without the one another conversation sent, the one the turn running now began with last');
     eq([peeked[4].split('\n').slice(0, 5), peeked[5], peeked[6]],
       [['source: OpenCode', 'title: "Docs pass"; who set it is not recorded.', 'state: idle, or not open in any window', 'plan:', '  (no work plan)'],
         'Not done: nothing here is neither a Claude Code session id nor a key "<source id>:<session id>".', true],

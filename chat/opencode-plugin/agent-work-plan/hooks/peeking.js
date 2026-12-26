@@ -24,7 +24,9 @@
  * another agent's conversation, whose key is "<source id>:<session id>" (steward_table.js), the state comes from Agent
  * Tower's attention files (agent_states.js) and the plan from the path the Supervisor panel recorded in stewards.json. The
  * latest reply and the user's messages come from <session id>.reply.json, which its agent writes beside that plan at the
- * end of each turn: { format, at, lastUserAt, said: [{ text, at }], reply }, cut to the limits below already. It is read
+ * end of each turn: { format, at, lastUserAt, said: [{ text, at }], reply }, cut to the limits below already, and when a
+ * message of the user's starts a turn, which it adds as `saying` until that turn ends; --said lists both, so that the
+ * message the turn running now began with is there as in a Claude Code conversation's transcript. It is read
  * there whether or not the plan has been written yet; only the recorded path counts, except for the conversation asking
  * about itself when its script names its agent's plans folder (peek()'s `own`).
  *
@@ -789,10 +791,10 @@ const other_lines = kw(['key', 'directory', 'said', 'own_plan'], 3, function oth
   const plan = truthy(recorded) ? recorded : ownPlan;
   const [fmt, body] = truthy(plan) ? reply_file(plan) : [0, null];
   if (truthy(said)) {
-    const found = fmt === REPLY_FORMAT ? listed(get(body, 'said'))
-      .filter((x) => isDict(x) && typeof get(x, 'text') === 'string' && strip(x.text) && !is_message(x.text))
+    const usable = (x) => isDict(x) && typeof get(x, 'text') === 'string' && strip(x.text) && !is_message(x.text);
+    const found = fmt === REPLY_FORMAT ? listed(get(body, 'said')).concat(listed(get(body, 'saying'))).filter(usable)
       .map((x) => [utc(get(x, 'at')), strip(x.text)]) : [];
-    return said_lines(found);
+    return said_lines(found.slice(-MAX_SAID));
   }
   const lines = [`source: ${steward_table.label_of(key)}`, title_line(plan, table, key), `state: ${state_words(key)}`]
     .concat(model_lines(plan), truthy(plan) ? brief_lines(plan) : [], ['plan:']);

@@ -10,7 +10,7 @@
  * conversation writes the same file at the same moments.
  *
  * Each conversation's state is built from the host's events of it (moduleApi events()) when it is first seen, then from
- * each event as it comes; the file is rewritten when a turn ends.
+ * each event as it comes; the file is rewritten when a turn ends and when a message of the user's is taken up.
  *
  * No editor API here.
  */
@@ -44,15 +44,16 @@ function createHostReplies(api, deps = {}) {
       if (states.size > MAX_KEPT) states.delete(states.keys().next().value);
       let past = null;
       try { past = api.events(x.key, 0); } catch (_) { past = null; }
-      /* Every event so far, the one that came now among them. */
+      /* Every event so far, the one that came now among them, last: written when a turn ended, or when that one is a
+         message of the user's. */
       if (past && Array.isArray(past.events) && past.events.length) {
-        let ended = false;
-        for (const ev of past.events) if (st.take(ev)) ended = true;
-        if (ended) write(x.engine, x.id, st.body());
+        let ended = false, last = false;
+        for (const ev of past.events) { last = st.take(ev); if (last === true) ended = true; }
+        if (ended || last === 'said') write(x.engine, x.id, st.file());
         return;
       }
     }
-    if (st.take(x.ev)) write(x.engine, x.id, st.body());
+    if (st.take(x.ev)) write(x.engine, x.id, st.file());
   });
 
   return {
