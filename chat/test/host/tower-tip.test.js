@@ -51,7 +51,7 @@ test('the tips of a feature that is off are left out', () => {
   const skipOf = (o) => tip.skipOf(fakeVscode(o));
   assert.deepEqual(skipOf({}), [], 'all on by default');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'interface' } }), ['supervisor', 'answer', 'relay', 'resources', 'to-decide', 'steer-plan', 'brief', 'messages', 'dependencies', 'handed-rows', 'editor-graph',
-    'resources-view', 'map-dependencies', 'stalled-turn', 'delete-branch', 'supervisor-open', 'same-files', 'failed-turn', 'overlap-mark'],
+    'resources-view', 'map-dependencies', 'stalled-turn', 'delete-branch', 'supervisor-open', 'same-files', 'failed-turn', 'overlap-mark', 'supervisor-no-window'],
     'Interface features takes the work plan plugin out, and with it the supervisors, questions, briefs, messages, resources and the rows that wait on other conversations');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'essential' } }), ['resources', 'brief', 'resources-view', 'delete-branch'], 'Essential features has no briefs and no resources');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'custom', 'agentTower.chat.resources': false } }), ['resources', 'resources-view', 'delete-branch']);

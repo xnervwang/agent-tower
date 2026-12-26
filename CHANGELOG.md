@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.12.0 - 2026-12-25
+
+### New
+
+- On OpenCode pages, new conversations start with the model you last picked across those pages, whether you used the model menu, a **Recent models** row, the picker before the first message, or **Choose Model for New Conversations**. A new conversation uses the effort you last picked for that model, and switching back to a model restores its last effort. Previously, only the last two choices set the model for new conversations, and neither saved the effort.
+- On Claude Code pages, picking an effort other than **Max** sets the default effort for new conversations that use that model. Agent Tower saves it in the same settings Claude Code's own panel uses. With `agentTower.chat.rememberEffortPerConversation` on (the default), each conversation reopens with its own effort.
+
+### Changes
+
+- On chat pages, picking a model updates `agentTower.chat.model` in its current scope (user or workspace) if the setting already names a model for the same agent. For Claude Code and Codex, **Choose Model for New Conversations** also sets `model` in Claude Code's `settings.json` or Codex's `config.toml`. For OpenCode, it saves the choice to the **Recent models** list.
+- On Claude Code pages, hovering over the context ring shows `Click to see what fills the context. You can compact from there.`; only the first sentence appears when the conversation cannot be compacted. The ring's percentage and the first line of the hover both use the auto-compact point, as Claude Code's panel does. Until the context window is known, hovering over the empty ring shows the number of tokens in context.
+- On OpenCode pages, a retry after a rate limit shows the provider's message, as it does in the terminal interface. **Server overloaded** appears only for a 529 response.
+
+### Fixes
+
+- On Claude Code pages, reopening a conversation could show 266% context usage because the page assumed a 200k window for a 1M-token model such as `global.anthropic.claude-opus-5-5[1m]`. The page now uses the window Claude Code reports, or 1M for a model marked `[1m]`, and shows no percentage while the window is unknown.
+- On Claude Code pages, if context usage does not load within 40 seconds, the hover shows a timeout message in place of **Loading context usage…**. Hover again to retry. If Agent Tower's background process hands over to a newer one, any pending context usage request ends immediately.
+- On OpenCode and Antigravity pages, account usage and spend limits appear as notices that offer **Switch model**. Previously, the page showed **Model unavailable** and offered **Try again**. These limits include Anthropic's monthly spend limit, OpenAI's quota, ChatGPT and OpenCode Go limits, free or workspace limits, and a model's spend limit. Claude Code pages use notices without **Try again** for Claude subscription limits such as `You've hit your limit`.
+- On OpenCode pages, a sign-in failure shows the provider's message instead of just `provider authentication required`, and **Model not enabled** appears when you lack access to the model. **Switch model** replaces **Try again** for OpenAI's `The model does not exist` on OpenCode pages and for Bedrock's `on-demand throughput isn't supported` on both OpenCode and Claude Code pages.
+- On Claude Code pages, Agent Tower takes over a conversation after an update when it can, even if the previous version's background process started `claude`. Otherwise, messages wait on the page below the process name, and **Switch now** stops that process. Supervisors and other conversations now get a report that the message was not sent; previously, Agent Tower reported that it had sent the message while it was waiting.
+- On OpenCode pages, a new conversation keeps the model you picked even if the window reloads before you send the first message.
+- On Codex pages, a new conversation uses the model in `config.toml` even after another window, Codex's own panel, or the `codex` command changes the model in that file.
+- On Claude Code pages, messages no longer wait many minutes when a new background process takes over from one running the same version of Agent Tower. Each conversation moves immediately with its `claude` process still running. It can move mid-turn or with background work still running, without waiting for an answer to a pending permission request or question. The old process exits after the last conversation moves, and Agent Tower removes leftover folders from stopped background processes.
+
 ## 2.11.1 - 2026-12-25
 
 ### Changes

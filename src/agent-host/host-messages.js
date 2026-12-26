@@ -16,16 +16,29 @@
  * deliver(), which holds it back while the conversation waits for an approval or an answer; and the limit of messages
  * between two conversations in ten minutes is the one the windows write into pairs.json from their setting.
  *
+ * A message for a conversation the host does not have open, as one it let go of once it had nothing pending and no
+ * window showed it, opens it here first (wake()), as a scheduled task does, and then goes to it. It is not opened when it
+ * was archived, when it is a temporary conversation whose tab closed, when its user set Claude Code to take no messages
+ * from other conversations, or when another process has it open; the message is then not received, with the reason.
+ * The list names such conversations that were active in the last STOPPED_LISTED_MS, as not running.
+ *
  * start() takes requests until stop(): it watches the folder and looks again every pollMs, and removes what was left
  * behind every sweepMs. stop() resolves once the requests it was carrying out have their answers.
  *
  * No editor API here.
  */
 const fs = require('fs');
+const path = require('path');
 const messages = require('../messages');
-const { privateDir } = require('../files');
+const { privateDir, sharedHome } = require('../files');
+const sessionStore = require('../session-store');
+const reasons = require('../../chat/src/host/engine-source');
+const tempWords = require('../temp-words');
+const { closedTemporary } = require('./closed-temps');
 
 const POLL_MS = 2000;
+/* How recently a conversation the host does not have open was active for the list to name it. */
+const STOPPED_LISTED_MS = 24 * 3600e3;
 
 /*
  * The conversations src/messages.js lists from rows of the host's session table (module-api.js sessions()): `open`
@@ -35,7 +48,14 @@ const POLL_MS = 2000;
 function indexOf(rows) {
   return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object').map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId,
     title: r.title, label: r.label, open: !!r.shown, background: !!r.open && !r.shown, unstarted: r.unstarted === true, running: !!r.running,
-    lastActiveAt: Number(r.lastActiveAt) || 0 }));
+    stopped: !r.open && !r.running, lastActiveAt: Number(r.lastActiveAt) || 0 }));
+}
+
+/* Archived in a window's session list, as the host reads every project's record (schedule-dispatch.js archivedIn). */
+function archivedIn(sourceId, sessionId) {
+  try {
+    return sessionStore.archivedIn(path.join(sharedHome(), sessionStore.STORE_DIR)).has(sessionStore.storeKey(sourceId, sessionId));
+  } catch (_) { return false; }
 }
 const SWEEP_MS = 60000;
 const STOP_WAIT_MS = 30000;
@@ -44,9 +64,33 @@ const STOP_WAIT_MS = 30000;
  * api: the host's moduleApi(); checks: checks.js createChecks(); home: the shared folder (src/files.js sharedHome());
  * now(), log(line); claimLaterMs, verifyMs, pollMs, sweepMs as src/messages.js and this file take them.
  */
-function createHostMessages(api, { checks, home, log = () => {}, now = Date.now, claimLaterMs, verifyMs, pollMs = POLL_MS, sweepMs = SWEEP_MS } = {}) {
+function createHostMessages(api, { checks, home, log = () => {}, now = Date.now, claimLaterMs, verifyMs, pollMs = POLL_MS, sweepMs = SWEEP_MS,
+  archived = archivedIn, closedTemp = closedTemporary } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   let running = false;
+
+  const no = (reason, more = {}) => Object.assign({ outcome: 'notReceived', reason }, more);
+  /* For a conversation the host does not have open: null once it is open here, or what keeps the message from it. */
+  async function wake(t) {
+    const key = api.hostKeyOf(t.sourceId, t.sessionId);
+    if (!key || api.record(key)) return null;
+    const engine = key.slice(0, key.indexOf(':'));
+    if (archived(t.sourceId, t.sessionId)) return no('its conversation was archived');
+    if (closedTemp(engine, t.sessionId)) return no(tempWords.REFUSED);
+    let row = null;
+    try { row = (api.sessions() || []).find((r) => r && r.sourceId === t.sourceId && r.sessionId === t.sessionId) || null; } catch (_) { row = null; }
+    const inbound = api.inbound(engine, t.sessionId, { cwd: row ? String(row.cwd || '') : '', channel: row && typeof row.channel === 'string' ? row.channel : '' });
+    if (inbound === 'refuse') return no(reasons.REFUSED);
+    if (inbound === 'hold') return no(reasons.HELD);
+    try { await api.open(t.sessionId, { engine }); } catch (e) {
+      const why = String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 200);
+      if (e && e.code === 'elsewhere') return no(why, { waiting: true, elsewhere: true });
+      return no(`it could not be opened in the conversation host: ${why}`);
+    }
+    if (!api.record(key)) return no('the conversation host could not open it');
+    say(`message for ${key}: it was not running; opened it in the conversation host`);
+    return null;
+  }
   let disposed = false;
   let watcher = null;
   let poll = 0;
@@ -61,7 +105,8 @@ function createHostMessages(api, { checks, home, log = () => {}, now = Date.now,
   const opts = {
     home,
     registry: checks.registry,
-    deliver: (t) => api.deliver(api.hostKeyOf(t.sourceId, t.sessionId), t.text),
+    deliver: async (t) => (await wake(t)) || api.deliver(api.hostKeyOf(t.sourceId, t.sessionId), t.text),
+    stoppedListedMs: STOPPED_LISTED_MS,
     index,
     showsSender: (sourceId, sessionId) => !!api.record(api.hostKeyOf(sourceId, sessionId)),
     max: () => messages.readPairs(home).max,
@@ -135,4 +180,4 @@ function createHostMessages(api, { checks, home, log = () => {}, now = Date.now,
   };
 }
 
-module.exports = { createHostMessages, indexOf, POLL_MS, SWEEP_MS };
+module.exports = { createHostMessages, indexOf, POLL_MS, SWEEP_MS, STOPPED_LISTED_MS };
