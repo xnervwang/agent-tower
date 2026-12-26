@@ -319,13 +319,22 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
     const own = tmp('peek-codex-own');
     fs.writeFileSync(path.join(own, '019a-Thread1.compacted'), '2026-12-04T10:00:00.000Z\n');
     const compacted = run('codex', 'steward.js', ['--key', CX, own]);
-    eq([compacted.out.includes('Where they stand now:'), run('codex', 'steward.js', ['--key', CX, own]).out.endsWith('Nothing has changed since your previous turn.')],
+    const compactedAgain = run('codex', 'steward.js', ['--key', CX, own]);
+    const reread = (text) => text.split('\n').filter((l) => l.startsWith('Your context was compacted since your previous turn'));
+    eq([compacted.out.includes('Where they stand now:'), compactedAgain.out.endsWith('Nothing has changed since your previous turn.')],
       [true, true], 'after a compaction in the supervisor\'s own plan folder the whole list comes back once');
+    eq([reread(compacted.out).length, /^Your context was compacted since your previous turn, and the supervisor skill \(version [0-9a-f]{8}\) you read before is no longer in it: read /
+      .test(reread(compacted.out)[0] || ''), (reread(compacted.out)[0] || '').endsWith(`: read ${of.codex.skill} again before you act.`),
+    /Skill tool|Read tool/.test(compacted.out), reread(compactedAgain.out)],
+    [1, true, true, false, []],
+    'after a compaction a Codex supervisor, which read the skill with its shell, is told once to read the skill file again by its path, with no Claude Code tool named');
     fs.writeFileSync(of.codex.skill, '---\nname: supervisor\n---\nSecond version.\n');
+    fs.writeFileSync(path.join(own, '019a-Thread1.compacted'), '2026-12-04T11:00:00.000Z\n');
     const changed = run('codex', 'steward.js', ['--key', CX, own]);
     eq([changed.out.includes(`\nThe supervisor skill has changed since your previous turn (it is now version `)
-      && changed.out.includes(`): read ${of.codex.skill} again before you act`), /Skill tool|Read tool/.test(changed.out)], [true, false],
-    'a skill changed in Codex\'s plugin is noticed and the model is told to read that file again by its path, with no Claude Code tool named');
+      && changed.out.includes(`): read ${of.codex.skill} again before you act`), /Skill tool|Read tool/.test(changed.out), reread(changed.out)], [true, false, []],
+    'a skill changed in Codex\'s plugin is noticed and the model is told to read that file again by its path, with no Claude Code tool named, '
+      + 'and only that once when a compaction came too');
 
     const opencode = [run('opencode', 'steward.js', ['--key', OC])];
     fs.writeFileSync(of.opencode.skill, '---\nname: supervisor\n---\nSecond version.\n');
@@ -338,6 +347,12 @@ out([P.user_said(q), P.user_said(q, { limit: 3 }), P.latest_reply(q), P.latest_r
         + 'conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt '
         + 'in that window; nobody else can.', true],
     'an OpenCode supervisor gets its list in full, and a changed skill is noticed where the OpenCode plugin keeps it, one folder above the hooks');
+    const ocOwn = tmp('peek-opencode-own');
+    run('opencode', 'steward.js', ['--key', OC, ocOwn]);
+    fs.writeFileSync(path.join(ocOwn, `${OC.split(':')[1]}.compacted`), '2026-12-04T10:00:00.000Z\n');
+    const ocCompacted = run('opencode', 'steward.js', ['--key', OC, ocOwn]);
+    eq([ocCompacted.out.includes('Where they stand now:'), reread(ocCompacted.out)], [true, []],
+      'an OpenCode supervisor, whose plugin puts the whole skill back after a compaction, gets the whole list after one and no line to read the skill again');
 
     const keyed = run('claude', 'steward.js', ['--key', LEAD]);
     fs.unlinkSync(path.join(data, `${LEAD}.steward-seen`));

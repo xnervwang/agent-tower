@@ -253,13 +253,9 @@ function hostName() {
 
 const HOST_SOURCE = { claude: steward_table.CLAUDE, codex: 'codex', opencode: 'opencode', antigravity: 'antigravity' };
 
-/*
- * hosted(home=None): key -> {activity, waitingFor} for each conversation the running conversation host has open, read
- * from its instance's state.json (src/agent-host/state.js): the newest instance whose process runs. Claude Code's keys
- * are the bare session id, as steward_table names them.
- */
-function hosted(...rest) {
-  const [home] = argsOf(rest, ['home']);
+/* key -> its record in the state.json of the running conversation host's newest instance whose process runs, for each
+   conversation that instance has open (hosted()). */
+function host_records(home) {
   const folder = pjoin(home || host_home(), 'run', hostName(), 'instances');
   let names;
   try {
@@ -290,10 +286,38 @@ function hosted(...rest) {
     const source = HOST_SOURCE[c.engine];
     const key = source === steward_table.CLAUDE ? c.id.toLowerCase() : source_ids.canonical_key(`${source}:${c.id}`);
     if (!steward_table.parse(key)) continue;
+    out[key] = c;
+  }
+  return out;
+}
+
+/*
+ * hosted(home=None): key -> {activity, waitingFor} for each conversation the running conversation host has open, read
+ * from its instance's state.json (src/agent-host/state.js): the newest instance whose process runs. Claude Code's keys
+ * are the bare session id, as steward_table names them.
+ */
+function hosted(...rest) {
+  const [home] = argsOf(rest, ['home']);
+  const out = {};
+  for (const [key, c] of Object.entries(host_records(home))) {
     const activity = has(RANK, c.state) ? c.state : 'stopped';
     out[key] = { activity, waitingFor: activity === 'waiting' ? reason_of(c.waitingFor) : null };
   }
   return out;
+}
+
+/*
+ * folder_of(key, now=None, directory=None, home=None): the folder another agent's conversation `key` runs in, as a live
+ * window's attention file gives it (its "cwd"), else the conversation host's state file; "" when neither gives one.
+ */
+function folder_of(key, ...rest) {
+  const [now, directory, home] = argsOf(rest, ['now', 'directory', 'home']);
+  const k = steward_table.managed_id(key);
+  if (!k) return '';
+  for (const [found, raw] of items(now, directory)) if (found === k && typeof raw.cwd === 'string' && raw.cwd) return raw.cwd;
+  const records = host_records(home);
+  const c = own(records, k) ? records[k] : null;
+  return c && typeof c.cwd === 'string' ? c.cwd : '';
 }
 
 /* in_host(key, home=None): whether the conversation host has conversation `key` open: its agent goes on whether or not
@@ -362,5 +386,5 @@ function words(st) {
 
 module.exports = {
   ATTENTION_DIR, FORMAT, STALE_SECONDS, MAX_ITEMS, MAX_TOOL, WINDOW, RANK, OF_STATE, KINDS, HOST_SOURCE,
-  shared_home, reason_of, shown, windows_of, host_home, hosted, in_host, open_now, read, words,
+  shared_home, reason_of, shown, windows_of, host_home, hosted, in_host, open_now, read, words, folder_of,
 };
