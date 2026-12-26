@@ -64,24 +64,29 @@ const STOP_WAIT_MS = 30000;
  * api: the host's moduleApi(); checks: checks.js createChecks(); home: the shared folder (src/files.js sharedHome());
  * now(), log(line); claimLaterMs, verifyMs, pollMs, sweepMs as src/messages.js and this file take them.
  */
-function createHostMessages(api, { checks, home, log = () => {}, now = Date.now, claimLaterMs, verifyMs, pollMs = POLL_MS, sweepMs = SWEEP_MS,
-  archived = archivedIn, closedTemp = closedTemporary } = {}) {
+/*
+ * wakeOf(api, opts)({ sourceId, sessionId }): for a conversation the host does not have open, null once the host has
+ * opened it, or what keeps a message from it ({ outcome: 'notReceived', reason, waiting?, elsewhere? }): it was
+ * archived, it is a temporary conversation whose tab closed, another process has it open, or it could not be opened;
+ * with `inbound` (another conversation's message), also when its user set Claude Code to refuse or hold messages from
+ * other conversations, read before its program starts. A supervisor's message passes that setting, as deliver() has it.
+ */
+function wakeOf(api, { archived = archivedIn, closedTemp = closedTemporary, inbound: checkInbound = true, log = () => {} } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
-  let running = false;
-
   const no = (reason, more = {}) => Object.assign({ outcome: 'notReceived', reason }, more);
-  /* For a conversation the host does not have open: null once it is open here, or what keeps the message from it. */
-  async function wake(t) {
+  return async function wake(t) {
     const key = api.hostKeyOf(t.sourceId, t.sessionId);
     if (!key || api.record(key)) return null;
     const engine = key.slice(0, key.indexOf(':'));
     if (archived(t.sourceId, t.sessionId)) return no('its conversation was archived');
     if (closedTemp(engine, t.sessionId)) return no(tempWords.REFUSED);
-    let row = null;
-    try { row = (api.sessions() || []).find((r) => r && r.sourceId === t.sourceId && r.sessionId === t.sessionId) || null; } catch (_) { row = null; }
-    const inbound = api.inbound(engine, t.sessionId, { cwd: row ? String(row.cwd || '') : '', channel: row && typeof row.channel === 'string' ? row.channel : '' });
-    if (inbound === 'refuse') return no(reasons.REFUSED);
-    if (inbound === 'hold') return no(reasons.HELD);
+    if (checkInbound) {
+      let row = null;
+      try { row = (api.sessions() || []).find((r) => r && r.sourceId === t.sourceId && r.sessionId === t.sessionId) || null; } catch (_) { row = null; }
+      const inbound = api.inbound(engine, t.sessionId, { cwd: row ? String(row.cwd || '') : '', channel: row && typeof row.channel === 'string' ? row.channel : '' });
+      if (inbound === 'refuse') return no(reasons.REFUSED);
+      if (inbound === 'hold') return no(reasons.HELD);
+    }
     try { await api.open(t.sessionId, { engine }); } catch (e) {
       const why = String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 200);
       if (e && e.code === 'elsewhere') return no(why, { waiting: true, elsewhere: true });
@@ -90,7 +95,14 @@ function createHostMessages(api, { checks, home, log = () => {}, now = Date.now,
     if (!api.record(key)) return no('the conversation host could not open it');
     say(`message for ${key}: it was not running; opened it in the conversation host`);
     return null;
-  }
+  };
+}
+
+function createHostMessages(api, { checks, home, log = () => {}, now = Date.now, claimLaterMs, verifyMs, pollMs = POLL_MS, sweepMs = SWEEP_MS,
+  archived = archivedIn, closedTemp = closedTemporary } = {}) {
+  const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
+  let running = false;
+  const wake = wakeOf(api, { archived, closedTemp, log: say });
   let disposed = false;
   let watcher = null;
   let poll = 0;
@@ -180,4 +192,4 @@ function createHostMessages(api, { checks, home, log = () => {}, now = Date.now,
   };
 }
 
-module.exports = { createHostMessages, indexOf, POLL_MS, SWEEP_MS, STOPPED_LISTED_MS };
+module.exports = { createHostMessages, wakeOf, indexOf, POLL_MS, SWEEP_MS, STOPPED_LISTED_MS };

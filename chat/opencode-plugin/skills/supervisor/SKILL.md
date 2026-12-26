@@ -176,13 +176,17 @@ To pass something on to a conversation you lead:
 6. Agent Tower puts a line with your title and session id before every message you send. That line says that you
    sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
    (step 3), add no prefix of your own.
-7. Tell the user in one line what you sent and to whom, without asking a question. If the tool says it was not sent,
-   say why in the same line; do not send it another way. If the user named a conversation that no VS Code window
-   shows and its agent is not running in Agent Tower's background process, open it with `supervise_resume` and the
-   message (below). When the tool cannot confirm whether it sent the message, read the
-   conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
-   missing. Follow "Leading and observing" below instead when the tool reports that another
-   supervisor leads the conversation, that it has no lead, or that it is not one you manage.
+7. Tell the user in one line what you sent and to whom, without asking a question. If the tool says it was not sent, say
+   why in the same line; do not send it another way. Agent Tower's background process stops a conversation's program
+   after 30 minutes with nothing pending and no VS Code window showing the conversation. While the background process
+   runs, a plain send to a conversation you lead that it stopped starts the conversation again in the background and
+   delivers the message. If the conversation is archived, if it is temporary and its tab has closed, or if another
+   program has it open, your send does not start the conversation and the tool says why. If the background process is
+   not running and no window shows the conversation, a plain send says the conversation is not open. Use
+   `supervise_resume` with the message only when a plain send says the conversation is not open (below). When the tool
+   cannot confirm whether it sent the message, read the conversation's latest messages with `supervise_peek` and `said`
+   set to true, and resend the message only if it is missing. Follow "Leading and observing" below instead when the tool
+   reports that another supervisor leads the conversation, that it has no lead, or that it is not one you manage.
 8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
    it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
    message.
@@ -348,13 +352,14 @@ the first message what to install or build there.
 
 To open a conversation that is not open, so that you can pass something to it, call `supervise_resume` with `to` set to
 its session id or key and `text` set to the message, or leave `text` out for none. Use it when a plain send says the
-conversation is not open. A conversation that is not running at all starts again this way, with no tab, and runs its
-turn on the message: use this when the user agreed that a conversation they are not looking at should do something. You
-peek it and get its notices as for any other; if the user opens its tab later, the tab takes up that same conversation.
+conversation is not open. With `supervise_resume`, a stopped conversation starts again without a tab and runs its turn
+on the message. You peek it and get its notices as for any other; if the user opens its tab later, the tab takes up that
+same conversation.
 
-Reopen a conversation with `supervise_resume` only if the user named it and asked you to open it or pass something to
-it, in this turn or in another conversation where you have found the user's own words. Only its lead reopens a
-conversation; one that has no lead any supervisor can reopen, and then leads it. Once it is open, Agent Tower ticks it
+You decide whether to reopen a conversation you lead with `supervise_resume` without asking the user. Reopen a
+conversation outside your list only if the user named it and asked you to open it or pass something to it. The request
+can come from this turn or from another conversation where you have checked the user's own words. Only its lead reopens
+a conversation; one that has no lead any supervisor can reopen, and then leads it. Once it is open, Agent Tower ticks it
 for you in the Supervisor panel, as it does a conversation you start with `supervise_open`. The message counts there as
 the user's own, like any message you pass on. Opening the conversation does not answer anything waiting in it, such as a
 permission prompt.

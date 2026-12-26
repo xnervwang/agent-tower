@@ -252,6 +252,15 @@ function createHostSupervisors(api, deps) {
     if (!ours(k)) return no('its agent does not run in the conversation host');
     return api.deliver(hostKey(k), text);
   }
+  /* A lead supervisor's own message (the relay's send) to a conversation the host let go of, once it had nothing
+     pending and no window showed it, opens it here first and then goes to it, as another conversation's message does
+     (host-messages.js wakeOf()); a notice, sent through deliver() above, does not open one. */
+  const wake = require('./host-messages').wakeOf(api, { inbound: false, log: say });
+  async function send(k, text) {
+    if (!ours(k)) return no('its agent does not run in the conversation host');
+    const p = parse(k);
+    return (await wake({ sourceId: p.sourceId, sessionId: p.sessionId })) || api.deliver(hostKey(k), text);
+  }
 
   async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '', first = null } = {}) {
     const p = parse(asker);
@@ -435,6 +444,7 @@ function createHostSupervisors(api, deps) {
       arrivedAt: (k) => typedLast.arrivedAt(hostKey(k)), arrivedFrom: (k) => typedLast.arrivedFrom(hostKey(k)),
       limits: () => require('../messages').limitNotices(deps.shared || sharedHome()),
       deliver,
+      send,
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
       close, resume, open, draft, archive, setModel,
       confirm: (...a) => deps.checks.confirm(...a),
