@@ -70,6 +70,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         let turn = null;
         let held = 0;
         w.on = (fn) => { subs.add(fn); const off = conv.on(fn); return () => { subs.delete(fn); off(); }; };
+        /* One named in store.follows shows, in the earlier build's host, a turn that a process it did not start runs, as
+           Claude Code's engine follows a program an earlier window or host left (followsOnly()). */
+        const followed = () => build === 'b1' && !!store.follows && store.follows.has(conv.id);
+        w.followsOnly = () => followed();
+        Object.defineProperty(w, 'status', { get: () => (followed() ? 'working' : conv.status), set: (v) => { conv.status = v; }, configurable: true });
         const emit = (ev) => { for (const fn of [...subs]) fn(ev); };
         w.send = (text, extra) => {
           if (turn) {
@@ -196,6 +201,31 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(moves, ['idle', 'busy'], 'the earlier host let go of the idle conversation first, then of the busy one');
     } catch (e) {
       bad(`a hand-over one conversation at a time: ${(e && e.stack) || e}; host log: ${k.logs.slice(-20).join(' | ').slice(0, 3000)}`);
+    } finally { await k.tearDown(); }
+  }
+
+  /* ── A turn the earlier host only follows, run by a process it did not start: it goes at once ── */
+  {
+    const k = setUp('each-follows');
+    try {
+      const h1 = k.makeHost('b1', OLD);
+      await h1.listen();
+      const w1 = k.window('b1', 100, OLD);
+      const c = await w1.createSession(k.base, {});
+      await c.history();
+      eq(what(await answer(c.send('hello'))), 'turnEnd', 'follows: the conversation has had a turn');
+      const key = `opencode:${c.id}`;
+      k.store.follows = new Set([c.id]);
+      const w2 = k.window('b2', 200, NEW);
+      await w2.listSessions();
+      await until(() => h1.exited, 8000);
+      const h2 = k.hosts.find((h) => h.build === 'b2' && !h.exited);
+      eq([h1.exited === true, !!h2 && !!h2.records.get(key) && !h2.records.get(key).relay], [true, true],
+        'follows: a conversation whose turn runs in a process the earlier host only follows goes to the newer host, and the earlier host exits');
+      eq(k.logs.filter((l) => l === `b1: ${key} moves to the newer host: the turn it shows runs in a process this host only follows, which goes on there`).length, 1,
+        'follows: and the earlier host says why it let it go');
+    } catch (e) {
+      bad(`a turn the earlier host only follows: ${(e && e.stack) || e}; host log: ${k.logs.slice(-20).join(' | ').slice(0, 3000)}`);
     } finally { await k.tearDown(); }
   }
 
