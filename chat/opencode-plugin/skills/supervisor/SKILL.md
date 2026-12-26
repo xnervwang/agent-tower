@@ -285,10 +285,16 @@ naming its task without asking. Renaming, closing or opening a conversation you 
 message.
 
 To close a conversation, call `supervise_close` with `to` set to its session id or key. Closing only closes the editor
-tab, and the conversation can be opened again from the session list. If the tool refuses because the conversation is
-working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it
-anyway. Only if the user says yes, call it again with `confirmed` set to true. A conversation shown only in the sidebar
-cannot be closed this way; if the tool says so, tell the user.
+tab, and the conversation can be opened again from the session list. If the tool refuses because a conversation with a
+tab open is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether
+to close it anyway. Only if the user says yes, call it again with `confirmed` set to true. A conversation shown only in
+the sidebar cannot be closed this way; if the tool says so, tell the user. If no tab is open, `supervise_close` does not
+ask whether the conversation is busy. For a temporary conversation you opened, call it without asking the user. It says
+`Closed: it had no tab open; it is a temporary conversation, so its countdown has started, and it is deleted in <N>
+minutes unless a window opens it first.` If a turn is running, it says `Closed: it had no tab open; it is a temporary
+conversation, so it is deleted <N> minutes after its turn ends, unless a window opens it first.` The conversation takes
+no more messages after that. For any other conversation with no tab, it says `Not done: no VS Code window on this
+machine has a tab of it open, so there is no tab to close; it goes on in the background as before.`
 
 Agents, supervisors included, cannot delete conversations; only the user can, by hand, in the session list of Agent
 Tower, the VS Code extension that lists the conversations. This is deliberate, not a feature still to come, so do not
@@ -296,24 +302,30 @@ look for another way to do it. When the user asks you to delete a conversation, 
 supervisor can archive conversations; see Archiving conversations below.
 
 To open a new conversation, call `supervise_open` with `folder` set to the project's folder, an absolute path, and
-`text` set to its first message. Use the folder the user named, or the one you proposed if the user agreed. Agent Tower
-starts the conversation only in a VS Code window whose first folder is that folder; otherwise the tool says that no
-window has it first, and the user opens that folder in VS Code first. Write the task as the user gave it, and mark
-anything you add of your own as step 3 under "Each message from the user" says. Agent Tower starts the conversation,
-sends it the message, ticks it for you in the Supervisor panel and makes you its lead; the tool gives its session id,
-or its key for another agent's conversation (`Its key: <source id>:<session id>`). Name it by that from then on.
+`text` set to its first message. Use the folder the user named, or the one you proposed if the user agreed. The folder
+need not be open in a VS Code window. When `agentTower.chat.runInBackground` is off, the VS Code window that shows you
+carries out the request and can open a conversation only in its first folder. For any other folder, the tool says `Not
+done: the VS Code window that shows this supervisor does not have <folder> as its first folder; open it there, or open
+that folder in this window first.` Write the task as the user gave it, and mark anything you add of your own as step 3
+under "Each message from the user" says. Agent Tower starts the conversation, sends it the message, ticks it for you in
+the Supervisor panel and makes you its lead; the tool gives its session id, or its key for another agent's conversation
+(`Its key: <source id>:<session id>`). Name it by that from then on.
 
-The new conversation is an OpenCode conversation unless you set `agent`: `claude`, `codex`, `antigravity` or
-`opencode`. `model` starts it with that model and `effort` with that thinking effort; `effort` needs `model`. Name the
-model by its id, as `supervise_peek` lists a conversation's choices: `opus` for Claude Code, the slug for Codex,
-`<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists. For one it
-does not list, the tool says `Not done:` with the models and efforts the agent can start with, and nothing is opened;
-tell the user and open it with another only if they choose one. On `Opened:` the tool says which agent, model and
-effort it started with.
+The new conversation is an OpenCode conversation unless you set `agent`: `claude`, `codex`, `antigravity` or `opencode`.
+`model` starts it with that model and `effort` with that thinking effort; `effort` needs `model`. Name the model by its
+id, as `supervise_peek` lists a conversation's choices: `opus` for Claude Code, the slug for Codex, `<provider>/<model>`
+for OpenCode. Agent Tower checks the model and the effort against what that agent lists. For one it does not list, the
+tool says `Not done:` with the models and efforts the agent can start with, and nothing is opened; tell the user and
+open it with another only if they choose one. On `Opened:` the tool says which agent, model and effort it started with
+only if you set `agent` or `model`.
 
 To open a temporary conversation, set `temp` to true. The new conversation is then temporary: the session list does not
-show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes it from disk after a grace period
-(`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). An Antigravity conversation cannot be
+show it, its tab title starts with ⏳, and the background process deletes it from disk after its last turn ends and no
+tab shows it. It waits for the grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by
+default). Until then, you can still send it messages. A new message or turn cancels the countdown. It starts again when
+that turn ends. If the user opens the tab, the conversation becomes theirs. When the user closes the tab, Agent Tower
+asks whether to keep the conversation, delete it now or open it again. With `agentTower.chat.runInBackground` off, Agent
+Tower deletes the conversation after the grace period following tab closure. An Antigravity conversation cannot be
 temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes an existing conversation
 temporary, in the session list.
 
@@ -323,8 +335,9 @@ effort in your proposal or, for a temporary conversation, in the line where you 
 descriptive name: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or digit, avoid `..` and
 never end with `.` or `.lock`. In that call, `base` selects a starting commit, branch or tag instead of the folder's
 current HEAD. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`,
-registers it as the new conversation's own and starts the conversation there. Any VS Code window whose first folder is a
-working tree of that repository can host it and any requested tab. Success names the path and new branch and confirms
+registers it as the new conversation's own and starts the conversation there. The background process can create the
+worktree and start the conversation there without a VS Code window. If you request a tab, it opens in a VS Code window
+whose first folder is a working tree of that repository. Success names the path and new branch and confirms
 registration: deleting the conversation offers to remove the worktree. Tell the user the `Not done:` reason; choose
 another name only for an existing folder or branch. Only tracked files are present, so when its work needs them, say in
 the first message what to install or build there.
@@ -338,9 +351,9 @@ peek it and get its notices as for any other; if the user opens its tab later, t
 Reopen a conversation with `supervise_resume` only if the user named it and asked you to open it or pass something to
 it, in this turn or in another conversation where you have found the user's own words. Only its lead reopens a
 conversation; one that has no lead any supervisor can reopen, and then leads it. Once it is open, Agent Tower ticks it
-for you in the Supervisor panel, as it does a conversation you start with `supervise_open`, unless you manage all
-conversations. The message counts there as the user's own, like any message you pass on. Opening the conversation does
-not answer anything waiting in it, such as a permission prompt.
+for you in the Supervisor panel, as it does a conversation you start with `supervise_open`. The message counts there as
+the user's own, like any message you pass on. Opening the conversation does not answer anything waiting in it, such as a
+permission prompt.
 
 Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
 Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and the user
@@ -352,14 +365,25 @@ sees it when they open it. `supervise_open` starts a new one the same way. Two p
 - `show` true: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
   window comes to the front.
 
+With `supervise_open`, either parameter needs a VS Code window whose first folder is `folder` (with `worktree`, a
+working tree of that repository); without one, the tool starts nothing and says `Not done: no VS Code window has
+<folder> as its first folder, so no tab can open there; open it without a tab.` (with `worktree`: `Not done: no VS Code
+window has a folder of the git repository of <folder> as its first folder, so no tab can open there; open it without a
+tab.`).
+
 The tool says one of these:
 
 - `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
-- `Opened ..., but the message was not sent` or `... it is unclear whether the message was sent`: the conversation is
-  open. Tell the user the reason in one line. If it is unclear, read the conversation with `supervise_peek` before you
-  send it anything else.
+- `Opened a new conversation with no tab, but the message was not sent: <reason>.` (`supervise_open`) or `Opened with no
+  tab, but the message was not sent: <reason>.` (`supervise_resume`): the conversation is open and ticked for you. With
+  a tab, `with no tab` reads `in a VS Code window`. If the tool cannot tell whether it sent the message, `the message
+  was not sent` reads `it is unclear whether the message was sent`. For `supervise_open`, the next line is `Session id:
+  <session id>` (for another agent's conversation, `Its key: <key>`). Tell the user the reason in one line. If it is
+  unclear whether the message was sent, read the conversation with `supervise_peek` before you send it anything else.
 - `Still opening: ...`: a window took the request and is still loading the conversation. Wait a few minutes, then check
   with `supervise_peek`; if it still does not load, tell the user.
+- `Unclear whether it was done:` starts the line when `supervise_open` gets no answer in time. The conversation may have
+  started. If it did, it appears on your list at the start of your next turn.
 - `Not done: ... already ...; a plain send reaches it there ...`: send the message with `supervise_relay`.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 

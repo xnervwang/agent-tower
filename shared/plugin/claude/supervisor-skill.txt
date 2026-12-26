@@ -179,13 +179,20 @@ This is deliberate, not a feature still to come, so do not look for another way 
 delete a conversation, point them to the session list. A supervisor can archive conversations; see Archiving
 conversations below.
 
-If the script refuses because the conversation is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it anyway. Only if the user says yes, run:
+If the script refuses because a conversation with a tab open is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it anyway. Only if the user says yes, run:
 
 ```bash
 node <this plugin>/hooks/steward-relay.js --close --confirmed <session id>
 ```
 
-A conversation shown only in the sidebar cannot be closed this way. If the script says so, tell the user.
+A conversation shown only in the sidebar cannot be closed this way. If the script says so, tell the user. If no tab is
+open, `--close` does not ask whether the conversation is busy. For a temporary conversation you opened, run `--close`
+without asking the user. It prints `Closed: it had no tab open; it is a temporary conversation, so its countdown has
+started, and it is deleted in <N> minutes unless a window opens it first.` If a turn is running, it prints `Closed: it
+had no tab open; it is a temporary conversation, so it is deleted <N> minutes after its turn ends, unless a window opens
+it first.` The conversation takes no more messages after `--close`. For any other conversation with no tab, it prints
+`Not done: no VS Code window on this machine has a tab of it open, so there is no tab to close; it goes on in the
+background as before`.
 
 To open a new conversation:
 
@@ -196,7 +203,10 @@ To open a new conversation:
    ```
 
 2. Pick the project folder the user named. If you proposed the project, use its folder only if the user agreed. The
-   folder need not be open in a VS Code window.
+   folder need not be open in a VS Code window. When `agentTower.chat.runInBackground` is off, the VS Code window that
+   shows you carries out the request and can open a conversation only in its first folder. For any other folder, the
+   script prints `Not done: the VS Code window that shows this supervisor does not have <folder> as its first folder;
+   open it there, or open that folder in this window first`.
 3. Open the conversation with the first message in a here-document:
 
    ```bash
@@ -208,9 +218,13 @@ To open a new conversation:
 Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts the conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
 
 To open a temporary conversation, add `--temp` after the folder. The new conversation is then temporary: the session
-list does not show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes it from disk after a grace
-period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). Only the user makes an existing
-conversation temporary, in the session list; the script cannot.
+list does not show it, its tab title starts with ⏳, and the background process deletes it from disk after its last turn
+ends and no tab shows it. It waits for the grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10
+minutes by default). Until then, you can still send it messages. A new message or turn cancels the countdown. It starts
+again when that turn ends. If the user opens the tab, the conversation becomes theirs. When the user closes the tab,
+Agent Tower asks whether to keep the conversation, delete it now or open it again. With
+`agentTower.chat.runInBackground` off, Agent Tower deletes the conversation after the grace period following tab
+closure. Only the user makes an existing conversation temporary, in the session list; the script cannot.
 
 The new conversation is a Claude Code conversation unless you name another agent with `--agent`: `claude`, `codex`,
 `antigravity` or `opencode`. `--model <model>` starts it with that model and `--effort <effort>` with that thinking
@@ -236,9 +250,10 @@ effort in your proposal or, for a temporary conversation, in the line where you 
 that describes the task: 1 to 64 letters, digits, dots, underscores or dashes. Start with a letter or digit, avoid `..`
 and never end with `.` or `.lock`. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch
 named `<name>`, registers it as the new conversation's own, then starts the conversation there. `--base <ref>` selects a
-starting commit, branch or tag instead of the folder's current HEAD. Any VS Code window with a working tree of that
-repository as its first folder qualifies. The conversation and any requested tab belong there. Success names the path
-and new branch and confirms registration: deleting the conversation offers to remove the worktree.
+starting commit, branch or tag instead of the folder's current HEAD. The background process can create the worktree and
+start the conversation there without a VS Code window. If you request a tab, it opens in a VS Code window whose first
+folder is a working tree of that repository. Success names the path and new branch and confirms registration: deleting
+the conversation offers to remove the worktree.
 
 ```bash
 node <this plugin>/hooks/steward-relay.js --open <folder> --worktree <name> <<'EOF'
@@ -288,18 +303,28 @@ Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
 - `--show`: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
   window comes to the front.
 
+With `--open`, either option needs a VS Code window whose first folder is `<folder>` (with `--worktree`, a working tree
+of that repository); without one, the script starts nothing and prints `Not done: no VS Code window has <folder> as its
+first folder, so no tab can open there; open it without a tab` (with `--worktree`: `Not done: no VS Code window has a
+folder of the git repository of <folder> as its first folder, so no tab can open there; open it without a tab`).
+
 The script prints one of these:
 
 - `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
-- `Opened in a VS Code window, but the message was not sent` or `... unclear whether the message was sent`: the
-  conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
-  steward-peek.js before you send it anything else.
+- `Opened a new conversation with no tab, but the message was not sent: <reason>.` (`--open`) or `Opened with no tab,
+  but the message was not sent: <reason>.` (`--resume`): the conversation is open and ticked for you. With a tab, `with
+  no tab` reads `in a VS Code window`. If the script cannot tell whether it sent the message, `the message was not sent`
+  reads `it is unclear whether the message was sent`. For `--open`, the next line is `Session id: <session id>` (for
+  another agent's conversation, `Its key: <key>`). Tell the user the reason in one line. If it is unclear whether the
+  message was sent, read the conversation with `steward-peek.js` before you send it anything else.
 - `Still opening: ...` or `Unclear whether it was opened: ...`: wait a few minutes, then check
   `steward-peek.js <session id>`. The first means a window accepted the request and is still loading the conversation;
   the second, that a window took the request but gave no answer in time. If the conversation still shows as not
   running, its transcript has nothing newer than the time `steward-relay.js` printed this, and the conversation has a tab (you added
   `--tab` or `--show`), close the tab with `steward-relay.js --close <session id>` and reopen it once with `--resume`
   without asking the user first. If it has no tab, or it still does not load, tell the user.
+- `Unclear whether it was done:` starts the line when `--open` gets no answer in time. The conversation may have
+  started. If it did, it appears on your list at the start of your next turn.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 
@@ -442,11 +467,11 @@ Supervisor panel.
    EOF
    ```
 
-   `--open <folder>` starts the conversation only in a VS Code window whose first folder is `<folder>`. Otherwise,
-   the script prints that no such window took the request. Use `steward-relay.js --windows` to see each open VS Code
-   window's name and folders; it prints no session IDs. When `--open` succeeds, it prints the new conversation's ID as
-   `Session id: <session id>`.
-   Agent Tower ticks the new conversation for you in the Supervisor panel. You lead it until the move.
+   By default, `--open <folder>` starts the conversation in the background process with no tab. The folder can be
+   anywhere on this machine. If you request a tab, a matching VS Code window must be open. Use `steward-relay.js
+   --windows` to see each open VS Code window's name and folders; it prints no session IDs. When `--open` succeeds, it
+   prints the new conversation's ID as `Session id: <session id>`. Agent Tower ticks the new conversation for you in the
+   Supervisor panel. You lead it until the move.
 
 3. Rename the new conversation. Use the name the user gave, or a short name for the work.
 
