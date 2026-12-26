@@ -20,7 +20,8 @@
  *
  * set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Agent
  * Tower extension reads it in every window and, when it is due, queues the prompt for that conversation
- * (src/engines/codex/wakeup.js there).
+ * (src/engines/codex/wakeup.js there). While the plugin's config.json says the extension sends none (`wakeUps` false,
+ * from its token mode and agentTower.chat.codex.wakeUps), tools/list leaves set_wakeup out and a call of it is refused.
  *
  * resources hands its call to resources.js's run(), so the rules for what may be registered live in one place: it
  * records the files, folders and worktrees this conversation made, in Agent Tower's own folder, for Agent Tower to offer
@@ -1005,8 +1006,15 @@ function wakeup_file(args) {
   return [join(PLAN_DIR, thread + WAKEUP_SUFFIX), thread];
 }
 
+/* Why set_wakeup sets none: the extension does not send wake-ups now, as config.json says. */
+const WAKEUPS_OFF = 'Not set: Agent Tower sends no wake-ups while its token mode is not All features, nor in Custom while '
+  + 'agentTower.chat.codex.wakeUps is off, so this one would never come. If the work needs one, ask the user to turn '
+  + 'wake-ups on in Agent Tower, then set it again.';
+const wakeups_on = (given) => get(given, 'wakeUps', true) !== false;
+
 function set_wakeup(args) {
   const [path, thread] = wakeup_file(args);
+  if (!wakeups_on(plan_common.settings(PLAN_DIR))) throw new Refused(WAKEUPS_OFF);
   const prompt = get(args, 'prompt');
   if (typeof prompt !== 'string' || !strip(prompt)) throw new Refused('prompt is the message each wake-up sends, and it is empty.');
   if (cpLength(prompt) > MAX_PROMPT_CHARS) throw new Refused(`prompt is ${cpLength(prompt)} characters; keep it to ${MAX_PROMPT_CHARS}.`);
@@ -1328,13 +1336,14 @@ function call(name, args) {
   }
 }
 
-/* The tools tools/list gives: resources only while config.json switches registering on, and the schedule_* tools only
-   while it switches them on, as the extension writes both from its token mode. Codex asks once, when it starts the
-   server for a conversation, so a conversation started while one is off is not offered a tool that would refuse. A
-   call of it is still answered. */
+/* The tools tools/list gives: resources only while config.json switches registering on, the schedule_* tools only
+   while it switches them on, and set_wakeup only while it does not turn wake-ups off, as the extension writes all three
+   from its token mode. Codex asks once, when it starts the server for a conversation, so a conversation started while
+   one is off is not offered a tool that would refuse. A call of it is still answered. */
 function listed_tools() {
   const given = plan_common.settings(PLAN_DIR);
   const left = new Set(truthy(get(given, 'resources', true)) ? [] : ['resources']);
+  if (!wakeups_on(given)) left.add('set_wakeup');
   if (!scheduling.on(given)) for (const n of SCHEDULE_TOOLS) left.add(n);
   return TOOLS.filter((t) => !left.has(t.name));
 }

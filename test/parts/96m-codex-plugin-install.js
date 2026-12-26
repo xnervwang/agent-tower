@@ -173,6 +173,33 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     'Interface turns the plan, the brief, the time zone and the search off and marks the plugin unloaded, Essential keeps the plan and the time zone, All everything, and Custom follows each setting');
     eq([v({ mode: 'interface' }).replyImages, v({ mode: 'interface', replyImages: false }).replyImages, v({ mode: 'all', replyImages: false }).replyImages],
       [false, false, false], 'the reply images follow agentTower.chat.replyImages, and Interface features adds no note on them');
+    eq(['interface', 'essential', 'all', 'custom'].map((mode) => v({ mode }).wakeUps).concat(v({ mode: 'custom', wakeUps: false }).wakeUps, v({ mode: 'all', wakeUps: false }).wakeUps),
+      [false, false, true, true, false, true], 'config.json says wake-ups are sent in All features, and in Custom while agentTower.chat.codex.wakeUps is on');
+    /* The MCP server leaves set_wakeup out of its list, and refuses a call of it, while config.json says none is sent. */
+    {
+      const cp = require('child_process');
+      const wakeHome = tmp('codex-home-wakeups');
+      const server = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'plan-mcp.js');
+      const thread = '01a2eeee-0000-7000-8000-0000000002b7';
+      const ask = (env) => {
+        const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
+          { id: 3, method: 'tools/call', params: { name: 'set_wakeup', arguments: { thread, prompt: 'Go on with the work.' } } }];
+        const r = cp.spawnSync(process.execPath, [server], { input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
+          env: { ...process.env, CODEX_HOME: wakeHome, ...env }, encoding: 'utf8', timeout: 60000 });
+        const answers = String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
+        const of = (id) => (answers.find((a) => a.id === id) || {}).result || {};
+        return { listed: (of(2).tools || []).some((x) => x.name === 'set_wakeup'), error: of(3).isError === true, text: ((of(3).content || [])[0] || {}).text || '',
+          file: fs.existsSync(path.join(names.planDir(wakeHome), `${thread}.wakeup`)) };
+      };
+      const wakeMarker = tmp('codex-marker-wakeups');
+      plugin.writeSettings(wakeHome, v({ mode: 'essential' }), { marker: wakeMarker });
+      const off = ask({});
+      plugin.writeSettings(wakeHome, v({ mode: 'all' }), { marker: wakeMarker });
+      const on = ask({});
+      eq([off.listed, off.error, /^Not set: Agent Tower sends no wake-ups/.test(off.text), off.file, on.listed, on.error, /^Wake-up set: /.test(on.text), on.file],
+        [false, true, true, false, true, false, true, true],
+        "Codex's MCP server does not offer set_wakeup while config.json says no wake-up is sent, refuses a call of it saying why, and sets one once they are sent");
+    }
     const n = v({ offerMinTurns: 5, offerMinToolCalls: -1, quietWhenReplyMatches: '^relay', compactTokenLimit: 200000 });
     eq([n.offerMinTurns, n.offerMinToolCalls, n.quietWhenReplyMatches, n.compactTokenLimit, v({}).compactTokenLimit],
       [5, 25, '^relay', 200000, 0], 'the thresholds and the quiet pattern are passed on, an unusable one falls back to the plugin\'s default');

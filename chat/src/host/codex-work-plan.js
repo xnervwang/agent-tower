@@ -70,8 +70,8 @@
  *                 an earlier look, which is what Codex holds still. The open Codex pages read Review hooks again then
  *                 (codex-hooks.js followPlan)
  *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentTower.chat.workPlan,
- *                 agentTower.chat.conversationBrief and agentTower.chat.tellCodexYourTimeZone decide; replyImages
- *                 follows agentTower.chat.replyImages outside Interface
+ *                 agentTower.chat.conversationBrief, agentTower.chat.tellCodexYourTimeZone and
+ *                 agentTower.chat.codex.wakeUps decide; replyImages follows agentTower.chat.replyImages outside Interface
  *   a notice      once in the window for each of the switches only Codex conversations have (OWN_SWITCHES) changed
  *                 outside Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's,
  *                 which every agent of the chat pages shares, are src/host/work-plan.js's to tell about.
@@ -414,6 +414,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     conversationBrief: own(KEYS.conversationBrief, true) !== false, timeZone: own(KEYS.timeZone, true) !== false,
     resources: own(KEYS.resources, true) !== false,
     scheduleTools: own(KEYS.scheduleTools, true) !== false, scheduledTasks: own(SCHEDULED, false) === true,
+    wakeUps: own(codexSettings.KEYS.wakeUps, true) !== false,
     skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false, ...planOffer.offerValues(vscode) });
   const interfaceMode = () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
   /* Whether the work plan runs in Codex conversations: the token mode, and in Custom the work plan's own setting. */
@@ -1029,7 +1030,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
      */
     vscode.workspace.onDidChangeConfiguration((e) => {
       const mode = e.affectsConfiguration(tokenMode.SETTING);
-      if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affectsOffer(e) && ![...Object.values(KEYS), REPLY_IMAGES, SCHEDULED].some((k) => e.affectsConfiguration(k))) return;
+      if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affectsOffer(e) && ![...Object.values(KEYS), REPLY_IMAGES, SCHEDULED, codexSettings.KEYS.wakeUps].some((k) => e.affectsConfiguration(k))) return;
       if (!writable()) return;
       run(changing(async (en) => {
         let again = false;
