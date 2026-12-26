@@ -66,8 +66,9 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       const name = 'f00dfeedf00dfeed';
       const rdir = runnerDirs(rd, name);
       fs.mkdirSync(rdir.dir, { recursive: true });
-      /* The runner's socket: it takes the connection and never says hello. */
-      const socket = path.join(rdir.dir, 'runner.sock');
+      /* The runner's socket, where a runner puts it (runner.js socketOf: a short one in the temp folder when the path is
+         too long for a Unix socket): it takes the connection and never says hello. */
+      const socket = H('runner.js').socketOf(rdir.dir);
       const held = [];
       const mute = net.createServer((s) => { held.push(s); });
       await new Promise((r) => mute.listen(socket, r));
