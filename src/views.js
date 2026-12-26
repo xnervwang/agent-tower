@@ -625,7 +625,7 @@ function create(host, opts = {}) {
       const words = typeof text === 'string' && text.trim() ? text : '';
       if (closing) return end('refused', 'this window is closing');
       if (!trusted()) return end('refused', 'Agent Tower opens nothing in Restricted Mode');
-      const SHOWN = 'a VS Code window shows it already; send it a message instead';
+      const SHOWN = 'a VS Code window already shows it; a plain send reaches it there';
       if (showsHere(sourceId, sessionId)) return end('alreadyOpen', SHOWN);
       const str = (k) => { const v = sources.get(target, k); return typeof v === 'string' ? v : ''; };
       const row = { title: str('title'), cwd: str('cwd') };

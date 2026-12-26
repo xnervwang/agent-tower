@@ -225,7 +225,7 @@ function createHostSupervisors(api, deps) {
     const hk = hostKey(k), p = parse(k);
     if (shownNow(hk)) {
       const name = shownIn(k);
-      return { outcome: 'alreadyOpen', reason: name ? `it is already open in the VS Code window "${name}"; a plain send reaches it there while this supervisor leads it` : '', opened: false };
+      return { outcome: 'alreadyOpen', reason: name ? `the VS Code window "${name}" already shows it; a plain send reaches it there while this supervisor leads it` : '', opened: false };
     }
     let key = hk;
     if (!api.record(hk)) {

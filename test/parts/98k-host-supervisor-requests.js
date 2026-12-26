@@ -135,7 +135,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0; log.opened.length = 0;
     const r2 = await resume(IDLE, 'Again.');
     eq([r2 && r2.outcome, r2 && r2.reason, log.delivered.length, log.actions.length],
-      ['refused', 'it is already open in the VS Code window "budget - project"; a plain send reaches it there while this supervisor leads it', 0, 0],
+      ['refused', 'the VS Code window "budget - project" already shows it; a plain send reaches it there while this supervisor leads it', 0, 0],
       'one a window shows is refused, naming the window that shows it');
 
     /* ── send ── */
@@ -201,10 +201,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with --show its tab opens in front first, and its first message is delivered once its chat page has attached');
 
     /* ── draft ── */
-    const draft = () => ask({ action: 'draft', to: M, row: '2', text: 'Yes, merge it.', call: { tool: SCRIPT, text: 'Yes, merge it.', to: M, row: '2' } });
+    /* Each with words of its own: the relay refuses a call it has already carried out. */
+    const draft = (n) => ask({ action: 'draft', to: M, row: '2', text: `Yes, merge it (${n}).`, call: { tool: SCRIPT, text: `Yes, merge it (${n}).`, to: M, row: '2' } });
     log.actionOpts.length = 0;
     const where = [];
-    for (const t of [0, 1, -1]) { draftTier = t; const r = await draft(); where.push([r && r.outcome, r && r.where]); }
+    for (const t of [0, 1, -1]) { draftTier = t; const r = await draft(t); where.push([r && r.outcome, r && r.where]); }
     eq([where, log.actionOpts.filter(([n]) => n === 'draft').map(([, o]) => [o.first, o.key])],
       [[['drafted', 'steward'], ['drafted', 'conversation'], ['drafted', 'other']], [[`claude:${SUP}`, `claude:${M}`], [`claude:${SUP}`, `claude:${M}`], [`claude:${SUP}`, `claude:${M}`]]],
       'a draft is asked first of the windows that show the supervisor, then of those that show the conversation, and the answer says whose window took it');
