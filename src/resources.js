@@ -92,7 +92,9 @@ const fileName = (sourceId, sessionId) => `${sourceId === CLAUDE ? String(sessio
 const safeName = (s) => /^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$/.test(String(s || '')) && !String(s).includes('..');
 const fold = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const within = (child, parent) => { const c = fold(child), p = fold(parent); return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep); };
-const realOr = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* The real path, as the system names it: on Windows with the long name of each folder, as git gives them, where
+   fs.realpathSync keeps a short one (RUNNER~1), which the temporary folder often comes as. */
+const realOr = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } };
 const lstatOr = (p, bigint = false) => { try { return bigint ? fs.lstatSync(p, { bigint: true }) : fs.lstatSync(p); } catch (_) { return null; } };
 const keyOf = (sourceId, sessionId) => `${sourceIds.isOpencode(sourceId) ? sourceIds.OPENCODE : sourceId}:${sourceId === CLAUDE ? String(sessionId).toLowerCase() : sessionId}`;
 
