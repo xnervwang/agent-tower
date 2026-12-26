@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.13.2 - 2026-12-26
+
+### Fixes
+
+- After an update, Agent Tower's old background process hands over the conversation and exits even when the current turn runs in a process started outside the conversation. Previously, if another tool kept that process running, the old background process never exited and blocked the handover. The new background process follows the still-running process. Agent Tower reports any messages still waiting for that turn as not delivered.
+- Listing conversations for the first time after an Agent Tower update no longer stalls the VS Code window or delays message delivery for several seconds.
+- When a supervisor's relayed message or a message from another conversation reaches a Claude Code conversation whose turn is running in another Claude Code process, the sender sees that delivery failed because the other process must release the conversation first. This matches the notice on the direct background route; messages sent through a VS Code window or a newer background process during an update used to be reported as delivered.
+
 ## 2.13.1 - 2026-12-26
 
 ### Changes
