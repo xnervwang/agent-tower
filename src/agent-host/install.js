@@ -115,6 +115,8 @@ const COPIED = Object.freeze([
   'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
+  /* What engine-source.js requires for what Stop... on a row stops. */
+  'chat/src/host/conversation-stop.js',
   /* What engine-source.js requires for a row's count of the background work it runs. */
   'chat/src/host/background-count.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */
