@@ -440,7 +440,8 @@ const SCHEDULE_TOOLS = [
     name: 'schedule_create', op: 'create',
     description: 'Ask Agent Tower for a scheduled task: a prompt it sends to this conversation at the times you give, also while no VS Code window is open. '
       + 'Make one only when the user asks for something to happen later or again. Give one of every_minutes, cron and at. The task waits for the user\'s approval '
-      + 'in Agent Tower\'s Scheduled tasks view and never runs before it; it runs at most every 5 minutes, ends after expires_in_days, and a conversation has at most 5.',
+      + 'in Agent Tower\'s Scheduled tasks view and never runs before it; it runs at most every 5 minutes, ends after expires_in_days, and a conversation has at most 5. '
+      + 'schedule_list says whether the user has approved it; do not ask the user.',
     input: { type: 'object', required: ['name', 'prompt'], additionalProperties: false, properties: { ...SCHEDULE_TASK } },
   },
   {

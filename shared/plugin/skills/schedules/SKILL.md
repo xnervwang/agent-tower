@@ -22,7 +22,7 @@ Write the prompt so that it makes sense on its own when it arrives: what to do, 
 
 ## What the answer means
 
-- Submitted: the task or the change waits for the user's approval. Do not ask again for the same thing.
+- Submitted: the task or the change waits for the user's approval. Do not ask again for the same thing. To learn whether the user has approved it, list the tasks: each says whether it is approved, waiting for the user's approval or rejected. Do not ask the user, and do not put it to them as a question in your work plan.
 - Changed: only its name changed, and it needs no new approval.
 - Stopped: the task is paused and kept; the user can resume or delete it.
 - Not done: the reason follows, and nothing changed.

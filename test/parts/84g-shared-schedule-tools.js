@@ -7,7 +7,9 @@
  * The scheduled-task tools as the plugins ship them, against the conversation host's schedules module run in this
  * process: Claude Code's schedule-task.js, the Codex plugin's MCP server (schedule_* tools) and the OpenCode plugin's
  * schedule_* tools each write a request through the shared scheduling.js, which the module confirms from the calling
- * conversation's events and carries out; the answer the model gets says the task waits for the user's approval. The
+ * conversation's events and carries out; the answer the model gets says the task waits for the user's approval, and
+ * that the list, not the user, says whether they gave it: the list names each task approved, waiting for approval or
+ * rejected, and Claude Code's schedules skill and the Codex and OpenCode schedule_create tools say so too. The
  * tools are there, and run, only while the plugin's config.json says scheduleTools is true; a request no host takes
  * is withdrawn.
  */
@@ -76,6 +78,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const listed = await run([script, 'list', data], { env });
       eq([listed.code, /Build check \(id [0-9a-f]{12}, revision 1\); waiting for the user's approval; cron "0 9 \* \* 1-5" in Europe\/Paris/.test(listed.stdout)], [0, true],
         'its list gives the task, waiting for approval');
+      eq(/list them to find out, and do not ask the user\.$/.test(r.stdout.trim()), true, 'the answer to a create says the list tells whether the user approved it, and not to ask the user');
+      const skill = fs.readFileSync(path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'skills', 'schedules', 'SKILL.md'), 'utf8');
+      eq([/To learn whether the user has approved it, list the tasks/.test(skill), /Do not ask the user, and do not put it to them as a question in your work plan\./.test(skill)], [true, true],
+        'Claude Code\'s schedules skill says to list the tasks to learn whether the user approved one, not to ask the user');
+      /* The user's answers in the Scheduled tasks view: the first approved, a second rejected. */
+      await part.scheduler.approve({ id: t.id, revision: t.revision });
+      const second = JSON.stringify({ name: 'Weekly notes', prompt: 'Write the weekly notes.', cron: '0 17 * * 5' });
+      feed(CLAUDE, 'claude', 'Bash', { command: `node "${script}" create ${data} <<'EOF'\n${second}\nEOF` });
+      await run([script, 'create', data], { input: `${second}\n`, env });
+      const u = tasks().find((x) => x.name === 'Weekly notes');
+      if (u) await part.scheduler.reject({ id: u.id, revision: u.revision });
+      feed(CLAUDE, 'claude', 'Bash', { command: `node "${script}" list ${data}` });
+      const answered = await run([script, 'list', data], { env });
+      eq([/Build check \(id [0-9a-f]{12}, revision 1\); approved, active; cron/.test(answered.stdout), /Weekly notes \(id [0-9a-f]{12}, revision 1\); cancelled, rejected; cron/.test(answered.stdout)],
+        [true, true], 'once the user answers, the list says the one approved is approved and the one rejected is rejected');
     }
 
     /* ── Codex: its server, which Agent Tower's launcher starts ── */
@@ -89,7 +106,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
           env: { CODEX_HOME: home } });
         const answers = r.stdout.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
         const of = (id) => (answers.find((a) => a.id === id) || {}).result || {};
-        return { names: (of(2).tools || []).map((x) => x.name), text: (id) => ((of(id).content || [])[0] || {}).text || '', error: (id) => of(id).isError === true };
+        return { names: (of(2).tools || []).map((x) => x.name), tools: of(2).tools || [], text: (id) => ((of(id).content || [])[0] || {}).text || '', error: (id) => of(id).isError === true };
       };
       const SCHEDULE = ['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'];
       const params = { thread: THREAD, name: `Codex check ${form}`, prompt: 'Look at the queue.', every_minutes: 30, tz: 'UTC' };
@@ -103,6 +120,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         `with them on it (${form}) lists the four, and a create its conversation made is submitted`);
       const t = tasks().find((x) => x.name === params.name);
       eq(t && [t.target.key, t.approval.state], [`codex:${THREAD}`, 'pending'], `for that thread, waiting for approval (${form})`);
+      eq(/schedule_list says whether the user has approved it; do not ask the user\./.test((r.tools.find((x) => x.name === 'schedule_create') || {}).description || ''), true,
+        `its schedule_create says schedule_list tells whether the user approved the task, not to ask the user (${form})`);
     }
 
     /* ── OpenCode ── */
@@ -144,6 +163,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
           [['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'], true], 'with them on it registers the four, and a create runs schedule-tool.js and is submitted');
         const t = tasks().find((x) => x.name === 'OpenCode check');
         eq(t && [t.target.key, t.schedule], [`opencode:${SES}`, { type: 'at', at: '2027-01-04T09:00' }], 'for the session it was called in');
+        eq(/schedule_list says whether the user has approved it; do not ask the user\./.test((tool && tool.description) || ''), true,
+          'its schedule_create says schedule_list tells whether the user approved the task, not to ask the user');
       } finally {
         for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
         delete require.cache[require.resolve(file)];

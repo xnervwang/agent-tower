@@ -60,7 +60,8 @@ const UNTAKEN = 'Not done: Agent Tower\'s background process did not take the re
   + 'the background process, which runs while agentTower.chat.runInBackground is on.';
 const UNCLEAR = 'Unclear whether it was done: the background process took the request but gave no answer within %d seconds.';
 const APPROVAL = 'It does not run until the user approves it in Agent Tower\'s Scheduled tasks view, where they may also reject '
-  + 'it; say so in your reply.';
+  + 'it; say so in your reply. The list of this conversation\'s tasks says whether they have: list them to find out, and do not '
+  + 'ask the user.';
 const DONE = ['submitted', 'changed', 'listed', 'stopped'];
 
 const WIN = process.platform === 'win32';
@@ -327,14 +328,17 @@ function request(op, caller, call, { via = 'tool', zone = '', wait = WAIT, claim
   }
 }
 
-/* One task of a list, as a line and its prompt on the next. */
+/* One task of a list, as a line and its prompt on the next. Its state starts with whether the user approved it:
+   approved, waiting for their approval, or the approval's state, such as rejected, after the task's own. */
 function taskLine(t) {
   const bits = [`${pyStr(or(get(t, 'name'), '(no name)'))} (id ${pyStr(get(t, 'id'))}, revision ${pyStr(get(t, 'revision'))})`];
   let state = or(get(t, 'status'), 'active');
   if (get(t, 'approval') !== 'approved') {
     state = state === 'pending' || get(t, 'approval') === 'pending' ? 'waiting for the user\'s approval' : `${pyStr(state)}, ${pyStr(get(t, 'approval'))}`;
   } else if (state === 'paused' && truthy(get(t, 'pausedReason'))) {
-    state = `paused: ${pyStr(get(t, 'pausedReason'))}`;
+    state = `approved, paused: ${pyStr(get(t, 'pausedReason'))}`;
+  } else if (typeof state === 'string') {
+    state = `approved, ${state}`;
   }
   bits.push(state);
   bits.push(`${pyStr(or(get(t, 'schedule'), ''))} in ${pyStr(or(get(t, 'tz'), 'UTC'))}`);

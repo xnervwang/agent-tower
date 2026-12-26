@@ -42,7 +42,7 @@
    "value": "Unclear whether it was done: the background process took the request but gave no answer within %d seconds."
   },
   {
-   "value": "It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+   "value": "It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply. The list of this conversation's tasks says whether they have: list them to find out, and do not ask the user."
   }
  ]
 }
