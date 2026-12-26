@@ -175,6 +175,18 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
       [['notReceived', 'it is open in a terminal, which has to let it go first'], 1]],
     'it is not opened when archived, when it is a temporary conversation whose tab closed, or when its user set Claude Code to refuse or hold '
       + 'messages from other conversations; when another process has it open, the message is not received with that reason');
+
+    /* For a supervisor's message (host-supervisors.js send()): Claude Code's setting for other conversations' messages
+       does not apply, as deliver() does not apply it to one; an archived conversation is still not opened. */
+    const { wakeOf } = H('host-messages.js');
+    const up = [];
+    const stub2 = { hostKeyOf: (s, id) => `claude:${id}`, record: (k) => (up.includes(k) ? { key: k } : null), sessions: () => [], inbound: () => 'refuse',
+      open: async (id) => { up.push(`claude:${id}`); return { key: `claude:${id}` }; } };
+    const forLead = wakeOf(stub2, { inbound: false, archived: (s, id) => id === 'gone', closedTemp: () => false });
+    const woke = await forLead({ sourceId: 's', sessionId: 'off' });
+    const gone = await forLead({ sourceId: 's', sessionId: 'gone' });
+    eq([woke, up, gone && gone.reason], [null, ['claude:off'], 'its conversation was archived'],
+      'for a supervisor\'s message a stopped conversation is opened though its user set Claude Code to refuse other conversations\' messages, and an archived one is not');
   }
 
   /* The session table's rows as the list takes them, and a Codex conversation with no message yet left out. */
