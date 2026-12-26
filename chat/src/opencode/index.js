@@ -56,6 +56,7 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const childProcess = require('child_process');
+const { notAsked } = require('../../../src/list-wanted');
 const paths = require('../paths');
 const brand = require('../brand');
 const server = require('./server');
@@ -2327,7 +2328,8 @@ function createOpenCode(opts = {}) {
       if (!running && (background === true || (idleStopped && listed.has(cwd || '')))) {
         noteKinds([]);
         const kept = listed.get(cwd || '') || [];
-        return withUserTimes(newestRoots(rowsOf(kept, cwd), limit), kept);
+        /* Kept rows, not OpenCode's answer: marked so, so that a failure of OpenCode's listing is not taken as gone. */
+        return notAsked(await withUserTimes(newestRoots(rowsOf(kept, cwd), limit), kept));
       }
       const p = await ensure({ listing: true });
       if (background !== true && !idleTimer) armIdle();
