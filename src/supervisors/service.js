@@ -57,6 +57,8 @@ const RECENT_MS = 60 * 60000;
 /* How many plan files the answer to "does it ask the user a question" is kept for, by size and modification time. */
 const ASKS_KEPT = 2000;
 const MAX_TITLE = 200;
+/* How many of the conversations a title names a refusal lists, when more than one has it. */
+const TITLE_HITS = 20;
 /* Why a conversation in each of these states is not archived. */
 const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
 
@@ -235,7 +237,13 @@ function create(deps) {
     if (!key) {
       const hits = sessions.filter((c) => c.title === named).map((c) => c.key).concat(me.manages.filter((k) => me.names[k] === named));
       const found = [...new Set(hits)];
-      if (found.length !== 1) return refuse(found.length ? `${found.length} conversations have the title "${named}"; name one by its key` : `no conversation has the title "${named}"`);
+      if (!found.length) return refuse(`no conversation has the title "${named}"`);
+      /* Each by its key and folder: a supervisor has no other way to learn the key of one that is not on its list. */
+      if (found.length > 1) {
+        const each = found.slice(0, TITLE_HITS).map((k) => { const c = byKey.get(k); return c && c.cwd ? `${k} (in ${c.cwd})` : `${k} (folder not known)`; });
+        const more = found.length > TITLE_HITS ? `, and ${found.length - TITLE_HITS} more` : '';
+        return refuse(`${found.length} conversations have the title "${named}": ${each.join(', ')}${more}; name one by its key`);
+      }
       key = found[0];
     }
     const label = who(key);
