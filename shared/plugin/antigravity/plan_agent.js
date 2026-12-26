@@ -207,6 +207,17 @@ function electron_line(words) {
   return `$env:ELECTRON_RUN_AS_NODE='1'; & ${words.map((w) => `'${w.replace(POWERSHELL_SINGLE_ALL, '$1$1')}'`).join(' ')}`;
 }
 
+/* What starts a supervisor script on Windows in place of ~/.agent-tower/bin/run-node, as PowerShell runs it:
+   `& '<program>'`, for the Node the row command starts (recorded_node()), else for the one running this script, which
+   Agent Tower's launcher started; run-node.cmd would hand the script's arguments to cmd.exe. '' off Windows, where the
+   launcher is run as it is; `windows` is for a check off Windows. */
+function script_launch({ windows = WIN } = {}) {
+  if (!windows) return '';
+  const node = recorded_node();
+  const program = node ? node.program : process.execPath;
+  return `& '${program.replace(POWERSHELL_SINGLE_ALL, '$1$1')}'`;
+}
+
 /* The row command for the plan at `path`. On Windows it starts the Node the launcher recorded for this machine itself
    (recorded_node()): the launcher is a .cmd, and cmd.exe would read &, |, <, >, ^ and %NAME% in the arguments the
    model adds to the line, which PowerShell hands it unquoted. Without a record it starts what plan_common.launcher()
@@ -402,6 +413,6 @@ module.exports = {
   fixture_tool_call, agent_told, fixture_usage, fixture_agent_told, fixture_compacted, tool_calls, spoke, stop_output,
   offer_how, settle_how, ask_how, brief_how, status_ahead, event_calls, keeps_plan, remind_how, in_panel, scratch_dir,
   fixture_scratch_suffix, fixture_session_meta,
-  /* Node's own, with no Python form: the row command on Windows. */
-  recorded_node, electron_line,
+  /* Node's own, with no Python form: the row command and the start of a supervisor script on Windows. */
+  recorded_node, electron_line, script_launch,
 };

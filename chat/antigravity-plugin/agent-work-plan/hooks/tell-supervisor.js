@@ -16,6 +16,10 @@
  * windows write. This script reads it once and stops there when the table does not name this conversation (named()
  * below).
  *
+ * On Windows the text ends with how to start the supervisor scripts there (LAUNCH), the Node program the skill has the
+ * supervisor put after & in PowerShell: the injected work plan block gives a row command with it only on some turns, and
+ * without the launcher's record of that program the row command starts run-node.cmd, which the skill rules out.
+ *
  * The note has no setting of its own; the token mode's Interface features turns it off. A conversation that loaded the
  * plugin before that mode turned it off goes on running its hooks, so this script adds nothing while the plugin's
  * config.json says `unloaded`, which Agent Tower writes in that mode and clears in any other.
@@ -27,6 +31,10 @@ const plan_agent = require('./plan_agent');
 const steward_table = require('./steward_table');
 
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/* The line on how to start the supervisor scripts on Windows; %s is plan_agent.script_launch(). */
+const LAUNCH = "On this machine, start the supervisor scripts in Windows PowerShell with %s in place of "
+  + "~/.agent-tower/bin/run-node, after $env:ELECTRON_RUN_AS_NODE = '1' on a line of its own.";
 
 /* This conversation's key in the supervisors' table, or "" when the event has no session id SESSION_NAME accepts. */
 function key_of(payload) {
@@ -41,7 +49,8 @@ function named(table, key) {
   return truthy(get(truthy(lead) ? lead : {}, 'tell'));
 }
 
-function respond(payload, { own = null, data = null } = {}) {
+/* `windows` is for a check off Windows (plan_agent.script_launch()). */
+function respond(payload, { own = null, data = null, windows } = {}) {
   const event = Object.prototype.hasOwnProperty.call(payload, 'hook_event_name') ? payload.hook_event_name : 'UserPromptSubmit';
   if (event !== 'UserPromptSubmit') return '';
   const key = key_of(payload);
@@ -51,7 +60,9 @@ function respond(payload, { own = null, data = null } = {}) {
   data = truthy(data) ? data : steward_table.claude_data_dir();
   if (!named(steward_table.read(data), key)) return '';
   const steward = require('./steward');
-  return steward.turn_text(key, data, own);
+  const text = steward.turn_text(key, data, own);
+  const launch = truthy(text) ? plan_agent.script_launch(windows === undefined ? {} : { windows }) : '';
+  return launch ? `${text}\n${LAUNCH.replace('%s', launch)}` : text;
 }
 
 function main(argv, io) {
@@ -73,6 +84,6 @@ function main(argv, io) {
   return 0;
 }
 
-module.exports = { key_of, named, respond, main };
+module.exports = { key_of, named, respond, main, LAUNCH };
 
 if (require.main === module) run_cli(main);
