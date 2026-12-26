@@ -955,6 +955,21 @@ function start(context, log, gate, channel, core) {
   codexReady.turn = async () => { await codexPlan.beforeTurn(); await trustReload.settled(); };
   subs.push(codexTrustWait.from(codexPlan));
   subs.push(codexPlan);
+  /* While the plugin's hooks wait for trust, Codex skips them, and with them a Codex supervisor's list and the word that
+     its skill changed: Agent Tower tells each Codex supervisor so itself (src/host/codex-hooks-notice.js), when the hooks
+     waiting change and, until it has been received, at each look after. */
+  {
+    const hooksNotice = require('./src/host/codex-hooks-notice').createCodexHooksNotice({ log,
+      dir: path.join(require('../src/files').sharedHome(), 'supervisors'),
+      isCodex: (sourceId) => engineRegistry.engineOfSource(sourceId) === 'codex',
+      deliver: (sourceId, sessionId, text) => (core && typeof core.deliver === 'function' ? core.deliver({ sourceId, sessionId, text })
+        : Promise.resolve({ outcome: 'notReceived', reason: "Agent Tower's core is not running in this window" })) });
+    const lookHooks = () => { const w = codexPlan.waitingHooks(); if (w.length) hooksNotice.look(w); };
+    subs.push(codexPlan.onDidChangeHooks(lookHooks));
+    const hooksTimer = setInterval(lookHooks, 60000);
+    if (typeof hooksTimer.unref === 'function') hooksTimer.unref();
+    subs.push({ dispose: () => clearInterval(hooksTimer) });
+  }
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
   /* A minute after the start, the plans of Codex conversations that no longer exist go (src/host/plan-sweep.js). */
   const codexAgent = engineAgents.AGENTS.find((a) => a.engine === 'codex');
