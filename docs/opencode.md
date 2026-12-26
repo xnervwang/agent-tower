@@ -6,11 +6,19 @@ You can chat with models from any provider you connect to OpenCode. Agent Tower 
 
 ## Start an OpenCode conversation
 
-On the **New** bar at the top of the [**Conversations** sidebar](conversations.md#start-a-conversation), click the button with the current agent's logo (tooltip: `Choose the agent of a new conversation`), pick **OpenCode**, then click **New in tab**. In an OpenCode conversation, type `/new` to start another. If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations use the model you chose without asking again.
+On the **New** bar at the top of the [**Conversations** sidebar](conversations.md#start-a-conversation), click the button with the current agent's logo (tooltip: `Choose the agent of a new conversation`), pick **OpenCode**, then click **New in tab**. In an OpenCode conversation, type `/new` to start another.
 
-Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts. To use another model, run **Choose Model for New Conversations**, which sets `agentTower.chat.model`. If you pick a model for an agent the **New** bar doesn't show, the command switches the bar to that agent for **New Conversation**.
+If `agentTower.chat.model` doesn't name an OpenCode model, a new conversation with this agent uses the model you last chose for it. You can choose from the model list or the **Recent models** group in a chat page's model menu (described below), run the **Choose Model for New Conversations** command, or choose when the chat page prompts you at your first message.
 
-On an OpenCode chat page, use the model button under the message box to open the list. After **Connect a provider…** and **Reload the model list**, you'll see **Recent models** followed by the model list. The group shows up to three model and effort combinations you've picked across OpenCode conversations, most recent first. It disappears when you type in the filter box. Each row shows the model name, the effort if it differs from the default, and the provider. The same model from two providers has a row for each. Pick a row to use its model and effort in this conversation. If you're already using that model, only the effort changes. If a model disappears from the page's model list, for example after you disconnect a provider, its row stays hidden until the model is listed again.
+You see that prompt only if you haven't chosen a model for this agent yet or OpenCode no longer lists your last choice. If you've chosen an effort for the conversation's model on a chat page, the conversation starts at the effort you chose last.
+
+Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts. If `agentTower.chat.model` already names an OpenCode model, choosing a model from the chat page's model menu replaces that value in your workspace settings if the workspace defines it, or in your user settings otherwise. If the value is empty or names another agent's model, choosing from the menu leaves it unchanged.
+
+To use another model, run **Choose Model for New Conversations**, which sets `agentTower.chat.model`. If you pick a model for an agent the **New** bar doesn't show, the command switches the bar to that agent for **New Conversation**.
+
+On an OpenCode chat page, use the model button under the message box to open the list. After **Connect a provider…** and **Reload the model list**, you'll see **Recent models** followed by the model list. The group shows up to three model and effort combinations you've picked across OpenCode conversations, most recent first. It disappears when you type in the filter box. Each row shows the model name, the effort if it differs from the default, and the provider. The same model from two providers has a row for each.
+
+Pick a row to use its model and effort in this conversation. If you're already using that model, only the effort changes. When you choose a model from the list below **Recent models**, you keep the conversation's current effort unless the model offers the effort you last chose for it. In that case, the conversation uses that last choice. If a model disappears from the page's model list, for example after you disconnect a provider, its row stays hidden until the model is listed again.
 
 ## Install OpenCode
 

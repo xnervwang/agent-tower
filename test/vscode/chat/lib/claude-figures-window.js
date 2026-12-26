@@ -117,8 +117,8 @@ async function run(t) {
     check(/Model: claude-stand-in-1(\n|$)/.test(one.replyTitle) && !/\[1m\]/.test(one.replyTitle) && /Context: 21,146 tokens of 1,000,000/.test(one.replyTitle),
       "the reply's hover names the model as its line does, without the engine's provider and [1m] mark, and the context of the million", one.replyTitle);
 
-    const after = await account(6);
-    check(!!after, "after the turn the program's account counts its 24,000 tokens in the lowered 400,000 alone: the ring says 6%", after || await ringName());
+    const after = await account(7);
+    check(!!after, "after the turn the program's account counts its 24,000 tokens in the lowered 400,000 alone, compacting at 367,000: the ring says 7%", after || await ringName());
     const second = await turn(2);
     check(!!second, 'the second turn ends', second && second.log.slice(-300));
     const two = await lines();

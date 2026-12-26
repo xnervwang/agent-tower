@@ -885,7 +885,10 @@
  *                    switchNow() can stop it at once), 'elsewhere' while another process has the conversation open
  *                    (`where` names it, as "Claude Code's panel"; `openHere` once a message has waited for it as long
  *                    as Claude Code's panel waits before its notice, while openHereAnyway() can start the program here
- *                    anyway), and '' once no message waits. The page draws it as a line over the held rows.
+ *                    anyway), 'left' while the conversation goes on in a program an earlier conversation host left
+ *                    whose runner still holds its input, which no host here reaches and which does not end by itself
+ *                    (`where` names that process; `canSwitch` while switchNow() can stop it), and '' once no message
+ *                    waits. The page draws it as a line over the held rows.
  *   historyReplaced  (Claude Code) the turns another process added were given, and the conversation's replay no longer
  *                    has some of the turns given before them: they are on a branch the program does not go on with.
  *                    `events` is the whole history as it reads now (the events history() gives), which the page draws
@@ -1213,7 +1216,7 @@
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
- *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
+ *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | 'left' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string, besideWords?: boolean } |

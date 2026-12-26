@@ -28,6 +28,10 @@
  *
  * The `claude --bg` sessions the conversations started are kept the same way, in a file of their own (createLaunches),
  * and runningJob() says whether one's work goes on.
+ *
+ * A program the conversation host started runs in a runner (src/agent-host/runner.js), which holds its input. One that
+ * host left running for the next host, which no host took on, goes on after its turn waiting for input that never
+ * comes: inputHeld() tells it from one whose input closed, which ends with its turn.
  */
 const fs = require('fs');
 const path = require('path');
@@ -160,6 +164,39 @@ function processSnapshot({ platform = process.platform, proc = '/proc', exec = p
     argsOf: readOnce((pid) => argsOf(pid, { platform, proc, exec })),
     descendsFrom: (pid, pids, o = {}) => descendsFrom(pid, pids, { ...o, parent: parentOfPid }),
   };
+}
+
+/* What the file descriptor `fd` of process `pid` is on Linux ('pipe:[<inode>]', a path, ...), or ''. */
+function fdOf(pid, fd, proc) {
+  try { return fs.readlinkSync(path.join(proc, String(pid), 'fd', String(fd))); } catch (_) { return ''; }
+}
+/* Whether process `pid` holds `what` among its file descriptors on Linux: true, false, or null when they cannot be read. */
+function holds(pid, what, proc) {
+  let names;
+  try { names = fs.readdirSync(path.join(proc, String(pid), 'fd')); } catch (_) { return null; }
+  return names.some((n) => fdOf(pid, n, proc) === what);
+}
+/* A runner's command line (src/agent-host/runner.js): Node running a file named runner.js. */
+const RUNNER_ARGS = /(^|[\\/\s])runner\.js(\s|$)/;
+
+/*
+ * Whether the standard input of process `pid` is still held open by the runner the conversation host started it in
+ * (src/agent-host/runner.js): its parent runs, its command line is a runner's, and on Linux, where both can be read, it
+ * holds the other end of the pipe that is the process's standard input. A program left so goes on after its turn
+ * waiting for input, rather than ending as one whose input closed does, and only a host connected to that runner can
+ * write to it or read what it says. False where none of this holds or it cannot be read (Windows gives no parent here).
+ * `parent`, `args` and `alive` are for the checks.
+ */
+function inputHeld(pid, { platform = process.platform, proc = '/proc', exec = ps, parent = null, args = null, alive = isAlive } = {}) {
+  if (!Number.isInteger(pid) || pid <= 1 || platform === 'win32') return false;
+  const pp = parent ? parent(pid) : parentOf(pid, { platform, proc, exec });
+  if (!(pp > 1) || !alive(pp)) return false;
+  if (!RUNNER_ARGS.test(args ? args(pp) : argsOf(pp, { platform, proc, exec }))) return false;
+  if (platform === 'linux') {
+    const input = fdOf(pid, 0, proc);
+    if (/^pipe:\[\d+\]$/.test(input)) { const h = holds(pp, input, proc); if (h !== null) return h; }
+  }
+  return true;
 }
 
 /* `read(pid)`, called once for each pid: later calls give what the first gave. */
@@ -370,6 +407,14 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
     /* What the file says of this machine's live process `pid`: { host, at }, the extension host that started it and when
        its entry was written, which is when it started; null for a process it does not name. */
     entryOf: (pid) => entryIn(live(read()), pid),
+    /* Whether the input of process `pid`, one an earlier window or host left (left()), is still held open by the runner
+       it runs in (inputHeld()): such a program does not end by itself. False for one let go of with its input closed. */
+    inputHeld: (pid) => {
+      if (!Number.isInteger(pid)) return false;
+      const e = read().find((x) => local(x) && x.pid === pid);
+      if (e && e.letGo === true) return false;
+      return inputHeld(pid, { platform, alive, parent: parentNow, ...(args ? { args } : {}) });
+    },
     /*
      * The answers of left(), leftAll(), drivenElsewhere(), driverOf() and entryOf() for one pass that asks many of
      * them, as a list does, from one reading of the file and one look at each process it names (processSnapshot()),
@@ -502,5 +547,5 @@ function runningJob(config, jobId) {
   return { name: typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '' };
 }
 
-module.exports = { createProcesses, createLaunches, runningJob, jobSessionOf, argsOf, startOf, parentOf, descendsFrom, processSnapshot, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
+module.exports = { createProcesses, createLaunches, runningJob, jobSessionOf, argsOf, startOf, parentOf, descendsFrom, inputHeld, processSnapshot, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS,
   LAUNCH_FILE, LAUNCH_MAX };

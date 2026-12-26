@@ -9,10 +9,12 @@
  * Tower's kit (window.agentTowerKit), whose token and share formats it uses, claude-signs.js, whose cross the
  * dialog's close button draws, and claude-model-name.js, by which it names a Claude model; the tests require it.
  *
- * One share stands for the ring: the tokens in use of the window the agent counts them in, the one its own account
- * names where it gives one, else the model's (ringShare). The ring's fill, its name for a screen reader and the head
- * line of the box over it and of the dialog all say that share, so none of them disagree. The box's first line says
- * something else, as the panel's does: how much is left before the agent compacts on its own.
+ * One share stands for the ring, as the panel's ring counts it: the tokens in use of what the agent fills before it
+ * compacts on its own, the point where it does or the window it counts them in where that is lower, else of the window
+ * (ringShare); the window is the one its own account names where it gives one, else the model's. The ring's fill, its
+ * name for a screen reader and the box's first line, how much of that is left, all say that share, so none of them
+ * disagree. The head line of the box and of the dialog counts the tokens in use of the window, as the panel's dialog
+ * does. With no window known the ring is empty and the box's first line says only how many tokens are in use.
  *
  * What the dialog shows comes from the page's head (src/ui/view-model.js head()): its count and window, and when the
  * agent gives one, its account of what fills the window (head.contextDetail, from Claude Code's get_context_usage). An
@@ -41,35 +43,40 @@
     return { used, window, at: num(d.autoCompactAt) };
   }
   const whole = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  /* What the ring is a share of: the size the agent fills before it compacts, the window where that is lower or no
+     such point is named, the point alone without a window; 0 with neither. */
+  const fullOf = (g) => (g.at && g.window ? Math.min(g.at, g.window) : g.at || g.window);
 
-  /* The ring's share, a whole percent from 0 to 100, or null before anything is in use or with no window to be a share
-     of; 0 from a Claude Code compaction until a call counts the context again (the head's contextReset). */
+  /* The ring's share, a whole percent from 0 to 100 of fullOf(), or null before anything is in use or with nothing to
+     be a share of; 0 from a Claude Code compaction until a call counts the context again (the head's contextReset). */
   function ringShare(h) {
     const g = gauge(h);
-    if (h && h.contextReset) return g.window ? 0 : null;
-    return g.used && g.window ? whole((100 * g.used) / g.window) : null;
+    const of = fullOf(g);
+    if (h && h.contextReset) return of ? 0 : null;
+    return g.used && of ? whole((100 * g.used) / of) : null;
   }
 
-  /* The first line of the box over the ring, as the panel's: what is left of the size the agent fills before it
-     compacts, or of the window when it names no such point. Before anything is in use all of it is left, as the panel
-     says on a new conversation. */
+  /* The first line of the box over the ring, as the panel's: what is left of fullOf(), "until auto-compact" when the
+     agent names where it compacts. Before anything is in use all of it is left, as the panel says on a new conversation;
+     with no window known, only how many tokens are in use. */
   function remainingLine(h) {
     const g = gauge(h);
-    const of = g.at && g.window ? Math.min(g.at, g.window) : g.at || g.window;
-    if (!g.used || !of) return '100% of context remaining until auto-compact.';
+    const of = fullOf(g);
+    if (!g.used) return '100% of context remaining until auto-compact.';
+    if (!of) return `${kfmt(g.used)} tokens in context.`;
     return `${whole(100 - (100 * g.used) / of)}% of context remaining${g.at ? ' until auto-compact' : ''}.`;
   }
 
-  /* The box's line under it, as the panel's: what a click on the ring does, or Enter while the keyboard's focus is on it.
-     `compact`: the dialog offers to compact. */
+  /* The box's line under it: what a click on the ring opens, or Enter while the keyboard's focus is on it, and, where
+     the dialog offers to compact (`compact`), that compacting is done from there: a click on the ring compacts nothing. */
   function hintLine(keyboard, compact) {
-    const what = compact ? 'see usage or compact' : 'see usage';
-    return keyboard ? `Press Enter to ${what}.` : `Click to ${what}.`;
+    const open = `${keyboard ? 'Press Enter' : 'Click'} to see what fills the context.`;
+    return compact ? `${open} You can compact from there.` : open;
   }
 
-  /* The ring's name for a screen reader, as the panel names its own: 0% before anything is in use. */
-  function ringName(s, compact) {
-    return `${s == null ? 0 : s}% context used, ${compact ? 'see usage or compact' : 'see usage'}`;
+  /* The ring's name for a screen reader: its share, 0% before anything is in use, and what a click opens. */
+  function ringName(s) {
+    return `${s == null ? 0 : s}% context used. Opens the context breakdown`;
   }
 
   /* The dialog's Compact button by what the conversation is doing, as the panel's: null without one, else { label,
@@ -151,6 +158,22 @@
     return pill ? unwindowed(pill) : row.name && row.name !== row.id ? unwindowed(row.name) : '';
   }
 
+  /* The model the head line of the dialog and of the box over the ring names, from the head `h` and the page's model
+     list `models`: the model the agent's account names, as the panel names it, a Claude model by its family and
+     version, read from its id ("claude-opus-5-5" is "Opus 5.5"); an id that names no such model by the head's name when
+     the head is on it, else by the row of the page's model list that names it, else as the account gives it. Without
+     an account, the head's name for its model where it is a name and not its id ("Opus 5.5"), without the window it is
+     offered with ("(1M context)"), since the head line names the window counted; else its id. */
+  function modelOf(h, models) {
+    const head = h && typeof h === 'object' ? h : {};
+    const named = head.model && typeof head.model === 'object' ? head.model : null;
+    const accountModel = typeof detailOf(head).model === 'string' ? detailOf(head).model : '';
+    const called = named && named.name && named.name !== named.id ? unwindowed(named.name) : '';
+    return accountModel
+      ? idName(accountModel) || (called && sameModel(named.id, accountModel) ? called : '') || listedName(models, accountModel) || accountModel
+      : called || (named ? String(named.name || named.id || '') : '');
+  }
+
   /*
    * What the dialog shows, from the head `h`:
    *   message     '' or what stands in place of the table: the breakdown being read, or nothing in use yet
@@ -204,20 +227,11 @@
     let message = '';
     if (!failed && o.breakdown === true && !cats.length && ask && ask.state === 'loading') message = LOADING_WORDS;
     else if (!g.used && !cats.length) message = 'Context usage shows after the first reply.';
-    const named = head.model && typeof head.model === 'object' ? head.model : null;
     const accountModel = typeof d.model === 'string' ? d.model : '';
-    /* The head's name for the model where it is a name and not its id ("Opus 5.5"), without the window it is offered
-       with ("(1M context)"), since the head line names the window counted. */
-    const called = named && named.name && named.name !== named.id ? unwindowed(named.name) : '';
-    /* The model the agent's account names, as the panel names it: a Claude model by its family and version, read from
-       its id ("claude-opus-5-5" is "Opus 5.5"); an id that names no such model by the head's name when the head is on
-       it, else by the row of the page's model list (`o.models`) that names it, else as the account gives it. */
-    const model = accountModel
-      ? idName(accountModel) || (called && sameModel(named.id, accountModel) ? called : '') || listedName(o.models, accountModel) || accountModel
-      : called || (named ? String(named.name || named.id || '') : '');
+    const model = modelOf(head, o.models);
     return {
       message, failed, model, modelId: accountModel && accountModel !== model ? accountModel : '',
-      figures: g.used ? `${round(g.used)}${g.window ? ` / ${round(g.window)}` : ''} tokens${g.window ? ` (${ringShare(head)}%)` : ''}` : '',
+      figures: g.used ? `${round(g.used)}${g.window ? ` / ${round(g.window)}` : ''} tokens${g.window ? ` (${head.contextReset ? 0 : whole((100 * g.used) / g.window)}%)` : ''}` : '',
       bar, rows, memory: files, memoryMore: more(files.length), agents, agentsMore: more(agents.length), parts, kinds,
     };
   }
@@ -462,5 +476,5 @@
     return { open, close, refresh: fill, isOpen: () => !!cur };
   }
 
-  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, swatches, create, gauge, SHOWN, COLOURS };
+  return { ringShare, remainingLine, hintLine, ringName, compactButton, usageView, modelOf, swatches, create, gauge, SHOWN, COLOURS };
 }));

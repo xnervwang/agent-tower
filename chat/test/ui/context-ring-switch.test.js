@@ -184,7 +184,7 @@ test('an answer that comes after the next switch is let go; a program that does 
 
 /* ---------- the page ---------- */
 
-/* The model list names both versions with the window Agent Tower gives a Claude Code model it knows none of. */
+/* The model list names both versions with a window of 200,000, which the program's accounts then put right. */
 const PLAIN = { type: 'ui.model', model: { id: `claude/${BASE}`, name: 'Fake 1', contextWindow: 200000 } };
 const MARKED = { type: 'ui.model', model: { id: `claude/${LONG}`, name: 'Fake 1 (1M context)', contextWindow: 200000 } };
 const USED = { type: 'usage', input: 3, cacheRead: 18000, cacheWrite: 1885, output: 12, contextUsed: 19900 };
@@ -199,24 +199,25 @@ const TO_LONG = { type: 'context', window: 1000000, autoCompactAt: 967000, model
 const TO_BASE = { type: 'context', window: 200000, autoCompactAt: 167000, model: BASE, modelId: `claude/${BASE}` };
 const fmt = { kfmt: kit.kfmt, pct: kit.pct };
 /* What the ring, its name, the first line and head line of the box over it and the dialog's head line say. */
-const said = (h) => [U.ringShare(h), U.ringName(U.ringShare(h), true), U.remainingLine(h), Cmp.contextBox(h, fmt).figures, U.usageView(h).figures];
+const said = (h) => [U.ringShare(h), U.ringName(U.ringShare(h)), U.remainingLine(h), Cmp.contextBox(h, fmt).figures, U.usageView(h).figures];
 
 test("switched to the [1m] version, the ring, its name, the box over it and the dialog's head count in the new window at once", () => {
   let s = vm.reduceAll([PLAIN, USED, ACCOUNT], vm.initialState(), 1);
-  const before = ['10% context used, see usage or compact', '88% of context remaining until auto-compact.', '19.9k / 200.0k tokens (10%)', '19.9k / 200k tokens (10%)'];
-  assert.deepEqual(said(vm.head(s)), [10, ...before]);
+  /* The ring and the first line count to the 167k where the program compacts, the head lines in its window. */
+  const before = ['12% context used. Opens the context breakdown', '88% of context remaining until auto-compact.', '19.9k / 200.0k tokens (10%)', '19.9k / 200k tokens (10%)'];
+  assert.deepEqual(said(vm.head(s)), [12, ...before]);
   s = vm.reduce(s, MARKED, 2);
-  assert.deepEqual(said(vm.head(s)), [10, ...before], 'the pick alone says nothing of the window: the list does not know it');
+  assert.deepEqual(said(vm.head(s)), [12, ...before], 'the pick alone says nothing of the window: the list does not know it');
   s = vm.reduce(s, TO_LONG, 3);
   const h = vm.head(s);
-  assert.deepEqual(said(h), [2, '2% context used, see usage or compact', '98% of context remaining until auto-compact.', '19.9k / 1.0M tokens (2%)', '19.9k / 1M tokens (2%)'],
-    'all four say the share of the 1M window the program counts in now');
+  assert.deepEqual(said(h), [2, '2% context used. Opens the context breakdown', '98% of context remaining until auto-compact.', '19.9k / 1.0M tokens (2%)', '19.9k / 1M tokens (2%)'],
+    'all four count in the 1M window the program counts in now');
   assert.equal(h.contextUsed, 19900, 'the count stays the last one');
   assert.deepEqual([h.contextDetail.categories, U.usageView(h).rows, U.usageView(h).bar.map((b) => b.label)], [[], [], ['In use: 19.9k']],
     'what filled the window before is not shown in the new one, until the account is read again');
   assert.equal(U.usageView(h).model, 'Fake 1', 'the dialog names the model as the list does, its window apart');
   s = vm.reduceAll([PLAIN, TO_BASE], s, 4);
-  assert.deepEqual(said(vm.head(s)), [10, ...before], 'and back');
+  assert.deepEqual(said(vm.head(s)), [12, ...before], 'and back');
 });
 
 test("an account that counts nothing leaves a whole one of the same window as it is, whichever came first", () => {

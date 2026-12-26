@@ -1579,7 +1579,7 @@ async function main() {
         await chat.hover('#ring');
         const ringBox = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? b.innerText : null; }), 5000);
         await shot('04y3-ring-box', { features: ['context ring box'],
-          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, under it "Click to see usage or compact." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no button, and no rows of categories under it. The box may lie over the message box\'s text.',
+          expect: 'Above the left end of the message box, its left edge at the ring, a framed box: "10% of context remaining." in grey, under it "Click to see what fills the context. You can compact from there." in grey, then a bold line ending in "28.8k / 32.0k tokens (90%)"; no button, and no rows of categories under it. The box may lie over the message box\'s text.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#ring', 'Escape');
         const ringBoxClosed = await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
@@ -3299,10 +3299,12 @@ async function main() {
             const rewoundFigures = await chat.evaluate(() => [...document.querySelectorAll('#log .figures')].map((x) => x.textContent));
             check(rewoundFigures.some((x) => /ctx \d+%/.test(x)) && rewoundFigures.some((x) => /\$\d/.test(x)), 'after Rewind the turns drawn again show their context use and cost', rewoundFigures.slice(-4));
             const keptCtx = /ctx (\d+)%/.exec(rewoundFigures[rewoundFigures.length - 1] || '');
-            /* The ring writes no share beside it; its share is in the name it is read out by, in the Claude Code panel's
-               words ("15% context used, see usage or compact", media/context-usage.js ringName). */
+            /* The ring writes no share beside it; its share is in the name it is read out by ("15% context used. Opens
+               the context breakdown", media/context-usage.js ringName). It is a share of where OpenCode compacts, at
+               most the window, so at least the reply's share of the model's window. */
             const ringAfter = await chat.evaluate(() => { const r = document.getElementById('ring'); const said = r.getAttribute('aria-label') || ''; const m = /^(\d+)% context used\b/.exec(said); return { empty: r.classList.contains('empty'), label: m ? `${m[1]}%` : null, said }; });
-            check(!!keptCtx && !ringAfter.empty && ringAfter.label === `${keptCtx[1]}%`, 'after Rewind the context ring stands for the ctx percentage of the last turn kept', { ringAfter, last: rewoundFigures.slice(-1) });
+            const ringPct = ringAfter.label ? Number(ringAfter.label.slice(0, -1)) : NaN;
+            check(!!keptCtx && !ringAfter.empty && ringPct >= Number(keptCtx[1]) && ringPct <= 100, 'after Rewind the context ring stands for the context of the last turn kept: at least its ctx percentage of the window', { ringAfter, last: rewoundFigures.slice(-1) });
             const keptAnswers = await chat.evaluate(() => [...document.querySelectorAll('#log .question.settled.decision-answered')]
               .map((q) => ({ result: q.querySelector('.perm-result').textContent, picked: [...q.querySelectorAll('input:checked')].map((i) => i.value) })));
             if (keptAnswers.length) {

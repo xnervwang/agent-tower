@@ -657,6 +657,14 @@ body .notice.level-error.turn-error.tl > .meta {
 .turn-error .error-head {
   color: var(--vscode-errorForeground);
 }
+/* A turn stopped at a limit of the account's (chat.js fillTurnError, the notice's `limit`): its dot in the warning
+   colour and its first words in the text's colour, as the panel's new look draws a reply that stopped at a limit. */
+.notice.turn-error.tl.state-warning::before {
+  background: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+}
+.turn-error.limit .error-head {
+  color: inherit;
+}
 .turn-error .error-words {
   overflow-wrap: anywhere;
   white-space: pre-wrap;

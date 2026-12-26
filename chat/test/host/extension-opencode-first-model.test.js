@@ -71,7 +71,7 @@ test("the first message's model is kept for later OpenCode conversations, in the
   const first = await converse('Say: one');
   assert.strictEqual(asked(), 1, 'the first message asks for a model');
   assert.deepStrictEqual(modelWrites(), [], 'at engine auto agentTower.chat.model is not written');
-  assert.strictEqual(memo.get(KEPT_KEY), 'fake/fake-large');
+  assert.strictEqual(((memo.get(KEPT_KEY) || [])[0] || {}).model, 'fake/fake-large', 'the first of Recent models');
   assert.strictEqual(readDb().sessions[first].model, 'fake/fake-large');
 
   control.state.pickAnswer = () => { throw new Error('must not ask'); };
@@ -82,7 +82,7 @@ test("the first message's model is kept for later OpenCode conversations, in the
 
   /* A saved model OpenCode no longer lists: the first message asks, and at engine opencode the pick goes in the
      setting. */
-  memo.set(KEPT_KEY, 'gone/model');
+  memo.set(KEPT_KEY, [{ model: 'gone/model', effort: '' }]);
   control.state.config['agentTower.chat.engine'] = 'opencode';
   pickNamed('fake/fake-small');
   const third = await converse('Say: three');

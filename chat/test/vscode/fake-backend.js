@@ -22,7 +22,8 @@
  * to a listener that comes while no turn runs; it goes to the listeners alone, not into the session's events.
  *
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
- * pick, three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
+ * pick (a session started with an effort, createSession `effort`, starts at it, and an effort preferred with
+ * preferEffort() is taken when the next model is set, as the OpenCode engine takes one), three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
  * before a message. A message with images, files or selections gets a reply that describes them (an image by the colour
  * of its first pixel, a PDF by its size, a file by its text). The message shows each PDF and text file under the name
  * the real backend gives it (src/opencode/index.js documentBlocks), and a Pasted text with its words, as an engine that
@@ -527,9 +528,16 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: !/^Renamed:/.test(said) }, ...streamText(/^Renamed:/.test(said) ? 'Renamed.' : 'It was not renamed.', 12)]),
     ];
   }],
-  /* A retry of a rate-limited call, from the error OpenCode 2 gives for it, which mapper.js retryEvent maps to a
-     reason. */
+  /* A retry of a call the server is overloaded for, from the error OpenCode 2 gives for it, which mapper.js retryEvent
+     maps to a reason. */
   [/^Retry once, then reply with only the word (\w+)\.$/, (m) => [
+    retryOf(2, 4000, { type: 'provider.unknown', message: 'Overloaded (fake backend)', status: 529 }),
+    { wait: 2500 },
+    { type: 'retry', attempt: 0 },
+    ...streamText(m[1], 12),
+  ]],
+  /* A retry of a rate-limited call: no reason, and the provider's words as the cause, as OpenCode's TUI shows them. */
+  [/^Retry once after a rate limit, then reply with only the word (\w+)\.$/, (m) => [
     retryOf(2, 4000, { type: 'provider.rate-limit', message: 'Too many requests (fake backend)', status: 429 }),
     { wait: 2500 },
     { type: 'retry', attempt: 0 },
@@ -546,6 +554,11 @@ const PROMPTS = [
   [/^Fail with a model the provider does not serve\.$/, () => [
     { wait: 300 },
     { type: 'turnEnd', reason: 'error', error: { kind: 'modelNotEnabled', message: 'The provided model identifier is invalid. (fake backend)' } },
+  ]],
+  /* A turn a limit of the account's stopped, as OpenCode's engine ends one that OpenCode failed with provider.quota. */
+  [/^Stop at a usage limit\.$/, () => [
+    { wait: 300 },
+    { type: 'turnEnd', reason: 'error', error: { kind: 'usageLimit', message: 'You exceeded your current quota (fake backend)' } },
   ]],
   /* A turn whose program quits while it writes, in the words OpenCode's engine gives for it (src/opencode/client.js). */
   [/^Write a little, then quit\.$/, () => [
@@ -916,6 +929,8 @@ function createOpenCode(opts = {}) {
   function handle(saved) {
     /* OpenCode 2 loads a session on the effort its last turn ran with, as a recorded session/load answer shows. */
     const picked = { mode: 'build', effort: saved.variant || 'default' };
+    /* An effort preferEffort() named, taken when the next model is set. */
+    let preferred = '';
     const messageId = () => `msg_${crypto.randomBytes(8).toString('hex')}`;
     const plain = process.env.AGENT_TOWER_CHAT_FAKE_PLAIN === '1';
     /* A message sent during a turn is held as OpenCode's engine holds one. */
@@ -1053,7 +1068,13 @@ function createOpenCode(opts = {}) {
       checkBackground: () => {},
       runInBackground: (toolId) => { const done = movable.get(String(toolId || '')); if (!done) return 'notFound'; done(true); return 'moved'; },
       getModel: () => model,
-      setModel: (m) => { model = typeof m === 'string' ? m : m.id; const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].model = model; write(db); } },
+      setModel: (m) => {
+        model = typeof m === 'string' ? m : m.id;
+        const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].model = model; write(db); }
+        if (DEMO && preferred) { picked.effort = preferred; preferred = ''; c.emit({ type: 'options', options: c.options() }); }
+      },
+      /* The effort to take with the next model set, as the OpenCode engine takes one (src/opencode/index.js). */
+      preferEffort: (v) => { if (DEMO && OPTION_VALUES.effort.values.some((x) => x.value === v)) preferred = v; },
     });
     /* For a test that has the model act by itself: plays the turn PROMPTS has for
        `prompt` without a user message. */
@@ -1211,10 +1232,11 @@ function createOpenCode(opts = {}) {
     runningElsewhere: (id) => (!inHost && Number((read().sessions[id] || {}).heldUntil) > Date.now() ? HOST_PLACE : ''),
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     /* `temporary` and `engine` are kept in the record, for checks of what the window asked for. */
-    async createSession(cwd, { model, temporary, engine } = {}) {
+    async createSession(cwd, { model, effort, temporary, engine } = {}) {
       const db = read();
       const now = Date.now();
       const s = { id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: '', cwd, createdAt: now, lastActiveAt: now, lastUserAt: 0, lastReplyAt: 0, model: model || MODELS[0].id, events: [] };
+      if (DEMO && typeof effort === 'string' && effort !== 'default' && OPTION_VALUES.effort.values.some((v) => v.value === effort)) s.variant = effort;
       if (temporary === true) s.temporary = true;
       if (typeof engine === 'string' && engine) s.engine = engine;
       db.sessions[s.id] = s;

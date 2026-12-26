@@ -1311,6 +1311,20 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
   return out;
 }
 
+/* What the session records of conversation `sessionId` on this machine say of processes `pids`, or of the claude
+   process a launcher among them runs: 'idle' when each such record says so, else the status of one that does not
+   ('busy', 'waiting', ...), '' when no record names one of them. The options are openProcesses()'s. */
+function statusOfPids(sessionId, pids, opts = {}) {
+  const want = (Array.isArray(pids) ? pids : []).filter((p) => Number.isInteger(p) && p > 0);
+  if (!want.length) return '';
+  const own = opts.own || descendsFrom;
+  const found = (openProcesses({ ...opts, ids: new Set([String(sessionId)]) }).get(String(sessionId)) || [])
+    .filter((p) => !p.machine && (want.includes(p.pid) || own(p.pid, want)));
+  if (!found.length) return '';
+  const busy = found.find((p) => p.status !== 'idle');
+  return busy ? busy.status || 'busy' : 'idle';
+}
+
 /*
  * What the processes `procs` (openProcesses entries of one conversation) say of its turn, as a list row's status:
  * { status: 'waiting', waitingFor? } when one of them waits for the user, else { status: 'working' } when a turn runs
@@ -1742,6 +1756,6 @@ module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, proj
   rootFolders, recentOf, WORKTREES_NAME,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, summaryKept, setListFolder, flushList, FACTS, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
-  openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
+  openProcesses, statusOfPids, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

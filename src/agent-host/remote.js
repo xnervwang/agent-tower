@@ -149,6 +149,9 @@ const ANSWERS_KEPT = 100;
 /* How often a window looks whether a window of an older build started a host because this window's copy was gone
    (handoff.js behind.json). */
 const BEHIND_CHECK_MS = 3000;
+/* How long a page's ask for what fills a conversation's context waits for the host's answer: longer than the 30 seconds
+   the Claude engine gives its program, shorter than the page's own limit (chat/src/ui/chat-panel.js CONTEXT_ASK_MS). */
+const CONTEXT_USAGE_MS = 35000;
 /* How long sending a message waits for it to reach its conversation in the host (live(): a host started if none runs,
    which the client allows 20 s, then the conversation opened and attached), and then for the host to confirm it has the
    message (`received`, sent as the host reads the request). Each step is tried once more on a new connection before the
@@ -197,6 +200,8 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
   const hostIds = options.hostEngines || HOST_ENGINES;
+  /* How long a page's ask for what fills the context waits for the host (CONTEXT_USAGE_MS; options.contextUsageMs). */
+  const contextUsageMs = Number(options.contextUsageMs) > 0 ? Number(options.contextUsageMs) : CONTEXT_USAGE_MS;
   const contexts = Object.fromEntries(Object.entries(options.engines || {}).filter(([id]) => hostIds.includes(id)));
   const d = options.dirs || dirsOf(home());
   let version = options.version || '';
@@ -895,7 +900,7 @@ function connectHost(options = {}) {
       /* `o.confirmed` goes on: a window confirmed Bypass permissions' warning (src/engines/claude/conversation.js). */
       async setOption(id, value, o) {
         await p.live();
-        await p.ask('setOption', { id, value, ...(o && o.confirmed === true ? { confirmed: true } : {}) });
+        await p.ask('setOption', { id, value, ...(o && o.confirmed === true ? { confirmed: true } : {}), ...(o && o.forNew === false ? { forNew: false } : {}) });
       },
       commands() { return Array.isArray(p.snap.commands) ? p.snap.commands : []; },
       /* As the engine's conversation answers it; undefined for an engine whose conversations do not say. */
@@ -937,10 +942,17 @@ function connectHost(options = {}) {
         try { await p.live(true); } catch (_) { return null; }
         return p.ask('commandOutput', { toolId: String(toolId || '') }).catch(() => null);
       },
-      /* The context window's use by category from the engine's conversation, or null. */
+      /* The context window's use by category from the engine's conversation, or null. The host's answer is waited for
+         contextUsageMs: one it does not give (a host that handed the conversation over before it answered) fails
+         then, rather than holding the page's ask until the window closes. */
       async contextUsage(o) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
-        return p.ask('contextUsage', { estimate: !!(o && o.estimate) }).catch(() => null);
+        let timer = null;
+        const late = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`the conversation host did not answer in ${Math.round(contextUsageMs / 1000)} seconds`)), contextUsageMs);
+          if (typeof timer.unref === 'function') timer.unref();
+        });
+        try { return await Promise.race([p.ask('contextUsage', { estimate: !!(o && o.estimate) }).catch(() => null), late]); } finally { clearTimeout(timer); }
       },
       /* The models of its own, where the engine's conversation lists them (a Codex one, its channel's): its pages list
          them by themselves, which is not the user's doing (live()). */

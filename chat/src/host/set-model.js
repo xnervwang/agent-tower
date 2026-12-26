@@ -68,10 +68,9 @@ const asNamed = (engine, model) => {
 
 /* Why a supervisor may not change a Claude Code conversation's model or effort while `remember` ({ model, effort }, the
    settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps no pick for the
-   conversation; '' when it may. With the model's setting off, no model is kept for a conversation, and a supervisor's
-   change is not saved as Claude Code's own default either, as a model picked in a chat page is: it would last only
-   until the conversation's program starts again. With the effort's off, an effort picked becomes Claude Code's own
-   default (src/engines/claude/index.js setModel and setRemember). */
+   conversation; '' when it may. With either setting off, the conversation keeps no such pick, and a supervisor's
+   change is not saved as Claude Code's own default either, as a pick in a chat page is: it would last only until the
+   conversation's program starts again (src/engines/claude/index.js setModel, setOption and setRemember). */
 function rememberRefusal(remember, { model = '', effort = '' } = {}, section = 'agentTower.chat') {
   const r = remember && typeof remember === 'object' ? remember : {};
   if (model && r.model === false) {
@@ -229,7 +228,8 @@ function createSetModel(deps) {
       if (newModel) await conv.setModel(picked, { forNew: false });
       if (effort) {
         const cur = deps.files.currentOf(conv);
-        if (effortNow(cur) && cur.effort !== effort && (!newModel || !running)) { await conv.setOption('effort', effort); set = effort; }
+        /* For this conversation alone too: a Claude Code conversation does not save it as the default for new ones. */
+        if (effortNow(cur) && cur.effort !== effort && (!newModel || !running)) { await conv.setOption('effort', effort, { forNew: false }); set = effort; }
         else if (newModel && running && typeof conv.preferEffort === 'function') {
           conv.preferEffort(effort);
           pending = effort;

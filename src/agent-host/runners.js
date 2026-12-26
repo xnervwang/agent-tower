@@ -30,6 +30,14 @@
  * taken as stale while it did not answer), by its checkpoint or, with none that names a host, by host.json, is left to
  * that host, neither taken nor stopped, its folder as it is. The others are stopped and their folders removed. A host
  * that hands over calls detach() on each: the connection closes and the program goes on.
+ *
+ * A connection's wait for the runner (connectRunner()) counts the time this process could hear the answer: a host that
+ * starts reads long histories and keeps its thread busy, and a timer that fires late then fires before the answer
+ * waiting behind it is read. Such a timer is set again, so that a runner is not taken for gone because this host was
+ * busy. A runner that still does not answer while its program runs (runner.json's childPid, the runner's own pid as
+ * well) is neither stopped nor taken on, and its folder stays: its program goes on with its input open, and only that
+ * folder lets a later host reach it again; with the folder removed nothing could. Once the program has gone, the folder
+ * is removed as before.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -39,7 +47,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough, Writable } = require('stream');
 const { runnerDirs, RUNNER_PROTOCOL } = require('./dirs');
-const { privateDir, readJson, writeAtomic } = require('./files');
+const { privateDir, readJson, writeAtomic, processAlive } = require('./files');
 const procStart = require('../supervisors/proc-start');
 
 const START_MS = 15000;
@@ -51,6 +59,10 @@ const CHECKPOINT_FORMAT = 1;
 const ENDING = new Set(['SIGTERM', 'SIGKILL']);
 /* How long a runner asked to start another program has to say whether it did. */
 const CARRY_MS = 5000;
+/* A connection's timer that fires this much later than it was set for fired late because this process's thread was
+   busy, and is set again, up to LATE_RETRIES times (connectRunner()). */
+const LATE_MS = 200;
+const LATE_RETRIES = 8;
 /* How many programs a runner process being started is taken to hold until it says (runner.js CARRY_MAX): the
    programs started meanwhile wait for it rather than each starting one. */
 const CARRY_GUESS = require('./runner').CARRY_MAX;
@@ -97,7 +109,20 @@ function connectRunner(socket, key, { timeoutMs = 3000 } = {}) {
     let stage = 0;
     let hello = null;
     const handlers = new Set();
-    const t = setTimeout(() => { sock.destroy(); reject(new Error('the runner did not answer')); }, timeoutMs);
+    /* A timer that fired late is set again: what the runner sent meanwhile is read before it fires next. */
+    let setAt = Date.now();
+    let again = 0;
+    const expire = () => {
+      if (Date.now() - setAt - timeoutMs > LATE_MS && again < LATE_RETRIES) {
+        again += 1;
+        setAt = Date.now();
+        t = setTimeout(expire, timeoutMs);
+        return;
+      }
+      sock.destroy();
+      reject(new Error('the runner did not answer'));
+    };
+    let t = setTimeout(expire, timeoutMs);
     const send = (msg) => { if (!sock.destroyed && sock.writable) sock.write(`${JSON.stringify(msg)}\n`); };
     /* One message from the runner; false when it speaks another protocol, and the connection is given up. */
     const take = (m) => {
@@ -452,7 +477,13 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     return child;
   }
 
-  /* Stops one runner a host that is gone left behind and removes its folder; true when one answered. */
+  /* Whether the program of the runner whose runner.json is `meta` still runs, in a runner process that still runs. */
+  const programRuns = (meta) => !!meta && Number.isInteger(meta.childPid) && processAlive(meta.childPid) && Number.isInteger(meta.pid) && processAlive(meta.pid);
+  /* Logs that the runner of folder `name` could not be reached while its program runs, and why (`e`). */
+  const unreached = (name, meta, e, what) => log(`could not reach the runner of ${meta.command || 'a program'} (runner ${name}, process ${meta.pid}, program ${meta.childPid}) ${what}: ${(e && e.message) || e}; its program goes on, and its folder stays for a later host to reach it`);
+
+  /* Stops one runner a host that is gone left behind and removes its folder; true when one answered. One that does not
+     answer while its program runs is left as it is (programRuns()). */
   async function stopLeft(name) {
     const rd = runnerDirs(d, name);
     const meta = readJson(rd.meta);
@@ -469,7 +500,10 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
         conn.send({ t: 'release' });
         conn.sock.end();
         return true;
-      } catch (_) { /* gone: its folder goes below */ }
+      } catch (e) {
+        if (programRuns(meta)) { unreached(name, meta, e, 'to stop it'); return false; }
+        /* gone: its folder goes below */
+      }
     }
     try { fs.rmSync(rd.dir, { recursive: true, force: true }); } catch (_) { /* in use */ }
     return false;
@@ -502,7 +536,12 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       try { key = fs.readFileSync(rd.key, 'utf8').trim(); } catch (_) { key = ''; }
       if (!state || typeof state.engine !== 'string' || !meta || !meta.socket || !key) { await stopLeft(name).catch(() => false); return null; }
       let conn;
-      try { conn = await connectRunner(meta.socket, key, { timeoutMs: 1500 }); } catch (_) { await stopLeft(name).catch(() => false); return null; }
+      try { conn = await connectRunner(meta.socket, key, { timeoutMs: 1500 }); } catch (e) {
+        /* Not stopped when its program runs: a second connection that answers would stop a program kept to be taken on. */
+        if (programRuns(meta)) { unreached(name, meta, e, 'to take its program on'); return null; }
+        await stopLeft(name).catch(() => false);
+        return null;
+      }
       if (conn.ready.exit) { conn.send({ t: 'release' }); conn.sock.end(); return null; }
       const child = new RunnerChild();
       child.runnerId = name;

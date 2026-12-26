@@ -58,6 +58,11 @@ body[data-look="panel"] .turn-error .error-head {
   color: var(--cc-error);
   font-weight: 500;
 }
+/* A turn stopped at a limit of the account's keeps its first words at that weight in the text's colour, as the panel
+   sets them in a reply that stopped at a limit (chat-look.css). */
+body[data-look="panel"] .turn-error.limit .error-head {
+  color: inherit;
+}
 body[data-look="panel"] .turn-error .error-copy > .codicon-copy {
   width: 16px;
   height: 16px;

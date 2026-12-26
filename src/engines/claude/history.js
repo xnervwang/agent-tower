@@ -941,7 +941,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      where the last of them is; each ended turn as settle() takes it. */
   let replies = [], replyAt = -1;
   /* The reply the program made up for a model call of the turn that failed (mapper.js failedCall()), while nothing the
-     model said came after it: { ev, words, status }. null for none. */
+     model said came after it: { ev, words, status, call }, `call` its `error` (mapper.js errorOf()). null for none. */
   let failed = null;
   const ended = [];
   const callsOpen = new Map();
@@ -1028,7 +1028,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const i = out.lastIndexOf(failed.ev);
       if (i >= 0) out.splice(i, 1);
       reason = 'error';
-      error = errorOf({ api_error_status: failed.status, result: failed.words });
+      error = errorOf({ api_error_status: failed.status, result: failed.words }, failed.call);
     }
     failed = null;
     for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(at) });
@@ -1328,7 +1328,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (b.type === 'text' && b.text) {
           const ev = { type: 'text', delta: String(b.text), at, ...reply };
           out.push(ev);
-          if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
+          if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus), call: typeof r.error === 'string' ? r.error : '' };
         } else if (b.type === 'thinking') {
           /* A thought with words in a record that holds words of the model's too stays in view with them, as a call
              there does (besideWordsOf). */

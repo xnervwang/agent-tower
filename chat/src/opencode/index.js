@@ -147,6 +147,12 @@ const EXPORT_WAIT_MS = 5000;
 /* Without the limit, tabs restored together would start one export each. */
 const EXPORTS_AT_ONCE = 2;
 const EXPORT_BUFFER = 64 * 1024 * 1024;
+/* The code and the words OpenCode's ACP fails a prompt with when the provider refused the sign-in (packages/cli/src/acp/
+   error.ts, ACP's authRequired), and how long the turn's end waits for the export that holds the provider's words
+   (withProviderWords). */
+const AUTH_REQUIRED = -32000;
+const AUTH_REQUIRED_WORDS = 'provider authentication required';
+const PROVIDER_WORDS_MS = 10000;
 /* How long the compaction settings and models read for a folder stand (compactionPoint()), and for how many folders. */
 const COMPACTION_READ_MS = 10 * 60 * 1000;
 const COMPACTION_READS_KEPT = 20;
@@ -887,6 +893,23 @@ function createOpenCode(opts = {}) {
       .catch((e) => { log(`the export of ${id} was not JSON: ${e.message}`); return null; });
   }
 
+  /* A prompt OpenCode's ACP failed because the provider refused the sign-in says no more than "provider authentication
+     required" (its translate.ts failure), whatever the provider said: an expired token, a model the account may not use.
+     The provider's words are read from the session's export, as a reopened conversation shows them, for
+     PROVIDER_WORDS_MS at most; the error is `error` as it is when the export has none. */
+  async function withProviderWords(found, id, error) {
+    if (!error || error.code !== AUTH_REQUIRED || String(error.message || '').trim() !== AUTH_REQUIRED_WORDS) return error;
+    let t = null;
+    const late = new Promise((resolve) => { t = setTimeout(() => resolve(null), PROVIDER_WORDS_MS); if (t.unref) t.unref(); });
+    const said = times.lastFailureOf(await Promise.race([exportOf(found, id), late]));
+    clearTimeout(t);
+    const data = said && said.data && typeof said.data === 'object' ? said.data : {};
+    const words = said ? String((typeof said.message === 'string' && said.message) || (typeof data.message === 'string' && data.message) || '') : '';
+    if (!words.trim()) return error;
+    return { message: words, code: error.code,
+      data: { ...(error.data && typeof error.data === 'object' ? error.data : {}), errorName: String(said.type || said.name || 'provider.auth'), status: Number(said.status || data.statusCode) || 0 } };
+  }
+
   let exportsRunning = 0;
   const exportsWaiting = [];
   function exportInTurn(found, id) {
@@ -1509,6 +1532,7 @@ function createOpenCode(opts = {}) {
         error = e;
       }
       item.waiting = false;
+      if (error && !item.aborted) error = await withProviderWords(foundNow(), id, error);
       finish(item, p, result, error);
     }
 
@@ -1995,7 +2019,8 @@ function createOpenCode(opts = {}) {
           h.running = item;
           setStatus('working');
           emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments, item.mode));
-          Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp]).then((result) => finish(item, p, result, undefined), (e) => finish(item, p, undefined, e))
+          Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp]).then((result) => finish(item, p, result, undefined),
+            (e) => withProviderWords(foundNow(), id, e).then((x) => finish(item, p, undefined, x)))
             .then(() => drain());
           if (item.aborted) watchStop(item);
         } else {
@@ -2354,7 +2379,8 @@ function createOpenCode(opts = {}) {
 
     onDidChangeSessions: changed.event,
 
-    /* `effort`: the effort to start with, which OpenCode takes once the model offers it (preferEffort). */
+    /* `effort`: the effort to start with, which OpenCode takes once the model offers it (preferEffort): chosen before
+       `model` is set, so that setting the model sets it too (keepEffort). */
     async createSession(cwd, { model, effort } = {}) {
       const p = await ensure();
       let r;
@@ -2380,8 +2406,8 @@ function createOpenCode(opts = {}) {
       h.modelGen = p.gen;
       handles.set(h.id, h);
       armIdle();
-      if (model) await h.setModel(model);
       if (typeof effort === 'string' && effort) h.preferEffort(effort);
+      if (model) await h.setModel(model);
       fireChanged(h.id);
       save();
       return h;

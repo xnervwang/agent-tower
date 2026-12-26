@@ -3550,15 +3550,17 @@
   }
   /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
-     provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
-     answering). None for an error the user has to change something else for. A Codex turn's error has no `cause`: the
-     Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js paintRetry), and no second
-     button for the same thing here. */
-  const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
+     provider serves, or a limit of the account's stopped the turn where the agent's own interface points to another
+     model then (view-model.js SWITCH_AT_LIMIT); 'again' for Try again, when the provider failed in a way that may pass
+     (its server busy or not answering). None for an error the user has to change something else for. A Codex turn's
+     error has no `cause`: the Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js
+     paintRetry), and no second button for the same thing here. Bedrock's base model ID of a model it serves only
+     through an inference profile ("… with on-demand throughput isn’t supported") is a model it does not serve so. */
+  const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found|on-demand throughput isn[\u2019']t supported/i;
   function errorWays(item) {
     const it = item && typeof item === 'object' ? item : {};
     const words = String(it.text || '');
-    if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
+    if (it.cause === 'modelNotEnabled' || it.cause === 'usageLimit' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
     if (it.cause === 'unavailable') return ['again'];
     return [];
   }
@@ -8717,7 +8719,13 @@
       entry.fail = { time, lead, rest, model, again };
     }
     if (entry.markBtn) paintMark(entry, item);
-    entry.el.classList.add('turn-error', 'tl', 'state-error');
+    /* A turn stopped at a limit of the account's (the notice's `limit`) has a dot in the warning colour and its first
+       words in the text's colour, as the panel's new look draws a reply that stopped at a limit; any other, a red dot. */
+    const limit = item.limit === true;
+    entry.el.classList.add('turn-error', 'tl');
+    entry.el.classList.toggle('state-error', !limit);
+    entry.el.classList.toggle('state-warning', limit);
+    entry.el.classList.toggle('limit', limit);
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
     linksIn(entry.fail.lead, said.head);
@@ -14112,12 +14120,14 @@
      and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
      once. While another process has the conversation open, once the messages have waited as long as Claude Code's
      panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
-     Open here anyway, which has the agent start its program here anyway. */
+     Open here anyway, which has the agent start its program here anyway. While the conversation goes on in a program
+     an earlier host left, which nothing here reaches (`left`), it names that program, and Switch now stops it. */
   const SEND_WAIT = Object.freeze({
     turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
     answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
     going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
+    left: (where) => `This conversation goes on in ${where}. No window here can reach that process, so these messages go once it is stopped.`,
     held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
     openHere: 'Open here anyway',
     button: 'Switch now',
@@ -14135,7 +14145,8 @@
     }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
-    const words = w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
+    const words = w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
+      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
       : w.waitsFor === 'turn' ? SEND_WAIT.turn(AGENT) : w.waitsFor === 'answer' ? SEND_WAIT.answer(AGENT) : SEND_WAIT.going(AGENT);
     line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', words));
     if (w.canSwitch) {
@@ -14368,7 +14379,7 @@
     paintThreshold();
     /* What the box over the ring says, read out for the ring itself, as the Claude Code panel names its ring; the box has
        the rest. */
-    ring.setAttribute('aria-label', LOOK === 'panel' && CU ? CU.ringName(pct, usageCompacts()) : pct == null ? 'Context usage' : LOOK === 'codex'
+    ring.setAttribute('aria-label', LOOK === 'panel' && CU ? CU.ringName(pct) : pct == null ? 'Context usage' : LOOK === 'codex'
       ? `Context: ${pct}% of the window in use.${caps.compact === true ? ' Click to compact this conversation now.' : ''}`
       : `${pct}% of the context window used. Context usage`);
     if (!ctxBox.hidden) { fillCtxBox(); placeCtxBox(); }
@@ -16080,7 +16091,7 @@
   const agentHas = (name) => commands.some((c) => c && c.name === name);
   /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. Claude Code
      always has /compact, also before its program has listed its commands with the first reply, so a new conversation's
-     ring is named "see usage or compact" as the Claude Code panel names its own. */
+     box says that compacting is done from the dialog, as the Claude Code panel's box offers to compact. */
   const usageCompacts = () => AGENT === 'Claude Code' || agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
   function fillCtxBox() {
@@ -16093,7 +16104,8 @@
     for (const line of R.meterLines(head, optionSels.effort.dataset.current || '', meterPlan)) out.push(el('div', 'ctx-meter', line));
     if (m.figures) {
       const top = el('div', 'ctx-head');
-      top.append(el('span', 'ctx-model', m.model), el('span', 'ctx-figures', m.figures));
+      /* Named as the Context usage dialog names it (context-usage.js modelOf), before the account comes and after. */
+      top.append(el('span', 'ctx-model', CU ? CU.modelOf(head, models.list) : m.model), el('span', 'ctx-figures', m.figures));
       out.push(top);
     }
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
@@ -21374,8 +21386,8 @@
       programVersion = typeof m.version === 'string' ? m.version : '';
       nameSentCommands();
       if (!ctxBox.hidden) fillCtxBox();
-      /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
-      if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }
+      /* Whether the dialog offers to compact follows the agent's commands. */
+      if (usage) usage.refresh();
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();

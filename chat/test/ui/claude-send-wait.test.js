@@ -39,6 +39,19 @@ test('a sendWait event is kept in head().sendWait until one with no reason clear
   assert.equal(vm.head(s).sendWait, null);
   s = vm.reduce(s, { type: 'sendWait', reason: 'nonsense', at: 4 });
   assert.equal(vm.head(s).sendWait, null, 'an unknown reason says nothing');
+  const where = 'Claude Code process 4242, which an earlier Agent Tower background process left running';
+  s = vm.reduce(s, { type: 'sendWait', reason: 'left', where, canSwitch: true, at: 5 });
+  assert.deepEqual(vm.head(s).sendWait, { reason: 'left', waitsFor: '', canSwitch: true, where },
+    'a program an earlier host left that no host here reaches: where it goes on, and Switch now, which stops it');
+});
+
+test('the page says where a program an earlier host left goes on, and offers Switch now to stop it', () => {
+  const at = PAGE.indexOf('function sendWaitLine(w)');
+  const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(fn, /w\.reason === 'left' \? SEND_WAIT\.left\(w\.where \|\| 'another Claude Code process'\)/, 'its own words for that line');
+  assert.match(PAGE, /left: \(where\) => `This conversation goes on in \$\{where\}\. No window here can reach that process, so these messages go once it is stopped\.`/,
+    'says where it goes on and what lets the messages go');
+  assert.match(PAGE, /button: 'Switch now',\n    title: 'Stop this process now and send these messages in a new one',/, 'the button\'s title says it stops that process');
 });
 
 test('the page draws the line above the held rows like the queue-paused line', () => {

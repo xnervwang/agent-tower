@@ -55,24 +55,24 @@ const headOf = (...evs) => vm.head(vm.reduceAll([MODEL, ...evs], vm.initialState
 
 /* ---------- the one share ---------- */
 
-test("the ring, its name and the head line of its box and of the dialog say one share: of the window Claude Code's account names", () => {
+test("the ring, its name and the box's first line say one share, of where Claude Code compacts; the head lines count in its window", () => {
   const h = headOf(USED, ACCOUNT);
   assert.equal(h.contextPct, 2, "the head's share is of the model's whole window");
-  assert.equal(U.ringShare(h), 5, '19.9k of the 400k Claude Code counts in');
-  assert.equal(U.ringName(U.ringShare(h), true), '5% context used, see usage or compact');
+  assert.equal(U.ringShare(h), 5, '19.9k of the 367k Claude Code fills before compacting');
+  assert.equal(U.ringName(U.ringShare(h)), '5% context used. Opens the context breakdown');
   assert.equal(U.usageView(h).figures, '19.9k / 400k tokens (5%)', "the dialog heads its table with the count of Claude Code's window");
   assert.equal(C.contextBox(h, { kfmt: kit.kfmt, pct: kit.pct }).figures, '19.9k / 400.0k tokens (5%)', 'as the box over the ring does');
   assert.equal(U.remainingLine(h), '95% of context remaining until auto-compact.', 'the first line is of the 367k it fills before compacting');
   /* Where the two shares part: 33.9k is 8.5% of the window and 9.2% of the way to the compaction point. */
   const more = { ...h, contextUsed: 33900 };
-  assert.deepEqual([U.ringName(U.ringShare(more), true), U.usageView(more).figures, C.contextBox(more, { kfmt: kit.kfmt, pct: kit.pct }).figures, U.remainingLine(more)],
-    ['8% context used, see usage or compact', '33.9k / 400k tokens (8%)', '33.9k / 400.0k tokens (8%)', '91% of context remaining until auto-compact.']);
-  for (const used of [1, 1835, 19900, 33900, 183500, 366999, 399000]) {
+  assert.deepEqual([U.ringName(U.ringShare(more)), U.usageView(more).figures, C.contextBox(more, { kfmt: kit.kfmt, pct: kit.pct }).figures, U.remainingLine(more)],
+    ['9% context used. Opens the context breakdown', '33.9k / 400k tokens (8%)', '33.9k / 400.0k tokens (8%)', '91% of context remaining until auto-compact.']);
+  for (const used of [1, 1835, 19900, 33900, 183500, 366999]) {
     const g = { ...h, contextUsed: used };
-    const pct = (s) => Number(/\((\d+)%\)$/.exec(s)[1]);
-    assert.equal(U.ringShare(g), pct(U.usageView(g).figures), `${used}: the dialog`);
-    assert.equal(U.ringShare(g), pct(C.contextBox(g, { kfmt: kit.kfmt, pct: kit.pct }).figures), `${used}: the box`);
+    const left = Number(/^(\d+)% of context remaining/.exec(U.remainingLine(g))[1]);
+    assert.ok(Math.abs(U.ringShare(g) + left - 100) <= 1, `${used}: the ring and what the line says is left make the whole, rounding apart`);
   }
+  assert.equal(U.ringShare({ ...h, contextUsed: 399000 }), 100, 'full at the compaction point');
   assert.equal(U.ringShare({ ...h, contextUsed: 420000 }), 100, 'never past full');
 });
 
@@ -81,7 +81,7 @@ test('without the agent\'s account the share is of the head\'s window, and nothi
   assert.equal(U.ringShare(plain), 2);
   assert.equal(U.remainingLine(plain), '98% of context remaining.', 'no compaction point named');
   assert.equal(U.ringShare(headOf()), null);
-  assert.equal(U.ringName(null, true), '0% context used, see usage or compact');
+  assert.equal(U.ringName(null), '0% context used. Opens the context breakdown');
   assert.equal(U.remainingLine(headOf()), '100% of context remaining until auto-compact.');
   assert.equal(U.ringShare({ contextUsed: 500 }), null, 'no window to be a share of');
   assert.equal(U.ringShare(null), null);
@@ -141,17 +141,16 @@ test("a reply's figures give its share of the model's whole window, also where t
   const counted = turn([ACCOUNT]);
   assert.deepEqual([figs(counted).contextPct, figs(counted).contextWindow, /ctx 4%/.test(figs(counted).text), /ctx 4%/.test(call(counted).callFigures)], [4, 1000000, true, true],
     'of the model\'s window; the ring keeps the account\'s');
-  assert.equal(U.ringShare(vm.head(counted)), 10, "the ring's share is of the account's window");
+  assert.equal(U.ringShare(vm.head(counted)), 11, "the ring's share is of where the account says the agent compacts");
 });
 
-test("the ring's name and the box's hint say what a click or Enter does, as the Claude Code panel's do", () => {
-  assert.equal(U.ringName(6, true), '6% context used, see usage or compact');
-  assert.equal(U.ringName(6, false), '6% context used, see usage', 'an agent without a compact command');
-  assert.equal(U.ringName(0, true), '0% context used, see usage or compact');
-  assert.equal(U.hintLine(false, true), 'Click to see usage or compact.');
-  assert.equal(U.hintLine(true, true), 'Press Enter to see usage or compact.');
-  assert.equal(U.hintLine(false, false), 'Click to see usage.');
-  assert.equal(U.hintLine(true, false), 'Press Enter to see usage.');
+test("the ring's name and the box's hint say what a click or Enter opens, and that compacting is done from there", () => {
+  assert.equal(U.ringName(6), '6% context used. Opens the context breakdown');
+  assert.equal(U.ringName(0), '0% context used. Opens the context breakdown');
+  assert.equal(U.hintLine(false, true), 'Click to see what fills the context. You can compact from there.');
+  assert.equal(U.hintLine(true, true), 'Press Enter to see what fills the context. You can compact from there.');
+  assert.equal(U.hintLine(false, false), 'Click to see what fills the context.', 'an agent without a compact command');
+  assert.equal(U.hintLine(true, false), 'Press Enter to see what fills the context.');
 });
 
 /* ---------- the dialog's view ---------- */
@@ -414,7 +413,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.match(PAGE, /const pct = LOOK === 'panel' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps the share Codex gives (contextPct)");
   assert.match(PAGE, /el, icon, head: \(\) => head, ask: \(\) => ctxAsk,/);
   assert.doesNotMatch(PAGE, /keeper\(|accountHead|heldAccount/, 'the view keeps the account itself');
-  assert.match(PAGE, /ring\.setAttribute\('aria-label', LOOK === 'panel' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
+  assert.match(PAGE, /ring\.setAttribute\('aria-label', LOOK === 'panel' && CU \? CU\.ringName\(pct\) :/);
   assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/);
   assert.match(PAGE, /const usage = LOOK === 'panel' && CU \? CU\.create\(\{/, 'a Codex page keeps its own meter box');
   const click = /ring\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
@@ -425,7 +424,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.match(PAGE, /openContext: \(\) => \{ if \(head\) openUsage\(null\); \}/);
   assert.match(PAGE, /if \(usage\) usage\.refresh\(\);\n\s*askAccount\(h\);/, 'an open dialog follows each new head');
   assert.match(PAGE, /ctxAsk = m\.state === 'loading'[^\n]*\n\s*if \(!ctxBox\.hidden\) \{ fillCtxBox\(\); placeCtxBox\(\); \}\n\s*if \(usage\) usage\.refresh\(\);/, 'and each word of the host on the breakdown');
-  assert.match(PAGE, /if \(usage\) \{ usage\.refresh\(\); ring\.setAttribute\('aria-label', CU\.ringName\(ringPct, usageCompacts\(\)\)\); \}/, 'and the agent\'s commands');
+  assert.match(PAGE, /\/\* Whether the dialog offers to compact follows the agent's commands\. \*\/\n\s*if \(usage\) usage\.refresh\(\);/, 'and the agent\'s commands');
 });
 
 test("the box over the ring has the panel's two lines and neither Compact now nor the cost", () => {

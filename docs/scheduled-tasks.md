@@ -83,6 +83,8 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 
 ## Commands
 
+These commands aren't in the **Command Palette**. [Commands](settings.md#commands) lists where else you can use each one.
+
 | Command | What it does |
 | --- | --- |
 | **Agent Tower: New Scheduled Task** | Opens the form for a new task: [Make a task](#make-a-task) |
