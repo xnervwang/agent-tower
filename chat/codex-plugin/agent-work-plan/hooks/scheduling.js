@@ -232,6 +232,23 @@ function surrogateError(text) {
   return null;
 }
 
+/* Windows refuses a rename over a file while another process has it open, as an antivirus or the search indexer does for
+   a moment right after a write. There a refused rename is tried again after each wait of RENAME_WAITS_MS before its
+   error is thrown. */
+const RENAME_BUSY = ['EPERM', 'EACCES', 'EBUSY'];
+const RENAME_WAITS_MS = [10, 20, 40, 60, 80];
+function renameOver(tmp, p) {
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(tmp, p);
+      return;
+    } catch (e) {
+      if (process.platform !== 'win32' || !e || !RENAME_BUSY.includes(e.code) || i >= RENAME_WAITS_MS.length) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAITS_MS[i]);
+    }
+  }
+}
+
 /* Writes `text` to `p` whole: into a file of its own made beside it, then renamed over it. */
 function writeFile(p, text) {
   const tmp = `${p}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
@@ -245,7 +262,7 @@ function writeFile(p, text) {
     } finally {
       fs.closeSync(fd);
     }
-    fs.renameSync(tmp, p);
+    renameOver(tmp, p);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_) { /* not there */ }
     throw e;

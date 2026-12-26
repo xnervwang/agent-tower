@@ -29,7 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const sources = require('./sources');
 const { languageOf, textFor } = require('./conversations-text');
-const { privateDir } = require('./files');
+const { privateDir, writeAtomic } = require('./files');
 
 /* The answer file format. A file in a newer format is left for a newer build. */
 const FORMAT = 1;
@@ -49,23 +49,12 @@ const MAX_MESSAGE = 20000;
 
 const file = (dir, id, ext) => path.join(dir, id + ext);
 
-function writeWhole(target, text) {
-  const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try {
-    fs.writeFileSync(tmp, text, { mode: 0o600 });
-    fs.renameSync(tmp, target);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
-}
-
 /** Puts an answer ({ sourceId, sessionId, row, text }, with `message` true for a message from another conversation) in
     the folder and returns its id. */
 function post(dir, answer, now = Date.now()) {
   privateDir(dir);
   const id = now.toString(36) + '-' + crypto.randomBytes(4).toString('hex');
-  writeWhole(file(dir, id, '.json'), JSON.stringify(Object.assign({}, answer, { id, at: now, format: FORMAT })));
+  writeAtomic(file(dir, id, '.json'), JSON.stringify(Object.assign({}, answer, { id, at: now, format: FORMAT })), 0o600);
   return id;
 }
 
@@ -94,7 +83,7 @@ function take(dir, id) {
 
 /** Writes the outcome of a taken answer, for the window that sent it. */
 function settle(dir, id, result) {
-  try { writeWhole(file(dir, id, '.result'), JSON.stringify(Object.assign({}, result, { id }))); } catch (_) { /* the sender times out */ }
+  try { writeAtomic(file(dir, id, '.result'), JSON.stringify(Object.assign({}, result, { id })), 0o600); } catch (_) { /* the sender times out */ }
   try { fs.unlinkSync(file(dir, id, '.taken')); } catch (_) { /* already gone */ }
 }
 

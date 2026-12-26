@@ -8,50 +8,13 @@
  * Windows that rename fails for a moment while an antivirus or the search indexer has the file open, so src/files.js
  * writeAtomic() tries it again, removes the file it wrote when it still fails, and names that file with a random part
  * so that two writers do not take each other's. A rename right after a write of its own, in src/ or chat/src/, is such
- * a write done again without those: none is added, and the files that still have some have no more than they have now.
+ * a write done again without those, and no file there has one: each writes through writeAtomic().
  */
 const fs = require('fs');
 const path = require('path');
 
-/* The files that still write and rename on their own, and how many times each does. */
-const LEFT = new Map([
-  ['chat/src/antigravity/handle.js', 1],
-  ['chat/src/claude-workplan/index.js', 5],
-  ['chat/src/claude-workplan/old-python.js', 1],
-  ['chat/src/claude-workplan/pythons.js', 1],
-  ['chat/src/host/bookmark-store.js', 1],
-  ['chat/src/host/claude-extras.js', 1],
-  ['chat/src/host/locks.js', 1],
-  ['chat/src/host/logo.js', 1],
-  ['chat/src/host/model-file.js', 1],
-  ['chat/src/host/reply-file.js', 1],
-  ['chat/src/host/retitle.js', 1],
-  ['chat/src/host/steward.js', 1],
-  ['chat/src/host/tab-record.js', 1],
-  ['chat/src/host/window-states.js', 1],
-  ['chat/src/opencode/index.js', 3],
-  ['chat/src/opencode/session-index.js', 1],
-  ['chat/src/workplan/index.js', 4],
-  ['src/agent-host/files.js', 1],
-  ['src/answers.js', 1],
-  ['src/dep-graph-host.js', 1],
-  ['src/engines/antigravity/plugin.js', 3],
-  ['src/engines/codex/background.js', 2],
-  ['src/engines/codex/holders.js', 1],
-  ['src/engines/codex/page-info.js', 1],
-  ['src/engines/codex/plugin.js', 3],
-  ['src/engines/codex/plugin-plans.js', 1],
-  ['src/engines/codex/settings.js', 1],
-  ['src/engines/codex/skill-list.js', 1],
-  ['src/engines/codex/supervisor-choice.js', 1],
-  ['src/engines/data-dir.js', 1],
-  ['src/node-launcher.js', 1],
-  ['src/resources.js', 2],
-  ['src/schedules/store.js', 1],
-  ['src/session-list.js', 1],
-  ['src/switchover/gather.js', 1],
-  ['src/switchover/state.js', 1],
-]);
+/* The files that may still write and rename on their own, and how many times each may: none. */
+const LEFT = new Map([]);
 
 /* The lines of `text` with a renameSync call that comes within four lines after a write. */
 function ownWrites(text) {
@@ -84,6 +47,6 @@ module.exports = ({ eq, root }) => {
     if (n) found.set(f, n);
   }
   const more = [...found].filter(([f, n]) => n > (LEFT.get(f) || 0)).map(([f, n]) => `${f}: ${n} (at most ${LEFT.get(f) || 0})`);
-  eq(more, [], 'no file in src/ or chat/src/ writes a file and renames it over another on its own beyond those it has now: use src/files.js writeAtomic()');
+  eq(more, [], 'no file in src/ or chat/src/ writes a file and renames it over another on its own: use src/files.js writeAtomic()');
   eq(found.has('src/agent-host/host-supervisors.js'), false, 'the host\'s list of the temporary conversations supervisors opened is written with writeAtomic()');
 };
