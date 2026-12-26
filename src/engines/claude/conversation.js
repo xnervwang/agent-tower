@@ -4286,7 +4286,10 @@ function createConversation(opts) {
      its own: letting it go cuts nothing off, as that process goes on and whatever opens the conversation next follows
      it anew. */
   conv.followsOnly = () => !!leftTurn && !proc && !current && !starting;
-  conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion', 'leftHeld'])];
+  /* wouldWait() among them too: a window or a newer host that has the conversation through the host reads it as a field,
+     so that what it hands on to one whose turn runs in another process is answered not received there as well
+     (chat/src/host/engine-source.js and src/agent-host/module-api.js deliver()), not as sent. */
+  conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion', 'leftHeld', 'wouldWait'])];
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
      turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply
      kept without a window, shown with none or with a million for the [1m] mark, is kept with the one its model now has,
