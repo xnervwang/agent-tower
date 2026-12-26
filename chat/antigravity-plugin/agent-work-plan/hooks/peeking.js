@@ -794,7 +794,7 @@ const other_lines = kw(['key', 'directory', 'said', 'own_plan'], 3, function oth
     const usable = (x) => isDict(x) && typeof get(x, 'text') === 'string' && strip(x.text) && !is_message(x.text);
     const found = fmt === REPLY_FORMAT ? listed(get(body, 'said')).concat(listed(get(body, 'saying'))).filter(usable)
       .map((x) => [utc(get(x, 'at')), strip(x.text)]) : [];
-    return said_lines(found.slice(-MAX_SAID));
+    return said_lines(found);
   }
   const lines = [`source: ${steward_table.label_of(key)}`, title_line(plan, table, key), `state: ${state_words(key)}`]
     .concat(model_lines(plan), truthy(plan) ? brief_lines(plan) : [], ['plan:']);
