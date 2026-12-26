@@ -8,10 +8,14 @@
  * it with --key): only its active conversations get a line, in the list's order, and the others are counted in one
  * sentence that ends by saying how to see the whole list, supervise_list for a supervisor with the supervise_* tools.
  * Active as Agent Tower's src/supervisors/service.js has it, from what the plugin sees: a Claude Code conversation
- * whose running process last changed state in the last hour, or whose plan asks the user a question; another agent's
- * that a window's attention file shows, says is at work, or gives a last activity in the last hour; any conversation
- * put on the list in the last hour. A Claude Code conversation idle in its process for hours, one with no process, and
- * another agent's last active hours ago are not. Past 30 active ones the rest are counted in that sentence too.
+ * whose running process last changed state in the last hour, whose transcript's last message is from the last hour
+ * though no process runs it, or whose plan asks the user a question; another agent's that a window's attention file
+ * shows, says is at work, or gives a last activity in the last hour; any conversation put on the list in the last hour.
+ * A Claude Code conversation idle in its process for hours, one with no process and no transcript, one whose transcript
+ * was written in the last hour but not with a message (a title) or only with a sidechain's, and another agent's last
+ * active hours ago are not. For a Claude Code conversation no process runs, the list and Agent Tower's isActive(), given
+ * the lastActiveAt its session list reads from the same transcript, agree. Past 30 active ones the rest are counted in
+ * that sentence too.
  * With --list every conversation on the list gets its line, the active ones first and then the others, each marked
  * inactive, with no limit of 30 and no counting sentence. A Claude Code supervisor gets the same whole list from
  * steward-relay --list, and its sentence names that command.
@@ -47,10 +51,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const out = (r) => (r.status === 0 ? r.stdout : `exit ${r.status}: ${(r.stderr || r.stdout || '').slice(-600)}`);
   /* What `script` of `agent`'s plugin prints with `args(dir)`, in a root folder of its own made from `files`, since a
      turn records what it saw there. */
-  const run = (name, files, agent, script, args, env = {}) => {
-    const dir = world(name, files);
-    return out(cp.spawnSync(process.execPath, [path.join(hooksOf(agent), `${script}.js`), ...args(dir)], { encoding: 'utf8', env: envOf(dir, env), timeout: 60000 }));
-  };
+  const runIn = (dir, agent, script, args, env = {}) => out(cp.spawnSync(process.execPath, [path.join(hooksOf(agent), `${script}.js`), ...args(dir)],
+    { encoding: 'utf8', env: envOf(dir, env), timeout: 60000 }));
+  const run = (name, files, agent, script, args, env = {}) => runIn(world(name, files), agent, script, args, env);
   const turnOf = (name, files) => run(name, files, 'codex', 'steward', (dir) => ['--key', SUP, path.join(dir, 'codexdata')]);
   const listOf = (name, files) => run(name, files, 'codex', 'steward', (dir) => ['--key', SUP, '--list', path.join(dir, 'codexdata')]);
   /* Claude Code's plans, as the fixtures put them, which is what its plugin is given as its data folder. */
@@ -63,9 +66,13 @@ module.exports = async ({ eq, tmp, root }) => {
   const countOf = (text) => (String(text).split('\n').find((l) => /not listed; /.test(l)) || '');
 
   /* ── Which are active ── */
-  const manages = [C(1), C(2), C(3), C(4), 'codex:Recent01', 'codex:Shown01', 'codex:Old01', 'codex:Joined01', 'opencode:ses_Idle01', 'codex:Busy01'];
+  const manages = [C(1), C(2), C(3), C(4), 'codex:Recent01', 'codex:Shown01', 'codex:Old01', 'codex:Joined01', 'opencode:ses_Idle01', 'codex:Busy01',
+    C(5), C(6), C(7)];
   const since = Object.fromEntries(manages.map((k) => [k, now - 5 * HOUR]));
   since['codex:Joined01'] = now - 10 * MIN;
+  /* A transcript of Claude Code's, one record a line, each [type, minutes ago, more fields]. */
+  const transcript = (rows) => rows.map(([type, ago, more = {}]) => JSON.stringify(Object.assign({ type, sessionId: 'x', cwd: '/work',
+    timestamp: new Date(now - ago * MIN).toISOString() }, type === 'user' || type === 'assistant' ? { message: { role: type, content: 'Go on.' } } : {}, more))).join('\n') + '\n';
   const files = (sup) => ({
     'sup/stewards.json': table(sup, manages, since),
     'config/sessions/201.json': { pid: 201, sessionId: C(1), status: 'idle', statusUpdatedAt: now - 20 * MIN, pidDomain: ELSEWHERE },
@@ -76,16 +83,39 @@ module.exports = async ({ eq, tmp, root }) => {
       { sourceId: 'codex', sessionId: 'Shown01', activity: 'stopped', here: true, lastActiveAt: now - 5 * HOUR },
       { sourceId: 'codex', sessionId: 'Old01', activity: 'stopped', lastActiveAt: now - 4 * HOUR },
       { sourceId: 'codex', sessionId: 'Busy01', activity: 'working', lastActiveAt: now - 6 * HOUR }] },
+    /* No process runs these: the last message of C(5) is 20 minutes old; C(6)'s transcript was written now, with a title
+       after a message of three hours ago; C(7)'s last message of its own is two hours old, a sidechain's 10 minutes. */
+    [`config/projects/-work-five/${C(5)}.jsonl`]: transcript([['user', 50], ['assistant', 20], ['ai-title', 1, { aiTitle: 'Five' }]]),
+    [`config/projects/-work-six/${C(6)}.jsonl`]: transcript([['user', 3 * 60], ['assistant', 3 * 60 - 1], ['custom-title', 0, { customTitle: 'Six' }]]),
+    [`config/projects/-work-seven/${C(7)}.jsonl`]: transcript([['user', 2 * 60], ['assistant', 10, { isSidechain: true }]]),
   });
-  const active = [C(1), C(3), 'codex:Recent01', 'codex:Shown01', 'codex:Joined01', 'codex:Busy01'];
-  const idle = [C(2), C(4), 'codex:Old01', 'opencode-plus:ses_Idle01'];
+  const active = [C(1), C(3), 'codex:Recent01', 'codex:Shown01', 'codex:Joined01', 'codex:Busy01', C(5)];
+  const idle = [C(2), C(4), 'codex:Old01', 'opencode-plus:ses_Idle01', C(6), C(7)];
   {
     const turn = turnOf('active-turn', files(SUP)), whole = listOf('active-list', files(SUP));
-    eq([keysOf(turn), countOf(turn)], [active, `4 other conversations on your list are inactive (${INACTIVE}) and are not listed; supervise_list gives the whole list.`],
+    eq([keysOf(turn), countOf(turn)], [active, `6 other conversations on your list are inactive (${INACTIVE}) and are not listed; supervise_list gives the whole list.`],
       'each turn, a line for each active conversation in the list\'s order, and one sentence counting the inactive ones that names supervise_list');
-    eq(/You are the supervisor of 10 conversations /.test(turn), true, 'the first sentence counts the whole list');
+    eq(/You are the supervisor of 13 conversations /.test(turn), true, 'the first sentence counts the whole list');
     eq([keysOf(whole), idleOf(whole), /not listed/.test(whole)], [active.concat(idle), idle, false],
       '--list gives every conversation, the active ones first and then the others, each of those marked inactive, and no counting sentence');
+  }
+
+  /* ── The same as Agent Tower's isActive() for a Claude Code conversation no process runs ── */
+  {
+    const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
+    const sessions = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const dir = world('active-pin', files(SUP));
+    const turn = runIn(dir, 'codex', 'steward', (d) => ['--key', SUP, path.join(d, 'codexdata')]);
+    const keys = [C(4), C(5), C(6), C(7)];
+    const file = (k) => { const p = path.join(dir, 'config', 'projects'); for (const d of fs.readdirSync(p)) if (fs.existsSync(path.join(p, d, `${k}.jsonl`))) return path.join(p, d, `${k}.jsonl`); return ''; };
+    /* The session table's row of each, as Agent Tower's session list makes it from the transcript. */
+    const rows = keys.map((k) => ({ key: k, activity: 'stopped', running: false, open: false, lastActiveAt: (file(k) && (sessions.summarize(file(k)) || {}).lastActiveAt) || 0 }));
+    const svc = service.create({ dir: tmp('active-pin-sup'), pid: process.pid, sessions: () => rows, actsFor: () => false });
+    svc.refresh();
+    eq([keys.map((k) => keysOf(turn).includes(k)), keys.map((k) => svc.isActive({ since: { [k]: since[k] }, paths: {} }, k))],
+      [[false, true, false, false], [false, true, false, false]],
+      'a Claude Code conversation no process runs is active on the list just when Agent Tower\'s isActive(), given the lastActiveAt its '
+        + 'session list reads from the same transcript, says so');
   }
 
   /* ── A Claude Code supervisor: steward-relay --list ── */
@@ -94,7 +124,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const hook = run('relay-hook', files(CC_SUP), 'claude', 'steward', (dir) => ['--key', CC_SUP, '--list', claudeData(dir)]);
     const turn = run('relay-turn', files(CC_SUP), 'claude', 'steward', (dir) => ['--key', CC_SUP, claudeData(dir)]);
     eq([keysOf(relay), idleOf(relay)], [active.concat(idle), idle], 'steward-relay --list prints the whole list');
-    eq(/^4 other conversations on your list are inactive \(.*\) and are not listed; run steward-relay\.js --list to see the whole list\.$/m.test(turn), true,
+    eq(/^6 other conversations on your list are inactive \(.*\) and are not listed; run steward-relay\.js --list to see the whole list\.$/m.test(turn), true,
       'a supervisor that runs the relay script is told to run steward-relay --list');
     /* Their root folders differ, so the lines are compared by the conversations they name. */
     eq([keysOf(relay), idleOf(relay)], [keysOf(hook), idleOf(hook)], 'steward-relay --list prints the lines steward --list gives');

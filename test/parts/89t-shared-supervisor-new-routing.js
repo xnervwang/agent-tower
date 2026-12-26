@@ -42,12 +42,13 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
   const names = { [N1]: 'Engine export test', [N2]: 'Lunch menu', [T1]: 'Ticked by the user', [N3]: 'Another new one' };
   /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js active_of). */
   const joined = Date.now();
-  const write = (d, byNew, { others = true, manages = [N1, N2, T1] } = {}) => {
+  const write = (d, byNew, { others = true, manages = [N1, N2, T1], more = {} } = {}) => {
     const stewards = { [SUP]: { manages, at: 1, title: 'Default supervisor', newSince: 1000, names, byNew, since: Object.fromEntries(manages.map((m) => [m, joined])) } };
     if (others) {
       stewards[PE] = { manages: [S(8)], at: 2, title: 'PE supervisor', names: { [S(8)]: 'PE work' } };
       stewards[CODEX] = { manages: [S(3)], at: 3, title: 'Docs helper', names: { [S(3)]: 'Docs' } };
     }
+    Object.assign(stewards, more);
     const leads = Object.fromEntries(manages.map((m) => [m, { lead: SUP, term: 1, at: 1, why: 'new' }]));
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 5, stewards, leads }));
   };
@@ -106,6 +107,55 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     const text = String(turn(d));
     eq(text.split('\n').filter((l) => l.startsWith(JOINED)).map((l) => l.endsWith('No other supervisor is in the Supervisor panel, so these stay with you.')),
       [true], 'with no other supervisor, the note says the conversation stays with this one');
+  }
+
+  /* Other agents' supervisors: their plans and folders. */
+  {
+    const WRITER = 'opencode-plus:ses_Writer0001', CHILD = 'opencode-plus:ses_Child00001', SLIDES = 'antigravity:aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa';
+    const base = tmp('route-others');
+    const at = (...p) => path.join(base, ...p);
+    const put = (file, v) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(v)); };
+    const brief = (summary) => ({ nodes: [], brief: { summary, summaryAt: '2026-01-01T00:00:00+00:00' } });
+    /* Codex's plan in its own plan folder, and a window that shows it in /work/docs. */
+    put(at('codexhome', 'plugins', 'data', 'agent-work-plan-agent-tower', 'thr-docs.json'), brief('Docs: guides and the site.'));
+    put(at('shared', 'attention', 'w1-0000abcd.json'), { format: 1, at: Date.now(), items: [
+      { sourceId: 'codex', sessionId: 'thr-docs', activity: 'stopped', here: true, cwd: '/work/docs', title: 'Docs helper' }] });
+    /* OpenCode's in a folder only the table's plan of another OpenCode conversation names; the conversation host runs it in
+       /work/notes. */
+    put(at('elsewhere', 'ses_Writer0001.json'), brief('Release notes and the changelog.'));
+    const hostName = (require('os').hostname() || 'localhost').split('.')[0].replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'localhost';
+    put(at('host', 'run', hostName, 'instances', 'i1', 'state.json'), { pid: process.pid, startedAt: 1, conversations: {
+      'opencode:ses_Writer0001': { engine: 'opencode', id: 'ses_Writer0001', state: 'stopped', cwd: '/work/notes', title: 'Writer' } } });
+    const more = {
+      [WRITER]: { manages: [CHILD], at: 4, title: 'Writer', names: { [CHILD]: 'Notes' }, paths: { [CHILD]: at('elsewhere', 'ses_Child00001.json') } },
+      [SLIDES]: { manages: [S(8)], at: 5, title: 'Slides', names: { [S(8)]: 'Deck' } },
+    };
+    const d = world([N1]);
+    write(d, [N1], { more });
+    const homes = { HOME: at('home'), CODEX_HOME: at('codexhome'), AGENT_TOWER_CHAT_HOME: at('chat'), AGENT_WORK_PLAN_HOME: at('shared'),
+      AGENT_TOWER_HOST_HOME: at('host'), AGENT_TOWER_OPENCODE_ID: '' };
+    const text = js(`out(need('steward').turn_text(${JSON.stringify(SUP)}, ${JSON.stringify(d)}));`, { ...envOf(d), ...homes });
+    eq(String(text).split('\n').filter((l) => /^- "(PE supervisor|Docs helper|Writer|Slides)"/.test(l)), [
+      `- "PE supervisor" (${PE}): Parallel export: engine changes, export tests and benchmarks.`,
+      `- "Docs helper" (${CODEX}, in /work/docs): Docs: guides and the site.`,
+      `- "Writer" (${WRITER}, in /work/notes): Release notes and the changelog.`,
+      `- "Slides" (${SLIDES}): its plan has no summary`],
+    'another agent\'s supervisor comes with the summary of its plan, found in that agent\'s plan folder or in a folder the table records '
+      + 'plans of that agent\'s conversations in, and with the folder a window or the conversation host gives; one with no plan found '
+      + 'has no summary');
+
+    /* A Codex supervisor's own turn: another Codex supervisor's plan is in its own plan folder, which it is given. */
+    const own = tmp('route-codex-own');
+    put(path.join(own, 'codexdata', 'SupY.json'), brief('Codex docs work.'));
+    put(path.join(own, 'sup', 'stewards.json'), { version: 5,
+      stewards: { 'codex:SupX': { manages: [N1], at: 1, title: 'Codex lead', newSince: 1000, names, byNew: [N1], since: { [N1]: joined } },
+        'codex:SupY': { manages: [S(3)], at: 2, title: 'Codex docs', names: { [S(3)]: 'Docs' } } },
+      leads: { [N1]: { lead: 'codex:SupX', term: 1, at: 1, why: 'new' } } });
+    const r = cp.spawnSync(process.execPath, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'steward.js'), '--key', 'codex:SupX',
+      path.join(own, 'codexdata')], { encoding: 'utf8', env: { ...env, ...homes, CODEX_HOME: path.join(own, 'nothing'), AGENT_TOWER_SUPERVISORS: path.join(own, 'sup'),
+      PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' } });
+    eq(lf(r.stdout).split('\n').filter((l) => l.startsWith('- "Codex docs"')), ['- "Codex docs" (codex:SupY): Codex docs work.'],
+      'a supervisor finds the plan of another supervisor of its own agent in its own plan folder');
   }
 
   /* --transfer --auto. */

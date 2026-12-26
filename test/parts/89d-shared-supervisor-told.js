@@ -39,15 +39,16 @@ module.exports = async ({ eq, tmp, root }) => {
   const config = tmp('told-config');
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
 
-  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js active_of). */
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js
+     active_of); with `since` hours ago, nothing else here makes them active, and the lists leave them out. */
   const joined = Date.now();
-  const stewards = () => ({
-    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
-    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
-    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: joined } },
+  const stewards = (at = joined) => ({
+    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: at, [M2]: at } },
+    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: at, [M2]: at } },
+    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: at } },
   });
-  const write = (d, { version = 4, lead = {}, noLeads = false, more = {} } = {}) => {
-    const t = { version, stewards: Object.assign(stewards(), more) };
+  const write = (d, { version = 4, lead = {}, noLeads = false, more = {}, since = joined } = {}) => {
+    const t = { version, stewards: Object.assign(stewards(since), more) };
     if (!noLeads) {
       t.leads = { [M]: Object.assign({ lead: LEAD, term: 3, at: 1, why: 'first' }, lead), [M2]: { lead: OBS, term: 1, at: 1, why: 'first' } };
     }
@@ -143,6 +144,20 @@ module.exports = async ({ eq, tmp, root }) => {
     [true, true, false, [false, false], true],
     'a change of lead counts as a change of the list, and the next turn says once which conversations the supervisor gained or lost '
       + 'the lead of');
+  }
+  {
+    /* Inactive, so that no list shows them: a change of lead leaves the lines as they were. */
+    const since = Date.now() - 5 * 3600000;
+    const d = world({ since });
+    const before = [turn(d, LEAD), turn(d, OBS)];
+    write(d, { lead: { lead: OBS, term: 4, why: 'takeover', was: LEAD }, since });
+    const lost = turn(d, LEAD), won = turn(d, OBS), lostAgain = turn(d, LEAD), wonAgain = turn(d, OBS);
+    eq([before.map((t) => t.includes(`(${M})`)),
+      lost.includes(`\nLead changes since your previous turn: you no longer lead "Fix the build" (${NAME(OBS)} does) and observe it now.`),
+      won.includes('\nLead changes since your previous turn: you now lead "Fix the build".'),
+      [lost, won].map((t) => t.includes('Nothing has changed')), [lostAgain, wonAgain].map((t) => [t.includes('Lead changes'), t.includes('Nothing has changed')])],
+    [[false, false], true, true, [false, false], [[false, true], [false, true]]],
+    'a change of lead of a conversation the list leaves out, as an inactive one, is said once all the same, on the turn after it');
   }
 
   /* --said marks a lead's hand-over note and a new lead's first message. */
