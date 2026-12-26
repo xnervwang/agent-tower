@@ -305,6 +305,31 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [null, { program, electron: true }, null, null, "$env:ELECTRON_RUN_AS_NODE='1'; & 'C:\\a b\\Code.exe' 'C:\\o''b\u2019\u2019\\plan-row.js' 'C:\\d\\c.json'"],
       'recorded_node() reads the program and its kind the launcher recorded for this machine, and nothing for another machine or a program that is gone; '
       + 'electron_line() sets ELECTRON_RUN_AS_NODE and runs VS Code\'s program, each word in single quotes');
+
+    /* Every turn a supervisor or a conversation it leads is told, tell-supervisor.js says on Windows what to start the
+       supervisor scripts with: the recorded Node, else the one running the hook, never run-node.cmd. */
+    const sup = tmp('agy-launch-sup');
+    const LEAD = 'antigravity:c0ffee00-0000-4000-8000-0000000000c3';
+    fs.writeFileSync(path.join(sup, 'stewards.json'), JSON.stringify({ version: 5, stewards: { [LEAD]: { manages: [`antigravity:${CONV}`], at: 1, title: 'Release supervisor',
+      names: { [`antigravity:${CONV}`]: 'Fix the parser' } } }, leads: { [`antigravity:${CONV}`]: { lead: LEAD, term: 1, at: 1, why: 'first' } } }));
+    const launched = (env) => {
+      const r = cp.spawnSync(process.execPath, ['-e', `const a = require(process.argv[1]); const t = require(process.argv[2]);
+const said = (w) => t.respond({ hook_event_name: 'UserPromptSubmit', session_id: '${CONV}' }, { own: process.argv[3], windows: w });
+process.stdout.write(JSON.stringify([a.script_launch({ windows: true }), a.script_launch({ windows: false }), said(true).split('\\n').pop(), said(false).split('\\n').pop(), process.execPath]))`,
+      path.join(root, ROOT, 'hooks', 'plan_agent.js'), path.join(root, ROOT, 'hooks', 'tell-supervisor.js'), tmp('agy-launch-own')],
+      { encoding: 'utf8', env: { ...baseEnv, HOME: h, USERPROFILE: h, COMPUTERNAME: 'Build-PC7', AGENT_TOWER_SUPERVISORS: sup, ...env } });
+      try { return JSON.parse(r.stdout); } catch (_) { return { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
+    };
+    const T = require(path.join(root, ROOT, 'hooks', 'tell-supervisor.js'));
+    const withoutRecord = launched({});
+    if (!Array.isArray(withoutRecord)) throw new Error(`the launch check could not run: ${JSON.stringify(withoutRecord).slice(0, 600)}`);
+    L.write({ home: h, platform: 'win32', env: { COMPUTERNAME: 'Build-PC7' }, execPath: program, electron: true });
+    const withRecord = launched({});
+    const line = (p) => T.LAUNCH.replace('%s', `& '${p}'`);
+    eq([withoutRecord.slice(0, 3), withRecord.slice(0, 3), withRecord[1], /^It watches|lead supervisor/.test(withRecord[3]) || !withRecord[3].startsWith('On this machine')],
+      [[`& '${withoutRecord[4]}'`, '', line(withoutRecord[4])], [`& '${program}'`, '', line(program)], '', true],
+      'on Windows the supervisor note ends with the Node program to start the supervisor scripts with in PowerShell: the recorded one, else the one '
+        + 'running the hook; elsewhere the launcher is run as the skill writes it, and the note says nothing of it');
   }
 
   /* The row command of the offer run as the model runs it, typed into the shell: on Windows into Windows PowerShell,
