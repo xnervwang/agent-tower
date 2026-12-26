@@ -68,9 +68,11 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const [a, b, c] = await Promise.all([conversation('cx-a', { close: true }), conversation('cx-b', { close: false }), conversation('cx-c', { close: true })]);
     kids.push(a.pid, b.pid, c.pid);
     eq([a.pid > 0, b.pid > 0, c.pid > 0], [true, true, true], 'set up: each conversation\'s detached shell is listed as running');
+    /* A shell not seen running has no pid to end, and what follows would only time out. */
+    if (!(a.pid > 0 && b.pid > 0 && c.pid > 0)) return;
     api.close(key(c.id), {});
     await until(() => !host.records.has(key(c.id)));
-    for (const x of [a, b, c]) { try { process.kill(-x.pid, 'SIGTERM'); } catch (_) { try { process.kill(x.pid, 'SIGTERM'); } catch (__) { /* gone */ } } }
+    for (const x of [a, b, c]) { if (!(x.pid > 0)) continue; try { process.kill(-x.pid, 'SIGTERM'); } catch (_) { try { process.kill(x.pid, 'SIGTERM'); } catch (__) { /* gone */ } } }
     const both = await until(() => told(a.events).length > 0 && told(b.events).length > 0, 90000, 200);
     /* The turn the notice begins and the window's copy of its notice come after the notice; the pause after them is for
        a notice that should not come. */
@@ -83,7 +85,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   } catch (e) {
     bad(`the host's Codex notices of detached commands: ${(e && e.stack) || e}; host log: ${hostLog.slice(-6).join(' | ').slice(0, 800)}`);
   } finally {
-    for (const pid of kids) { try { if (pid) process.kill(-pid, 'SIGKILL'); } catch (_) { try { if (pid) process.kill(pid, 'SIGKILL'); } catch (__) { /* gone */ } } }
+    for (const pid of kids) { if (!(pid > 0)) continue; try { process.kill(-pid, 'SIGKILL'); } catch (_) { try { process.kill(pid, 'SIGKILL'); } catch (__) { /* gone */ } } }
     await window.dispose();
     await host.close({});
   }
