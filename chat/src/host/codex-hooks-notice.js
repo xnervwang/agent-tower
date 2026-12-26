@@ -57,6 +57,8 @@ function createCodexHooksNotice(deps) {
     } catch (e) { log(`writing ${FILE} failed: ${(e && e.message) || e}`); }
   };
   let busy = null;
+  /* What was logged of each notice not received, so that the look each minute logs it once. */
+  const logged = new Set();
 
   async function lookNow(waiting) {
     const sig = signatureOf(waiting);
@@ -73,7 +75,11 @@ function createCodexHooksNotice(deps) {
       const p = keys.parse(k);
       let r = null;
       try { r = await deps.deliver(p.sourceId, p.sessionId, NOTICE); } catch (e) { r = { outcome: 'notReceived', reason: String((e && e.message) || e) }; }
-      if (!r || r.outcome !== 'submitted') { log(`telling ${k} the hooks wait for trust: ${(r && r.outcome) || 'no answer'}${r && r.reason ? ` (${r.reason})` : ''}`); continue; }
+      if (!r || r.outcome !== 'submitted') {
+        const line = `telling ${k} the hooks wait for trust: ${(r && r.outcome) || 'no answer'}${r && r.reason ? ` (${r.reason})` : ''}`;
+        if (!logged.has(line)) { logged.add(line); log(line); }
+        continue;
+      }
       writeTold(Object.assign(readTold(), { [k]: sig }));
       told.push(k);
     }
