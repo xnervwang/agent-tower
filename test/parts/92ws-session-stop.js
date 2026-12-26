@@ -106,8 +106,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(detail.slice(detail.indexOf('12 messages wait to go in:')), ['12 messages wait to go in:', '• “Please also update the README with the new flag, then run t…”',
       '• (a message with no text)', '• “third”', '• “4”', '• “5”', '• “6”', '• “7”', '• “8”', '• “9”', '• “10”', '• and 2 more', PLAN.kept],
     'each waiting message by its first 60 characters, at most ten of them, then what becomes of kept ones');
-    eq([t.asked[0][2], claude.calls.pop()], [['Stop and Discard Messages', 'Stop and Keep Messages'], ['stop', ['a'], { discardHeld: true }]],
-      'two choices with messages waiting; Stop and Discard Messages sends discardHeld');
+    eq([t.asked[0][2], claude.calls.pop()], [['Stop and Keep Messages', 'Stop and Discard Messages'], ['stop', ['a'], { discardHeld: true }]],
+      'two choices with messages waiting, Keep first, which Enter presses; Stop and Discard Messages sends discardHeld');
     t.control.answer('Stop “One”?', 'Stop and Keep Messages');
     await list.act('stop', [key('claude-code', 'b')]);
     eq([t.asked[1][1], claude.calls.pop()], [['This stops:', '• its turn', '', 'A message waits to go in:', '• “only this”', 'Kept messages go in once its turn has stopped.'].join('\n'),

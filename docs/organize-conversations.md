@@ -151,11 +151,13 @@ Before anything stops, the `Stop "<title>"?` dialog lists work under `This stops
 
 Work started outside the agent's program keeps running: commands detached with `nohup` or `setsid`, `claude -p` workers and `claude --bg` sessions. Each has its own **Stop** on its card in the conversation's [Agent map](chat.md#agent-map).
 
-If messages you sent during a turn are still waiting, the dialog lists the first 60 characters of each, up to ten messages. **Stop and Discard Messages** takes them back before anything stops. **Stop and Keep Messages** keeps them:
+If messages you sent during a turn are still waiting, the dialog lists the first 60 characters of each, up to ten messages. **Stop and Keep Messages**, which Enter chooses, keeps them:
 
 - Claude Code sends them to a new `claude` process after the old one stops.
 - Codex leaves them in its queue, as after **Stop** on its chat page.
 - OpenCode runs them after its turn stops.
+
+**Stop and Discard Messages** takes them back before anything stops.
 
 With no waiting messages, choose **Stop** to confirm. **Cancel** stops nothing.
 

@@ -1832,7 +1832,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     let pick;
     try {
-      pick = await vscode.window.showWarningMessage(`Stop ${quoted(r)}?`, { modal: true, detail: detail.join('\n') }, ...(n ? [DISCARD_HELD, KEEP_HELD] : ['Stop']));
+      /* Keep comes first, as the button Enter presses: messages discarded cannot be had back. */
+      pick = await vscode.window.showWarningMessage(`Stop ${quoted(r)}?`, { modal: true, detail: detail.join('\n') }, ...(n ? [KEEP_HELD, DISCARD_HELD] : ['Stop']));
     } catch (_) { pick = undefined; }
     if (pick !== 'Stop' && pick !== DISCARD_HELD && pick !== KEEP_HELD) return 'cancelled';
     const [res] = await runAction(e, 'stop', [r.sessionId], { discardHeld: pick === DISCARD_HELD });
