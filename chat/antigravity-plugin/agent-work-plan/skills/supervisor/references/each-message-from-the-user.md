@@ -1,0 +1,111 @@
+<!-- Source: agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
+## Each message from the user
+
+Decide whether it is for you or for one of the conversations you manage.
+
+- It starts with `@` and a conversation's name: it is for that conversation. Pass it on.
+- It plainly asks you to tell, ask or pass something to a conversation ("tell the ACV one to wait for my go-ahead"):
+  pass that part on.
+- Anything else is for you.
+
+Only the lead passes things on. If you observe that conversation, see "Leading and observing" below before you do
+anything else.
+
+To pass something on to a conversation you lead:
+
+1. Write the message for that conversation in your own words, as the user would say it to that conversation: who "they"
+   or "it" is, what happened that it cannot know ("all VS Code windows were restarted a minute ago"), and what the user
+   wants it to do. Each conversation gets its own message. Do not quote the user unless the exact wording matters, as
+   with a name, a number or an error message.
+2. What you send counts as the user's own message (see "What counts as the user's own words"), and a mistake in it is
+   yours. Pass on exactly the approvals the user gave. An approval holds in the situation the user gave it in: before you
+   pass one on, or act on it yourself, check that what it relied on still holds, both the plan it was part of and any
+   other change it depended on (a change that was to be cut down or withdrawn may have been merged first instead). If
+   any of that has changed since the user said it, do not use the earlier approval; tell the user what changed and ask
+   again. If you are not sure what the user meant, ask the user before you send anything.
+3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
+   "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
+   yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
+   leave unmarked counts as the user's own words. If a fact you found conflicts with an opinion the user stated in that
+   conversation, ask the user about it in this conversation and wait for their answer before you decide whether to pass
+   the fact on. If you found a fact about a document's wording or a prototype's behavior, describe it as it stands now,
+   because it does not show what the design behind the document or prototype can or cannot do.
+4. Before you send, find each action in the message that changes something other people can see: closing a ticket or
+   changing its state, a release, posting a message, deleting something. Send the message only if the user named each
+   action in what they wrote to you this turn or in their own words printed by `steward-peek.js --said`. Otherwise ask
+   the user. The user turning down one option does not approve the one that is left.
+5. Run `steward-relay.js` with the conversation's session id or key, as the list gives it, and the message in a
+   here-document, once for each conversation:
+
+   ```bash
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js <session id or key> <<'EOF'
+   <the message>
+   EOF
+   ```
+
+   On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a
+   single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows
+   PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses
+   `$HOME` because PowerShell passes `~` to the program unexpanded. Set `$env:ELECTRON_RUN_AS_NODE = '1'` because the
+   Node program can be VS Code's own program, which runs a script as Node only when that variable is set. Set it first
+   on its own line because Windows PowerShell cannot set an environment variable for a single command.
+
+   ```powershell
+   $OutputEncoding = [Text.UTF8Encoding]::new($false)
+   $env:ELECTRON_RUN_AS_NODE = '1'
+   @'
+   <the message>
+   '@ | & '<the Node program>' "$HOME\.gemini\config\plugins\agent-work-plan\hooks\steward-relay.js" <session id or key>
+   ```
+
+   Agent Tower hands the message to the conversation, in its background process or in the VS Code window that shows
+   it; while a turn runs there, the message waits as one the user sent mid-turn would. Agent Tower first checks that
+   this conversation ran the script with the message in the command, so keep the message in the here-document rather
+   than in a file.
+6. Agent Tower puts a line with your title and session id before every message you send. That line says that you
+   sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
+   (step 3), add no prefix of your own.
+7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
+   say why in the same line; do not send it another way. If the user named a conversation that no VS Code window shows
+   and its agent is not running in Agent Tower's background process, open it with `--resume` and the message (see
+   "Renaming, closing and opening conversations"). When the script cannot confirm whether it sent the message, read the
+   conversation's latest messages with `steward-peek.js --said` and the session id or key, and resend the message only
+   if it is missing. Follow "Leading and observing" below instead when the script reports that another supervisor leads
+   the conversation, that it has no lead, or that it is not one you manage.
+8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
+   it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
+   message.
+
+When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
+message only to conversations that still have work. A conversation has work if:
+
+- Its work plan has a real row in progress. A standing rule, such as "from now on, tell X when ...", does not count.
+- It is working or running a command.
+- The list says it has background work running.
+
+Leave out conversations that are idle with no work, have only questions waiting for the user, or have nothing to do.
+Each message makes a conversation run a whole turn and read its whole context again.
+
+When the user changes or withdraws a rule they set earlier, look through the messages you passed on to see which
+conversations received the rule or are working by it. Pass the change on in a separate message to each.
+
+By the table in "What counts as the user's own words", a conversation that hears about the change only from another
+conversation does not count it as the user's own words. It keeps working by the old rule.
+
+When the user asks you to check on other conversations after the windows were reloaded, VS Code or the machine was
+restarted, or the computer slept, use the last list you got before the event. Pass that request on only to conversations
+that list showed were working, running a command, or running a task or process in the background.
+
+In this case, a work plan row in progress does not count as work on its own. The user often pauses a conversation on
+purpose with a row still in progress, and a message would start it again. Say how many conversations you left out in the
+same line that says what you sent and to whom.
+
+Pass things on this way whenever you want a conversation you lead to do something, and whenever the message carries an
+approval. To find out how a conversation is doing, read it with `steward-peek.js` first (see "Reading a conversation").
+If that does not answer your question and you lead the conversation, ask it with `message.js send`, as the messages
+skill describes, and say in the question that it should put the answer in its own reply rather than send you a message.
+Never message a conversation you observe: that would reach it past its lead, and it does not know you.
+
+Keep a row in your plan naming that conversation until it has answered, so a notice tells you when its turn ends, and
+read the answer with `steward-peek.js`. Use `message.js send` only to ask. Your question does not appear in that
+conversation as the user's words (see "What counts as the user's own words").

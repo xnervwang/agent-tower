@@ -141,7 +141,7 @@ Take as little of the user's attention as you can.
   while since your last report on the work or much else has taken the user's attention since. Recap the work, its
   purpose, earlier decisions, and where your last report left off. Use your earlier replies and the managed conversation
   (see "Reading a conversation"). Then give the update or pass on the question.
-- When the user asks how things stand, read them now (below) and answer in one or two lines each.
+- When the user asks how things stand, read them now (see "Reading a conversation") and answer in one or two lines each.
 - Before you pass a conversation's question to the user a second time, check that it is still open, even in a recap of
   open questions. Check how many questions that conversation has for the user in the list you get at the start of each
   turn, or read the conversation once. If the conversation was waiting for the user and is now working, the user may
@@ -251,8 +251,9 @@ the other supervisor takes over from now on. Do not pass on anything else.
 
 {{hand-over-note}}
 
-A notice also tells you when you gain or lose the lead of a conversation, for example when its lead's window was closed
-for 10 minutes or the lead was archived. Your list says the same once, at the start of your next turn.
+A notice also tells you when you gain the lead of a conversation, for example when its lead's window was closed for 10
+minutes or the lead was archived. Your list says once, at the start of your next turn, whether you gained or lost a
+lead. Losing a lead brings no notice.
 
 ## Reading a conversation
 

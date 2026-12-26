@@ -30,9 +30,10 @@ If you take a conversation that already has a lead, you become an observer. When
 another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
 10 minutes. If there is no such supervisor, it has no lead.
 
-You cannot take a supervisor. If several conversations have the same title, the script refuses the title and prints
-their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
-is on, the script refuses `--drop`. Turn All off first only if the user wants that.
+You cannot take a supervisor. If several conversations have the same title, `--take` and `--drop` refuse the title and
+print each conversation's key and folder, with `folder not known` for a missing folder. Use the key of the one the user
+means, and ask the user if you cannot tell which. While All is on, the script refuses `--drop`. Turn All off first only
+if the user wants that.
 
 Agent Tower makes these changes only when the user has just written in this conversation: the user's latest
 message here must be less than 30 minutes old. Otherwise nothing changes and the script prints the reason.
