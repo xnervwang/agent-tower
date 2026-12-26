@@ -41,6 +41,8 @@ test("a listing for the conversation host's own parts starts no agy, and gives t
   const kept = await ag.listSessions({ cwd: CWD, background: true });
   assert.deepEqual(kept.map((r) => r.id), [2, 1].map(idOf));
   assert.equal(agents.length, 1);
+  const { NOT_ASKED } = require('../../../src/list-wanted');
+  assert.equal(kept[NOT_ASKED], true, 'the kept rows are marked as not asked of agy, so that a listing failure stays logged once');
 });
 
 test("a new conversation is started in its folder, with the window's other folders as additional directories", async (t) => {

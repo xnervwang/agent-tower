@@ -60,4 +60,25 @@ module.exports = async ({ eq }) => {
     eq(lines.filter((l) => /agy is not installed/.test(l)).length, 1,
       'a listing failure that repeats is logged once, though listings that name another engine alone come between');
   }
+
+  {
+    /* As Antigravity's and OpenCode's engines answer a listing for the host's own parts while their program is not
+       running: the rows of an earlier listing, marked as not asked. */
+    const { notAsked } = require(path.join(root, 'src', 'list-wanted'));
+    const lines = [];
+    const kept = (id) => ({
+      createEngine: () => ({
+        id, label: id, owns: () => false,
+        listSessions: async (opts = {}) => {
+          if (id !== 'antigravity') return [];
+          if (opts.background === true) return notAsked([]);
+          throw new Error('agy is not installed');
+        },
+      }),
+    });
+    const r = wanted(createBackend({ engines: { claude: {}, antigravity: {} }, loadEngine: kept, log: (line) => lines.push(line) }));
+    for (const opts of [{}, { background: true }, {}, { background: true }, { engines: ['antigravity'] }]) await r.listSessions(opts);
+    eq(lines.filter((l) => /agy is not installed/.test(l)).length, 1,
+      'kept rows an engine gives without asking its program, between listings that fail, leave the failure logged once');
+  }
 };
