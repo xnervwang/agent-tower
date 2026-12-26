@@ -109,7 +109,7 @@ const installedHere = (id, home = os.homedir()) => copies.roots(undefined, home)
     case, or ''. */
 function homeOwnerOf(dir, home = os.homedir()) {
   /* The home folder is often a link (/home/<user> to /local/home/<user>), and config.toml may name either side. */
-  const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+  const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } };
   const rel = path.relative(real(home), real(String(dir || '')));
   const parts = rel.split(/[\\/]+/);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || parts.length < 2 || parts[1] !== 'marketplace') return '';

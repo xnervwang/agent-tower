@@ -172,7 +172,8 @@ function createHostSupervisors(api, deps) {
     const own = ownDomain();
     try { return windowEntries.others(dir, { self: process.pid, domain: own, now: now() }).filter((e) => e.drawn !== false && windowEntries.checkable(e.domain, own)); } catch (_) { return []; }
   };
-  const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(String(p || '')); } };
+  /* The folder as the system names it: on Windows with each folder's long name, which a short one (RUNNER~1) is not. */
+  const realPath = (p) => require('../folders').realPath(String(p || ''));
   const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
   const sameFolder = (a, b) => !!a && !!b && foldCase(realPath(a)) === foldCase(realPath(b));
   /* Whether a window shows conversation `hk`: a chat page of it is attached, not only the host's record of it, which
