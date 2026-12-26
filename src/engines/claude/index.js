@@ -1482,8 +1482,8 @@ function createEngine(ctx = {}) {
       const mine = sent.all();
       const keep = (id) => open.has(id) || mine.has(id);
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
+      const p = pace();
       if (folders.length) {
-        const p = pace();
         for (const h of homes()) for (const f of folders) for (const x of await inFolder(f, h, keep, p)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree });
         /* And those of the other working trees of the folders' repositories, named by the tree (worktrees.js). */
         const others = trees.otherTrees(folders);
@@ -1493,7 +1493,7 @@ function createEngine(ctx = {}) {
       } else {
         for (const h of homes()) {
           const idx = indexOf(h);
-          const recent = idx.live() ? sessions.recentOf(idx.all(), { limit: LIST_MAX, keep }) : sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped });
+          const recent = idx.live() ? await sessions.recentOfPaced(idx.all(), { limit: LIST_MAX, keep, sliceMs: SLICE_MS }) : sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped });
           for (const t of recent) found.push({ t, h });
         }
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
@@ -1501,6 +1501,8 @@ function createEngine(ctx = {}) {
       }
       const starters = found.some((x) => x.kind === 'background') ? startersBySession() : new Map();
       for (const { t, h, cwd, kind, worktree } of found) {
+        /* A transcript not read before is read here: the event loop turns every SLICE_MS, as in inFolder. */
+        if (Date.now() - p.slice >= SLICE_MS) { await new Promise((resolve) => setImmediate(resolve)); p.slice = Date.now(); }
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
