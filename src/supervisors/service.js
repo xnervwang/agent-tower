@@ -256,7 +256,8 @@ function create(deps) {
       if (me.all && !(me.allSkip || []).includes(key)) return { outcome: 'submitted', reason: `All, including new ones, is on, so this supervisor manages ${label} already` };
       const r = tick(s, key);
       if (r.outcome === 'already') return { outcome: 'submitted', reason: `${label} was already ticked for this supervisor` };
-      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; untick one first, or wait until one is no longer active' : ''}`);
+      /* The room is the user's to make: a --drop of the supervisor's own needs the user's request as this one did. */
+      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; ask the user to untick one in the Supervisor panel first, or wait until one is no longer active' : ''}`);
       return { outcome: 'submitted', reason: `${label} is now ticked for this supervisor in the Supervisor panel${r.unticked ? `; to make room, ${who(r.unticked)}, the inactive conversation on the list idle longest, was unticked` : ''}` };
     }
     if (me.all) return refuse('All, including new ones, is on, so this supervisor manages every conversation; turn it off first');

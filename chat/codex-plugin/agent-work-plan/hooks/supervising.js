@@ -803,12 +803,13 @@ const SHOWN = {
 };
 const OPENED = 'Opened: a new conversation was started and its first message sent.';
 const LEADS = ' You are its lead supervisor.';
+/* Room on a full list is the user's to make: supervise_manage's drop is carried out only at the user's request. */
 const NOT_TICKED_TOOL = ' It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in '
-  + 'brackets, then tick it with supervise_manage, op take; when your list has 100 active conversations, untick another '
-  + 'with op drop first.';
+  + 'brackets, then tick it with supervise_manage, op take; when your list has 100 active conversations, first ask the '
+  + 'user to untick one in the Supervisor panel, or wait until one is no longer active.';
 const NOT_TICKED_UNSAID_TOOL = ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no '
-  + 'reason. If your list has 100 active conversations, untick another with supervise_manage, op drop, then tick this one '
-  + 'with op take.';
+  + 'reason. If your list has 100 active conversations, ask the user to untick one in the Supervisor panel, or wait until '
+  + 'one is no longer active; then tick this one with supervise_manage, op take.';
 const MADE_ROOM = ' To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: '
   + 'your list held 1000 conversations, the most it can hold.';
 const TEMPORARY = ' It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed.';

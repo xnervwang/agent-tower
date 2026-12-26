@@ -109,16 +109,19 @@ module.exports = async ({ eq, tmp, root }) => {
         'conversations already on the list that become active again stay on it, and the active ones can then be more than 100');
       const o2 = await w.open();
       const why = (o2 && o2.reason) || '';
-      eq([o2 && o2.outcome, w.opened.length, /has 100 active conversations/.test(why), /open, at work, waiting for the user/.test(why), /untick one first with --drop/.test(why)],
-        ['refused', 1, true, true, true], 'with 100 active ones, --open is refused, saying what counts as active and how to make room');
+      /* --drop and supervise_manage's drop need the user's own request, so the way to make room is the user's. */
+      eq([o2 && o2.outcome, w.opened.length, /has 100 active conversations/.test(why), /open, at work, waiting for the user/.test(why),
+        /so first ask the user to untick one in the Supervisor panel, or wait until one is no longer active$/.test(why), /--drop|op drop/.test(why)],
+      ['refused', 1, true, true, true, false], 'with 100 active ones, --open is refused, saying what counts as active and that the user makes room, not the supervisor');
       const other = crypto.randomUUID();
       rows.push({ key: other, title: 'Another', activity: 'stopped', running: true, open: true, createdAt: 0, lastActiveAt: clock });
       clock += 1000;
       await w.svc.pass();
       const take = w.svc.list(SUP, 'take', other);
       const tick = w.svc.panel.tick(SUP, other, true);
-      eq([take.outcome, /has 100 active conversations/.test(take.reason), tick.outcome, /has 100 active conversations/.test(tick.reason || ''), w.list().includes(other)],
-        ['refused', true, 'full', true, false], '--take and a tick in the panel are refused the same way');
+      eq([take.outcome, /has 100 active conversations/.test(take.reason), /; ask the user to untick one in the Supervisor panel first, or wait until one is no longer active$/.test(take.reason),
+        tick.outcome, /has 100 active conversations/.test(tick.reason || ''), w.list().includes(other)],
+      ['refused', true, true, 'full', true, false], '--take and a tick in the panel are refused the same way, --take saying that the user makes room');
       const later = crypto.randomUUID();
       rows.push({ key: later, title: 'Started later still', activity: 'stopped', running: true, open: true, createdAt: clock, lastActiveAt: clock });
       await w.svc.pass();

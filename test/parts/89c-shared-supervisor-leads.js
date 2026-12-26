@@ -423,16 +423,32 @@ module.exports = async ({ eq, tmp, root }) => {
       'out([m.resume_said({ outcome: "submitted", ticked: false }, "Go on.")[0],',
       '  m.resume_said({ outcome: "submitted" }, "Go on.")[0]]);',
     ].join('\n'));
+    /* The tools' words for the same answers (supervising.js describe()). */
+    const toolSaid = js([
+      "const s = need('supervising');",
+      'const local = { answered: true, via: "tool" };',
+      'out([s.describe({ outcome: "submitted", ticked: false, tickedReason: "your list has 100 conversations.", sessionId: "x", local }, "open").split("\\n")[0],',
+      '  s.describe({ outcome: "submitted", ticked: false, local }, "resume")]);',
+    ].join('\n'));
+    /* --drop and supervise_manage's drop need the user's own request, so the room is the user's to make. */
+    const room = 'ask the user to untick one in the Supervisor panel, or wait until one is no longer active';
     const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.'
+      + `Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, first ${room}.`
       : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
-        + 'If your list has 100 active conversations, untick another with --drop, then run --take for this one.');
-    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
+        + `If your list has 100 active conversations, ${room}; then run --take for this one.`);
+    const notTickedTool = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
+      + `Act on the reason in brackets, then tick it with supervise_manage, op take; when your list has 100 active conversations, first ${room}.`
+      : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
+        + `If your list has 100 active conversations, ${room}; then tick this one with supervise_manage, op take.`);
+    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs, toolSaid],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
         [`Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message.${notTicked('')}`,
-          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.']],
-      'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
+          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.'],
+        [`Opened: a new conversation was started and its first message sent.${notTickedTool('your list has 100 conversations')}`,
+          `Opened: the conversation was opened in a VS Code window.${notTickedTool('')}`]],
+      'an answer with ticked false gives the reason and the commands to take the conversation, the script\'s and the tools\', and leaves '
+        + 'making room to the user; one without ticked names no lead');
   }
 
   /* Input that never ends, as the agent's own is when another command on the line has a here-document. On Linux and
