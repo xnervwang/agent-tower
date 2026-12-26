@@ -18,6 +18,9 @@
  * A path it is given must be a plan file in this plugin's data directory of the Codex home the server was started for,
  * named by a thread id: the tools write only there.
  *
+ * A supervise_* tool's answer ends with a note while this server runs an earlier copy of the plugin than Codex holds
+ * now (old_copy()), whose tools may lack what the supervisor skill of the new copy names.
+ *
  * set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Agent
  * Tower extension reads it in every window and, when it is due, queues the prompt for that conversation
  * (src/engines/codex/wakeup.js there). While the plugin's config.json says the extension sends none (`wakeUps` false,
@@ -1356,6 +1359,36 @@ class MethodNotFound extends Error {
   }
 }
 
+/*
+ * Whether this server runs an earlier copy of the plugin than Codex holds now. Codex keeps a server it started, with
+ * the tools of the copy it started from, while the supervisor skill reaches the conversation from the copy installed
+ * now: this file has changed or gone since the server started, or Codex's cache, where each version of the plugin has
+ * a folder of its own (<cache>/<version>/hooks/), has another version's folder made since. A supervise_* tool's answer
+ * then ends with OLD_COPY.
+ */
+const STARTED_MS = Date.now();
+const digest_of = (file) => { try { return require('crypto').createHash('sha1').update(fs.readFileSync(file)).digest('hex'); } catch (_) { return ''; } };
+const LOADED_DIGEST = digest_of(__filename);
+const OLD_COPY = 'Note: this conversation\'s work plan MCP server runs an earlier copy of the plugin than Codex holds now, so its '
+  + 'supervise_* tools may lack what the supervisor skill names. Tell the user in one line that the new tools come once '
+  + 'Codex starts the server again, as it does when this conversation\'s Codex process starts again.';
+function old_copy() {
+  if (!LOADED_DIGEST || digest_of(__filename) !== LOADED_DIGEST) return !!LOADED_DIGEST;
+  const own = nodePath.dirname(nodePath.dirname(__filename));
+  const cache = nodePath.dirname(own);
+  let names = [];
+  try { names = fs.readdirSync(cache); } catch (_) { return false; }
+  return names.some((v) => {
+    const dir = nodePath.join(cache, v);
+    if (dir === own) return false;
+    try {
+      if (!fs.statSync(nodePath.join(dir, 'hooks', 'plan-mcp.js')).isFile()) return false;
+      const st = fs.statSync(dir);
+      return Math.max(st.mtimeMs, st.ctimeMs) > STARTED_MS;
+    } catch (_) { return false; }
+  });
+}
+
 function respond(msg) {
   const method = get(msg, 'method');
   if (method === 'initialize') {
@@ -1383,6 +1416,7 @@ function respond(msg) {
       text = e instanceof Refused ? e.message : `The work plan tool failed: ${errorText(e)}`;
       error = true;
     }
+    if (typeof name === 'string' && name.startsWith('supervise_') && old_copy()) text = `${text}\n\n${OLD_COPY}`;
     return { content: [{ type: 'text', text }], isError: error };
   }
   if (method === 'ping') return {};
@@ -1463,6 +1497,7 @@ function main(argv = [], io = SERVER_IO) {
 }
 
 module.exports = {
+  OLD_COPY, old_copy,
   load_script, load_row_command, ROW, RESOURCES, TELL_ZONE, PROTOCOL, WAKEUP_DAYS, MAX_EVERY_MINUTES, MAX_PROMPT_CHARS,
   RESOURCE_ACTIONS, RESOURCE_KINDS, THREAD, PLAN, WAITING_ON_NONE, COMMON, ANNOTATIONS, TOOLS, SUPERVISE_KEY,
   SUPERVISE_ANSWER, SCHEDULE_TASK, SCHEDULE_ID, SCHEDULE_TOOLS, SEND_HOW, NOT_SENT, WAITING, LIST_SECONDS, Refused,

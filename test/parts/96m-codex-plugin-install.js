@@ -200,6 +200,37 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         [false, true, true, false, true, false, true, true],
         "Codex's MCP server does not offer set_wakeup while config.json says no wake-up is sent, refuses a call of it saying why, and sets one once they are sent");
     }
+    /* A server Codex started from an earlier copy of the plugin says so in each supervise_* answer: its own file changed,
+       or Codex's cache has another version's folder made since it started. */
+    {
+      const cp = require('child_process');
+      const cache = tmp('codex-cache-old-copy');
+      const hooksOf = (v) => path.join(cache, v, 'hooks');
+      const from = path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks');
+      fs.mkdirSync(hooksOf('1.0.0'), { recursive: true });
+      for (const f of fs.readdirSync(from)) if (fs.statSync(path.join(from, f)).isFile()) fs.copyFileSync(path.join(from, f), path.join(hooksOf('1.0.0'), f));
+      const script = `const m = require(process.argv[1]); const fs = require('fs'); const path = require('path');
+const said = () => m.respond({ method: 'tools/call', params: { name: 'supervise_list', arguments: {} } }).content[0].text;
+const plain = () => m.respond({ method: 'tools/call', params: { name: 'clear_wakeup', arguments: {} } }).content[0].text;
+const out = [m.old_copy(), said().endsWith(m.OLD_COPY)];
+/* The file system's clock is coarser than Date.now(): the later version comes a moment after the server started. */
+const until = Date.now() + 200; while (Date.now() < until) { /* wait */ }
+const next = path.join(process.argv[2], '1.0.1', 'hooks');
+fs.mkdirSync(next, { recursive: true });
+fs.copyFileSync(process.argv[1], path.join(next, 'plan-mcp.js'));
+out.push(m.old_copy(), said().endsWith('\\n\\n' + m.OLD_COPY), plain().includes(m.OLD_COPY));
+fs.rmSync(path.join(process.argv[2], '1.0.1'), { recursive: true });
+out.push(m.old_copy());
+fs.appendFileSync(process.argv[1], '\\n// changed\\n');
+out.push(m.old_copy());
+process.stdout.write(JSON.stringify(out));`;
+      const r = cp.spawnSync(process.execPath, ['-e', script, path.join(hooksOf('1.0.0'), 'plan-mcp.js'), cache],
+        { encoding: 'utf8', env: { ...process.env, CODEX_HOME: tmp('codex-home-old-copy'), CODEX_THREAD_ID: '' }, timeout: 60000 });
+      let got;
+      try { got = JSON.parse(r.stdout); } catch (_) { got = { unparsed: r.stdout, err: (r.stderr || '').slice(-400) }; }
+      eq(got, [false, false, true, true, false, false, true],
+        "Codex's MCP server notes in a supervise_* answer, and no other, that it runs an earlier copy than Codex holds: once another version's folder is made in the cache, or its own file changed");
+    }
     const n = v({ offerMinTurns: 5, offerMinToolCalls: -1, quietWhenReplyMatches: '^relay', compactTokenLimit: 200000 });
     eq([n.offerMinTurns, n.offerMinToolCalls, n.quietWhenReplyMatches, n.compactTokenLimit, v({}).compactTokenLimit],
       [5, 25, '^relay', 200000, 0], 'the thresholds and the quiet pattern are passed on, an unusable one falls back to the plugin\'s default');

@@ -426,6 +426,27 @@ test("each turn of a supervisor carries its list, and the supervisor skill on it
   assert.ok(ran.length >= 5 && ran.every((l) => l.via === 'run-hooks.js'), 'in the one Node run of the turn');
 });
 
+test('the supervisor skill of a copy of the plugin newer than the one the OpenCode process loaded comes with word that its tools are the earlier ones', async (t) => {
+  const env = makeEnv(t);
+  /* A copy of the plugin of its own, which the check replaces as Agent Tower's update does. */
+  const copy = path.join(env.root, 'opencode-plugin', 'agent-work-plan', 'index.js');
+  fs.copyFileSync(require.resolve('../../opencode-plugin/agent-work-plan/index.js'), copy);
+  const loaded = require(copy);
+  const f = fakeCtx();
+  const stop = await loaded.setup(f.ctx);
+  t.after(stop);
+  const OLD = /This OpenCode process loaded an earlier copy of the work plan plugin than the one installed now, so its supervise_\* tools are that copy's/;
+  const first = await turn(f, SUP);
+  assert.match(first, /You are a supervisor: follow the supervisor skill below \(version [0-9a-f]{8}\)\.\n\n/);
+  assert.doesNotMatch(first, OLD, 'the copy it loaded is the one on disk');
+  fs.appendFileSync(copy, '\n// a later build\n');
+  fs.appendFileSync(path.join(env.root, 'opencode-plugin', 'skills', 'supervisor', 'SKILL.md'), '\nA later skill.\n');
+  const after = await turn(f, SUP);
+  assert.match(after, /You are a supervisor: follow the supervisor skill below \(version [0-9a-f]{8}\)\. This OpenCode process loaded an earlier copy/);
+  assert.match(after, /this conversation's OpenCode process has to be started again for the new tools/);
+  assert.ok(after.includes('A later skill.'), 'with the new skill');
+});
+
 test('without run-hooks.js the list comes from steward.js run on its own', async (t) => {
   const env = makeEnv(t);
   fs.unlinkSync(path.join(env.hooks, 'run-hooks.js'));
