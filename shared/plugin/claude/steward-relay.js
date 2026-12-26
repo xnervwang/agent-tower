@@ -52,6 +52,7 @@
  *     EOF
  *     run-node steward-relay.js --model <session id or key> <model or ''> [--effort <effort>] --said-at <time>
  *         [<plugin data directory>]
+ *     run-node steward-relay.js --model <session id or key> --effort <effort> --said-at <time> [<plugin data directory>]
  *
  * Run from the steward conversation: its session id comes from the variable its agent names in plan_agent.SELF_ENV,
  * CLAUDE_CODE_SESSION_ID in Claude Code, and its requests name it by its key (caller()), a Claude Code session id or
@@ -203,11 +204,12 @@
  * the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
  *
  * --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> asks for the conversation to use that
- * model, that effort or both from its next message; an empty model ('') changes only the effort. It is for a change the
- * user asked for, so --said-at is required: the time steward-peek.js --said <this steward's session id> prints for the
- * user's message, or that time in epoch milliseconds. supervising.request_model writes the request, first checking the
- * model and the effort against the choices in the conversation's model record when it has any; the window does the rest,
- * through Agent Tower for another agent's conversation.
+ * model, that effort or both from its next message; an empty model ('') changes only the effort, and so does --effort
+ * with no model, the form for Windows PowerShell 5.1, which drops an empty argument on its way to a program. It is for
+ * a change the user asked for, so --said-at is required: the time steward-peek.js --said <this steward's session id>
+ * prints for the user's message, or that time in epoch milliseconds. supervising.request_model writes the request,
+ * first checking the model and the effort against the choices in the conversation's model record when it has any; the
+ * window does the rest, through Agent Tower for another agent's conversation.
  *
  * A key "<source id>:<session id>" (steward_table.js) names another agent's conversation. An OpenCode session id, which
  * starts with ses_, also names one alone, and so does a Codex thread id or an Antigravity session id that this steward's
@@ -963,6 +965,9 @@ function model(args) {
   }
   /* A model id is never an absolute path, so one last is the plugin data directory. */
   const [data, sup] = folders(rest.length > 1 && isabs(rest[rest.length - 1]) ? rest.pop() : '');
+  /* With no model, --effort changes the effort only, as an empty model does: Windows PowerShell 5.1 drops an empty
+     argument on its way to a program, so '' cannot say that there. */
+  if (rest.length === 1 && own(given, '--effort')) rest.push('');
   if (rest.some((a) => [...FLAGS, ...MODIFIERS, ...VALUED].includes(a)) || rest.length !== 2) {
     print(USAGE);
     return 2;

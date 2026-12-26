@@ -524,6 +524,9 @@ function relayRequest(args, stdin) {
       if (a !== '--model') rest.push(a);
     }
     if (rest.length > 1 && isAbs(rest[rest.length - 1])) rest.pop();
+    /* With no model, --effort changes the effort only, as an empty model does; Windows PowerShell 5.1 drops an empty
+       argument on its way to the script, so the script may have read none where the command shows ''. */
+    if (rest.length === 1 && '--effort' in given) rest.push('');
     if (rest.some((a) => FLAGS.includes(a) || MODIFIERS.includes(a)) || rest.length !== 2) return null;
     if (!('--said-at' in given)) return null;
     return { kind: 'model', text: '', fields: { key: rest[0], model: rest[1], effort: given['--effort'] || '' } };
