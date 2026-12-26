@@ -4282,6 +4282,10 @@ function createConversation(opts) {
      pids }, as wouldWait() names it; else null. Among the remoteFields, so that a window that shows a conversation the
      host runs takes nothing handed on for it either (chat/src/host/engine-source.js deliver()). */
   conv.leftHeld = () => (leftTurn && leftTurn.stays ? { where: leftWhere(), pids: leftTurn.pids.slice() } : null);
+  /* Whether the turn shown runs in a process this conversation did not start (followLeft()) and it has no program of
+     its own: letting it go cuts nothing off, as that process goes on and whatever opens the conversation next follows
+     it anew. */
+  conv.followsOnly = () => !!leftTurn && !proc && !current && !starting;
   conv.remoteFields = [...new Set([...(Array.isArray(conv.remoteFields) ? conv.remoteFields : []), 'programVersion', 'leftHeld'])];
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
      turn that showed its context with no window has it now, in a usage event outside any turn; and the newest reply

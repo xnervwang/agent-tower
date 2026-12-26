@@ -648,6 +648,9 @@ function createHost(deps) {
   /* No turn runs: the conversation is idle, or it waits only for the answer to a question its reply left
      (turnRunning false, as Codex's has it). */
   const turnOver = (conv) => conv.status === 'idle' || conv.turnRunning === false;
+  /* Whether `rec`'s conversation shows a turn that a process this host did not start runs, with no program of its own
+     here (src/engines/claude/conversation.js followsOnly()). */
+  const followsOnly = (rec) => { try { return typeof rec.conv.followsOnly === 'function' && rec.conv.followsOnly() === true; } catch (_) { return false; } };
   /* What a waiting conversation waits for, as the engine names it (src/wait-reason.js KINDS; a permission otherwise);
      `afterTurn` marks the wait for a question its reply left. */
   const kindOf = (conv) => (WAIT_KINDS.includes(conv.waitingKind) ? conv.waitingKind : '');
@@ -919,6 +922,11 @@ function createHost(deps) {
      then stops as the idle close stops it, cutting nothing off, and the newer host opens it from the engine's records. */
   function movesNow(rec) {
     if (!retiring || !retiring.successor || closing || records.get(rec.key) !== rec) return false;
+    /* A turn run by a process this host did not start and only follows: that process goes on when the conversation
+       goes, and the newer host follows it as this one does. Kept here, the conversation would keep this host up for
+       as long as that process runs, which can be for good, and every newer build would wait behind it. A message
+       that waits for that turn comes back as not taken, and its window sends it to the newer host. */
+    if (followsOnly(rec)) return !(rec.asking > 0) && !rec.sideAsking && !opening.has(rec.id);
     if (!turnOver(rec.conv) || rec.conv.status === 'waiting' || busy(rec)) return false;
     if (rec.receipts.size || rec.held.size || rec.queuedItems || rec.takingUp.size || rec.dueUntil > now()) return false;
     return !(rec.asking > 0) && !rec.sideAsking && !opening.has(rec.id) && !(settling(rec) > 0) && !(sinceTurn(rec) > 0);
@@ -1003,7 +1011,7 @@ function createHost(deps) {
   /* The newer host hears which windows' messages the conversation took here (`ops`): one sent to it again after it went
      is not sent a second time. */
   function moveOut(rec) {
-    log(`${rec.key} moves to the newer host: its turn is over and nothing of it runs or waits`);
+    log(`${rec.key} moves to the newer host: ${followsOnly(rec) ? 'the turn it shows runs in a process this host only follows, which goes on there' : 'its turn is over and nothing of it runs or waits'}`);
     const out = { key: rec.key, id: rec.id, engine: rec.engine, ops: rec.journal.ops() };
     closeRecord(rec, { why: MOVED, moved: true });
     if (retiring && retiring.successor) send(retiring.successor, { method: 'moved', params: out });
