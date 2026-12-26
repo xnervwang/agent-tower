@@ -167,13 +167,13 @@ To pass something on to a conversation you lead:
    (step 3), add no prefix of your own.
 7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
    say why in the same line; do not send it another way. A plain send still reaches a conversation whose agent is
-   running in Agent Tower's background process after its tab closes, and no tab opens for it: the user sees the
-   message, marked as yours, when they open the conversation. If the user named a conversation that no VS Code
-   window shows and its agent is not running in the background process, open it with `--resume` and the message
-   (below). When the script cannot confirm whether it sent the message, check with `steward-peek.js --said` and the
-   session id. Resend the message only if it is missing. Follow
-   "Leading and observing" below instead when the script reports that another supervisor leads the conversation, that it
-   has no lead, or that it is not one you manage.
+   running in Agent Tower's background process after its tab closes, and no tab opens for it: the user sees the message,
+   marked as yours, when they open the conversation. If the user named a conversation that no VS Code window shows and
+   its agent is not running in the background process, open it with `--resume` and the message (see "Renaming, closing
+   and opening conversations"). When the script cannot confirm whether it sent the message, check with `steward-peek.js
+   --said` and the session id. Resend the message only if it is missing. Follow "Leading and observing" below instead
+   when the script reports that another supervisor leads the conversation, that it has no lead, or that it is not one
+   you manage.
 8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
    it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
    message.
@@ -203,7 +203,8 @@ purpose with a row still in progress, and a message would start it again. Say ho
 same line that says what you sent and to whom.
 
 Pass things on this way whenever you want a conversation you lead to do something, and whenever the message carries an
-approval. To find out how a conversation is doing, read it with steward-peek.js first (below). If that does not answer
+approval. To find out how a conversation is doing, read it with steward-peek.js first (see "Reading a conversation"). If
+that does not answer
 your question and you lead the conversation, ask it with `SendMessage`, and say in the question that it should put the
 answer in its own reply rather than send you a message. Never use `SendMessage` with a conversation you observe:
 that would reach it past its lead, and it does not know you. This plugin refuses such a call where it can.
@@ -224,7 +225,7 @@ Take as little of the user's attention as you can.
   while since your last report on the work or much else has taken the user's attention since. Recap the work, its
   purpose, earlier decisions, and where your last report left off. Use your earlier replies and the managed conversation
   (see "Reading a conversation"). Then give the update or pass on the question.
-- When the user asks how things stand, read them now (below) and answer in one or two lines each.
+- When the user asks how things stand, read them now (see "Reading a conversation") and answer in one or two lines each.
 - Before you pass a conversation's question to the user a second time, check that it is still open, even in a recap of
   open questions. Check how many questions that conversation has for the user in the list you get at the start of each
   turn, or read the conversation once. If the conversation was waiting for the user and is now working, the user may
@@ -258,8 +259,11 @@ As with a plain message, you can use the key `<source id>:<session id>` to name 
 conversation's lead can draft. The relay refuses both drafts and plain messages from observers.
 
 In the VS Code window displaying your conversation, Agent Tower opens the row's question in the Answer view beside
-Conversations in the panel and fills in your draft. Nothing is sent. The user reads the draft, can edit it, and clicks
-Send. The receiving conversation gets the answer as a message from the user.
+Conversations in the panel and fills in your draft. If no VS Code window shows you, the background process sends the
+draft to a window that shows the conversation you are answering. If no window that shows either conversation takes the
+draft, it goes to another VS Code window. The script tells you which kind of window took it and asks you to tell the
+user where it is. Nothing is sent. The user reads the draft, can edit it, and clicks Send. The receiving conversation
+gets the answer as a message from the user.
 
 If the user has already typed an answer to that question in this window or cleared the draft, the window preserves what
 they left in the Answer view. The script prints `Not drafted:` and the reason. Do not try again for that question. The
@@ -268,9 +272,9 @@ script also prints `Not drafted:` when the row is not waiting for the user's ans
 Unless the user has edited the draft, it goes away when the row no longer asks that question, for example because
 someone answered it elsewhere or reworded it.
 
-After the window accepts the draft, tell the user in one line which conversation and row it is for and that a suggested
-answer is in this window's Answer view for them to check and send. Never tell the user it was sent or that the
-conversation received it.
+After the window accepts the draft, tell the user in one line which conversation and row it is for and which VS Code
+window has the suggested answer in its Answer view for them to check and send. Use the window description the script
+gives you. Never tell the user it was sent or that the conversation received it.
 
 ## Renaming, closing and opening conversations
 
@@ -408,10 +412,12 @@ conversation is open, Agent Tower ticks it for you in the Supervisor panel, as i
 `--open`; the script says so. The message counts there as the user's own, like any message you pass on. Opening the
 conversation does not answer anything waiting in it, such as a permission prompt.
 
-Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
-Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and you
-peek it and get its notices as for any conversation. The user sees it when they open it. `--open` starts a new one the
-same way.
+Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in Agent
+Tower's background process, or with no page in a VS Code window when `agentTower.chat.runInBackground` is off, and you
+peek it and get its notices as for any conversation. With that setting off, `--resume` picks the window whose folder is
+nearest the conversation's folder among the windows whose session lists include its project. If none has the project,
+the script prints `Not done: no VS Code window on this machine has its project open; ...` The user sees it when they
+open it. `--open` starts a new one the same way.
 
 Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
 
@@ -573,9 +579,10 @@ If you take a conversation that already has a lead, you become an observer. When
 another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
 10 minutes. If there is no such supervisor, it has no lead.
 
-You cannot take a supervisor. If several conversations have the same title, the script refuses the title and prints
-their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
-is on, the script refuses `--drop`. Turn All off first only if the user wants that.
+You cannot take a supervisor. If several conversations have the same title, `--take` and `--drop` refuse the title and
+print each conversation's key and folder, with `folder not known` for a missing folder. Use the key of the one the user
+means, and ask the user if you cannot tell which. While All is on, the script refuses `--drop`. Turn All off first only
+if the user wants that.
 
 Agent Tower carries out these commands only when you run them yourself rather than through a subagent, the user typed in
 this conversation within the 30 minutes before the command, and the latest message before the command is one the user
@@ -746,9 +753,10 @@ again.
 
 ## Leading and observing
 
-While you observe a conversation, read it and report on it as the rules above say, and do nothing else to it. When the
-user asks you to act on it, or the script refuses with `... is led by ...; you observe it` or `... has no lead
-supervisor now`, the user may have meant another supervisor's window. Ask before you take the conversation over:
+While you observe a conversation, read it and report on it as "Reading a conversation" and "Reporting to the user" say,
+and do nothing else to it. When the user asks you to act on it, or the script refuses with `... is led by ...; you
+observe it` or `... has no lead supervisor now`, the user may have meant another supervisor's window. Ask before you
+take the conversation over:
 
 1. Run, with the conversation's session id or key:
 
@@ -817,8 +825,9 @@ Agent Tower sends the note with a first line naming you and the new lead, and fr
 conversation. If you do not hand it over within 10 minutes, the other supervisor leads it all the same. The same notice
 comes when the user moved the conversation to another supervisor in the Supervisor panel; hand it over the same way.
 
-A notice also tells you when you gain or lose the lead of a conversation, for example when its lead's window was closed
-for 10 minutes or the lead was archived. Your list says the same once, at the start of your next turn.
+A notice also tells you when you gain the lead of a conversation, for example when its lead's window was closed for 10
+minutes or the lead was archived. Your list says once, at the start of your next turn, whether you gained or lost a
+lead. Losing a lead brings no notice.
 
 ## Reading a conversation
 
@@ -996,7 +1005,8 @@ OpenCode conversation, "Its reply began:" shows the reply that agent wrote besid
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
 the user that its lead has not been given yet. Most notices need no tool call. Run `steward-peek.js` when you need a
-conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call for.
+conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what "Reporting to the
+user" calls for.
 
 
 If the script cannot tell whether a message reached the conversation, it prints a line beginning `Unclear whether it was
@@ -1205,7 +1215,7 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
 3. Choose where the words go:
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
-     background process, use `--resume` with the message (above).
+     background process, use `--resume` with the message (see "Renaming, closing and opening conversations").
    - Otherwise, follow option 2 of "Who does the work" and use `--open` in the folder of the project the words are
      about.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the

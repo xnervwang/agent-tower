@@ -130,6 +130,11 @@ const MAX_LISTED = 30;
 // A conversation on a list is active for this long after it joined it and after its last activity (Agent Tower's
 // src/supervisors/service.js JUST_TICKED_MS and RECENT_MS).
 const ACTIVE_MS = 3600 * 1000;
+// How Claude Code names the project folder of a conversation's folder: what it puts between a folder's project name and
+// a worktree's name, and the length past which it cuts the name and adds a hash (src/engines/claude/sessions.js
+// WORKTREES_NAME and NAME_MAX).
+const WORKTREES_NAME = '--claude-worktrees-';
+const PROJECT_NAME_MAX = 200;
 // How much of a Claude Code transcript is read for the time of its last message, as Agent Tower's session list reads
 // it (src/engines/claude/sessions.js HEAD_BYTES, TAIL_BYTES and LONG_TAIL_BYTES).
 const HEAD_BYTES = 65536;
@@ -745,21 +750,96 @@ function last_message(lines) {
 }
 
 /**
- * message_at(sid, dirs, after): when Claude Code conversation `sid` last had a message, from its transcripts in `dirs`
- * (project_dirs()), as Agent Tower's session list gives a transcript's lastActiveAt, which src/supervisors/service.js
- * isActive() goes by once no process runs it (src/engines/claude/sessions.js readFacts): the time of the last message
- * in the last TAIL_BYTES of the transcript, or of LONG_TAIL_BYTES when those hold none; when neither does, that of its
- * first record with a time, if its first HEAD_BYTES hold a message; 0 for none. A transcript written before `after` is
- * not read, since none of its messages can be newer. Of a transcript in more than one of `dirs`, the latest counts.
+ * folder_projects(folders, dirs): those of `dirs` (project_dirs()) in which Claude Code keeps the transcripts of a
+ * conversation run in one of `folders` or in a worktree it made in one, as src/engines/claude/sessions.js
+ * folderProjects() finds them: the one named after the folder, or after its real path, with each character but a letter
+ * or a digit made a dash, and those whose names start with that name and WORKTREES_NAME. A name past PROJECT_NAME_MAX
+ * is cut there and followed by a hash, so for such a folder each one whose name starts with the cut name and a dash is
+ * taken. Where file names have no case (Windows and macOS), case does not count.
  */
-function message_at(sid, dirs, after) {
+function folder_projects(folders, dirs) {
+  const fold = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
+  const names = new Set();
+  for (const f of folders) {
+    if (typeof f !== 'string' || !f) continue;
+    let real = f;
+    try {
+      real = fs.realpathSync(f);
+    } catch (e) {
+      if (!os_error(e)) throw e;
+    }
+    for (const form of [f, real]) {
+      const name = fold(form.replace(/[^a-zA-Z0-9]/g, '-'));
+      if (name && !/^-+$/.test(name)) names.add(name);
+    }
+  }
+  if (!names.size) return [];
+  const takes = (n, name) => (name.length > PROJECT_NAME_MAX ? n.startsWith(`${name.slice(0, PROJECT_NAME_MAX)}-`)
+    : n === name || n.startsWith(name + WORKTREES_NAME));
+  return dirs.filter((d) => {
+    const n = fold(d);
+    for (const name of names) if (takes(n, name)) return true;
+    return false;
+  });
+}
+
+/* Session id -> the folders the records of claude processes give for it (their cwd). */
+function session_folders() {
+  const out = new Map();
+  const folder = join(claude_dir(), 'sessions');
+  for (const name of session_records() || []) {
+    let rec;
+    try {
+      rec = load_file(join(folder, name));
+    } catch (e) {
+      if (os_error(e) || value_error(e)) continue;
+      throw e;
+    }
+    if (!is_dict(rec) || typeof get(rec, 'cwd') !== 'string') continue;
+    const sid = py_str(or(get(rec, 'sessionId'), '')).toLowerCase();
+    out.set(sid, (out.get(sid) || []).concat([rec.cwd]));
+  }
+  return out;
+}
+
+/**
+ * message_at(sid, dirs, after, first=null): when Claude Code conversation `sid` last had a message, from its
+ * transcripts in `dirs` (project_dirs()), as Agent Tower's session list gives a transcript's lastActiveAt, which
+ * src/supervisors/service.js isActive() goes by once no process runs it (src/engines/claude/sessions.js readFacts): the
+ * time of the last message in the last TAIL_BYTES of the transcript, or of LONG_TAIL_BYTES when those hold none; when
+ * neither does, that of its first record with a time, if its first HEAD_BYTES hold a message; 0 for none. A transcript
+ * written before `after` is not read, since none of its messages can be newer. Of a transcript in more than one of the
+ * folders read, the latest counts. Only `first` (the folders folder_projects() gives for the folders it may run in) is
+ * read when one of them holds a transcript of it.
+ */
+function message_at(sid, dirs, after, ...rest) {
+  const { first } = args_of(rest, ['first'], { first: null });
+  return message_where(sid, dirs, after, first)[0];
+}
+
+/* [message_at(sid, dirs, after, first), the folder that held the transcript it read the time from, or one that held a
+   transcript of `sid` when none was read, "" when none held one]. */
+function message_where(sid, dirs, after, first) {
+  if (first && first.length) {
+    const found = message_in(sid, first, after);
+    if (found[1]) return found;
+  }
+  return message_in(sid, dirs, after);
+}
+
+/* message_where() for the folders of `dirs` alone. */
+function message_in(sid, dirs, after) {
+  const projects = join(claude_dir(), 'projects');
   let best = 0;
+  let held = '';
   for (const d of dirs) {
     let fd = null;
     try {
-      fd = fs.openSync(join(claude_dir(), 'projects', d, `${sid}.jsonl`), 'r');
+      fd = fs.openSync(join(projects, d, `${sid}.jsonl`), 'r');
       const st = fs.fstatSync(fd);
-      if (!st.isFile() || st.mtimeMs < after) continue;
+      if (!st.isFile()) continue;
+      if (!held) held = d;
+      if (st.mtimeMs < after) continue;
       const read = (at, len) => {
         const b = Buffer.alloc(len);
         return b.toString('utf8', 0, fs.readSync(fd, b, 0, len, at));
@@ -777,14 +857,17 @@ function message_at(sid, dirs, after) {
         const records = head.map(transcript_record);
         if (records.some(is_message)) at = record_time(records.find(record_time));
       }
-      if (at > best) best = at;
+      if (at > best) {
+        best = at;
+        held = d;
+      }
     } catch (e) {
       if (!os_error(e)) throw e;
     } finally {
       if (fd !== null) fs.closeSync(fd);
     }
   }
-  return best;
+  return [best, held];
 }
 
 /**
@@ -796,10 +879,13 @@ function message_at(sid, dirs, after) {
  * Claude Code conversation, the last change of state of its running process (`times`, from states()) or, later, the
  * last message in its transcript (message_at()), and for another agent's, the latest a window's attention file gives.
  * `now` maps a key to its words (states(), and agent_states.words() for another agent's), `found` is
- * agent_states.read().
+ * agent_states.read(). A transcript is looked for first in the one project folder `where` gives and in those named
+ * after the folders a claude process of the conversation runs in and those an open window has, and in every project
+ * folder only when none of those holds one. `where` maps a session id to the project folder that last held its
+ * transcript, and is kept up to date.
  */
 function active_of(table, sid, ids, now, directory, ...rest) {
-  const given = args_of(rest, ['paths', 'claude', 'found', 'times'], { paths: null, claude: null, found: null, times: null });
+  const given = args_of(rest, ['paths', 'claude', 'found', 'times', 'where'], { paths: null, claude: null, found: null, times: null, where: null });
   const found = or(given.found, {});
   const times = or(given.times, {});
   const since = or(get(or(get(table, sid), {}), 'since'), {});
@@ -808,7 +894,11 @@ function active_of(table, sid, ids, now, directory, ...rest) {
   const hosted = agent_states.hosted();
   const listed = ids.some((m) => steward_table.is_other(m)) ? agent_states.windows_of() : {};
   const running = background(directory);
+  const where = given.where;
   let dirs = null;
+  let names = null;
+  let cwds = null;
+  let shown_in = null;
   const out = [];
   for (const m of ids) {
     const other = steward_table.is_other(m);
@@ -821,8 +911,21 @@ function active_of(table, sid, ids, now, directory, ...rest) {
       const plan = plan_of(m, directory, given.paths, given.claude);
       if (py_truthy(plan) && plan_summary(plan)[1]) out.push(m);
       else if (!other) {
-        if (dirs === null) dirs = project_dirs();
-        if (clock - message_at(m, dirs, clock - ACTIVE_MS) < ACTIVE_MS) out.push(m);
+        if (dirs === null) {
+          dirs = project_dirs();
+          names = new Set(dirs);
+          cwds = session_folders();
+          shown_in = folder_projects(windows.flatMap((w) => C.listed(get(w, 'folders'))), dirs);
+        }
+        const kept = is_dict(where) && P.match(C.SESSION_NAME, m) ? get(where, m) : null;
+        const first = [...new Set((typeof kept === 'string' && names.has(kept) ? [kept] : [])
+          .concat(folder_projects(cwds.get(m) || [], dirs), shown_in))];
+        const [at, held] = message_where(m, dirs, clock - ACTIVE_MS, first);
+        if (is_dict(where) && P.match(C.SESSION_NAME, m)) {
+          if (held) where[m] = held;
+          else delete where[m];
+        }
+        if (clock - at < ACTIVE_MS) out.push(m);
       }
     }
   }
@@ -1379,7 +1482,17 @@ function turn_text(sid, directory, ...rest) {
   const roles = roles_of(table, sid, ids);
   const joined = new Set(steward_table.by_new(table, sid));
   const models = {};
-  const active = active_of(table, sid, ids, now, directory, paths, claude, found, times);
+  // Where the transcripts of the Claude Code conversations on the list were found, so that a turn looks in those
+  // folders first (active_of()).
+  const kept_projects = get(last, 'projects');
+  const projects = {};
+  if (is_dict(kept_projects)) {
+    for (const m of ids) {
+      const v = get(kept_projects, m);
+      if (P.match(C.SESSION_NAME, m) && typeof v === 'string' && v) projects[m] = v;
+    }
+  }
+  const active = active_of(table, sid, ids, now, directory, paths, claude, found, times, projects);
   // What the list says, the counting sentence with how to see the whole list: `lines` without that last part, which
   // names the relay script in this script's own form, so that the digest kept is the same from either form.
   let shown;
@@ -1440,6 +1553,7 @@ function turn_text(sid, directory, ...rest) {
   const kept = { states: kept_now, digest, compacted, skill: version, roles: kept_roles };
   if (held) kept.skillHeld = held;
   if (Object.keys(models).length) kept.models = models;
+  if (Object.keys(projects).length) kept.projects = projects;
   // Only keys still on "byNew" are kept, so the file stays small; a key that left it is never offered again.
   const offered = sorted_strings([...new Set([...routed, ...fresh])].filter((m) => typeof m === 'string' && joined.has(m))).slice(0, MAX_ROUTED);
   if (offered.length) kept.routed = offered;

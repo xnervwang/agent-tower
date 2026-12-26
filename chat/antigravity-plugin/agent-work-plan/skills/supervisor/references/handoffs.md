@@ -19,7 +19,7 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
 3. Choose where the words go:
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
-     background process, use `--resume` with the message (above).
+     background process, use `--resume` with the message (see "Renaming, closing and opening conversations").
    - Otherwise, follow option 2 of "Who does the work" and use `--open` in the folder of the project the words are
      about.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the

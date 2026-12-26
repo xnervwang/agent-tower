@@ -46,8 +46,8 @@ OpenCode conversation, "Its reply began:" shows the reply that agent wrote besid
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
 the user that its lead has not been given yet. Most notices need no command. Run `steward-peek.js` when you need a
-conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call
-for.
+conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what "Reporting to the
+user" calls for.
 
 
 If the script cannot tell whether a message reached the conversation, it prints a line beginning `Unclear whether it was

@@ -247,10 +247,11 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by, first }),
- *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base, first }), setModel(key, { model, effort, by }), draft(key, row, text, from),
+ *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base, first }), setModel(key, { model, effort, by }), draft(key, row, text, from, asker),
  *                        `first(key)` of open and resume is called with the conversation's key once it is there and
  *                        before its first message is delivered
- *   archive(asker, keys)  -> Promise of the core's results
+ *   archive(asker, keys)  -> Promise of the core's results; draft()'s may say in `where` whose window took the draft
+ *                        ('steward' for the asker's, 'conversation', 'other'), which the answer passes on
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
  *   tickOpened(asker, key) -> true, { unticked, title }, a reason or false: ticks a conversation the supervisor opened
  *   notice(key, text)    -> Promise<{ outcome, reason }>: a notice to supervisor `key`
@@ -671,7 +672,7 @@ function create(deps) {
           : { outcome: 'refused', reason: 'this place cannot move conversations to another supervisor' };
       }
       else if (action === 'model') r = await deps.setModel(to, { model, effort, by: { key: asker, title } });
-      else if (action === 'draft') r = await deps.draft(to, row, text, title);
+      else if (action === 'draft') r = await deps.draft(to, row, text, title, asker);
       else if (action === 'hand-over') r = await handOver(asker, to, signed, entry.pending.to);
       else if (handoff) {
         const lead = leadNow(asker);
@@ -727,6 +728,8 @@ function create(deps) {
     if (Array.isArray(r.results)) out.results = r.results.concat(others);
     else if (others.length) out.results = others;
     for (const k of ['steward', 'stewardTitle', 'lead', 'leadTitle', 'question', 'targetLine']) if (typeof r[k] === 'string' && r[k]) out[k] = r[k];
+    /* Which window's Answer view took a draft, where the place that carried it out says. */
+    if (action === 'draft' && r.outcome === 'drafted' && ['steward', 'conversation', 'other'].includes(r.where)) out.where = r.where;
     if (action === 'model' && ['label', 'model', 'effort'].some((k) => typeof r[k] === 'string')) for (const k of ['label', 'model', 'effort']) out[k] = typeof r[k] === 'string' ? r[k] : '';
     /* What a new conversation started with, as the place that opened it says. */
     if (action === 'open' && out.sessionId) for (const k of ['agent', 'model', 'effort']) if (typeof r[k] === 'string' && r[k]) out[k] = r[k].slice(0, MAX_CHOICE);

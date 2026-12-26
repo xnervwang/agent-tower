@@ -151,7 +151,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
         relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
         [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
         missing(s, ['steward-relay.js', 'steward-peek.js', '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --list', 'run_command',
-          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
+          OPEN.codex, 'Not done: nothing took the request', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
           'The Codex conversations you lead cannot hand you a message this way',
           '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --suggest-title <session id or key>']),

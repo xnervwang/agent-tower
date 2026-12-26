@@ -136,6 +136,47 @@ module.exports = async ({ eq, tmp, root }) => {
       'a conversation that supervises nothing is told how to get a list; one run with no session id or with a folder that is not absolute is refused');
   }
 
+  /* ── The project folders a turn opens a transcript in ── */
+  {
+    /* A preload that counts the files the hook opens in Claude Code's projects folder. */
+    const preload = path.join(tmp('active-opens-preload'), 'count-opens.js');
+    fs.writeFileSync(preload, "'use strict';\nconst fs = require('fs');\nconst under = process.env.COUNT_OPENS_UNDER;\nlet n = 0;\n"
+      + 'const open = fs.openSync;\nfs.openSync = function (p, ...rest) { if (String(p).startsWith(under)) n += 1; return open.call(this, p, ...rest); };\n'
+      + "process.on('exit', () => fs.writeFileSync(process.env.COUNT_OPENS_OUT, String(n)));\n");
+    /* [the keys the list gives a line, the files opened in the projects folder] for a turn in `dir`. */
+    const counted = (dir) => {
+      const outFile = path.join(dir, 'opens.txt');
+      const r = cp.spawnSync(process.execPath, ['--require', preload, path.join(hooksOf('codex'), 'steward.js'), '--key', SUP, path.join(dir, 'codexdata')],
+        { encoding: 'utf8', env: envOf(dir, { COUNT_OPENS_UNDER: path.join(dir, 'config', 'projects'), COUNT_OPENS_OUT: outFile }), timeout: 60000 });
+      return [keysOf(out(r)), Number(fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : -1)];
+    };
+    const old = now - 5 * HOUR;
+    /* C(11) runs in a folder a window has open and C(12) in the one its idle process gives, each with a message in the
+       last hour; C(13)'s folder is unknown and its last message two hours old. */
+    const opensOf = (name, keys, noise) => {
+      const f = {
+        'sup/stewards.json': table(SUP, keys, Object.fromEntries(keys.map((k) => [k, old]))),
+        'sup/windows/w1.json': { at: now, pid: 1, domain: ELSEWHERE, name: 'W', folders: ['/work/eleven'], sessions: [] },
+        'config/sessions/212.json': { pid: 212, sessionId: C(12), status: 'idle', statusUpdatedAt: now - 3 * HOUR, pidDomain: ELSEWHERE, cwd: '/work/twelve' },
+        [`config/projects/-work-eleven/${C(11)}.jsonl`]: transcript([['user', 30], ['assistant', 20]]),
+        [`config/projects/-work-twelve/${C(12)}.jsonl`]: transcript([['user', 40], ['assistant', 30]]),
+        [`config/projects/-work-thirteen/${C(13)}.jsonl`]: transcript([['user', 2 * 60 + 5], ['assistant', 2 * 60]]),
+      };
+      for (let i = 0; i < noise; i += 1) f[`config/projects/-noise-${i}/other.jsonl`] = '';
+      const dir = world(`${name}-${noise}`, f);
+      return [counted(dir), counted(dir)];
+    };
+    const known = [C(11), C(12)];
+    const [few, many] = [20, 400].map((n) => opensOf('active-opens-known', known, n));
+    eq([few[0][0], many[0][0], few[0][1] === many[0][1]], [known, known, true],
+      'a conversation whose folder a window or its process gives is found in that folder\'s project: the files a turn opens do not grow with the projects folder');
+    const all = [C(11), C(12), C(13)];
+    const [few2, many2] = [20, 400].map((n) => opensOf('active-opens-all', all, n));
+    eq([few2[0][0], many2[0][0], few2[0][1] < many2[0][1], few2[1][1] === many2[1][1]], [known, known, true, true],
+      'one whose folder is unknown is looked for in every project folder once; the next turn opens the one that held it, so it opens no '
+        + 'more files with a larger projects folder');
+  }
+
   /* ── Past 30 active ── */
   {
     const many = Array.from({ length: 33 }, (_, i) => `codex:Many${String(i).padStart(2, '0')}`);

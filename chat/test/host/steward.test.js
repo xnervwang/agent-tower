@@ -156,6 +156,30 @@ test('the latest reply file is written beside the plan when a turn ends, from th
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the latest reply file is written again when a message of the user\'s starts a turn, which it lists in saying until that turn ends', () => {
+  const dir = tmp();
+  try {
+    const files = createReplyFiles({ dir: () => dir });
+    const listeners = new Set();
+    const conv = { on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
+    const fire = (e) => listeners.forEach((f) => f(e));
+    const stop = files.track(A, conv, [{ type: 'userMessage', text: 'from the history', at: 1 }, { type: 'text', delta: 'old reply' }, { type: 'turnEnd', reason: 'endTurn', at: 2 }]);
+    const read = () => JSON.parse(fs.readFileSync(files.fileOf(A), 'utf8'));
+    const ended = { format: 1, at: 2, lastUserAt: 1, said: [{ text: 'from the history', at: 1 }], reply: 'old reply', turn: 'old reply', turnAt: 1 };
+    fire({ type: 'userMessage', text: 'Supervisor notice from Agent Tower, not a message from the user: "b2" finished its turn.', at: 3 });
+    assert.deepStrictEqual(read(), ended, 'a notice is not the user\'s and writes nothing');
+    fire({ type: 'userMessage', text: 'Rename it to Parser.', at: 4 });
+    fire({ type: 'turnStart', at: 4 });
+    fire({ type: 'text', delta: 'Renaming' });
+    assert.deepStrictEqual(read(), { ...ended, saying: [{ text: 'Rename it to Parser.', at: 4 }] },
+      'the message that started the turn running now is in saying; the rest stays as of the turn that ended');
+    fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
+    assert.deepStrictEqual(read(), { format: 1, at: 5, lastUserAt: 4, said: [{ text: 'from the history', at: 1 }, { text: 'Rename it to Parser.', at: 4 }], reply: 'Renaming', turn: 'Renaming', turnAt: 4 },
+      'once that turn ends it is in said, and saying is left out');
+    stop();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a delivery to a conversation waiting for an approval or a form is refused with the reason; once that is answered the same delivery goes through', async () => {
   const { manager, convs } = liveManager();
   await manager.open(A);

@@ -88,9 +88,10 @@
  *   close(hostKey, { abort }) the host lets go of it, stopping what runs when `abort`
  *   events(hostKey, since) { epoch, seq, full, events }: [{ seq, ev }] after `since` while the ring has them, else every
  *                          event so far as plain events, with `full`; null when the host does not have it open
- *   windowAction(name, args, { key })
+ *   windowAction(name, args, { key, first })
  *                          what only a window can do (window-actions.js), asked first of the windows attached to
- *                          conversation `key`
+ *                          conversation `key`; with `first`, of those attached to conversation `first` before them,
+ *                          and the answer says in `tier` which did it (0 for `first`'s, 1 for `key`'s, -1 another)
  *   canStopProcess(sourceId), stopProcess(sourceId, sessionId, proc)
  *                          whether the engine of `sourceId` can stop one of the processes that have a conversation open
  *                          (its stopProcess(), as Claude Code's has), and that stop of process `proc`, a row's `procs`
@@ -317,7 +318,10 @@ function createModuleApi(inner) {
   };
 
   const shownBy = (rec) => (c) => !!rec && rec.clients.has(c);
-  const windowAction = (name, args, { key } = {}) => inner.actions.run(name, args, { prefer: shownBy(inner.records.get(String(key || ''))) });
+  const windowAction = (name, args, { key, first } = {}) => {
+    const by = (k) => shownBy(inner.records.get(String(k || '')));
+    return inner.actions.run(name, args, { prefer: first ? [by(first), by(key)] : by(key) });
+  };
 
   /* Why conversation `rec` takes no message while its plan has a question for the user asked after the user's latest
      message there, or ''. */

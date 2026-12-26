@@ -49,9 +49,9 @@ function bodyOf(events) {
       r.state.joinNext = false;
       continue;
     }
-    if (r.take(ev)) ended = true;
+    if (r.take(ev) === true) ended = true;
   }
-  return ended ? r.body() : null;
+  return ended ? r.file() : null;
 }
 
 function create(api) {

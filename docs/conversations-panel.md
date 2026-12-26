@@ -114,7 +114,7 @@ If a window lists the conversation but doesn't respond, the status reads `the VS
 
 ## A supervisor's suggested answer
 
-You can use Claude Code, Codex, Antigravity or OpenCode for a [supervisor conversation](supervisor.md#ask-a-supervisor-to-act). The supervisor can suggest answers for conversations it leads in any of those agents. When a suggestion arrives, **Answer** switches to the question it answers and the suggestion fills the answer box. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
+You can use Claude Code, Codex, Antigravity or OpenCode for a [supervisor conversation](supervisor.md#ask-a-supervisor-to-act). The supervisor can suggest answers for conversations it leads in any of those agents. When a suggestion arrives, **Answer** switches to the question it answers and the suggestion fills the answer box. A supervisor's suggestion goes to a VS Code window that shows the supervisor. If no window shows the supervisor, Agent Tower's background process sends the suggestion to a window showing the conversation the question belongs to, or to another open window if none shows that conversation. The supervisor tells you which window has the suggestion. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
 
 A newer suggestion replaces one you haven't changed, but any text you type stays in the box. Once you clear a suggestion, later suggestions leave the box empty.
 

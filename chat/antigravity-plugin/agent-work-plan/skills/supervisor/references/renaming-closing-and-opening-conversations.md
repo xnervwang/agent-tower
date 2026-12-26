@@ -134,10 +134,12 @@ conversation is open, Agent Tower ticks it for you in the Supervisor panel, as i
 `--open`; the script says so. The message counts there as the user's own, like any message you pass on. Opening the
 conversation does not answer anything waiting in it, such as a permission prompt.
 
-Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
-Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and you
-peek it and get its notices as for any conversation. The user sees it when they open it. `--open` starts a new one the
-same way.
+Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in Agent
+Tower's background process, or with no page in a VS Code window when `agentTower.chat.runInBackground` is off, and you
+peek it and get its notices as for any conversation. With that setting off, `--resume` picks the window whose folder is
+nearest the conversation's folder among the windows whose session lists include its project. If none has the project,
+the script prints `Not done: no VS Code window on this machine has its project open; ...` The user sees it when they
+open it. `--open` starts a new one the same way.
 
 Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
 

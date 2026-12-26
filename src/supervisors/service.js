@@ -20,7 +20,7 @@
  *   actsFor(key)         whether this place acts for supervisor `key`: takes its requests, sends its notices and keeps
  *                        its switches; in a window, whether the window shows it
  *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text, opts), open(asker, folder, text, opts),
- *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
+ *   setModel(key, args), draft(key, row, text, from, asker), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
  *                        waiting for the user or running background work
  *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
@@ -363,7 +363,7 @@ function create(deps) {
     full: (s) => fullFor(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
     deliver: (k, text) => deps.deliver(k, text), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text, o) => deps.resume(k, text, o), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
-    draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,
+    draft: (k, row, text, from, asker) => deps.draft(k, row, text, from, asker), archive: archiveIdle, list, tickOpened, notice,
     sent: (s, k, at) => { if (k) lastSent.set(k, { s, at }); },
   });
   const noticer = notices.create({

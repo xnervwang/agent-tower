@@ -1,10 +1,10 @@
 <!-- Source: agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
 ## Leading and observing
 
-While you observe a conversation, read it and report on it as the rules above say, and do nothing else to it. When the
-user asks you to act on it, or the script refuses with `... is led by ...; you observe it` or
-`... has no lead supervisor now`, the user may have meant another supervisor's window. Ask before you take the
-conversation over:
+While you observe a conversation, read it and report on it as "Reading a conversation" and "Reporting to the user" say,
+and do nothing else to it. When the user asks you to act on it, or the script refuses with `... is led by ...; you
+observe it` or `... has no lead supervisor now`, the user may have meant another supervisor's window. Ask before you
+take the conversation over:
 
 1. Run, with the conversation's session id or key:
 
@@ -68,5 +68,6 @@ Agent Tower sends the note with a first line naming you and the new lead, and fr
 conversation. If you do not hand it over within 10 minutes, the other supervisor leads it all the same. The same notice
 comes when the user moved the conversation to another supervisor in the Supervisor panel; hand it over the same way.
 
-A notice also tells you when you gain or lose the lead of a conversation, for example when its lead's window was closed
-for 10 minutes or the lead was archived. Your list says the same once, at the start of your next turn.
+A notice also tells you when you gain the lead of a conversation, for example when its lead's window was closed for 10
+minutes or the lead was archived. Your list says once, at the start of your next turn, whether you gained or lost a
+lead. Losing a lead brings no notice.
