@@ -45,6 +45,7 @@
 const fs = require('fs');
 const path = require('path');
 const procStart = require('../../../src/supervisors/proc-start');
+const { writeAtomic } = require('../../../src/files');
 const pythons = require('./pythons');
 
 const PLUGIN = 'agent-work-plan';
@@ -134,13 +135,7 @@ function carry(from, to) {
 
 /* Writes `value` as JSON to `file` through a file beside it renamed into place. */
 function writeNote(file, value) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, `${JSON.stringify(value)}\n`);
-    fs.renameSync(tmp, file);
-  } finally {
-    try { fs.unlinkSync(tmp); } catch (_) { /* renamed */ }
-  }
+  writeAtomic(file, `${JSON.stringify(value)}\n`);
 }
 
 /** Notes in marketplace folder `dir` that a copy registering Node took the place of one registering Python at `at`. */

@@ -167,6 +167,34 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     }
   }
 
+  /* A temporary name of the caller's own, a step on the temporary file before its rename, and a file already under that
+     name; and a folder moved with renameOver, as the plugin copies are swapped. */
+  {
+    const { writeAtomic, renameOver } = mod('files.js');
+    const dir = tmp('atomic-named');
+    const file = path.join(dir, 'f.txt');
+    let given = null;
+    const dot = (f, unique) => (given = path.join(path.dirname(f), `.${path.basename(f)}.${unique}.tmp`));
+    let seen = null;
+    writeAtomic(file, 'x', undefined, { tmp: dot, prepare: (t) => { seen = [t, fs.readFileSync(t, 'utf8')]; } });
+    eq([fs.readFileSync(file, 'utf8'), seen, /^\.f\.txt\.\d+\.[0-9a-f]{8}\.tmp$/.test(path.basename(given)), fs.readdirSync(dir)],
+      ['x', [given, 'x'], true, ['f.txt']], 'tmp names the temporary file, which prepare gets once it is written and before it is renamed into place');
+    let threw = null;
+    try { writeAtomic(file, 'y', undefined, { tmp: dot, prepare: () => { throw new Error('refused'); } }); } catch (e) { threw = e.message; }
+    eq([threw, fs.readFileSync(file, 'utf8'), fs.readdirSync(dir)], ['refused', 'x', ['f.txt']],
+      'a write that fails before its rename leaves the file as it was and no temporary file, under a name of the caller\'s too');
+    const other = path.join(dir, 'other.txt');
+    fs.writeFileSync(other, 'theirs');
+    threw = null;
+    try { writeAtomic(file, 'z', undefined, { tmp: () => other }); } catch (e) { threw = e.code; }
+    eq([threw, fs.readFileSync(other, 'utf8'), fs.readFileSync(file, 'utf8')], ['EEXIST', 'theirs', 'x'],
+      'a file already under the temporary name is neither written through nor removed, and the write fails');
+    fs.mkdirSync(path.join(dir, 'a'));
+    fs.writeFileSync(path.join(dir, 'a', 'n'), '1');
+    renameOver(path.join(dir, 'a'), path.join(dir, 'b'));
+    eq([fs.existsSync(path.join(dir, 'a')), fs.readFileSync(path.join(dir, 'b', 'n'), 'utf8')], [false, '1'], 'renameOver moves a folder into a place no folder holds');
+  }
+
   {
     const copies = mod('installed-copies.js');
     const home = tmp('home');

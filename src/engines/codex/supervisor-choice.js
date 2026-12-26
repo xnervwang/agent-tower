@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const replaceFile = require('./replace-file');
+const { writeAtomic } = require('../../files');
 
 const FILE = 'supervisor-choices.json';
 const MAX = 200;
@@ -41,9 +41,7 @@ function create(api) {
       .sort((a, b) => Number(b[1].at) - Number(a[1].at)).slice(0, MAX);
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(kept)));
-      replaceFile.renameSync(tmp, file);
+      writeAtomic(file, JSON.stringify(Object.fromEntries(kept)));
     } catch (e) { log(`supervisor choices: ${e.message}`); }
   };
 

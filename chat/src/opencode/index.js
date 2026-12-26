@@ -73,6 +73,7 @@ const compactionPoints = require('./compaction-point');
 const privateServer = require('./private-server');
 const savedData = require('./saved-data');
 const sessionChanges = require('./session-changes');
+const { writeAtomic } = require('../../../src/files');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -383,9 +384,7 @@ function createOpenCode(opts = {}) {
   function saveCache() {
     try {
       fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-      const tmp = `${cacheFile}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(cache), { mode: 0o600 });
-      fs.renameSync(tmp, cacheFile);
+      writeAtomic(cacheFile, JSON.stringify(cache), 0o600);
     } catch (e) { log(`saving the model list failed: ${e.message}`); }
   }
   function noteModels(configOptions, isNewSessionDefault) {
@@ -439,10 +438,9 @@ function createOpenCode(opts = {}) {
     if (!dirty) return;
     try {
       fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-      const tmp = `${kindsFile}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: 1, parents: Object.fromEntries(parents) }), { mode: 0o600 });
-      const written = stampOf(fs.statSync(tmp));
-      fs.renameSync(tmp, kindsFile);
+      let written = '';
+      writeAtomic(kindsFile, JSON.stringify({ format: 1, parents: Object.fromEntries(parents) }), 0o600,
+        { prepare: (tmp) => { written = stampOf(fs.statSync(tmp)); } });
       kindsSeen = written;
     } catch (e) { log(`saving the list of subagent sessions failed: ${e.message}`); }
   }
@@ -474,9 +472,7 @@ function createOpenCode(opts = {}) {
     if (!dirty) return;
     try {
       fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-      const tmp = `${choicesFile}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: 1, sessions: all }), { mode: 0o600 });
-      fs.renameSync(tmp, choicesFile);
+      writeAtomic(choicesFile, JSON.stringify({ format: 1, sessions: all }), 0o600);
     } catch (e) { log(`saving the choices made in ${id} failed: ${e.message}`); }
   }
 

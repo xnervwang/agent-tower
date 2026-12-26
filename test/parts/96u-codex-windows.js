@@ -5,16 +5,17 @@
 'use strict';
 /*
  * What Windows does to the Codex engine's files and its checks, with stand-ins on any system: a rename onto a file
- * another process has open fails there with EPERM, EBUSY or EACCES for a moment, and the engine's replace-file.js tries
- * it again; and the session list check, run with Windows' refusals (test/fake-codex/windows-renames.js), gets past
- * them, and when one does not pass, fails its steps rather than ending the whole run with a rejection nobody handled.
+ * another process has open fails there with EPERM, EBUSY or EACCES for a moment, and the stand-in app-server's
+ * test/fake-codex/replace-file.js tries it again; and the session list check, run with Windows' refusals
+ * (test/fake-codex/windows-renames.js), gets past them, and when one does not pass, fails its steps rather than ending
+ * the whole run with a rejection nobody handled.
  */
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
 module.exports = async ({ eq, bad, tmp, root }) => {
-  const replaceFile = require(path.join(root, 'src', 'engines', 'codex', 'replace-file.js'));
+  const replaceFile = require(path.join(root, 'test', 'fake-codex', 'replace-file.js'));
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
 
   await section('a rename Windows refuses for a moment', async () => {

@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { pidDomain } = require('../../../src/engines/claude/machine');
+const { writeAtomic } = require('../../../src/files');
 
 /* os.uptime() has whole seconds and the clock can be stepped, so a lock this close to the boot still counts. */
 const BOOT_SLACK_MS = 120000;
@@ -79,11 +80,7 @@ function createLocks({ dir, pid = process.pid, domain = pidDomain(), window = ''
   };
   const read = (id) => readJson(file(id));
   const unique = () => `${pid}.${now()}.${crypto.randomBytes(4).toString('hex')}`;
-  const writeWhole = (p, rec) => {
-    const tmp = path.join(dir, `.${path.basename(p)}.${unique()}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify(rec));
-    fs.renameSync(tmp, p);
-  };
+  const writeWhole = (p, rec) => writeAtomic(p, JSON.stringify(rec));
   const unlink = (p) => { try { fs.unlinkSync(p); } catch (_) { /* gone */ } };
   /* Whether a record's pid domain `d` is another machine's; a record without one is checked here, as before. */
   const away = (d) => d !== undefined && d !== null && d !== '' && String(d) !== domain;

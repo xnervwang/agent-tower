@@ -28,6 +28,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { writeAtomic } = require('./files');
 
 const DIR = path.join('.agent-tower', 'bin');
 const NODES = 'nodes';
@@ -208,9 +209,7 @@ exit /b %ERRORLEVEL%
 /* Writes `text` to `file` when it holds something else, through a file beside it renamed into place. */
 function writeIfChanged(file, text, mode) {
   try { if (fs.readFileSync(file, 'utf8') === text) { if (mode !== undefined) fs.chmodSync(file, mode); return false; } } catch (_) { /* written below */ }
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text, mode !== undefined ? { mode } : undefined);
-  fs.renameSync(tmp, file);
+  writeAtomic(file, text, mode);
   return true;
 }
 

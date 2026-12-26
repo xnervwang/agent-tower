@@ -63,9 +63,9 @@
  *
  * The decisions are scheduler.js's; this file only reads and writes. No editor API here.
  */
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../files');
 const { FORMAT, writerStamp } = require('./format');
 
 const RUNS_KEPT = 200;
@@ -189,19 +189,7 @@ function readJson(file) {
 
 /* Replaces `file` with `value` through a new temporary file beside it, readable by its owner only. */
 function writeJson(file, value) {
-  const part = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  let fd = -1;
-  try {
-    fd = fs.openSync(part, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | NOFOLLOW, 0o600);
-    fs.writeFileSync(fd, `${JSON.stringify(value, null, 1)}\n`);
-    fs.closeSync(fd);
-    fd = -1;
-    fs.renameSync(part, file);
-  } catch (e) {
-    if (fd >= 0) { try { fs.closeSync(fd); } catch (_) { /* closed */ } }
-    try { fs.unlinkSync(part); } catch (_) { /* never made, or moved */ }
-    throw e;
-  }
+  writeAtomic(file, `${JSON.stringify(value, null, 1)}\n`, 0o600);
 }
 
 /*

@@ -115,7 +115,7 @@ const nodeLauncher = require('../../../src/node-launcher');
    supervisors, in the shared folder (~/.agent-work-plan). */
 const procStart = require('../../../src/supervisors/proc-start');
 const windowEntries = require('../shared/window-entries');
-const { sharedHome } = require('../../../src/files');
+const { sharedHome, writeAtomic, renameOver } = require('../../../src/files');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
@@ -147,10 +147,11 @@ const SIDE_FILE = new RegExp(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 /* A conversation's files are left alone for this long after the last of them was written, whatever its transcript does:
    nothing still being written is touched. */
 const SETTLED_MS = 7 * 24 * 60 * 60 * 1000;
-/* A hook's lock folder (<plan>.lock) or temporary file (<plan>.<pid>.tmp, or <plan>.<pid>.<random number>.tmp as
-   plan_common.py names one) a day old belongs to a hook that was killed. */
+/* A lock folder (<plan>.lock) or temporary file (<plan>.<pid>.tmp, <plan>.<pid>.<random number>.tmp as plan_common.py
+   names one, or <plan>.<pid>.<hex>.tmp as src/files.js writeAtomic does) a day old belongs to a hook or a window that
+   was killed. */
 const STALE_MS = 24 * 60 * 60 * 1000;
-const TEMP_FILE = /\.\d+(?:\.\d+)?\.tmp$/i;
+const TEMP_FILE = /\.\d+(?:\.[0-9a-f]+)?\.tmp$/i;
 /* A cold start of the claude program on a machine that has just booted can take long. */
 const TIMEOUT_MS = 60000;
 const ALREADY = /not enabled|already disabled|is disabled|already enabled|is enabled/i;
@@ -472,9 +473,9 @@ function stage({ from = sourceDir(), home, build = buildOf(), platform = process
     fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify({ ...build, ...notes }) + '\n');
     const hadPython = fs.existsSync(path.join(to, PLUGIN)) && oldPython.registersPython(to);
     const carried = oldPython.carry(to, next);
-    try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
-    try { fs.renameSync(next, to); } catch (e) {
-      if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
+    try { renameOver(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    try { renameOver(next, to); } catch (e) {
+      if (aside && !fs.existsSync(to)) { try { renameOver(old, to); aside = false; } catch (_) { /* left beside it */ } }
       if (digest(to, { leftovers: true }) !== want) throw e;
     }
     /* After the rename: a conversation that started before this moment may have read the copy that registered Python. */
@@ -497,12 +498,7 @@ function noteChoice(to, staged, notes, build) {
     return !(had && had.on === c.on && (Number(had.at) || 0) >= c.at);
   });
   if (!later.length) return;
-  const file = path.join(to, STAGED_BY);
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
-  try {
-    fs.writeFileSync(tmp, JSON.stringify({ ...staged, ...Object.fromEntries(later) }) + '\n');
-    fs.renameSync(tmp, file);
-  } catch (_) { try { fs.unlinkSync(tmp); } catch (_e) { /* not made */ } }
+  try { writeAtomic(path.join(to, STAGED_BY), JSON.stringify({ ...staged, ...Object.fromEntries(later) }) + '\n'); } catch (_) { /* not written */ }
 }
 
 /**
@@ -607,9 +603,7 @@ function takeCopies({ config = configDir(), now = Date.now } = {}) {
   const at = new Date(now()).toISOString();
   const next = { taken: [...taken, ...fresh.map((c) => ({ name: c.name, at, files: gave.get(c.name) }))] };
   fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${recordFile}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 1) + '\n');
-  fs.renameSync(tmp, recordFile);
+  writeAtomic(recordFile, JSON.stringify(next, null, 1) + '\n');
   return { copies: fresh.map((c) => c.name), files };
 }
 
@@ -772,14 +766,11 @@ function takeChoice({ home, config, mine, build }) {
   }
   const configs = keep ? { ...rec.configs, [loadingKey(config)]: { ...mine, pid: process.pid, machine: pythons.machineName(), build: built } } : rec.configs;
   const file = loadingFile(home);
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(tmp, JSON.stringify({ v: LOADING_FORMAT, configs, windows }, null, 1) + '\n');
-    fs.renameSync(tmp, file);
+    writeAtomic(file, JSON.stringify({ v: LOADING_FORMAT, configs, windows }, null, 1) + '\n');
   } catch (_) {
     /* A folder that cannot be written keeps no record: the window follows its mode, as a build without one did. */
-    try { fs.unlinkSync(tmp); } catch (_e) { /* not made */ }
   }
   return follows;
 }

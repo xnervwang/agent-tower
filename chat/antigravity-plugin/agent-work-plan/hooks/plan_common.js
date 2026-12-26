@@ -1149,6 +1149,23 @@ function refused_write(error) {
   return REFUSED_ERRNOS.includes(oserror(error).errno) ? ` ${note}` : '';
 }
 
+/* Windows refuses a rename over a file while another process has it open, as an antivirus or the search indexer does for
+   a moment right after a write. There a refused rename is tried again after each wait of RENAME_WAITS_MS before its
+   error is raised. */
+const RENAME_BUSY = ['EPERM', 'EACCES', 'EBUSY'];
+const RENAME_WAITS_MS = [10, 20, 40, 60, 80];
+function rename_over(tmp, path) {
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(tmp, path);
+      return;
+    } catch (e) {
+      if (process.platform !== 'win32' || !e || !RENAME_BUSY.includes(e.code) || i >= RENAME_WAITS_MS.length) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAITS_MS[i]);
+    }
+  }
+}
+
 /* Atomic write: write a temporary file and rename it into place. Raises on failure.
 
    The temporary name carries the process id and a random number, so two processes writing the same file never collide,
@@ -1164,7 +1181,7 @@ function write_atomic(path, text) {
     } finally {
       fs.closeSync(fd);
     }
-    try { fs.renameSync(tmp, path); } catch (e) { throw given_paths(e, tmp, path); }
+    try { rename_over(tmp, path); } catch (e) { throw given_paths(e, tmp, path); }
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_) { /* never made, or gone */ }
     throw e;
