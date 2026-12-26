@@ -117,6 +117,27 @@ module.exports = async ({ eq, tmp, root }) => {
     hs4.dispose();
   }
 
+  {
+    /* The wait comes from the minutes the windows wrote (enabled.json), read the way the host's scheduled runs read it. */
+    const base = tmp('host-sup-close-grace-home');
+    require(path.join(root, 'src', 'scheduled-tasks', 'enabled.js')).write(true, { base, runInBackground: true, deleteAfterMinutes: 3 });
+    const was = process.env.AGENT_TOWER_HOST_HOME;
+    process.env.AGENT_TOWER_HOST_HOME = base;
+    const untabbed = { ...api, sourceIdOf: () => 'claude-code', record: () => ({ ...rec, state: 'working', attached: 0, lastUserAt: 0 }),
+      windowAction: async () => NO_WINDOW };
+    const hs5 = createHostSupervisors(untabbed, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared: tmp('host-sup-close-grace'), passMs: 1e9, tempPassMs: 0 });
+    try {
+      const T = '3f2b6c1e-0000-4000-8000-0000000000d3';
+      hs5.temps.add({ id: 'supervisors' }, null, { key: `claude:${T}`, id: T, engine: 'claude', cwd: base });
+      hs5.temps.settled(`claude:${T}`, { sent: true });
+      eq((await hs5.requests.close(T, false)).reason, 'it had no tab open; it is a temporary conversation, so it is deleted 3 minutes after its turn ends, unless a window opens it first',
+        'with no wait given, the host waits the minutes enabled.json holds');
+    } finally {
+      hs5.dispose();
+      if (was === undefined) delete process.env.AGENT_TOWER_HOST_HOME; else process.env.AGENT_TOWER_HOST_HOME = was;
+    }
+  }
+
   calls.length = 0;
   const back = await resume(SID, 'Go on with the tests.');
   eq([back.outcome, back.opened, calls.map((c) => c.slice(0, 2))], ['opened', true, [['deliver', `claude:${SID}`]]],

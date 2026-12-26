@@ -127,11 +127,16 @@ function createHostSupervisors(api, deps) {
   const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
   /* The latest message typed in each conversation, which a request only the user may make needs to be the user's. */
   const typedLast = createLastTyped({ onEvent: api.onEvent });
-  /* The minutes a temporary conversation waits once its turn has ended, as the windows wrote them. */
+  /* The minutes a temporary conversation waits once its turn has ended, as the windows wrote them (enabled.json, read
+     through the scheduled tasks' store, which the host carries, as its scheduled runs read it). */
+  let schedulesStore = null;
   const graceMs = () => {
     if (typeof deps.tempGraceMs === 'function') return deps.tempGraceMs();
     let got = null;
-    try { got = require('../scheduled-tasks/enabled').read(require('./dirs').home()); } catch (_) { got = null; }
+    try {
+      if (!schedulesStore) schedulesStore = require('../schedules/store').createStore({ base: require('./dirs').home() });
+      got = schedulesStore.enabled();
+    } catch (_) { got = null; }
     return got && Number(got.deleteAfterMinutes) > 0 ? Number(got.deleteAfterMinutes) * 60e3 : GRACE_MS;
   };
   /* The temporary conversations supervisors opened here. */
