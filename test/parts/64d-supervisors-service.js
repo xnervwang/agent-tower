@@ -27,7 +27,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   let clock = 1e12;
   const worlds = [];
   const done = () => { for (const w of worlds.splice(0)) w.svc.dispose(); };
-  const world = (name, at = '') => {
+  const world = (name, at = '', more = {}) => {
     done();
     const dir = at || tmp(`sup-service-${name}`);
     const w = { dir, delivered: [], closed: [], confirms: [], yes: true, sessions: [], acts: new Set([SUP, OBS, CL]), typed: new Map() };
@@ -40,7 +40,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       resume: async () => ({ outcome: 'opened', reason: '', opened: true }),
       open: async () => ({ outcome: 'submitted', reason: '' }), setModel: async () => ({ outcome: 'set', reason: '' }),
       draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [], lastTyped: (k) => w.typed.get(k) || null,
-      confirm: async (...a) => { w.confirms.push(a); return w.yes; } });
+      confirm: async (...a) => { w.confirms.push(a); return w.yes; }, ...more });
     return w;
   };
   const request = (w, req) => {
@@ -53,6 +53,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const send = (who, to, text, term) => ({ action: 'send', to, text, steward: who, term, caller: who, via: 'tool',
     call: { tool: 'supervise_relay', text, to, action: 'send', asked: false } });
   const termOf = (w, k) => table.state(w.dir).leads[k].term;
+
+  /* ── A lead's own message through send(), where the place gives one ── */
+  {
+    const sent = [];
+    const w = world('send-wakes', '', { send: async (k, text) => { sent.push(k); return { outcome: 'submitted', reason: '' }; } });
+    w.add(SUP, { title: 'Codex supervisor' }); w.add(M, { title: 'Fix the build', open: false, running: false });
+    table.setManaged(SUP, [M], { [M]: 'Fix the build' }, { dir: w.dir, title: 'Codex supervisor', now: 1 });
+    const id = request(w, send(SUP, M, 'Go on.', termOf(w, M)));
+    await w.svc.pass();
+    eq([answer(w, id) && answer(w, id).outcome, sent, w.delivered], ['submitted', [M], []],
+      'a lead\'s send goes through send() where the place gives one, as the conversation host does to open a conversation it let go of first, and not through deliver()');
+  }
 
   /* ── A message for the user ── */
   {

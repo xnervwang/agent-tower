@@ -80,7 +80,7 @@ function logTo(file) {
 /* The first folder of `p` under `dir`, or '' when `p` is not under it. Both are compared with their links resolved:
    Node runs this script from its real path, while `dir` may be reached through a link, a home folder that is one. */
 function folderUnder(dir, p) {
-  const real = (x) => { try { return fs.realpathSync(x); } catch (_) { return path.resolve(x); } };
+  const real = (x) => { try { return fs.realpathSync.native(x); } catch (_) { return path.resolve(x); } };
   const rel = path.relative(real(dir), real(p));
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep)[0] : '';
 }

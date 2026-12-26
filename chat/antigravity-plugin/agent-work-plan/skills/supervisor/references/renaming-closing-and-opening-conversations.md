@@ -120,14 +120,13 @@ EOF
 
 With no message, leave out the here-document. Use `--resume` when a plain send says the conversation is not open. The
 Supervisor panel lists conversations that a VS Code window shows or whose agents are running in Agent Tower's background
-process. A conversation that is not running at all starts again with `--resume` the same way, with no tab, and runs its
-turn on the message: use this when the user agreed that a conversation they are not looking at should do something,
-such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
-later, the tab takes up that same conversation.
+process. With `--resume`, a stopped conversation starts again without a tab and runs its turn on the message. You peek
+it and get its notices as for any other; if the user opens its tab later, the tab takes up that same conversation.
 
-Reopen a conversation with `--resume` only if the user named it and asked you to open it or pass something to it. The
-request can come from the user this turn or from their own words in another conversation, as in a handoff.
-`steward-peek.js --said <key>` shows the user's latest messages in that conversation with their times.
+You decide whether to reopen a conversation you lead with `--resume` without asking the user. Reopen a conversation
+outside your list only if the user named it and asked you to open it or pass something to it. The request can come from
+the user this turn or from their own words in another conversation, as in a handoff. `steward-peek.js --said <key>`
+shows the user's latest messages in that conversation with their times.
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
 conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start with

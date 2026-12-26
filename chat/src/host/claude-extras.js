@@ -1224,8 +1224,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (level === 'project' && (linked(path.join(cwd, '.claude')) || linked(dir))) throw new Error(STYLE_LINKED);
     fs.mkdirSync(dir, { recursive: true });
     if (level === 'project') {
-      const inside = fs.realpathSync(dir);
-      const root = fs.realpathSync(cwd);
+      const inside = fs.realpathSync.native(dir);
+      const root = fs.realpathSync.native(cwd);
       if (!(inside + path.sep).startsWith(root.endsWith(path.sep) ? root : root + path.sep) || linked(dir)) throw new Error(STYLE_LINKED);
     }
     const file = path.join(dir, `${name}.md`);

@@ -150,8 +150,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     busy += 40;
     done('slow');
     eq([await a, await soon(b)], ['slow', 'quick'], 'both listings answer');
-    eq(lines, ['listing (opencode) waited 0 ms to start and ran 6000 ms, the thread busy 40 ms of it; 1 more waiting in its lane',
-      'listing (opencode) waited 6000 ms to start and ran 0 ms, the thread busy 0 ms of it; 0 more waiting in its lane'],
+    eq(lines, ['listing (opencode) waited 0 ms to start and ran 6000 ms, the thread busy 40 ms meanwhile with it and all else; 1 more waiting in its lane',
+      'listing (opencode) waited 6000 ms to start and ran 0 ms, the thread busy 0 ms meanwhile with it and all else; 0 more waiting in its lane'],
     'the one that ran 6 s and the one that waited 6 s behind it are logged, with the lane and how busy the thread was');
     lines.length = 0;
     eq(await soon(q.run('c', () => 'fast')), 'fast', 'a listing of no lane answers');

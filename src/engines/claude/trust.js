@@ -210,6 +210,30 @@ function dialogOf({ directory, root, home }) {
   return { title: DIALOG.title, detail: [where, DIALOG.reads, DIALOG.declined, ...(home ? [DIALOG.home] : [])].join('\n\n'), trust: DIALOG.trust, dontTrust: DIALOG.dontTrust };
 }
 
+/* A file changed this recently is read again on the next call: a change made in the same tick as a read would
+   otherwise go unseen. */
+const RACY_MS = 3000;
+/* What folderTrust() reads of each config file, parsed again only when the file's inode, size or modification time
+   changed: { stamp, value }, `value` keeping only the trust flags of its projects. Claude Code's config file grows with
+   every folder it has opened (megabytes), and reading it whole on each call held the host's thread. trustFolder() reads
+   the file itself each time, as it compares the text just before writing. */
+const keptConfigs = new Map();
+function trustOfConfig(file) {
+  let st = null;
+  try { st = fs.statSync(file); } catch (_) { st = null; }
+  const stamp = st ? `${st.ino}:${st.size}:${st.mtimeMs}` : '';
+  const hit = keptConfigs.get(file);
+  if (st && hit && hit.stamp === stamp) return hit.value;
+  const c = readConfig(file);
+  const projects = {};
+  const all = c && c.data.projects && typeof c.data.projects === 'object' ? c.data.projects : {};
+  for (const [k, v] of Object.entries(all)) if (v && typeof v === 'object' && v[KEY] === true) projects[k] = { [KEY]: true };
+  const value = c ? { data: { projects } } : null;
+  if (keptConfigs.size > 20) keptConfigs.clear();
+  if (st && Date.now() - st.mtimeMs > RACY_MS) keptConfigs.set(file, { stamp, value }); else keptConfigs.delete(file);
+  return value;
+}
+
 const recordedIn = (c, key) => {
   const p = c && c.data.projects && typeof c.data.projects === 'object' ? c.data.projects[key] : null;
   return !!p && typeof p === 'object' && p[KEY] === true;
@@ -226,7 +250,7 @@ function folderTrust(cwd, { env = process.env, platform = process.platform, fsx 
   const homeDir = realOf((env && env.HOME) || os.homedir(), fsx, P);
   const home = directory === homeDir || (root || directory) === homeDir;
   const file = configFile(env);
-  const c = readConfig(file);
+  const c = trustOfConfig(file);
   const missing = keys.filter((k) => !recordedIn(c, k));
   return { directory, root, key, keys, missing, trusted: missing.length < keys.length, home, file, dialog: dialogOf({ directory, root, home }) };
 }

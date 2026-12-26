@@ -246,6 +246,8 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        --said-at names one the user typed there in the 30 minutes before it
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
  *   titleOf(key)         its title, or ''
+ *   send(key, text)      optional: deliver() for a lead's own message (the send action), which the conversation host gives
+ *                        to open one it let go of first (host-supervisors.js); deliver() when not given
  *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by, first }),
  *   open(asker, folder, text, { temp, open, by, agent, model, effort, worktree, base, first }), setModel(key, { model, effort, by }), draft(key, row, text, from, asker),
  *                        `first(key)` of open and resume is called with the conversation's key once it is there and
@@ -644,7 +646,7 @@ function create(deps) {
       begin();
       /* A message to a conversation the host runs with no window showing it goes to the host as the user's message,
          signed as any other, and no tab opens for it, since the user closed its tab. */
-      if (action === 'send') r = await deps.deliver(to, signed);
+      if (action === 'send') r = await (deps.send || deps.deliver)(to, signed);
       else if (action === 'rename') {
         const got = await deps.rename(to, text, said.why || !(req.asked === true || Number(req.saidAt) > 0) ? { by: 'supervisor', steward: asker } : { by: 'user', steward: '' });
         r = got && got.outcome === 'done' ? { outcome: 'submitted', reason: '' } : got;

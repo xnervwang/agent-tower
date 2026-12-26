@@ -142,6 +142,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([cut, drops() > 0], [true, true], 'the earlier host ended the connection as the first conversation had an event while it wrote the third history');
       eq(cs.map((c) => !!h2 && longOf(h2.records.get(c.key))), [true, true, true, true], 'once the connection is back the newer host has each history whole');
       eq(drops(), 1, 'and the connection was ended that once');
+      eq(logs.filter((l) => /^b1: ending the connection of process \d+: \d+ MB it has not read yet is past the limit$/.test(l)).length, 1,
+        'the earlier host says once in its log why it ended the connection');
     } catch (e) {
       bad(`an event while the third history is written: ${(e && e.stack) || e}; host log: ${logs.slice(-25).join(' | ').slice(0, 4000)}`);
     } finally {

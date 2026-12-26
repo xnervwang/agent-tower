@@ -59,7 +59,8 @@ const ACTION_MS = 60000;
 const OPEN_TRIES = 5;
 const OPEN_RETRY_MS = 1000;
 
-const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* The folder as the system names it: on Windows with each folder's long name, which a short one (RUNNER~1) is not. */
+const { realPath } = require('../folders');
 /* The session action's arguments for a supervisor's new conversation (src/supervisors/relay.js openOf): 'none' opens it
    with no page, 'tab' behind the tab in front, 'show' in front; and its first message with the supervisor that asks
    (`first`), which a source that cannot start it now, as one whose agent is not installed here, may keep, to start it

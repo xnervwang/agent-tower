@@ -172,7 +172,8 @@ function createHostSupervisors(api, deps) {
     const own = ownDomain();
     try { return windowEntries.others(dir, { self: process.pid, domain: own, now: now() }).filter((e) => e.drawn !== false && windowEntries.checkable(e.domain, own)); } catch (_) { return []; }
   };
-  const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(String(p || '')); } };
+  /* The folder as the system names it: on Windows with each folder's long name, which a short one (RUNNER~1) is not. */
+  const realPath = (p) => require('../folders').realPath(String(p || ''));
   const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
   const sameFolder = (a, b) => !!a && !!b && foldCase(realPath(a)) === foldCase(realPath(b));
   /* Whether a window shows conversation `hk`: a chat page of it is attached, not only the host's record of it, which
@@ -249,6 +250,15 @@ function createHostSupervisors(api, deps) {
   async function deliver(k, text) {
     if (!ours(k)) return no('its agent does not run in the conversation host');
     return api.deliver(hostKey(k), text);
+  }
+  /* A lead supervisor's own message (the relay's send) to a conversation the host let go of, once it had nothing
+     pending and no window showed it, opens it here first and then goes to it, as another conversation's message does
+     (host-messages.js wakeOf()); a notice, sent through deliver() above, does not open one. */
+  const wake = require('./host-messages').wakeOf(api, { inbound: false, log: say });
+  async function send(k, text) {
+    if (!ours(k)) return no('its agent does not run in the conversation host');
+    const p = parse(k);
+    return (await wake({ sourceId: p.sourceId, sessionId: p.sessionId })) || api.deliver(hostKey(k), text);
   }
 
   async function open(asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '', first = null } = {}) {
@@ -433,6 +443,7 @@ function createHostSupervisors(api, deps) {
       arrivedAt: (k) => typedLast.arrivedAt(hostKey(k)), arrivedFrom: (k) => typedLast.arrivedFrom(hostKey(k)),
       limits: () => require('../messages').limitNotices(deps.shared || sharedHome()),
       deliver,
+      send,
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
       close, resume, open, draft, archive, setModel,
       confirm: (...a) => deps.checks.confirm(...a),

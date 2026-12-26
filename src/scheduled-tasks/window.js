@@ -219,7 +219,12 @@ function create(deps) {
     try { more = deps.trustedFolders ? deps.trustedFolders() : require('../agent-host/trust').trustedFolders(deps.base ? { base: deps.base } : {}); } catch (_) { more = []; }
     const real = (f) => { try { return require('fs').realpathSync(f); } catch (_) { return f; } };
     const mine = own.map(real);
-    return mine.map((f) => ({ path: f, here: true })).concat(more.filter((f) => !mine.includes(f)).map((f) => ({ path: f, here: false })));
+    /* A folder named in two ways (a short name on Windows, another case where names have none) is one: told apart by
+       the system's real path, while each is offered as it is named. */
+    const { realPath } = require('../folders');
+    const same = process.platform === 'win32' || process.platform === 'darwin' ? (f) => realPath(f).toLowerCase() : (f) => realPath(f);
+    const seen = new Set(mine.map(same));
+    return mine.map((f) => ({ path: f, here: true })).concat(more.filter((f) => typeof f === 'string' && !seen.has(same(f))).map((f) => ({ path: f, here: false })));
   };
   const confirmUnasked = async (task) => {
     const yes = 'Create Anyway';
