@@ -181,8 +181,10 @@ test('a background listing starts no OpenCode: it answers with the last listing,
   assert.deepEqual((await oc.listSessions({ background: true })).map((x) => x.id), list.map((x) => x.id), 'while it runs, a background listing lists');
   await oc.restart({});
   assert.equal(oc.info(), null, 'stopped');
-  assert.deepEqual([(await oc.listSessions({ background: true })).map((x) => x.id), agents.length], [list.map((x) => x.id), 1],
+  const kept = await oc.listSessions({ background: true });
+  assert.deepEqual([kept.map((x) => x.id), agents.length], [list.map((x) => x.id), 1],
     'with OpenCode stopped, the rows of the last listing, and still one start');
+  assert.equal(kept[require('../../../src/list-wanted').NOT_ASKED], true, 'and they are marked as not asked of OpenCode, so that a listing failure stays logged once');
 });
 
 test('1.x has no session/delete: deleting runs `opencode session delete`', async (t) => {

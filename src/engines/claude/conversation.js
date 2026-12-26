@@ -364,6 +364,12 @@ const TAKE_OVER_MS = 60000;
 const LIVE_NOW = new Set(['turnStart', 'turnEnd', 'userMessage', 'userMessageTaken', 'userMessageWithdrawn', 'permission', 'permissionSettled',
   'question', 'questionSettled', 'pending', 'background', 'queue', 'historyReplaced']);
 const EXIT_WAIT_MS = 3000;
+/* The session list's Stop... (stopAll()): what the log says stopped the program, the most background items it is asked
+   to stop at once, and how long it waits for a program an earlier conversation host left to be gone once asked to stop
+   it (process-stop.js waits up to 8 s for one). */
+const STOPPED_FROM_LIST = 'the user stopped it from the session list';
+const MAX_STOP_WORK = 50;
+const LEFT_STOP_MS = 15000;
 /* How long a let-go program has after its input closes before it is killed anyway (stopAsked()). A program let go of
    while a permission prompt or an MCP server's form waits has this long to give the call that waited its result; one
    let go of with work going and no turn to finish has this long to exit. Claude Code's own extension waits as long
@@ -1935,8 +1941,6 @@ function createConversation(opts) {
   /* The program's exit and its error output (begin(), takeOver()). An exit that comes while the conversation reads
      again a program it took on, muted, is taken once it goes on (goOn()). */
   const watch = (child) => {
-    /* The lines about the process name its pid alone; this one ties the pid to the conversation. */
-    say(`claude (pid ${child.pid}) runs ${conv.id}`);
     child.onExit((code, signal) => {
       logErrorOutput(child, '', true);
       const by = stopReasons.get(child);
@@ -2132,7 +2136,14 @@ function createConversation(opts) {
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
     let recorded = false;
-    const record = () => { if (!recorded && opts.processes && Number.isInteger(child.pid)) { recorded = true; opts.processes.started(child.pid, id); } };
+    /* The lines about the process name its pid alone; the one written here, once the pid is known, ties it to the
+       conversation. */
+    const record = () => {
+      if (recorded || !Number.isInteger(child.pid)) return;
+      recorded = true;
+      say(`claude (pid ${child.pid}) runs ${conv.id}`);
+      if (opts.processes) opts.processes.started(child.pid, id);
+    };
     record();
     await new Promise((resolve, reject) => {
       let failed = false;
@@ -3828,6 +3839,70 @@ function createConversation(opts) {
   };
   /* Ends the process: its input closes, and it is killed if it has not exited after the exit wait. */
   conv.stop = (reason = 'asked to stop') => endInput(reason, true);
+  /* What the session list's Stop... would stop here (stopAll()): `pid`, the program this conversation runs, 0 for none;
+     `left`, the pids of the program an earlier conversation host left whose turn it follows (followLeft()); `held`, the
+     messages no turn has taken up that takeBack() can act on, [{ messageId, text }] in the order sent. */
+  conv.stopInfo = () => {
+    const byId = new Map();
+    for (const e of [...carried, ...waiting, ...inbox.values()]) if (e && !byId.has(e.uuid)) byId.set(e.uuid, e);
+    return {
+      pid: proc ? Number(proc.pid) || 0 : 0,
+      left: leftTurn ? leftTurn.pids.slice() : [],
+      held: queueIds().map((u) => ({ messageId: u, text: String((byId.get(u) || {}).text || '') })),
+    };
+  };
+  /*
+   * The session list's Stop... (chat/src/host/conversation-stop.js). With `discard` the messages stopInfo() lists are
+   * taken back first. Then the turn that runs is stopped, the items `work` names (ids of its `background` and
+   * `subagent` events, as stopBackground() takes them) are stopped, and the program is ended as stop() ends it. Without
+   * `discard` those messages stay the conversation's: they are taken back from the program and written to the next
+   * one once it has gone (restartCarrying()), which starts it again. A conversation that follows a program an earlier
+   * conversation host left has that program stopped instead, as abort() stops it, and the shells under it go with it
+   * (process-stop.js). Promise of { ok, said }, `said` the sentences of the stops that did not go; never rejects.
+   */
+  conv.stopAll = async (o = {}) => {
+    const discard = !!o && o.discard === true;
+    const work = (o && Array.isArray(o.work) ? o.work : []).filter((w) => typeof w === 'string' && w).slice(0, MAX_STOP_WORK);
+    const said = [];
+    const answer = () => ({ ok: !said.length, said: said.join(' ') });
+    say(`${id}: ${STOPPED_FROM_LIST}${discard ? ', with the messages waiting to go in discarded' : ''}`);
+    if (discard) {
+      for (const u of queueIds()) {
+        let back = false;
+        try { back = await conv.takeBack(u); } catch (_) { back = false; }
+        if (!back) say(`${id}: message ${u} could not be taken back; the stop of its turn ends it`);
+      }
+    }
+    const t = leftTurn;
+    if (t) {
+      t.stop();
+      for (let waited = 0; leftTurn === t && waited < LEFT_STOP_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
+      if (leftTurn === t) said.push(`The claude process ${t.pids.join(', ')} that runs its turn has not stopped yet.`);
+      return answer();
+    }
+    const end = async () => {
+      if (current) conv.abort();
+      /* Its background work runs in its program: with none running there is none to stop. */
+      const stops = !proc ? [] : await Promise.all(work.map((w) => Promise.resolve().then(() => conv.stopBackground(w))
+        .catch((e) => ({ ok: false, said: String((e && e.message) || e) }))));
+      for (const r of stops) if (r && r.ok === false && r.said) said.push(String(r.said));
+      const child = proc;
+      if (!child) return;
+      const gone = new Promise((resolve) => child.onExit(() => resolve()));
+      if (child !== ending) endInput(STOPPED_FROM_LIST, true);
+      let timer = null;
+      await Promise.race([gone, new Promise((r) => { timer = setTimeout(r, exitWait + STOP_WAIT_MS); })]);
+      clearTimeout(timer);
+      if (proc === child) said.push(`Claude Code's program (pid ${child.pid}) has not exited yet.`);
+    };
+    try {
+      let ran = false;
+      const go = async () => { ran = true; await end(); };
+      if (discard || !proc) await go();
+      else if (!(await conv.restartCarrying(go)) && !ran) await go();
+    } catch (e) { said.push(String((e && e.message) || e)); }
+    return answer();
+  };
   /* Ends the process that dispose() lets go of while refusedWaits() is true. Claude Code's own extension ends its
      programs this way when the window closes, answering none of what waits. Closing the input makes the program refuse
      each call whose permission prompt waited (a tool call's or a plan's, from the main agent or a subagent) and cancel
@@ -4223,7 +4298,10 @@ function createConversation(opts) {
     muted = true;
     costAtStart = typeof st.costAtStart === 'number' ? st.costAtStart : null;
     mapper.state.costSoFar = costAtStart;
-    if (opts.processes && Number.isInteger(link.pid)) opts.processes.started(link.pid, id);
+    if (Number.isInteger(link.pid)) {
+      say(`claude (pid ${link.pid}) runs ${conv.id}`);
+      if (opts.processes) opts.processes.started(link.pid, id);
+    }
     say(`claude (pid ${link.pid}): taken on from an earlier conversation host; reading its output again up to byte ${cut}`);
     /* The session's prompts the program took up as it started, as listed in the answer to initialize it gave the
        earlier host. What it scheduled and cancelled since comes again with its output. For a program that lists none,

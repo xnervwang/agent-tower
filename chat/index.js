@@ -4516,6 +4516,9 @@ function start(context, log, gate, channel, core) {
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
     programRuns: (id) => programRunsHere(id),
+    /* Stop... on a row stops each command the conversation moved to the background as its Agent map's Stop does. */
+    stopCommand: (id, entry) => (detaching.supported() ? stopWork(id, { kind: 'command', id: String(entry.id || ''), pid: Number(entry.pid) || 0, startMs: 0 })
+      : Promise.resolve({ ok: false, said: 'Its background commands can be stopped from here only on Linux.' })),
     noted: (records) => {
       outside.noted(records);
       noteRename();

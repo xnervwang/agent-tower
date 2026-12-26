@@ -99,6 +99,7 @@ const os = require('os');
 const path = require('path');
 const childProcess = require('child_process');
 const { pathToFileURL } = require('url');
+const { notAsked } = require('../../../src/list-wanted');
 const brand = require('../brand');
 const turnPages = require('../host/turn-pages');
 const { EngineError } = require('../../../src/engines/contract');
@@ -1319,7 +1320,8 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
      */
     async listSessions({ cwd, limit = 200, background = false } = {}) {
       const running = !!(proc && !proc.conn.closed);
-      if (!running && (background === true || (idleStopped && listed.has(cwd || '')))) return rowsOf(listed.get(cwd || '') || [], cwd, limit);
+      /* Kept rows, not the program's answer: marked so, so that a failure of its listing is not taken as gone. */
+      if (!running && (background === true || (idleStopped && listed.has(cwd || '')))) return notAsked(rowsOf(listed.get(cwd || '') || [], cwd, limit));
       const p = await ensure({ listing: true });
       if (background !== true && !idleTimer) armIdle();
       const sessions = [];

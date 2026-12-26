@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.14.0 - 2026-12-26
+
+### New
+
+- In the **Conversations** sidebar, right-click a running conversation's row and choose **Stop...** to open a dialog that lists what stops and what keeps running before you confirm. For Claude Code, stopping ends the turn, background commands, Monitors and background sub-agents, then the conversation's `claude` process; for Codex, OpenCode and Antigravity, it ends the turn and any background work the agent can stop on its own, while the program shared by other conversations keeps running. Work started outside the agent's program keeps running, including detached commands, `claude -p` workers and `claude --bg` sessions. If messages you sent during the turn are still waiting, the dialog lists them and lets you choose **Stop and Keep Messages** (the default) or **Stop and Discard Messages**.
+
+### Fixes
+
+- When Antigravity or OpenCode is not running, Agent Tower's background process logs a failure to list its conversations only once. Previously, the same log line could appear about every 20 seconds.
+
 ## 2.13.3 - 2026-12-26
 
 ### Fixes

@@ -1566,6 +1566,15 @@
  *                    of each subagent that runs any, as the background pill counts them.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
+ *   stopInfo, stopAll optional (Claude Code, among its remoteCalls): the session list's Stop...
+ *                    (chat/src/host/conversation-stop.js). stopInfo() answers { pid, left, held }: the program it runs (0
+ *                    for none), the pids of a program an earlier conversation host left whose turn it follows, and the
+ *                    messages no turn has taken up, [{ messageId, text }]. stopAll({ discard, work }) takes those messages
+ *                    back with `discard`, stops the turn, the background items `work` names by their event ids and the
+ *                    program, or the program an earlier host left in its place; kept messages go to the next program.
+ *                    Promise of { ok, said }, as stopBackground's.
+ *   stopTurn         optional (OpenCode, among its conversation's remoteCalls): stops the running turn as abort() does
+ *                    and keeps the messages queued behind it, which run once it has stopped.
  *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
  *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands,
  *                    its subagents' among them, its `codex exec`s going on); the conversation host calls it in place of

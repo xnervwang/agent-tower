@@ -64,6 +64,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 
 ### Right-click menus and the editor
 
+- [Conversations row menu](docs/organize-conversations.md#the-row-menu): [**Stop...**](docs/organize-conversations.md#stop-a-conversation) stops a running conversation's turn and background work, and a Claude Code conversation's program, after a confirmation that lists what stops
 - [Add to Conversation](docs/chat.md#commands)
 - [Add to Codex Chat](docs/codex.md#commands) and **Add File to Codex Chat**
 - [Fix with Agent Tower](docs/chat.md#commands)

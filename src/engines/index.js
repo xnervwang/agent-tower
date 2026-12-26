@@ -110,7 +110,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   async function gatherOf(only, name, what, ...args) {
     const lists = await Promise.all([...loaded].filter(([eid]) => !only || eid === only).map(([eid, e]) => Promise.resolve().then(() => e[name](...args)).then(
       (l) => {
-        /* An engine a listing did not name answers with no rows unasked (src/list-wanted.js): its last failure stays. */
+        /* An answer the engine gave without asking its program (src/list-wanted.js NOT_ASKED): its last failure stays. */
         if (!(l && l[NOT_ASKED])) failedLast.delete(`${eid}\0${name}`);
         if (name === 'listModels') noteModels(eid);
         return [eid, Array.isArray(l) ? l : []];

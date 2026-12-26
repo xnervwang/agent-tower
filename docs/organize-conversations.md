@@ -127,9 +127,41 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 | **Mark as Unread**, **Mark as Read** | Whichever it isn't |
 | **Copy Session ID** | One row is selected, except in Restricted Mode |
 | **Fork Conversation**; on a Codex conversation with a goal, **Pause Goal**, **Resume Goal** or **Clear Goal** | One row is selected, and the conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
+| **Stop...** | One row is selected, and its agent can stop it from this window now: its turn, its program or its own background work runs. See [Stop a conversation](#stop-a-conversation) |
 | **Make Temporary...** | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | **Archive**, **Unarchive** | **Archive** when it isn't archived; **Unarchive** when it is |
 | **Delete...** | It isn't pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |
+
+## Stop a conversation
+
+In the **Conversations** sidebar, right-click a row and choose **Stop...**. It appears only when you select one row and its agent can stop the conversation from this window. It never appears in Restricted Mode.
+
+For Claude Code, the conversation must be open in this window with its `claude` process, turn or background work running. For Codex, OpenCode and Antigravity, the open conversation must have a turn running or waiting for you, or run its own background commands or sub-agents.
+
+Except for OpenCode, you can also choose **Stop...** with no tab open if Agent Tower's background process runs the conversation and its turn or background work is running there.
+
+Before anything stops, the `Stop "<title>"?` dialog lists work under `This stops:` and `These keep running:`.
+
+| Agent | What happens when you confirm |
+|---|---|
+| Claude Code | The turn, background commands, Monitors and background sub-agents stop, then the `claude` process stops. The dialog shows its process ID. If the conversation follows a `claude` process an earlier Agent Tower background process left running, that process stops instead. |
+| Codex | The turn, the background commands it and its sub-agents run, and its sub-agents' turns stop. Other Codex conversations share the app-server, so it keeps running. |
+| OpenCode | The turn stops, as do commands it moved to the background (Linux only) and sub-agents OpenCode can stop individually. Other conversations share OpenCode's program, so it keeps running. |
+| Antigravity | The turn stops. Other Antigravity conversations share `agy`, so it keeps running. |
+
+Work started outside the agent's program keeps running: commands detached with `nohup` or `setsid`, `claude -p` workers and `claude --bg` sessions. Each has its own **Stop** on its card in the conversation's [Agent map](chat.md#agent-map).
+
+If messages you sent during a turn are still waiting, the dialog lists the first 60 characters of each, up to ten messages. **Stop and Keep Messages**, which Enter chooses, keeps them:
+
+- Claude Code sends them to a new `claude` process after the old one stops.
+- Codex leaves them in its queue, as after **Stop** on its chat page.
+- OpenCode runs them after its turn stops.
+
+**Stop and Discard Messages** takes them back before anything stops.
+
+With no waiting messages, choose **Stop** to confirm. **Cancel** stops nothing.
+
+If anything fails to stop, you see `"<title>" did not stop entirely: <reason>`.
 
 ## Show background runs, sub-agents and empty conversations
 

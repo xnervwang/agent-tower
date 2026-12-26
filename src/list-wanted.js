@@ -13,10 +13,12 @@
  */
 const { ENGINE_IDS: ENGINES } = require('./engines/registry');
 const MARK = Symbol('listWanted');
-/* Set on the empty answer of an engine a listing did not name: it was not asked, so its listing neither worked nor
-   failed (src/engines/index.js keeps the failure it last logged for it). */
+/* Set on an answer that did not come from asking the engine's program, so that its listing neither worked nor failed
+   (src/engines/index.js keeps the failure it last logged for it): the empty answer of an engine a listing did not name,
+   and the rows an engine kept from an earlier listing that it gives while its program is not running. */
 const NOT_ASKED = Symbol('notAsked');
-const notAsked = () => { const none = []; Object.defineProperty(none, NOT_ASKED, { value: true }); return none; };
+/* `rows` (a new empty list when none is given), marked NOT_ASKED. */
+const notAsked = (rows = []) => { Object.defineProperty(rows, NOT_ASKED, { value: true }); return rows; };
 
 function wanted(router, ids = ENGINES) {
   if (!router || typeof router.engine !== 'function') return router;
@@ -37,4 +39,4 @@ function wanted(router, ids = ENGINES) {
   return router;
 }
 
-module.exports = { wanted, ENGINES, NOT_ASKED };
+module.exports = { wanted, ENGINES, NOT_ASKED, notAsked };
