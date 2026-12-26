@@ -846,9 +846,11 @@ async function uninstall({ server, home, source = SOURCE, stamp = new Date().toI
  * `scheduledTasks` (agentTower.chat.scheduledTasks) is on and the mode, or in Custom `scheduleTools`, runs them. replyImages follows agentTower.chat.replyImages outside Interface features,
  * which adds nothing to a conversation, the note on reply images included, as on the other agents' conversations; one
  * that loaded the plugin before the switch is told again once the mode is left. compactTokenLimit is config.toml's
- * model_auto_compact_token_limit, which the hooks need to know where a compaction comes.
+ * model_auto_compact_token_limit, which the hooks need to know where a compaction comes. wakeUps is whether the window
+ * sends the wake-ups conversations set (src/engines/codex/wakeup.js): the mode's table, and in Custom `wakeUps`
+ * (agentTower.chat.codex.wakeUps); the MCP server's set_wakeup refuses one while it is off, since none would come.
  */
-function settingsValues({ mode, workPlan, conversationBrief, timeZone, resources, scheduleTools, scheduledTasks, skillSearch, replyImages, offerMinTurns,
+function settingsValues({ mode, workPlan, conversationBrief, timeZone, resources, scheduleTools, scheduledTasks, skillSearch, replyImages, wakeUps, offerMinTurns,
   offerMinToolCalls, quietWhenReplyMatches, compactTokenLimit } = {}) {
   const unloaded = tokenMode.unloadsPlugin(mode);
   const runs = (id, own) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own !== false; };
@@ -859,6 +861,7 @@ function settingsValues({ mode, workPlan, conversationBrief, timeZone, resources
     tellTimeZone: runs('timeZone', timeZone),
     resources: runs('resources', resources),
     scheduleTools: !unloaded && scheduledTasks === true && runs('scheduleTools', scheduleTools),
+    wakeUps: !unloaded && runs('wakeUps', wakeUps),
     replyImages: !unloaded && replyImages !== false,
     skillSearch: unloaded ? 'off' : tokenMode.SKILL_SEARCH_VALUES.includes(skillSearch) ? skillSearch : tokenMode.SKILL_SEARCH_DEFAULT,
     unloaded,

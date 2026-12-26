@@ -24,7 +24,8 @@
   {
    "value": {
     "compactTokenLimit": 0,
-    "unloaded": false
+    "unloaded": false,
+    "wakeUps": true
    }
   },
   {

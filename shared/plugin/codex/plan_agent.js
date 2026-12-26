@@ -247,6 +247,9 @@ const EXTRA_DEFAULTS = {
      this to add nothing (tell-supervisor, and run-event for the note on a message from another conversation), as the
      other hooks do through the settings the mode turns off. */
   unloaded: false,
+  /* Whether the extension sends the wake-ups a conversation sets, from its token mode and agentTower.chat.codex.wakeUps;
+     the MCP server offers set_wakeup only while it does. On when the extension says nothing. */
+  wakeUps: true,
 };
 
 /* The shape of a session id: a UUID, in hex with hyphens. plan_common reads plans by this pattern, so it must not match

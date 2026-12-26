@@ -509,6 +509,18 @@ test('agentTower.chat.replyImages goes with the settings config.json is written 
     [true, false, false]);
 });
 
+test('agentTower.chat.codex.wakeUps goes with the settings config.json is written from, and a change of it writes them again', async () => {
+  const t = make();
+  t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
+  await t.plan.start();
+  const last = () => t.f.calls.filter((c) => c[0] === 'writePluginSettings').pop()[1].settings;
+  assert.equal(last().wakeUps, true);
+  t.control.setConfig('agentTower.chat.codex.wakeUps', false);
+  await t.plan.whenIdle();
+  assert.equal(last().wakeUps, false, 'a change writes it again');
+  t.plan.dispose();
+});
+
 test('in a Codex home with nothing of the plugin, the window\'s pass installs it through the opener into this plugin\'s plan folder', async () => {
   const home = tmp(), codexHome = tmp(), storage = tmp();
   const fakeServer = path.join(ROOT, 'test', 'fake-codex-app-server.js');
