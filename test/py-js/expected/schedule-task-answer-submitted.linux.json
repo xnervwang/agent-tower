@@ -14,5 +14,5 @@
  },
  "status": 0,
  "stderr": "",
- "stdout": "Submitted: the task \"Build check\" (id abcdef012345). It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply.\n"
+ "stdout": "Submitted: the task \"Build check\" (id abcdef012345). It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply. The list of this conversation's tasks says whether they have: list them to find out, and do not ask the user.\n"
 }
