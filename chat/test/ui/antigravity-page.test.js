@@ -141,11 +141,11 @@ test("an Antigravity page's command menu is laid out as the Claude Code panel's,
 /* What chat.js still does on an OpenCode page alone, which an Antigravity page does not take, by a piece of each line
    that branches so: OpenCode's own part and its modules (its plan's question, Recent models), Review changes, its
    export, its rewind list and Esc twice for it, its models named by their ids with Choose a model and Reload the model
-   list, its modes, the info box's Copy all, the messages a stop gives back to the box, OpenCode Agent Plus's words for a
-   copied reply, and its own words for what the engine stops. */
+   list, its modes, the info box's Copy all, OpenCode Agent Plus's words for a copied reply, and its own words for what
+   the engine stops. */
 const OPENCODE_ALONE = ['const OCK = ', 'const OP = ', 'const RM = ', 'const OCC = ', 'window.SessionExport', 'const REW = ', "'Asks OpenCode to stop it.'", '? id : P.modelLabel(id)',
   'if (rows.length && ', "'Choose a model'", "'Reload the model list'", 'applyMode()', 'perm.shown && ', "e.key === 'Escape' && !composing", 'const listRewindsOnEsc = ',
-  'const mine = ', "act.title = 'Copied'", "sayToReader('Copied to clipboard')", '? 1500 : 2000'];
+  "act.title = 'Copied'", "sayToReader('Copied to clipboard')", '? 1500 : 2000'];
 
 test('the branches on an OpenCode page left in chat.js are those an Antigravity page is not to take; it takes the others by its look and abilities', () => {
   const PAGE = require('./page-text').script();
