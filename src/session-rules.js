@@ -187,10 +187,6 @@ function archiveDue(row, { days, now = Date.now(), groups = null } = {}) {
   return last > 0 && now - last >= days * DAY_MS;
 }
 
-/* Whether the user has written in an archived conversation since it was archived (`archiveSetAt`), in this window or
-   anywhere else. The list then unarchives it, as Claude Code's panel does once the user sends a message in one. */
-const writtenSinceArchived = (row) => !!row && !!row.archived && +row.archiveSetAt > 0 && +row.lastUserAt > +row.archiveSetAt;
-
 /* Why a conversation cannot be deleted now, or '' when it can. Any conversation can be deleted by hand, archived or not,
    as in the Claude Code panel's Sessions view; only an archived one is deleted on its own (deleteDueAt). */
 function deleteBlocker(row) {
@@ -263,4 +259,4 @@ function matchesIds(query) {
 }
 
 module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, programRuns, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
-  writtenSinceArchived, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };
+  deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

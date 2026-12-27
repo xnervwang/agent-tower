@@ -12,15 +12,15 @@ For a running Codex conversation, the tab asks `Stop and archive this chat?` fir
 
 ### Restore an archived conversation
 
-In the sidebar's **Archived sessions**, the most recently archived conversations come first. Opening a conversation leaves it in **Archived sessions**. In a trusted workspace, sending it a message from its [chat page](chat.md) or another program moves it to **Ungrouped**.
+In the sidebar's **Archived sessions**, the most recently archived conversations come first. An archived conversation stays there when you open it or send it a message, from its [chat page](chat.md) or another program.
 
-To move an archived conversation to **Ungrouped** without a message, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
+To move an archived conversation to **Ungrouped**, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
 
 ## What the list archives and deletes on its own
 
 By default, the list archives a conversation after 14 days without a message and deletes it 90 days after archiving it. To change how long the list waits before archiving, set `agentTower.sessions.archiveAfterDays`. Set it to 0 to turn off automatic archiving. If you leave it unset, the list uses the Claude Code extension's `claudeCode.archiveInactiveSessions` from your user settings, where Never is 0.
 
-When you unarchive a conversation or the list unarchives it because you sent a message, the wait before archiving starts over. The list counts from when the conversation was unarchived, or from its last message if that's more recent.
+When you unarchive a conversation, the wait before archiving starts over. The list counts from when the conversation was unarchived, or from its last message if that's more recent.
 
 With `agentTower.sessions.deleteArchived` on (the default), the list counts the days until deletion from the time the conversation was archived or its last message, whichever is later. `agentTower.sessions.deleteAfterDays` sets the number of days and defaults to 90.
 

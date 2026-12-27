@@ -1,6 +1,6 @@
 {
   "id": "session-list-deletion-countdown",
-  "what": "The countdown to deletion in Archived: the time left at the row's end (days; hours in the last day, minutes in the last hour), in the theme's warning colour at 7d left or less, and a line in the row's details with the deletion date and the rule behind it; none while the conversation is open or running, and one the user writes in leaves Archived",
+  "what": "The countdown to deletion in Archived: the time left at the row's end (days; hours in the last day, minutes in the last hour), in the theme's warning colour at 7d left or less, and a line in the row's details with the deletion date and the rule behind it; none while the conversation is open or running, and one the user writes in stays in Archived until Unarchive",
   "steps": [
     "sessions-actions",
     "sessions-rules",

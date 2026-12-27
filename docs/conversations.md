@@ -236,7 +236,7 @@ If the row's agent can't open it, you'll see `<Agent> cannot open conversations 
 
 To choose where a conversation opens, right-click its row and select **Open in Tab** or **Open in Sidebar**. Each option appears when the conversation isn't open in this window and its agent can open it in that location. Unless it's already open here, a Claude Code or Codex conversation also has an **Open in Agent Tower Chat** option. This opens the conversation's [chat page](chat.md) in an editor tab in this window.
 
-Opening an [archived conversation](archive-and-delete.md) leaves it in **Archived sessions**. In a trusted workspace, sending it a message from an Agent Tower tab or another program unarchives it and moves it to **Ungrouped**.
+An [archived conversation](archive-and-delete.md) stays in **Archived sessions** when you open it or send it a message, from an Agent Tower tab or another program. Only **Unarchive** moves it to **Ungrouped**.
 
 Right-click a single row for a conversation that's open in this or another VS Code window. The menu starts with **Switch to Session**, which brings the conversation to the front in that window. **Resume Session** is the first menu item for a conversation its agent can open, provided it isn't already open in a VS Code window. The conversation may still be open in a terminal or another program. Both menu items do the same thing as clicking the row.
 
