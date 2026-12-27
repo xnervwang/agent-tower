@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.16.0 - 2026-12-27
+
+### New
+
+- **Archive Closed Rows** moves closed rows to the plan's archive now instead of a day after they close. The command is in the **Work plan** view's title bar and in the plan bar's right-click menu on chat pages. In the **Supervisor** panel's heading, the command applies to every conversation the supervisor leads. The confirmation dialog shows how many rows will move and where.
+
 ## 2.15.1 - 2026-12-27
 
 ### Fixes
