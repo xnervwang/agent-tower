@@ -2618,10 +2618,10 @@
     let insightAll = false;
     /*
      * What's contributing to your limits usage? (insightsView `v`) as the panel's new look draws it: its heading, that it
-     * is approximate, Day and Week with the period's span beside them, then for the period picked its advice, each with
-     * its share at the right, and the skills, subagents, plugins and MCP servers by their share, each with its kind under
-     * its name: the first INSIGHT_SHOWN, then Show N more, when there are more than one over that; or that nothing is
-     * over the least share in this period. The list's heading is for a screen reader alone, as the panel has it.
+     * is approximate, Day and Week with the period's span beside them, then for the period picked its advice, each after
+     * its share, and the skills, subagents, plugins and MCP servers by their share, each after its share with its kind
+     * after its name: the first INSIGHT_SHOWN, then Show N more, when there are more than one over that; or that nothing
+     * is over the least share in this period. The list's heading is for a screen reader alone, as the panel has it.
      */
     function drawInsights(v) {
       const part = section(INSIGHT_TITLE);
@@ -2670,7 +2670,7 @@
             list.append(row);
           }
           if (folds) {
-            const more = el('button', 'cl-link cl-insight-more', insightAll ? 'Show less' : `Show ${w.uses.length - INSIGHT_SHOWN} more`);
+            const more = el('button', 'cl-insight-more', insightAll ? 'Show less' : `Show ${w.uses.length - INSIGHT_SHOWN} more`);
             more.type = 'button';
             more.setAttribute('aria-expanded', String(insightAll));
             more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.cl-insight-more'); if (b) b.focus(); });

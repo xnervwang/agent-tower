@@ -9,9 +9,10 @@
  * (helper/stand-in-profiles/claude-usage-insights.js). Under Usage the dialog has the part as the Claude Code panel's new
  * look draws it: its heading, Approximate · sessions on this machine only, Day picked beside Week with Last 24h · shares
  * overlap; the day's advice, Compact before you step away at 34%, and not the kind of use under a tenth; then the
- * skills, subagents, plugins and MCP servers by their share, each with its kind under its name, a skill named /<name>,
+ * skills, subagents, plugins and MCP servers by their share, each with its kind after its name, a skill named /<name>,
  * the first five and Show 2 more, which shows the other two and says Show less. Week shows the week's advice with its
- * few words and its one skill. Each row's share is at its right, clear of its words. The channel is put back.
+ * few words and its one skill. Each row's share comes before its words, clear of them, and its heading is in sight.
+ * The channel is put back.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -37,13 +38,16 @@ function readInsights() {
     const pct = r.querySelector('.cl-insight-pct');
     const term = r.querySelector('.cl-insight-term');
     return { words: text(r.querySelector('.cl-insight-term') || words.firstChild), kind: text(r.querySelector('.cl-insight-kind')),
-      detail: text(r.querySelector('.cl-insight-detail')), pct: text(pct), clear: rect(words).right <= rect(pct).left + 0.5,
+      detail: text(r.querySelector('.cl-insight-detail')), pct: text(pct), clear: rect(pct).right <= rect(words).left + 0.5,
       tip: term ? term.title : '', cut: term ? term.scrollWidth > term.clientWidth + 1 : false };
   };
   const b = box.getBoundingClientRect();
   const heading = part.querySelector('.cl-insight-uses > .cl-section-title');
+  const title = part.querySelector(':scope > .cl-section-title');
   return { open: true, drawn: true, inPage: b.left >= -0.5 && b.right <= window.innerWidth + 0.5,
-    title: text(part.querySelector(':scope > .cl-section-title')), note: text(part.querySelector('.cl-insights-note')),
+    title: text(title), titleSeen: !!title && title.getBoundingClientRect().width > 20 && title.getBoundingClientRect().height > 6,
+    picked: (() => { const on = part.querySelector('.cl-insights-choice[aria-pressed="true"]'); const off = part.querySelector('.cl-insights-choice[aria-pressed="false"]');
+      return !!on && !!off && getComputedStyle(on).backgroundColor !== getComputedStyle(off).backgroundColor; })(), note: text(part.querySelector('.cl-insights-note')),
     choices: [...part.querySelectorAll('.cl-insights-choice')].map((c) => ({ text: text(c), pressed: c.getAttribute('aria-pressed') })),
     span: text(part.querySelector('.cl-insights-span')), empty: text(part.querySelector('.cl-insights-empty')),
     advice: [...part.querySelectorAll('.cl-insight-advice')].filter(shown).map(rowOf),
@@ -76,19 +80,19 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const day = await until(async () => { const y = await f.evaluate(readInsights); return y.drawn && y.uses.length ? y : null; }, 15000, 200) || await f.evaluate(readInsights);
     if (!check(!!day.drawn, 'Account and usage has What\u2019s contributing to your limits usage? under Usage once the answer has come', day)) return;
-    check(day.title === TITLE && day.note === 'Approximate \u00b7 sessions on this machine only' && day.inPage,
-      'the part has its heading and says it is approximate, from this machine\'s sessions alone, inside the page', day);
-    check(day.choices.map((x) => `${x.text}:${x.pressed}`).join(' ') === 'Day:true Week:false' && day.span === 'Last 24h \u00b7 shares overlap',
-      'Day is picked beside Week, with the span of the day after them', { choices: day.choices, span: day.span });
+    check(day.title === TITLE && day.titleSeen && day.note === 'Approximate \u00b7 sessions on this machine only' && day.inPage,
+      'the part has its heading in sight and says it is approximate, from this machine\'s sessions alone, inside the page', day);
+    check(day.choices.map((x) => `${x.text}:${x.pressed}`).join(' ') === 'Day:true Week:false' && day.picked && day.span === 'Last 24h \u00b7 shares overlap',
+      'Day is picked beside Week, on a fill of its own, with the span of the day after them', { choices: day.choices, picked: day.picked, span: day.span });
     check(day.advice.length === 1 && day.advice[0].words === 'Compact before you step away' && day.advice[0].pct === '34%' && day.advice[0].clear,
-      'the day\'s advice is the kind of use over a tenth of it, in the panel\'s words, with its share at its right; the one under a tenth has none', day.advice);
+      'the day\'s advice is the kind of use over a tenth of it, in the panel\'s words, after its share; the one under a tenth has none', day.advice);
     check(!!day.heading && day.heading.text === 'Skills, subagents, plugins, and MCP servers' && !day.heading.seen && day.share === '% of usage',
       'the list has its heading for a screen reader alone, and % of usage over it', { heading: day.heading, share: day.share });
     check(same(day.uses, DAY_USES) && day.uses.every((u) => !u.cut && u.tip === u.words) && day.more === 'Show 2 more',
-      'the skills, subagents, plugins and MCP servers by their share, each with its kind under its name and its share at its right, a skill as /<name>: the first five, then Show 2 more', { uses: day.uses, more: day.more });
+      'the skills, subagents, plugins and MCP servers by their share, each after its share with its kind after its name, a skill as /<name>: the first five, then Show 2 more', { uses: day.uses, more: day.more });
     await pointerAway(page, f, until);
     await shot('claude-usage-insights', { on: page, part: EDITOR, features: ['claude-usage-insights'],
-      expect: 'A Claude Code page with Account and usage open in its middle: Account with the claude.ai email and the Max plan, Usage with the 5-hour and weekly bars, then the heading "What\u2019s contributing to your limits usage?", "Approximate \u00b7 sessions on this machine only" in grey, a pair of buttons Day (filled) and Week with "Last 24h \u00b7 shares overlap" beside them, the row "Compact before you step away" with 34% at its right, then "% of usage" in grey over five rows, each a name with its kind in grey under it and its share at the right: /release-notes Skill 23%, Explore Subagent 12%, github MCP 8%, /deploy-check Skill 6%, agent-work-plan Plugin 5%, and the link "Show 2 more". Not: text cut off or overlapping, a share over its words, the list running outside the dialog.' });
+      expect: 'A Claude Code page with Account and usage open in its middle: Account with the claude.ai email and the Max plan, Usage with the 5-hour and weekly bars, then the heading "What\u2019s contributing to your limits usage?", "Approximate \u00b7 sessions on this machine only" in grey, a pair of buttons Day (raised on a fill of its own) and Week with "Last 24h \u00b7 shares overlap" beside them, the row "34%  Compact before you step away", then "% of usage" in grey over five rows, each its share in a column at the left, then a name with its kind in smaller grey after it: 23% /release-notes Skill, 12% Explore Subagent, 8% github MCP, 6% /deploy-check Skill, 5% agent-work-plan Plugin, and "Show 2 more" in grey. Not: the heading missing, text cut off or overlapping, a share over its words, the list running outside the dialog.' });
     await f.click('.cl-insight-more');
     const all = await until(async () => { const y = await f.evaluate(readInsights); return y.uses.length === 7 ? y : null; }, 5000, 100) || await f.evaluate(readInsights);
     check(same(all.uses, [...DAY_USES, ...MORE_USES]) && all.more === 'Show less', 'Show 2 more shows the other two, and then says Show less', { uses: all.uses, more: all.more });
@@ -100,7 +104,7 @@ async function run(t) {
     'Week shows the week: the program\'s own advice with its few words under it, and its one skill, with no Show more', week);
     await pointerAway(page, f, until);
     await shot('claude-usage-insights-week', { on: page, part: EDITOR, features: ['claude-usage-insights'],
-      expect: 'The same Account and usage with Week filled and "Last 7d \u00b7 shares overlap" beside it: the row "Review sessions active over many hours" with "whole sessions with requests in 8 or more separate hours" in grey under it and 12% at its right, then "% of usage" over one row, /release-notes with Skill under it and 15% at the right. Not: the day\'s rows, text cut off or overlapping.' });
+      expect: 'The same Account and usage with Week raised and "Last 7d \u00b7 shares overlap" beside it: the row "12%  Review sessions active over many hours" with "whole sessions with requests in 8 or more separate hours" in grey under its words, then "% of usage" over one row, 15% /release-notes with Skill after it. Not: the day\'s rows, text cut off or overlapping.' });
     await page.keyboard.press('Escape');
     check(!!await until(async () => !(await f.evaluate(readInsights)).open || null, 5000, 100), 'Esc closes Account and usage', null);
   } finally {
