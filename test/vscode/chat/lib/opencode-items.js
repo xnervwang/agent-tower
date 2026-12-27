@@ -513,8 +513,14 @@ async function run(t) {
       const picked = await until(async () => { const r = await k.rest(); return r.model === 'fake/fake-large' ? r : null; }, 15000);
       sent.push(await k.turn([user('Which model answers now?'), say('Fake Large answers.')]));
       const large = await k.rest();
-      check(!!picked && !/Switched to/.test(large.log) && /Fake Large/.test(large.modelName) && /fake-large$/.test((large.figures.pop() || {}).text || ''),
-        'a model picked from the list draws no line in the log: the model button and the next turn\'s figures name it', { model: large.model, button: large.modelName, figures: large.figures.slice(-1) });
+      /* The figures name the model and after it the effort in use, which the model button names too unless it is the
+         model's default: an effort an earlier step picked for Fake Large is kept for it (chat/src/host/recent-models.js). */
+      const effort = large.modelName.replace(/^\s*Fake Large\s*/, '').trim().toLowerCase();
+      const lastFigures = (large.figures[large.figures.length - 1] || {}).text || '';
+      const named = `fake-large${effort && effort !== 'default' ? ` ${effort}` : ''}`;
+      check(!!picked && !/Switched to/.test(large.log) && /^\s*Fake Large\b/.test(large.modelName) && lastFigures.endsWith(named),
+        'a model picked from the list draws no line in the log: the model button and the next turn\'s figures name it, with the effort the button names',
+        { model: large.model, button: large.modelName, figures: lastFigures, named });
       sent.push(await k.turn([{ type: 'turnStart', modelId: SONNET }, user('And on Bedrock?'), say('Sonnet answers.')]));
       const sonnet = (await k.rest()).figures.pop() || null;
       check(!!sonnet && /(?:^|· )sonnet-4-5$/.test(sonnet.text) && !/\(US\)|claude-/.test(sonnet.text) && sonnet.title.includes(`Model: ${SONNET}`),

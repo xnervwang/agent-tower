@@ -21,12 +21,18 @@ const { createOpenCodeStore, COMMANDS } = require('../../src/host/opencode-store
    they get it, as when the window puts it back on the page that had it before the pick. `focusTo(editor)` makes
    `editor` (undefined for the page) the active one later, firing onDidChangeActiveTextEditor. With `tabs`, the window
    has tab groups: each file shown gets a tab, and `closeTabs(tabsFirst)` closes them all as Close All Editors does,
-   the tabs gone before the active editor changes to none, or after it with `tabsFirst` false. */
-function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus = 0, tabs = false } = {}) {
+   the tabs gone before the active editor changes to none, or after it with `tabsFirst` false. With `page` as well, the
+   page is the tab of a group of its own, locked as a chat tab's is, the files open in another, the active one once one
+   is shown, and `pageToFront()` makes the page's group the active one with the file still the active text editor, as
+   the window does when the page takes the focus back in a moment after the file had it. */
+function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus = 0, tabs = false, page = false } = {}) {
   const shown = { picks: [], inputs: [], modals: [], opened: [], shows: [], written: [], order: [] };
   const active = [];
   const tabbing = [];
-  const group = { tabs: [] };
+  const grouping = [];
+  const group = { tabs: [], viewColumn: 2, activeTab: null };
+  const pageGroup = { tabs: [{ input: { uri: { toString: () => 'agenttowerchat-session:/ses_page' }, viewType: 'agentTower.chat.chat' } }], viewColumn: 1 };
+  pageGroup.activeTab = pageGroup.tabs[0];
   const Uri = {
     file: (p) => ({ scheme: 'file', fsPath: p, path: p, with(o) { return { ...this, ...o }; }, toString() { return `${this.scheme}:${this.path}`; } }),
   };
@@ -79,6 +85,7 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus 
         shown.shows.push({ ...options });
         const editor = { document: doc, viewColumn: options.viewColumn || 2 };
         if (tabs && !group.tabs.some((t) => String(t.input.uri) === String(doc.uri))) group.tabs.push({ input: { uri: doc.uri } });
+        if (tabs) { group.activeTab = group.tabs.find((t) => String(t.input.uri) === String(doc.uri)); vscode.window.tabGroups.activeTabGroup = group; }
         vscode.window.activeTextEditor = refocus > 0 ? (refocus--, undefined) : editor;
         return editor;
       },
@@ -86,14 +93,17 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus 
   };
   if (tabs) {
     vscode.window.tabGroups = {
-      all: [group],
+      all: page ? [pageGroup, group] : [group],
+      activeTabGroup: page ? pageGroup : group,
       onDidChangeTabs(f) { tabbing.push(f); return { dispose: () => { const i = tabbing.indexOf(f); if (i >= 0) tabbing.splice(i, 1); } }; },
+      onDidChangeTabGroups(f) { grouping.push(f); return { dispose: () => { const i = grouping.indexOf(f); if (i >= 0) grouping.splice(i, 1); } }; },
     };
   }
+  const pageToFront = () => { vscode.window.tabGroups.activeTabGroup = pageGroup; for (const f of grouping.slice()) f({ opened: [], closed: [], changed: [pageGroup, group] }); };
   const focusTo = (editor) => { vscode.window.activeTextEditor = editor; for (const f of active.slice()) f(editor); };
   const dropTabs = () => { const closed = group.tabs.splice(0); for (const f of tabbing.slice()) f({ opened: [], closed, changed: [] }); };
   const closeTabs = (tabsFirst = true) => { if (tabsFirst) dropTabs(); focusTo(undefined); if (!tabsFirst) dropTabs(); };
-  return { vscode, shown, focusTo, closeTabs, listening: () => active.length + tabbing.length };
+  return { vscode, shown, focusTo, closeTabs, pageToFront, listening: () => active.length + tabbing.length + grouping.length };
 }
 
 function backendOf(answers) {
@@ -253,6 +263,24 @@ test('/instructions shows the file again once when the page takes the focus back
   late.focusTo(undefined);
   await settled();
   assert.deepEqual([late.shown.opened.length, late.listening()], [1, 0], 'once the time is over the page may take the focus');
+});
+
+test('/instructions shows the file again once when the page\'s group becomes the active one a moment after the file has the focus, the file still the active text editor', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown, pageToFront, listening } = fakeVscode({ picks: [named('CLAUDE.md')], tabs: true, page: true });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir, refocusMs: 1000, settleMs: SETTLE }).run('instructions');
+  assert.equal(shown.opened.length, 1);
+  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn, 2, 'the file opens in the group beside the page\'s, which has the focus');
+  pageToFront();
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the window still names the file the active text editor');
+  await settled();
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude, claude], 'shown a second time, once the page\'s group took the focus');
+  assert.equal(shown.shows[1].viewColumn, 2, 'in the column it opened in');
+  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn, 2, 'its group is the active one again');
+  assert.equal(listening(), 0, 'and it watches no more');
+  pageToFront();
+  await settled();
+  assert.equal(shown.opened.length, 2, 'the page taking the focus later is left alone');
 });
 
 test('/instructions leaves the file closed when its tab is closed right after it opened, alone or with every editor, whichever the window reports first', async (t) => {
