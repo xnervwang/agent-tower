@@ -790,6 +790,11 @@ async function main() {
      settings. With `ownBuild` its Agent Tower is then made a build of its own (lib/own-build.js): installed from the same
      package it would be the same build as the first window's. `vsix` installs another package in its place (lib/host-mix.js,
      a released one). Its ext() is the first window's for it; close() it when done. */
+  /* A released package older than the one that moved the model of new OpenCode conversations to
+     agentTower.chat.openCodeNewConversationModel names it in agentTower.chat.model, and asks for a model before a new
+     OpenCode conversation's first message without it: a window that starts with such a package gets both, and the package
+     under test moves the old one to the new one as it starts. */
+  const OLD_MODEL = Object.freeze({ 'agentTower.chat.model': MODEL });
   const second = async (settings = {}, name = '2', { ownBuild = false, vsix: other = '' } = {}) => {
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
@@ -797,7 +802,7 @@ async function main() {
     const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${pkg} for window ${name} failed: ${r.out}`);
     if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
-    writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
+    writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, ...(other ? OLD_MODEL : {}), 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
     await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
@@ -830,7 +835,7 @@ async function main() {
         const pkg = first || vsix;
         const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
-        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
+        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, ...(first ? OLD_MODEL : {}), 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
         installed = true;
       }
       const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}-${Date.now()}.log`) });
