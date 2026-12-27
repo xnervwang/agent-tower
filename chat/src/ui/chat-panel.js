@@ -4086,7 +4086,9 @@ ${files.scripts}
         break;
       }
       case 'abort':
-        Promise.resolve().then(() => this.conversation.abort()).catch((err) => this.showError(err));
+        /* An OpenCode conversation's interrupt keeps the messages queued behind the turn, as OpenCode's own does. */
+        Promise.resolve().then(() => (typeof this.conversation.interrupt === 'function' ? this.conversation.interrupt() : this.conversation.abort()))
+          .catch((err) => this.showError(err));
         break;
       case 'compact':
         this.compactNow();

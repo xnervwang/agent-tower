@@ -205,7 +205,7 @@ In Codex, pasted text goes straight into the message box, as it does in Codex's 
 
 If you send a message during a Claude Code or OpenCode turn, it waits at the end of the conversation with the label `Queued`. When the agent takes it up, it stays in place as an ordinary message. Hover over a queued message to select **Remove from queue** or **Edit**, which puts its text back in the message box.
 
-On the last queued message, select **Send now** to stop the agent's current work and start on the message. If several messages are waiting, select **Send all now**. Stopping an OpenCode turn puts its queued messages back into the message box unsent.
+On the last queued message, select **Send now** to stop the agent's current work and start on the message. If several messages are waiting, select **Send all now**. When you stop an OpenCode turn, its queued messages stay queued, as in OpenCode's own app, and wait for your next message: when you send it, they go first, in order. **Send now** sends them at once.
 
 In an Antigravity conversation, `agy` receives your message at once and adds it to the running turn. Your message doesn't get the `Queued` label, and you won't see the queue controls. If you stop the turn, any message you send before it ends will wait. That message then starts the next turn. See [Messages sent while a turn runs](antigravity.md#messages-sent-while-a-turn-runs).
 

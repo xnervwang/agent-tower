@@ -1567,8 +1567,9 @@ function createOpenCode(opts = {}) {
       if (p && !error) refreshTitle(p);
     }
 
+    /* The next queued message, while no turn runs, unless the queue is held (interrupt()). */
     async function drain() {
-      while (queue.length && !h.running && !h.disposed) await runOne(queue.shift());
+      while (queue.length && !h.running && !h.disposed && !h.heldQueue) await runOne(queue.shift());
     }
 
     /* The messages held behind the running turn (each with its `heldId`), as a `queue` event names them. */
@@ -1646,6 +1647,8 @@ function createOpenCode(opts = {}) {
              takes it up (runOne) or it is taken back. */
           if (h.running || queue.length) item.heldId = `held:${id}:${now().toString(36)}-${++heldSeq}`;
           queue.push(item);
+          /* A message sent lets the messages an interrupt held go, ahead of it. */
+          h.heldQueue = false;
           if (item.heldId) {
             const shown = { type: 'userMessage', text: item.text, at: now(), messageId: item.heldId, ownId: true, held: true };
             if (attachments.length) shown.attachments = attachments;
@@ -1683,6 +1686,7 @@ function createOpenCode(opts = {}) {
       /* Stops the running turn so that the held messages go next, `messageId` among them. */
       async sendNow(messageId) {
         if (!queue.some((q) => q.heldId && q.heldId === messageId)) return false;
+        h.heldQueue = false;
         if (h.running || h.own) stopRunning();
         else drain();
         return true;
@@ -1717,6 +1721,14 @@ function createOpenCode(opts = {}) {
       /* Stops the running turn and keeps the messages queued behind it, which run once it has stopped: the session
          list's Stop... with its messages kept (src/host/conversation-stop.js). */
       stopTurn() {
+        stopRunning();
+      },
+      /* Stops the running turn as OpenCode's own interrupt does (its session.interrupt with resume, which leaves the
+         prompts queued for the next turn where they are): the messages queued behind it stay queued and are not sent
+         until another message is sent, when they go first and in order, or one of them is sent at once (sendNow()).
+         The page's Stop and Esc. */
+      interrupt() {
+        if (queue.length) h.heldQueue = true;
         stopRunning();
       },
       async setModel(model) {
@@ -1895,7 +1907,7 @@ function createOpenCode(opts = {}) {
         out.files = sessionChanges.filesOf(v);
         return out;
       },
-      remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan', 'stopTurn'],
+      remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan', 'stopTurn', 'interrupt'],
       remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges', 'runsNow'],
       /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the OpenCode that
          runs, as summary() gives `live`. */
