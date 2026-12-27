@@ -222,7 +222,7 @@ When you ask to archive conversations, Agent Tower skips any that are working, w
 
 ### Model and effort changes
 
-When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off because the conversation would lose the supervisor's model choice when its `claude` program starts again. When you ask a supervisor to change a Claude Code conversation's effort, only that conversation uses the new effort; Claude Code keeps its default effort for new conversations. If `agentTower.chat.rememberEffortPerConversation` is off, Agent Tower refuses your request because the conversation does not store an effort setting and would revert to Claude Code's default effort on a `claude` restart.
+When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. When you ask a supervisor to change a Claude Code conversation's effort, only that conversation uses the new effort; Claude Code keeps its default effort for new conversations. The conversation keeps the supervisor's model and effort when it opens again.
 
 When a supervisor changes the model of a conversation shown in a window, the model picker shows the new model and effort. The window says `Supervisor "<supervisor>" changed the model of "<conversation>" to <model>, effort <effort>, as you asked.` If no window shows the conversation, the change applies from its next message, and the next window to show it tells you.
 

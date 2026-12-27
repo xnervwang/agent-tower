@@ -244,6 +244,10 @@
       en: ['Fix what new conversations start with from the model menu.'],
       zh: ['在模型菜单里把当前模型和思考强度定为新对话的默认。'],
       'zh-tw': ['在模型選單裡把目前的模型和思考強度設為新對話的預設。'] }),
+    tip('own-model', 'chat.md#model-and-effort-of-existing-conversations', [], {
+      en: ['Each conversation reopens on its own last model and effort.'],
+      zh: ['每个对话重新打开时，用的都是它自己上次的模型和思考强度。'],
+      'zh-tw': ['每個對話重新開啟時，用的都是它自己上次的模型和思考強度。'] }),
     tip('claude-effort-default', 'claude.md#per-conversation', [], {
       en: ['An effort below Max sets the Claude Code model\'s default.'],
       zh: ['在 Claude Code 选的思考强度（Max 除外）会成为该模型新对话的默认。'],
