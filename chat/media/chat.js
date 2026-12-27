@@ -21202,7 +21202,6 @@
       } finally {
         headComing = null;
       }
-      paintSkillsOf(m.items);
       /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
          drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
          map has those it left running. */
@@ -21212,6 +21211,7 @@
       if (map) takeMap(map);
       if (wasAtBottom) scheduleEnd();
       else if ((m.items || []).length) noteBelow();
+      paintSkillsOf(m.items);
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();

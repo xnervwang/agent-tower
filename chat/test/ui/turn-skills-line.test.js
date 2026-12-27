@@ -245,7 +245,7 @@ test('no line for a turn that read no skill, one not ended, or a reply with no r
 test('the page draws the line once a turn ends, again as an update changes a call of an ended turn, and forgets it with its rows', () => {
   const figures = PAGE.slice(PAGE.indexOf("      case 'figures': {"), PAGE.indexOf("      case 'other':", PAGE.indexOf("      case 'figures': {")));
   assert.match(figures, /endedTurns\.add\(item\.turn\);[\s\S]*paintInterrupted\(entry, item\);\s*paintSkills\(item\.turn\);/);
-  assert.match(PAGE, /for \(const item of m\.items \|\| \[\]\) upsert\(item\);\s*\} finally \{\s*headComing = null;\s*\}\s*paintSkillsOf\(m\.items\);/);
+  assert.match(PAGE, /for \(const item of m\.items \|\| \[\]\) upsert\(item\);[\s\S]{0,800}?else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);\s*paintSkillsOf\(m\.items\);/);
   assert.match(PAGE, /turnLast\.clear\(\);\s*skillLines\.clear\(\);/, 'a view drawn anew starts without them');
 });
 
