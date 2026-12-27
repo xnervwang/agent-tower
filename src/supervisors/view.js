@@ -7,7 +7,8 @@
  * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors.
  * It is about the conversation in front (the one the Work plan view shows), of any agent, or the
  * supervisor chosen in the Supervisor box at its top, which offers the others that can be one once there are any: a heading
- * "Managed by <title>: N" with the two switches and Select all and Clear, then the other conversations that are open
+ * "Managed by <title>: N" with the two switches, Select all and Clear, and Archive closed rows, which archives the closed
+ * rows of the plans of the conversations on the list (src/plan-archive.js), then the other conversations that are open
  * (a window shows them or their agent goes on in the conversation host), those a VS Code window shows grouped by that
  * window, the one that shows the conversation in front first, the others by agent; each group with a box that ticks
  * it whole and how many of it are ticked. A ticked row says what its plan has in progress and how many questions it
@@ -85,6 +86,10 @@ const stampOf = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(
 /* The hover words of the panel's controls. */
 const quoted = (name, id) => (name && name !== id ? `"${name}"` : id);
 const LEAD_WHY = 'This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it';
+/* Archive closed rows: what it does, and why it is greyed out (src/plan-archive.js). */
+const ARCHIVE_WHY = 'Moves the closed rows of the plans of the conversations on this list, open or not, into the archive beside each '
+  + 'plan now, rather than a day after they closed. The Work plan view still lists them.';
+const ARCHIVE_NONE = 'No conversation is on this list, so there is no plan to archive closed rows of';
 function observerWhy(r) {
   const lead = r.lead ? quoted(r.lead.name, r.lead.key) : '';
   if (r.pending && r.pending.mine) return `Being handed over to this supervisor; it leads it once ${lead || 'the lead'} has sent its hand-over note`;
@@ -380,11 +385,16 @@ function body(m) {
     + `${ACTIVE_WHAT}. Once the list has ${table.MAX_ACTIVE} active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed ${table.MAX_ACTIVE} for a while. The others don't count toward the limit.`)}">${m.active} active</span>` : '';
   const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
+  /* Archive closed rows changes the managed conversations' plans and nothing of this list, so a list this window cannot
+     save does not grey it out; one with no conversation on it does. */
+  const managed = m.count > 0 || m.groups.some((g) => g.rows.some((r) => r.ticked));
+  const archive = `<span class="acts"${managed ? '' : ` data-why="${esc(ARCHIVE_NONE)}"`}><button data-act="archivePlans"${managed ? ` title="${esc(ARCHIVE_WHY)}"` : ' disabled'}>`
+    + 'Archive closed rows</button></span>';
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`
     + `<span>: ${m.count}${active}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
     + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
     + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
-    + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></span></div>`);
+    + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span>${archive}</span></div>`);
   if (m.stale) {
     lines.push('<p class="stale">This window runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so ticks made here cannot be saved '
       + `and the boxes are greyed out${m.all ? '; new conversations are not added to this supervisor either' : ''}. <button data-act="reload">Reload Window</button></p>`);
@@ -710,6 +720,19 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
         windows: windows(), work: r.work, inbox: r.inbox, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
       shown = shown === null ? null : '';
       paint();
+      return;
+    }
+    /* Archive closed rows: the core's agentTower.archiveClosedRows on the plans of every conversation on the list, those
+       it names and, with All on, those ticked here, and it says what came of them. Nothing of the list changes, so
+       this goes on where the list cannot be saved. */
+    if (msg.type === 'archivePlans') {
+      const t = svc.state().table[me];
+      const named = [...new Set((t && Array.isArray(t.manages) ? t.manages : []).concat(rows.filter((r) => r.ticked).map((r) => r.key)))];
+      const list = named.map((k) => keys.parse(k)).filter(Boolean).map((p) => ({ sourceId: p.sourceId, sessionId: p.sessionId }));
+      if (list.length) {
+        await Promise.resolve(vscode.commands.executeCommand('agentTower.archiveClosedRows', { conversations: list }))
+          .catch((e) => say(`supervisor panel: archive closed rows: ${(e && e.message) || e}`));
+      }
       return;
     }
     /* Nothing changes the list of a conversation another supervisor manages, nor one this window cannot save. */

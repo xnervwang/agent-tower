@@ -34,6 +34,7 @@ const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const setModelCore = require('./set-model');
 const planSummary = require('./plan-summary');
+const planArchive = require('./plan-archive');
 const supervisorLabel = require('./supervisor-label');
 const { startSessionList } = require('./session-list-host');
 const sessionStore = require('./session-store');
@@ -82,6 +83,11 @@ const CHAT_ZONE_KEY = `${require('../chat/src/brand').prefix}.timeZone`;
    shown can put text in its message box. */
 const PREFILL_KEY = 'agentTower.workPlanCanPrefill';
 const PREFILL_WAIT_MS = 10000;
+/* Context key for Archive Closed Rows in the Work plan view's title bar (package.json): true while the plan shown has
+   closed rows its agent's plugin would move (src/plan-archive.js). */
+const ARCHIVE_KEY = 'agentTower.workPlanCanArchive';
+/* The most conversations one Archive Closed Rows takes, as the Supervisor panel can hand it a long list. */
+const MAX_ARCHIVED = 200;
 /* How long a source's runSessionAction('close') may take (docs/protocol.md, closeConversation); after that the outcome
    is 'uncertain'. */
 const CLOSE_ANSWER_MS = 20000;
@@ -238,6 +244,20 @@ function create(host, opts = {}) {
     const n = plan ? countOpen(plan.nodes) : {};
     const open = (n.todo || 0) + (n.discussing || 0);
     view.badge = open ? { value: open, tooltip: `${open} still open in this conversation` } : undefined;
+    paintArchive();
+  };
+  /* Archive Closed Rows is enabled while the plan shown has rows it would move and is one it may change (archiveOne,
+     below). The value last given to ARCHIVE_KEY; null until the first paint. */
+  let canArchive = null;
+  const paintArchive = () => {
+    const plan = workplan.shown();
+    const s = workplan.source ? registry.get(workplan.source) : null;
+    const entry = workplan.source ? registry.entry(workplan.source) : null;
+    const can = !!plan && !plan.error && !plan.newer && !!s && !!entry && planArchive.toArchive(plan.nodes) > 0
+      && planArchive.inOwnFolder(plan.file, sources.planDirOf(s)) && !!planArchive.scriptFor(entry.id);
+    if (can === canArchive) return;
+    canArchive = can;
+    Promise.resolve(vscode.commands.executeCommand('setContext', ARCHIVE_KEY, can)).catch(() => {});
   };
   /* The reader's zone: what the Answer view's page reported, else what a source knows (the chat pages' sources say what
      their pages reported), else what a chat page reported in an earlier session, for the time before the chat pages
@@ -1866,6 +1886,60 @@ function create(host, opts = {}) {
     const sourceId = sources.get(v, 'sourceId'), sessionId = sources.get(v, 'sessionId');
     return sources.usableId(sourceId) && sources.usableId(sessionId) ? { sourceId, sessionId } : null;
   };
+  /* One plan's Archive Closed Rows: { outcome, moved, said } as src/plan-archive.js archiveClosed() gives it, or the
+     outcome 'noPlan' (no plan file), 'elsewhere' (the plan is in another copy of the plugin's folder, which nothing here
+     writes) or 'noPlugin' (its agent has no work plan plugin in this extension). */
+  const archiveOne = async (t) => {
+    const source = registry.get(t.sourceId);
+    const entry = registry.entry(t.sourceId);
+    const file = source ? sources.planFileOf(source, t.sessionId) : '';
+    if (!file || !statOf(file)) return { outcome: 'noPlan', moved: null, said: '' };
+    if (!planArchive.inOwnFolder(file, sources.planDirOf(source))) return { outcome: 'elsewhere', moved: null, said: '' };
+    const script = planArchive.scriptFor(entry ? entry.id : t.sourceId);
+    if (!script) return { outcome: 'noPlugin', moved: null, said: '' };
+    const r = await planArchive.archiveClosed({ script, file });
+    say(`archive closed rows of ${t.sourceId} ${t.sessionId}: ${r.outcome}${r.said ? `, ${r.said.split('\n')[0]}` : ''}`);
+    return r;
+  };
+  /* What a notification calls a conversation: its title as its source lists it, else "this conversation". */
+  const archivedName = (t) => {
+    const c = conversationOf(t.sourceId, t.sessionId);
+    const title = c && typeof c.title === 'string' ? c.title.replace(/\s+/g, ' ').trim() : '';
+    return title ? `"${cutTitle(title)}"` : 'this conversation';
+  };
+  const rowsWord = (n) => `${n} closed row${n === 1 ? '' : 's'}`;
+  /* Why a plan was not archived, in words that follow "not archived: ". */
+  const notArchivedWhy = (r) => ({
+    noPlan: 'it has no work plan',
+    elsewhere: 'another copy of the work plan plugin keeps its plan, and Agent Tower changes none of that copy\'s plans',
+    noPlugin: 'Agent Tower has no work plan plugin for its agent',
+  })[r.outcome] || r.said || 'the plan command gave no reason';
+  /* The notification for `results`, [{ t, outcome, moved, said }], one per plan; `many` when the Supervisor panel asked
+     for several. The rows stay in the Work plan view, which reads the archive too, so the words say so. */
+  const archiveWords = (results, many) => {
+    const moved = results.filter((r) => r.outcome === 'moved');
+    const failed = results.filter((r) => !['moved', 'none'].includes(r.outcome));
+    const still = 'The Work plan view still lists them.';
+    if (!many && results.length === 1) {
+      const r = results[0], name = archivedName(r.t);
+      if (r.outcome === 'moved') return `Moved ${r.moved === null ? 'the closed rows' : rowsWord(r.moved)} of ${name} out of its plan into the archive beside it. ${still}`;
+      if (r.outcome === 'none') return `${name.replace(/^t/, 'T')} has no closed rows to archive: a closed row stays in the plan while a row under it is open.`;
+      return `The closed rows of ${name} were not archived: ${notArchivedWhy(r)}.`;
+    }
+    const none = results.filter((r) => r.outcome === 'none');
+    const total = moved.reduce((n, r) => n + (r.moved || 0), 0);
+    const parts = [];
+    if (moved.length) {
+      parts.push(`Moved ${moved.some((r) => r.moved === null) ? 'the closed rows' : rowsWord(total)} of ${moved.length} conversation${moved.length === 1 ? '' : 's'} `
+        + `out of their plans into the archives beside them. ${still}`);
+    } else if (none.length) {
+      parts.push(none.length === results.length ? `None of the ${results.length} conversations had closed rows to archive.`
+        : `${none.length} of the ${results.length} conversations had no closed rows to archive.`);
+    }
+    const shown = failed.slice(0, 3).map((r) => `${archivedName(r.t)} (${notArchivedWhy(r)})`);
+    if (failed.length) parts.push(`Not archived: ${shown.join('; ')}${failed.length > shown.length ? `, and ${failed.length - shown.length} more` : ''}.`);
+    return parts.join(' ');
+  };
   const commands = {
     refreshWorkPlan: () => { plans.clear(); archives.clear(); workplan.signature = ''; refreshPlans(); refreshConversations(true); },
     openWorkPlanFile: async (element) => {
@@ -1984,6 +2058,37 @@ function create(host, opts = {}) {
       workplan.refresh();
       const el = workplan.elementAt(row);
       if (el) await Promise.resolve(view.reveal(el, { select: true, focus: true, expand: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
+    },
+    /*
+     * Archive Closed Rows (src/plan-archive.js). The Work plan view's title bar gives nothing, and it acts on the plan the
+     * view shows; a plan bar's menu gives { sourceId, sessionId }, and the Supervisor panel
+     * { conversations: [{ sourceId, sessionId }, ...] }, the conversations its supervisor manages. The plans are
+     * archived one after another, and one notification says what came of them all. Nothing is archived in Restricted
+     * Mode, where no group of the session list changes either.
+     */
+    archiveClosedRows: async (target) => {
+      const asked = sources.get(target, 'conversations');
+      const many = Array.isArray(asked);
+      const one = many ? null : targetOf(target);
+      const list = many ? asked.slice(0, MAX_ARCHIVED).map(targetOf).filter(Boolean)
+        : one ? [one] : workplan.source && workplan.focus ? [{ sourceId: workplan.source, sessionId: workplan.focus }] : [];
+      if (!list.length) {
+        noticeTime.info(vscode, many ? 'None of these conversations has a work plan.' : 'The conversation in front has no work plan.');
+        return;
+      }
+      if (!trusted()) { noticeTime.info(vscode, 'Closed rows are archived only in a trusted workspace.'); return; }
+      const seen = new Set();
+      const results = [];
+      for (const t of list) {
+        const key = `${t.sourceId}\n${t.sessionId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push(Object.assign({ t }, await archiveOne(t)));
+      }
+      refreshPlans(results.filter((r) => r.outcome === 'moved').map((r) => [r.t.sourceId, r.t.sessionId]));
+      const words = archiveWords(results, many);
+      if (results.some((r) => !['moved', 'none'].includes(r.outcome))) noticeTime.warning(vscode, words);
+      else noticeTime.info(vscode, words);
     },
     /* For the questions part of a plan bar: shows the first question of that conversation's plan in the Answer view,
        in the order the Conversations view lists them. */

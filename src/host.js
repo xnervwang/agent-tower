@@ -59,7 +59,7 @@ const LOOK_AGENTS_MS = 1500;
    once those exist. */
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
-  'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
+  'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'archiveClosedRows', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
   'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'newScheduledTask', 'showScheduledTasks',
   'pauseAllScheduledTasks', 'openDependencyGraph', 'nextConversation', 'previousConversation'];
 
