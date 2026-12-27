@@ -16,7 +16,8 @@
  *                       Effort row and then the Ultracode row, rows of the list (owned by it) lit as a row of models
  *                       is, the Effort row as wide and high as the Ultracode row and right over it, the Ultracode row
  *                       unchecked and no stop of Tab; Enter checks it and Space unchecks it, the menu open and the
- *                       button naming Ultracode while it is on; Down from it goes back to the first row
+ *                       button naming Ultracode while it is on; Down from it goes to the menu's last row, Set as
+ *                       default for new conversations, and Down from that back to the first row
  *   Tab                 from the button to the slider, the lit row's ring then clear; from the slider on to the stop
  *                       after the model button, out of the menu, which closes
  *   opened with a click no ring round the lit row until a key moves it; Tab to the slider and Shift+Tab back to the
@@ -178,7 +179,7 @@ async function run(t) {
         && near(e.lit.h, e.ultra.h) && near(e.lit.y + e.lit.h, e.ultra.y),
       `(${name}) lit as a row of models, as wide and high as the Ultracode row and right over it`, e && { lit: e.lit, ultra: e.ultra });
       if (name === 'dark') await shot('claude-model-menu-focus-01-dark', { features: ['claude-model-menu-focus'], part: EDITOR,
-        expect: 'A Claude Code chat tab in Default Dark Modern with the model menu open over the message box: the list of Stand-in models, then "Effort (Medium)" with a slim track of five dots at the row\'s right end, then "Ultracode" with its switch. The Effort row alone is lit: a slightly lighter rounded box set in from the menu\'s sides, inside a thin blue ring. No ring round the model button under the message box, nor round any row of the list or the Ultracode row.' });
+        expect: 'A Claude Code chat tab in Default Dark Modern with the model menu open over the message box: the list of Stand-in models, then "Effort (Medium)" with a slim track of five dots at the row\'s right end, then "Ultracode" with its switch, and last, under a thin line, "Set as default for new conversations". The Effort row alone is lit: a slightly lighter rounded box set in from the menu\'s sides, inside a thin blue ring. No ring round the model button under the message box, nor round any row of the list or the Ultracode row.' });
       await page.keyboard.press('ArrowDown');
       const u = await when((x) => !!x.lit && x.lit.kind === 'switch');
       check(!!u && u.lit.role === 'option' && /Ultracode/.test(u.lit.words) && u.lit.checked === 'false' && u.lit.inList && u.lit.tab === -1 && keyRing(u.lit.ring) && same(u.lit.bg, want.lit),
@@ -195,8 +196,11 @@ async function run(t) {
         const off = await when((x) => !!x.lit && x.lit.checked === 'false');
         check(!!off && off.open && off.keys === 'model' && !/Ultracode/.test(off.pill.words), 'and Space off again', off || await read());
         await page.keyboard.press('ArrowDown');
+        const last = await when((x) => !!x.lit && /^Set as default for new conversations$/.test(x.lit.words));
+        check(!!last && last.lit.inList && last.lit.tab === -1 && keyRing(last.lit.ring), 'Down from the Ultracode row goes to the menu\'s last row, Set as default for new conversations, lit as the others', last ? last.lit : await read());
+        await page.keyboard.press('ArrowDown');
         const first = await when((x) => !!x.lit && x.lit.kind === 'model' && x.lit.id === 'model-option-0');
-        check(!!first, 'Down from the Ultracode row goes back to the first row', first || await read());
+        check(!!first, 'Down from the last row goes back to the first row', first || await read());
       }
       await shut();
     }

@@ -100,7 +100,8 @@ Uninstalling leaves the `agentTower.*` entries in your `settings.json`. These co
 
 | Control | Setting |
 | --- | --- |
-| **Choose Model for New Conversations** | `agentTower.chat.model` |
+| **Choose Model for New Conversations** | `agentTower.chat.claudeNewConversationModel`, `agentTower.chat.codexNewConversationModel`, `agentTower.chat.antigravityNewConversationModel`, `agentTower.chat.openCodeNewConversationModel` |
+| **Set as default for new conversations** in a chat page's model menu | the two settings of the page's agent, such as `agentTower.chat.codexNewConversationModel` and `agentTower.chat.codexNewConversationEffort` |
 | **Toggle Focus View** | `agentTower.chat.focusView` |
 | The note button in a chat page's toolbar | `agentTower.chat.chime` |
 | **Switch to Custom** | `agentTower.tokenMode` |

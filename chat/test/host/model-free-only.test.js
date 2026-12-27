@@ -35,7 +35,7 @@ test("an OpenCode conversation's picker lists OpenCode's models alone, the free 
   const list = control.state.picks[0].list;
   assert.deepEqual(list.map((i) => (i.kind === vscode.QuickPickItemKind.Separator ? `# ${i.label}` : i.description)),
     ["# OpenCode's free models (opencode.ai)", 'opencode/big-pickle', 'opencode/qwen4-max-free']);
-  assert.deepEqual(control.state.configWrites.at(-1), ['agentTower.chat.model', 'opencode/big-pickle', vscode.ConfigurationTarget.Global]);
+  assert.deepEqual(control.state.configWrites.at(-1), ['agentTower.chat.openCodeNewConversationModel', 'opencode/big-pickle', vscode.ConfigurationTarget.Global]);
   assert.ok(models.cached('claude/default'), 'the window keeps every agent\'s list for the rest');
   control.state.pickAnswer = () => undefined;
   await models.pick();

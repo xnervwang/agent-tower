@@ -158,12 +158,12 @@ test('New Conversation starting another agent, model or folder draws the empty v
   build();
   await until(() => opened.length);
   /* The same choices: nothing changes. */
-  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.claudeNewConversationModel', '');
   await settle();
   assert.deepStrictEqual([opened.length, starts.length], [1, 1]);
-  /* Another model. */
+  /* Another model, or another effort, of new Claude Code conversations. */
   choice.key = 'claude opus';
-  control.setConfig('agentTower.chat.model', 'claude/opus');
+  control.setConfig('agentTower.chat.claudeNewConversationModel', 'opus');
   await until(() => opened.length === 2);
   assert.strictEqual(opened[0].panel.disposed, true, 'the earlier one gives way');
   assert.strictEqual(opened[1].uri.path, '/ses_n2');
@@ -179,7 +179,18 @@ test('New Conversation starting another agent, model or folder draws the empty v
   s.newEngineChanged();
   await until(() => opened.length === 3);
   assert.strictEqual(opened[2].uri.path, '/ses_n2');
-  delete control.state.config['agentTower.chat.model'];
+  /* Another effort of new Claude Code conversations. */
+  choice.key = 'claude opus high';
+  control.setConfig('agentTower.chat.claudeNewConversationEffort', 'high');
+  await until(() => opened.length === 4);
+  assert.strictEqual(opened[2].panel.disposed, true, 'an effort set for new conversations makes it again too');
+  /* A model of another agent's new conversations is no choice of this one's. */
+  control.setConfig('agentTower.chat.codexNewConversationModel', 'gpt-test');
+  await settle();
+  assert.strictEqual(opened.length, 4);
+  delete control.state.config['agentTower.chat.claudeNewConversationModel'];
+  delete control.state.config['agentTower.chat.claudeNewConversationEffort'];
+  delete control.state.config['agentTower.chat.codexNewConversationModel'];
   delete control.state.config['agentTower.chat.engine'];
 });
 

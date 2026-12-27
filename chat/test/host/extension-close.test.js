@@ -67,7 +67,7 @@ const until = async (fn, ms = 60000) => {
 const fakeDb = () => JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8'));
 
 test('the close action closes the chat tab of a conversation shown here', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentTower.accepted, true);

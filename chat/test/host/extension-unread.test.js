@@ -50,7 +50,7 @@ const context = {
 };
 
 test('Mark as Unread from a chat tab and from its page', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentTower.accepted, true);

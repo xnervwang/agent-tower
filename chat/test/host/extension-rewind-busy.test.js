@@ -44,7 +44,7 @@ const DB = path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json');
 const readDb = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
 
 test('while a turn waits, Rewind code to here and Fork session and rewind code put the files back; the conversation\'s rewind waits for the turn', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

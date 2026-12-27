@@ -23,7 +23,7 @@ const config = (values) => ({ get: (k) => values[k] });
 
 test('nothing says OpenCode is wanted: the note stays out', () => {
   assert.equal(openCodeWanted({ config: config({ engine: 'auto', model: '' }), memo: memo() }), false);
-  assert.equal(openCodeWanted({ config: config({ engine: 'claude', model: 'claude/sonnet' }), memo: memo() }), false, "another agent's model is not OpenCode's");
+  assert.equal(openCodeWanted({ config: config({ engine: 'claude', claudeNewConversationModel: 'sonnet' }), memo: memo() }), false, "another agent's model is not OpenCode's");
 });
 
 test('an OpenCode conversation started or opened before, in any window, is kept across a reload', async () => {
@@ -35,7 +35,7 @@ test('an OpenCode conversation started or opened before, in any window, is kept 
 
 test('the settings say it is wanted', () => {
   assert.equal(openCodeWanted({ config: config({ engine: 'opencode' }), memo: memo() }), true, 'OpenCode is the agent of new conversations');
-  assert.equal(openCodeWanted({ config: config({ model: 'amazon-bedrock/us.xai.grok-4.7' }), memo: memo() }), true, 'the model setting names an OpenCode model');
+  assert.equal(openCodeWanted({ config: config({ openCodeNewConversationModel: 'amazon-bedrock/us.xai.grok-4.7' }), memo: memo() }), true, 'a model is set for new OpenCode conversations');
 });
 
 test('the chat host notes the missing OpenCode by it', () => {

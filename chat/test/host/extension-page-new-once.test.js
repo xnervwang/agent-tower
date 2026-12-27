@@ -42,7 +42,7 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { 
 const sessions = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')).sessions); } catch (_) { return []; } };
 
 test("a page's New session clicked again while its new conversation is starting does not start a second one", async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-large';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-large';
   extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

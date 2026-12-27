@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.15.0 - 2026-12-27
+
+### New
+
+- For Claude Code, Codex, OpenCode and Antigravity, new conversations start with the model and effort set for that agent, or the last-used values where the settings are empty. **Set as default for new conversations**, the last item in the model menu, saves both current values to the agent's settings.
+
+### Changes
+
+- In the **Conversations** sidebar, an archived conversation stays in **Archived sessions** when it receives a message or runs again. **Unarchive** moves it back to **Ungrouped**.
+- On update, Agent Tower uses the value of `agentTower.chat.model` to set the default model for new conversations with the agent named in that value, then removes the old setting.
+
 ## 2.14.3 - 2026-12-26
 
 ### Changes

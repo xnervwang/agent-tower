@@ -25,6 +25,9 @@
  *   extensionPath        the folder of Codex's VS Code extension (openai.chatgpt) as this VS Code reports it, given
  *                        when it is installed: the engine starts the codex it ships (src/engines/codex/index.js
  *                        defaultProgram), also where VS Code keeps extensions outside the home folder (--extensions-dir)
+ *   newModel, newEffort  agentTower.chat.codexNewConversationModel and codexNewConversationEffort (new-settings.js), ''
+ *                        for the last one used: the model and effort of new conversations (src/engines/start-choice.js);
+ *                        while one is set, a pick in a conversation leaves that one of config.toml's keys alone
  *
  * Both of those start a turn nobody asked for, so they are off in Restricted Mode. Otherwise the token mode decides
  * (../src/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
@@ -36,6 +39,7 @@
  */
 const brand = require('../brand');
 const tokenMode = require('../../../src/token-mode');
+const newSettings = require('./new-settings');
 
 const KEYS = Object.freeze({
   wakeUps: `${brand.prefix}.codex.wakeUps`,
@@ -107,6 +111,7 @@ function codexSettings(vscode, { zone } = {}) {
     tellTimeZone: byMode !== null ? byMode : c.get('tellCodexYourTimeZone', true) !== false,
     ...(timeZone ? { timeZone } : {}),
     ...(extensionPathOf(vscode) ? { extensionPath: extensionPathOf(vscode) } : {}),
+    ...newSettings.newSettings(vscode, 'codex'),
   };
 }
 
@@ -118,7 +123,7 @@ const OWN = Object.freeze(['codex.contextWindow', 'codex.skillsListBudget', 'cod
 function affects(e) {
   if (!e || typeof e.affectsConfiguration !== 'function') return false;
   return OWN.some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`)) || Object.values(KEYS).some((k) => e.affectsConfiguration(k))
-    || e.affectsConfiguration(tokenMode.SETTING);
+    || e.affectsConfiguration(tokenMode.SETTING) || newSettings.affects(e, 'codex');
 }
 
 function onDidChangeSettings(vscode, fn) {

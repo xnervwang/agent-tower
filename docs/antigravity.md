@@ -33,7 +33,7 @@ The models you can choose on the chat page depend on the Google account or API k
 
 The mode picker next to the send button lists the modes `agy` offers: Default, Accept edits, Auto and Plan. When you open the mode picker, each mode's description appears under its name. Press Shift+Tab in the message box to switch to the next mode. What you choose in either picker during a turn applies from your next message.
 
-Agent Tower names an Antigravity model `antigravity/<model>`, where `<model>` is the ID from `agy`. The command **Agent Tower: Choose Model for New Conversations** lists the models of every agent and saves the one you pick in `agentTower.chat.model`; you can also write that form there yourself.
+Agent Tower names an Antigravity model `antigravity/<model>`, where `<model>` is the ID from `agy`. New Antigravity conversations start with the model and the thinking level you used last, or with `agentTower.chat.antigravityNewConversationModel` (an ID from `agy`, without `antigravity/`) and `agentTower.chat.antigravityNewConversationEffort` where you set them: [Model and effort of new conversations](chat.md#model-and-effort-of-new-conversations). **Agent Tower: Choose Model for New Conversations** lists the models of every agent and sets the first of the two to the Antigravity model you pick.
 
 ## Messages sent while a turn runs
 
@@ -53,7 +53,8 @@ If `agy` hasn't ended the turn by then, Agent Tower ends it. The conversation sh
 | --- | --- | --- |
 | `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | Ways to start `agy`, each with a program, arguments and environment variables: [Choose how agy starts](antigravity-setup.md#choose-how-agy-starts) |
 | `agentTower.chat.engine` | `auto` | Until you pick an agent on the **New** bar, `antigravity` selects Antigravity there, and `auto` the first agent whose program Agent Tower finds: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
-| `agentTower.chat.model` | empty | The model of new conversations, written `antigravity/<model>` for an Antigravity model: [Models, thinking level and mode](#models-thinking-level-and-mode) |
+| `agentTower.chat.antigravityNewConversationModel` | empty | The model new Antigravity conversations start with, an ID from `agy`; empty for the one you used last: [Model and effort of new conversations](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.antigravityNewConversationEffort` | empty | The thinking level new Antigravity conversations start with; empty for the one you used last with the model: [Model and effort of new conversations](chat.md#model-and-effort-of-new-conversations) |
 | `agentTower.chat.runInBackground` | `true` | Runs `agy` in Agent Tower's background process, which the windows on the machine share; off, each window runs its own `agy`: [When Agent Tower starts and stops agy](#when-agent-tower-starts-and-stops-agy) |
 | `agentTower.chat.tellAntigravityYourTimeZone` | `true` | Tells Antigravity's model your time zone when it differs from that of the machine `agy` runs on. Applies only in the Custom [token mode](token-costs.md) |
 

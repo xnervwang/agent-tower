@@ -12,8 +12,9 @@
  * { binaryPath, env, permissions, disabledProviders, root, configs, config, scratch }. `configs` holds the inline
  * configuration for each OpenCode line ({ 1: ..., 2: ... }) where the window's `config` was a function of the line;
  * `scratch` says that a write in a conversation's own scratch folder (chat/src/workplan scratchDir) is allowed without
- * asking, which the window gives as its quietFolder function. Antigravity's context has nothing of its own beyond its
- * channels and storage folder: its engine (src/engines/antigravity) reads no settings object.
+ * asking, which the window gives as its quietFolder function. Antigravity's context has its channels, its storage folder
+ * and antigravitySettings, whose model and effort of new conversations only the router reads
+ * (src/engines/start-choice.js): its engine (src/engines/antigravity) reads no settings object.
  *
  * A configure also carries the window's environment (windowEnv()), which the host keeps in memory only, with
  * SSH_AUTH_SOCK pointing at run/<host>/ssh-agent.sock, a link to the agent socket of the window that configured last,
@@ -22,8 +23,8 @@
  * inside withEnv(): a program started from there gets that environment as ctx.env. Outside it, ctx.env is the
  * environment of the window that configured last.
  *
- * Each window's channels and Claude Code's, Codex's and OpenCode's own settings (claudeSettings, codexSettings,
- * opencodeSettings) are kept for that
+ * Each window's channels and Claude Code's, Codex's, OpenCode's and Antigravity's own settings (claudeSettings,
+ * codexSettings, opencodeSettings, antigravitySettings) are kept for that
  * window the same way: what a conversation does reads the values of the window whose environment it runs with, so a
  * window's launch of Claude Code, a workspace's value of a window setting, or the window's own name, applies only to
  * work that runs with that window. A window that configures again carries its earlier environment along (update's

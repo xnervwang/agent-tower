@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.14.3",
+  "version": "2.15.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -2030,10 +2030,45 @@
           "scope": "application",
           "markdownDescription": "%agentTower.supervisors.noticeBatchMinutes.description%"
         },
-        "agentTower.chat.model": {
+        "agentTower.chat.claudeNewConversationModel": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, antigravity/<model> for Antigravity, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. If this setting doesn't name an OpenCode model, a new OpenCode conversation uses the last OpenCode model you picked on a chat page or with Choose Model for New Conversations. If you chose an effort level for that model on a chat page, the conversation starts at the last level you chose. Without an OpenCode model in this setting, you see the chat page's prompt to choose a model at your first message only in two cases: you haven't picked one yet, or OpenCode no longer lists your last pick. If this setting names a model for one agent, choosing another model for the same agent from a chat page's model menu updates the value at its current scope (user or workspace). Other menu picks leave it unchanged, as do model changes made by a supervisor. Agent Tower saves your choice at an OpenCode first-message prompt in this setting only when agentTower.chat.engine is opencode. Picking a model on the OpenCode chat page does not change which agent New Conversation starts."
+          "markdownDescription": "Leave empty to start new Claude Code conversations with the model you used last. To use a fixed model, enter a Claude Code alias such as `sonnet` or `opus`, or a full model ID without the `claude/` prefix."
+        },
+        "agentTower.chat.claudeNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Claude Code conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model offers: `low`, `medium`, `high`, `xhigh` or `max`."
+        },
+        "agentTower.chat.codexNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Codex conversations with `model` from `config.toml`, or with Codex's default model if the file names none. To use a fixed model, enter a Codex model ID such as `gpt-5.5` without the `codex/` prefix."
+        },
+        "agentTower.chat.codexNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Codex conversations with the effort you used last with the conversation's model, or with `model_reasoning_effort` from `config.toml` if you haven't chosen an effort for it. To use a fixed effort, enter a level the Codex model list gives that model, such as `low`, `medium` or `high`."
+        },
+        "agentTower.chat.antigravityNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Antigravity conversations with the model you used last. To use a fixed model, enter the model ID that `agy` lists without the `antigravity/` prefix."
+        },
+        "agentTower.chat.antigravityNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Antigravity conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model."
+        },
+        "agentTower.chat.openCodeNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new OpenCode conversations with the model you used last, the first row of **Recent models**. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`."
+        },
+        "agentTower.chat.openCodeNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new OpenCode conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -2049,7 +2084,7 @@
           ],
           "default": "auto",
           "scope": "application",
-          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
+          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.openCodeNewConversationModel. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
         },
         "agentTower.chat.autosave": {
           "type": "boolean",
@@ -2192,7 +2227,7 @@
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower checks your machine for Claude Code, Codex, Antigravity and OpenCode in that order, selecting the first program it finds or using OpenCode if it finds none. Setting `claude`, `codex`, `antigravity` or `opencode` selects that agent just as picking it on the bar would, and the bar keeps that selection when you switch back to `auto`. The bar skips an agent turned off in `#agentTower.sessions.newConversationAgents#`. This setting does not change which agent starts when you run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** or **New OpenCode Conversation**. `#agentTower.chat.model#` sets the model for new conversations; its description says which agent each value is for."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower checks your machine for Claude Code, Codex, Antigravity and OpenCode in that order, selecting the first program it finds or using OpenCode if it finds none. Setting `claude`, `codex`, `antigravity` or `opencode` selects that agent just as picking it on the bar would, and the bar keeps that selection when you switch back to `auto`. The bar skips an agent turned off in `#agentTower.sessions.newConversationAgents#`. This setting does not change which agent starts when you run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** or **New OpenCode Conversation**. Each agent's own settings, such as `#agentTower.chat.claudeNewConversationModel#`, set the model and effort of its new conversations, and none of them selects an agent."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
@@ -2239,13 +2274,13 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Whether this setting is on or off, picking a model in a Claude Code conversation saves it in Claude Code's user settings as the default for new conversations, as its own panel does. By default, the conversation also keeps your choice when you reopen it, but if you turn this setting off, it reopens with Claude Code's default model. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
+          "markdownDescription": "Whether this setting is on or off, picking a model in a Claude Code conversation saves it in Claude Code's user settings as the default for new conversations, as its own panel does, unless `#agentTower.chat.claudeNewConversationModel#` sets a model. By default, the conversation also keeps your choice when you reopen it, but if you turn this setting off, it reopens with Claude Code's default model. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
         },
         "agentTower.chat.rememberEffortPerConversation": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "When you pick an effort other than Max on a Claude Code chat page, Claude Code saves it in its user settings as the default for new conversations on the model you're using. This happens whether this setting is on or off. Claude Code's own panel saves it the same way. By default, you keep your chosen effort when you reopen a conversation; if you turn this setting off, you get Claude Code's default effort for the conversation's model instead. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
+          "markdownDescription": "When you pick an effort other than Max on a Claude Code chat page, Claude Code saves it in its user settings as the default for new conversations on the model you're using, unless `#agentTower.chat.claudeNewConversationEffort#` sets an effort. This happens whether this setting is on or off. Claude Code's own panel saves it the same way. By default, you keep your chosen effort when you reopen a conversation; if you turn this setting off, you get Claude Code's default effort for the conversation's model instead. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
         },
         "agentTower.chat.claude.usePythonEnvironment": {
           "type": "boolean",

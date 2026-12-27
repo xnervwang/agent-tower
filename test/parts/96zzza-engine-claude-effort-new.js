@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The model and effort new Claude Code conversations start with, as Claude Code's panel leaves them (src/engines/claude
- * index.js setOption and keepModelForNew, conversation.js saveEffortDefault), against the stand-in program of
+ * index.js setModel and setOption, conversation.js saveEffortDefault), against the stand-in program of
  * 96b-engine-claude.js, which here also takes update_settings when FAKE_UPDATE_SETTINGS is set:
  *
  *   an effort picked in a conversation   kept for it, and saved as the default for new conversations through the
@@ -13,7 +13,9 @@
  *                                        the program runs on); Max is not saved, nor a supervisor's change
  *   a program that refuses the request   the level is written to the user settings.json, as the panel writes it then
  *   no program running                   the level is saved once the next one starts
- *   Choose Model for New Conversations   its model is the `model` user setting; Default takes the key out
+ *   the settings of new conversations  while the window fixes the model or the effort of new conversations
+ *                                        (claudeSettings() newModel, newEffort), a pick in a conversation is its own
+ *                                        alone: the `model` user setting and the saved level are left as they are
  *   the conversation host                passes a change for one conversation alone (`forNew` false) on from a window
  *                                        to the engine, and makes the changes of its own supervisors such changes
  */
@@ -44,7 +46,7 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.writeFileSync(fake, `'use strict';\n(${source})();\n`);
 
   /* An engine whose one channel runs the stand-in; `takes` whether it takes update_settings. */
-  const make = (name, takes) => {
+  const make = (name, takes, window = null) => {
     const config = path.join(dir, `${name}-config`);
     fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
     const log = path.join(dir, `${name}.jsonl`);
@@ -52,7 +54,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EFFORT_LEVEL']) delete env[k];
     const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Fake', FAKE_CLAUDE_LOG: log, ...(takes ? { FAKE_UPDATE_SETTINGS: '1' } : {}) } };
-    const engine = createEngine({ env, storageDir: path.join(dir, `${name}-storage`), channels: () => [chan], log: () => {} });
+    const engine = createEngine({ env, storageDir: path.join(dir, `${name}-storage`), channels: () => [chan], log: () => {}, ...(window ? { claudeSettings: window } : {}) });
     const updates = () => fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.updated).map((r) => r.updated);
     const settings = () => { try { return JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')); } catch (_) { return {}; } };
     const choices = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, `${name}-storage`, 'claude-choices.json'), 'utf8')); } catch (_) { return {}; } };
@@ -84,10 +86,28 @@ module.exports = async ({ eq, tmp, root }) => {
       eq(!!(await until(() => h.updates().length === 2)), true, 'the next program is told');
       eq(h.updates()[1], { source: 'userSettings', settings: { effortLevel: 'medium' } }, 'the level picked while none ran');
 
-      await h.engine.keepModelForNew('claude/claude-fake-2');
-      eq(h.settings().model, 'claude-fake-2', 'Choose Model for New Conversations saves its model as the model user setting');
-      await h.engine.keepModelForNew('claude/default');
-      eq('model' in h.settings(), false, 'and Default takes the key out');
+      c.dispose();
+    }
+
+    /* ---------- the window fixes the model and the effort of new conversations ---------- */
+    {
+      let fixed = { newModel: 'default', newEffort: 'high' };
+      const h = make('fixed', true, () => fixed);
+      engines.push(h.engine);
+      const c = await h.engine.createSession(h.cwd, {});
+      await withTimeout(c.send('hi'), 20000, 'the first message');
+      await withTimeout(c.setOption('effort', 'low'), 10000, 'picking Low');
+      await withTimeout(c.setModel('claude/claude-fake-2'), 10000, 'picking Fake Two');
+      eq([h.updates(), 'model' in h.settings()], [[], false], 'with both fixed, neither the level nor the model picked is saved for new conversations');
+      eq((h.choices()[c.id] || {}).effort, 'low', 'the level is still kept for the conversation');
+      fixed = { newEffort: 'high' };
+      await withTimeout(c.setModel('claude/default'), 10000, 'picking Default');
+      await withTimeout(c.setModel('claude/claude-fake-2'), 10000, 'picking Fake Two again');
+      eq(h.settings().model, 'claude-fake-2', 'with the model left to the last one used, a model picked is the model user setting again');
+      fixed = {};
+      await withTimeout(c.setModel('claude/default'), 10000, 'picking Default');
+      await withTimeout(c.setOption('effort', 'medium'), 10000, 'picking Medium');
+      eq(h.updates(), [{ source: 'userSettings', settings: { effortLevel: 'medium' } }], 'and with the effort left to it too, the level picked is saved through the program');
       c.dispose();
     }
 

@@ -240,6 +240,10 @@
       en: ['New OpenCode conversations get your last model and effort.'],
       zh: ['新开的 OpenCode 对话沿用你上次选的模型，思考强度也按模型记住。'],
       'zh-tw': ['新開的 OpenCode 對話沿用你上次選的模型，思考強度也依模型記住。'] }),
+    tip('new-conversation-default', 'chat.md#model-and-effort-of-new-conversations', [], {
+      en: ['Fix what new conversations start with from the model menu.'],
+      zh: ['在模型菜单里把当前模型和思考强度定为新对话的默认。'],
+      'zh-tw': ['在模型選單裡把目前的模型和思考強度設為新對話的預設。'] }),
     tip('claude-effort-default', 'claude.md#per-conversation', [], {
       en: ['An effort below Max sets the Claude Code model\'s default.'],
       zh: ['在 Claude Code 选的思考强度（Max 除外）会成为该模型新对话的默认。'],

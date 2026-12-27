@@ -47,7 +47,7 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { 
 const recents = (panel) => panel.webview.posted.filter((m) => m.type === 'recent').map((m) => m.items.map((it) => it.id));
 
 test('an empty page left open lists a conversation made since it opened, and a page with a conversation in it is not given the list again', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

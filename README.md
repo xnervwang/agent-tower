@@ -59,6 +59,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
 - [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**
+- [Model menu](docs/chat.md#model-and-effort-of-new-conversations) on every chat page: **Set as default for new conversations**
 - [Show Latest Changes](docs/claude.md#changed-files)
 - [Resolve Merge Conflicts](docs/chat.md#commands)
 

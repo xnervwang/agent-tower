@@ -713,7 +713,7 @@ async function main() {
   const mainWindow = windowOf(guardCodex(p.exts, p.codexHome, p.folder).bare, env);
   /* The steps run with the engines in the window; lib/agent-host.js turns the conversation host on for its own. */
   const ccPrepared = ccCompare.wanted(picked) ? ccCompare.prepare({ root, home: p.home, folder: p.folder, corpus }) : null;
-  writeSettings(p.user, { ...(ccPrepared ? ccPrepared.settings : {}), 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
+  writeSettings(p.user, { ...(ccPrepared ? ccPrepared.settings : {}), 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
     ...(real ? { 'agentTower.chat.bedrock.profile': AWS.profile, 'agentTower.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}), ...mainWindow.settings });
 
   const steps = [];
@@ -797,7 +797,7 @@ async function main() {
     const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${pkg} for window ${name} failed: ${r.out}`);
     if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
-    writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
+    writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
     await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
@@ -830,7 +830,7 @@ async function main() {
         const pkg = first || vsix;
         const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
-        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
+        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
         installed = true;
       }
       const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}-${Date.now()}.log`) });
@@ -4285,7 +4285,7 @@ async function main() {
               for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
               const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
               if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
-              writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
+              writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
               installed = true;
             }
             const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-detach-${Date.now()}.log`) });
@@ -4317,7 +4317,7 @@ async function main() {
         }
         /* With the Marketplace in reach, VS Code puts Claude Code's own release in the place of its stand-in a few seconds
            after the start, with its updates turned off as well: the window gets a proxy that answers nothing. */
-        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
           'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-icons-${name}.log`) });
         const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
@@ -4338,7 +4338,7 @@ async function main() {
       for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
       const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
       if (r.status !== 0) throw new Error(`installing ${vsix} for the logos' window failed: ${r.out}`);
-      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+      writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
         'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'], ...logos.settings(root) });
       const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-logos.log') });
       const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
@@ -4349,9 +4349,9 @@ async function main() {
     }
     if (!real && step('new-entries')) {
       /* lib/new-entries.js gets its own window on its own folder, as agent-logos does, with the stand-ins as the
-         agents' channels. agentTower.chat.engine is auto and agentTower.chat.model an OpenCode model, which picks no
-         agent: before anything is picked on the New bar, the bar and every way of starting a conversation use Claude
-         Code, the first agent found. */
+         agents' channels. agentTower.chat.engine is auto and agentTower.chat.openCodeNewConversationModel a model,
+         which picks no agent: before anything is picked on the New bar, the bar and every way of starting a
+         conversation use Claude Code, the first agent found. */
       const logos = require('./lib/agent-logos');
       const entries = require('./lib/new-entries');
       const homes = cleanEnv(path.join(root, 'home-entries'), {});
@@ -4363,7 +4363,7 @@ async function main() {
       for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
       const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
       if (r.status !== 0) throw new Error(`installing ${vsix} for the new entries' window failed: ${r.out}`);
-      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'auto', 'agentTower.chat.runInBackground': false,
+      writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'auto', 'agentTower.chat.runInBackground': false,
         'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'], ...logos.settings(root) });
       const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-entries.log') });
       const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
@@ -4387,7 +4387,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
           installed = true;
         }
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-reveal-${Date.now()}.log`) });
@@ -4434,7 +4434,7 @@ async function main() {
         const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
         /* Breadcrumbs would put this run's temporary folders in the picture of the settings file. */
-        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, 'breadcrumbs.enabled': false, ...oldSettings.OLD });
+        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, 'breadcrumbs.enabled': false, ...oldSettings.OLD });
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-old-settings.log') });
         const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
@@ -4458,7 +4458,7 @@ async function main() {
         if (r.status !== 0) throw new Error(`installing ${x} for the official tabs' window failed: ${r.out}`);
       }
       /* No Marketplace, so that VS Code puts no release of Claude Code Plus in the place of its stand-in. */
-      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+      writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
         'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
       const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-official-move.log') });
       const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
@@ -4488,7 +4488,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the host-autostop window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
           installed = true;
         }
@@ -4518,7 +4518,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the host-autostop-reload window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
           installed = true;
         }
@@ -4548,7 +4548,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the host-wake window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
             'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')],
               env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: path.join(ROOT, 'test', 'fake-codex', 'host-wake.js'), FAKE_CODEX_WAKE_FILE: path.join(root, 'hostwake-codex-threads.json') } }] });
@@ -4583,7 +4583,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the scheduled-map window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, 'agentTower.chat.scheduledTasks': true });
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, 'agentTower.chat.scheduledTasks': true });
           installed = true;
         }
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-schedmap-${Date.now()}.log`) });
@@ -4617,7 +4617,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the temp-close window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_PROFILE: 'tempclose' } }],
             'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
           installed = true;
@@ -4656,7 +4656,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the temp-mark window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
             'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
           installed = true;
@@ -4698,7 +4698,7 @@ async function main() {
         for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
         const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${vsix} for the retitle-shells window failed: ${r.out}`);
-        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
           'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
           'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-retitle-shells-${Date.now()}.log`) });
@@ -4736,7 +4736,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], kEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the mode line's window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
           installed.add(name);
         }
         const two = await open({ exe, profile: q, env: kEnv, playwright, log: path.join(OUT, `vscode-mode-kept-${name}-${Date.now()}.log`) });
@@ -4826,7 +4826,7 @@ async function main() {
           for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-other-process window failed: ${r.out}`);
-          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+          writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
             'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }] });
           installed = true;
         }
@@ -4856,7 +4856,7 @@ async function main() {
       for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
       const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], dEnv);
       if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-list-data-dir window failed: ${r.out}`);
-      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+      writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
       const openD = () => open({ exe, profile: q, env: dEnv, playwright, log: path.join(OUT, `vscode-list-data-${Date.now()}.log`) });
       await require('./lib/claude-list-rows').runDataDir({ check, shot, until, sleep, folder: p.folder, home: homeD, user: q.user, open: openD });
     }

@@ -5,8 +5,10 @@
 'use strict';
 /*
  * An archived conversation that is used again (src/session-list.js, src/session-rules.js): while it is open it shows no
- * countdown to its deletion, and once the user writes in it, it leaves Archived as Unarchive would take it out, for each
- * of the three agents. A conversation unarchived by hand is not archived again by the next hourly pass.
+ * countdown to its deletion, and it stays in Archived however it is used, for each of the four agents: opened, written
+ * in from its tab or from another program, or woken into a turn by a message the user did not type (a supervisor's, a
+ * scheduled prompt, a background job's notice), which the list sees only as the conversation's newer activity. Only
+ * Unarchive takes it out. A conversation unarchived by hand is not archived again by the next hourly pass.
  */
 const path = require('path');
 
@@ -61,13 +63,13 @@ module.exports = async ({ eq, tmp, root }) => {
   const sectionOf = (list, sourceId, id) => (list.model().sections.find((s) => s.key !== 'closed' && s.rows.some((r) => r.s === sourceId && r.id === id)) || {}).key || '';
   const rowOf = (list, sourceId, id) => list.model().sections.filter((s) => s.key !== 'closed').flatMap((s) => s.rows).find((r) => r.s === sourceId && r.id === id) || null;
 
-  for (const sourceId of ['claude-code', 'codex', 'opencode']) {
+  for (const sourceId of ['claude-code', 'codex', 'opencode', 'antigravity']) {
     const t = setup();
-    const src = source(sourceId, [conv('used'), conv('peeked'), conv('elsewhere')]);
+    const src = source(sourceId, [conv('used'), conv('peeked'), conv('elsewhere'), conv('woken')]);
     t.entries.push({ id: sourceId, source: src });
     const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
     const st = list.store();
-    st.archive([[sourceId, 'used'], [sourceId, 'peeked'], [sourceId, 'elsewhere']], true);
+    st.archive([[sourceId, 'used'], [sourceId, 'peeked'], [sourceId, 'elsewhere'], [sourceId, 'woken']], true);
     st.swept();
     st.flush();
     clock = now0 + 60e3;
@@ -76,40 +78,27 @@ module.exports = async ({ eq, tmp, root }) => {
     const opened = rowOf(list, sourceId, 'used');
     eq([sectionOf(list, sourceId, 'used'), !!opened && opened.time, !!opened && opened.due], ['archived', '1mo', false],
       `${sourceId}: an archived conversation opened from Archived stays there, and its row shows its last activity, not a countdown`);
-    /* The user writes in two of them: in the tab of one, and in another program for the third. */
+    /* The user writes in one in its tab, and in another in another program; a third runs a turn it was woken into. */
     clock = now0 + 120e3;
     Object.assign(src.sessions[0], { lastUserAt: now0 + 110e3, lastActiveAt: now0 + 115e3, lastReplyAt: now0 + 115e3, viewedAt: now0 + 115e3 });
     Object.assign(src.sessions[2], { lastUserAt: now0 + 100e3, lastActiveAt: now0 + 105e3, lastReplyAt: now0 + 105e3, viewedAt: now0 + 105e3,
       elsewhere: [{ kind: 'terminal', label: 'terminal pts/1' }] });
+    Object.assign(src.sessions[3], { lastUserAt: now0 + 90e3, lastActiveAt: now0 + 118e3, running: true, activity: 'working' });
     await list.refresh({ relist: true });
     st.flush();
-    eq([sectionOf(list, sourceId, 'used'), st.record(sourceId, 'used').archived, sectionOf(list, sourceId, 'elsewhere'), st.record(sourceId, 'elsewhere').archived],
-      ['ungrouped', false, 'ungrouped', false],
-      `${sourceId}: once the user writes in it, in its tab here or in another program, it leaves Archived, and the record says it is not archived`);
-    eq([sectionOf(list, sourceId, 'peeked'), st.record(sourceId, 'peeked').archived], ['archived', true],
-      `${sourceId}: one only opened, with no message since it was archived, stays archived`);
-    list.dispose();
-  }
-
-  /* A message from before the archive does not bring it back, nor is anything written in Restricted Mode. */
-  {
-    const t = setup();
-    const src = source('codex', [conv('late', { lastUserAt: now0 - 10e3, lastActiveAt: now0 - 5e3, lastReplyAt: now0 - 5e3, viewedAt: now0 - 5e3 })]);
-    t.entries.push({ id: 'codex', source: src });
-    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
-    list.store().archive([['codex', 'late']], true);
-    list.store().swept();
-    list.store().flush();
-    clock = now0 + 60e3;
+    const where = (id) => [sectionOf(list, sourceId, id), st.record(sourceId, id).archived];
+    eq([where('used'), where('elsewhere'), where('woken'), where('peeked')],
+      [['archived', true], ['archived', true], ['archived', true], ['archived', true]],
+      `${sourceId}: written in from its tab or from another program, or running a turn it was woken into, an archived conversation stays in Archived, as one only opened does`);
+    clock = now0 + 3 * 3600e3;
+    await list.sweep();
     await list.refresh({ relist: true });
-    eq(sectionOf(list, 'codex', 'late'), 'archived', 'archived after the user\'s last message: it stays archived');
-    t.control.state.trusted = false;
-    Object.assign(src.sessions[0], { lastUserAt: now0 + 50e3 });
+    st.flush();
+    eq(where('used'), ['archived', true], `${sourceId}: and stays there through the hourly pass`);
+    await list.act('unarchive', [JSON.stringify([sourceId, 'used'])]);
+    st.flush();
     await list.refresh({ relist: true });
-    eq([sectionOf(list, 'codex', 'late'), list.store().record('codex', 'late').archived], ['archived', true], 'in Restricted Mode a message does not unarchive it');
-    t.control.state.trusted = true;
-    await list.refresh({ relist: true });
-    eq(sectionOf(list, 'codex', 'late'), 'ungrouped', 'and once the workspace is trusted it does');
+    eq(where('used'), ['ungrouped', false], `${sourceId}: Unarchive takes it out to Ungrouped`);
     list.dispose();
   }
 

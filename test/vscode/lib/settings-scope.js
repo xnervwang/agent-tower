@@ -90,7 +90,16 @@ const WINDOW = Object.freeze([
   'agentTower.sessions.newConversationAgents',
   'agentTower.temporaryConversations.deleteAfterMinutes',
   'agentTower.messages.maxPerTenMinutes',
-  'agentTower.chat.model',
+  /* The model and effort of each agent's new conversations, which may differ by workspace as the one model setting
+     before them could. */
+  'agentTower.chat.claudeNewConversationModel',
+  'agentTower.chat.claudeNewConversationEffort',
+  'agentTower.chat.codexNewConversationModel',
+  'agentTower.chat.codexNewConversationEffort',
+  'agentTower.chat.antigravityNewConversationModel',
+  'agentTower.chat.antigravityNewConversationEffort',
+  'agentTower.chat.openCodeNewConversationModel',
+  'agentTower.chat.openCodeNewConversationEffort',
   'agentTower.chat.autosave',
   'agentTower.chat.hideOnboarding',
   'agentTower.chat.dailyTip',

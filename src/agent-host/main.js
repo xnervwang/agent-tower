@@ -196,7 +196,9 @@ function main(argv = process.argv.slice(2)) {
     /* A window's list of one engine's conversations names that engine (list-wanted.js): the others start nothing for it. */
     makeBackend: () => {
       const { createBackend } = require('../engines');
-      return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log }));
+      /* The models and efforts used last, which the windows keep, for the new conversations the host starts itself. */
+      const kept = require('../engines/start-choice').createKept({ log });
+      return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log, kept }));
     },
     onConfigure: (params, previous, from, opts) => {
       contexts.update(params, previous, from, opts);

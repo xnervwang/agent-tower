@@ -4,8 +4,8 @@
 
 /* An archived conversation of each agent that is in use: open in a tab here (Codex), in its agent's sidebar here
    (Claude Code) and in a terminal (OpenCode). Archived, each shows the time since its last message rather than the
-   time left; once the user writes in it, it goes back to Ungrouped. The three are added for this step and taken out
-   at its end, so that the steps after it see the list they had. */
+   time left; written in, it stays in Archived, and only Unarchive takes it back to Ungrouped. The three are added for
+   this step and taken out at its end, so that the steps after it see the list they had. */
 module.exports = {
   order: 680,
   window: 'main',
@@ -67,8 +67,15 @@ module.exports = {
     await patch('re-cx', { lastUserAt: wrote, lastActiveAt: wrote });
     await setOther('claude', [...others.claude, quiet('re-cc', R.claude, { lastUserAt: wrote, lastActiveAt: wrote })]);
     await setOther('opencode', [...others.opencode, quiet('re-oc', R.opencode, { lastUserAt: wrote, lastActiveAt: wrote, elsewhere: term })]);
+    /* The list reads the conversations again a few times while the step waits, so that a move out of Archived would
+       have shown by then. */
+    await sleep(4000);
+    const kept = await slWait((r) => Object.values(R).every((t) => slFind(r, t, 'archived') && !slFind(r, t, 'ungrouped')));
+    check(!!kept, 'written in, in its tab, in its sidebar or in the terminal, each of the three stays in Archived',
+      kept ? kept.filter((x) => Object.values(R).includes(x.title)) : await slRows().catch(() => null));
+    for (const t of Object.values(R)) await slAct(t, 'unarchive');
     const back = await slWait((r) => Object.values(R).every((t) => slFind(r, t, 'ungrouped') && !slFind(r, t, 'archived')));
-    check(!!back, 'once the user writes in it, each of the three leaves Archived for Ungrouped, as Unarchive takes it there',
+    check(!!back, 'and Unarchive takes each back to Ungrouped',
       back ? back.filter((x) => Object.values(R).includes(x.title)) : await slRows().catch(() => null));
     await conversations(mine);
     await setOther('claude', others.claude);

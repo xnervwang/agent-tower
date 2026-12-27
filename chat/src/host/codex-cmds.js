@@ -44,7 +44,7 @@
  *                                           (`cmdIfMultiline`), Ctrl or Cmd+Enter sends (`cmdAlways`). Unset, a Codex
  *                                           page follows agentTower.chat.useCtrlEnterToSend as the other pages do
  *   missing program                         whether the session list says Codex was not found (codexWanted): once Codex
- *                                           is the agent of new conversations, a model setting names a Codex model, or
+ *                                           is the agent of new conversations, a model is set for new Codex conversations, or
  *                                           Codex has kept conversations on this machine (its CODEX_HOME's sessions)
  *   the sidebar's home page                 while Codex is the agent of new conversations and the sidebar's empty view
  *                                           shows its home page (Codex wants a sign-in, or no new conversation's page
@@ -267,7 +267,9 @@ function enterBehavior(config) {
  *   codexEngine()           optional: Codex's engine, or null while it has not started
  *   conversationOf(id)      optional: the conversation `id` open in this window, or null
  *   tellPage(id, msg)       optional: posts `msg` to the page of conversation `id` once it is ready
- *   newModel()              optional: the model the setting names for new conversations ('codex/…' or '')
+ *   newModel()              optional: what new Codex conversations start with besides config.toml: { model, effort,
+ *                           efforts }, the model ('codex/…' or '') and effort the settings of new conversations fix, and
+ *                           the efforts used last by model (src/engines/start-choice.js)
  *   findFiles(query)        optional: Promise of the window's files for an @ ([{ path, rel, name, folder? }])
  *   ideContext              optional: the IDE context switch every chat page shares, { on(), set(on), text(cwd) }
  *   sound                   optional: the chimes every chat page shares, { on(), set(on) }, which the home page's
@@ -727,9 +729,11 @@ function createCodexCmds(deps) {
     let later = null;
     try {
       const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
-      const named = typeof deps.newModel === 'function' ? String(deps.newModel() || '') : '';
+      const given = typeof deps.newModel === 'function' ? deps.newModel() : null;
+      const named = given && typeof given === 'object' ? given : {};
       if (e && typeof e.newConversationModel === 'function') {
-        const asked = Promise.resolve(e.newConversationModel({ cwd, model: /^codex\//.test(named) ? named : '' }));
+        const asked = Promise.resolve(e.newConversationModel({ cwd, model: /^codex\//.test(String(named.model || '')) ? String(named.model) : '',
+          effort: String(named.effort || ''), efforts: named.efforts && typeof named.efforts === 'object' ? named.efforts : {} }));
         const waiting = {};
         const first = await Promise.race([asked, new Promise((ok) => setTimeout(() => ok(waiting), HOME_MODEL_WAIT_MS))]);
         if (first === waiting) { modelState = 'loading'; later = asked.then(() => {}, () => {}); } else model = first;
@@ -974,7 +978,7 @@ function createCodexCmds(deps) {
     let c = null;
     try { c = config(); } catch (_) { c = null; }
     if (c && String(c.get('engine') || '') === 'codex') return true;
-    if (c && /^codex\//.test(String(c.get('model') || ''))) return true;
+    if (c && String(c.get('codexNewConversationModel') || '').trim()) return true;
     return codexKept();
   }
 

@@ -68,7 +68,9 @@ const FIELDS = Object.freeze({
      (chat/src/host/codex-cmds.js LENS_AGENTS). Only an engine package.json declares can be offered. */
   commentLens: 'boolean',
   /* The field of its EngineContext that gives its own settings object (claudeSettings, codexSettings,
-     opencodeSettings), which the conversation host carries for each window (src/agent-host/context.js); '' for none. */
+     opencodeSettings, antigravitySettings), which the conversation host carries for each window
+     (src/agent-host/context.js); '' for none. Each has newModel and newEffort, the settings of the agent's new
+     conversations, which the router reads (src/engines/start-choice.js). */
   ownSettings: 'string',
   /* The file a folder's instructions are in for it (Open Instructions, chat/src/host/page-entries.js). */
   instructions: 'string',
@@ -139,6 +141,14 @@ const FIELDS = Object.freeze({
      runs; one that finds a turn begun as it is about to send waits for it again for an engine that steers, and for one
      that queues sends, taking the turn after the running one as the run's (src/agent-host/schedule-dispatch.js). */
   midTurnMessage: 'string',
+  /* Its name at the head of the settings of its own alone, as agentTower.chat.<name>NewConversationModel and
+     ...NewConversationEffort, the model and effort of its new conversations (src/engines/start-choice.js). */
+  settingsName: 'string',
+  /* Whether Agent Tower keeps the model, and the effort by model, its new conversations used last, which the agent's
+     own files keep for the others (Claude Code's settings.json keeps both, Codex's config.toml one model and one
+     effort): src/engines/start-choice.js. */
+  keepsLastModel: 'boolean',
+  keepsLastEffort: 'boolean',
 });
 /* The values of midTurnMessage. */
 const MID_TURN = Object.freeze(['steer', 'queue']);
@@ -187,6 +197,9 @@ const ENGINES_GIVEN = [
     startsWithoutWindow: true,
     /* Its program takes a message sent during a turn in after a tool's result (src/engines/contract.js send). */
     midTurnMessage: 'steer',
+    settingsName: 'claude',
+    keepsLastModel: false,
+    keepsLastEffort: false,
   },
   {
     id: 'codex',
@@ -231,6 +244,9 @@ const ENGINES_GIVEN = [
     startsWithoutWindow: true,
     /* The host hands it every message by turn/steer, into the turn that runs (src/agent-host/codex-deliver.js). */
     midTurnMessage: 'steer',
+    settingsName: 'codex',
+    keepsLastModel: false,
+    keepsLastEffort: true,
   },
   {
     id: 'antigravity',
@@ -246,7 +262,8 @@ const ENGINES_GIVEN = [
     settingsDeclared: true,
     /* The link over TODO comments does not offer it. */
     commentLens: false,
-    ownSettings: '',
+    /* Only the model and effort of its new conversations, which the router reads (src/engines/start-choice.js). */
+    ownSettings: 'antigravitySettings',
     /* agy reads a folder's GEMINI.md, and its AGENTS.md as well. */
     instructions: 'GEMINI.md',
     officialExtension: '',
@@ -275,6 +292,9 @@ const ENGINES_GIVEN = [
     /* Its handle sends a message that comes during a turn as a session/prompt of its own, which agy takes into the turn
        that runs (chat/src/antigravity/handle.js). */
     midTurnMessage: 'steer',
+    settingsName: 'antigravity',
+    keepsLastModel: true,
+    keepsLastEffort: true,
   },
   {
     id: 'opencode',
@@ -319,6 +339,9 @@ const ENGINES_GIVEN = [
     /* A message sent during a turn is held, shown at the end of the conversation, until a turn of its own takes it up
        (chat/src/opencode/index.js send). */
     midTurnMessage: 'queue',
+    settingsName: 'openCode',
+    keepsLastModel: true,
+    keepsLastEffort: true,
   },
 ];
 

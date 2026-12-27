@@ -54,7 +54,7 @@ const until = async (fn, ms = 20000) => {
 };
 
 test("a source's create with a folder starts the conversation in that folder", async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const workspace = fs.mkdtempSync(path.join(HOME, 'ws-'));
   const tree = fs.mkdtempSync(path.join(HOME, 'tree-'));
   vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(workspace), name: 'ws', index: 0 }];

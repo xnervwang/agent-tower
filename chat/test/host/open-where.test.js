@@ -79,7 +79,7 @@ let api = null;
 const opened = [];
 const activated = () => {
   if (api) return api;
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   api = extension.activate(context);
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   return api;
