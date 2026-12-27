@@ -1745,14 +1745,21 @@
     max_effort: 'Save max effort for hard tasks', workflow: 'Save workflows for big tasks', always_on_context: 'See what fills your context',
     large_tool_results: 'Ask for narrower reads and searches' });
   const INSIGHT_DETAILS = Object.freeze({ subagent_heavy: 'share covers whole sessions, not only subagents', cron: 'whole sessions with requests in 8 or more separate hours' });
+  /* The words of the button of a fix of `acts` pieces of advice out of the `shown` the period shows, as the panel
+     words it. */
+  function fixWords(acts, shown) {
+    if (acts < shown) return `Fix ${acts} of ${shown}`;
+    return acts === 1 ? 'Fix this' : acts === 2 ? 'Fix both' : `Fix all ${acts}`;
+  }
   /*
    * What's contributing to your limits usage?, as the panel's new look lists it under Usage, from the engine's
    * `details.behaviors` (src/engines/claude/account.js behaviorsOf): { day, week }, each { advice: [{ key, title, detail,
-   * pct }], uses: [{ kind, name, pct }] }. `advice` is the program's own where it gives it, else one for each kind of
-   * use the program counts at INSIGHT_LEAST percent or more, worded as the panel words it (INSIGHT_ADVICE, one with no
-   * words of the panel's left out); `uses` the skills (named /<name>), subagents, plugins and MCP servers, each with its
-   * kind, the largest share first. Each share is a whole percent. null when neither window has any of them, and the
-   * panel shows no such part then.
+   * pct }], uses: [{ kind, name, pct }], fix }. `advice` is the program's own where it gives it, else one for each kind
+   * of use the program counts at INSIGHT_LEAST percent or more, worded as the panel words it (INSIGHT_ADVICE, one with
+   * no words of the panel's left out); `uses` the skills (named /<name>), subagents, plugins and MCP servers, each with
+   * its kind, the largest share first. Each share is a whole percent. `fix` is the window's fix, { keys, messages,
+   * label }: the keys of the advice it acts on, the messages it sends and the words of its button (fixWords), or null
+   * without one. null when neither window has any advice or use, and the panel shows no such part then.
    */
   function insightsView(b) {
     if (!b || typeof b !== 'object') return null;
@@ -1769,7 +1776,10 @@
         .flatMap(([kind, list, mark]) => (Array.isArray(list) ? list : []).filter((x) => ok(x) && typeof x.name === 'string' && x.name)
           .map((x) => ({ kind, name: `${mark}${x.name}`, share: Number(x.pct) })))
         .sort((a, c) => c.share - a.share).map(({ kind, name, share }) => ({ kind, name, pct: pct(share) }));
-      return { advice, uses };
+      const f = o.fix && typeof o.fix === 'object' ? o.fix : null;
+      const messages = f && Array.isArray(f.messages) ? f.messages.filter((m) => typeof m === 'string' && m.trim()) : [];
+      const keys = f && Array.isArray(f.keys) ? f.keys.filter((k) => typeof k === 'string') : [];
+      return { advice, uses, fix: messages.length ? { keys, messages, label: fixWords(keys.length, advice.length) } : null };
     };
     const day = windowOf(b.day);
     const week = windowOf(b.week);
@@ -2616,12 +2626,19 @@
     let insightPeriod = 'day';
     /* Whether the list of skills, subagents, plugins and MCP servers shows every one of them (Show N more). */
     let insightAll = false;
+    /* Whether the period's fix may be offered now. The panel offers none while its message box is put away: while a
+       permission request waits, or while the conversation is held by another process. Here that is while a permission
+       request waits on the page, the page only shows the conversation's history (it goes on elsewhere), or the line over
+       the held messages names another process that has the conversation (deps.fixHeld). */
+    const fixOffered = () => typeof deps.fixHeld !== 'function' || deps.fixHeld() !== true;
     /*
      * What's contributing to your limits usage? (insightsView `v`) as the panel's new look draws it: its heading, that it
      * is approximate, Day and Week with the period's span beside them, then for the period picked its advice, each after
-     * its share, and the skills, subagents, plugins and MCP servers by their share, each after its share with its kind
-     * after its name: the first INSIGHT_SHOWN, then Show N more, when there are more than one over that; or that nothing
-     * is over the least share in this period. The list's heading is for a screen reader alone, as the panel has it.
+     * its share, the button of its fix under them (fixOffered), and the skills, subagents, plugins and MCP servers by their
+     * share, each after its share with its kind after its name: the first INSIGHT_SHOWN, then Show N more, when there are
+     * more than one over that; or that nothing is over the least share in this period. The list's heading is for a screen
+     * reader alone, as the panel has it. The fix closes the dialog and has the host send its messages (claudeUsageFix),
+     * as the panel's Fix does; offered no longer by the time it is pressed, it goes from the dialog instead.
      */
     function drawInsights(v) {
       const part = section(INSIGHT_TITLE);
@@ -2647,6 +2664,19 @@
           pct.setAttribute('role', 'definition');
           row.append(words, pct);
           out.push(row);
+        }
+        if (w.fix && (w.advice.length || w.uses.length) && fixOffered()) {
+          const fix = w.fix;
+          const action = el('div', 'cl-insight-action');
+          const b = el('button', 'cl-subbutton cl-insight-fix', fix.label);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            if (!fixOffered()) { paint(); return; }
+            closeDialog();
+            post({ type: 'claudeUsageFix', messages: fix.messages.slice() });
+          });
+          action.append(b);
+          out.push(action);
         }
         if (w.uses.length) {
           const list = el('div', 'cl-insight-uses');
@@ -5566,6 +5596,6 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, insightsView, INSIGHT_SHOWN, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, insightsView, fixWords, INSIGHT_SHOWN, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
     MANAGE_USAGE, LOADING_LINE, settleDialogs, create };
 }));

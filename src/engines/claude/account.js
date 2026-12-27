@@ -680,13 +680,25 @@ const share = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(100
 /* The entries of `list` that have a name and a share, as { name, pct }, at most BEHAVIOR_ROWS. */
 const namedShares = (list) => (Array.isArray(list) ? list : []).filter((x) => x && set(x.name) && share(x.pct) !== null)
   .slice(0, BEHAVIOR_ROWS).map((x) => ({ name: text(x.name, BEHAVIOR_TEXT), pct: share(x.pct) }));
+/* The most messages a window's fix sends, and the longest message. */
+const FIX_MESSAGES = 10;
+const FIX_TEXT = 2000;
+/* A window's fix as the program gives it: { keys, messages }, the keys of the advice it acts on and the messages that
+   act on it, in the order they go. null without a message, or with one that is not text or is longer than FIX_TEXT, or
+   with more than FIX_MESSAGES, since a fix cut short would send only part of what it does. */
+const fixOf = (f) => {
+  if (!f || typeof f !== 'object' || !Array.isArray(f.messages) || !f.messages.length || f.messages.length > FIX_MESSAGES) return null;
+  if (!f.messages.every((m) => set(m) && m.length <= FIX_TEXT)) return null;
+  return { keys: (Array.isArray(f.keys) ? f.keys : []).filter(set).slice(0, BEHAVIOR_ROWS).map((k) => text(k, 60)), messages: f.messages.slice() };
+};
 /*
  * What made up the usage of a plan's limits in the last day and the last week, as the program's get_usage answer gives it
  * (`behaviors`) and Claude Code's Account and usage dialog lists it under What's contributing to your limits usage?:
- * { day, week }, each { behaviors, recommendations, skills, agents, plugins, mcp_servers }: `behaviors` [{ key, pct }]
- * the kinds of use the program counts (cache_miss, long_context and the others), `recommendations` [{ key, pct, title,
- * detail }] the program's own advice where it gives that instead (null when it does not), and the other four the shares
- * of each skill, subagent, plugin and MCP server [{ name, pct }]; null for an answer with neither window.
+ * { day, week }, each { behaviors, recommendations, skills, agents, plugins, mcp_servers, fix }: `behaviors` [{ key,
+ * pct }] the kinds of use the program counts (cache_miss, long_context and the others), `recommendations` [{ key, pct,
+ * title, detail }] the program's own advice where it gives that instead (null when it does not), the next four the
+ * shares of each skill, subagent, plugin and MCP server [{ name, pct }], and `fix` fixOf() of the window's, what the
+ * dialog's Fix sends (null without one); null for an answer with neither window.
  */
 function behaviorsOf(b) {
   if (!b || typeof b !== 'object') return null;
@@ -697,7 +709,7 @@ function behaviorsOf(b) {
     const advice = Array.isArray(w.recommendations) ? w.recommendations.filter((x) => x && set(x.key) && share(x.pct) !== null).slice(0, BEHAVIOR_ROWS)
       .map((x) => ({ key: text(x.key, 60), pct: share(x.pct), title: text(x.title, BEHAVIOR_TEXT), detail: text(x.detail, BEHAVIOR_TEXT) })) : null;
     return { behaviors: kinds, recommendations: advice, skills: namedShares(w.skills), agents: namedShares(w.agents), plugins: namedShares(w.plugins),
-      mcp_servers: namedShares(w.mcp_servers) };
+      mcp_servers: namedShares(w.mcp_servers), fix: fixOf(w.fix) };
   };
   const day = windowOf(b.day);
   const week = windowOf(b.week);
@@ -1056,5 +1068,5 @@ function createAccount(deps = {}) {
 module.exports = {
   createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, environLater, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, behaviorsOf, modelUsage, limitsOf, creditsOf, knownLimitsOf, CREDIT_WORDS, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
+  detailsOf, behaviorsOf, FIX_MESSAGES, FIX_TEXT, modelUsage, limitsOf, creditsOf, knownLimitsOf, CREDIT_WORDS, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };

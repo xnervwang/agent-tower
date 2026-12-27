@@ -4581,7 +4581,11 @@
     },
     openContext: () => { if (head) openUsage(null); },
     /* /skills, as the Claude Code panel opens it: its Slash commands dialog with the skills first (SD below). */
-    openSkills: () => { if (SD) openAfterPick(() => SD.open({ skillsFirst: true })); } }) : null;
+    openSkills: () => { if (SD) openAfterPick(() => SD.open({ skillsFirst: true })); },
+    /* Account and usage offers no fix while a permission request waits, while this page only shows the history of a
+       conversation that goes on elsewhere, or while another process has the conversation (head.sendWait). */
+    fixHeld: () => !!openPermission() || document.body.classList.contains('read-only')
+      || !!(head && head.sendWait && (head.sendWait.reason === 'elsewhere' || head.sendWait.reason === 'left')) }) : null;
   /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
      (claude-chrome.js). */
   const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;

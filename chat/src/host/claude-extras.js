@@ -223,6 +223,10 @@ let users = 0;
 const instances = new Set();
 /* Sign-ins through a cloud provider. Their usage limits are not a Claude plan's, so no usage banner shows for them. */
 const CLOUD_SIGN_INS = new Set(['bedrock', 'vertex', 'foundry']);
+/* What Claude Code's panel says when the Account and usage dialog's Fix did not send all its messages. */
+const FIX_UNSENT = 'The usage fix wasn\u2019t fully sent. Open usage and try again.';
+/* The engine's Account & usage, for the most messages a fix sends and the longest (fixOf). */
+const engineAccount = () => require('../../../src/engines/claude/account');
 /* The notifications already shown, keyed by the program message each came from, so that a conversation open in two
    pages shows each one once. */
 const notified = new Set();
@@ -280,6 +284,10 @@ function skippedLine(skipped) {
 const messageOf = (e) => String((e && e.message) || e || 'unknown').slice(0, MAX_ERROR);
 /* The most of an error's `result` that goes to the page, as JSON. */
 const RESULT_MAX = 20000;
+/* The most of the engine's Account and usage details that goes to the page, as JSON: more than the engine makes at
+   most (src/engines/claude/account.js detailsOf, with each list of behaviorsOf as long as it keeps), so that the dialog
+   is not left empty for an account that uses many skills or a fix with long messages. */
+const USAGE_MAX = 300000;
 /* A plain object's JSON copy at most `max` long, or undefined. */
 const plainOf = (v, max) => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -610,7 +618,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (seq > 0) usageSeq = seq;
       const e = eng();
       const kept = () => { try { return e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { return null; } };
-      const detailsOf = (i) => (i && typeof i === 'object' && typeof i.then !== 'function' ? plainOf(i.details, RESULT_MAX) : undefined);
+      const detailsOf = (i) => (i && typeof i === 'object' && typeof i.then !== 'function' ? plainOf(i.details, USAGE_MAX) : undefined);
       let info = null;
       if (e && typeof e.refreshUsage === 'function') {
         const before = detailsOf(kept());
@@ -884,6 +892,33 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     return true;
   };
   const note = (text) => say({ type: 'note', text });
+  /*
+   * The Account and usage dialog's Fix, as Claude Code's panel sends it: get_usage asked again (refreshUsage, else what
+   * the engine keeps), and while it still gives a fix for the day or the week, the `messages` of the one the dialog
+   * showed sent in their order, each once the one before it is in the conversation. Each goes as `send` hands on the
+   * page's text: `/effort <level>` as the message box's /effort <level> goes on (run() below), which the engine takes as
+   * the effort command, and the others as a message handed to the conversation, which waits behind a running turn.
+   * A fix gone by then, a message not taken, or any that fails says so in the panel's warning (FIX_UNSENT).
+   */
+  async function usageFix(messages) {
+    try {
+      const e = eng();
+      let info = null;
+      if (e && typeof e.refreshUsage === 'function') info = await e.refreshUsage(conv.id);
+      if (!info || typeof info !== 'object') info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null;
+      const b = info && info.details && info.details.behaviors;
+      if (!b || !((b.day && b.day.fix) || (b.week && b.week.fix))) throw new Error('the fix was withdrawn');
+      if (typeof send !== 'function') throw new Error('messages cannot be sent from here');
+      for (const text of messages) {
+        if (disposed) throw new Error('the page was closed');
+        const r = await send(text);
+        if (r && r.taken === false) throw new Error(String(r.reason || 'the conversation did not take a message'));
+      }
+    } catch (err) {
+      log(`the usage fix was not fully sent: ${messageOf(err)}`);
+      Promise.resolve(noticeTime.warning(vscode, FIX_UNSENT)).catch(() => {});
+    }
+  }
 
   /* ---------- the sign-in page ---------- */
 
@@ -1053,7 +1088,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       let info = null;
       try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
       Promise.resolve(info).then((i) => {
-        const details = i && typeof i === 'object' ? plainOf(i.details, RESULT_MAX) : undefined;
+        const details = i && typeof i === 'object' ? plainOf(i.details, USAGE_MAX) : undefined;
         if (details && !disposed && seq === usageSeq) say({ type: 'claudeDialog', kind: 'usage', seq, state: 'ready', again: true, data: details });
       }, () => {});
     }, 0);
@@ -1392,6 +1427,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
         if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false, page: msg.page === 'mcp' ? 'mcp' : '' });
+        return true;
+      }
+      /* Account and usage's Fix pressed: its messages, as many and as long as the engine keeps of a fix. */
+      if (msg.type === 'claudeUsageFix') {
+        const { FIX_MESSAGES, FIX_TEXT } = engineAccount();
+        const messages = (Array.isArray(msg.messages) ? msg.messages : []).filter((m) => typeof m === 'string' && m.trim()).slice(0, FIX_MESSAGES).map((m) => m.slice(0, FIX_TEXT));
+        if (messages.length) usageFix(messages);
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {
