@@ -1,6 +1,6 @@
 {
   "id": "plan-bar",
-  "what": "The plan bar above the message box: a bubble per state in every theme, and one before the clock for rows handed to another conversation, narrow, a bubble's list of rows, what a waiting row waits for as a link, in Chinese too, a click opening the Work plan view, the tab's red dot for a question, Agent Tower's status bar entry; agentTower.chat.planBar off hides it",
+  "what": "The plan bar above the message box: a bubble per state in every theme, and one before the clock for rows handed to another conversation, narrow, a bubble's list of rows, what a waiting row waits for as a link, in Chinese too, a click opening the Work plan view, Archive Closed Rows on its right-click menu moving the plan's closed rows to the archive beside it once its dialog is confirmed, the tab's red dot for a question, Agent Tower's status bar entry; agentTower.chat.planBar off hides it",
   "steps": [
     "plan"
   ],
@@ -19,6 +19,8 @@
     "agentTower.chat.planBar",
     "agentTower.chat.supervisorBadgeLanguage"
   ],
-  "commands": [],
+  "commands": [
+    "agentTower.chat.archiveClosedRows"
+  ],
   "views": []
 }

@@ -22,6 +22,8 @@ The state bubbles appear in this order: doing, rows handed to another conversati
 
 Closed rows moved to the plan's `closed` folder don't appear in any count or list. You'll see `All rows done` when no row is open, even if all rows were dropped or moved out.
 
+To move the plan's closed rows there now, right-click the bar, choose **Archive Closed Rows**, then choose **Archive** in the dialog that asks first (see [Archive closed rows](work-plan.md#archive-closed-rows)).
+
 You won't see the bar if your conversation has no plan, or its plan file can't be read or has no rows.
 
 ### The hover lists

@@ -199,6 +199,17 @@
         "icon": "$(edit)"
       },
       {
+        "command": "agentTower.archiveClosedRows",
+        "title": "Agent Tower: Archive Closed Rows",
+        "icon": "$(archive)",
+        "enablement": "agentTower.workPlanCanArchive && isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.chat.archiveClosedRows",
+        "title": "Archive Closed Rows",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.searchSessions",
         "title": "Agent Tower: Search Conversations",
         "icon": "$(search)"
@@ -927,6 +938,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "agentTower.archiveClosedRows",
+          "when": "view == agentTower.workPlan",
+          "group": "navigation@3"
+        },
+        {
           "command": "agentTower.agentFiles.newSkill",
           "when": "view == agentTower.agentFiles",
           "group": "navigation@0"
@@ -1239,6 +1255,14 @@
         },
         {
           "command": "agentTower.writeAboutRow",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.archiveClosedRows",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.archiveClosedRows",
           "when": "false"
         },
         {
@@ -1685,6 +1709,11 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "agentTower.chat.archiveClosedRows",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatPlanBar",
+          "group": "0_agentTower.plan@1"
+        },
         {
           "command": "agentTower.chat.openLinkInBrowser",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatPage",

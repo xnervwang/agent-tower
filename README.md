@@ -47,7 +47,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 ### View title bars and rows
 
 - [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
-- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, **Agent Tower: Write About This Row in Its Conversation**
+- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, [**Agent Tower: Archive Closed Rows**](docs/work-plan.md#archive-closed-rows), **Agent Tower: Write About This Row in Its Conversation**
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
 - [Agent Tower - Agent Files](docs/agent-files.md): **New Skill**, **New Rule**, **Refresh**; on a row, **Reveal in Folder**, **Copy Path**, **Rename...** and **Delete**
 

@@ -2228,6 +2228,44 @@ async function main() {
             await setting('agentTower.chat.planBar', undefined);
             const barBack = await until(barNow, 15000);
             check(!!barGone && !!barBack, 'with agentTower.chat.planBar off the plan bar goes, and it comes back when the setting is reset', { barGone, barBack });
+            /* Archive Closed Rows on the bar's right-click menu: the plan's closed row goes to the archive beside it, a
+               placeholder in its place, and the open row stays (src/plan-archive.js). A right click that opens no menu,
+               as when the window lost the focus meanwhile, is tried once more. */
+            if (!real) {
+              gapCi.writePlan(planFile, [{ title: 'list the files', state: 'doing' }, { title: 'Read the notes', state: 'done', closed: new Date().toISOString() }]);
+              await sleep(1500);
+              const ARCHIVE = page.locator('.context-view .monaco-menu .action-label', { hasText: 'Archive Closed Rows' }).first();
+              let offered = false;
+              for (let i = 0; i < 2 && !offered; i++) {
+                await chat.locator('[data-agent-tower-plan-bar]').first().click({ button: 'right' });
+                offered = await ARCHIVE.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+                if (!offered) await page.keyboard.press('Escape');
+              }
+              check(offered, 'a right click on the plan bar offers Archive Closed Rows in the page\'s menu', offered);
+              if (offered) {
+                /* A click in the window, named after the command it runs, as ui.js's viaUi() names one; the menu takes a
+                   click only once it has been drawn a moment (lib/menu-pick.js). */
+                const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
+                const picked = await viaUi('agentTower.chat.archiveClosedRows', () => pickMenuItem(page, ARCHIVE, { what: 'Archive Closed Rows' }));
+                if (!picked) await page.keyboard.press('Escape');
+                /* The modal dialog that asks first, with how many rows go and where. */
+                const confirmBox = () => page.evaluate(() => {
+                  const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent);
+                  const part = (sel) => { const e = d && d.querySelector(sel); return e ? e.innerText.trim() : ''; };
+                  return d ? { message: part('.dialog-message-text'), detail: part('.dialog-message-detail'),
+                    buttons: [...d.querySelectorAll('.dialog-buttons .monaco-button')].map((b) => b.innerText.trim()) } : null;
+                });
+                const asked = picked ? await until(confirmBox, 10000) : null;
+                check(!!asked && /^Archive 1 closed row of /.test(asked.message) && asked.detail.includes(path.join('closed', path.basename(planFile)))
+                  && asked.detail.includes('The Work plan view still shows them in their places') && asked.buttons.includes('Archive'),
+                'choosing it opens a modal dialog that asks first, with how many rows go and where', asked);
+                if (asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Archive$/ }).first().click({ timeout: 10000 });
+                const readPlan = () => { try { return JSON.parse(fs.readFileSync(planFile, 'utf8')); } catch (_) { return null; } };
+                const moved = await until(() => { const x = readPlan(); return x && x.nodes[1] && x.nodes[1].archived === true ? x : null; }, 15000);
+                check(!!moved && moved.nodes[0].state === 'doing' && !moved.nodes[0].archived && moved.nodes[1].title === 'Read the notes',
+                  'and Archive there moves the plan\'s closed row to the archive beside the plan, leaving a placeholder in its place and the open row as it was', readPlan());
+              }
+            }
             /* Rows in every state the bar counts, two of them waiting for the user's answer and one handed to another
                conversation, which has a bubble of its own before the clock. The bar is shot in each kind
                of theme, at a narrow width and with a bubble's list open; Agent Tower's status bar entry, which then says a
