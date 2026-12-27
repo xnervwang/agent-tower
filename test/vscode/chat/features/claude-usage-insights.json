@@ -1,12 +1,13 @@
 {
   "id": "claude-usage-insights",
-  "what": "On a Claude Code page signed in other than through a cloud provider, Account and usage has What's contributing to your limits usage? under Usage, as the Claude Code panel's new look draws it: Approximate, Day and Week with the period's span, the advice for the kinds of use over a tenth of it or the program's own advice, and the skills (as /<name>), subagents, plugins and MCP servers by their share of the usage, each with its kind, the first five and Show N more",
+  "what": "On a Claude Code page signed in other than through a cloud provider, Account and usage has What's contributing to your limits usage? under Usage, as the Claude Code panel's new look draws it: Approximate, Day and Week with the period's span, the advice for the kinds of use over a tenth of it or the program's own advice, and the skills (as /<name>), subagents, plugins and MCP servers by their share of the usage, each with its kind, the first five and Show N more; under the period's advice the program's fix of it, Fix this (Fix 1 of 2, Fix both, Fix all N), which closes the dialog and sends the fix's messages to the conversation, /effort <level> as the message box sends it",
   "steps": [
     "claude-usage-insights"
   ],
   "looks": [
     "claude-usage-insights",
-    "claude-usage-insights-week"
+    "claude-usage-insights-week",
+    "claude-usage-fix-sent"
   ],
   "settings": [],
   "commands": [],
