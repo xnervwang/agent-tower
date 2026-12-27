@@ -10,7 +10,8 @@
  * is shown again, after a reload of the page or the window, or after the tab is closed and the conversation reopened:
  *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free
  *        model, and set to auto leaves it out; a model picked in one conversation leaves another conversation's model
- *        as it was, and agentTower.chat.model, naming an OpenCode model, names the one picked; the pairs of model and effort picked
+ *        as it was, and agentTower.chat.openCodeNewConversationModel as the user set it; the menu's last row, Set as
+ *        default for new conversations, writes the model in use into that setting; the pairs of model and effort picked
  *        are listed under Recent models, the latest first, as Codex's page lists its own, leaving out a pair whose
  *        model the list no longer has until the list has it again; the / list has none of them
  *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
@@ -117,6 +118,8 @@ async function run(t) {
   const scopes = (keys) => call(`const p = vscode.extensions.getExtension(${JSON.stringify(ID)}).packageJSON;
     const all = Object.assign({}, ...[].concat(p.contributes.configuration).map((c) => c.properties || {}));
     return Object.fromEntries(arg.map((k) => [k, all[k] ? (all[k].scope || "window") : null]));`, keys);
+  const OC_MODEL = 'agentTower.chat.openCodeNewConversationModel';
+  const OC_EFFORT = 'agentTower.chat.openCodeNewConversationEffort';
   const globalOf = (key) => call('const i = vscode.workspace.getConfiguration().inspect(arg); return i ? (i.globalValue === undefined ? null : i.globalValue) : null;', key);
   const answered = (f, word, ms = 30000) => until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((m) => m.innerText.includes(w))) || null, word).catch(() => null), ms);
   const lastReply = (f) => f.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return r ? r.innerText : ''; });
@@ -177,7 +180,8 @@ async function run(t) {
       await y.play([{ type: 'text', delta: 'The second conversation is here.' }], null, 'Say that the second conversation is here.');
       await y.ended('The second conversation is here.');
       const yModel = await y.f.evaluate(() => document.getElementById('model').dataset.current);
-      const setBefore = await globalOf('agentTower.chat.model');
+      const setBefore = await globalOf(OC_MODEL);
+      const effortBefore = await globalOf(OC_EFFORT);
       await show(X);
       x.f = await pageOf(X);
       await pickModel(x.f, 'fake/fake-large');
@@ -187,16 +191,34 @@ async function run(t) {
       await pickModel(x.f, 'fake/fake-large');
       const xModel = await until(() => x.f.evaluate(() => (document.getElementById('model').dataset.current === 'fake/fake-large' ? 'fake/fake-large' : null)).catch(() => null), 15000);
       await sleep(800);
-      const setAfter = await globalOf('agentTower.chat.model');
+      const setAfter = await globalOf(OC_MODEL);
       await show(y.id);
       y.f = await pageOf(y.id);
       const yAfter = await y.f.evaluate(() => document.getElementById('model').dataset.current);
-      /* The run's user settings name an OpenCode model (run.js MODEL), which follows the model picked last. */
-      const opencodeNamed = typeof setBefore === 'string' && !/^(claude|codex|antigravity)\//.test(setBefore);
-      check(xModel === 'fake/fake-large' && setAfter === (opencodeNamed ? 'fake/fake-large' : setBefore) && yAfter === yModel,
-        "a model picked on one conversation's model button leaves the other conversation's model as it was, and agentTower.chat.model, naming an OpenCode model, names the one picked",
+      /* The run's user settings set the model of new OpenCode conversations (run.js MODEL), which a pick on a page leaves
+         as it is. */
+      check(xModel === 'fake/fake-large' && setAfter === setBefore && yAfter === yModel,
+        "a model picked on one conversation's model button leaves the other conversation's model as it was, and the model set for new OpenCode conversations as the user set it",
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
-      if (setAfter !== setBefore) await setting('agentTower.chat.model', setBefore === null ? undefined : setBefore);
+      /* Set as default for new conversations, the menu's last row: the model in use becomes the one set. The first
+         conversation's tab comes forward again, its page the one in front. */
+      await show(X);
+      x.f = await pageOf(X);
+      if (await x.f.evaluate(() => document.getElementById('modelMenu').hidden)) await x.f.click('#model');
+      const rowWords = await until(() => x.f.evaluate(() => {
+        const r = document.querySelector('#modelMenu .model-new-default .menu-item');
+        return r && !r.closest('[hidden]') && r === [...document.querySelectorAll('#modelMenu .menu-item')].filter((e) => !e.closest('[hidden]')).pop() ? r.textContent : null;
+      }).catch(() => null), 10000);
+      await shot('mem-03-set-as-default', { features: ['set as default'], part: EDITOR,
+        expect: 'The model menu of an OpenCode page, open: the model list with Fake Large checked, the effort row under it, and as its last row, set apart by a thin line above it, "Set as default for new conversations" in the same type as the menu\'s other rows, not cut off.' }).catch(() => {});
+      await x.f.click('#modelMenu .model-new-default .menu-item').catch(() => {});
+      const setNow = await until(async () => { const v = await globalOf(OC_MODEL); return v === 'fake/fake-large' ? v : null; }, 10000);
+      const said = await until(() => x.f.evaluate(() => (document.getElementById('log').innerText.includes('New OpenCode conversations start on fake/fake-large') ? true : null)).catch(() => null), 10000);
+      check(/Set as default for new conversations/.test(rowWords || '') && setNow === 'fake/fake-large' && !!said,
+        'the model menu\'s last row, Set as default for new conversations, writes the model in use into the model setting of new OpenCode conversations, and the page says so',
+        { rowWords, setNow, said });
+      await setting('agentTower.chat.openCodeNewConversationModel', setBefore === null ? undefined : setBefore);
+      await setting('agentTower.chat.openCodeNewConversationEffort', effortBefore === null ? undefined : effortBefore);
       await show(X);
       x.f = await pageOf(X);
       /* Recent models over the list (chat/media/recent-models.js): a combination is kept once nothing else has been

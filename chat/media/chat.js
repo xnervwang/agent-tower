@@ -17298,12 +17298,24 @@
     switchBox.setAttribute('aria-label', 'Model switches');
   }
   modelMenu.appendChild(switchBox);
+  /* Set as default for new conversations, last in the menu: the model in use and its effort become what new
+     conversations of the page's agent start with (chat-panel.js 'setNewDefault'), when the host offers it
+     (caps.newDefault). */
+  const newDefaultBox = el('div', 'model-new-default');
+  newDefaultBox.hidden = true;
+  modelMenu.appendChild(newDefaultBox);
+  function renderNewDefault() {
+    newDefaultBox.hidden = !caps.newDefault;
+    newDefaultBox.replaceChildren(...(caps.newDefault ? [modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false)] : []));
+  }
   function switchesNow() {
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
   }
   /* A Codex page has Codex's speed control there in a row of its own (codex-chrome.js speedRow). */
+  /* With the switches, the row under them, Set as default for new conversations (renderNewDefault). */
   function renderSwitches() {
+    renderNewDefault();
     const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
     const speed = CH ? CH.speedRow() : null;
     switchBox.hidden = !list.length && !speed;
@@ -17738,6 +17750,8 @@
       api.postMessage({ type: 'reloadModels' });
     } else if (row.dataset.action === 'connect') {
       api.postMessage({ type: 'connectProvider' });
+    } else if (row.dataset.action === 'newDefault') {
+      api.postMessage({ type: 'setNewDefault' });
     } else if (CH) {
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
@@ -21418,7 +21432,7 @@
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, anyFile: m.anyFile === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        connect: m.connect === true, newDefault: m.newDefault === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         acpRequests: m.acpRequests === true, acpCommands: m.acpCommands === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };

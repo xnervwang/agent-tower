@@ -23,9 +23,9 @@
  *        stays under the pointer on every frame as a click opens the row and another closes it
  *   OG6  a log scrolled up with the wheel while a reply streams into it stays where it was on every frame after, never
  *        brought back to its end
- *   OG7  a model and an effort picked on one conversation's model button: that conversation keeps them, a
- *        conversation started afterwards starts on them, as OpenCode's own interface starts a new session, and
- *        agentTower.chat.model, naming an OpenCode model in the user settings, names the model picked
+ *   OG7  a model and an effort picked on one conversation's model button, with no model set for new OpenCode
+ *        conversations: that conversation keeps them, a conversation started afterwards starts on them, as OpenCode's
+ *        own interface starts a new session, and no setting is written
  *   OG8  a model's geographies unfolded in the model menu: the page keeps them unfolded in its memory, so that they are
  *        so again once the menu is closed and opened, and records them nowhere, so that they are folded once the page
  *        reloads (Developer: Reload Webviews)
@@ -293,6 +293,7 @@ async function run(t) {
   const toEnd = async (f) => { await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; l.dispatchEvent(new Event('scroll')); }); await sleep(400); };
   const rawGlobal = (key) => call('const i = vscode.workspace.getConfiguration().inspect(arg); return i && i.globalValue !== undefined ? i.globalValue : null;', key);
   /* A setting's values in the user, workspace and folder settings, null where it has none. */
+  const OC_MODEL = 'agentTower.chat.openCodeNewConversationModel';
   const valuesOf = (key) => call('const i = vscode.workspace.getConfiguration().inspect(arg); return i ? [i.globalValue, i.workspaceValue, i.workspaceFolderValue].map((v) => (v === undefined ? null : v)) : null;', key);
   const watch = (f, src, arg = {}, post = false) => f.evaluate(startWatch, [src, arg, post]);
   const stopWatch = (f) => f.evaluate(async () => {
@@ -622,7 +623,10 @@ async function run(t) {
     await part('OG7', async () => {
       await show(A);
       a.f = await pageOf(A);
-      const setBefore = await valuesOf('agentTower.chat.model');
+      /* The run's user settings set the model of new OpenCode conversations (run.js MODEL): taken out, so that a new
+         one starts on the last one used. */
+      const setBefore = await valuesOf(OC_MODEL);
+      await setting(OC_MODEL, undefined);
       const m0 = await modelOf(a.f);
       const e0 = await effortOf(a.f);
       const m1 = m0 === 'fake/fake-large' ? 'fake/fake-small' : 'fake/fake-large';
@@ -634,7 +638,7 @@ async function run(t) {
       await closeMenu(a.f);
       const effortPicked = await until(async () => { const e = await effortOf(a.f); return e.step === e1 ? e : null; }, 10000);
       await sleep(800);
-      const setAfter = await valuesOf('agentTower.chat.model');
+      const setAfter = await valuesOf(OC_MODEL);
       b = await newTab();
       if (!b || !b.f) return;
       const mB0 = await modelOf(b.f);
@@ -647,15 +651,13 @@ async function run(t) {
       a.f = await pageOf(A);
       const mA = await modelOf(a.f);
       const eA = await effortOf(a.f);
-      console.log(`  note  opencode-gaps: the first conversation went from ${m0} ${e0.step} to ${picked} ${effortPicked && effortPicked.step}; the next one has ${mB0} then ${mB} ${eB.step}; agentTower.chat.model ${JSON.stringify(setBefore)} then ${JSON.stringify(setAfter)}`);
-      /* The run's user settings name an OpenCode model (run.js MODEL). */
-      const opencodeNamed = typeof setBefore[0] === 'string' && !/^(claude|codex|antigravity)\//.test(setBefore[0]);
-      check(picked === m1 && same(setAfter, [opencodeNamed ? m1 : setBefore[0], setBefore[1], setBefore[2]]),
-        "a model picked on one OpenCode conversation's model button is the one agentTower.chat.model names afterwards, where it named an OpenCode model, and its other scopes stay as they were", { m0, picked, setting: [setBefore, setAfter] });
+      console.log(`  note  opencode-gaps: the first conversation went from ${m0} ${e0.step} to ${picked} ${effortPicked && effortPicked.step}; the next one has ${mB0} then ${mB} ${eB.step}; ${OC_MODEL} ${JSON.stringify(setBefore)} then ${JSON.stringify(setAfter)}`);
+      check(picked === m1 && same(setAfter, [null, setBefore[1], setBefore[2]]),
+        "a model picked on one OpenCode conversation's model button writes no setting", { m0, picked, setting: [setBefore, setAfter] });
       check(mB0 === m1 && mB === m1, 'a conversation started afterwards starts on the model picked, and keeps it through its first turn', { before: m0, picked: m1, next: [mB0, mB] });
       check(!!effortPicked && e0.steps.length > 1 && eB.step === e1, 'at the effort picked last with that model', { before: e0, picked: effortPicked, next: eB });
       check(mA === m1 && eA.step === e1, 'and the first conversation keeps the model and the effort picked on it', { model: mA, effort: eA });
-      if (setBefore[0] !== setAfter[0]) await setting('agentTower.chat.model', setBefore[0] === null ? undefined : setBefore[0]);
+      await setting(OC_MODEL, setBefore[0] === null ? undefined : setBefore[0]);
     });
 
     // OG8. A model's geographies unfolded in the model menu fold again once it is closed and opened.

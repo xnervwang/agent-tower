@@ -102,7 +102,7 @@ function writeSettings(user, extra) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden', 'typescript.disableAutomaticTypeAcquisition': true, 'window.menuStyle': 'custom',
-    'agentTower.chat.dailyTip': false, 'agentTower.chat.model': 'fake/fake-small', 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+    'agentTower.chat.dailyTip': false, 'agentTower.chat.openCodeNewConversationModel': 'fake/fake-small', 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
     ...extra,
   }, null, 2));
 }

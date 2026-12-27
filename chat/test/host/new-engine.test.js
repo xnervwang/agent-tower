@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend, in a window with no session list (no core): the agent New
- * Conversation starts is the one agentTower.chat.engine picks; agentTower.chat.model goes with a conversation of its own
- * agent and picks none; a command that names its agent starts that one. With a session list, its New bar's agent comes
- * first (new-engine-bar.test.js).
+ * Conversation starts is the one agentTower.chat.engine picks; the model set for an agent's new conversations goes with
+ * a conversation of that agent and picks none; a command that names its agent starts that one. With a session list,
+ * its New bar's agent comes first (new-engine-bar.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -58,29 +58,31 @@ test("New Conversation starts the engine setting's agent, whatever the model set
     return [m ? AGENT[m[1]] || m[1] : asked ? AGENT[asked[1]] || asked[1] : `none: ${title}`, id ? records()[id].model : ''];
   };
   control.state.config['agentTower.chat.engine'] = 'opencode';
-  control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
-  const notTaken = ([agent, model]) => [agent, model === control.state.config['agentTower.chat.model'] ? 'taken' : 'not taken'];
-  assert.deepStrictEqual(notTaken(await started('agentTower.chat.newConversation')), ['opencode', 'not taken'], 'a Codex model picks no agent, and an OpenCode conversation does not take it');
-  control.state.config['agentTower.chat.model'] = 'claude/sonnet';
-  assert.deepStrictEqual(notTaken(await started('agentTower.chat.newConversation')), ['opencode', 'not taken'], 'nor does a Claude Code model');
-  control.state.config['agentTower.chat.model'] = 'fake/fake-large';
-  assert.deepStrictEqual(await started('agentTower.chat.newConversation'), ['opencode', 'fake/fake-large'], 'an OpenCode model goes with an OpenCode conversation');
+  control.state.config['agentTower.chat.codexNewConversationModel'] = 'gpt-test';
+  const notTaken = ([agent, model]) => [agent, /gpt-test|sonnet/.test(model) ? 'taken' : 'not taken'];
+  assert.deepStrictEqual(notTaken(await started('agentTower.chat.newConversation')), ['opencode', 'not taken'], 'a model set for new Codex conversations picks no agent, and an OpenCode conversation does not take it');
+  control.state.config['agentTower.chat.claudeNewConversationModel'] = 'sonnet';
+  assert.deepStrictEqual(notTaken(await started('agentTower.chat.newConversation')), ['opencode', 'not taken'], 'nor does one set for new Claude Code conversations');
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-large';
+  assert.deepStrictEqual(await started('agentTower.chat.newConversation'), ['opencode', 'fake/fake-large'], 'the model set for new OpenCode conversations goes with an OpenCode conversation');
   control.state.config['agentTower.chat.engine'] = 'codex';
   assert.deepStrictEqual((await started('agentTower.chat.newConversation'))[0], 'codex', 'an OpenCode model leaves the agent to the engine setting');
-  control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
   assert.deepStrictEqual((await started('agentTower.chat.newClaudeConversation'))[0], 'claude', 'a command that names its agent starts that one');
+  delete control.state.config['agentTower.chat.codexNewConversationModel'];
+  delete control.state.config['agentTower.chat.claudeNewConversationModel'];
 });
 
 test('the context key agentTower.chat.newEngine follows the agent New Conversation starts, for the title bar\'s Codex button', async () => {
-  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.openCodeNewConversationModel', '');
   control.setConfig('agentTower.chat.engine', 'opencode');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode');
-  control.setConfig('agentTower.chat.model', 'codex/gpt-test');
-  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode', 'a Codex model does not change it');
-  control.setConfig('agentTower.chat.model', 'claude/sonnet');
+  control.setConfig('agentTower.chat.codexNewConversationModel', 'gpt-test');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode', 'a model set for new Codex conversations does not change it');
+  control.setConfig('agentTower.chat.claudeNewConversationModel', 'sonnet');
   control.setConfig('agentTower.chat.engine', 'codex');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'the engine setting changes it');
-  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.codexNewConversationModel', '');
+  control.setConfig('agentTower.chat.claudeNewConversationModel', '');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex');
 });
 
@@ -100,7 +102,7 @@ test('at auto, New Conversation starts the first of Claude Code, Codex, Antigrav
   assert.strictEqual(await pick([engine('claude', ''), engine('codex', ''), engine('antigravity', '')]), 'opencode', 'none found: OpenCode, which can be downloaded');
   assert.strictEqual(await pick(null), 'opencode');
 
-  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.openCodeNewConversationModel', '');
   control.setConfig('agentTower.chat.engine', 'auto');
   const from = control.state.progress.length;
   await control.state.handlers['agentTower.chat.newConversation']();

@@ -70,6 +70,9 @@
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
+ *   modelPicked(id), effortPicked(value)   told of each model and effort the user picks on the page, once set
+ *   setNewDefault()   the model menu's Set as default for new conversations ('setNewDefault'), which it offers
+ *              (caps.newDefault) when given
  *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection, replyStreaming }, the settings of the message box,
  *              and how a reply being written is drawn: 'paragraphs' (by default), 'lines' or 'asItArrives';
  *              settingsChanged() sends them again
@@ -1157,8 +1160,12 @@ class ChatPanel {
     /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
        picked on the page once it is set, and given the page's 'recentModels'. */
     this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
-    /* Told the id of each model the user picks on the page once it is set (chat/index.js pagePicked). */
+    /* Told the id of each model the user picks on the page once it is set, and each effort (chat/index.js pagePicked). */
     this.modelPicked = typeof opts.modelPicked === 'function' ? opts.modelPicked : null;
+    this.effortPicked = typeof opts.effortPicked === 'function' ? opts.effortPicked : null;
+    /* The model menu's Set as default for new conversations: the conversation's model and effort become the settings of
+       its agent's new conversations (chat/index.js setNewDefault). */
+    this.setNewDefault = typeof opts.setNewDefault === 'function' ? opts.setNewDefault : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
@@ -2924,6 +2931,7 @@ ${files.scripts}
     return { images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true, attachBytes: Number(a.maxBytes) > 0 ? Number(a.maxBytes) : 0,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
+      newDefault: !!this.setNewDefault,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
          panel has it as Undo on a turn's change card instead (chat/media/codex-undo.js), not in the menu. */
@@ -4243,6 +4251,7 @@ ${files.scripts}
             this.options = this.readOptions();
             this.postOptions();
             if (this.recentPicks && id === 'effort') this.recentPicks.picked({ effort: value });
+            if (this.effortPicked && id === 'effort') { try { this.effortPicked(value); } catch (err) { this.logLine(`after picking the effort ${value}: ${err && err.message}`); } }
           },
           (err) => {
             if (moves) this.movingTo = '';
@@ -4263,6 +4272,9 @@ ${files.scripts}
         break;
       case 'connectProvider':
         if (this.connectProvider) Promise.resolve().then(() => this.connectProvider()).catch((err) => this.showError(err));
+        break;
+      case 'setNewDefault':
+        if (this.setNewDefault) Promise.resolve().then(() => this.setNewDefault()).catch((err) => this.showError(err));
         break;
       case 'pageCommand': {
         const name = String(msg.name || '');

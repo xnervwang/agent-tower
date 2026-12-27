@@ -449,8 +449,8 @@ test('the session list says Codex is missing once Codex is the agent of new conv
     st.config.engine = 'codex';
     assert.equal(c.codexWanted(), true);
     st.config.engine = 'opencode';
-    st.config.model = 'codex/gpt-test';
-    assert.equal(c.codexWanted(), true);
+    st.config.codexNewConversationModel = 'gpt-test';
+    assert.equal(c.codexWanted(), true, 'a model is set for new Codex conversations');
     c.dispose();
     fs.mkdirSync(path.join(home, 'codex', 'sessions'), { recursive: true });
     const again = make();

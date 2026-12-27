@@ -58,6 +58,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
+const newSettings = require('./new-settings');
 const openingSplash = require('../ui/opening-splash');
 const pageFiles = require('../ui/page-files');
 const { pageUri } = require('../../../src/page-mark');
@@ -1067,10 +1068,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     const { images, empty, others } = await picturesOf(chosen);
     if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(empty.length || others.length ? { refused: { empty, unsupported: others } } : {}) })).catch(() => {});
   }
-  /* The agent, model or Claude Code starting mode of new conversations changed (standby.key()): the empty view is drawn
-     again, and the home page switches to or from Codex's. */
+  /* The agent, the model or effort of an agent's new conversations (new-settings.js), or Claude Code's starting mode
+     changed (standby.key()): the empty view is drawn again, and the home page switches to or from Codex's. */
   const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
-    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
+    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && (['engine', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`)) || newSettings.affects(e))) { restand(); tellHome(); } })
     : null;
   /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView.
      The view's own page for a new conversation, already shown, that is to take the keyboard (the + in its title bar on

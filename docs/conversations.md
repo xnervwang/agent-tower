@@ -40,7 +40,7 @@ Agent Tower treats Codex as missing if it can't find the program on `PATH`, in O
 
 - You've started or opened a Codex conversation in this window.
 - `agentTower.chat.engine` is `codex`.
-- `agentTower.chat.model` names a Codex model (starts with `codex/`).
+- `agentTower.chat.codexNewConversationModel` names a model.
 - Codex has saved conversations on this machine.
 
 Agent Tower checks for the program each time it reads the list. The note goes away once it finds Codex. For setup, see [Codex conversations](codex.md).

@@ -235,7 +235,7 @@ Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting
 | Setting | In Agent Tower |
 | --- | --- |
 | `opencodeAgentPlus.loadRestoredTabs` | Not copied: Agent Tower has no such setting |
-| `opencodeAgentPlus.model` | Copied as the model new OpenCode conversations start with, not to `agentTower.chat.model`. Copied only if it names an OpenCode model, not a `claude/...` or `codex/...` one, and you haven't chosen an OpenCode model in Agent Tower |
+| `opencodeAgentPlus.model` | Copied as the model new OpenCode conversations start with (the one used last), not to `agentTower.chat.openCodeNewConversationModel`. Copied only if it names an OpenCode model, not a `claude/...` or `codex/...` one, and you haven't chosen an OpenCode model in Agent Tower |
 
 The copied model doesn't change which agent **New Conversation** starts.
 

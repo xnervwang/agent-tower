@@ -25,7 +25,10 @@
  *                                    conversation's page the picked effort is saved too, on an open one it is not
  *   a model another window picked    once config.toml changed, the app-server reads it again and a new conversation
  *                                    here starts on that model, not on the one read before (config-reload.js)
- *   Choose Model for New Conversations   its model saved in config.toml alone (keepModelForNew), the effort as it was
+ *   the settings of new conversations   while the window fixes the model or the effort (codexSettings() newModel,
+ *                                    newEffort), that key of config.toml is left as it is when a page picks
+ *   the effort used last with a model   given by the router (createSession opts.effortFor), the effort a new conversation
+ *                                    on config.toml's model starts at, where that model takes it
  *   the metadata warning             Codex's warning that a model has no metadata in its catalog, a warning toast in
  *                                    Codex's words each time Codex sends it
  *   a sign-in                        wanted only on the openai provider with no account, as Codex answers
@@ -270,15 +273,47 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       page.dispose();
     });
 
-    await section('a model picked with Choose Model for New Conversations', async () => {
-      const h = make('command', { config: { model: 'gpt-test', model_provider: 'local', model_reasoning_effort: 'high' } });
-      eq(await h.engine.keepModelForNew('codex/gpt-5.5'), true, 'it is saved');
-      eq(h.sent('config/batchWrite').map((w) => (w.edits || []).map((e) => [e.keyPath, e.value])), [[['model', 'gpt-5.5']]],
-        'in config.toml, the model alone: the command picks no effort, so config.toml\'s stays');
+    await section('the settings of new conversations', async () => {
+      /* The window's codexSettings(), which the test changes between picks. */
+      let settings = { newModel: 'gpt-astra' };
+      const h = make('fixed', { config: { model: 'gpt-test', model_provider: 'local' } }, { ctx: { codexSettings: () => settings } });
+      const writes = () => h.sent('config/batchWrite').map((w) => (w.edits || []).map((e) => [e.keyPath, e.value]));
       const page = await h.engine.createSession('/w', { standby: true });
-      eq([page.getModel(), await page.givenEffort()], ['codex/gpt-5.5', 'high'], 'a new conversation starts on that model, at the effort config.toml had');
+      await page.setModel('codex/gpt-5.5');
+      const effort = ((page.options() || []).find((o) => o.id === 'effort') || {}).value;
+      await until(() => writes().length > 0);
+      eq(writes(), [[['model_reasoning_effort', effort]]], 'with the model of new conversations fixed, a model picked on a page leaves config.toml\'s model alone; its effort is still saved');
+      settings = { newModel: 'gpt-astra', newEffort: 'high' };
+      await page.setModel('codex/gpt-astra');
+      await page.setOption('effort', 'high');
+      await page.send('hello').catch(() => {});
+      eq(writes().length, 1, 'with both fixed, nothing a page picks is saved in config.toml');
+      settings = { newEffort: 'high' };
+      await page.setModel('codex/gpt-5.5');
+      await until(() => writes().length > 1);
+      eq(writes()[1], [['model', 'gpt-5.5']], 'with the effort fixed, a model picked is saved without its effort');
       page.dispose();
-      eq(await h.engine.keepModelForNew(''), false, 'no model, nothing saved');
+    });
+
+    await section('the effort used last with a model', async () => {
+      /* gpt-astra takes low and high alone here. */
+      const models = [{ id: 'gpt-astra', model: 'gpt-astra', displayName: 'GPT-Astra', isDefault: true, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
+        supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'high', description: '' }] }];
+      const h = make('kept-effort', { config: { model: 'gpt-astra', model_provider: 'local' }, models });
+      const page = await h.engine.createSession('/w', { standby: true, effortFor: { byModel: { 'gpt-astra': 'high' } } });
+      eq([page.getModel(), await page.givenEffort()], ['codex/gpt-astra', 'high'], 'a new conversation on config.toml\'s model starts at the effort used last with that model');
+      page.dispose();
+      const fixed = await h.engine.createSession('/w', { standby: true, effortFor: { fixed: 'medium', byModel: { 'gpt-astra': 'high' } } });
+      eq(await fixed.givenEffort(), 'high', 'a fixed effort the model does not take gives way to the one used last with it');
+      fixed.dispose();
+      const none = await h.engine.createSession('/w', { standby: true, effortFor: { byModel: { 'gpt-5.5': 'medium' } } });
+      eq(await none.givenEffort(), '', 'with none kept for the model, the effort is as before: none of its own, so the model\'s default');
+      none.dispose();
+      const conv = await h.engine.createSession('/w', { effortFor: { fixed: 'high', byModel: {} } });
+      const start = h.sent('thread/start').pop() || {};
+      const turn = await turnOf(h, conv, 'hello');
+      eq([(start.config || {}).model_reasoning_effort, turn.effort], ['high', 'high'], 'a conversation started at once starts its thread at that effort, and its turns carry it');
+      conv.dispose();
     });
 
     await section('the warning that a model has no metadata', async () => {

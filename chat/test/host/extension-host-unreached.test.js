@@ -37,7 +37,7 @@ process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'f
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 control.state.config['agentTower.chat.runInBackground'] = true;
 control.state.config['agentTower.chat.engine'] = 'claude';
-control.state.config['agentTower.chat.model'] = '';
+control.state.config['agentTower.chat.openCodeNewConversationModel'] = '';
 
 const extension = require('../../index');
 let entry = null;

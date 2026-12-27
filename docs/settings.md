@@ -24,7 +24,14 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
 | `agentTower.supervisors.noticeBatchMinutes` | `10` | User | [Supervisor panel](supervisor.md#see-when-a-conversation-needs-attention) |
-| `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.claudeNewConversationModel` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.claudeNewConversationEffort` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.codexNewConversationModel` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.codexNewConversationEffort` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.antigravityNewConversationModel` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.antigravityNewConversationEffort` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.openCodeNewConversationModel` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
+| `agentTower.chat.openCodeNewConversationEffort` | empty | User or Workspace | [Chat pages](chat.md#model-and-effort-of-new-conversations) |
 | `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachOpenFile` | `true` | User | [Chat pages](chat.md#settings) |

@@ -49,7 +49,7 @@ test('a change of setting or key starts OpenCode again, once per real change, an
   const s = setup();
   await s.cfg.ready;
   s.control.setConfig('agentTower.chat.bedrock.profile', 'self');
-  s.control.setConfig('agentTower.chat.model', 'x/y');
+  s.control.setConfig('agentTower.chat.openCodeNewConversationModel', 'x/y');
   s.control.setConfig('agentTower.chat.bedrock.profile', 'self');
   await new Promise((r) => setImmediate(r));
   assert.deepStrictEqual(s.restarts.map((o) => o.env), [{ ...TODO, AWS_PROFILE: 'self' }]);

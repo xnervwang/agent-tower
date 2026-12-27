@@ -69,7 +69,7 @@ function addTurn(id, said, reply, at) {
 const LINUX_ONLY = { skip: process.platform !== 'linux' && 'the processes that write a conversation are read from /proc here; elsewhere a reading starts ps or PowerShell' };
 
 test('a tab of a conversation an opencode run writes is held until the run ends, then shows its turn; another tab shows a turn added unseen', LINUX_ONLY, async (t) => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

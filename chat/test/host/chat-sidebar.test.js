@@ -235,7 +235,7 @@ test('through extension.js: the OpenCode source opens and starts conversations i
     workspaceState: memento(),
     extension: { packageJSON: { version: '0.0.1' } },
   };
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   try {
     const api = extension.activate(context);
     await api.test.registered;

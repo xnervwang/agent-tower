@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A session object (src/host/backend.js) that asks the user for a model before the first message of a new
- * conversation when the agentTower.chat.model setting is empty: OpenCode gives every new session a default model of its
- * own, which may not be one the user wants. The choice reaches the chat page as a { type: 'ui.model', model } event,
+ * conversation when OpenCode lists neither the model set for new OpenCode conversations nor the one used last
+ * (src/host/models.js startListed): OpenCode gives every new session a default model of its own, which may not be one
+ * the user wants. The choice reaches the chat page as a { type: 'ui.model', model } event,
  * which src/ui/view-model.js reduces. Everything else passes through.
  */
 /* What a message whose models could not be listed for want of the background process says (background.js). */

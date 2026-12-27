@@ -25,9 +25,9 @@ test('agentTower.chat.engine lists Claude Code, Codex, Antigravity and OpenCode 
     return at.every((i) => i >= 0) && at.every((i, n) => n === 0 || i > at[n - 1]);
   };
   assert.ok(inOrder(engine.markdownDescription, ['**New Claude Code Conversation**', '**New Codex Conversation in a Tab**', '**New OpenCode Conversation**']));
-  const model = props['agentTower.chat.model'].description;
-  assert.ok(inOrder(model, ['claude/sonnet for Claude Code', 'codex/<model> for Codex', 'for OpenCode.']), 'the examples');
-  assert.ok(inOrder(model, ['Claude Code and Codex use their default', 'a new OpenCode conversation uses the last OpenCode model you picked']), 'what an empty setting does');
+  const own = Object.keys(props).filter((k) => /^agentTower\.chat\.[a-zA-Z]+NewConversation(Model|Effort)$/.test(k));
+  assert.deepStrictEqual(own, ['claude', 'codex', 'antigravity', 'openCode'].flatMap((a) => [`agentTower.chat.${a}NewConversationModel`, `agentTower.chat.${a}NewConversationEffort`]),
+    'the model and effort of each agent\'s new conversations, in the order of agentTower.chat.engine');
   const bg = props['agentTower.chat.runInBackground'].markdownDescription;
   assert.ok(inOrder(bg, ['Claude Code, Codex, Antigravity and OpenCode conversations run']));
   assert.ok(inOrder(bg, ['a Claude Code turn finish', 'Codex, Antigravity and OpenCode turns']), 'what a reload does with the setting off');

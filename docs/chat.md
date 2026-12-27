@@ -27,9 +27,7 @@ Other ways to start a conversation use the same agent:
 
 **New Conversation with the Agent Shown** uses the agent of the conversation in front, or else the agent on the bar.
 
-The model you set in `agentTower.chat.model` applies to new conversations with its agent. If you choose another model for that agent from a chat page's model menu, Agent Tower saves your choice in the setting. If the setting is empty or names another agent's model, your menu choice doesn't change it. A [supervisor](supervisor.md) can change a conversation's model without changing the setting. The setting leaves the selection on the bar unchanged. If you use **Choose Model for New Conversations** to pick another agent's model, the command also selects that agent on the bar.
-
-Agent Tower writes the new value to workspace settings if the workspace defines `agentTower.chat.model`, and to user settings otherwise. Agent Tower saves the model you choose at your first OpenCode message in this setting only when `agentTower.chat.engine` is `opencode`.
+Each agent's new conversations start with the model and effort of its own two settings, or the ones you used last: see [Model and effort of new conversations](#model-and-effort-of-new-conversations).
 
 ![The New bar at the top of the Conversations sidebar](../images/shots/new-conversation.png)
 
@@ -40,6 +38,30 @@ In a file on disk, you see the link above each TODO comment, regardless of the f
 Select the link to start a new conversation with that agent in **Agent Tower Chat** in the sidebar. The agent works in the workspace folder that contains the file, and the first message names the file and the line containing the comment. It asks the agent to implement the code the comment describes, replace the comment with the implementation, and remove the comment when done.
 
 This is the same request the Codex extension sends from its own **Implement with Codex** link. If no workspace folder contains the file, no conversation starts. Agent Tower's output channel reports that it found no project root for the file.
+
+### Model and effort of new conversations
+
+Each agent has separate model and effort settings for new conversations. Both are empty by default. Leave the model setting empty to start with the model you used last. Leave the effort setting empty to start with the effort you used last with that model. This matches the behavior of each agent's own extension. Set either value to use it for every new conversation with that agent. Neither setting selects an agent on the **New** bar.
+
+Use the model ID the agent lists, without the agent prefix you see in Agent Tower's model list. For effort, use a level the model offers.
+
+For Claude Code, set `agentTower.chat.claudeNewConversationModel` to an alias such as `sonnet` or `opus`, or to a full model ID. Set `agentTower.chat.claudeNewConversationEffort` to `low`, `medium`, `high`, `xhigh` or `max` if the model offers that level. Claude Code keeps your last model and the effort you used last with each model in its user settings.
+
+For Codex, set `agentTower.chat.codexNewConversationModel` to a model ID such as `gpt-5.5`. Set `agentTower.chat.codexNewConversationEffort` to a level in the Codex model list for that model, such as `low`, `medium` or `high`. Codex keeps your last model in `config.toml`. Agent Tower remembers the effort you used last with each model. If you haven't chosen an effort for a model, it starts at `model_reasoning_effort` from `config.toml`.
+
+For Antigravity, set `agentTower.chat.antigravityNewConversationModel` to an ID that `agy` lists. Set `agentTower.chat.antigravityNewConversationEffort` to a level the model menu shows for that model. Agent Tower remembers your last Antigravity model and the effort you used last with each model, so you can leave both settings empty to start with those choices even if the model differs from `agy`'s default.
+
+For OpenCode, set `agentTower.chat.openCodeNewConversationModel` to `provider/model`, such as `amazon-bedrock/<model>`. Set `agentTower.chat.openCodeNewConversationEffort` to a level the model menu shows for that model. Your last OpenCode model is the first row of **Recent models**. Agent Tower remembers the effort you used last with each model.
+
+A model or effort you pick on the agent's chat page counts as your last choice whether you use a tab or the sidebar, in any window. If you fix the model or effort in settings, a change you make to that value on a chat page applies only to that conversation. It doesn't replace your last choice or update the corresponding value in Claude Code's `settings.json` or Codex's `config.toml`. If the agent doesn't list your fixed model on this machine, a new conversation starts as if the model setting were empty. If the conversation's model doesn't offer your fixed effort, it starts as if the effort setting were empty. A grey line on the chat page tells you when either happens.
+
+These settings apply when you start a conversation from the **New** bar, the **Conversations** list, **+** in the Agent Tower Chat view or a **New ...** command. They also apply when a [supervisor](supervisor.md) runs `steward-relay --open`, whether `agentTower.chat.runInBackground` is on or off, and when a scheduled task starts a new conversation each run. A model or effort that a supervisor or scheduled task names applies only to that conversation and doesn't count as your last choice. A supervisor can also change a conversation's model without changing your settings.
+
+To use the current conversation's model and effort for new conversations with the same agent, choose **Set as default for new conversations**, the last row in the chat page's model menu. Agent Tower writes each value to your workspace settings if they already set it, or to your user settings otherwise. If the model has no effort, Agent Tower clears the effort setting. A grey line on the page shows what new conversations with that agent start with.
+
+To set just the model, run **Choose Model for New Conversations** from the Command Palette. It lists Claude Code models first, then Codex, Antigravity and OpenCode models. The command writes your choice to that agent's model setting at the settings level that already sets it, or to your user settings if none does. It leaves Claude Code's `settings.json` and Codex's `config.toml` unchanged. If the **New** bar shows another agent, the command selects the agent you chose.
+
+When Agent Tower first starts after the update, it moves `agentTower.chat.model` to the model setting for the agent it named. For `claude/<model>`, `codex/<model>` and `antigravity/<model>`, it saves `<model>` in the Claude Code, Codex or Antigravity setting. For any other `provider/model`, it saves the whole value in the OpenCode setting. The value stays in the same user or workspace settings. Agent Tower then removes `agentTower.chat.model`. If the old value names no agent's model, Agent Tower removes it without setting a model.
 
 ## Open a conversation
 
@@ -130,7 +152,7 @@ Opening the new conversation page doesn't start a program. If Claude Code alread
 
 For Codex, no thread starts and no MCP servers run until you send your first message, which starts the conversation with the model, effort, approval mode and plan mode you picked.
 
-While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. Agent Tower replaces the unused page if you pick a different agent on the **New** bar or if changing `agentTower.chat.engine` or `agentTower.chat.model` makes **New Conversation** start a different agent or model.
+While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. Agent Tower replaces the unused page if you pick a different agent on the **New** bar or if changing `agentTower.chat.engine`, or the model or effort setting of that agent's new conversations, makes **New Conversation** start a different agent, model or effort.
 
 ### The Chats list
 
@@ -638,7 +660,14 @@ These settings apply to the chat pages of all four agents; for settings specific
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.engine` | `auto` | Sets the agent on the **New** bar until you pick one from its menu. The values are `auto`, `claude`, `codex`, `antigravity` and `opencode`. See [Start a conversation](#start-a-conversation) |
-| `agentTower.chat.model` | empty | Sets the model for new conversations of the agent it names: `claude/<model>` for Claude Code, `codex/<model>` for Codex, `antigravity/<model>` for Antigravity or any other `provider/model`, such as `amazon-bedrock/<model>`, for OpenCode. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models, and new OpenCode conversations use your last model choice for that agent (see [Start an OpenCode conversation](opencode.md#start-an-opencode-conversation)). How your choices on a chat page change this setting: [Start a conversation](#start-a-conversation) |
+| `agentTower.chat.claudeNewConversationModel` | empty | The model new Claude Code conversations start with; empty for the one you used last: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.claudeNewConversationEffort` | empty | The effort new Claude Code conversations start with; empty for the one you used last with the model: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.codexNewConversationModel` | empty | The model new Codex conversations start with; empty for the one you used last: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.codexNewConversationEffort` | empty | The effort new Codex conversations start with; empty for the one you used last with the model: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.antigravityNewConversationModel` | empty | The model new Antigravity conversations start with; empty for the one you used last: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.antigravityNewConversationEffort` | empty | The effort new Antigravity conversations start with; empty for the one you used last with the model: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.openCodeNewConversationModel` | empty | The model new OpenCode conversations start with; empty for the one you used last: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
+| `agentTower.chat.openCodeNewConversationEffort` | empty | The effort new OpenCode conversations start with; empty for the one you used last with the model: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see. A message waits at most 10 seconds for the save |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. When this setting is off, you can add your selection by clicking the pill that shows it under the message box or by pressing Alt+K. In a Codex conversation the selection is part of the IDE context |
@@ -721,7 +750,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box, each line after `> ` |
 | **Archive Conversation** | Archives the conversation of the active chat tab; the tab stays open. A Codex conversation that is running a turn or has a wake-up asks first, then stops the turn and removes the wake-up |
-| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then Antigravity's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar. If you pick a Claude Code model, the command also sets `model` in Claude Code's user settings. For Codex, it updates `model` in `config.toml` without changing the effort in that file. The OpenCode model you choose appears first in **Recent models**, the group at the top of an OpenCode chat page's model menu |
+| **Choose Model for New Conversations** | Lists the models of every agent, Claude Code's first, then Codex's, Antigravity's and OpenCode's, and sets the model of new conversations of the agent whose model you pick (`agentTower.chat.claudeNewConversationModel` and the like). If you pick another agent's model, the command selects that agent on the **New** bar. It leaves Claude Code's `settings.json` and Codex's `config.toml` alone: [Model and effort of new conversations](#model-and-effort-of-new-conversations) |
 | **Choose How Replies Stream** (also the item at the right end of the status bar) | Lists the three values for `agentTower.chat.replyStreaming` with their descriptions from the Settings editor. The one you use is marked **current**. Picking another value saves it in your user settings, and the status bar label changes to match |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front. For Claude Code and Codex, it lists the servers and their state. For Antigravity, it shows the output of `agy mcp list` ([Antigravity](antigravity.md#commands)). With OpenCode 2.0.29 or later, it lists the servers in OpenCode's configuration, without their state; with OpenCode 1, it shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the background process and the agents' programs logged, their error output included |

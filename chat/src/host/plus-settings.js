@@ -38,9 +38,9 @@
  * settings were carried before its own were looked for ends with the same values as one who starts now. Its model, the
  * one its new conversations started with, becomes the OpenCode model picked last, the first of the OpenCode pages'
  * Recent models, which only new OpenCode conversations take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not
- * go to agentTower.chat.model, which stays as the user set it. The model is carried at most once (recorded in KEPT
- * under that key), only if it is an OpenCode model, and only while Agent Tower has none for new OpenCode conversations
- * (none was picked, and the model setting names none of OpenCode's).
+ * go to agentTower.chat.openCodeNewConversationModel, which stays as the user set it. The model is carried at most once
+ * (recorded in KEPT under that key), only if it is an OpenCode model, and only while Agent Tower has none for new
+ * OpenCode conversations (none was picked, and no model is set for them).
  *
  * The core settings of Agent Plus, which the other three depend on, were agentPlus.*. Each goes to the Agent Tower
  * setting of the same name under agentTower (AGENTPLUS_TAKEN), ahead of the others: two of them also exist under the
@@ -294,9 +294,11 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
       const v = ocInspect.globalValue;
       const name = typeof v === 'string' ? v.trim() : '';
       const picked = lastOpenCodeModel(state);
-      const setting = String(conf.get('agentTower.chat.model') || '').trim();
+      /* The model set for new OpenCode conversations, or one agentTower.chat.model named before it is carried there. */
+      const setting = String(conf.get('agentTower.chat.openCodeNewConversationModel') || '').trim();
+      const older = String(conf.get('agentTower.chat.model') || '').trim();
       kept.add(OPENCODE_MODEL_KEY);
-      if (picked || (setting && engineOfModel(setting) === 'opencode')) { /* Agent Tower's own stays */ }
+      if (picked || setting || (older && engineOfModel(older) === 'opencode')) { /* Agent Tower's own stays */ }
       else if (!name || engineOfModel(name) !== 'opencode') log(`not carried over: ${ocModel} is ${JSON.stringify(v)}, which is not an OpenCode model`);
       else {
         try {

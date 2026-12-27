@@ -20,7 +20,7 @@
  *
  * No picture names a real model: standIns() gives each model of the pack's list a stand-in, and seed() takes the list,
  * the sessions' models and their words through it, as readme-shots.js takes the model the window starts with
- * (agentTower.chat.model) and shots/shared.js the files OpenCode Agent Plus kept.
+ * (agentTower.chat.openCodeNewConversationModel) and shots/shared.js the files OpenCode Agent Plus kept.
  */
 const cp = require('child_process');
 const fs = require('fs');

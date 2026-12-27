@@ -55,7 +55,7 @@ const UNLISTED = 'ses_0a1b2c3d4e5f6a7b';
 const fileOf = (icon) => (icon && icon.light ? path.basename(icon.light.fsPath) : '');
 
 test("a chat tab's icon for a conversation this window's router has not listed is that of the agent its snapshot names", async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(made.length, 1, 'one chat tab provider');

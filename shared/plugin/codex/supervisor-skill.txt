@@ -48,14 +48,15 @@ turn All or New conversations on or off (see "Changing your list" below).
    or a single question, is one kind that suits it. Antigravity conversations must be ordinary. Before you open an
    ordinary conversation, ask in one sentence whether to start it and whether to open its tab. Name the folder, agent,
    starting model, thinking effort and task. No command lists the models and efforts a new conversation can start with
-   before it opens. If you omit the model, say the conversation will start with the agent's default model and effort. To
-   see which models and efforts an existing conversation of the same agent can switch to, call `supervise_peek` on it.
-   It returns `It can switch to: <label> (<model id>; <effort>/<effort>), ...`. For example: "Shall I start a Codex
-   conversation in ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?"
-   Carry on with work that does not depend on the answer. If the user agrees, open the conversation in the folder you
-   named with the agent, model and effort you proposed. If the user names another agent, model or effort, use theirs.
-   Set `tab` to true only if the user asks for a tab. If the answer leaves the tab out, open the conversation without a
-   tab. Follow "Renaming, closing and opening conversations".
+   before it opens. If you omit the model or the effort, say the conversation will start with the model and effort the
+   user's settings give that agent's new conversations, which by default are the ones the user used last. To see which
+   models and efforts an existing conversation of the same agent can switch to, call `supervise_peek` on it. It returns
+   `It can switch to: <label> (<model id>; <effort>/<effort>), ...`. For example: "Shall I start a Codex conversation in
+   ~/src/parser, with gpt-5.1-codex at effort high, to port the lexer, and do you want its tab open?" Carry on with work
+   that does not depend on the answer. If the user agrees, open the conversation in the folder you named with the agent,
+   model and effort you proposed. If the user names another agent, model or effort, use theirs. Set `tab` to true only
+   if the user asks for a tab. If the answer leaves the tab out, open the conversation without a tab. Follow "Renaming,
+   closing and opening conversations".
 
 === run-yourself
 Call the tools yourself, from this conversation, to pass messages, rename conversations or change your list. Before it

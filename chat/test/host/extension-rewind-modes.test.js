@@ -49,7 +49,7 @@ const readDb = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
 const listed = (...names) => path.join(...names).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('a rewind with Claude Code\'s choices: code alone, the choice confirmed with its files, Cancel, a fork with the files back, and the conversation alone', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
