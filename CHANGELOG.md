@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.14.2 - 2026-12-26
+
+### Fixes
+
+- A conversation page reloads the full history from the agent if the background process cannot read the log, if no log was written, or if the history fails to load when the conversation opens.
+
 ## 2.14.1 - 2026-12-26
 
 ### Fixes
