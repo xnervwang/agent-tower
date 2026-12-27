@@ -178,7 +178,7 @@ async function round(t, n, mix) {
   const codexLog = path.join(t.root, `${name}-codex.jsonl`);
   const hold = path.join(t.root, `${name}-release`);
   const w = await t.second({ 'agentTower.chat.runInBackground': true,
-    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, name, { vsix: older });
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_KEEP: path.join(t.root, `${name}-codex-threads.json`) } }] }, name, { vsix: older });
   const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -283,13 +283,15 @@ async function round(t, n, mix) {
     const s2 = await work(busy, ask, ocWait);
     mark(`after the swap: command running ${s2.running}, Claude Code permission waiting ${s2.asking}, OpenCode permission waiting ${s2.ocAsking}, command's page ${JSON.stringify(s2.busy)}`);
     check(s2.running && s2.asking && s2.ocAsking, `${label}: after the swap the command still runs and both permissions still wait, on their pages`, s2);
-    /* The idle Claude Code conversation, whose tab was open before the update, shows its earlier messages once the
-       window is back. The earlier host hands an idle one over at once: the newer host relays it from that host, then
-       takes it on and gives its events anew, which its page is drawn from whenever they come while the page opens
-       (chat/src/host/reset-history.js). */
-    const shown = !!(await answered(idle.id, 'idlebefore', 2, PAGE_BACK_MS));
-    mark(`after the swap the idle Claude Code page shows its earlier messages: ${shown}`);
-    check(shown, `${label}: after the swap the idle Claude Code conversation's page shows its earlier messages`);
+    /* The idle Claude Code and Codex conversations, whose tabs were open before the update, show their earlier
+       messages once the window is back. The earlier host hands an idle one over at once: the newer host relays it from
+       that host, then takes it on and gives its events anew, which its page is drawn from whenever they come while the
+       page opens (chat/src/host/reset-history.js); or it opens it itself once the earlier host has gone, from the
+       agent's own record, which the stand-in Codex keeps across its app-servers (FAKE_CODEX_KEEP, as Codex keeps its
+       rollouts). */
+    const shown = { claude: !!(await answered(idle.id, 'idlebefore', 2, PAGE_BACK_MS)), codex: !!(await answered(cx, 'Running it.', 1, PAGE_BACK_MS)) };
+    mark(`after the swap the idle pages show their earlier messages: ${JSON.stringify(shown)}`);
+    check(shown.claude && shown.codex, `${label}: after the swap the idle Claude Code and Codex conversations' pages show their earlier messages`, shown);
     if (mix) {
       mark('installing the released package back');
       const r2 = install(older);
