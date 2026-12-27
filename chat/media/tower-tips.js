@@ -256,6 +256,10 @@
       en: ['Right-click a running conversation, then Stop..., to end it.'],
       zh: ['右键正在跑的对话选 Stop...，停掉这一轮和它的后台命令。'],
       'zh-tw': ['在執行中的對話右鍵選 Stop...，停止這一輪和它的背景指令。'] }),
+    tip('skill-rows', 'chat.md#which-skills-a-turn-used', [], {
+      en: ['A turn\'s rows name each skill it loads, on every agent\'s page.'],
+      zh: ['每一轮用到的 skill 都写在它那一行上，四种对话都有。'],
+      'zh-tw': ['每一輪用到的 skill 都寫在它那一列上，四種對話都有。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

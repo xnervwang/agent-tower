@@ -47,6 +47,10 @@ In Claude Code and OpenCode conversations, a message you send during a turn is [
 
 If `agy` hasn't ended the turn by then, Agent Tower ends it. The conversation shows `agy did not stop the turn within 10 seconds, so it was ended here.` Agent Tower restarts `agy` as soon as no other Antigravity conversation using that `agy` is running a turn. By default, all VS Code windows share the same `agy` in Agent Tower's background process. With `agentTower.chat.runInBackground` off, each window runs its own `agy`.
 
+## Skills
+
+agy loads a skill by reading its `SKILL.md`, so that read's row is `Skill` and the skill's name, as on a Claude Code page ([Which skills a turn used](chat.md#which-skills-a-turn-used)).
+
 ## Settings
 
 | Setting | Default | What it does |
