@@ -110,6 +110,12 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([unsent.code, unsent.out.split('\n')], [1, ['Opened a new conversation with no tab, but the message was not sent: it waits for the user to approve a command. '
       + 'It is now ticked for you in the Supervisor panel. You are its lead supervisor.', 'Session id: 6c000000-0000-4000-8000-0000000000e5']],
     'one started whose first message did not go is said to be opened, with its session id, so that it is resumed rather than opened again');
+    const why = `no VS Code window has ${folder} as its first folder`;
+    const unshown = await relay(LEAD, ['--open', folder, '--show'], { input: 'Count the rows.', answer: () => ({ outcome: 'submitted', reason: '',
+      sessionId: '6c000000-0000-4000-8000-0000000000e6', shown: 'none', shownWhy: why, ticked: true }) });
+    eq([unshown.code, /^Opened: a new conversation was started and its first message sent\. No tab was opened for it, though one was asked for: (.*?)\. It runs in the background/.exec(unshown.out.split('\n')[0])?.[1] || '',
+      /opened in front/.test(unshown.out)], [0, why, false],
+    'a new one opened with --show whose tab no window opened is answered with no tab and why, not as a tab in front', unshown.out);
   }
 
   /* --resume */
@@ -141,6 +147,12 @@ module.exports = async ({ eq, tmp, root }) => {
       /Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button\.$/.test(tabbed.out),
       /Its tab opened in front, and its window was brought to the front\.$/.test(showed.out)], [true, true, true],
       'and the answer says whether it opened with no tab, in a tab behind with the user told, or in front', [plain.out, tabbed.out, showed.out]);
+    /* A tab asked for that no window opened: the place that opened it says so and why, and so does the answer. */
+    const why = 'no VS Code window has /work/notes as its first folder';
+    const unshown = await relay(LEAD, ['--resume', CX, '--show'], { input: text, answer: () => ({ outcome: 'submitted', reason: '', opened: true, shown: 'none', shownWhy: why }) });
+    eq([unshown.code, unshown.out], [0, 'Opened: the conversation was opened with no tab, and the message was sent as the user\'s message. No tab was opened for it, though one '
+      + `was asked for: ${why}. It runs in the background, and the user sees it when they open it.`],
+    'a --show whose tab no window opened is answered with no tab and why, not as a tab in front', unshown.out);
     const both = await relay(LEAD, ['--resume', CX, '--tab', '--show'], { input: text });
     const closing = await relay(LEAD, ['--close', CX, '--tab']);
     eq([both.code, both.asked.length, closing.code, closing.asked.length], [2, 0, 2, 0], '--tab with --show, or --tab on another action, is a usage error, and nothing is written');

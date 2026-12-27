@@ -801,6 +801,13 @@ const SHOWN = {
     + ' where it opened, with a Show button.',
   front: ' Its tab opened in front, and its window was brought to the front.',
 };
+/* For a conversation an open or a resume was asked to show in a tab that no window opened (the answer's "shownWhy"). */
+const NOT_SHOWN = ' No tab was opened for it, though one was asked for: %s. It runs in the background, and the user sees it when they open it.';
+/* How its tab came up, as the answer says. */
+function shown_said(result, otherwise = '') {
+  if (get(result, 'shown') === 'none' && truthy(get(result, 'shownWhy'))) return pct(NOT_SHOWN, get(result, 'shownWhy'));
+  return get(result, 'shown') !== 'none' ? (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') : otherwise;
+}
 const OPENED = 'Opened: a new conversation was started and its first message sent.';
 const LEADS = ' You are its lead supervisor.';
 /* Room on a full list is the user's to make: supervise_manage's drop is carried out only at the user's request. */
@@ -1119,14 +1126,13 @@ function _action_said(result, kind, local, lines, outcome, reason) {
       model ? pct(', started with %s%s', model, _effort_words(effort)) : '') : '';
     const made = get(local, 'temp') !== true ? '' : get(result, 'temporary') === true ? TEMPORARY
       : pct(NOT_TEMPORARY_SAID, or(get(result, 'temporaryReason'), 'the window did not say why'));
-    lines.push(OPENED + what + in_worktree(result) + (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') + _ticked(result) + made);
+    lines.push(OPENED + what + in_worktree(result) + shown_said(result, own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '') + _ticked(result) + made);
     lines.push(named);
     return [lines, true];
   }
   if (kind === 'resume') {
     const place = get(result, 'shown') === 'none' ? 'with no tab' : 'in a VS Code window';
-    const shown = get(result, 'shown') !== 'none' ? (own(SHOWN, py_str(get(result, 'shown'))) ? SHOWN[get(result, 'shown')] : '')
-      : ' It runs in the background, and the user sees it when they open it.';
+    const shown = shown_said(result, ' It runs in the background, and the user sees it when they open it.');
     const sent = truthy(get(local, 'text'));
     if (outcome === 'submitted') {
       return [[...lines, pct('Opened: the conversation was opened %s%s%s%s', place, sent ? ", and the message was sent as the user's message." : '.', shown, _ticked(result))], true];

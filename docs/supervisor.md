@@ -259,6 +259,8 @@ The supervisor opens a tab only when it adds one of two options to `--open` or `
 - `--tab` opens a background tab in a window whose first folder is the conversation's folder, or, for one in a new worktree, in the window it belongs to. The tab in front of that editor group stays in front, and your keyboard focus and the window in front do not change. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
 - `--show` opens the tab in front and brings its window to the front. A supervisor uses it only when you said you want to go and look at that conversation.
 
+If no VS Code window opens the tab, for example because none has the conversation's folder as its first folder, a resumed conversation goes on in the background process as it would without either option, and the reply tells the supervisor that no tab opened and why. A new conversation isn't started at all when no window has its folder first; if that window doesn't open the tab once the conversation has started, the reply says so in the same way.
+
 If a window already shows the conversation, the reply to a resume request names that window and refuses the request because a plain message reaches the conversation there. While the conversation waits for your approval or answer, messages from the supervisor aren't delivered, and the supervisor is told why.
 
 ## See when a conversation needs attention

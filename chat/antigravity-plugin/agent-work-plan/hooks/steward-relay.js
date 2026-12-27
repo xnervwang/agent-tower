@@ -311,6 +311,13 @@ const SHOWN = {
     + ' where it opened, with a Show button.',
   front: ' Its tab opened in front, and its window was brought to the front.',
 };
+/* For a conversation --open or --resume was asked to show in a tab that no window opened (the answer's "shownWhy"). */
+const NOT_SHOWN = ' No tab was opened for it, though one was asked for: %s. It runs in the background, and the user sees it when they open it.';
+/* How its tab came up, as the answer says. */
+function shown_said(r, otherwise = '') {
+  if (get(r, 'shown') === 'none' && truthy(get(r, 'shownWhy'))) return fmt(NOT_SHOWN, get(r, 'shownWhy'));
+  return get(r, 'shown') !== 'none' ? lookup(SHOWN, get(r, 'shown'), '') : otherwise;
+}
 const LEADS = ' You are its lead supervisor.';
 /* For a conversation the window opened without ticking it. Room on a full list is the user's to make: --drop is carried
    out only at the user's request. */
@@ -597,7 +604,7 @@ function resume_said(r, text) {
   const reason = or(get(r, 'reason'), get(r, 'outcome', ''));
   const place = get(r, 'shown') === 'none' ? 'with no tab' : 'in a VS Code window';
   const ticked = ticked_said(r);
-  const shown = get(r, 'shown') !== 'none' ? lookup(SHOWN, get(r, 'shown'), '') : ' It runs in the background, and the user sees it when they open it.';
+  const shown = shown_said(r, ' It runs in the background, and the user sees it when they open it.');
   if (outcome === 'submitted') {
     return [fmt('Opened: the conversation was opened %s%s%s%s', place,
       truthy(text) ? ', and the message was sent as the user\'s message.' : '.', shown, ticked), true];
@@ -1369,7 +1376,7 @@ function run(argv) {
       if (outcome === 'submitted') {
         const made = !temporary ? '' : get(r, 'temporary') === true ? TEMPORARY
           : fmt(NOT_TEMPORARY, or(get(r, 'temporaryReason'), 'the window did not say why'));
-        print(lookup(DONE, action, SAID.submitted) + (opening ? started_with(r, chosen) + supervising.in_worktree(r) + lookup(SHOWN, get(r, 'shown'), '') : '')
+        print(lookup(DONE, action, SAID.submitted) + (opening ? started_with(r, chosen) + supervising.in_worktree(r) + shown_said(r, lookup(SHOWN, get(r, 'shown'), '')) : '')
           + (opening ? ticked_said(r) : get(r, 'ticked') === true ? TICKED : '') + made);
         const dropped = iterate(or(get(r, 'dropped'), [])).filter((d) => typeof d === 'string');
         if (dropped.length) print(fmt(DROPPED, dropped.map((d) => fmt('"%s"', d)).join(', ')));
@@ -1457,7 +1464,7 @@ function shared(action, me, given, text, data, said_at_ms, asking, other, named 
 Object.assign(module.exports, {
   WAIT_SECONDS, OPEN_WAIT_SECONDS, OPEN_WORKTREE_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
   TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, OPEN_CHOICE, started_with, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
-  NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
+  NO_TEMPORARY, SHOWN, NOT_SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
   windows, SCRIPT, caller, not_run, folders, stamped, window_lines, stewards_table, handoff_check, made_room, ticked_said,
   input_given, resume_said, written, read_input, USAGE, gone, named_key, hinted, archive, said_at, transfer, model,
   suggest_title, whole_list, main, shared,

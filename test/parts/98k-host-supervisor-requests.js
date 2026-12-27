@@ -53,6 +53,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
      its lead. */
   let made = new Set();
   let refuse = '';
+  /* Whether no window takes a request to open a tab (window-actions.js run(): each says notHere, or none is open). */
+  let noWindow = false;
   /* Which window list (window-actions.js `tier`) took a draft: 0 the supervisor's, 1 the conversation's, -1 another. */
   let draftTier = 0;
   /* Host records by host key: attached is how many windows have a chat page of it open. */
@@ -79,6 +81,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       log.actions.push([name, args]);
       log.actionOpts.push([name, opts || {}]);
       if (name === 'draft') return { outcome: 'drafted', reason: '', tier: draftTier };
+      if (name === 'openHere' && noWindow) return { outcome: 'noWindow' };
       /* The chat page a window opens attaches to the host's record a moment later. */
       if (name === 'openHere') { const hk = `claude:${args.sessionId}`; setTimeout(() => { if (recs.get(hk)) recs.get(hk).attached = 1; }, 30); }
       if (name === 'archive') return { outcome: 'done', reason: '', results: args.sessionIds.map((id) => ({ sessionId: id, outcome: 'archived', reason: '' })) };
@@ -127,6 +130,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([rs && rs.outcome, rs && rs.shown, log.actions.map(([n, a]) => [n, a.sessionId, a.open]), log.attachedAt],
       ['submitted', 'front', [['openHere', M, 'show']], [1]],
       'with --show the window opens it in front, and the message goes once its chat page attached, so that the page can keep it while its folder is not trusted');
+    recs.get(`claude:${M}`).attached = 0;
+    log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
+    noWindow = true;
+    const rw = await resume(M, 'Show me the notes.', { show: true });
+    const rwt = await resume(M, 'And the other notes.', { tab: true });
+    noWindow = false;
+    eq([rw && rw.outcome, rw && rw.opened, rw && rw.shown, rw && rw.shownWhy, rwt && rwt.shown, rwt && rwt.shownWhy,
+      log.actions.map(([n, a]) => [n, a.open]), log.delivered.map(([k]) => k)],
+    ['submitted', true, 'none', `no VS Code window has ${project} as its first folder`, 'none', `no VS Code window has ${project} as its first folder`,
+      [['openHere', 'show'], ['openHere', 'tab']], [`claude:${M}`, `claude:${M}`]],
+    'with --show or --tab and no window that opens its tab, it gets the message in the host all the same, and the answer says that no tab opened and why, not that it is in front or behind');
     log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
     const rn = await resume(NR, 'Clean up your scratch folder.');
     eq([rn && rn.outcome, rn && rn.opened, rn && rn.shown, log.opened, log.actions.length, log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
@@ -199,6 +213,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const o3 = await ask({ action: 'open', to: other, text: 'Start the notes.', temp: false, show: true, call: { tool: SCRIPT, text: 'Start the notes.', folder: other, temp: false, show: true } });
     eq([o3 && o3.outcome, o3 && o3.shown, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => a.open), log.attachedAt.slice(-1)], ['submitted', 'front', ['show'], [1]],
       'with --show its tab opens in front first, and its first message is delivered once its chat page has attached');
+    log.actions.length = 0;
+    noWindow = true;
+    const o6 = await ask({ action: 'open', to: other, text: 'Start the list.', temp: false, show: true, call: { tool: SCRIPT, text: 'Start the list.', folder: other, temp: false, show: true } });
+    noWindow = false;
+    eq([o6 && o6.outcome, o6 && o6.shown, o6 && o6.shownWhy, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => a.open)],
+      ['submitted', 'none', `no VS Code window has ${other} as its first folder`, ['show']],
+      'with --show and a window that has the folder first but does not open its tab after all, the conversation goes on with no tab, and the answer says so and why, not that it is in front');
 
     /* ── draft ── */
     /* Each with words of its own: the relay refuses a call it has already carried out. */
