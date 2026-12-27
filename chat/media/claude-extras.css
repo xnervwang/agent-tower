@@ -689,6 +689,15 @@ body.vscode-high-contrast .cl-insights-choice[aria-pressed="true"] {
   margin: 0;
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
+/* The period's fix under its advice: a quiet button as wide as its words, as the panel's new look has it. */
+.cl-insight-action {
+  display: flex;
+  margin: 4px 0;
+}
+.cl-insight-action .cl-subbutton.cl-insight-fix {
+  width: auto;
+  padding: 4px 12px;
+}
 .cl-insight-uses {
   position: relative;
   display: flex;

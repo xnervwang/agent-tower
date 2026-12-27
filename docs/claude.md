@@ -568,6 +568,8 @@ Choose **View details** in the block to open Claude Code's `Account and usage` d
 
 Unless Claude Code signs in through a cloud provider, the dialog also lists `What’s contributing to your limits usage?` for the last **Day** or **Week**: advice such as `Compact before you step away`, and each skill, subagent, plugin and MCP server with its share of your usage. Select **Show N more** to see all of them.
 
+When Claude Code offers a fix for a period's advice, a button under the advice, such as **Fix this**, closes the dialog and sends the fix's messages to the conversation, and a warning says so if the fix wasn't fully sent. In the dialog over the Conversations list, the button reads **Open session to fix** and opens the conversation's own dialog instead.
+
 If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, the block shows **Log out**.
 
 ### Switch account and sign out

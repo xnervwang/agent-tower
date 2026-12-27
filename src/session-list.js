@@ -2388,6 +2388,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }, (err) => { failed(err); run(); return undefined; });
   }
 
+  /* The link's own command, with what it names: Open session to fix in the dialog drawn in place runs it, which opens the
+     Account and usage of the conversation's chat page, whose Fix sends the fix there, as Claude Code's session list
+     opens the session's own dialog. */
+  function accountOpen(sourceId, i) {
+    const l = linkOf(sourceId, i);
+    if (!l) return undefined;
+    return Promise.resolve(vscode.commands.executeCommand(l.command, ...l.args)).catch((err) => say(`session list: ${l.command}: ${(err && err.message) || err}`));
+  }
+
   /* ── refreshing ── */
   let refreshing = null, again = false;
   /* Each source's reading in progress, so that one is never read twice at once. */
@@ -2522,7 +2531,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
+    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, accountOpen, noticeAction, sweep,
     /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
     missingAgents,

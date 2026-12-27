@@ -1377,7 +1377,11 @@ function dimShare(fg, bg, least) {
     if (tb) { send({ kind: 'tempAction', key: tb.dataset.tempKey, act: tb.dataset.tempAct }); return; }
     if (t.closest('[data-tool="trust"]')) { send({ kind: 'trust' }); return; }
     const link = t.closest('[data-link]');
-    if (link) { send({ kind: 'accountLink', sourceId: link.dataset.source, i: Number(link.dataset.link) }); return; }
+    if (link) {
+      usageFrom = { sourceId: link.dataset.source, i: Number(link.dataset.link) };
+      send({ kind: 'accountLink', ...usageFrom });
+      return;
+    }
     if (t.closest('[data-tool="agent"]')) { openAgentMenu(); return; }
     if (t.closest('[data-tool="temp"]')) { if (!newTemp.disabled) { setTempOn(!tempOn); drawTop(); } return; }
     const half = t.closest('[data-where]');
@@ -1537,6 +1541,8 @@ function dimShare(fg, bg, least) {
   let usageBox = null;
   /* The number of the last View details the host told of. */
   let usageSeq = 0;
+  /* The link the last View details was, { sourceId, i }: the conversation whose figures the dialog shows. */
+  let usageFrom = null;
   const closeUsage = () => { if (usageBox) { usageBox.remove(); usageBox = null; } };
   /* What the host says of View details `msg.seq`: the dialog to wait with (`waiting`) or its figures (`view`), which
      fill the dialog opened for it in place and are dropped once it was closed; or that it gave none (`close`), which
@@ -1657,9 +1663,98 @@ function dimShare(fg, bg, least) {
       a.href = view.manageUrl;
       parts.push(a);
     }
+    /* What's contributing to your limits usage? once the figures have come, under the usage, as on the chat page. */
+    if (view.insights && typeof view.insights === 'object') parts.push(insightsPart(view.insights));
     /* While the figures are awaited over the windows the meter holds, the words that say so come last. */
     if (typeof view.loading === 'string' && view.loading) parts.push(el('p', 'sl-usage-note sl-usage-loading sl-usage-foot', view.loading));
     content.replaceChildren(...parts);
+  }
+  /* The period What's contributing to your limits usage? shows, and whether its list shows all its rows (Show N more),
+     kept while the page is open, as on the chat page. */
+  let insightPeriod = 'day';
+  let insightAll = false;
+  const INSIGHT_PERIODS = Object.freeze([['day', 'Day', 'Last 24h \u00b7 shares overlap'], ['week', 'Week', 'Last 7d \u00b7 shares overlap']]);
+  const INSIGHT_SHOWN = 5;
+  /*
+   * What's contributing to your limits usage? (`v`, the chat page's insightsView) as the chat page draws it under Usage
+   * (chat/media/claude-extras.js drawInsights): its heading, that it is approximate, Day and Week with the period's span,
+   * the period's advice after its share, and its skills, subagents, plugins and MCP servers after theirs, each with its
+   * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that; or that nothing is over a tenth. A
+   * period's fix is Open session to fix here, as Claude Code's session list words it: it closes the dialog and opens the
+   * conversation's own Account and usage (the link's command, accountOpen), whose Fix sends it.
+   */
+  function insightsPart(v) {
+    const part = el('div', 'sl-insights');
+    const title = el('div', 'sl-usage-sub sl-insights-title', 'What\u2019s contributing to your limits usage?');
+    title.setAttribute('role', 'heading');
+    title.setAttribute('aria-level', '4');
+    const group = el('div', 'sl-insights-period');
+    const pick = el('div', 'sl-insights-pick');
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', 'Usage window');
+    const span = el('span', 'sl-usage-note sl-insights-span');
+    const body = el('div', 'sl-insights-body');
+    const row = (cls, words, pct) => {
+      const r = el('div', `sl-insight-row ${cls}`);
+      r.append(el('span', 'sl-insight-pct', `${Number(pct) || 0}%`), words);
+      return r;
+    };
+    const paint = () => {
+      const w = v[insightPeriod] && typeof v[insightPeriod] === 'object' ? v[insightPeriod] : {};
+      const advice = Array.isArray(w.advice) ? w.advice : [];
+      const uses = Array.isArray(w.uses) ? w.uses : [];
+      for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.period === insightPeriod));
+      span.textContent = (INSIGHT_PERIODS.find(([k]) => k === insightPeriod) || INSIGHT_PERIODS[0])[2];
+      const out = [];
+      if (!advice.length && !uses.length) out.push(el('p', 'sl-usage-note sl-insights-empty', 'Nothing over 10% in this period. Try the other period.'));
+      for (const a of advice) {
+        const words = el('span', 'sl-insight-title', String(a.title || ''));
+        if (a.detail) words.append(el('span', 'sl-usage-note sl-insight-detail', String(a.detail)));
+        out.push(row('sl-insight-advice', words, a.pct));
+      }
+      if (w.fix && (advice.length || uses.length)) {
+        const fix = el('button', 'sl-insight-fix', 'Open session to fix');
+        fix.type = 'button';
+        fix.addEventListener('click', () => {
+          const from = usageFrom;
+          closeUsage();
+          if (from) send({ kind: 'accountOpen', ...from });
+        });
+        out.push(fix);
+      }
+      if (uses.length) {
+        const list = el('div', 'sl-insight-uses');
+        list.append(el('span', 'sl-usage-note sl-insight-share', '% of usage'));
+        const folds = uses.length > INSIGHT_SHOWN + 1;
+        for (const u of folds && !insightAll ? uses.slice(0, INSIGHT_SHOWN) : uses) {
+          const name = el('span', 'sl-insight-name');
+          const term = el('span', 'sl-insight-term', String(u.name || ''));
+          term.title = String(u.name || '');
+          name.append(term, el('span', 'sl-usage-note sl-insight-kind', String(u.kind || '')));
+          list.append(row('sl-insight-use', name, u.pct));
+        }
+        if (folds) {
+          const more = el('button', 'sl-insight-more', insightAll ? 'Show less' : `Show ${uses.length - INSIGHT_SHOWN} more`);
+          more.type = 'button';
+          more.setAttribute('aria-expanded', String(insightAll));
+          more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.sl-insight-more'); if (b) b.focus(); });
+          list.append(more);
+        }
+        out.push(list);
+      }
+      body.replaceChildren(...out);
+    };
+    for (const [key, label] of INSIGHT_PERIODS) {
+      const b = el('button', 'sl-insights-choice', label);
+      b.type = 'button';
+      b.dataset.period = key;
+      b.addEventListener('click', () => { if (insightPeriod !== key) { insightPeriod = key; insightAll = false; paint(); } });
+      pick.append(b);
+    }
+    group.append(pick, span);
+    part.append(title, el('p', 'sl-usage-note sl-insights-note', 'Approximate \u00b7 sessions on this machine only'), group, body);
+    paint();
+    return part;
   }
 
   window.addEventListener('message', (e) => {

@@ -10,15 +10,22 @@
  * look draws it: its heading, Approximate · sessions on this machine only, Day picked beside Week with Last 24h · shares
  * overlap; the day's advice, Compact before you step away at 34%, and not the kind of use under a tenth; then the
  * skills, subagents, plugins and MCP servers by their share, each with its kind after its name, a skill named /<name>,
- * the first five and Show 2 more, which shows the other two and says Show less. Week shows the week's advice with its
- * few words and its one skill. Each row's share comes before its words, clear of them, and its heading is in sight.
- * The channel is put back.
+ * the first five and Show 2 more, which shows the other two and says Show less; under the advice the day's fix, Fix this.
+ * Week shows the week's advice with its few words and its one skill, and no fix. Each row's share comes before its
+ * words, clear of them, and its heading is in sight. Esc closes the dialog. Opened again at Day, Fix this closes it and
+ * the conversation gets the fix's two messages in their order, /effort high first, which the program then applies, as
+ * the model button says. View details in the session list's Account & usage opens the same dialog over the list with the
+ * same part, its fix there Open session to fix, which closes that dialog and opens the conversation's own, with its Fix
+ * this. The channel is put back and the session list's section folded again.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const { FIX } = require('../helper/stand-in-profiles/claude-usage-insights');
 const { pointerAway } = require('./pointer-away');
+const SL = require('./session-list');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const MESSAGE = 'Reply with the single word ready.';
 const TITLE = 'What\u2019s contributing to your limits usage?';
 const DAY_USES = [['/release-notes', 'Skill', '23%'], ['Explore', 'Subagent', '12%'], ['github', 'MCP', '8%'], ['/deploy-check', 'Skill', '6%'], ['agent-work-plan', 'Plugin', '5%']];
@@ -44,6 +51,16 @@ function readInsights() {
   const b = box.getBoundingClientRect();
   const heading = part.querySelector('.cl-insight-uses > .cl-section-title');
   const title = part.querySelector(':scope > .cl-section-title');
+  /* The fix's button, under the last piece of advice and over the list, inside the dialog. */
+  const fix = part.querySelector('.cl-insight-fix');
+  const fixAt = (() => {
+    if (!shown(fix)) return null;
+    const r = rect(fix);
+    const rows = [...part.querySelectorAll('.cl-insight-advice')].filter(shown);
+    const list = part.querySelector('.cl-insight-uses');
+    return { text: text(fix), under: !rows.length || r.top >= rect(rows[rows.length - 1]).bottom - 0.5, over: !shown(list) || r.bottom <= rect(list).top + 0.5,
+      inside: r.left >= b.left - 0.5 && r.right <= b.right + 0.5, narrow: r.right - r.left < (b.right - b.left) / 2 };
+  })();
   return { open: true, drawn: true, inPage: b.left >= -0.5 && b.right <= window.innerWidth + 0.5,
     title: text(title), titleSeen: !!title && title.getBoundingClientRect().width > 20 && title.getBoundingClientRect().height > 6,
     picked: (() => { const on = part.querySelector('.cl-insights-choice[aria-pressed="true"]'); const off = part.querySelector('.cl-insights-choice[aria-pressed="false"]');
@@ -53,12 +70,28 @@ function readInsights() {
     advice: [...part.querySelectorAll('.cl-insight-advice')].filter(shown).map(rowOf),
     uses: [...part.querySelectorAll('.cl-insight-use')].filter(shown).map(rowOf),
     heading: heading ? { text: text(heading), seen: heading.getBoundingClientRect().width > 2 } : null,
-    share: text(part.querySelector('.cl-insight-share')), more: text(part.querySelector('.cl-insight-more')) };
+    share: text(part.querySelector('.cl-insight-share')), more: text(part.querySelector('.cl-insight-more')), fix: fixAt };
 }
+/* In the session list's page: What's contributing to your limits usage? in the Account and usage dialog over the list. */
+function readListInsights() {
+  const box = document.querySelector('.sl-usage-box');
+  const part = box && box.querySelector('.sl-insights');
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  if (!part) return { open: !!box, title: '' };
+  const fix = part.querySelector('.sl-insight-fix');
+  const r = (n) => n.getBoundingClientRect();
+  const b = r(box);
+  return { open: true, title: text(part.querySelector('.sl-insights-title')), advice: [...part.querySelectorAll('.sl-insight-advice')].map(text),
+    uses: [...part.querySelectorAll('.sl-insight-use')].map(text), more: text(part.querySelector('.sl-insight-more')),
+    picked: [...part.querySelectorAll('.sl-insights-choice')].map((c) => `${text(c)}:${c.getAttribute('aria-pressed')}`).join(' '),
+    fix: fix ? text(fix) : '', fixInside: !!fix && r(fix).left >= b.left - 0.5 && r(fix).right <= b.right + 0.5 && r(fix).width < r(part).width - 20 };
+}
+/* In the page: the level the model button names, '' for none. */
+const effortShown = () => ((document.querySelector('#model .model-effort') || {}).textContent || '').trim();
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { page, check, shot, until, sleep, folder, root } = t;
+  const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
   const log = path.join(root, 'claude-usage-insights.jsonl');
@@ -90,9 +123,11 @@ async function run(t) {
       'the list has its heading for a screen reader alone, and % of usage over it', { heading: day.heading, share: day.share });
     check(same(day.uses, DAY_USES) && day.uses.every((u) => !u.cut && u.tip === u.words) && day.more === 'Show 2 more',
       'the skills, subagents, plugins and MCP servers by their share, each after its share with its kind after its name, a skill as /<name>: the first five, then Show 2 more', { uses: day.uses, more: day.more });
+    check(!!day.fix && day.fix.text === 'Fix this' && day.fix.under && day.fix.over && day.fix.inside && day.fix.narrow,
+      'the day\'s fix of its one piece of advice is Fix this, a button as wide as its words under the advice and over the list', day.fix);
     await pointerAway(page, f, until);
     await shot('claude-usage-insights', { on: page, part: EDITOR, features: ['claude-usage-insights'],
-      expect: 'A Claude Code page with Account and usage open in its middle: Account with the claude.ai email and the Max plan, Usage with the 5-hour and weekly bars, then the heading "What\u2019s contributing to your limits usage?", "Approximate \u00b7 sessions on this machine only" in grey, a pair of buttons Day (raised on a fill of its own) and Week with "Last 24h \u00b7 shares overlap" beside them, the row "34%  Compact before you step away", then "% of usage" in grey over five rows, each its share in a column at the left, then a name with its kind in smaller grey after it: 23% /release-notes Skill, 12% Explore Subagent, 8% github MCP, 6% /deploy-check Skill, 5% agent-work-plan Plugin, and "Show 2 more" in grey. Not: the heading missing, text cut off or overlapping, a share over its words, the list running outside the dialog.' });
+      expect: 'A Claude Code page with Account and usage open in its middle: Account with the claude.ai email and the Max plan, Usage with the 5-hour and weekly bars, then the heading "What\u2019s contributing to your limits usage?", "Approximate \u00b7 sessions on this machine only" in grey, a pair of buttons Day (raised on a fill of its own) and Week with "Last 24h \u00b7 shares overlap" beside them, the row "34%  Compact before you step away", under it a small button "Fix this" as wide as its words, then "% of usage" in grey over five rows, each its share in a column at the left, then a name with its kind in smaller grey after it: 23% /release-notes Skill, 12% Explore Subagent, 8% github MCP, 6% /deploy-check Skill, 5% agent-work-plan Plugin, and "Show 2 more" in grey. Not: the heading missing, text cut off or overlapping, a share over its words, the button stretched across the dialog or over the rows, the list running outside the dialog.' });
     await f.click('.cl-insight-more');
     const all = await until(async () => { const y = await f.evaluate(readInsights); return y.uses.length === 7 ? y : null; }, 5000, 100) || await f.evaluate(readInsights);
     check(same(all.uses, [...DAY_USES, ...MORE_USES]) && all.more === 'Show less', 'Show 2 more shows the other two, and then says Show less', { uses: all.uses, more: all.more });
@@ -100,13 +135,54 @@ async function run(t) {
     const week = await until(async () => { const y = await f.evaluate(readInsights); return y.span.startsWith('Last 7d') ? y : null; }, 5000, 100) || await f.evaluate(readInsights);
     check(week.choices.map((x) => `${x.text}:${x.pressed}`).join(' ') === 'Day:false Week:true' && week.span === 'Last 7d \u00b7 shares overlap'
       && week.advice.length === 1 && week.advice[0].words === 'Review sessions active over many hours' && week.advice[0].detail === 'whole sessions with requests in 8 or more separate hours'
-      && week.advice[0].pct === '12%' && same(week.uses, [['/release-notes', 'Skill', '15%']]) && !week.more,
-    'Week shows the week: the program\'s own advice with its few words under it, and its one skill, with no Show more', week);
+      && week.advice[0].pct === '12%' && same(week.uses, [['/release-notes', 'Skill', '15%']]) && !week.more && !week.fix,
+    'Week shows the week: the program\'s own advice with its few words under it, and its one skill, with no Show more and no fix', week);
     await pointerAway(page, f, until);
     await shot('claude-usage-insights-week', { on: page, part: EDITOR, features: ['claude-usage-insights'],
-      expect: 'The same Account and usage with Week raised and "Last 7d \u00b7 shares overlap" beside it: the row "12%  Review sessions active over many hours" with "whole sessions with requests in 8 or more separate hours" in grey under its words, then "% of usage" over one row, 15% /release-notes with Skill after it. Not: the day\'s rows, text cut off or overlapping.' });
+      expect: 'The same Account and usage with Week raised and "Last 7d \u00b7 shares overlap" beside it: the row "12%  Review sessions active over many hours" with "whole sessions with requests in 8 or more separate hours" in grey under its words, then "% of usage" over one row, 15% /release-notes with Skill after it, and no Fix button. Not: the day\'s rows, text cut off or overlapping.' });
     await page.keyboard.press('Escape');
     check(!!await until(async () => !(await f.evaluate(readInsights)).open || null, 5000, 100), 'Esc closes Account and usage', null);
+    const before = await f.evaluate(effortShown);
+    check(!/high/i.test(before), 'before the fix the model button names no High effort', before);
+    await f.fill('#input', '/usage');
+    await f.press('#input', 'Enter');
+    await until(async () => (await f.evaluate(readInsights)).drawn || null, 15000, 200);
+    await f.click('.cl-insights-choice[data-period="day"]');
+    const again = await until(async () => { const y = await f.evaluate(readInsights); return y.fix ? y : null; }, 5000, 100) || await f.evaluate(readInsights);
+    if (!check(!!again.fix && again.fix.text === 'Fix this', 'opened again at Day, the day\'s fix is there', again)) return;
+    const sentBefore = sentIn(log).length;
+    await f.click('.cl-insight-fix');
+    check(!!await until(async () => !(await f.evaluate(readInsights)).open || null, 5000, 100), 'Fix this closes Account and usage, as the panel\'s Fix does', null);
+    const got = await until(() => { const s = sentIn(log).slice(sentBefore); return s.length >= FIX.length ? s : null; }, 30000, 200) || sentIn(log).slice(sentBefore);
+    check(got.length === FIX.length && got.every((w, i) => w === FIX[i]), 'the conversation gets the fix\'s messages, each once, in their order: /effort high, then the compact one', got);
+    const done = await until(async () => (await f.evaluate((w) => document.body.dataset.status === 'idle' && document.body.innerText.includes(w), FIX[1])) || null, 60000, 300);
+    check(!!done, 'both are messages of the conversation, and its turns end', await f.evaluate(() => document.body.innerText.slice(-400)));
+    const high = await until(async () => { const e = await f.evaluate(effortShown); return /^High$/i.test(e) ? e : null; }, 15000, 200);
+    check(!!high, '/effort high goes as the message box\'s /effort goes, and the program applies it: the model button names High', await f.evaluate(effortShown));
+    await pointerAway(page, f, until);
+    await shot('claude-usage-fix-sent', { on: page, part: EDITOR, features: ['claude-usage-insights'],
+      expect: 'The Claude Code page with Account and usage closed: the end of the conversation shows the message "Compact this conversation, then reply with the single word compacted." and the reply "compacted" under it, and the model button in the message box names the model with "High" after it. Not: the dialog still open, a message shown twice, an error or warning in the page.' });
+
+    /* The same part over the session list, whose fix opens the conversation's own dialog. */
+    const h = SL.create({ page, call, until, sleep });
+    if (check(!!await h.show(), 'the session list shows')) {
+      await h.expand('Account & usage').catch(() => {});
+      await h.sl.locator('.sl-acct').filter({ has: h.sl.locator('.sl-acct-name', { hasText: /Claude/ }) }).locator('.sl-acct-head .sl-link', { hasText: 'View details' }).first().click({ timeout: 10000 }).catch(() => {});
+      const listed = await until(async () => { const x = await h.sl.evaluate(readListInsights).catch(() => null); return x && x.title && x.fix ? x : null; }, 20000, 200) || await h.sl.evaluate(readListInsights).catch(() => null);
+      check(!!listed && listed.title === TITLE && listed.picked === 'Day:true Week:false' && listed.advice.join() === '34%Compact before you step away'
+        && listed.uses.length === 5 && listed.more === 'Show 2 more' && listed.fix === 'Open session to fix' && listed.fixInside,
+      'View details in the session list opens Account and usage over the list with the same part, the day\'s fix there "Open session to fix", a button as wide as its words', listed);
+      await h.away().catch(() => {});
+      await shot('claude-usage-list-fix', { on: page, part: SIDEBAR, features: ['claude-usage-insights'],
+        expect: 'The Conversations side bar with the Account and usage dialog over the list: the account lines and the usage bars, then "What\u2019s contributing to your limits usage?", Day picked beside Week, the row "34%  Compact before you step away", under it a small button "Open session to fix", then five rows of skills, subagents, plugins and MCP servers by their share with "Show 2 more". Not: the button across the whole dialog, text cut off or running past the dialog, rows overlapping.' });
+      await h.sl.click('.sl-usage-box .sl-insight-fix', { timeout: 10000 }).catch(() => {});
+      const gone = await until(async () => (await h.sl.evaluate(() => !document.querySelector('.sl-usage-box')).catch(() => false)) || null, 5000, 100);
+      const own = await until(async () => { const y = await f.evaluate(readInsights).catch(() => ({ open: false })); return y.open && y.drawn && y.fix ? y : null; }, 15000, 200);
+      check(!!gone && !!own && own.fix.text === 'Fix this', 'Open session to fix closes the dialog over the list and opens the conversation\'s own Account and usage, with its Fix this', { gone, own });
+      await page.keyboard.press('Escape');
+      await until(async () => !(await f.evaluate(readInsights).catch(() => ({ open: false }))).open || null, 5000, 100);
+      await h.collapse('Account & usage').catch(() => {});
+    }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
     if (id) await k.close(id);
