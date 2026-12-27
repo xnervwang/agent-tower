@@ -3959,6 +3959,11 @@ function start(context, log, gate, channel, core) {
       page.quote(ctx.text);
       return true;
     }),
+    /* Archive Closed Rows on the plan bar's menu, for the conversation the page shows (chat/src/host/plan-bar.js). */
+    vscode.commands.registerCommand(`${brand.prefix}.archiveClosedRows`, (ctx) => {
+      const id = ctx && typeof ctx.agentTowerChatSession === 'string' ? ctx.agentTowerChatSession : '';
+      return id ? planBar.archive(id) : false;
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.askAboutSelection`, (ctx) => {
       const page = menuPage(ctx);
       if (!page || typeof ctx.text !== 'string') return false;

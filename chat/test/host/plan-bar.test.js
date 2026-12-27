@@ -215,3 +215,15 @@ test('a supervisor\'s own label opens the Supervisor panel, which shows the list
   page.planBarCalls((m) => posted.push(m)).onManaged({ sourceId: 'claude-code', sessionId: 'x' });
   assert.deepEqual(posted, [{ type: 'planBarOpen', part: 'managed' }], 'the page asks for it when the label is clicked');
 });
+
+test('Archive Closed Rows on the bar\'s menu runs Agent Tower\'s command for this source and conversation; an Agent Tower without planSummary gets none', async () => {
+  const ran = [];
+  const bar = createPlanBar({ on: () => true, run: async (c, a) => ran.push([c, a]) });
+  bar.attach(fakeCore());
+  assert.equal(await bar.archive('ses_a'), true);
+  assert.equal(await bar.archive(''), false);
+  assert.deepEqual(ran, [['agentTower.archiveClosedRows', { sourceId: SOURCE, sessionId: 'ses_a' }]]);
+  bar.attach(fakeCore({ features: ['allConversations', 'waitingFor'] }));
+  assert.equal(await bar.archive('ses_a'), false);
+  assert.equal(ran.length, 1);
+});

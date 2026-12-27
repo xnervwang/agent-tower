@@ -790,6 +790,11 @@ async function main() {
      settings. With `ownBuild` its Agent Tower is then made a build of its own (lib/own-build.js): installed from the same
      package it would be the same build as the first window's. `vsix` installs another package in its place (lib/host-mix.js,
      a released one). Its ext() is the first window's for it; close() it when done. */
+  /* A released package older than the one that moved the model of new OpenCode conversations to
+     agentTower.chat.openCodeNewConversationModel names it in agentTower.chat.model, and asks for a model before a new
+     OpenCode conversation's first message without it: a window that starts with such a package gets both, and the package
+     under test moves the old one to the new one as it starts. */
+  const OLD_MODEL = Object.freeze({ 'agentTower.chat.model': MODEL });
   const second = async (settings = {}, name = '2', { ownBuild = false, vsix: other = '' } = {}) => {
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
@@ -797,7 +802,7 @@ async function main() {
     const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${pkg} for window ${name} failed: ${r.out}`);
     if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
-    writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
+    writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, ...(other ? OLD_MODEL : {}), 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
     await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
@@ -830,7 +835,7 @@ async function main() {
         const pkg = first || vsix;
         const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${pkg} for the window ${name} failed: ${r.out}`);
-        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
+        writeSettings(q.user, { 'agentTower.chat.openCodeNewConversationModel': MODEL, ...(first ? OLD_MODEL : {}), 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, ...settings });
         installed = true;
       }
       const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}-${Date.now()}.log`) });
@@ -2228,6 +2233,44 @@ async function main() {
             await setting('agentTower.chat.planBar', undefined);
             const barBack = await until(barNow, 15000);
             check(!!barGone && !!barBack, 'with agentTower.chat.planBar off the plan bar goes, and it comes back when the setting is reset', { barGone, barBack });
+            /* Archive Closed Rows on the bar's right-click menu: the plan's closed row goes to the archive beside it, a
+               placeholder in its place, and the open row stays (src/plan-archive.js). A right click that opens no menu,
+               as when the window lost the focus meanwhile, is tried once more. */
+            if (!real) {
+              gapCi.writePlan(planFile, [{ title: 'list the files', state: 'doing' }, { title: 'Read the notes', state: 'done', closed: new Date().toISOString() }]);
+              await sleep(1500);
+              const ARCHIVE = page.locator('.context-view .monaco-menu .action-label', { hasText: 'Archive Closed Rows' }).first();
+              let offered = false;
+              for (let i = 0; i < 2 && !offered; i++) {
+                await chat.locator('[data-agent-tower-plan-bar]').first().click({ button: 'right' });
+                offered = await ARCHIVE.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+                if (!offered) await page.keyboard.press('Escape');
+              }
+              check(offered, 'a right click on the plan bar offers Archive Closed Rows in the page\'s menu', offered);
+              if (offered) {
+                /* A click in the window, named after the command it runs, as ui.js's viaUi() names one; the menu takes a
+                   click only once it has been drawn a moment (lib/menu-pick.js). */
+                const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
+                const picked = await viaUi('agentTower.chat.archiveClosedRows', () => pickMenuItem(page, ARCHIVE, { what: 'Archive Closed Rows' }));
+                if (!picked) await page.keyboard.press('Escape');
+                /* The modal dialog that asks first, with how many rows go and where. */
+                const confirmBox = () => page.evaluate(() => {
+                  const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent);
+                  const part = (sel) => { const e = d && d.querySelector(sel); return e ? e.innerText.trim() : ''; };
+                  return d ? { message: part('.dialog-message-text'), detail: part('.dialog-message-detail'),
+                    buttons: [...d.querySelectorAll('.dialog-buttons .monaco-button')].map((b) => b.innerText.trim()) } : null;
+                });
+                const asked = picked ? await until(confirmBox, 10000) : null;
+                check(!!asked && /^Archive 1 closed row of /.test(asked.message) && asked.detail.includes(path.join('closed', path.basename(planFile)))
+                  && asked.detail.includes('The Work plan view still shows them in their places') && asked.buttons.includes('Archive'),
+                'choosing it opens a modal dialog that asks first, with how many rows go and where', asked);
+                if (asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Archive$/ }).first().click({ timeout: 10000 });
+                const readPlan = () => { try { return JSON.parse(fs.readFileSync(planFile, 'utf8')); } catch (_) { return null; } };
+                const moved = await until(() => { const x = readPlan(); return x && x.nodes[1] && x.nodes[1].archived === true ? x : null; }, 15000);
+                check(!!moved && moved.nodes[0].state === 'doing' && !moved.nodes[0].archived && moved.nodes[1].title === 'Read the notes',
+                  'and Archive there moves the plan\'s closed row to the archive beside the plan, leaving a placeholder in its place and the open row as it was', readPlan());
+              }
+            }
             /* Rows in every state the bar counts, two of them waiting for the user's answer and one handed to another
                conversation, which has a bubble of its own before the clock. The bar is shot in each kind
                of theme, at a narrow width and with a bubble's list open; Agent Tower's status bar entry, which then says a

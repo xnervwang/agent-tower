@@ -2608,13 +2608,15 @@
   /* What the page's right-click menu is opened on, as its data-vscode-context, whose keys pick the menu's items
      (package.json webview/context): `file` the path a link names, `link` what Copy Link copies, `selected` words
      selected in a reply, `session` the conversation, `codex` set on a Codex page, where the conversation's items have
-     places of their own in the menu. A link's menu has only the link's items, as Claude Code's panel has it: VS Code's
+     places of their own in the menu, and `planBar` set when it is opened on the plan bar or one of its lists, whose
+     menu then has Archive Closed Rows. A link's menu has only the link's items, as Claude Code's panel has it: VS Code's
      Cut, Copy and Paste are left out (preventDefaultContextMenuItems); a Codex page keeps them, as Codex's own page
      does. */
   const QUOTE_MAX = 20000;
-  function menuContext({ file = '', link = '', selected = '', session = '', aside = false, codex = false } = {}) {
+  function menuContext({ file = '', link = '', selected = '', session = '', aside = false, codex = false, planBar = false } = {}) {
     const ctx = { agentTowerChatSession: String(session || '') };
     if (codex) ctx.agentTowerChatCodex = true;
+    if (planBar && !file && !link) ctx.agentTowerChatPlanBar = true;
     if (file) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatFile: true, link: String(link || file), path: String(file) });
     else if (/^https?:\/\//i.test(String(link || ''))) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatPage: true, link: String(link) });
     if (ctx.agentTowerChatLink && !codex) ctx.preventDefaultContextMenuItems = true;
@@ -4738,8 +4740,9 @@
     const selected = replyWords() || pressedWords;
     pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
+    const planBar = !!(t && t.closest('[data-agent-tower-plan-bar],[data-agent-tower-plan-bar-list]'));
     document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession, aside: asksAside(),
-      codex: LOOK === 'codex' }));
+      codex: LOOK === 'codex', planBar }));
   }, true);
   /* Words put into the message box as a quote, each line after "> ", by Quote Reply Text and the selection's Quote. */
   function quoteIntoBox(text) {
