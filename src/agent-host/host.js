@@ -1164,10 +1164,42 @@ function createHost(deps) {
   }
 
   /* A ring of a conversation's events after `base`, numbered from `start` on, over `writer`, its journal: the events
-     that leave the ring are read back from the journal's files (journal.js earlier()). The journal of one relayed from
-     an earlier host is in memory only, and its ring keeps them in memory. */
-  const ringOver = (writer, base, start = 0) => createRing({ maxBytes: ringBytes, base, start, baseBytes: writer.baseBytes,
-    older: typeof writer.earlier === 'function' ? (from, upTo) => writer.earlier(from, upTo) : null });
+     that leave the ring are read back from the journal's files (journal.js earlier()), and `key`'s record reads its
+     history again from its engine when they cannot be (recoverHistory()). The journal of one relayed from an earlier
+     host is in memory only, and so is one whose history could not be written: the ring keeps them in memory. */
+  const ringOver = (writer, base, start = 0, key = '') => createRing({ maxBytes: ringBytes, base, start, baseBytes: writer.baseBytes,
+    older: typeof writer.earlier === 'function' && writer.lost !== true ? (from, upTo) => {
+      const got = writer.earlier(from, upTo);
+      if (!got && key) { const rec = records.get(key); if (rec && rec.journal === writer) setImmediate(() => recoverHistory(rec)); }
+      return got;
+    } : null });
+  /* How long after reading a conversation's history again failed it is not tried again. */
+  const RECOVER_RETRY_MS = 60000;
+  /*
+   * `rec`'s history read again from its engine (reload(), or history() for an engine with none) and its events started
+   * again from it (startAgain()), its windows reading it again whole: what left its ring could not be read back from its
+   * journal (ringOver()), or its history could not be read when it opened (`historyLost`), and a window would otherwise
+   * get only the events since. Not while a turn runs, whose events the history may not have yet: once it has ended.
+   */
+  function recoverHistory(rec) {
+    if (rec.recovering || records.get(rec.key) !== rec || rec.relay) return;
+    if (rec.recoverFailedAt && now() - rec.recoverFailedAt < RECOVER_RETRY_MS) return;
+    if (!turnOver(rec.conv)) { rec.recoverAfterTurn = true; return; }
+    rec.recoverAfterTurn = false;
+    rec.recovering = (async () => {
+      log(`${rec.key}: its earlier events are not to be had here; reading its history again from its engine`);
+      let events = null;
+      try {
+        events = await (typeof rec.conv.reload === 'function' ? rec.conv.reload() : rec.conv.history());
+      } catch (e) { log(`reading the history of ${rec.key} again: ${(e && e.message) || e}`); }
+      if (records.get(rec.key) !== rec) return;
+      if (!Array.isArray(events)) { rec.recoverFailedAt = now(); return; }
+      rec.historyLost = false;
+      rec.recoverFailedAt = 0;
+      startAgain(rec, events);
+      log(`${rec.key}: its history was read again (${events.length} events); its windows read it again whole`);
+    })().finally(() => { rec.recovering = null; });
+  }
   /* `rec`'s events start again from `events`, its whole history read anew, under an epoch of their own; the windows
      attached to it but `except` read it again whole (`reset`). */
   function startAgain(rec, events, except = null) {
@@ -1175,7 +1207,7 @@ function createHost(deps) {
     rec.journal.close();
     const base = Array.isArray(events) ? events : [];
     rec.journal = rec.relay ? journal.memory({ engine: rec.engine, epoch: rec.epoch, base }) : journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base });
-    rec.ring = ringOver(rec.journal, base);
+    rec.ring = ringOver(rec.journal, base, 0, rec.key);
     for (const o of rec.clients) if (o !== except) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
   }
 
@@ -1211,6 +1243,7 @@ function createHost(deps) {
       setImmediate(() => { if (records.get(rec.key) === rec) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } } });
     }
     if (ev.type === 'turnEnd') rec.turnEndedAt = now();
+    if (ev.type === 'turnEnd' && rec.recoverAfterTurn) setImmediate(() => recoverHistory(rec));
     if (ev.type === 'turnEnd' && ev.reason !== 'aborted') {
       if (rec.quiet.quiet()) rec.quietAt = Math.max(Number(ev.at) || 0, now());
       else { rec.quietAt = 0; rec.shownAt = Math.max(Number(rec.conv.lastReplyAt) || 0, Number(ev.at) || now()); }
@@ -1255,7 +1288,7 @@ function createHost(deps) {
       base = saved.base;
       epoch = saved.meta.epoch;
       writer = saved.writer();
-      ring = ringOver(writer, base, saved.start);
+      ring = ringOver(writer, base, saved.start, key);
       for (const x of saved.events) ring.push(x.ev, x.size);
     } else {
       if (read) { base = read.events; took = read.took; if (read.unread === true) unread = true; } else {
@@ -1263,7 +1296,7 @@ function createHost(deps) {
       }
       epoch = `${instanceId}.${++gen}`;
       writer = relayed ? journal.memory({ engine, epoch, base }) : journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
-      ring = ringOver(writer, Array.isArray(base) ? base : []);
+      ring = ringOver(writer, Array.isArray(base) ? base : [], 0, key);
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
@@ -1304,6 +1337,8 @@ function createHost(deps) {
     if (relayed) rec.relay = relayed;
     /* A relayed history the earlier host did not give: read again once it answers (rereadRelayed()). */
     if (relayed && unread) rec.historyUnread = true;
+    /* One opened here whose history could not be read is read again when a window attaches (recoverHistory()). */
+    else if (unread) rec.historyLost = true;
     if (from) takeOver(rec, from);
     records.set(key, rec);
     if (!relayed) { unhomed.delete(key); if (takenOver.has(key) || queuesCut.has(key)) setImmediate(() => { if (records.get(key) === rec) goOnTaken(rec).catch((e) => log(`${key}: sending what waited in the earlier host: ${(e && e.message) || e}`)); }); }
@@ -2258,6 +2293,7 @@ function createHost(deps) {
       c.records.add(rec);
       rec.shown = true;
       noteState(rec);
+      if (rec.historyLost) setImmediate(() => recoverHistory(rec));
       return out;
     },
     detach(p, c) {
