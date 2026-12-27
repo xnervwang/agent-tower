@@ -678,8 +678,8 @@
   let missed = false;
   /* Whether the row waits for the next animation frame to be fitted to a width only the box took (the box's observer,
      below). A change to its parts or the page's looks meanwhile waits for that fitting rather than fitting the row at
-     once: such a change is mostly made in the same round of the observers, as pick-room.js sets the mode picker's room
-     in its own observer when the box squeezes the picker, and fitted there, the row would change the box's height after
+     once: such a change is mostly made in the same round of the observers, as pick-room.js sets the channel picker's
+     room in its own observer when the box squeezes the picker, and fitted there, the row would change the box's height after
      the bottom bar's and the log's observers were told of them for the frame. The fitting comes before the next frame
      is drawn, as the change's own would. */
   let boxWait = false;

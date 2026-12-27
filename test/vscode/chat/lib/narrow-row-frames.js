@@ -15,9 +15,9 @@
  * the page keeping its width, as a part beside the box taking room does: the box's ResizeObserver does not fit the row
  * itself (fitted there, it would resize the bottom bar and the log after their observers were told of them for the
  * frame, and the browser would report "ResizeObserver loop completed with undelivered notifications"), and the row is
- * fitted two frames on to what a fitting from scratch gives at that width. The page reports no such loop meanwhile: the
- * mode picker, squeezed with the box, sets its room in its own observer in that round (pick-room.js), and the row's
- * mutation observer leaves that change to the same fitting on the next frame.
+ * fitted two frames on to what a fitting from scratch gives at that width. The page reports no such loop meanwhile: a
+ * part changed in that round, as the channel picker, squeezed with the box, sets its room in its own observer
+ * (pick-room.js), is left by the row's mutation observer to the same fitting on the next frame.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
@@ -65,7 +65,7 @@ function agentRow(engine, id) {
    fitted while the observers were told of the width (a probe value of data-fit on the box, which a fitting takes off),
    and the first change made to the row meanwhile. composer-fit.js's own observer is told before the observers of the
    scripts loaded after it, so a row it fits itself has the fitting's own marks (OWN_MARKS) as that first change; a row
-   fitted after another part's change (pick-room.js setting the mode picker's room in its own observer, which
+   fitted after another part's change (pick-room.js setting the channel picker's room in its own observer, which
    composer-fit.js's mutation observer fits in the microtask after) has that part's change first, and a row not fitted
    at all (the probe still there) can have another script's mark first (codex-chrome.js on a Codex page). Then whether
    it was
