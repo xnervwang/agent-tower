@@ -217,8 +217,8 @@ async function run(t) {
       check(/Set as default for new conversations/.test(rowWords || '') && setNow === 'fake/fake-large' && !!said,
         'the model menu\'s last row, Set as default for new conversations, writes the model in use into the model setting of new OpenCode conversations, and the page says so',
         { rowWords, setNow, said });
-      await setting(OC_MODEL, setBefore === null ? undefined : setBefore);
-      await setting(OC_EFFORT, effortBefore === null ? undefined : effortBefore);
+      await setting('agentTower.chat.openCodeNewConversationModel', setBefore === null ? undefined : setBefore);
+      await setting('agentTower.chat.openCodeNewConversationEffort', effortBefore === null ? undefined : effortBefore);
       await show(X);
       x.f = await pageOf(X);
       /* Recent models over the list (chat/media/recent-models.js): a combination is kept once nothing else has been
