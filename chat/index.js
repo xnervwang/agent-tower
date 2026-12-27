@@ -573,9 +573,6 @@ function start(context, log, gate, channel, core) {
       }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
     }, 1200);
   }));
-  /* Whether a model and an effort picked for a Claude Code conversation stay with it (src/host/claude-remember.js). */
-  subs.push(require('./src/host/claude-remember').createClaudeRemember({ vscode, section: brand.prefix, engine: () => backend.engine('claude'),
-    onDidChangeSessions: (fn) => backend.onDidChangeSessions(fn), log }));
   /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js), and has this
      window's lines of the Codex work plan after them. */
   if (core && typeof core.offerStatus === 'function') {
@@ -667,8 +664,11 @@ function start(context, log, gate, channel, core) {
      listed or forked session, so that opening it starts it there. */
   const made = new Map();
   /* What a conversation this window started says on its first page about the model and effort it started with
-     (src/engines/start-choice.js noteText), by its id. */
+     (src/engines/start-choice.js noteText), or one it opened about those it had none of its own of (openNoteText), by
+     its id. */
   const startNotes = new Map();
+  /* The conversations whose page here has said what they opened with (makeConversation), each once. */
+  const openNoted = new Set();
   const folders = new Map();
 
   let toldAuth = 0;
@@ -795,6 +795,10 @@ function start(context, log, gate, channel, core) {
           if (backend.engineOf(id) === 'codex') beforeCodex();
           const openHere = () => backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
           inner = await (hostLetGo ? hostLetGo.open(id, openHere, backend.engineOf(id)) : openHere());
+          /* What its agent says about a model or effort it opened with that was none of its own (Claude Code's
+             chosenFor), on its first page here, once in this window. */
+          const said = Array.isArray(inner && inner.openNotes) ? inner.openNotes.filter((t) => typeof t === 'string' && t) : [];
+          if (said.length && !openNoted.has(id)) { openNoted.add(id); startNotes.set(id, said); }
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
           usedEngine(await askedEngine(id), e);
@@ -914,8 +918,6 @@ function start(context, log, gate, channel, core) {
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
     changed: (id, model) => { for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id && typeof c.modelChanged === 'function') c.modelChanged(model); },
-    remember: () => { const c = vscode.workspace.getConfiguration(brand.prefix); return { model: c.get('rememberModelPerConversation', true) !== false, effort: c.get('rememberEffortPerConversation', true) !== false }; },
-    section: brand.prefix,
     language: () => languageOf(String(vscode.workspace.getConfiguration(brand.prefix).get('supervisorBadgeLanguage') || 'auto'), vscode.env.language),
     log,
   });
@@ -957,6 +959,9 @@ function start(context, log, gate, channel, core) {
      agent it names and taken out (src/host/new-settings.js takeOldModel); a new conversation waits for it
      (newConversationId). */
   const oldModelTaken = newSettings.takeOldModel({ vscode, log }).catch((e) => log(`carrying agentTower.chat.model over failed: ${(e && e.message) || e}`));
+  /* The two settings that let a Claude Code conversation reopen with Claude Code's own default model and effort, taken
+     out where they are set: every existing conversation keeps its own (src/host/new-settings.js takeGone). */
+  newSettings.takeGone({ vscode, log }).catch((e) => log(`taking out settings that are gone failed: ${(e && e.message) || e}`));
   /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
      comments waits for it (codexCmds below). */
   const renamedSettings = takeRenamedSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell });

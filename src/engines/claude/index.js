@@ -41,9 +41,12 @@
  * is still this engine's and starts as a new conversation under the same id, folder and channel.
  *
  * `claude --resume` starts with the program's own model, effort and permission mode, not the ones the conversation last
- * ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice) are
- * kept in the engine's folder for the machine (choices.js) and passed each time the conversation starts again. A model
- * or effort never kept here is the one Claude Code Plus kept for the conversation, if it did (choices.js plusChoice).
+ * ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice), and
+ * those its program first applied when nothing was chosen, are kept in the engine's folder for the machine (choices.js)
+ * and passed each time the conversation starts again, whatever other conversations pick since. A model or effort never
+ * kept here is the one Claude Code Plus kept for the conversation, if it did (choices.js plusChoice), else, for the
+ * model, its transcript's last reply's; one it has none of is that of new conversations, which its page says
+ * (chosenFor).
  *
  * A conversation is started again in the folder it is asked for, else the one its last message was written in, else
  * the one it began in, whichever of them exists: `claude --resume` finds a transcript by its id in any project folder.
@@ -87,12 +90,9 @@
  * Code's panel. setModel writes it to the user's settings.json in the Claude Code folder of the conversation's channel,
  * where that panel writes it too, so conversations started afterwards use it. A supervisor's change is not written
  * there. A conversation with nothing chosen for it keeps the model and effort that its program first reports applying
- * (choices.js keepShown). setRemember({ model: false }) stops keeping a model per conversation, like turning off
- * agentTower.chat.rememberModelPerConversation: the one the program first applies is not kept, and the one kept for
- * the conversation before is not passed when it starts again, so that it starts with Claude Code's own default. With
- * { effort: false } the effort is not kept either. An effort picked in a chat page becomes Claude Code's own default
- * for the conversations started afterwards, whether or not it is kept for its conversation, as a level picked in the
- * panel does: the conversation's program saves it for the model it runs on (conversation.js saveEffortDefault),
+ * (choices.js keepShown); a pick is kept for its conversation too. An effort picked in a chat page is kept for its
+ * conversation, and becomes Claude Code's own default for the conversations started afterwards as a level picked in
+ * the panel does: the conversation's program saves it for the model it runs on (conversation.js saveEffortDefault),
  * except Max, which Claude Code does not save, and a supervisor's change (`o.forNew` false), which is the
  * conversation's alone. A `/model` message the user sends sets the conversation's model from then on, and the default
  * for conversations started afterwards, as Claude Code's own /model does. While the window's settings fix the model
@@ -177,6 +177,8 @@ const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
 const { createChoices, userSetting, userSettingOf, plusFolderOf } = require('./choices');
+const { lastReplyModel } = require('./last-model');
+const startChoice = require('../start-choice');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { mergeEntries } = require('./data-merge');
 const retention = require('./retention');
@@ -326,9 +328,7 @@ function createEngine(ctx = {}) {
   sessions.setListFolder(dataDir ? path.join(dataDir, LIST_DIR) : '');
   const unsent = createUnsentIds({ dir: dataDir, log });
   const sent = createSentIds({ dir: dataDir, log });
-  /* Whether a pick in a chat page stays in its conversation (setRemember). */
-  const remember = { model: true, effort: true };
-  const choices = createChoices({ dir: dataDir, plus: plusFolderOf(ctx.storageDir || ''), log, takePlus: (field) => remember[field] !== false });
+  const choices = createChoices({ dir: dataDir, plus: plusFolderOf(ctx.storageDir || ''), log });
   const figures = replyFigures.create({ dir: dataDir ? path.join(dataDir, replyFigures.DIR) : '', log });
   /* The watchers of the sessions folders, by Claude Code folder. */
   const watchers = new Map();
@@ -632,7 +632,7 @@ function createEngine(ctx = {}) {
       onProcess: () => { changed({ sessionId: c.id }); release(c); }, idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
-      onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
+      onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
       /* A pick its program undid afterwards is taken back from the user settings (setModel). */
       onPickUndone: () => { const s = savedPicks.get(c); savedPicks.delete(c); if (s) s.undo(); },
       onModelCommand: (name, typed) => {
@@ -641,7 +641,7 @@ function createEngine(ctx = {}) {
       },
       /* The level a `/effort` message left the conversation on is kept for it as one picked in the option is ('' for the
          program's own, after `/effort auto`); one CLAUDE_CODE_EFFORT_LEVEL fixes is the program's and is not kept. */
-      onEffortCommand: (effort) => { if (remember.effort && !fixedEffort(c.channel(), c.cwd)) choices.set(c.id, { effort: EFFORTS.includes(effort) ? effort : '' }); },
+      onEffortCommand: (effort) => { if (!fixedEffort(c.channel(), c.cwd)) choices.set(c.id, { effort: EFFORTS.includes(effort) ? effort : '' }); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
       /* The conversation was let go for another window that took it over (handOver()): the background work that ended
          with its process is kept in the engine's folder for the machine, which the other window's follower reads (follow.js), unless the
@@ -712,8 +712,8 @@ function createEngine(ctx = {}) {
     c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
     /* A model picked in a chat page is written to the user settings (pickSaved()) before the program is asked to
        switch. It is taken back if the switch fails or if the program later undoes it (onPickUndone), as the panel takes
-       back a pick its program refuses or undoes. Picking the same model again keeps the undo of the first pick. With
-       rememberModelPerConversation on, the model is also kept for this conversation. A supervisor's change
+       back a pick its program refuses or undoes. Picking the same model again keeps the undo of the first pick. The
+       model is also kept for this conversation (chosenFor). A supervisor's change
        (`how.forNew` false), and any pick while the window's settings fix the model of new conversations
        (fixedNew()), applies to this conversation only and leaves the settings alone; the panel has no such change. */
     c.setModel = async (m, how) => {
@@ -725,7 +725,7 @@ function createEngine(ctx = {}) {
       const held = savedPicks.get(c);
       if (!saves) savedPicks.delete(c);
       else if (!held || held.value !== value) savedPicks.set(c, { value, undo });
-      if (remember.model) choices.set(c.id, { model: value });
+      choices.set(c.id, { model: value });
     };
     /* `o` goes on as it is: { confirmed } with Bypass permissions (conversation.js). `o.forNew` false, a supervisor's
        change of the effort, is for this conversation alone and is not saved as the default; nor is any pick while the
@@ -735,7 +735,7 @@ function createEngine(ctx = {}) {
       if (id === 'effort' && fixedEffort(c.channel(), c.cwd)) { await setOption(id, ''); return; }
       await setOption(id, value, o);
       if (id === 'effort') {
-        if (remember.effort) choices.set(c.id, { effort: value });
+        choices.set(c.id, { effort: value });
         if (!(o && o.forNew === false) && !fixedNew().effort && typeof c.saveEffortDefault === 'function') {
           await Promise.resolve().then(() => c.saveEffortDefault(value)).catch((e) => log(`the effort ${value} was not saved as the default: ${(e && e.message) || e}`));
         }
@@ -1128,15 +1128,57 @@ function createEngine(ctx = {}) {
       await decided;
     };
   };
-  /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s (what an
-     unsent conversation was made with). A model or effort kept for it is not taken while picks of it are not kept per
-     conversation (setRemember). */
+  /* The models the first channel's program listed last, as listModels() gives them; the engine's own aliases, none of
+     them `known`, before any program has listed its models. */
+  const listedNow = () => {
+    const kept = readModels();
+    const ch = pick(channels(), '');
+    /* The locked models are left out, because only a Claude Code page's model menu lists them (unavailableModels). */
+    const offered = offeredOf(kept[ch.name]);
+    const list = offered.length ? offered : null;
+    /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
+    const listedFor = list && listAccounts.has(ch.name) ? { listedFor: listAccounts.get(ch.name) } : {};
+    return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list, windowFor), ...listedFor }));
+  };
+  /*
+   * The model, effort and permission mode a conversation starts with, with `notes`, the lines its page says about a
+   * model or an effort it has none of its own of. Each is the conversation's own:
+   *   model    the one kept for it (choices.js), Default ('' kept) as the program's `default` alias, so that a pick of
+   *            Default is not the model another conversation saved in the user settings since; else `fallback`'s (what
+   *            an unsent conversation was made with); else its transcript's last reply's (last-model.js)
+   *   effort   the one kept for it, else `fallback`'s
+   * One it has none of is the one its new conversations start with (src/engines/start-choice.js pick(), with the
+   * window's settings for new conversations and the models listed now), which a note says, and which the program
+   * reports applying is then kept as its own (keepShown).
+   */
   const chosenFor = (id, fallback = {}) => {
     const k = choices.get(id);
+    const has = k.has || {};
+    const l = has.model ? null : located(id);
+    let model = has.model ? k.model || 'default' : fallback.model || (l ? lastReplyModel(l.file) : '');
+    let effort = has.effort && EFFORTS.includes(k.effort) ? k.effort : fallback.effort || '';
+    const notes = [];
+    const lacks = { model: !model, effort: !effort && !(has.effort && k.effort === '') };
+    if (lacks.model || lacks.effort) {
+      let set = null;
+      try { set = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { set = null; }
+      const fixed = { model: set && typeof set.newModel === 'string' ? set.newModel : '', effort: set && typeof set.newEffort === 'string' ? set.newEffort : '' };
+      const picked = startChoice.pick({ engine: PROVIDER, asked: { model: model ? `${PROVIDER}/${model}` : '' }, fixed, kept: {}, models: listedNow() });
+      notes.push(...picked.notes.map((n) => startChoice.noteText(PROVIDER, n)));
+      if (lacks.model) {
+        model = modelName(picked.model);
+        notes.push(startChoice.openNoteText(PROVIDER, { part: 'model', value: model }));
+      }
+      if (lacks.effort) {
+        effort = EFFORTS.includes(picked.effort) ? picked.effort : '';
+        notes.push(startChoice.openNoteText(PROVIDER, { part: 'effort', value: effort }));
+      }
+    }
     return {
-      model: (remember.model ? k.model : '') || fallback.model || undefined,
-      effort: remember.effort && EFFORTS.includes(k.effort) ? k.effort : fallback.effort || undefined,
+      model: model || undefined,
+      effort: effort || undefined,
       permissionMode: MODES.includes(k.mode) ? k.mode : undefined,
+      notes,
     };
   };
 
@@ -1230,9 +1272,18 @@ function createEngine(ctx = {}) {
     const l = located(id);
     const kept = l ? null : unsent.get(id);
     if (l) unsent.drop(id);
-    if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: choices.get(id).channel || kept.channel || undefined, ...chosenFor(id, kept) });
+    /* One that waits for its first message is still a new conversation: what it lacks is what new ones start with,
+       and its page says nothing of it. */
+    if (kept) {
+      const { notes, ...chosen } = chosenFor(id, kept);
+      return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: choices.get(id).channel || kept.channel || undefined, ...chosen });
+    }
     const s = l ? sessions.summarize(l.file) : null;
-    return make(startFolder(l, cwd, s), { sessionId: id, channel: l ? keptChannel(id, l, cwd) : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
+    const { notes, ...chosen } = chosenFor(id);
+    const c = make(startFolder(l, cwd, s), { sessionId: id, channel: l ? keptChannel(id, l, cwd) : undefined, since: s ? s.lastActiveAt : 0, ...chosen });
+    /* What its page says as it opens about a model or effort it had none of its own of (chosenFor). */
+    if (notes.length) { try { Object.defineProperty(c, 'openNotes', { value: notes.slice(), configurable: true }); } catch (_) { /* not shown */ } }
+    return c;
   };
 
   /* The folder of the list row of transcript `t` with summary `s`: the one its program starts in (sessions.js
@@ -1436,7 +1487,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1712,13 +1763,6 @@ function createEngine(ctx = {}) {
       }
       return out;
     },
-    /* Whether a model and an effort picked in a chat page stay in its conversation: { model, effort }, each true by
-       default; false leaves the conversation to Claude Code's own default when it starts again. */
-    setRemember: async (o = {}) => {
-      if (typeof o.model === 'boolean') remember.model = o.model;
-      if (typeof o.effort === 'boolean') remember.effort = o.effort;
-      return { ...remember };
-    },
     /* A copy of the whole conversation (copyOf), refused while a turn runs or waits in it, as Claude Code's panel refuses
        /fork then. */
     forkSession: async (id) => {
@@ -1840,16 +1884,7 @@ function createEngine(ctx = {}) {
       const file = fileOf(id);
       return file ? sessions.userMessagesOf(file, { figures: figures.of([id]) }) : [];
     },
-    listModels: async () => {
-      const kept = readModels();
-      const ch = pick(channels(), '');
-      /* The locked models are left out, because only a Claude Code page's model menu lists them (unavailableModels). */
-      const offered = offeredOf(kept[ch.name]);
-      const list = offered.length ? offered : null;
-      /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
-      const listedFor = list && listAccounts.has(ch.name) ? { listedFor: listAccounts.get(ch.name) } : {};
-      return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list, windowFor), ...listedFor }));
-    },
+    listModels: async () => listedNow(),
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),
     /* Asks the program of conversation `sessionId` for its figures again (account.js refresh()), for the Account and

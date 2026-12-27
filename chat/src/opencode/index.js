@@ -2111,6 +2111,8 @@ function createOpenCode(opts = {}) {
       },
       takeConfig(configOptions) { noteConfig(configOptions); },
       takeChoice(kept, p) { return takeChoice(kept, p); },
+      /* Sets the model the conversation runs on now in OpenCode's own record of it (createSession). */
+      pinModel(p) { return applyModel(p); },
       /* Loads the conversation into the running OpenCode if it is not loaded yet; loading it records the models OpenCode
        offers. */
       async refreshConfig() {
@@ -2461,6 +2463,10 @@ function createOpenCode(opts = {}) {
       armIdle();
       if (typeof effort === 'string' && effort) h.preferEffort(effort);
       if (model) await h.setModel(model);
+      /* OpenCode 2 keeps a session's model in the session once one is set there, and a session never set one runs on
+         OpenCode's default of the time: the model it starts on is set, so that it opens on it again whatever that
+         default becomes. */
+      else if (current && lineOf(p) >= 2) await h.pinModel(p).catch((e) => log(`setting the model ${current} in ${h.id} failed: ${(e && e.message) || e}`));
       fireChanged(h.id);
       save();
       return h;

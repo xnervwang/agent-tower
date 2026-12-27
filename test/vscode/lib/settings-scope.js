@@ -32,8 +32,6 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.typingDelayLogAbove',
   'agentTower.chat.showFixActions',
   'agentTower.chat.todoList',
-  'agentTower.chat.rememberModelPerConversation',
-  'agentTower.chat.rememberEffortPerConversation',
   'agentTower.chat.codex.contextWindow',
   'agentTower.chat.codex.skillsListBudget',
   'agentTower.chat.codex.disabledSkills',
