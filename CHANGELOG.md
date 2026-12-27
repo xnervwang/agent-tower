@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.14.3 - 2026-12-26
+
+### Changes
+
+- On OpenCode pages, `agentTower.chat.opencode.askPermissions` is now off by default, as in OpenCode's own app. Your OpenCode permission rules govern file edits, commands, web fetches, and reads or writes outside the project. Without those rules, OpenCode runs these actions without asking and prompts only before reading `.env` files.
+- On OpenCode pages, messages waiting behind a turn stay queued when you stop it with Esc or the stop button, as in OpenCode's own app. They go first, in order, when you send your next message.
+- On a supervisor's request, a conversation's tab now opens in the VS Code window whose workspace holds the conversation's folder most closely.
+- On Claude Code, OpenCode and Antigravity pages, the mode button under the message box is only as wide as its label, as in the Claude Code panel.
+- Long Claude Code conversations open faster because Agent Tower no longer reads the transcript once for each `claude --bg` session started by another conversation.
+
+### Fixes
+
+- On OpenCode pages, the turn's error says when OpenCode loses its connection to its own server, without the **Model unavailable** label. Agent Tower restarts OpenCode once no turn is running.
+- On OpenCode pages, each message is limited to 7 MB of text, files and images combined. The page refuses a file that would go over the limit and shows why; if the message is still too large, it stays in the message box.
+- On OpenCode pages, keyboard focus stays in a file you open from `/instructions`, `/skills` or `/mcp` instead of sometimes going back to the conversation.
+- When a supervisor asks for a conversation's tab and no VS Code window opens it, the answer to the supervisor now says that no tab opened and why.
+- In a long Claude Code conversation, the **Agent map** keeps listing `claude --bg` sessions started long ago while they run, also after the conversation is opened again.
+- Renewing the Amazon Bedrock API key now restarts OpenCode even when the new key is as long as the old one.
+
 ## 2.14.2 - 2026-12-26
 
 ### Fixes
