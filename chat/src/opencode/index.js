@@ -133,6 +133,29 @@ const SUBAGENT_TOOLS = new Set(['subagent', 'task']);
 /* The error of the turnEnd for a message not sent because `writer` (an `opencode run`, as its place in the session list
    names it) writes the conversation: src/host/send-blocked.js refusedOf() shows it. */
 const outsideError = (writer) => ({ kind: 'unavailable', outside: true, message: `This conversation runs in ${writer}. Send the message again once it has ended there.` });
+
+/* At most how many bytes a message's words, files and images may come to together. OpenCode's ACP hands a message to
+   its own server, which tells of it in one event with its files and images in base64, a third larger; its ACP reads
+   no event over 10485760 bytes, and on one stops reading its server's events for good (mapper.js streamLost). 7 MiB
+   in base64 and the event's own fields stay under that. */
+const MAX_MESSAGE_BYTES = 7 * 1024 * 1024;
+/* The bytes of a message's ACP blocks (session/prompt's prompt): words as UTF-8, images and embedded files as the
+   bytes their base64 holds; a link to a file OpenCode reads itself counts for nothing. */
+function messageBytes(prompt) {
+  const b64 = (v) => (typeof v === 'string' ? Math.floor(v.length * 3 / 4) - (v.endsWith('==') ? 2 : v.endsWith('=') ? 1 : 0) : 0);
+  const utf8 = (v) => (typeof v === 'string' ? Buffer.byteLength(v, 'utf8') : 0);
+  let n = 0;
+  for (const b of Array.isArray(prompt) ? prompt : []) {
+    if (!b) continue;
+    if (b.type === 'text') n += utf8(b.text);
+    else if (b.type === 'image') n += b64(b.data);
+    else if (b.type === 'resource' && b.resource) n += typeof b.resource.blob === 'string' ? b64(b.resource.blob) : utf8(b.resource.text);
+  }
+  return n;
+}
+const MB = (bytes) => Math.round(bytes / 104857.6) / 10;
+const tooLargeError = (bytes) => ({ kind: 'badRequest', tooLarge: true,
+  message: `This message comes to ${MB(bytes)} MB with its files and images, more than the ${MB(MAX_MESSAGE_BYTES)} MB OpenCode takes: on a larger one it loses the connection to its server. Send fewer or smaller files.` });
 const providerList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x)) : []);
 
 /* The policy that keeps the private servers of savedData() from starting MCP servers (noMcpEnv), and the file in this
@@ -1562,6 +1585,13 @@ function createOpenCode(opts = {}) {
       settleStatus();
       checkBackground();
       turnOver();
+      /* OpenCode no longer reads the events of its own server (mapper.js streamLost), for any conversation: it starts
+         again, as for new settings, once no conversation runs a turn or has work in the background. */
+      if (endEv && endEv.error && endEv.error.kind === 'disconnected' && p && proc === p && !p.streamLost) {
+        p.streamLost = true;
+        log(`OpenCode lost the events of its server in a turn of ${id}: it starts again once no conversation runs a turn or has work in the background`);
+        api.restart({}).catch((e) => log(`starting OpenCode again after it lost the events of its server failed: ${(e && e.message) || e}`));
+      }
       item.done(endEv || null);
       if (unsent) setImmediate(() => { if (!h.disposed) emit([{ type: 'userMessageWithdrawn', messageId: item.shownId, reason: 'unsent' }]); });
       if (p && !error) refreshTitle(p);
@@ -1635,6 +1665,13 @@ function createOpenCode(opts = {}) {
         prompt.push(...files.prompt);
         attachments.push(...files.shown);
         if (h.disposed) return Promise.resolve(null);
+        /* A message too large for OpenCode is not sent: its turnEnd says why, and the page shows that and puts the words
+           back (src/host/send-blocked.js). The page takes no more files and images than that (attachments().maxBytes). */
+        const bytes = messageBytes(prompt);
+        if (bytes > MAX_MESSAGE_BYTES) {
+          log(`a message to ${id} was not sent: it comes to ${bytes} bytes, over ${MAX_MESSAGE_BYTES}`);
+          return Promise.resolve({ type: 'turnEnd', reason: 'error', at: now(), error: tooLargeError(bytes) });
+        }
         /* `outside`, when given, is a Promise of outsideWriter()'s answer, which the turn waits for before the message
            goes to OpenCode (runOne). */
         const enqueue = (outside = null) => new Promise((resolve) => {
@@ -1833,10 +1870,11 @@ function createOpenCode(opts = {}) {
         return v && typeof v.text === 'string' ? v.text : '';
       },
       /* What a message may carry besides text: images when OpenCode's promptCapabilities allow them, PDF and text
-         files when they allow embedded context (documentBlocks()), files and selections always. */
+         files when they allow embedded context (documentBlocks()), files and selections always; and at most how many
+         bytes of them with its words (MAX_MESSAGE_BYTES). */
       attachments() {
         const embedded = promptCaps.embeddedContext === true;
-        return { images: promptCaps.image === true, files: true, selection: true, pdf: embedded, text: embedded };
+        return { images: promptCaps.image === true, files: true, selection: true, pdf: embedded, text: embedded, maxBytes: MAX_MESSAGE_BYTES };
       },
       /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window): of a long one
          its latest turns, and with `opts.before` the turns before them, a page at a time (host/turn-pages.js). */

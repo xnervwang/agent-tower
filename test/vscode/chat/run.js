@@ -3073,6 +3073,16 @@ async function main() {
             await shot('10e-sent-documents', { features: ['attached documents'],
               expect: 'The last message has three small cards above its words, each a file icon and a name: report.pdf, notes.md and NOTES; under it the reply, which names what the files hold (on a real model the two code words MANGO-42 and KIWI-17). The message box has no chip and no banner at its top.',
               part: '#workbench\\.parts\\.editor' });
+            /* OpenCode takes at most 7 MB of files and images in a message together (src/opencode/index.js
+               MAX_MESSAGE_BYTES): a file that would go past that is left out, the banner saying why, and the box keeps
+               none of it. */
+            const bigDoc = { name: 'big.txt', type: 'text/plain', data: Buffer.alloc(7 * 1024 * 1024 + 1, 0x61).toString('base64') };
+            await dropDocs(chat, [bigDoc]);
+            const tooBig = await until(async () => { const t = await boxNote(chat); return /big\.txt/.test(t) ? t : null; }, 8000);
+            const bigChips = await chat.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
+            check(tooBig === 'Couldn’t attach big.txt because a message’s files and images can be at most 7 MB together for OpenCode, which loses the connection to its server on a larger one.'
+              && bigChips === 0, 'a file that takes the message past the 7 MB of files and images OpenCode takes is left out, and the banner says why', { tooBig, bigChips });
+            await chat.click('#composer > .att-banner .att-banner-close').catch(() => {});
             await pickModel(chat, MODEL);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
             /* A page whose agent takes images only: the caps of a Claude Code conversation's until its engine takes PDF and

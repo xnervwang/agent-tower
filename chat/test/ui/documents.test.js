@@ -109,6 +109,48 @@ test('a message takes at most 8 PDF and text files, each at most 32 MB and 64 MB
   assert.equal(C.documentFits(32 * MB, [20 * MB, 12 * MB + 1]), 'overTotal');
 });
 
+test('where the agent takes at most so many bytes of files and images in a message together, a file that would go past them is left out, and the note says why', () => {
+  const MB = 1024 * 1024;
+  const room = { images: 2 * MB, max: 7 * MB };
+  assert.equal(C.documentFits(3 * MB, [2 * MB], room), '', 'exactly 7 MB with the images');
+  assert.equal(C.documentFits(3 * MB + 1, [2 * MB], room), 'overMessage');
+  assert.equal(C.documentFits(3 * MB + 1, [2 * MB], { images: 2 * MB, max: 0 }), '', 'no such limit where the agent sets none');
+  assert.equal(C.documentFits(33 * MB, [], room), 'tooLarge', 'the limits of each file come first');
+  const takes = { pdf: true, text: true, attachBytes: 7 * MB, agent: 'OpenCode' };
+  assert.equal(C.attachRefusal({ overMessage: ['big.pdf'] }, takes),
+    'Couldn’t attach big.pdf because a message’s files and images can be at most 7 MB together for OpenCode, which loses the connection to its server on a larger one.');
+  assert.equal(C.overMessageNote(['a.png'], takes), C.attachRefusal({ overMessage: ['a.png'] }, takes), 'an image left out is told of in the same words');
+  assert.equal(C.tooLargeNote(8 * MB, takes),
+    'This message comes to 8 MB with its files and images, more than the 7 MB OpenCode takes: on a larger one it loses the connection to its server. Send fewer or smaller files.');
+});
+
+test('the page counts the images, the files being read and the words of a message against that limit', () => {
+  assert.match(PAGE, /caps\.attachBytes = Number\(m\.attachBytes\) > 0 \? Number\(m\.attachBytes\) : 0;/, 'the limit comes with the caps');
+  assert.match(PAGE, /const takes = \(\) => \(\{[^\n]*attachBytes: caps\.attachBytes, agent: AGENT \}\);/);
+  assert.equal((PAGE.match(/C\.documentFits\([\w.]+, heldDocuments\(\), messageRoom\(\)\)/g) || []).length, 4, 'each file added: dropped or pasted, picked, from an editor command, a long paste');
+  assert.equal((PAGE.match(/C\.documentFits\(/g) || []).length, 4);
+  const add = /function addImageFile\(file, more, opts = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /if \(caps\.attachBytes && heldDocuments\(\)\.reduce\(\(n, b\) => n \+ b, 0\) \+ imageBytes\(swap \? opts\.replace : null\) \+ file\.size > caps\.attachBytes\) \{\n\s*say\(C\.overMessageNote\(\[file\.name \|\| 'the image'\], takes\(\)\)\);/,
+    'an image, but for the one a sketch takes the place of');
+  assert.ok(add.indexOf('imagesReadingBytes.push(file.size);') < add.indexOf('reader.readAsDataURL(file);'), 'an image being read counts from when it is asked for');
+  const submit = /function submit\(how\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(submit, /const bytes = new TextEncoder\(\)\.encode\(text\)\.length \+ heldDocuments\(\)\.reduce\(\(n, b\) => n \+ b, 0\) \+ imageBytes\(\);\n\s*if \(bytes > caps\.attachBytes\) \{ window\.SendBlocked\.show\(\{ title: window\.SendBlocked\.TITLE, message: C\.tooLargeNote\(bytes, takes\(\)\) \}\); return; \}/,
+    'a message over it is kept in the box with its files, the dialog saying why');
+  assert.ok(submit.indexOf('C.tooLargeNote(') < submit.indexOf("const msg = { type: 'send', text };"), 'before it is sent');
+  assert.equal((PAGE.match(/overTotal: \[\], overMessage: \[\]/g) || []).length, 3, 'each list of files left out has room for them');
+});
+
+test('the agent\'s limit of files and images in a message together reaches the page with its caps', async (t) => {
+  const on = panelWith({ maxBytes: 7 * 1024 * 1024 });
+  t.after(() => on.chat.dispose());
+  const off = panelWith({});
+  t.after(() => off.chat.dispose());
+  await settle();
+  const caps = (p) => p.posted.filter((m) => m.type === 'caps').pop();
+  assert.equal(caps(on.panel).attachBytes, 7 * 1024 * 1024);
+  assert.equal(caps(off.panel).attachBytes, 0, 'none where the agent sets none');
+});
+
 test('the page tells dropped, pasted and picked files apart the same way, and sends the PDF and text files with the message', () => {
   const add = /async function addFiles\(list\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(add, /let kind = C\.attachKind\(file\.type, file\.name\);/);
@@ -124,7 +166,7 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
   assert.match(PAGE, /attachFile\.accept = caps\.pdf \|\| caps\.text \? '' : 'image\/\*';/);
   assert.match(PAGE, /for \(const d of Array\.isArray\(m\.documents\) \? m\.documents : \[\]\) \{/, 'Attach file\'s, read by the extension');
   const doc = /function addDocument\(file, kind, refused\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(doc, /if \(!file\.size\) \{ refused\.empty\.push\(name\); return; \}\n\s*const over = C\.documentFits\(file\.size, heldDocuments\(\)\);/);
+  assert.match(doc, /if \(!file\.size\) \{ refused\.empty\.push\(name\); return; \}\n\s*const over = C\.documentFits\(file\.size, heldDocuments\(\), messageRoom\(\)\);/);
   assert.ok(doc.indexOf('documentsReading.push(file.size);') < doc.indexOf('reader.readAsDataURL(file);'), 'a read counts toward the limits from when it is asked for');
   assert.match(doc, /const mediaType = kind === 'pdf' \? 'application\/pdf' : kind === 'file' \? 'application\/octet-stream' : 'text\/plain';\n\s*documents\.push\(\{ id: \+\+attSeq, kind, name, mediaType, data, size: file\.size \}\);/,
     'the file\'s bytes in base64, as the data: URL gives them');

@@ -91,13 +91,16 @@
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
  *   { kind: 'notInstalled', message: string, notInstalled: true, engine: string } |
- *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
+ *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string } |
+ *   { kind: 'disconnected', message: string }
  * )} ProviderError
  * 'notInstalled': the agent's own program is not installed, so it could not start; `engine` names the agent. An error
  * of another kind that says so carries `notInstalled: true` and `engine` too; the turn's row on the page carries both
  * (src/ui/view-model.js endTurn).
  * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
  * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
+ * 'disconnected': OpenCode no longer reads the events of its own server (src/opencode/mapper.js streamLost), so its
+ * engine starts it again; the model is not at fault.
  */
 
 /**
@@ -321,7 +324,7 @@
  */
 
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'notInstalled', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'notInstalled', 'exited', 'disconnected']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 module.exports = { STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS };

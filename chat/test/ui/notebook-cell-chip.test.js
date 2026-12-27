@@ -167,7 +167,7 @@ test('the card is a text document of the message, marked as attached from the ed
 test('the page takes the card where the agent takes text files, tells a screen reader, and sends it marked', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'attachText'\) \{\n\s*addEditorTexts\(m\.attachments\);/);
   assert.match(PAGE, /const doc = caps\.text \? C\.editorDocument\(a, documents\) : null;/);
-  assert.match(PAGE, /const over = C\.documentFits\(doc\.size, heldDocuments\(\)\);/);
+  assert.match(PAGE, /const over = C\.documentFits\(doc\.size, heldDocuments\(\), messageRoom\(\)\);/);
   assert.match(PAGE, /sayToReader\(`Attached \$\{doc\.name\}`\);/);
   assert.match(PAGE, /msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, (?:[^\n]*, )?\.\.\.\(d\.editor \? \{ context: 'editor' \} : \{\}\)(?:, [^\n]*)? \}\)\);/);
   assert.match(PAGE, /if \(doc\.editor\) chip\.dataset\.open = String\(doc\.id\);/, 'its card opens');

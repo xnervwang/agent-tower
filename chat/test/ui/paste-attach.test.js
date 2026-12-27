@@ -101,7 +101,7 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
     head: contextWindow ? { contextWindow } : { status: 'idle' }, CM: null, el, icon, imageLabel: (i) => i.name,
     renderCtx: () => {}, paintSend: () => {}, openImage: (img) => opened.push(img), addFiles: () => {},
     showLeftOut: (note) => { if (note) banners.push(note); }, sayToReader: (w) => said.push(w),
-    heldDocuments: () => documents.map((d) => d.size), takes: () => ({ images: true, files: true, pdf: true, text }),
+    heldDocuments: () => documents.map((d) => d.size), messageRoom: () => ({ images: 0, max: 0 }), takes: () => ({ images: true, files: true, pdf: true, text }),
     api: { postMessage: (m) => posted.push(m) }, saveDraftSoon: () => {},
   };
   const names = Object.keys(deps);
