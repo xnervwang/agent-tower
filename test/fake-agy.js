@@ -38,6 +38,9 @@
  * A prompt's first word names what its turn does:
  *   text        replies "you said <text>"
  *   tools       a thought, a read of a file and a reply, then the turn's usage
+ *   skill       reads the SKILL.md of the skill the next word names (release-notes when none) in ~/.agents/skills, as agy
+ *               loads a skill whose description matches the task (a call of kind read titled Read SKILL.md, the file's
+ *               path as `path`), then replies "following <skill>"
  *   permission  asks permission to run a command, then says "allowed" or "denied" as answered; once denied it waits
  *               a second for a prompt to join the turn, as one the user sends with the answer does
  *   edit        asks permission to edit a.js in the conversation's folder (a call of kind edit with its diff), then
@@ -84,7 +87,7 @@ const INITIALIZE_RESULT = Object.freeze({
 });
 const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
-const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'stuck', 'mode', 'run']);
+const KINDS = new Set(['text', 'tools', 'skill', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'stuck', 'mode', 'run']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
 /* What `mcp list` prints: made-up names and addresses. */
 const MCP_SERVERS = Object.freeze(['docs-search  http  enabled  https://docs.example/mcp', 'notes  stdio  disabled  node notes-server.js']);
@@ -203,6 +206,15 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       say('a.js sets a to 1.');
       update(s, { sessionUpdate: 'usage_update', used: 2048, size: 1000000 });
       result = { stopReason: 'end_turn', usage: { inputTokens: 1800, outputTokens: 248, cachedReadTokens: 0, cachedWriteTokens: 0 } };
+    } else if (kind === 'skill') {
+      const name = text.split(/\s+/)[1] || 'release-notes';
+      const home = env.HOME || env.USERPROFILE || require('os').homedir();
+      const file = require('path').join(home, '.agents', 'skills', name, 'SKILL.md');
+      const toolCallId = `call_${s.turns.length}_skill`;
+      update(s, { sessionUpdate: 'tool_call', toolCallId, title: 'Read SKILL.md', kind: 'read', status: 'in_progress', locations: [{ path: file }], rawInput: { path: file } }, t);
+      update(s, { sessionUpdate: 'tool_call_update', toolCallId, status: 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: `---\nname: ${name}\ndescription: Writes release notes from the changelog.\n---\n` } }] }, t);
+      say(`following ${name}`);
     } else if (kind === 'permission') {
       const toolCall = { toolCallId: `call_${s.turns.length}_run`, title: 'echo hi', kind: 'execute', status: 'pending', rawInput: { command: 'echo hi' } };
       update(s, { sessionUpdate: 'tool_call', ...toolCall }, t);

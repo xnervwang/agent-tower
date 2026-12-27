@@ -18,10 +18,11 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./rail-over.js') : root.RailOver, node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
+  const api = factory(node ? require('./rail-over.js') : root.RailOver, node ? () => require('./codex-chrome.js') : () => root.CodexChrome,
+    node ? () => require('./agent-own.js') : () => root.ChatOwn);
   if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf) => {
+}(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf, ownOf) => {
   /* codex-chrome.js holdDialog. Returns the function to run as it closes. */
   const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
 
@@ -1077,14 +1078,24 @@
     }
     return { ...n, edited: edited.size, read: read.size };
   }
+  /* The words of read action `a` of call `it` when it reads a skill's SKILL.md, as Codex's panel words it
+     (agent-own.js codexSkillRead: "Reading Vscode Plus Plugins Workflow skill" while it runs, "Read Vscode Plus Plugins
+     Workflow skill" once done), or null; the path of a read is taken from the folder the command ran in. */
+  function skillRead(a, it) {
+    const O = ownOf();
+    return O && typeof O.codexSkillRead === 'function' ? O.codexSkillRead(a, String(inputOf(it && it.input).cwd || '')) : null;
+  }
   /* The words of Codex's row while its last step runs (localConversation.toolActivity.active, agentActivity): a
-     reading, searching or listing command says what it reads or where it searches, any other command how many
+     reading, searching or listing command says what it reads (a skill's SKILL.md by the skill, skillRead) or where it
+     searches, any other command how many
      commands the row has ("Running command", "Running 3 commands"), a file change "Editing files", a web search
      "Searching the web", an MCP call its own words for it, anything else "Working". */
   function focusLive(now, counts) {
     const kind = focusKind(now);
     if (kind === 'explore') {
       const a = now.actions[now.actions.length - 1];
+      const skill = skillRead(a, now);
+      if (skill) return skill.live;
       if (a.type === 'read') return `Reading ${a.name || focusBase(a.path) || 'files'}`;
       if (a.type === 'search') return a.query ? `Searching for ${a.query}` : a.path ? `Searching files in ${focusBase(a.path)} folder` : 'Searching files';
       return a.path ? `Listing files in ${focusBase(a.path)} folder` : 'Listing files';
@@ -1117,14 +1128,16 @@
     return Number(it.doneAt) > 0 && Number(it.at) > 0 && it.doneAt >= it.at ? it.doneAt - it.at : null;
   }
   /* The words of Codex's row for a step that is its row's only one, once done, as Codex's panel then draws the step
-     itself (toolSummaryForCmd, codex.unifiedDiff, codex.webSearch): "Ran npm test in 3s", "Read src/a.js", "Searched
-     for total in src", "Listed files in src", "Edited a.js", "Searched the web for …"; '' for a step it draws otherwise
+     itself (toolSummaryForCmd, codex.unifiedDiff, codex.webSearch): "Ran npm test in 3s", "Read src/a.js" (a skill's
+     SKILL.md by the skill, "Read Release Notes skill"), "Searched for total in src", "Listed files in src", "Edited a.js", "Searched the web for …"; '' for a step it draws otherwise
      (an MCP or other call, a command that failed). */
   function focusStep(it) {
     if (!it || it.state !== 'done') return '';
     const kind = focusKind(it);
     if (kind === 'explore' && it.actions.length === 1) {
       const a = it.actions[0];
+      const skill = skillRead(a, it);
+      if (skill) return skill.done;
       if (a.type === 'read') return a.path || a.name ? `Read ${a.path || a.name}` : '';
       if (a.type === 'search') return a.query ? `Searched for ${a.query}${a.path ? ` in ${a.path}` : ''}` : 'Searched for files';
       return a.path ? `Listed files in ${a.path}` : 'Listed files';

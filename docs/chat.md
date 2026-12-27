@@ -471,9 +471,9 @@ On a Codex page, **Focus view** keeps each message Codex writes between tool cal
 
 #### What a folded line says
 
-While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
+While a call runs, the line says `Reading <file>` (`Reading <skill> skill` for a skill's `SKILL.md`), `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
 
-A single finished step shows its own details, such as `Read src/refunds.js` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`.
+A single finished step shows its own details, such as `Read src/refunds.js`, `Read Release Notes skill` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`.
 
 For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. The line counts each file once for reads and once for edits, even if Codex reads or edits it twice. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
 
@@ -484,6 +484,17 @@ While a command is running, select **Run in background** under the line to move 
 On a Claude Code, Antigravity or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
+
+#### Which skills a turn used
+
+The row of the call that loads a skill names it:
+
+| Page | How the agent loads a skill | The row |
+| --- | --- | --- |
+| Claude Code | A call of its `Skill` tool | `Skill` and the skill's name |
+| Codex | A command that reads the skill's `SKILL.md` | `Read` and the skill's name in Codex's words, such as `Read Release Notes skill` |
+| OpenCode | A call of its `skill` tool | `skill` and the skill's name |
+| Antigravity | A read of the skill's `SKILL.md` in a folder Antigravity loads skills from | `Skill` and the skill's name; click the name to open the file |
 
 #### Command output and diffs
 
