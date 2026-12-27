@@ -188,6 +188,8 @@ class SessionListView {
         else if (w && w.usageDialog) this.tell({ type: 'usageDialog', seq, close: true });
         return r;
       }
+      /* Open session to fix in the dialog drawn in place: the link's own command (session-list.js accountOpen). */
+      case 'accountOpen': return typeof list.accountOpen === 'function' ? list.accountOpen(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1) : undefined;
       case 'noticeAction': return list.noticeAction(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);
       /* Keep, Delete Now or Open on the line of a temporary conversation counting down. */
       case 'tempAction': return ['keep', 'deleteNow', 'open'].includes(msg.act) ? list.tempAction(str(msg.key), msg.act) : undefined;
