@@ -9,10 +9,12 @@
  * backend (lib/opencode-turns.js), as wide as the editor area; every length within a page pixel (a screen pixel in a
  * zoomed-out window). The first item runs on both pages, the others on the Claude Code page only:
  *   modes      each mode the picker offers, except Bypass permissions (which asks first), is picked in turn the way
- *              the picker's menu picks one (the select's value and its change event): every part of the row but the
- *              group of the mode and the send button keeps its left and right edges, the mode pill's right edge and
- *              the send button stay put, and the picker's own width changes, so that the check means something
- *              (chat/media/pick-room.js); the mode the page started in is picked again at the end
+ *              the picker's menu picks one (the select's value and its change event): as on the Claude Code panel's
+ *              mode button, the mode pill is as wide as its mode's name and hugs the part before it, no room kept for
+ *              a wider mode's name (chat/media/pick-room.js keeps that only for the channel picker); its right edge
+ *              and the send button stay put, the parts before the row's spacer keep their edges, and those between
+ *              the spacer and the pill move with the pill's left edge; and the picker's own width changes, so that
+ *              the check means something; the mode the page started in is picked again at the end
  *   timer      a turn the step holds 12.5 seconds (helper/stand-in-turns/claude-page-steady.js), read on every frame:
  *              the verb takes the width the line reserves for Claude Code's widest verb, whichever verb it shows
  *              (chat/media/working-room.js; the verb is picked at random, so which ones came is noted, not checked),
@@ -48,17 +50,31 @@ const TURN = require('../helper/stand-in-turns/claude-page-steady');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button. */
+/* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button; the room
+   kept beside the pill and its left margin; and `lead`, the part shown last before the send group, with the space
+   from its right edge to the pill's left edge, and the row's gap between parts. */
 function modeState() {
   const sel = document.getElementById('mode');
   const pick = sel && sel.closest('.mode-pick');
   const send = document.getElementById('send');
   const stop = document.getElementById('stop');
+  const tools = document.getElementById('tools');
+  const group = tools && tools.querySelector(':scope > .send-group');
   const r2 = (v) => Math.round(v * 100) / 100;
   const box = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r2(b.left), right: r2(b.right) }; };
+  const shown = (e) => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  let lead = null;
+  for (let e = group && group.previousElementSibling; e && !e.classList.contains('spacer'); e = e.previousElementSibling) {
+    if (!shown(e)) continue;
+    const b = e.getBoundingClientRect();
+    const p = pick && pick.getBoundingClientRect();
+    if (p) lead = { name: e.id || e.className, space: r2(p.left - b.right) };
+    break;
+  }
   return { values: sel ? [...sel.options].filter((o) => !o.hidden && !o.disabled).map((o) => o.value) : [], value: sel ? sel.value : '',
     words: sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '', pick: box(pick), select: box(sel), send: box(send) || box(stop),
-    room: pick ? pick.style.getPropertyValue('--pick-room') : '', px: 1 / (window.devicePixelRatio || 1) };
+    room: pick ? pick.style.getPropertyValue('--pick-room') : '', margin: pick ? parseFloat(getComputedStyle(pick).marginLeft) || 0 : 0,
+    lead, gap: tools ? parseFloat(getComputedStyle(tools).columnGap) || 0 : 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 /* In the page: picks mode `v` the way the picker's menu does. */
 function pickMode(v) {
@@ -94,14 +110,25 @@ async function modes(t, f, what) {
   if (!check(!!first, `${what}: the row is read with the mode "${ready.words}"`)) return;
   const tol = Math.max(1, first.m.px) + 0.01;
   const widths = [];
-  const others = (row) => ({ ...row, parts: row.parts.filter((p) => p.name !== 'send-group') });
+  /* The parts before the row's spacer, which stay put; and those after it but for the send group, each by its distance
+     to the mode pill's left edge, which they keep as the pill's width changes. */
+  const left = (row) => ({ ...row, parts: row.parts.filter((p) => !p.after) });
+  const toPill = (row, m) => new Map(row.parts.filter((p) => p.after && p.name !== 'send-group').map((p) => [p.name, m.pick ? m.pick.left - p.right : NaN]));
+  /* The pill hugs the part before it, as the Claude Code panel's mode button does: no room is kept beside it for a
+     wider mode's name (pick-room.js), and the space between them is the row's gap, give or take the pill's 2px ring. */
+  const hugs = (m) => !!m.lead && !(parseFloat(m.room) > 0) && !(m.margin > 0) && m.lead.space <= m.gap + 2 + tol;
+  check(hugs(first.m), `${what}: with the mode "${first.m.words}" the mode pill hugs the part before it (${first.m.lead ? `${first.m.lead.name} ${first.m.lead.space}px before it, the row's gap ${first.m.gap}px` : 'no part before it'}), with no room kept for a wider mode`, first.m);
   for (const v of [...ready.values.filter((x) => x !== startedIn && x !== 'bypassPermissions' && x !== 'build:bypass'), startedIn]) {
     await f.evaluate(pickMode, v);
     const now = await read(v);
     if (!check(!!now, `${what}: picking the mode ${v} shows it`, await f.evaluate(modeState).catch(() => null))) return;
     widths.push([now.m.words, now.m.select ? now.m.select.right - now.m.select.left : 0]);
-    const off = moved(others(first.row), others(now.row));
-    check(!off.length, `${what}: with the mode "${now.m.words}" no other part of the row moves (${off.join(', ') || 'none'})`, { before: first.row.parts, now: now.row.parts, room: now.m.room });
+    const off = moved(left(first.row), left(now.row));
+    check(!off.length, `${what}: with the mode "${now.m.words}" no part before the row's spacer moves (${off.join(', ') || 'none'})`, { before: first.row.parts, now: now.row.parts });
+    const was = toPill(first.row, first.m), is = toPill(now.row, now.m);
+    const strayed = [...new Set([...was.keys(), ...is.keys()])].filter((k) => !(Math.abs((was.get(k) ?? NaN) - (is.get(k) ?? NaN)) <= tol));
+    check(!strayed.length, `${what}: with the mode "${now.m.words}" the parts between the spacer and the mode pill move with its left edge (${strayed.map((k) => `${k} ${was.get(k)} -> ${is.get(k)}`).join(', ') || 'all do'})`, { before: first.row.parts, now: now.row.parts, pick: [first.m.pick, now.m.pick] });
+    check(hugs(now.m), `${what}: with the mode "${now.m.words}" the mode pill hugs the part before it (${now.m.lead ? `${now.m.lead.name} ${now.m.lead.space}px before it` : 'no part before it'})`, now.m);
     check(!!now.m.pick && !!first.m.pick && Math.abs(now.m.pick.right - first.m.pick.right) <= tol && !!now.m.send && Math.abs(now.m.send.left - first.m.send.left) <= tol,
       `${what}: the mode pill's right edge and the send button stay put`, { first: first.m, now: now.m });
   }

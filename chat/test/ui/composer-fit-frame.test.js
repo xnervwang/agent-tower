@@ -18,7 +18,7 @@
  * box took is fitted on the next animation frame, never in the observer: fitted there, the row would resize the bottom
  * bar and the log under the box after their observers had been called, which the browser leaves to the next frame and
  * reports as "ResizeObserver loop completed with undelivered notifications". A change to the row's parts or the page's
- * looks while the row waits for that frame, as pick-room.js sets the mode picker's room in its own observer in the same
+ * looks while the row waits for that frame, as pick-room.js sets the channel picker's room in its own observer in the same
  * round, waits for that fitting too. The window steps narrow-row-frames and cx-jumps read the row on every frame, and
  * narrow-row-frames narrows the box alone and checks the row is not fitted in the box's observer and the page reports
  * no loop.
@@ -176,7 +176,7 @@ test('a width only the box took is fitted on the next animation frame, never in 
 });
 
 test('a change to the row\'s parts or the page\'s looks while a width only the box took waits to be fitted is fitted with it on the next frame', () => {
-  /* A part beside the box that squeezes it squeezes the mode picker too, and pick-room.js sets the picker's room in its own
+  /* A part beside the box that squeezes it squeezes the channel picker too, and pick-room.js sets the picker's room in its own
      observer, in the same round as the box's observer: fitted at once through the row's mutation observer, the row would
      change the box's height after the bottom bar's and the log's observers had been called, the loop the box's
      observer leaves the fitting to the next frame for. */

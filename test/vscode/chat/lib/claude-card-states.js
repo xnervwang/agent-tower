@@ -341,9 +341,9 @@ async function run(t) {
     for (const name of [STATES.go, STATES.again, STATES.ask, STATES.last]) fs.rmSync(path.join(folder, name), { force: true });
     const narrowAt = await widthTo({ page, call, until }, f, NARROW[0]);
     check(!!narrowAt.width && Math.abs(narrowAt.width - NARROW[0]) <= 2, `the tab is made ${NARROW[0]}px wide`, narrowAt);
-    /* Pick the mode with the longest name, so that its picker reserves no extra space (pick-room.js). While the box is
-       hidden the picker reserves none; with a shorter mode the space would grow as the box comes back, and that alone
-       would have the row fitted again. */
+    /* Pick the mode with the longest name, the widest the mode picker is drawn, so that the row in this narrow tab
+       needs its fitting steps. The picker keeps no room beside it for a wider mode's name (pick-room.js keeps that only
+       for the channel picker), which the check below holds to. */
     const MODE = '#tools .send-group .mode-pick select';
     const modeWas = await f.evaluate((sel) => { const s = document.querySelector(sel); return s ? s.value : ''; }, MODE).catch(() => '');
     const widest = await f.evaluate((sel) => {

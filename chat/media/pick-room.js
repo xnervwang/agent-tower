@@ -4,17 +4,18 @@
 
 'use strict';
 /*
- * The mode and channel pickers of the row under the message box keep enough space for their widest choice. Each
- * picker's select is as wide as the choice it shows (chat.css #tools select: field-sizing), and the pickers are at the
- * row's right end, so a choice of another width would move every button left of them. The picker keeps, to its own
- * left, the room that room() gives (--pick-room, which chat.css makes its left margin): the pill itself hugs the
- * buttons after it and its left edge moves, as a picker next to the row's spacer would, and nothing else does. Codex's
- * page draws its own mode button and is left alone.
+ * The channel picker of the row under the message box keeps enough space for its widest choice. Its select is as wide
+ * as the choice it shows (chat.css #tools select: field-sizing), so a choice of another width would move the buttons
+ * left of it. The picker keeps, to its own left, the room that room() gives (--pick-room, which chat.css makes its left
+ * margin): the pill itself hugs the buttons after it and its left edge moves, as a picker next to the row's spacer
+ * would, and nothing else does. The mode picker keeps no such room, as the Claude Code panel's mode button is only as
+ * wide as its own name: another mode moves the buttons between the row's spacer and it, as the panel's moves its cache
+ * clock (claude-mode-hold.js still holds plan mode's words at the width of Auto's). Codex's page draws its own mode
+ * button and is left alone.
  *
  *   room(widths, now)     the extra width to keep: how far the widest of `widths` (each choice's text width) exceeds
- *                         `now`, the width the select is drawn at (which claude-mode-pill.css can make wider than its
- *                         words); 0 with none
- *   watch(doc, measure)   keeps --pick-room on each picker of doc's row up to date as its select's choices or the one
+ *                         `now`, the width the select is drawn at; 0 with none
+ *   watch(doc, measure)   keeps --pick-room on the channel picker of doc's row up to date as its choices or the one
  *                         shown change; `measure(text, select)` gives a text's width in the select's font
  */
 (function (root, factory) {
@@ -22,7 +23,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PickRoom = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const SELECTS = '#tools .mode-pick > select';
+  const SELECTS = '#tools .channel-pick > select';
 
   function room(widths, now) {
     const ws = (Array.isArray(widths) ? widths : []).filter((w) => typeof w === 'number' && Number.isFinite(w) && w >= 0);
