@@ -47,7 +47,7 @@ const until = async (fn, ms = 10000) => {
 };
 
 test('through extension.js: the session list\'s rows and actions for a conversation of this window', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   await api.test.registered;
   const source = api.test.source;

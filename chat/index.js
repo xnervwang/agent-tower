@@ -954,8 +954,9 @@ function start(context, log, gate, channel, core) {
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
   /* agentTower.chat.model, the one model setting of every agent's new conversations, carried to the model setting of the
-     agent it names and taken out (src/host/new-settings.js takeOldModel). */
-  newSettings.takeOldModel({ vscode, log }).catch((e) => log(`carrying agentTower.chat.model over failed: ${(e && e.message) || e}`));
+     agent it names and taken out (src/host/new-settings.js takeOldModel); a new conversation waits for it
+     (newConversationId). */
+  const oldModelTaken = newSettings.takeOldModel({ vscode, log }).catch((e) => log(`carrying agentTower.chat.model over failed: ${(e && e.message) || e}`));
   /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
      comments waits for it (codexCmds below). */
   const renamedSettings = takeRenamedSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell });
@@ -1629,9 +1630,6 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
-    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
-    const startSaid = startNotes.get(entry.id);
-    if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* The conversation's gate for the turns Agent Tower starts in it, while a page of it is open here. */
     if (conv.engine === 'opencode') { const turns = idleTurns.open(conv); panel.onDidDispose(() => turns.release()); }
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
@@ -1643,6 +1641,9 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
+    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
+    const startSaid = startNotes.get(entry.id);
+    if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
        window's first setup of the work plan plugin (src/host/codex-turn-gate.js), and asks over its message box to
        trust the hooks once a turn is about to run them (src/host/codex-trust-ask.js). */
@@ -2896,6 +2897,7 @@ function start(context, log, gate, channel, core) {
        settings of new conversations, or the last ones used (src/engines/start-choice.js). */
     const model = pickedModel;
     const ofModel = model ? engineOfModel(model) : '';
+    await oldModelTaken;
     /* A command that names its agent starts that one. */
     if (!asked) await lookAuto();
     const engine = asked || newEngine();

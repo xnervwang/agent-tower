@@ -53,7 +53,7 @@ const ready = ChatPanel.prototype.postKeptMarks;
 ChatPanel.prototype.postKeptMarks = function (...a) { if (!made.includes(this)) made.push(this); return ready.apply(this, a); };
 
 test("a conversation's last tab closed and opened again: all its bookmarks come from its file in one message, and none goes into VS Code's state", async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   await api.test.registered;
   const opened = [];

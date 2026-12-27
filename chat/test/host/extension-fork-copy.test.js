@@ -77,7 +77,7 @@ const replyAfter = (rows, text) => {
 const lines = (panel) => rowsOf(panel).filter((r) => r.kind === 'other' && r.otherKind === 'localCommand').map((r) => r.title);
 
 test('a copy warns of what it could not copy, takes the bookmarks over, and a rewind\'s copy takes the original\'s place', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

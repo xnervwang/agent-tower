@@ -239,7 +239,7 @@ test("an OpenCode page's picks of a model and an effort reach Recent models once
   chat.onMessage({ type: 'setOption', id: 'effort', value: 'nonsense' });
   await drained();
   assert.equal(told.length, 4, 'a pick that fails, and an effort the conversation does not offer, are none');
-  assert.deepEqual(ids, [DIRECT, US], 'the window is told the models picked that were set, for agentTower.chat.model to follow');
+  assert.deepEqual(ids, [DIRECT, US], 'the window is told the models picked that were set, which it keeps as the last one used');
 
   /* A model picked without an effort takes the effort last picked with it, given before the model is set. */
   s.fail = false;

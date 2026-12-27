@@ -24,10 +24,11 @@
  *                 the efforts kept here by model (`effortFor`), since only it knows the model config.toml names.
  *   OpenCode      the model kept here, while OpenCode still lists it, at the effort kept here for it.
  *   Antigravity   the same as OpenCode.
- * The models and efforts kept here are in KEPT_FILE of the shared folder (src/files.js sharedHome()), read by every
- * window and the conversation host: { format, codex: { efforts }, opencode: { model, efforts }, antigravity: { model,
- * efforts } }, `efforts` { [model]: effort } of at most EFFORTS_KEPT models, the one given an effort last last. The
- * windows keep a pick made on a chat page (keep()) unless the setting of that part is a fixed value.
+ * The models and efforts kept here are in KEPT_FILE of the chat pages' folder (chat/src/paths.js root(), one for every
+ * window of the machine's user, which the conversation host reads too): { format, codex: { efforts }, opencode: { model,
+ * efforts }, antigravity: { model, efforts } }, `efforts` { [model]: effort } of at most EFFORTS_KEPT models, the one
+ * given an effort last last. The windows keep a pick made on a chat page (keep()) unless the setting of that part is a
+ * fixed value.
  *
  * A fixed model the agent no longer lists here, or a fixed effort the conversation's model does not take, is passed
  * over: the conversation starts as with "the last one used", and pick() says why in `notes`, which the window that
@@ -52,19 +53,16 @@
 const fs = require('fs');
 const path = require('path');
 const registry = require('./registry');
-const { sharedHome, writeAtomic } = require('../files');
+const { writeAtomic } = require('../files');
+const chatPaths = require('../../chat/src/paths');
 
-const SETTINGS = Object.freeze(Object.fromEntries(['claude', 'codex', 'opencode', 'antigravity'].map((id) => {
-  const head = id === 'opencode' ? 'openCode' : id;
-  return [id, Object.freeze({ model: `${head}NewConversationModel`, effort: `${head}NewConversationEffort` })];
-})));
-/* What Agent Tower keeps of each agent's last pick: Claude Code's and Codex's models are their own files'. */
-const KEPT = Object.freeze({
-  claude: Object.freeze({ model: false, effort: false }),
-  codex: Object.freeze({ model: false, effort: true }),
-  opencode: Object.freeze({ model: true, effort: true }),
-  antigravity: Object.freeze({ model: true, effort: true }),
-});
+/* The engines a new conversation can start with (registry.js settingsDeclared). */
+const DECLARED = registry.ENGINES.filter((d) => d.settingsDeclared);
+const SETTINGS = Object.freeze(Object.fromEntries(DECLARED.map((d) => [d.id,
+  Object.freeze({ model: `${d.settingsName}NewConversationModel`, effort: `${d.settingsName}NewConversationEffort` })])));
+/* What Agent Tower keeps of each agent's last pick (registry.js keepsLastModel, keepsLastEffort): Claude Code's and
+   Codex's models are their own files'. */
+const KEPT = Object.freeze(Object.fromEntries(DECLARED.map((d) => [d.id, Object.freeze({ model: d.keepsLastModel, effort: d.keepsLastEffort })])));
 const KEPT_FILE = 'new-conversations.json';
 const FORMAT = 1;
 const EFFORTS_KEPT = 100;
@@ -87,7 +85,7 @@ function isModel(engine, m, value) {
   return valueOf(engine, full) === value || valueOf(engine, id) === value || String(m.invokeId || '') === value;
 }
 
-function createKept({ file = path.join(sharedHome(), KEPT_FILE), log = () => {} } = {}) {
+function createKept({ file = path.join(chatPaths.root(), KEPT_FILE), log = () => {} } = {}) {
   let cache = { sig: null, data: {} };
   function load() {
     let sig = '';

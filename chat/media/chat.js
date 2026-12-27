@@ -17546,9 +17546,9 @@
         return row;
       };
       modelList.replaceChildren(...titled(CH.listRows({ list: models.list, current, error: models.error }).map(own)));
+      renderNewDefault();
       renderEffort();
       renderSwitches();
-      renderNewDefault();
       markModel();
       return;
     }
@@ -17580,9 +17580,9 @@
     }
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...titled(out));
+    renderNewDefault();
     renderEffort();
     renderSwitches();
-    renderNewDefault();
     markModel();
   }
 

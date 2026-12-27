@@ -26,7 +26,7 @@ process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
 const extension = require('../../index');
 /* A model set, so that a conversation with no message yet sends without asking for one. */
-control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
 const { createUnsent } = require('../../src/host/unsent');
 test.after(() => close());
 

@@ -183,7 +183,9 @@ test('package.json: the settings that decide how an agent is started are read fr
   const props = PKG.contributes.configuration.properties;
   for (const k of KEYS) assert.strictEqual(props[k].scope, 'machine', k);
   for (const [k, v] of Object.entries(props)) if (!KEYS.includes(k)) assert.notStrictEqual(v.scope, 'machine', `${k} keeps its scope`);
-  assert.strictEqual(props['agentTower.chat.model'].scope, undefined, 'the model may still be set per workspace');
+  for (const a of ['claude', 'codex', 'antigravity', 'openCode']) {
+    for (const part of ['Model', 'Effort']) assert.strictEqual(props[`agentTower.chat.${a}NewConversation${part}`].scope, undefined, `the ${part.toLowerCase()} of new ${a} conversations may still be set per workspace`);
+  }
   const ut = PKG.capabilities.untrustedWorkspaces;
   assert.strictEqual(ut.supported, 'limited');
   assert.deepStrictEqual(ut.restrictedConfigurations, KEYS);

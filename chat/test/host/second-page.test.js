@@ -46,7 +46,7 @@ const until = async (fn, ms = 10000) => {
 const reset = (p) => p.webview.posted.filter((m) => m.type === 'reset').pop();
 
 test('a second page for an open conversation shows the turns this window ran in it', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

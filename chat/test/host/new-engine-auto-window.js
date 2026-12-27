@@ -39,7 +39,7 @@ function defineTests({ inHost = false, stopped = false, unanswered = false } = {
   process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
   control.state.config['agentTower.chat.runInBackground'] = inHost;
   control.state.config['agentTower.chat.engine'] = 'auto';
-  control.state.config['agentTower.chat.model'] = '';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = '';
   /* The program is not there: the bar goes by the channel naming it, and nothing here starts agy. */
   control.state.config['agentTower.chat.antigravity.channels'] = [{ name: 'Test', program: path.join(BASE, 'agy', 'agy') }];
 

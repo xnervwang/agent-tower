@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: the model picked at an OpenCode conversation's first
- * message is the one later new OpenCode conversations start with, without asking, and at agentTower.chat.engine auto it
- * is kept out of agentTower.chat.model, which would make New Conversation start OpenCode; at engine opencode it goes in
- * the setting, as in OpenCode Agent Plus. When OpenCode no longer lists the saved model, the user is asked again.
+ * message is the one later new OpenCode conversations start with, without asking: the last one used, which Agent Tower
+ * keeps (src/engines/start-choice.js), whatever agentTower.chat.engine is, and no setting is written. When OpenCode no
+ * longer lists the model used last, the user is asked again.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -42,12 +42,12 @@ const context = {
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const readDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; } };
 const sent = (id, text) => (readDb().sessions[id] || { events: [] }).events.some((e) => e.type === 'userMessage' && e.text === text);
-const modelWrites = () => control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model');
+const modelWrites = () => control.state.configWrites.filter((w) => /NewConversation(Model|Effort)$|\.model$/.test(w[0]));
+const keptFile = path.join(HOME, 'new-conversations.json');
 const asked = () => control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length;
 
-test("the first message's model is kept for later OpenCode conversations, in the setting only at engine opencode", async () => {
+test("the first message's model is kept for later OpenCode conversations, and no setting is written", async () => {
   control.state.config['agentTower.chat.engine'] = 'auto';
-  delete control.state.config['agentTower.chat.model'];
   extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
@@ -70,8 +70,9 @@ test("the first message's model is kept for later OpenCode conversations, in the
   pickNamed('fake/fake-large');
   const first = await converse('Say: one');
   assert.strictEqual(asked(), 1, 'the first message asks for a model');
-  assert.deepStrictEqual(modelWrites(), [], 'at engine auto agentTower.chat.model is not written');
+  assert.deepStrictEqual(modelWrites(), [], 'no setting is written');
   assert.strictEqual(((memo.get(KEPT_KEY) || [])[0] || {}).model, 'fake/fake-large', 'the first of Recent models');
+  assert.strictEqual(JSON.parse(fs.readFileSync(keptFile, 'utf8')).opencode.model, 'fake/fake-large', 'and the last one used, which the conversation host reads too');
   assert.strictEqual(readDb().sessions[first].model, 'fake/fake-large');
 
   control.state.pickAnswer = () => { throw new Error('must not ask'); };
@@ -80,13 +81,13 @@ test("the first message's model is kept for later OpenCode conversations, in the
   assert.strictEqual(readDb().sessions[second].model, 'fake/fake-large', 'it starts on the model picked before');
   assert.deepStrictEqual(modelWrites(), []);
 
-  /* A saved model OpenCode no longer lists: the first message asks, and at engine opencode the pick goes in the
-     setting. */
+  /* A model used last that OpenCode no longer lists: the first message asks, at engine opencode too. */
   memo.set(KEPT_KEY, [{ model: 'gone/model', effort: '' }]);
+  fs.writeFileSync(keptFile, JSON.stringify({ format: 1, opencode: { model: 'gone/model', efforts: {} } }));
   control.state.config['agentTower.chat.engine'] = 'opencode';
   pickNamed('fake/fake-small');
   const third = await converse('Say: three');
-  assert.strictEqual(asked(), 2, 'the saved model is not listed, so the user is asked again');
-  assert.deepStrictEqual(modelWrites(), [['agentTower.chat.model', 'fake/fake-small', vscode.ConfigurationTarget.Global]], 'at engine opencode the setting has it');
+  assert.strictEqual(asked(), 2, 'the model used last is not listed, so the user is asked again');
+  assert.deepStrictEqual(modelWrites(), [], 'and still no setting is written');
   assert.strictEqual(readDb().sessions[third].model, 'fake/fake-small');
 });

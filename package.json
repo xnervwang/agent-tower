@@ -2050,16 +2050,6 @@
           "default": "",
           "markdownDescription": "The effort new Codex conversations start with. Empty uses the effort you used last with the conversation's model."
         },
-        "agentTower.chat.openCodeNewConversationModel": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "The model new OpenCode conversations start with. Empty uses the model you used last."
-        },
-        "agentTower.chat.openCodeNewConversationEffort": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "The effort new OpenCode conversations start with. Empty uses the effort you used last with the conversation's model."
-        },
         "agentTower.chat.antigravityNewConversationModel": {
           "type": "string",
           "default": "",
@@ -2069,6 +2059,16 @@
           "type": "string",
           "default": "",
           "markdownDescription": "The effort new Antigravity conversations start with. Empty uses the effort you used last with the conversation's model."
+        },
+        "agentTower.chat.openCodeNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The model new OpenCode conversations start with. Empty uses the model you used last."
+        },
+        "agentTower.chat.openCodeNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The effort new OpenCode conversations start with. Empty uses the effort you used last with the conversation's model."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",

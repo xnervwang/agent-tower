@@ -44,7 +44,7 @@ const DB = path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json');
 const readDb = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
 
 test('an engine that forks to rewind: the new conversation opens with the message in its box, and the old one stays as it was', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

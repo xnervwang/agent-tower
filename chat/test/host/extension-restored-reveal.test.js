@@ -66,7 +66,7 @@ const until = async (fn, ms = 60000) => {
 };
 
 test('a chat tab restored and not shown since comes to the front when Agent Tower reveals its conversation', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
   const source = core.sources[0];

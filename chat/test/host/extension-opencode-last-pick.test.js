@@ -12,9 +12,11 @@
  *   a model picked again                          takes the effort last picked with it
  *   a conversation opened again before its first message   keeps the model picked on its page, whatever was picked
  *                                                in another conversation since
- *   agentTower.chat.model                         follows a pick on a page while it names an OpenCode model, in the
- *                                                settings that set it; left alone while it names another agent's
- *   Choose Model for New Conversations            an OpenCode model it picks is first in Recent models
+ *   the settings of new OpenCode conversations    a model and effort set there are what each new conversation starts
+ *                                                with, the workspace's before the user's; a pick on a page writes
+ *                                                neither and is not the last one used; one OpenCode no longer lists
+ *                                                gives way to the last one used, and the page says so
+ *   Choose Model for New Conversations            sets the model of new OpenCode conversations
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -54,7 +56,9 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { 
 const readDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; } };
 const modelOf = (id) => (readDb().sessions[id] || {}).model;
 const asked = () => control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length;
-const modelWrites = () => control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model');
+const OC_MODEL = 'agentTower.chat.openCodeNewConversationModel';
+const OC_EFFORT = 'agentTower.chat.openCodeNewConversationEffort';
+const modelWrites = () => control.state.configWrites.filter((w) => /NewConversation(Model|Effort)$|\.model$/.test(w[0]) && w[1] !== undefined);
 /* The effort a page was last told the conversation is at. */
 const effortShown = (panel) => {
   const o = [...panel.webview.posted].reverse().find((m) => m && m.type === 'options' && Array.isArray(m.options) && m.options.some((x) => x.id === 'effort'));
@@ -94,7 +98,6 @@ const never = () => { throw new Error('must not ask'); };
 
 test('a new OpenCode conversation starts on the model and effort picked last on a page', async () => {
   control.state.config['agentTower.chat.engine'] = 'auto';
-  delete control.state.config['agentTower.chat.model'];
   start();
   control.state.pickAnswer = (list) => list.find((i) => i.model && i.description === LARGE);
   const first = await newOne();
@@ -108,7 +111,7 @@ test('a new OpenCode conversation starts on the model and effort picked last on 
   assert.strictEqual(asked(), 1, 'the next one does not ask');
   assert.strictEqual(modelOf(next.id), SMALL, 'it starts on the model picked last on a page');
   assert.ok(await until(() => effortShown(next.panel) === 'high'), 'at the effort last picked with that model');
-  assert.deepStrictEqual(modelWrites(), [], 'agentTower.chat.model, empty, is left alone');
+  assert.deepStrictEqual(modelWrites(), [], 'no setting is written');
 
   /* The same page picks the other model again: the effort last picked with it comes back, and then this model's. */
   await pickOn(next, LARGE);
@@ -132,44 +135,73 @@ test('a conversation opened again before its first message keeps the model picke
   assert.strictEqual(modelOf(third.id), SMALL, 'it is not moved to the model picked last in another conversation');
 });
 
-test('agentTower.chat.model follows a pick on a page while it names an OpenCode model', async () => {
+test('a model and effort set for new OpenCode conversations are what each starts with; a pick on a page is that conversation\'s alone', async () => {
   control.state.pickAnswer = never;
-  control.state.config['agentTower.chat.model'] = LARGE;
+  control.state.config[OC_MODEL] = LARGE;
+  control.state.config[OC_EFFORT] = 'low';
   const c = await newOne();
-  assert.strictEqual(modelOf(c.id), LARGE, 'the setting names the model a new conversation starts on');
-  const from = modelWrites().length;
+  assert.strictEqual(modelOf(c.id), LARGE, 'the model set');
+  assert.ok(await until(() => effortShown(c.panel) === 'low'), 'at the effort set');
   await pickOn(c, SMALL);
-  assert.ok(await until(() => modelWrites().length > from), 'the setting is written');
-  assert.deepStrictEqual(modelWrites().slice(from), [['agentTower.chat.model', SMALL, vscode.ConfigurationTarget.Global]], 'in the user settings, where it was set');
-
-  delete control.state.config['agentTower.chat.model'];
-  control.state.workspaceConfig['agentTower.chat.model'] = SMALL;
-  const w = await newOne();
-  const fromW = modelWrites().length;
-  await pickOn(w, LARGE);
-  assert.ok(await until(() => modelWrites().length > fromW));
-  assert.deepStrictEqual(modelWrites().slice(fromW), [['agentTower.chat.model', LARGE, vscode.ConfigurationTarget.Workspace]], 'in the workspace settings, where it was set there');
-  delete control.state.workspaceConfig['agentTower.chat.model'];
-
-  control.state.config['agentTower.chat.model'] = 'claude/sonnet';
-  const other = await newOne();
-  const fromO = modelWrites().length;
-  await pickOn(other, modelOf(other.id) === SMALL ? LARGE : SMALL);
+  await effortOn(c, 'high');
   await new Promise((r) => setTimeout(r, 300));
-  assert.deepStrictEqual(modelWrites().slice(fromO), [], 'naming another agent\'s model, it is left alone');
-  delete control.state.config['agentTower.chat.model'];
+  assert.deepStrictEqual(modelWrites(), [], 'a pick on a page writes no setting');
+  const next = await newOne();
+  assert.strictEqual(modelOf(next.id), LARGE, 'the next new conversation starts on the model set, not the one picked');
+  assert.ok(await until(() => effortShown(next.panel) === 'low'), 'at the effort set');
+
+  control.state.workspaceConfig[OC_MODEL] = SMALL;
+  const w = await newOne();
+  assert.strictEqual(modelOf(w.id), SMALL, 'the workspace\'s value, where it sets one');
+  delete control.state.workspaceConfig[OC_MODEL];
+
+  /* One OpenCode no longer lists: the model used last, which the picks made while the setting was set did not change. */
+  control.state.config[OC_MODEL] = 'gone/model';
+  delete control.state.config[OC_EFFORT];
+  const gone = await newOne();
+  assert.strictEqual(modelOf(gone.id), SMALL, 'the model used last before the setting was set');
+  assert.ok(await until(() => JSON.stringify(gone.panel.webview.posted).includes("doesn't list the model set for new conversations, gone/model")),
+    'its page says why the model set was passed over');
+  delete control.state.config[OC_MODEL];
 });
 
-test('an OpenCode model Choose Model for New Conversations picks is first in Recent models', async () => {
+test('Choose Model for New Conversations sets the model of new OpenCode conversations', async () => {
   control.state.config['agentTower.chat.engine'] = 'auto';
-  delete control.state.config['agentTower.chat.model'];
-  const picked = (memo.get(RECENT_KEYS.opencode) || [])[0];
-  const other = picked && picked.model === SMALL ? LARGE : SMALL;
+  const recent = () => ((memo.get(RECENT_KEYS.opencode) || [])[0] || {}).model;
+  const before = recent();
+  const other = before === SMALL ? LARGE : SMALL;
   control.state.pickAnswer = (list) => list.find((i) => i.model && i.description === other);
   await control.state.handlers['agentTower.chat.chooseModel']();
-  assert.strictEqual(((memo.get(RECENT_KEYS.opencode) || [])[0] || {}).model, other, 'the model picked is first in Recent models');
-  delete control.state.config['agentTower.chat.model'];
+  assert.deepStrictEqual(modelWrites().at(-1), [OC_MODEL, other, vscode.ConfigurationTarget.Global], 'in the user settings');
+  assert.strictEqual(recent(), before, 'Recent models is left as it was: the command uses no model');
   control.state.pickAnswer = never;
   const c = await newOne();
-  assert.strictEqual(modelOf(c.id), other, 'and a new conversation starts on it once the setting is empty');
+  assert.strictEqual(modelOf(c.id), other, 'a new conversation starts on it');
+  delete control.state.config[OC_MODEL];
+});
+
+test('Set as default for new conversations writes the model and effort of the page into the settings of new OpenCode conversations', async () => {
+  control.state.pickAnswer = never;
+  const c = await newOne();
+  await pickOn(c, LARGE);
+  await effortOn(c, 'high');
+  const from = control.state.configWrites.length;
+  c.panel.fromPage({ type: 'setNewDefault' });
+  assert.ok(await until(() => control.state.configWrites.length >= from + 2), 'both are written');
+  const G = vscode.ConfigurationTarget.Global;
+  assert.deepStrictEqual(control.state.configWrites.slice(from, from + 2), [[OC_MODEL, LARGE, G], [OC_EFFORT, 'high', G]], 'in the user settings, where neither is set');
+  assert.ok(await until(() => JSON.stringify(c.panel.webview.posted).includes(`New OpenCode conversations start on ${LARGE}, effort high`)), 'the page says what new conversations start with');
+  const next = await newOne();
+  assert.strictEqual(modelOf(next.id), LARGE);
+  assert.ok(await until(() => effortShown(next.panel) === 'high'), 'and the next one starts so');
+  control.state.workspaceConfig[OC_MODEL] = LARGE;
+  const w = await newOne();
+  await pickOn(w, SMALL);
+  const fromW = control.state.configWrites.length;
+  w.panel.fromPage({ type: 'setNewDefault' });
+  assert.ok(await until(() => control.state.configWrites.length >= fromW + 2));
+  assert.deepStrictEqual(control.state.configWrites[fromW], [OC_MODEL, SMALL, vscode.ConfigurationTarget.Workspace], 'where the workspace sets one, the workspace\'s');
+  delete control.state.workspaceConfig[OC_MODEL];
+  delete control.state.config[OC_MODEL];
+  delete control.state.config[OC_EFFORT];
 });

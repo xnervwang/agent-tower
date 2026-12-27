@@ -25,9 +25,11 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(sc.SETTINGS, {
     claude: { model: 'claudeNewConversationModel', effort: 'claudeNewConversationEffort' },
     codex: { model: 'codexNewConversationModel', effort: 'codexNewConversationEffort' },
-    opencode: { model: 'openCodeNewConversationModel', effort: 'openCodeNewConversationEffort' },
     antigravity: { model: 'antigravityNewConversationModel', effort: 'antigravityNewConversationEffort' },
-  }, 'each agent has its two settings, named with the agent first as the other per-agent settings are');
+    opencode: { model: 'openCodeNewConversationModel', effort: 'openCodeNewConversationEffort' },
+  }, 'each agent has its two settings, named with the agent first as the other per-agent settings are, in the registry\'s order');
+  eq(sc.KEPT, { claude: { model: false, effort: false }, codex: { model: false, effort: true }, antigravity: { model: true, effort: true }, opencode: { model: true, effort: true } },
+    'Agent Tower keeps what the agents\' own files do not: Codex\'s efforts by model, OpenCode\'s and Antigravity\'s models and efforts');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const props = Object.assign({}, ...[].concat(pkg.contributes.configuration).map((c) => c.properties));
   for (const s of Object.values(sc.SETTINGS)) {
