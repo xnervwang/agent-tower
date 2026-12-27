@@ -70,4 +70,14 @@ function planQuestions(nodes, prefix = '', out = []) {
   return out;
 }
 
-module.exports = { folderTest, realPath, planQuestions, MAX_WALK_UP };
+/* How closely workspace folders `list` hold folder `dir`: the length of the real path of the nearest of them that is
+   `dir` or above it, or -1 when none is. The window a conversation belongs in is the one whose folders hold its folder
+   most closely (src/views.js homeOf, src/supervisors/window.js openHere). */
+function nearness(list, dir) {
+  if (!dir) return -1;
+  let best = -1;
+  for (const f of list || []) { if (f && folderTest([f])(dir)) best = Math.max(best, realPath(f).length); }
+  return best;
+}
+
+module.exports = { folderTest, realPath, nearness, planQuestions, MAX_WALK_UP };

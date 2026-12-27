@@ -93,8 +93,9 @@
  *
  * --close closes its editor tab; the conversation is not deleted and can be
  * opened again from the session list. A conversation that is working, waiting for an answer or running background work is
- * closed only with --confirmed. --open starts a new conversation in the VS Code window whose first folder is <folder>,
- * sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
+ * closed only with --confirmed. --open starts a new conversation in <folder>, sends it the message and prints its session
+ * id; with --tab or --show its tab opens in the VS Code window whose workspace folders hold <folder> most closely, and
+ * with no such window nothing is started and the script says so. This steward leads the
  * conversation it opens. With --temp the new conversation is temporary: the session list does not show it, and once it is
  * closed Agent Tower deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
  * made temporary from here. --agent names the agent of the new conversation, claude, codex, antigravity or opencode

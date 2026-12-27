@@ -138,9 +138,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     noWindow = false;
     eq([rw && rw.outcome, rw && rw.opened, rw && rw.shown, rw && rw.shownWhy, rwt && rwt.shown, rwt && rwt.shownWhy,
       log.actions.map(([n, a]) => [n, a.open]), log.delivered.map(([k]) => k)],
-    ['submitted', true, 'none', `no VS Code window has ${project} as its first folder`, 'none', `no VS Code window has ${project} as its first folder`,
+    ['submitted', true, 'none', `the VS Code window whose workspace holds ${project} did not open its tab`, 'none', `the VS Code window whose workspace holds ${project} did not open its tab`,
       [['openHere', 'show'], ['openHere', 'tab']], [`claude:${M}`, `claude:${M}`]],
     'with --show or --tab and no window that opens its tab, it gets the message in the host all the same, and the answer says that no tab opened and why, not that it is in front or behind');
+    /* Which window opens the tab: one whose workspace holds the folder, first or not, or a folder above it, as the
+       window a conversation opened from a notice or a list belongs in; with none, no window is asked. */
+    const nearOf = (f) => require(path.join(root, 'src', 'folders.js')).realPath(f).length;
+    const askedNear = async (folders) => {
+      windowEntry(folders, [SUP, IDLE]);
+      recs.get(`claude:${M}`).attached = 0;
+      log.actions.length = 0; log.delivered.length = 0;
+      const r = await resume(M, `Show the notes (${folders.length}).`, { show: true });
+      return [r && r.shown, r && r.shownWhy, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => [a.folder, a.near]), log.delivered.length];
+    };
+    eq(await askedNear([other, project]), ['front', undefined, [[project, nearOf(project)]], 1],
+      'a window of a workspace of several folders that holds the folder second is asked to open its tab, with how closely the nearest window holds it');
+    eq(await askedNear([path.dirname(project)]), ['front', undefined, [[project, nearOf(path.dirname(project))]], 1],
+      'and so is one whose folder is above the conversation\'s');
+    eq(await askedNear([other]), ['none', `no VS Code window has ${project} among its workspace folders or under one of them`, [], 1],
+      'with no window whose workspace holds the folder, no window is asked, the message goes all the same, and the answer says why no tab opened');
+    windowEntry([project], [SUP, IDLE]);
     log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
     const rn = await resume(NR, 'Clean up your scratch folder.');
     eq([rn && rn.outcome, rn && rn.opened, rn && rn.shown, log.opened, log.actions.length, log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
@@ -183,9 +200,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const ot = await open(other, 'Start the report.', { tab: true });
     const os = await open(other, 'Start the report.', { show: true });
     eq([ot && ot.outcome, ot && ot.reason, os && os.outcome, os && os.reason, log.created],
-      ['refused', `no VS Code window has ${other} as its first folder, so no tab can open there; open it without a tab`, 'refused',
-        `no VS Code window has ${other} as its first folder, so no tab can open there; open it without a tab`, []],
-      'with --tab or --show, a new conversation is not started in a folder no window has as its first folder, and the answer says to open it without a tab');
+      ['refused', `no VS Code window has ${other} among its workspace folders or under one of them, so no tab can open there; open it without a tab`, 'refused',
+        `no VS Code window has ${other} among its workspace folders or under one of them, so no tab can open there; open it without a tab`, []],
+      'with --tab or --show, a new conversation is not started in a folder no window\'s workspace holds, and the answer says to open it without a tab');
     const o1 = await open(other, 'Start the report.');
     eq([o1 && o1.outcome, o1 && o1.shown, log.created, log.actions.filter(([n]) => n === 'openHere').length, log.attachedAt.slice(-1), o1 && o1.ticked],
       ['submitted', 'none', [other], 0, [0], true],
@@ -218,7 +235,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const o6 = await ask({ action: 'open', to: other, text: 'Start the list.', temp: false, show: true, call: { tool: SCRIPT, text: 'Start the list.', folder: other, temp: false, show: true } });
     noWindow = false;
     eq([o6 && o6.outcome, o6 && o6.shown, o6 && o6.shownWhy, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => a.open)],
-      ['submitted', 'none', `no VS Code window has ${other} as its first folder`, ['show']],
+      ['submitted', 'none', `the VS Code window whose workspace holds ${other} did not open its tab`, ['show']],
       'with --show and a window that has the folder first but does not open its tab after all, the conversation goes on with no tab, and the answer says so and why, not that it is in front');
 
     /* ── draft ── */

@@ -535,9 +535,13 @@ function create(deps) {
       return shown === true ? { outcome: 'shown', reason: '' } : notHere('it could not be brought to the front');
     },
     /* A tab the host asks for, behind the one in front unless `open` is 'show'; this window then tells the user, or comes
-       to the front (opened()). */
-    openHere: async ({ sourceId, sessionId, folder, open: place = 'tab', by = '', title = '' }) => {
-      if (!firstIs(folder)) return notHere('another folder is this window\'s first');
+       to the front (opened()). With `near`, the host's nearness of the windows whose workspace folders hold `folder`
+       most closely (src/agent-host/host-supervisors.js), this window takes it where its own folders hold `folder` that
+       closely; without it, where `folder` is its first folder. */
+    openHere: async ({ sourceId, sessionId, folder, open: place = 'tab', by = '', title = '', near }) => {
+      if (typeof near === 'number' && near >= 0) {
+        if (require('../folders').nearness(folders(), folder) < near) return notHere('another window\'s workspace holds it more closely');
+      } else if (!firstIs(folder)) return notHere('another folder is this window\'s first');
       if (shownHere(sourceId, sessionId)) return { outcome: 'shown', reason: '' };
       const source = host.registry.get(sourceId);
       if (!source) return notHere('this window could not open it');
