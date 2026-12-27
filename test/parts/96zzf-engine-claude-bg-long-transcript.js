@@ -8,8 +8,11 @@
  * opened anew (background.js createJobs fromTranscript, as follow.js and the session tracker ask it on opening): its
  * transcript is read at its end, and where that end does not reach a session that still runs, the transcript is read
  * where it is at that session's creation (launchesAround), so that the session stays in the conversation's agent map.
- * A session that ended is not looked for there, and neither is one of another conversation. The ids, pids and times
- * are made up; the transcript lines are shaped as Claude Code 2.1.354 writes them.
+ * A session that ended is not looked for there, and neither is one of another conversation. A session looked for
+ * there in vain is not looked for there again, nor is one created after the transcript was last written, so that
+ * opening a long conversation reads its transcript once for each session of its own; one looked for while the part
+ * read reached the transcript's end is looked for again, its launch's result maybe not written yet. The ids, pids and
+ * times are made up; the transcript lines are shaped as Claude Code 2.1.354 writes them.
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +22,8 @@ const OTHER = '6b5a4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c22';
 const RUNS = 'a1b2c3d4';
 const ENDED = 'b2c3d4e5';
 const ELSEWHERE = 'c3d4e5f6';
+const LATE = 'd4e5f6a7';
+const NEAR = 'e5f6a7b8';
 
 module.exports = async ({ eq, tmp, root }) => {
   const B = require(path.join(root, 'src', 'engines', 'claude', 'background.js'));
@@ -70,4 +75,35 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.writeFileSync(path.join(project, `${OTHER}.jsonl`), pre.text + launch('toolu_three', [ELSEWHERE], a + 30000) + mid.text + post.text);
   const again = B.createJobs({ dir: home }).fromTranscript(S).map((e) => e.id);
   eq(again, [RUNS], 'and a session another conversation launched is left to that one');
+
+  /* How many times `fn` opens transcript `file`: once for its end, and once for each session looked for in it. */
+  const file = path.join(project, `${S}.jsonl`);
+  const opens = (fn) => {
+    const open = fs.openSync;
+    let n = 0;
+    fs.openSync = (f, ...rest) => { if (f === file) n++; return open(f, ...rest); };
+    try { fn(); } finally { fs.openSync = open; }
+    return n;
+  };
+  eq(opens(() => B.createJobs({ dir: home }).fromTranscript(S)), 2,
+    'opened anew, the transcript is read at its end and where it is at its own session\'s creation, not again for the session of another conversation looked for there in vain');
+
+  /* A session created after the transcript was last written is not looked for in it. */
+  const lastWrite = Date.now() - 10 * 60 * 1000;
+  fs.utimesSync(file, lastWrite / 1000, lastWrite / 1000);
+  job(LATE, lastWrite + 2 * 60 * 1000, true);
+  eq(opens(() => eq(B.createJobs({ dir: home }).fromTranscript(S).map((e) => e.id), [RUNS], 'the late session is not this conversation\'s')), 2,
+    'nor for a session created after the transcript was last written, which its transcript cannot hold the launch of');
+
+  /* A session whose launch's result is not written yet, the transcript's end within the part read where it was created,
+     is looked for again: found once its result is written, though the end read no longer reaches it. */
+  const n = filler(post.last + 1000, 0);
+  const at = n.last + 2000;
+  job(NEAR, at, true);
+  fs.appendFileSync(file, launch('toolu_four', [NEAR], at).split('\n')[0] + '\n');
+  eq(B.createJobs({ dir: home }).fromTranscript(S).map((e) => e.id), [RUNS], 'a launch with no result yet is not found');
+  const rest = filler(at + 2000, 9 * 1024 * 1024);
+  fs.appendFileSync(file, launch('toolu_four', [NEAR], at).split('\n')[1] + '\n' + rest.text);
+  eq(B.createJobs({ dir: home }).fromTranscript(S).map((e) => e.id).sort(), [NEAR, RUNS].sort(),
+    'and found once its result is written, where the transcript is at its creation, the end read no longer reaching it');
 };
