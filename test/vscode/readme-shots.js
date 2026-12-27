@@ -817,7 +817,7 @@ async function main() {
         env: { ANTHROPIC_BASE_URL: model.url, ANTHROPIC_API_KEY: KEY, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', CLAUDE_STAND_IN_PROFILE: STAND_IN_PROFILE } }],
       'agentTower.chat.codex.channels': [{ name: 'Codex', program: process.execPath, args: [FAKE_CODEX],
         env: { CODEX_HOME: path.join(p.home, '.codex'), FAKE_CODEX_EXTRA: CODEX_EXTRA.join(path.delimiter) } }],
-      ...(seeded.opencode && seeded.opencode.model ? { 'agentTower.chat.model': seeded.opencode.model } : {}),
+      ...(seeded.opencode && seeded.opencode.model ? { 'agentTower.chat.openCodeNewConversationModel': seeded.opencode.model } : {}),
       ...extra,
     });
     const ask = { sourceId: 'claude-code', sessionId: demo.claude[0], ...(seeded.question ? { row: seeded.question } : {}) };
