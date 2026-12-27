@@ -692,9 +692,10 @@ async function steps(ctx) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('host-11-bypass-permissions', { features: ['bypass permissions'], part: '#workbench\\.parts\\.editor',
     expect: 'An empty conversation; in the row under the message box, the mode pill near the right reads "Bypass permissions", cut short with an ellipsis (such as "Bypass perm…") where the chat is too narrow; the row does not wrap. No error notice.' });
-  await setting('agentTower.chat.opencode.askPermissions', undefined);
+  await setting('agentTower.chat.opencode.askPermissions', true);
   const asks = await until(async () => { const m = await pill(); return m && m[0] === 'Ask before edits' && m[1] === 'Edit automatically' ? m : null; }, 20000);
-  check(!!asks, 'and with askPermissions back on, the pill offers Ask before edits and Edit automatically', asks || await pill());
+  check(!!asks, 'and with askPermissions on, the pill offers Ask before edits and Edit automatically', asks || await pill());
+  await setting('agentTower.chat.opencode.askPermissions', undefined);
   /* The setting restarts OpenCode each time; the next step needs it running. */
   await until(async () => ((await ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
   void ID;

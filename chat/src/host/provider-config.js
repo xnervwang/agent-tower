@@ -42,7 +42,7 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     const c = vscode.workspace.getConfiguration(SECTION);
     return {
       binaryPath: String(c.get('opencode.path') || '').trim(),
-      permissions: c.get('opencode.askPermissions') !== false,
+      permissions: c.get('opencode.askPermissions') === true,
       profile: String(c.get('bedrock.profile') || '').trim(),
       region: String(c.get('bedrock.region') || '').trim(),
       environment: c.get('opencode.environment'),

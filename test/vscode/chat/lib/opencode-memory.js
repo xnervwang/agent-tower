@@ -256,11 +256,13 @@ async function run(t) {
       const sc = await scopes(['agentTower.chat.opencode.askPermissions']);
       check(sc['agentTower.chat.opencode.askPermissions'] === 'machine', 'agentTower.chat.opencode.askPermissions is of machine scope', sc);
       const modes = () => x.f.evaluate(() => { const s = document.getElementById('mode'); return s && !s.hidden ? [...s.options].map((o) => o.textContent) : null; });
+      await setting('agentTower.chat.opencode.askPermissions', true);
       const asks = await until(async () => { const m = await modes(); return m && m.includes('Ask before edits') ? m : null; }, 10000);
       await setting('agentTower.chat.opencode.askPermissions', false);
       const bypass = await until(async () => { const m = await modes(); return m && m.includes('Bypass permissions') && !m.includes('Ask before edits') ? m : null; }, 10000);
-      await setting('agentTower.chat.opencode.askPermissions', was['opencode.askPermissions'] === null ? undefined : was['opencode.askPermissions']);
+      await setting('agentTower.chat.opencode.askPermissions', true);
       const back = await until(async () => { const m = await modes(); return m && m.includes('Ask before edits') && m.includes('Edit automatically') ? m : null; }, 10000);
+      await setting('agentTower.chat.opencode.askPermissions', was['opencode.askPermissions'] === null ? undefined : was['opencode.askPermissions']);
       check(!!asks && !!bypass && !!back, "with it off, the OpenCode page's mode is Bypass permissions instead of Ask before edits and Edit automatically, and turning it on brings those back",
         { on: asks, off: bypass, back, now: await modes() });
     });
