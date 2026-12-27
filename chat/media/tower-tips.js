@@ -261,9 +261,9 @@
       zh: ['工作计划视图标题栏的归档按钮，马上把已关闭的行移出计划。'],
       'zh-tw': ['工作計畫檢視標題列的封存按鈕，立刻把已關閉的行移出計畫。'] }),
     tip('skill-rows', 'chat.md#which-skills-a-turn-used', [], {
-      en: ['A turn\'s rows name each skill it loads, on every agent\'s page.'],
-      zh: ['每一轮用到的 skill 都写在它那一行上，四种对话都有。'],
-      'zh-tw': ['每一輪用到的 skill 都寫在它那一列上，四種對話都有。'] }),
+      en: ['A turn\'s rows name each skill it loads; its reply lists them too.'],
+      zh: ['每一轮用到的 skill 写在它那一行上，回复下面的 Skills: 再列一遍。'],
+      'zh-tw': ['每一輪用到的 skill 寫在它那一列上，回覆下面的 Skills: 再列一遍。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
