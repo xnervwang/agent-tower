@@ -570,8 +570,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * keeps its own mark of it (importMark), since the record is shared with Agent Plus, whose list marked its sources
    * imported in its time; what Agent Plus's list kept is in the same record already. Every value is stamped as older
    * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin or colour the user set or cleared
-   * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, as the list compares when it was set
-   * with the conversation's last message, and is left out where the record was ever archived or unarchived. An unread
+   * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, and is left out where the record was
+   * ever archived or unarchived. An unread
    * mark is taken only for a conversation whose mark was never set here (viewing it sets one as well). A group's fold
    * is taken only for a group whose fold was never set, and only as the state the group starts in, until it is folded
    * or opened here.
@@ -612,8 +612,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     {
       for (const a of Array.isArray(sources.get(got, 'archived')) ? sources.get(got, 'archived') : []) {
         const id = sources.get(a, 'sessionId');
-        /* Stamped now, not as older: the list reads an archive set before the conversation's last message as undone.
-           So it is left out for a conversation archived or unarchived here before. */
+        /* Left out for a conversation archived or unarchived here before, so that the import never undoes what the
+           user chose in this list. */
         if (mine(id) && !store.record(e.id, id).archiveSetAt) store.archive([[e.id, id]], true, { since: moment(sources.get(a, 'at')), keepPin: true });
       }
       const byName = new Map(store.groups().map((g) => [g.name.toLowerCase(), g.id]));
@@ -787,18 +787,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     store.seen(r.sourceId, r.sessionId, seenUpTo(r));
     Object.assign(r, { seenAt: Math.max(+r.seenAt || 0, seenUpTo(r)), unreadMark: false });
     tellSeen([r], true);
-  }
-
-  /* An archived conversation the user has written in since it was archived, here or in another program, is unarchived
-     as Unarchive does it (rules.writtenSinceArchived); opening one is not enough. Nothing is written in Restricted Mode.
-     Returns whether any was. */
-  function unarchiveWritten() {
-    if (host.trusted && !host.trusted()) return false;
-    const back = [...rows.values()].filter((r) => !r.temp && rules.writtenSinceArchived(r));
-    if (!back.length) return false;
-    store.archive(back.map((r) => [r.sourceId, r.sessionId]), false);
-    say(`session list: unarchived ${back.map((r) => `"${r.title || r.sessionId}"`).join(', ')}, written in since ${back.length === 1 ? 'it was' : 'they were'} archived`);
-    return true;
   }
 
   /* A new conversation started for a group is put there once it shows in this window. */
@@ -2454,7 +2442,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       tabLook = look;
       elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
       build();
-      if (unarchiveWritten()) build();
       checkTemps(was);
       publishShown(false);
       tellDue();
