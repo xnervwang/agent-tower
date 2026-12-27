@@ -1156,6 +1156,13 @@ function createEngine(ctx = {}) {
     const has = k.has || {};
     const l = has.model ? null : located(id);
     let model = has.model ? k.model || 'default' : fallback.model || (l ? lastReplyModel(l.file) : '');
+    /* The user settings' model when it is that reply's, under the name the program applies it by: the transcript leaves
+       out a provider's prefix and the [1m] mark of the million-token window. */
+    if (!has.model && !fallback.model && model && l) {
+      const named = userSettingOf(l.home.dir, 'model');
+      const v = named && typeof named.value === 'string' ? named.value.trim() : '';
+      if (v && baseModel(v) === baseModel(model)) model = v;
+    }
     let effort = has.effort && EFFORTS.includes(k.effort) ? k.effort : fallback.effort || '';
     const notes = [];
     const lacks = { model: !model, effort: !effort && !(has.effort && k.effort === '') };
