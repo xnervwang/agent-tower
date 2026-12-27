@@ -165,6 +165,15 @@ function createHostSupervisors(api, deps) {
     while (!shownNow(hk) && now() < until) await new Promise((res) => setTimeout(res, ATTACH_STEP_MS));
     return r;
   };
+  /* How the tab showFirst() was asked for came up, for the supervisor's answer (src/supervisors/relay.js `shown`): 'front'
+     or 'background' as `how.open` asked, once a window opened it or already showed it; else 'none', with why no window
+     opened it in `shownWhy`. */
+  const shownOf = (r, folder, how = {}) => {
+    if (r && (r.outcome === 'opened' || r.outcome === 'shown')) return { shown: how.open === 'show' ? 'front' : 'background' };
+    const said = r && r.outcome === 'notHere' && r.reason ? r.reason : '';
+    return { shown: 'none', shownWhy: !r || r.outcome === 'noWindow' || r.outcome === 'notHere'
+      ? `no VS Code window has ${folder || 'its folder'} as its first folder${said ? ` (${said})` : ''}` : `the window did not open it${r.reason ? ` (${r.reason})` : ''}` };
+  };
   /* What the windows of this machine write beside the table (src/supervisors/window.js): their names, folders and the
      conversations they show. A window of another machine sharing the home folder is left out: this host opens and
      shows conversations only on its own machine. */
@@ -231,17 +240,22 @@ function createHostSupervisors(api, deps) {
       try { key = (await api.open(p.sessionId)).key; } catch (e) { return { outcome: 'notOpened', reason: String((e && e.message) || e).slice(0, 200), opened: false }; }
     }
     const row = rowOf(k);
-    /* With no tab unless asked for one (src/supervisors/relay.js openOf): the host runs it and is handed the message. */
-    if (how.open === 'tab' || how.open === 'show') await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '', key, how);
+    /* With no tab unless asked for one (src/supervisors/relay.js openOf): the host runs it and is handed the message.
+       Where no window opens the tab asked for, it goes on all the same with no tab, and the answer says so and why. */
+    let tab = null;
+    if (how.open === 'tab' || how.open === 'show') {
+      const folder = (row && row.cwd) || (api.record(key) || {}).cwd || '';
+      tab = shownOf(await showFirst(p.sourceId, p.sessionId, folder, key, how), folder, how);
+    }
     /* It is there: ticked for the supervisor before it is given the message (src/supervisors/relay.js). */
     if (typeof how.first === 'function') { try { how.first(k); } catch (_) { /* ticked once it answers */ } }
     const body = String(text || '');
     if (body) {
       const d = await api.deliver(key, body);
-      if (d.outcome === 'drafted') return { outcome: 'drafted', reason: d.reason || '', opened: true };
-      if (d.outcome !== 'submitted') return { outcome: 'notOpened', reason: `it opened, but the message was not received: ${d.reason || d.outcome}`, opened: true };
+      if (d.outcome === 'drafted') return Object.assign({ outcome: 'drafted', reason: d.reason || '', opened: true }, tab);
+      if (d.outcome !== 'submitted') return Object.assign({ outcome: 'notOpened', reason: `it opened, but the message was not received: ${d.reason || d.outcome}`, opened: true }, tab);
     }
-    return { outcome: 'opened', reason: '', opened: true };
+    return Object.assign({ outcome: 'opened', reason: '', opened: true }, tab);
   }
 
   /* A supervisor's message, or a notice, to a conversation the host runs: handed to it here, whether or not a window
@@ -355,12 +369,12 @@ function createHostSupervisors(api, deps) {
     }
     /* Ticked for the supervisor before its first message, so that the turn it starts finds its lead (relay.js). */
     if (typeof first === 'function') { try { first(sessionKey); } catch (_) { /* ticked once it answers */ } }
-    if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, shownBy, made.key, { open: place, by });
+    const tab = place === 'tab' || place === 'show' ? shownOf(await showFirst(sourceId, made.id, shownBy, made.key, { open: place, by }), shownBy, { open: place }) : null;
     const d = await api.deliver(made.key, String(text || ''));
     /* Its countdown starts once its turn has ended, sent its message or not: a supervisor may still resume it. */
     if (kept) { try { temps.settled(made.key, { sent: true }); } catch (_) { /* counted at the next look */ } }
     const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey }, said,
-      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {});
+      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {}, tab);
     if (temp) {
       out.temporary = kept;
       if (!kept) out.temporaryReason = keptWhy;

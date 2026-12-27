@@ -122,6 +122,12 @@ const tabbed = (req) => Object.assign(req.tab === true ? { tab: true } : {}, req
    conversation host or with no page in a window; 'tab' (--tab), a tab behind the one in front, and the user is told
    where it is; 'show' (--show), a tab in front and its window brought to the front. */
 const openOf = (req) => (req.show === true ? 'show' : req.tab === true ? 'tab' : 'none');
+/* How the tab came up as the answer of the place that opened the conversation says it, { shown, shownWhy } (each only
+   when said): the conversation host's, which opens no tab where no window takes it (src/agent-host/host-supervisors.js
+   shownOf). */
+const SHOWN_AS = ['front', 'background', 'none'];
+const shownGot = (got) => Object.assign(got && SHOWN_AS.includes(got.shown) ? { shown: got.shown } : {},
+  got && typeof got.shownWhy === 'string' && got.shownWhy ? { shownWhy: got.shownWhy.slice(0, 300) } : {});
 /* An open's agent, model and effort, each only when the request names it. */
 const chosen = (req) => Object.fromEntries(['agent', 'model', 'effort'].filter((k) => typeof req[k] === 'string' && req[k]).map((k) => [k, req[k]]));
 /* An open's new worktree and the commit it starts from (--worktree and --base), each only when the request names it. */
@@ -658,8 +664,9 @@ function create(deps) {
           : got.outcome === 'busy' ? { outcome: 'refused', reason: `busy: ${got.reason || 'it is at work'}; ask the user, and ${anyway} if they still want it closed` } : got;
       } else if (action === 'resume') {
         const got = await deps.resume(to, signed, { open, by: title, first: () => first(to) }) || {};
-        r = got.outcome === 'opened' ? { outcome: 'submitted', reason: '', opened: true }
-          : got.outcome === 'notOpened' ? Object.assign({ outcome: 'notReceived', reason: got.reason || '' }, got.opened === true ? { opened: true } : {})
+        const tab = shownGot(got);
+        r = got.outcome === 'opened' ? Object.assign({ outcome: 'submitted', reason: '', opened: true }, tab)
+          : got.outcome === 'notOpened' ? Object.assign({ outcome: 'notReceived', reason: got.reason || '' }, got.opened === true ? { opened: true } : {}, tab)
             : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: got.reason || 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
               : Object.assign({}, got, { opened: got.opened === true });
       }
@@ -709,8 +716,13 @@ function create(deps) {
     /* Another agent's new conversation is named by its key, `<source id>:<session id>`. */
     if (action === 'open' && opened && opened !== out.sessionId) out.key = opened;
     if (r.opened === true) out.opened = true;
-    /* How its tab was opened, for the script's answer. */
-    if (opened) out.shown = open === 'show' ? 'front' : open === 'tab' ? 'background' : 'none';
+    /* How its tab was opened, for the script's answer: as the place that opened it says, where it says (a window or the
+       host that found no window to open the tab asked for), else as asked. */
+    if (opened) {
+      const tab = shownGot(r);
+      out.shown = tab.shown || (open === 'show' ? 'front' : open === 'tab' ? 'background' : 'none');
+      if (out.shown === 'none' && open !== 'none' && tab.shownWhy) out.shownWhy = tab.shownWhy;
+    }
     if (opened && deps.tickOpened) {
       let m = false;
       if (early) m = early.m;

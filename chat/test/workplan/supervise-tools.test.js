@@ -307,7 +307,9 @@ test('open, resume, close, archive, transfer and draft write the shared function
     open: (r) => (r.agent ? { outcome: 'submitted', reason: '', sessionId: NEW_CX, key: `codex:${NEW_CX}`, shown: 'front', ticked: true, temporary: true,
       agent: 'codex', model: 'gpt-5.1-codex', effort: 'high' }
       : { outcome: 'submitted', reason: '', sessionId: NEW_OC, key: `opencode:${NEW_OC}`, shown: 'none', ticked: true }),
-    resume: (r) => ({ outcome: 'submitted', reason: '', opened: true, shown: r.tab ? 'background' : 'none' }),
+    /* With show, no window opened the tab asked for: the conversation host says so and why. */
+    resume: (r) => (r.show ? { outcome: 'submitted', reason: '', opened: true, shown: 'none', shownWhy: 'no VS Code window has /work/notes as its first folder' }
+      : { outcome: 'submitted', reason: '', opened: true, shown: r.tab ? 'background' : 'none' }),
     close: (r) => (r.confirmed ? { outcome: 'submitted', reason: '' }
       : { outcome: 'refused', reason: 'busy: it is at work; ask the user, and call supervise_close again with confirmed true if they still want it closed' }),
     archive: () => ({ outcome: 'submitted', reason: '', results: [{ sessionId: OC, outcome: 'archived', title: 'Docs pass' }] }),
@@ -340,6 +342,11 @@ test('open, resume, close, archive, transfer and draft write the shared function
       { tool: 'supervise_resume', text: 'Go on with the port.', to: CX, tab: true },
       "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. Its tab opened in the background, so the "
         + "user's window and tab did not change; Agent Tower told the user where it opened, with a Show button."],
+    ['supervise_resume', { to: CX, text: 'Show the notes.', show: true },
+      { action: 'resume', to: CX, text: 'Show the notes.', tab: undefined, show: true, term: 1, source: 'codex' },
+      { tool: 'supervise_resume', text: 'Show the notes.', to: CX, show: true },
+      "Opened: the conversation was opened with no tab, and the message was sent as the user's message. No tab was opened for it, though one was asked for: "
+        + 'no VS Code window has /work/notes as its first folder. It runs in the background, and the user sees it when they open it.'],
     ['supervise_resume', { to: CX }, { action: 'resume', to: CX, text: '', tab: undefined, term: 1, source: 'codex' }, { tool: 'supervise_resume', text: '', to: CX },
       'Opened: the conversation was opened with no tab. It runs in the background, and the user sees it when they open it.'],
     ['supervise_close', { to: OC }, { action: 'close', to: OC, text: '', confirmed: undefined, term: 1, source: 'opencode-plus' },
