@@ -87,8 +87,10 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     return { binaryPath: s.binaryPath, permissions: s.permissions, env, disabledProviders: s.openCodeModels === 'hide' ? [OPENCODE_PROVIDER] : [] };
   }
 
-  /* The options with the key's value replaced by its length, for comparing and logging. */
-  const shape = (o) => JSON.stringify({ ...o, env: Object.fromEntries(Object.entries(o.env).map(([k, v]) => [k, k === 'AWS_BEARER_TOKEN_BEDROCK' ? `<${v.length} chars>` : v])) });
+  /* The options with the key's value replaced by a digest of it, for comparing: a key renewed with one of the same
+     length is another value, and OpenCode starts again with it. The value itself is not kept. */
+  const shape = (o) => JSON.stringify({ ...o, env: Object.fromEntries(Object.entries(o.env).map(([k, v]) => [k, k === 'AWS_BEARER_TOKEN_BEDROCK'
+    ? `<sha256 ${require('crypto').createHash('sha256').update(String(v)).digest('hex').slice(0, 16)}>` : v])) });
 
   function changed(why) {
     const next = options();

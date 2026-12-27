@@ -67,6 +67,18 @@ test('a change of setting or key starts OpenCode again, once per real change, an
   assert.ok(!s.lines.join('\n').includes('extra-value'), 'the log names variables, not their values');
 });
 
+test('a key renewed with another of the same length starts OpenCode again with the new one; the same key stored again does not, and neither key is logged', async () => {
+  const s = setup({}, 'ABSKold-key-0001');
+  await s.cfg.ready;
+  await s.control.secrets.store(SECRET_KEY, 'ABSKnew-key-0002');
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(s.restarts.map((o) => o.env.AWS_BEARER_TOKEN_BEDROCK), ['ABSKnew-key-0002'], 'a key of the same length is a change');
+  await s.control.secrets.store(SECRET_KEY, 'ABSKnew-key-0002');
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(s.restarts.length, 1, 'the same key again is none');
+  assert.ok(!/ABSKold|ABSKnew/.test(s.lines.join('\n')), 'neither key is in the log');
+});
+
 test("todoList turns on OpenCode 2's todowrite tool through OPENCODE_FLAGS, merged with the user's own flags", async () => {
   const off = setup({ 'agentTower.chat.todoList': false }, undefined, { OPENCODE_FLAGS: 'machines' });
   await off.cfg.ready;
