@@ -181,6 +181,8 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       get epoch() { return meta.epoch; },
       get bytes() { return size; },
       get baseBytes() { return baseBytes; },
+      /* Whether the history could not be written, so that none can be read back. */
+      get lost() { return lost; },
       /* What the files hold before the ring's entries (ring.js older): { base, events }, `base` the history and any
          event numbered up to `from`, `events` [{ seq, ev }] numbered from `from` + 1 to `upTo`, each as it was
          written; null, logged, when the files cannot be read or one of those numbers is missing. */
