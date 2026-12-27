@@ -2922,7 +2922,7 @@ ${files.scripts}
   capsOf() {
     const a = this.read('attachments', {});
     return { images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
-      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
+      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true, attachBytes: Number(a.maxBytes) > 0 ? Number(a.maxBytes) : 0,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
@@ -4086,7 +4086,9 @@ ${files.scripts}
         break;
       }
       case 'abort':
-        Promise.resolve().then(() => this.conversation.abort()).catch((err) => this.showError(err));
+        /* An OpenCode conversation's interrupt keeps the messages queued behind the turn, as OpenCode's own does. */
+        Promise.resolve().then(() => (typeof this.conversation.interrupt === 'function' ? this.conversation.interrupt() : this.conversation.abort()))
+          .catch((err) => this.showError(err));
         break;
       case 'compact':
         this.compactNow();

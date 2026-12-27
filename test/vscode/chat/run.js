@@ -1283,14 +1283,19 @@ async function main() {
     let chat = await frameWith(page, '#input', 30000);
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
-      /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill. */
+      /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill;
+         in Bypass permissions, OpenCode's mode while agentTower.chat.opencode.askPermissions is off, as the panel dims it
+         there, a faint tint of the mode's colour under a solid mark, where the lit button is filled with that colour. */
       const sendLook = () => chat.evaluate(() => {
-        const s = document.getElementById('send'), cs = getComputedStyle(s);
-        const slash = /\/\s*([\d.]+)(%?)\s*\)\s*$/.exec(cs.color), comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(cs.color);
-        const ink = slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma ? Number(comma[1]) : 1;
-        return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink, color: cs.color };
+        const s = document.getElementById('send'), cs = getComputedStyle(s), mode = document.getElementById('mode');
+        const alpha = (c) => {
+          const slash = /\/\s*([\d.]+)(%?)\s*\)\s*$/.exec(c), comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(c);
+          return slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma ? Number(comma[1]) : c === 'transparent' ? 0 : 1;
+        };
+        return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink: alpha(cs.color), fill: alpha(cs.backgroundColor), color: cs.color,
+          bypass: !!mode && /^(build:bypass|bypassPermissions)$/.test(mode.value) };
       });
-      const dim = (v) => v.opacity < 1 || v.ink < 1;
+      const dim = (v) => v.opacity < 1 || v.ink < 1 || (v.bypass && v.fill < 1);
       /* The box is in the DOM before the page's style sheets have loaded, and the dimmed look is chat.css's. */
       await until(() => chat.evaluate(stylesIn), 30000);
       const dimmed = await sendLook();
@@ -1298,7 +1303,7 @@ async function main() {
       const lit = await until(async () => { const v = await sendLook(); return v.empty ? null : v; }, 5000);
       await chat.fill('#input', '');
       const dimAgain = await until(async () => { const v = await sendLook(); return v.empty ? v : null; }, 5000);
-      check(dimmed.empty && dim(dimmed) && !!lit && lit.opacity === 1 && lit.ink === 1 && !!dimAgain && dim(dimAgain),
+      check(dimmed.empty && dim(dimmed) && !!lit && lit.opacity === 1 && lit.ink === 1 && (!lit.bypass || lit.fill === 1) && !!dimAgain && dim(dimAgain),
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
         const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');
@@ -1979,8 +1984,11 @@ async function main() {
             const inPlan = recorded();
             check(planShown && !fs.existsSync(planFile) && !!inPlan && inPlan.agent === 'plan', 'with Plan picked, the next turn runs as the plan agent and writes no file',
               { planShown, file: fs.existsSync(planFile), agent: inPlan && inPlan.agent });
-            await chat.selectOption('#mode', 'build');
-            await until(async () => (await pickers())[0].value === 'build', 10000);
+            /* Build is Ask before edits ('build'), or Bypass permissions ('build:bypass') while
+               agentTower.chat.opencode.askPermissions is off, as it is by default. */
+            const build = ((await pickers())[0].values || []).find((v) => v === 'build' || v === 'build:bypass') || 'build';
+            await chat.selectOption('#mode', build);
+            await until(async () => (await pickers())[0].value === build, 10000);
             await modelsOpen(true);
             await chat.click('#modelMenu .effort-step[data-effort="low"]');
             const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && /^ low$/i.test(e.named) ? e : null; }, 10000);
@@ -1991,7 +1999,7 @@ async function main() {
             check(lowShown && / low$/.test(fig) && !!inLow && inLow.agent === 'build' && !!inLow.model && inLow.model.variant === 'low',
               'with Build and effort Low picked, the next turn runs with both, and its figures name the effort', { fig, agent: inLow && inLow.agent, model: inLow && inLow.model });
             await shot('04e-effort-low', { features: ['effort in reply figures'],
-              expect: 'The Plan turn says the file could not be written; then "Reply with only the word four." and the reply "four", whose figures end with the model name and "low"; under the message box the effort shows Low and the mode Ask before edits.',
+              expect: 'The Plan turn says the file could not be written; then "Reply with only the word four." and the reply "four", whose figures end with the model name and "low"; under the message box the effort shows Low and the mode ' + (build === 'build:bypass' ? 'Bypass permissions.' : 'Ask before edits.'),
               part: '#workbench\\.parts\\.editor' });
           }
 
@@ -3065,6 +3073,16 @@ async function main() {
             await shot('10e-sent-documents', { features: ['attached documents'],
               expect: 'The last message has three small cards above its words, each a file icon and a name: report.pdf, notes.md and NOTES; under it the reply, which names what the files hold (on a real model the two code words MANGO-42 and KIWI-17). The message box has no chip and no banner at its top.',
               part: '#workbench\\.parts\\.editor' });
+            /* OpenCode takes at most 7 MB of files and images in a message together (src/opencode/index.js
+               MAX_MESSAGE_BYTES): a file that would go past that is left out, the banner saying why, and the box keeps
+               none of it. */
+            const bigDoc = { name: 'big.txt', type: 'text/plain', data: Buffer.alloc(7 * 1024 * 1024 + 1, 0x61).toString('base64') };
+            await dropDocs(chat, [bigDoc]);
+            const tooBig = await until(async () => { const t = await boxNote(chat); return /big\.txt/.test(t) ? t : null; }, 8000);
+            const bigChips = await chat.evaluate(() => document.querySelectorAll('#attachments .att-document').length);
+            check(tooBig === 'Couldn’t attach big.txt because a message’s files and images can be at most 7 MB together for OpenCode, which loses the connection to its server on a larger one.'
+              && bigChips === 0, 'a file that takes the message past the 7 MB of files and images OpenCode takes is left out, and the banner says why', { tooBig, bigChips });
+            await chat.click('#composer > .att-banner .att-banner-close').catch(() => {});
             await pickModel(chat, MODEL);
             await until(() => chat.evaluate((id) => document.getElementById('model').dataset.current === id, MODEL), 15000);
             /* A page whose agent takes images only: the caps of a Claude Code conversation's until its engine takes PDF and

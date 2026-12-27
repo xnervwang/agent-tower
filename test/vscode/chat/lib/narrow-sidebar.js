@@ -562,7 +562,9 @@ async function run(t) {
   await unselect();
   await widthTo(SIDE);
 
-  // NS6. An OpenCode page, with the lines selected.
+  // NS6. An OpenCode page, with the lines selected, in the mode Ask before edits, which it offers while
+  // agentTower.chat.opencode.askPermissions is on (keepingStartMode() puts the setting back).
+  await call('await vscode.workspace.getConfiguration("agentTower.chat").update("opencode.askPermissions", true, vscode.ConfigurationTarget.Global); return true;');
   await setEngine('opencode');
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
   f = await inView('#input', 30000, 'OpenCode');
@@ -728,11 +730,14 @@ async function run(t) {
    even if the step throws. */
 async function keepingStartMode(t) {
   const was = await t.call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`).catch(() => undefined);
+  const asksWas = await t.call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("opencode.askPermissions").globalValue;').catch(() => undefined);
   try {
     return await run(t);
   } finally {
     await t.call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`,
       was === undefined ? null : was).catch(() => {});
+    await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("opencode.askPermissions", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
+      asksWas === undefined ? null : asksWas).catch(() => {});
   }
 }
 

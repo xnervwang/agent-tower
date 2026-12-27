@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.14.2",
+  "version": "2.14.3",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -2144,9 +2144,9 @@
         },
         "agentTower.chat.opencode.askPermissions": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "scope": "machine",
-          "description": "Ask before OpenCode edits files, runs commands, fetches web pages or reads or writes files outside the project. This replaces the edit, bash (shell on OpenCode 2), webfetch and external_directory rules of your own OpenCode configuration; turn it off to keep those."
+          "description": "Ask before OpenCode edits files, runs commands, fetches web pages or reads or writes files outside the project. Off by default, as in OpenCode itself: your OpenCode configuration's permission rules apply, and without any OpenCode asks only before reading .env files. On, this replaces the edit, bash (shell on OpenCode 2), webfetch and external_directory rules of your OpenCode configuration."
         },
         "agentTower.chat.opencode.environment": {
           "type": "object",

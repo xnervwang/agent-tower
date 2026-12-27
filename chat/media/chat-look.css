@@ -1455,8 +1455,8 @@ body[data-agent] #composer {
   body[data-look="panel"] #tools[data-lowered] #subBtn {
     order: 5;
   }
-  /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
-  body[data-look="panel"] #tools .mode-pick {
+  /* The channel picker keeps no room for a wider choice on these lines (above, pick-room.js). */
+  body[data-look="panel"] #tools .channel-pick {
     margin-left: 0;
   }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {

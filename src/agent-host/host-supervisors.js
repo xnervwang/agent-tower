@@ -21,16 +21,18 @@
  *                      nothing to confirm: a temporary one this host keeps is closed (its countdown starts now, or once
  *                      its turn ends), another goes on as it is, and the answer says so
  *   resume             the host opens it (if it does not already hold it open with no window showing it) and hands it
- *                      the message, with no tab. With --tab or --show a window whose first folder is its folder opens
- *                      its tab (behind the one in front, or in front), and with --show it is handed the message once
- *                      the chat page attached, so that the page holds it while Claude Code does not trust the folder.
- *                      Refused only while a window shows it, naming that window
+ *                      the message, with no tab. With --tab or --show a window whose workspace folders hold its folder
+ *                      most closely (nearestOf) opens its tab (behind the one in front, or in front), and with --show it
+ *                      is handed the message once the chat page attached, so that the page holds it while Claude Code
+ *                      does not trust the folder; with no such window, or none that opens it, it goes on with no tab,
+ *                      and the answer says so and why. Refused only while a window shows it, naming that window
  *   open               a new conversation of the agent the supervisor named (its own when it named none) in `folder`, with
  *                      the model and effort it named when that agent lists them (module API models()), started in the
  *                      host (create(), as a scheduled task's new conversation is, src/agent-host/schedule-dispatch.js)
  *                      and given its first message the same way, whether or not a window has `folder` open: with no
- *                      tab, the user finds it in the session list. --tab and --show need a window whose first folder is
- *                      `folder` to open its tab in, and are refused with nothing started while none has. With a
+ *                      tab, the user finds it in the session list. --tab and --show need a window whose workspace folders
+ *                      hold `folder` to open its tab in (the one that holds it most closely), and are refused with nothing
+ *                      started while none does. With a
  *                      worktree (--worktree), the host first makes it in the folder's repository
  *                      (src/supervisors/open-worktree.js), starts the conversation in it, registers it as the
  *                      conversation's before the first message, and takes it back when the conversation does not
@@ -154,7 +156,8 @@ function createHostSupervisors(api, deps) {
   /* Opens a conversation's tab in a window whose first folder is `folder`; none is needed. With `how.open` 'tab' the tab
      opens behind the front tab of that window, and that window tells the user so in whichever window they are in
      (src/views.js afterOpen); with 'show' it opens in front and that window comes to the front. */
-  const show = (sourceId, sessionId, folder, how = {}) => api.windowAction('openHere', { sourceId, sessionId, folder, open: how.open === 'show' ? 'show' : 'tab', by: String(how.by || '') }, {}).catch(() => null);
+  const show = (sourceId, sessionId, folder, how = {}) => api.windowAction('openHere', Object.assign({ sourceId, sessionId, folder, open: how.open === 'show' ? 'show' : 'tab', by: String(how.by || '') },
+    typeof how.near === 'number' ? { near: how.near } : {}), {}).catch(() => null);
   /* Opens its tab and, once a window shows it in front, waits up to ATTACH_MS for that chat page to attach, so that what
      is then delivered goes through the page: a page whose folder Claude Code does not trust yet keeps it in its message
      box. A tab opened behind has no page until the user clicks it: what is delivered goes to the host's conversation. */
@@ -165,6 +168,23 @@ function createHostSupervisors(api, deps) {
     while (!shownNow(hk) && now() < until) await new Promise((res) => setTimeout(res, ATTACH_STEP_MS));
     return r;
   };
+  /* How the tab showFirst() was asked for came up, for the supervisor's answer (src/supervisors/relay.js `shown`): 'front'
+     or 'background' as `how.open` asked, once a window opened it or already showed it; else 'none', with why no window
+     opened it in `shownWhy`. */
+  const shownOf = (r, folder, how = {}) => {
+    if (r && (r.outcome === 'opened' || r.outcome === 'shown')) return { shown: how.open === 'show' ? 'front' : 'background' };
+    const said = r && r.outcome === 'notHere' && r.reason ? r.reason : '';
+    const where = folder || 'its folder';
+    /* With `near`, no window holds the folder (-1), or one that does took no request to open the tab. */
+    if (typeof how.near === 'number' && how.near < 0) return { shown: 'none', shownWhy: `no VS Code window has ${where} among its workspace folders or under one of them` };
+    const none = typeof how.near === 'number' ? `the VS Code window whose workspace holds ${where} did not open its tab` : `no VS Code window has ${where} as its first folder`;
+    return { shown: 'none', shownWhy: !r || r.outcome === 'noWindow' || r.outcome === 'notHere'
+      ? `${none}${said ? ` (${said})` : ''}` : `the window did not open it${r.reason ? ` (${r.reason})` : ''}` };
+  };
+  /* How closely the windows of this machine that hold `folder` among their workspace folders hold it (folders.js
+     nearness), -1 when none does: the window a supervisor's tab opens in is one that holds it that closely, as the
+     window a conversation opened from a notice or a list belongs in (src/views.js homeOf). */
+  const nearestOf = (folder) => entries().reduce((best, e) => Math.max(best, require('../folders').nearness(Array.isArray(e.folders) ? e.folders : [], folder)), -1);
   /* What the windows of this machine write beside the table (src/supervisors/window.js): their names, folders and the
      conversations they show. A window of another machine sharing the home folder is left out: this host opens and
      shows conversations only on its own machine. */
@@ -231,17 +251,24 @@ function createHostSupervisors(api, deps) {
       try { key = (await api.open(p.sessionId)).key; } catch (e) { return { outcome: 'notOpened', reason: String((e && e.message) || e).slice(0, 200), opened: false }; }
     }
     const row = rowOf(k);
-    /* With no tab unless asked for one (src/supervisors/relay.js openOf): the host runs it and is handed the message. */
-    if (how.open === 'tab' || how.open === 'show') await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '', key, how);
+    /* With no tab unless asked for one (src/supervisors/relay.js openOf): the host runs it and is handed the message.
+       Where no window opens the tab asked for, it goes on all the same with no tab, and the answer says so and why. */
+    let tab = null;
+    if (how.open === 'tab' || how.open === 'show') {
+      const folder = (row && row.cwd) || (api.record(key) || {}).cwd || '';
+      const near = nearestOf(folder);
+      const asked = Object.assign({}, how, { near });
+      tab = near < 0 ? shownOf(null, folder, asked) : shownOf(await showFirst(p.sourceId, p.sessionId, folder, key, asked), folder, asked);
+    }
     /* It is there: ticked for the supervisor before it is given the message (src/supervisors/relay.js). */
     if (typeof how.first === 'function') { try { how.first(k); } catch (_) { /* ticked once it answers */ } }
     const body = String(text || '');
     if (body) {
       const d = await api.deliver(key, body);
-      if (d.outcome === 'drafted') return { outcome: 'drafted', reason: d.reason || '', opened: true };
-      if (d.outcome !== 'submitted') return { outcome: 'notOpened', reason: `it opened, but the message was not received: ${d.reason || d.outcome}`, opened: true };
+      if (d.outcome === 'drafted') return Object.assign({ outcome: 'drafted', reason: d.reason || '', opened: true }, tab);
+      if (d.outcome !== 'submitted') return Object.assign({ outcome: 'notOpened', reason: `it opened, but the message was not received: ${d.reason || d.outcome}`, opened: true }, tab);
     }
-    return { outcome: 'opened', reason: '', opened: true };
+    return Object.assign({ outcome: 'opened', reason: '', opened: true }, tab);
   }
 
   /* A supervisor's message, or a notice, to a conversation the host runs: handed to it here, whether or not a window
@@ -276,9 +303,11 @@ function createHostSupervisors(api, deps) {
     /* The window whose first folder is `folder` (for a new worktree, in the same repository), where its tab opens when
        one is asked for. The conversation itself needs none; a tab does, and without one nothing is started. */
     const shownBy = entries().map((e) => (Array.isArray(e.folders) ? e.folders[0] : '')).find((f) => f && (prep ? openWorktree.sameRepo(f, folder) : sameFolder(f, folder))) || '';
-    if (!shownBy && (place === 'tab' || place === 'show')) {
+    /* Without a worktree, its tab opens in a window whose workspace folders hold `folder` most closely (nearestOf). */
+    const near = prep ? -1 : nearestOf(folder);
+    if ((prep ? !shownBy : near < 0) && (place === 'tab' || place === 'show')) {
       return { outcome: 'refused', reason: prep ? `no VS Code window has a folder of the git repository of ${folder} as its first folder, so no tab can open there; open it without a tab`
-        : `no VS Code window has ${folder} as its first folder, so no tab can open there; open it without a tab` };
+        : `no VS Code window has ${folder} among its workspace folders or under one of them, so no tab can open there; open it without a tab` };
     }
     /* The model and effort it starts with, from what that agent lists here (chat/src/host/open-choice.js). */
     let picked = { model: '', effort: '' };
@@ -355,12 +384,14 @@ function createHostSupervisors(api, deps) {
     }
     /* Ticked for the supervisor before its first message, so that the turn it starts finds its lead (relay.js). */
     if (typeof first === 'function') { try { first(sessionKey); } catch (_) { /* ticked once it answers */ } }
-    if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, shownBy, made.key, { open: place, by });
+    const tabHow = prep ? { open: place, by } : { open: place, by, near };
+    const tabFolder = prep ? shownBy : folder;
+    const tab = place === 'tab' || place === 'show' ? shownOf(await showFirst(sourceId, made.id, tabFolder, made.key, tabHow), tabFolder, tabHow) : null;
     const d = await api.deliver(made.key, String(text || ''));
     /* Its countdown starts once its turn has ended, sent its message or not: a supervisor may still resume it. */
     if (kept) { try { temps.settled(made.key, { sent: true }); } catch (_) { /* counted at the next look */ } }
     const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: made.id, sessionKey }, said,
-      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {});
+      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {}, tab);
     if (temp) {
       out.temporary = kept;
       if (!kept) out.temporaryReason = keptWhy;

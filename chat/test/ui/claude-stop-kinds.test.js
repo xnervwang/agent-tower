@@ -42,7 +42,7 @@ test('Stop sends only the stop and gives the waiting request\'s words to the mes
     const input = field(o.draft || '');
     const asked = o.none ? null : { approvalCard: !!o.approval, denyBox: { value: o.words || '', hidden: !!o.boxHidden } };
     const stopTurn = new Function('AGENT', 'queuedNow', 'RC', 'CESC', 'NEW_LOOK', 'openPermission', 'input', 'api', `${fn}\nreturn stopTurn;`)(
-      o.agent || 'Claude Code', [], o.rc === undefined ? RC : o.rc, o.cesc === undefined ? RC : o.cesc, o.newLook === undefined ? true : o.newLook, () => asked, input,
+      o.agent || 'Claude Code', o.queued || [], o.rc === undefined ? RC : o.rc, o.cesc === undefined ? RC : o.cesc, o.newLook === undefined ? true : o.newLook, () => asked, input,
       { postMessage: (m) => sent.push(m) });
     stopTurn();
     return { sent, input, box: asked ? asked.denyBox.value : null };
@@ -53,6 +53,9 @@ test('Stop sends only the stop and gives the waiting request\'s words to the mes
     ['draft words\nuse t8', true, [18, 18], ['input'], 'use t8'], 'the words go after the draft on a line of their own, the focus at their end, the box left as it was');
   assert.deepEqual([run({ words: 'use t2' }).input.value], ['use t2'], 'into an empty message box, the words alone');
   const oc = run({ words: 'use t3', draft: 'draft', agent: 'OpenCode', rc: null });
+  const held = run({ none: true, draft: 'draft', agent: 'OpenCode', rc: null, queued: [{ text: 'queued one' }, { text: 'queued two' }] });
+  assert.deepEqual([held.sent, held.input.value, held.input.events], [[{ type: 'abort' }], 'draft', []],
+    'an OpenCode page leaves the messages queued behind the turn in the queue: the message box keeps its draft alone');
   assert.deepEqual([oc.sent, oc.input.value, oc.input.focused], [[{ type: 'abort' }], 'draft\nuse t3', true], 'an OpenCode page alike');
   for (const [o, why] of [[{ words: '  ' }, 'a box of spaces'], [{ none: true }, 'no request waiting'], [{ words: 'x', boxHidden: true }, 'a request without the box'],
     [{ words: 'x', approval: true }, 'an approval card'], [{ words: 'x', agent: 'Codex', rc: null, cesc: null }, 'a Codex page'], [{ words: 'x', newLook: false }, 'the classic look']]) {

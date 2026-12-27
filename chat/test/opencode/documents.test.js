@@ -15,6 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createOpenCode, documentBlocks, documentText } = require('../../src/opencode');
+const sendBlocked = require('../../src/host/send-blocked');
 const { fakeStarter, loadScript } = require('./fake-agent');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
@@ -41,10 +42,10 @@ const UTF16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Notes file.
 test('2.x: PDF and text files are taken where OpenCode takes embedded context', async (t) => {
   const { oc } = setup(t, 'v2-documents.jsonl');
   const s = await oc.createSession(CWD, { model: FREE });
-  assert.deepEqual(s.attachments(), { images: true, files: true, selection: true, pdf: true, text: true });
+  assert.deepEqual(s.attachments(), { images: true, files: true, selection: true, pdf: true, text: true, maxBytes: 7 * 1024 * 1024 });
   const off = setup(t, noEmbedded());
   const s2 = await off.oc.createSession(CWD, { model: FREE });
-  assert.deepEqual(s2.attachments(), { images: true, files: true, selection: true, pdf: false, text: false });
+  assert.deepEqual(s2.attachments(), { images: true, files: true, selection: true, pdf: false, text: false, maxBytes: 7 * 1024 * 1024 });
 });
 
 test('2.x: a PDF and a text file go as embedded resources named by their files, the text in UTF-8, and the message names them', async (t) => {
@@ -115,4 +116,23 @@ test('documentBlocks keeps the whole name of a text an editor command attached, 
   const b = documentBlocks([{ kind: 'text', name: 'Problem: expected a/b here', context: 'editor', data }, { kind: 'text', name: '/w/x/c.txt', data }], true);
   assert.deepEqual(b.shown.map((s) => s.name), ['Problem: expected a/b here', 'c.txt']);
   assert.deepEqual(b.prompt.map((p) => p.resource.uri), ['Problem: expected a/b here', 'c.txt']);
+});
+
+/* OpenCode's own server tells of a message in one event, its files and images in base64; its ACP reads no event over
+   10485760 bytes and then reads none of its server's events again (mapper.js streamLost). */
+test('2.x: a message over 7 MB with its files and images is not sent, and says why; one of 7 MB is', async (t) => {
+  const { oc, agents } = setup(t, 'v2-documents.jsonl');
+  const s = await oc.createSession(CWD, { model: FREE });
+  const MAX = 7 * 1024 * 1024;
+  const words = 'Read the files.';
+  const big = Buffer.alloc(MAX - Buffer.byteLength(words) - 1000, 0x61);
+  const image = Buffer.alloc(1001, 0x62);
+  const end = await s.send(words, { documents: [{ kind: 'pdf', name: 'big.pdf', data: big.toString('base64') }], images: [{ mediaType: 'image/png', data: image.toString('base64'), name: 'a.png' }] });
+  assert.equal(end && end.reason, 'error');
+  assert.equal(end.error.tooLarge, true);
+  assert.match(end.error.message, /^This message comes to 7 MB with its files and images, more than the 7 MB OpenCode takes: on a larger one it loses the connection to its server\./);
+  assert.equal(prompts(agents[0]).length, 0, 'nothing went to OpenCode');
+  assert.deepEqual(sendBlocked.refusedOf(end), { title: 'Unable to send message', message: end.error.message }, 'the page shows it in its dialog and puts the words back');
+  await s.send(words, { documents: [{ kind: 'pdf', name: 'big.pdf', data: big.toString('base64') }], images: [{ mediaType: 'image/png', data: image.subarray(1).toString('base64'), name: 'a.png' }] });
+  assert.equal(prompts(agents[0]).length, 1, 'one of exactly 7 MB goes');
 });

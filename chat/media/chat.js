@@ -4287,7 +4287,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, pdf: false, text: false, anyFile: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
+  let caps = { images: false, files: false, selection: false, pdf: false, text: false, anyFile: false, attachBytes: 0, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
   /* The abilities of the caps just taken, in CAPS and on the body's data-caps: the names of the fields that are on. */
   function noteCaps() {
     CAPS.clear();
@@ -13914,7 +13914,6 @@
     }
   }
 
-  let queuedNow = [];
   /* Codex's own queue (head.agentQueue). Each message has the queue's buttons: Delete (removes the message and leaves
      the message box as it was), Edit message (as on Codex's own page, the message comes out of the queue into the
      message box, to be sent again only by you), Steer (Codex's own: sent into the turn in progress) and a … with Turn
@@ -14166,7 +14165,6 @@
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
-    queuedNow = h.queued || [];
     queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
     queuedCardsKept = queuedDrawing.cards;
@@ -18512,17 +18510,33 @@
      again from its card takes the place of image `replace` there, keeping its id and not counting against the limit,
      and `added()` is called once the image is in. */
   let imagesReading = 0;
+  /* The bytes of the images going with the message and of those being read, which the limit of the message as a whole
+     counts (caps.attachBytes), but for image `except`, the one a sketch takes the place of. */
+  const imagesReadingBytes = [];
+  const decoded = (b64) => Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+  const imageBytes = (except = null) => images.reduce((n, i) => n + (i.id === except ? 0 : decoded(i.data)), 0)
+    + imagesReadingBytes.reduce((n, b) => n + b, 0);
+  /* What a document added now has room for in the message: its images' bytes and the limit of the files and images
+     together (C.documentFits). */
+  const messageRoom = () => ({ images: imageBytes(), max: caps.attachBytes });
   function addImageFile(file, more, opts = {}) {
     const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); };
     const swap = opts && opts.replace != null && images.some((i) => i.id === opts.replace);
     if (!caps.images) { say('This agent does not accept images.'); return; }
     if (!swap && images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
     if (file.size > MAX_IMAGE_BYTES) { say(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
+    if (caps.attachBytes && heldDocuments().reduce((n, b) => n + b, 0) + imageBytes(swap ? opts.replace : null) + file.size > caps.attachBytes) {
+      say(C.overMessageNote([file.name || 'the image'], takes()));
+      return;
+    }
     const reader = new FileReader();
     if (!swap) imagesReading++;
-    reader.onerror = () => { if (!swap) imagesReading--; leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
+    imagesReadingBytes.push(file.size);
+    const read = () => { imagesReadingBytes.splice(imagesReadingBytes.indexOf(file.size), 1); };
+    reader.onerror = () => { if (!swap) imagesReading--; read(); leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
       if (!swap) imagesReading--;
+      read();
       const img = C.imageOfDataUrl(reader.result);
       if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); return; }
       const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
@@ -18536,7 +18550,7 @@
   }
 
   /* What the agent takes from the computer, for "+", the notes and the files dropped, pasted or picked. */
-  const takes = () => ({ images: caps.images, files: caps.files, pdf: caps.pdf, text: caps.text, anyFile: caps.anyFile });
+  const takes = () => ({ images: caps.images, files: caps.files, pdf: caps.pdf, text: caps.text, anyFile: caps.anyFile, attachBytes: caps.attachBytes, agent: AGENT });
   /* The sizes of the documents going with the message and of those being read, which the limits count. */
   const documentsReading = [];
   const heldDocuments = () => [...documents.map((d) => d.size), ...documentsReading];
@@ -18547,7 +18561,7 @@
   function addDocument(file, kind, refused) {
     const name = String(file.name || 'Document').slice(0, 200);
     if (!file.size) { refused.empty.push(name); return; }
-    const over = C.documentFits(file.size, heldDocuments());
+    const over = C.documentFits(file.size, heldDocuments(), messageRoom());
     if (over) { refused[over].push(name); return; }
     const reader = new FileReader();
     documentsReading.push(file.size);
@@ -18578,7 +18592,7 @@
      Codex page, which takes every file "+" takes). The rest is named in the banner with those that are empty or too
      large. */
   async function addFiles(list) {
-    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
+    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], overMessage: [], more: [] };
     for (const file of Array.from(list || [])) {
       if (!file) continue;
       let kind = C.attachKind(file.type, file.name);
@@ -18709,7 +18723,7 @@
      `data` the file's base64, left out of one too large; and `refused`, the names of the files that are empty or of a
      type the agent does not take. The banner says which were left out, as for files dropped. */
   function addPicked(m) {
-    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
+    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], overMessage: [], more: [] };
     const names = (list) => (Array.isArray(list) ? list : []).slice(0, 20).map((n) => String(n || 'a file').slice(0, 200));
     const r = m.refused && typeof m.refused === 'object' ? m.refused : {};
     refused.empty.push(...names(r.empty));
@@ -18720,7 +18734,7 @@
       const name = String(d.name || 'Document').slice(0, 200);
       const size = Number(d.size) || 0;
       if (!size) { refused.empty.push(name); continue; }
-      const over = C.documentFits(size, heldDocuments());
+      const over = C.documentFits(size, heldDocuments(), messageRoom());
       if (over || typeof d.data !== 'string' || !d.data) { refused[over || 'tooLarge'].push(name); continue; }
       documents.push({ id: ++attSeq, kind: d.kind, name, mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data, size });
     }
@@ -18731,19 +18745,19 @@
      a place, a failed test): each a card of a text file above the box, as on Claude Code's panel, which a screen reader
      is told of; one whose text the message has already is not added again. */
   function addEditorTexts(list) {
-    const refused = { tooMany: [], tooLarge: [], overTotal: [] };
+    const refused = { tooMany: [], tooLarge: [], overTotal: [], overMessage: [] };
     let added = 0;
     for (const a of Array.isArray(list) ? list.slice(0, 8) : []) {
       const doc = caps.text ? C.editorDocument(a, documents) : null;
       if (!doc) continue;
-      const over = C.documentFits(doc.size, heldDocuments());
+      const over = C.documentFits(doc.size, heldDocuments(), messageRoom());
       if (over) { refused[over].push(doc.name); continue; }
       documents.push({ id: ++attSeq, ...doc });
       sayToReader(`Attached ${doc.name}`);
       added++;
     }
     if (added) renderAttachments();
-    if (refused.tooMany.length || refused.tooLarge.length || refused.overTotal.length) showLeftOut(C.attachRefusal(refused, takes()));
+    if (refused.tooMany.length || refused.tooLarge.length || refused.overTotal.length || refused.overMessage.length) showLeftOut(C.attachRefusal(refused, takes()));
   }
   /* A paste of words that goes with the message as a Pasted text attachment, as on Claude Code's panel (C.pasteAttaches),
      on a page other than Codex's, whose box takes every paste as Codex's own does, for an agent that takes text files:
@@ -18765,7 +18779,7 @@
     if (over) { showLeftOut(over); return true; }
     const text = words.replace(/\r\n?/g, '\n');
     const utf8 = enc.encode(text);
-    const fits = C.documentFits(utf8.length, heldDocuments());
+    const fits = C.documentFits(utf8.length, heldDocuments(), messageRoom());
     if (fits) { showLeftOut(C.attachRefusal({ [fits]: [C.PASTE_NAME] }, takes())); return true; }
     const id = ++attSeq;
     documents.push({ id, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
@@ -19834,6 +19848,13 @@
     if (window.ResumeFailed && window.ResumeFailed.refuse()) return;
     /* A Codex page keeps the message back while Codex's Windows sandbox is not set up, in the same dialog. */
     if (CX && typeof CX.refuse === 'function' && CX.refuse()) return;
+    /* So does a page whose agent takes at most caps.attachBytes of words, files and images in a message (an OpenCode
+       page's), for one over that, which its engine would refuse with the files and images lost (src/opencode/index.js
+       MAX_MESSAGE_BYTES). */
+    if (caps.attachBytes && window.SendBlocked) {
+      const bytes = new TextEncoder().encode(text).length + heldDocuments().reduce((n, b) => n + b, 0) + imageBytes();
+      if (bytes > caps.attachBytes) { window.SendBlocked.show({ title: window.SendBlocked.TITLE, message: C.tooLargeNote(bytes, takes()) }); return; }
+    }
     /* Codex's own page takes no /compact while a turn runs: the note says so and the box keeps the words. */
     if (AGENT === 'Codex' && head && head.status !== 'idle' && /^\/compact(\s|$)/.test(text.trim())) {
       closeMenu();
@@ -20170,14 +20191,12 @@
     submit();
   });
   /*
-   * Stops the turn. OpenCode drops the messages queued behind it, so the user's own queued messages go back into the
-   * message box, before the text already there; Claude Code and Codex keep theirs. Those OpenCode held already come
-   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet. On a
-   * Claude Code or OpenCode page the words in the deny box of a request left waiting go to the message box, as Esc in
-   * that box gives them (escapeFromDeny()), and as the panel's Stop does.
+   * Stops the turn. The messages queued behind it stay queued: Claude Code and Codex keep theirs, and OpenCode holds
+   * them until the next message is sent, as its own app does. On a Claude Code or OpenCode page the words in the deny
+   * box of a request left waiting go to the message box, as Esc in that box gives them (escapeFromDeny()), and as the
+   * panel's Stop does.
    */
   function stopTurn() {
-    const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
     const asked = CESC && NEW_LOOK ? openPermission() : null;
     if (asked && !asked.approvalCard && asked.denyBox && !asked.denyBox.hidden && asked.denyBox.value.trim()) {
       input.value = CESC.escapeWords(input.value, asked.denyBox.value);
@@ -20186,10 +20205,6 @@
       input.setSelectionRange(input.value.length, input.value.length);
     }
     api.postMessage({ type: 'abort' });
-    if (!mine.length) return;
-    input.value = [...mine, input.value].filter((t) => t && t.trim()).join('\n\n');
-    input.dispatchEvent(new Event('input'));
-    input.focus();
   }
   /* The stop button puts the focus back in the message box, as a click on the Claude Code panel's Stop does, since the
      button hides once the turn has stopped (paintSend). Words selected in the log stay selected, as on the panel. */
@@ -21409,6 +21424,9 @@
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       caps.sideQuestion = m.sideQuestion === true;
+      /* At most how many bytes of files and images a message may carry together, 0 for no limit beyond the others
+         (an OpenCode page's: composer.js overMessageNote). */
+      caps.attachBytes = Number(m.attachBytes) > 0 ? Number(m.attachBytes) : 0;
       /* The system of the extension host, which stops the agent map's work (a worker's Stop words it). */
       caps.hostOs = typeof m.hostOs === 'string' ? m.hostOs.slice(0, 20) : '';
       noteCaps();

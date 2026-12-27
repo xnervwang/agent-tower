@@ -268,6 +268,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const other = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: path.join(base, 'elsewhere') }, {});
       eq([r.outcome, got, other.outcome], ['opened', [[fresh, false], [fresh, true]], 'noWindow'],
         'the window opens a conversation its source had not listed yet on the next try, and only when its first folder is the folder asked for');
+      /* With `near`, as the host asks it for a supervisor's tab: a window whose workspace holds the folder, not first,
+         opens it, unless another window holds it more closely than this one does. */
+      b.vscode.workspace.workspaceFolders = [{ uri: { fsPath: path.join(base, 'elsewhere') } }, { uri: { fsPath: base } }];
+      const near = require(path.join(root, 'src', 'folders.js')).realPath(base).length;
+      got.length = 0;
+      const held = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: base, near }, {});
+      const closer = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: base, near: near + 1 }, {});
+      const first = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: base }, {});
+      eq([held.outcome, got.length, closer.outcome, first.outcome], ['opened', 1, 'noWindow', 'noWindow'],
+        'asked with how closely the nearest window holds the folder, a window whose workspace holds it second opens it; it leaves it to a window that holds it more closely, and without that, to the one whose first folder it is');
       b.vscode.workspace.workspaceFolders = [];
     }
 

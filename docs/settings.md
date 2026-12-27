@@ -40,7 +40,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.replyStreaming` | `paragraphs` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
-| `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.opencode.askPermissions` | `false` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.wakeUps` | `true` | User | [OpenCode](opencode.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.opencode.detachedEndNotices` | `true` | User | [OpenCode](opencode.md#when-a-detached-command-ends), [Token costs](token-costs.md#what-each-feature-adds) |

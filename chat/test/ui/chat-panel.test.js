@@ -154,6 +154,12 @@ test('permission answers, diffs, queueing and stop reach the right place', async
     panel.fromPage({ type: 'abort' });
     await conversation.idle();
     assert.equal(conversation.aborts, 1);
+    /* A conversation with interrupt() (OpenCode's, which keeps its queued messages) is interrupted instead. */
+    const interrupts = [];
+    conversation.interrupt = () => { interrupts.push('interrupt'); };
+    panel.fromPage({ type: 'abort' });
+    await until(() => interrupts.length > 0, 5000, 'the interrupt');
+    assert.deepEqual([interrupts, conversation.aborts], [['interrupt'], 1], 'the page\'s stop interrupts a conversation that has interrupt(), and does not abort it');
   } finally { chat.dispose(); }
 });
 
