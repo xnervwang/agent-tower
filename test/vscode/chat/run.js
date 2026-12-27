@@ -2248,10 +2248,22 @@ async function main() {
                 const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
                 const picked = await viaUi('agentTower.chat.archiveClosedRows', () => pickMenuItem(page, ARCHIVE, { what: 'Archive Closed Rows' }));
                 if (!picked) await page.keyboard.press('Escape');
+                /* The modal dialog that asks first, with how many rows go and where. */
+                const confirmBox = () => page.evaluate(() => {
+                  const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent);
+                  const part = (sel) => { const e = d && d.querySelector(sel); return e ? e.innerText.trim() : ''; };
+                  return d ? { message: part('.dialog-message-text'), detail: part('.dialog-message-detail'),
+                    buttons: [...d.querySelectorAll('.dialog-buttons .monaco-button')].map((b) => b.innerText.trim()) } : null;
+                });
+                const asked = picked ? await until(confirmBox, 10000) : null;
+                check(!!asked && /^Archive 1 closed row of /.test(asked.message) && asked.detail.includes(path.join('closed', path.basename(planFile)))
+                  && asked.detail.includes('The Work plan view still shows them in their places') && asked.buttons.includes('Archive'),
+                'choosing it opens a modal dialog that asks first, with how many rows go and where', asked);
+                if (asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Archive$/ }).first().click({ timeout: 10000 });
                 const readPlan = () => { try { return JSON.parse(fs.readFileSync(planFile, 'utf8')); } catch (_) { return null; } };
                 const moved = await until(() => { const x = readPlan(); return x && x.nodes[1] && x.nodes[1].archived === true ? x : null; }, 15000);
                 check(!!moved && moved.nodes[0].state === 'doing' && !moved.nodes[0].archived && moved.nodes[1].title === 'Read the notes',
-                  'and choosing it moves the plan\'s closed row to the archive beside the plan, leaving a placeholder in its place and the open row as it was', readPlan());
+                  'and Archive there moves the plan\'s closed row to the archive beside the plan, leaving a placeholder in its place and the open row as it was', readPlan());
               }
             }
             /* Rows in every state the bar counts, two of them waiting for the user's answer and one handed to another

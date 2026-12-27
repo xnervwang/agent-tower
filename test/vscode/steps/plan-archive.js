@@ -4,8 +4,9 @@
 
 /* Archive Closed Rows in the Work plan view's title bar (src/plan-archive.js), for a conversation of the Codex
    stand-in whose id has the shape Codex gives one, which the Codex plugin's plan-row.js takes a plan's name to be: it
-   can be pressed while the plan shown has closed rows to move; a press moves each closed subtree to the archive beside
-   the plan, leaving placeholders in their places and the open rows as they were, says how many it moved, and the view
+   can be pressed while the plan shown has closed rows to move; a press opens a modal dialog that says how many rows go
+   and where, and Cancel there leaves the plan as it was; Archive moves each closed subtree to the archive beside the
+   plan, leaving placeholders in their places and the open rows as they were, says how many it moved, and the view
    lists the same rows as before; with nothing left to move it is greyed out. The conversation and its files go at the
    end. */
 module.exports = {
@@ -37,7 +38,21 @@ module.exports = {
       check(!!await until(async () => (await pressable()) === true || null, 10000, 300),
         'with closed rows in the plan shown, Archive Closed Rows in the view\'s title bar can be pressed', await pressable());
       await clearToasts();
+      const press = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${label}$`) }).first().click({ timeout: 10000 });
+      const before2 = fs.readFileSync(file, 'utf8');
       await viaUi('agentTower.archiveClosedRows', () => page.locator(BUTTON).first().click({ timeout: 10000 }));
+      const asked = await until(dialog, 10000, 200);
+      check(!!asked && asked.message === `Archive 3 closed rows of "${TITLE}"?` && asked.detail.includes(`closed${path.sep}${ID}.json`)
+        && asked.detail.includes('The Work plan view still shows them in their places') && asked.buttons.includes('Archive') && asked.buttons.includes('Cancel'),
+      'a press opens a modal dialog that asks first, with how many rows go and where they go', asked);
+      await look('plan-archive-confirm', { expect: `A dialog in the middle of the window: a warning icon, the words Archive 3 closed rows of "${TITLE}"?, under them They move out of the plan file into closed/${ID}.json (with a backslash on Windows), the archive beside it. and The Work plan view still shows them in their places, and no row number changes., and the buttons Archive and Cancel.` },
+        page.locator('.monaco-dialog-box').first());
+      await press('Cancel');
+      await sleep(1500);
+      check(fs.readFileSync(file, 'utf8') === before2 && !fs.existsSync(closed) && !await dialog(), 'Cancel leaves the plan as it was and moves nothing', read(file));
+      await viaUi('agentTower.archiveClosedRows', () => page.locator(BUTTON).first().click({ timeout: 10000 }));
+      check(!!await until(dialog, 10000, 200), 'pressed again, the dialog asks again', await dialog());
+      await press('Archive');
       const moved = await until(() => { const p = read(file); return p && p.nodes[0].archived === true && p.nodes[1].children[0].archived === true ? p : null; }, 15000, 300);
       check(!!moved && moved.nodes.length === 3 && !moved.nodes[1].archived && moved.nodes[1].children[1].title === 'Pick the field order' && !moved.nodes[2].archived,
         'a press leaves a placeholder in each closed subtree\'s place and the open rows, the parent of an open row too, as they were', read(file));

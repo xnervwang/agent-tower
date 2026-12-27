@@ -1886,18 +1886,29 @@ function create(host, opts = {}) {
     const sourceId = sources.get(v, 'sourceId'), sessionId = sources.get(v, 'sessionId');
     return sources.usableId(sourceId) && sources.usableId(sessionId) ? { sourceId, sessionId } : null;
   };
-  /* One plan's Archive Closed Rows: { outcome, moved, said } as src/plan-archive.js archiveClosed() gives it, or the
-     outcome 'noPlan' (no plan file), 'elsewhere' (the plan is in another copy of the plugin's folder, which nothing here
-     writes) or 'noPlugin' (its agent has no work plan plugin in this extension). */
-  const archiveOne = async (t) => {
+  /* What Archive Closed Rows would do with one plan, read before anything is moved, for the confirmation: { file,
+     script, count }, `count` being the rows its agent's plugin would move (src/plan-archive.js toArchive()), or an
+     outcome it ends with at once: 'noPlan' (no plan file), 'elsewhere' (the plan is in another copy of the plugin's
+     folder, which nothing here writes), 'noPlugin' (its agent has no work plan plugin in this extension) or 'refused'
+     (a plan the plugin would refuse, with why). */
+  const archivePlanOf = (t) => {
     const source = registry.get(t.sourceId);
     const entry = registry.entry(t.sourceId);
     const file = source ? sources.planFileOf(source, t.sessionId) : '';
-    if (!file || !statOf(file)) return { outcome: 'noPlan', moved: null, said: '' };
-    if (!planArchive.inOwnFolder(file, sources.planDirOf(source))) return { outcome: 'elsewhere', moved: null, said: '' };
+    const stop = (outcome, said = '') => ({ outcome, moved: null, said });
+    if (!file || !statOf(file)) return stop('noPlan');
+    if (!planArchive.inOwnFolder(file, sources.planDirOf(source))) return stop('elsewhere');
     const script = planArchive.scriptFor(entry ? entry.id : t.sourceId);
-    if (!script) return { outcome: 'noPlugin', moved: null, said: '' };
-    const r = await planArchive.archiveClosed({ script, file });
+    if (!script) return stop('noPlugin');
+    const plan = readPlanAt(file, t.sessionId, MAX_PLAN_BYTES);
+    if (!plan || plan.error) return stop('refused', 'its work plan file does not parse');
+    if (plan.newer) return stop('refused', `its work plan is in format ${plan.format}, which a newer Agent Tower writes`);
+    return { file, script, count: planArchive.toArchive(plan.nodes) };
+  };
+  /* Runs the move for `p`, an archivePlanOf() with rows to move: { outcome, moved, said } as src/plan-archive.js
+     archiveClosed() gives it. */
+  const archiveRun = async (t, p) => {
+    const r = await planArchive.archiveClosed({ script: p.script, file: p.file });
     say(`archive closed rows of ${t.sourceId} ${t.sessionId}: ${r.outcome}${r.said ? `, ${r.said.split('\n')[0]}` : ''}`);
     return r;
   };
@@ -1908,6 +1919,31 @@ function create(host, opts = {}) {
     return title ? `"${cutTitle(title)}"` : 'this conversation';
   };
   const rowsWord = (n) => `${n} closed row${n === 1 ? '' : 's'}`;
+  /* The button of the confirmation; VS Code adds Cancel. */
+  const ARCHIVE_BUTTON = 'Archive';
+  /* The most conversations the confirmation lists by name; the rest are counted. */
+  const MAX_ARCHIVE_LISTED = 20;
+  /*
+   * Asks once, as a modal dialog in the way the other confirmations of these views do (Lead it from here, Remove,
+   * Delete), before any plan is changed: how many rows go and where, the conversations one by one with their counts
+   * when the Supervisor panel asked for several (`many`). `due` is [{ t, file, count }], every plan with rows to move.
+   * True when the user chose Archive; Cancel, Escape or closing the dialog is false.
+   */
+  const confirmArchive = async (due, many) => {
+    const total = due.reduce((n, d) => n + d.count, 0);
+    const one = !many && due.length === 1;
+    const message = one ? `Archive ${rowsWord(total)} of ${archivedName(due[0].t)}?`
+      : `Archive ${rowsWord(total)} of ${due.length} conversation${due.length === 1 ? '' : 's'}?`;
+    const where = one
+      ? `They move out of the plan file into ${path.join('closed', path.basename(due[0].file))}, the archive beside it.`
+      : 'Each plan\'s rows move out of its plan file into the file of the same name in the closed folder beside it.';
+    const listed = one ? [] : due.slice(0, MAX_ARCHIVE_LISTED).map((d) => `${archivedName(d.t)}: ${rowsWord(d.count)}`)
+      .concat(due.length > MAX_ARCHIVE_LISTED ? [`and ${due.length - MAX_ARCHIVE_LISTED} more conversations`] : [], ['']);
+    const detail = listed.concat([where, 'The Work plan view still shows them in their places, and no row number changes.']).join('\n');
+    let pick;
+    try { pick = await vscode.window.showWarningMessage(message, { modal: true, detail }, ARCHIVE_BUTTON); } catch (_) { pick = undefined; }
+    return pick === ARCHIVE_BUTTON;
+  };
   /* Why a plan was not archived, in words that follow "not archived: ". */
   const notArchivedWhy = (r) => ({
     noPlan: 'it has no work plan',
@@ -2062,9 +2098,11 @@ function create(host, opts = {}) {
     /*
      * Archive Closed Rows (src/plan-archive.js). The Work plan view's title bar gives nothing, and it acts on the plan the
      * view shows; a plan bar's menu gives { sourceId, sessionId }, and the Supervisor panel
-     * { conversations: [{ sourceId, sessionId }, ...] }, the conversations its supervisor manages. The plans are
-     * archived one after another, and one notification says what came of them all. Nothing is archived in Restricted
-     * Mode, where no group of the session list changes either.
+     * { conversations: [{ sourceId, sessionId }, ...] }, the conversations its supervisor manages. Each plan is read
+     * first, and one modal dialog asks before any is changed (confirmArchive); without a plan that has rows to move,
+     * there is nothing to ask. Once the user chooses Archive the plans are archived one after another, and one
+     * notification says what came of them all; on Cancel nothing is written and nothing is said. Nothing is archived in
+     * Restricted Mode, where no group of the session list changes either.
      */
     archiveClosedRows: async (target) => {
       const asked = sources.get(target, 'conversations');
@@ -2079,11 +2117,19 @@ function create(host, opts = {}) {
       if (!trusted()) { noticeTime.info(vscode, 'Closed rows are archived only in a trusted workspace.'); return; }
       const seen = new Set();
       const results = [];
+      const due = [];
       for (const t of list) {
         const key = `${t.sourceId}\n${t.sessionId}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        results.push(Object.assign({ t }, await archiveOne(t)));
+        const p = archivePlanOf(t);
+        if (p.outcome) results.push(Object.assign({ t }, p));
+        else if (!p.count) results.push({ t, outcome: 'none', moved: 0, said: '' });
+        else due.push(Object.assign({ t }, p));
+      }
+      if (due.length) {
+        if (!await confirmArchive(due, many)) return;
+        for (const d of due) results.push(Object.assign({ t: d.t }, await archiveRun(d.t, d)));
       }
       refreshPlans(results.filter((r) => r.outcome === 'moved').map((r) => [r.t.sourceId, r.t.sessionId]));
       const words = archiveWords(results, many);

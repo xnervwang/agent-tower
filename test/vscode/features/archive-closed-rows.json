@@ -1,12 +1,13 @@
 {
   "id": "archive-closed-rows",
-  "what": "Archive Closed Rows in the Work plan view's title bar, greyed out while the plan shown has no closed row to move: the closed subtrees of the plan go to the archive beside it at once, placeholders keeping their numbers, the view listing the same rows; and Archive closed rows in the Supervisor panel's heading, for the conversations on the list",
+  "what": "Archive Closed Rows in the Work plan view's title bar, greyed out while the plan shown has no closed row to move: a modal dialog says how many rows go and where, Cancel leaves the plan as it was, and Archive moves the plan's closed subtrees to the archive beside it at once, placeholders keeping their numbers, the view listing the same rows; and Archive closed rows in the Supervisor panel's heading, for the conversations on the list, with one dialog listing each one's count",
   "steps": [
     "plan-archive",
     "supervisor-panel"
   ],
   "looks": [
-    "plan-archive"
+    "plan-archive",
+    "plan-archive-confirm"
   ],
   "settings": [],
   "commands": [

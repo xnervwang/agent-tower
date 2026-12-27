@@ -96,16 +96,27 @@ module.exports = {
       });
       check(/^Managed by Release supervisor: 1/.test(count) && !!icon && icon.w === 16 && icon.h === 16 && icon.after && icon.gold && !icon.crown,
         "and the heading counts it, the supervisor now with its gold crown icon drawn right after its title", { count, icon });
-      /* Archive closed rows hands the core the conversations on the list. The stand-in's conversation ids are not of the
-         shape a Codex plan is named by, so the notice says Port the parser was not archived and why;
-         test/parts/46s-archive-closed-rows.js archives real plans. */
+      /* Archive closed rows hands the core the conversations on the list, whose one dialog lists each with rows to move.
+         Port the parser gets a plan with a closed row for it. The stand-in's conversation ids are not of the shape a Codex
+         plan is named by, so once Archive is chosen the notice says Port the parser was not archived and why;
+         test/parts/46s-archive-closed-rows.js archives real plans. The plan goes again after. */
       const archive = () => f.evaluate(() => { const b = document.querySelector('button[data-act="archivePlans"]'); return b ? { text: b.textContent, off: b.disabled, hover: b.title } : null; });
       const archiveOn = await until(async () => { const b = await archive(); return b && !b.off && b; }, 10000, 300);
       check(!!archiveOn && archiveOn.text === 'Archive closed rows' && /^Moves the closed rows of the plans of the conversations on this list/.test(archiveOn.hover),
         'with a conversation on the list, Archive closed rows in the heading can be pressed, and its hover says what it does', archiveOn || await archive());
-      await f.click('button[data-act="archivePlans"]');
-      const archived = await toastWith('Not archived: "Port the parser"');
-      check(!!archived, 'a press runs Archive Closed Rows on the plans of the conversations on the list, whose notice names the one with no plan', archived || await toasts());
+      const svpPlan = path.join(profile.plans, 'svp-a.json');
+      writePlan('svp-a', { nodes: [{ title: 'Read the old parser', state: 'done', since: iso(Date.now() - 60e3), closed: iso(Date.now() - 60e3) },
+        { title: 'Port the parser', state: 'doing', since: iso(Date.now() - 60e3) }] });
+      try {
+        await f.click('button[data-act="archivePlans"]');
+        const asked = await until(dialog, 10000, 200);
+        check(!!asked && asked.message === 'Archive 1 closed row of 1 conversation?' && asked.detail.includes('"Port the parser": 1 closed row')
+          && asked.detail.includes('closed folder beside it') && asked.buttons.includes('Archive'),
+        'a press opens one dialog that lists each conversation on the list with rows to move and how many, and where they go', asked);
+        await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Archive$/ }).first().click({ timeout: 10000 });
+        const archived = await toastWith('Not archived: "Port the parser"');
+        check(!!archived, 'Archive there runs Archive Closed Rows on those plans, whose notice names the one its plugin refused', archived || await toasts());
+      } finally { fs.rmSync(svpPlan, { force: true }); fs.rmSync(path.join(profile.plans, 'closed', 'svp-a.json'), { force: true }); }
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor: 1, the title in full with a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
