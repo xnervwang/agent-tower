@@ -272,11 +272,11 @@
   function ownCallRow(item) {
     return ownRow(item);
   }
-  /* The skill a call loads, as the row that names it (fill's skill): on an Antigravity page agy's read of a skill's
-     SKILL.md is the skill's row, "Skill" and its name, as a Claude Code page heads a call of its Skill tool, since agy
-     loads a skill by reading that file (O.agySkillRow); null on any other page, where a skill has its call's own row. */
+  /* The row an Antigravity page draws of its own for a call (fill's own): agy's read of a skill's SKILL.md is the skill's
+     row, "Skill" and its name, as a Claude Code page heads a call of its Skill tool, since agy loads a skill by reading
+     that file (O.agySkillRow); any other call keeps its own row. */
   function skillCallRow(item) {
-    return AGENT === 'Antigravity' ? O.agySkillRow(item) : null;
+    return O.agySkillRow(item);
   }
   /* Whether the call is one of an MCP tool's, whose box's text is a size larger than other calls' (fill). */
   function mcpCallRow(item) {
@@ -465,7 +465,8 @@
   function firedPrompt(entry) {
     return !!entry.item && entry.item.wakeup === true;
   }
-  /* The panel look's hooks, which both of its pages have, and a Claude Code page's, which that page alone has. */
+  /* The panel look's hooks, which both of its pages have, a Claude Code page's, which that page alone has, and an
+     Antigravity page's. */
   const LOOK_HOOKS = {
     artifactLineIn,
     askLines: fileAskLines,
@@ -481,10 +482,13 @@
     outLines,
     outWarnings,
     problemsRow,
-    skillCallRow,
     textFigures,
     timeSpans,
     wholeRowLine,
+  };
+  /* An Antigravity page's own hooks. */
+  const ANTIGRAVITY_HOOKS = {
+    ownCallRow: skillCallRow,
   };
   const CLAUDE_HOOKS = {
     agentGoesOn,
@@ -578,6 +582,7 @@
     },
     ...LOOK_HOOKS,
     ...(AGENT === 'Claude Code' ? CLAUDE_HOOKS : {}),
+    ...(AGENT === 'Antigravity' ? ANTIGRAVITY_HOOKS : {}),
   };
   }
 

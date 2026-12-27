@@ -602,8 +602,9 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scroll
   background: var(--vscode-button-secondaryBackground, var(--rule));
   color: var(--vscode-button-secondaryForeground, inherit);
 }
+/* The pair clips what is outside it, so the button with the focus is ringed inside its edge. */
 .cl-insights-choice:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .cl-insights-empty {

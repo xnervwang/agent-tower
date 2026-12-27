@@ -10724,10 +10724,7 @@
         /* A ReportFindings call is the Claude Code panel's Report findings card (P.codeReview). */
         const reviewOf = hook('findingsCard');
         const review = reviewOf ? reviewOf(item) : null;
-        /* On an Antigravity page a read of a skill's SKILL.md is the skill's row, "Skill" and its name (skillCallRow). */
-        const skillOf = hook('skillCallRow');
-        const skill = !own && skillOf ? skillOf(item) : null;
-        const named = own || skill || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        const named = own || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : callName(item);
         /* Several questions waiting are "N questions" on the row, as the Claude Code panel's new look names them. */
         const manyOf = hook('askedCount');

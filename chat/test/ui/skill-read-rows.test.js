@@ -8,8 +8,8 @@
  * command Codex read as reading a skill's SKILL.md is "Read <skill> skill", "Reading <skill> skill" on its Focus view
  * line while it runs, as Codex's panel words it (media/agent-own.js codexSkillOf, codexSkillName, codexSkillRead,
  * callHead; media/codex-timeline.js focusWords); on an Antigravity page agy's read of a skill's SKILL.md is the skill's
- * row, "Skill" and its name, as a Claude Code page heads a call of its Skill tool (agySkillOf, agySkillRow; the panel
- * look's ownCallRow, media/claude-chat.js lookCallRow, which media/chat.js asks for each call's row).
+ * row, "Skill" and its name, as a Claude Code page heads a call of its Skill tool (agySkillOf, agySkillRow; an
+ * Antigravity page's ownCallRow, media/claude-chat.js skillCallRow, which media/chat.js asks for each call's row).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -124,10 +124,13 @@ test('on an Antigravity page agy\'s read of a skill\'s SKILL.md is the skill\'s 
 
 test('an Antigravity page names a call\'s row by the skill it loads, and no other page does', () => {
   const at = PANEL.indexOf('function skillCallRow(item) {');
-  assert.ok(at > 0, 'claude-chat.js has the hook');
-  assert.match(PANEL.slice(at, PANEL.indexOf('\n  }\n', at)), /return AGENT === 'Antigravity' \? O\.agySkillRow\(item\) : null;/);
+  assert.ok(at > 0, 'claude-chat.js has the row');
+  assert.match(PANEL.slice(at, PANEL.indexOf('\n  }\n', at)), /return O\.agySkillRow\(item\);/);
+  assert.match(PANEL, /const ANTIGRAVITY_HOOKS = \{\s*ownCallRow: skillCallRow,\s*\};/, 'it is an Antigravity page\'s row of its own');
+  assert.match(PANEL, /\.\.\.\(AGENT === 'Claude Code' \? CLAUDE_HOOKS : \{\}\),\s*\.\.\.\(AGENT === 'Antigravity' \? ANTIGRAVITY_HOOKS : \{\}\),/,
+    'on that page alone, as a Claude Code page has the panel\'s rows');
   const look = PANEL.slice(PANEL.indexOf('const LOOK_HOOKS = {'), PANEL.indexOf('};', PANEL.indexOf('const LOOK_HOOKS = {')));
-  assert.match(look, /\n\s*skillCallRow,\n/, 'every page of the panel look asks it');
-  assert.match(PAGE, /const skillOf = hook\('skillCallRow'\);\s*const skill = !own && skillOf \? skillOf\(item\) : null;\s*const named = own \|\| skill \|\| /,
-    'chat.js asks for it on each call\'s row and names the row by it, under a row of the panel\'s own');
+  assert.doesNotMatch(look, /ownCallRow/, 'not every page of the panel look: an OpenCode page has none');
+  assert.match(PAGE, /const ownOf = hook\('ownCallRow'\);\s*const own = NEW_LOOK && ownOf \? ownOf\(item\) : null;/, 'chat.js asks for it on each call\'s row');
+  assert.match(PAGE, /const named = own \|\| /, 'and names the row by it first');
 });
