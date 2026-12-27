@@ -343,6 +343,11 @@ function launchesInTranscript(file, { known = () => true, maxBytes = LAUNCH_BYTE
     fs.readSync(fd, buf, 0, n, size - n);
     text = buf.toString('utf8');
   } catch (_) { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  return launchesInLines(text, known);
+}
+
+/* launchesInTranscript() for `text`, the transcript's lines or a part of them, a cut first or last line left out. */
+function launchesInLines(text, known) {
   const bg = new Set();
   const out = [];
   for (const line of text.split('\n')) {
@@ -360,6 +365,58 @@ function launchesInTranscript(file, { known = () => true, maxBytes = LAUNCH_BYTE
     }
   }
   return out;
+}
+
+/* How much of a transcript launchesAround() reads on either side of where it reaches a time, and how much at most to
+   find the time of the first whole line from a place in it. */
+const AROUND_BEFORE = 256 * 1024;
+const AROUND_AFTER = 1024 * 1024;
+const PROBE_BYTES = 64 * 1024;
+const PROBE_MOST = 4 * 1024 * 1024;
+const STAMP = /"timestamp":"([^"]+)"/;
+/*
+ * launchesInTranscript() for the part of transcript `file` around where it reaches time `atMs`: a session created then,
+ * whose launch has long gone past the end launchesInTranscript() reads in a long conversation, is found by where its
+ * transcript is at the session's creation, a seek by time over the file's lines (each has its `timestamp`, in the order
+ * they were written) that reads a few small parts of it, not the whole file. The launch's Bash call comes just before
+ * that time and its result just after.
+ */
+function launchesAround(file, atMs, { known = () => true } = {}) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    /* The time of the first whole line from `off` on, and where that line starts; null where none is found. */
+    const stampFrom = (off) => {
+      for (let n = PROBE_BYTES; n <= PROBE_MOST; n *= 4) {
+        const len = Math.min(n, size - off);
+        if (len <= 0) return null;
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, off);
+        const nl = off === 0 ? -1 : buf.indexOf(10);
+        if (nl < 0 && off !== 0) { if (len < n) return null; continue; }
+        const text = buf.toString('utf8', nl + 1);
+        const m = STAMP.exec(text);
+        if (m) return { at: time(m[1]), start: off + nl + 1 };
+        if (len < n) return null;
+      }
+      return null;
+    };
+    let lo = 0, hi = size;
+    while (hi - lo > PROBE_BYTES) {
+      const mid = Math.floor((lo + hi) / 2);
+      const s = stampFrom(mid);
+      if (!s || !s.at || s.at >= atMs) hi = mid; else lo = mid;
+    }
+    const from = Math.max(0, lo - AROUND_BEFORE);
+    const len = Math.min(size, lo + AROUND_AFTER) - from;
+    if (len <= 0) return [];
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, from);
+    let text = buf.toString('utf8');
+    if (from > 0) text = text.slice(text.indexOf('\n') + 1);
+    return launchesInLines(text, known);
+  } catch (_) { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
 }
 
 /*
@@ -478,8 +535,23 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     fromTranscript(sessionId) {
       const file = transcript(home(), sessionId);
       if (!file) return [];
+      const known = (x) => JOB_ID.test(x) && !!recordOf(x);
+      const found = launchesInTranscript(file, { known });
+      /* In a transcript longer than its end read there, a session that still runs may have been launched before it: each
+         one no conversation watches here yet is looked for where the transcript is at its creation (launchesAround). */
+      let size = 0;
+      try { size = fs.statSync(file).size; } catch (_) { size = 0; }
+      if (size > LAUNCH_BYTES) {
+        const have = new Set(found.map((x) => x.id));
+        for (const id of liveJobs().keys()) {
+          if (have.has(id) || watched.has(id)) continue;
+          const at = time((recordOf(id) || {}).createdAt);
+          if (!at) continue;
+          for (const x of launchesAround(file, at, { known: (y) => y === id && known(y) })) if (!have.has(x.id)) { have.add(x.id); found.push(x); }
+        }
+      }
       const out = [];
-      for (const { id, toolId } of launchesInTranscript(file, { known: (x) => JOB_ID.test(x) && !!recordOf(x) })) { const ev = this.add(id, { toolId }); if (ev) out.push({ ...ev, found: true }); }
+      for (const { id, toolId } of found) { const ev = this.add(id, { toolId }); if (ev) out.push({ ...ev, found: true }); }
       return out;
     },
     known: (id) => JOB_ID.test(id) && !!recordOf(id),
@@ -1315,5 +1387,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, sessionJobsIn, sessionJobsOf, listedJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
+module.exports = { createWork, createJobs, launchesIn, launchesAround, durableJobs, sessionJobsIn, sessionJobsOf, listedJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
   DEAD_AFTER_MS, ENDED_STATES, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL };
