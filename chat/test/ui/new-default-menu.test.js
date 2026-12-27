@@ -93,8 +93,7 @@ test('the page draws the row last in the model menu, as its actions are drawn, a
     assert.ok(PAGE.includes(words), words);
   }
   assert.ok(PAGE.indexOf('modelMenu.appendChild(switchBox);') < PAGE.indexOf('modelMenu.appendChild(newDefaultBox);'), 'after the switches, last');
-  const render = PAGE.slice(PAGE.indexOf('  function renderModelMenu() {'), PAGE.indexOf('  function moreRows() {'));
-  assert.equal((render.match(/renderNewDefault\(\);/g) || []).length, 2, 'drawn on a Codex page\'s list and on the others\'');
+  assert.match(PAGE, /function renderSwitches\(\) \{\n\s+renderNewDefault\(\);/, 'drawn with the switches, which every page\'s menu draws before it lights a row');
 });
 
 test('the window writes the settings from the menu, keeps Codex\'s and Antigravity\'s picks, and gives its routers what was used last', () => {

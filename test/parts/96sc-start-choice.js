@@ -67,7 +67,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(pick('codex', { fixed: { model: 'gpt-5.5', effort: 'high' }, models: codexList }), { model: 'codex/gpt-5.5', effort: 'high', effortFor: null, notes: [] }, 'Codex: the fixed model and effort');
   eq(pick('codex', { fixed: {}, kept: { model: '', efforts: { 'gpt-5.5': 'low' } }, models: codexList }),
     { model: '', effort: '', effortFor: { byModel: { 'gpt-5.5': 'low' } }, notes: [] }, 'Codex, nothing fixed: config.toml\'s model, with the efforts kept by model for the engine to apply');
-  eq(pick('codex', { fixed: { effort: 'high' }, models: codexList }), { model: '', effort: '', effortFor: { fixed: 'high', byModel: {} }, notes: [] },
+  eq(pick('codex', { fixed: { effort: 'high' }, models: codexList }), { model: '', effort: '', effortFor: { fixed: 'high', byModel: {} }, notes: [], fixedEffort: 'high' },
     'Codex with its model left to config.toml: the fixed effort goes to the engine, which knows the model');
   eq(pick('codex', { fixed: { model: 'gpt-5.4-mini' }, kept: { model: '', efforts: { 'gpt-5.4-mini': 'medium' } }, models: codexList }).effort, 'medium',
     'Codex, a fixed model: the effort kept for it');
@@ -88,13 +88,19 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(pick('antigravity', { fixed: {}, kept: { model: 'gemini-3-flash', efforts: { 'gemini-3-flash': 'low' } }, models: agList }),
     { model: 'antigravity/gemini-3-flash', effort: 'low', effortFor: null, notes: [] }, 'Antigravity, nothing fixed: the model and effort used last, which Agent Tower keeps now');
   eq(pick('antigravity', { fixed: { model: 'gemini-3-pro', effort: 'high' }, kept: { model: 'gemini-3-flash', efforts: {} }, models: agList }),
-    { model: 'antigravity/gemini-3-pro', effort: 'high', effortFor: null, notes: [] }, 'Antigravity: the fixed model and effort');
+    { model: 'antigravity/gemini-3-pro', effort: 'high', effortFor: null, notes: [], fixedEffort: 'high' }, 'Antigravity: the fixed model and effort, the effort checked once the conversation is made (its list names no levels)');
 
   eq(/doesn't list the model set for new conversations, gone \(agentTower\.chat\.claudeNewConversationModel\)/.test(sc.noteText('claude', { part: 'model', value: 'gone' })), true, 'a passed-over model\'s note names the setting');
   eq(/doesn't take the effort set for new Codex conversations, max \(agentTower\.chat\.codexNewConversationEffort\)/.test(sc.noteText('codex', { part: 'effort', value: 'max', model: 'gpt-5.5' })), true, 'and an effort\'s');
-  eq(sc.checkAfter('codex', { effortFor: { fixed: 'high' } }, { options: () => [{ id: 'effort', value: 'medium' }], getModel: () => 'codex/gpt-5.4-mini' }),
+  eq(sc.checkAfter('codex', { fixedEffort: 'high', effortFor: { fixed: 'high' } }, { options: () => [{ id: 'effort', value: 'medium' }], getModel: () => 'codex/gpt-5.4-mini' }),
     [{ part: 'effort', value: 'high', model: 'gpt-5.4-mini' }], 'a fixed effort given to the engine that the conversation did not take is said once it is made');
-  eq(sc.checkAfter('codex', { effortFor: { fixed: 'high' } }, { options: () => [{ id: 'effort', value: 'high' }], getModel: () => 'codex/gpt-5.5' }), [], 'one it took is not');
+  eq(sc.checkAfter('codex', { fixedEffort: 'high', effortFor: { fixed: 'high' } }, { options: () => [{ id: 'effort', value: 'high' }], getModel: () => 'codex/gpt-5.5' }), [], 'one it took is not');
+  const levels = (...v) => [{ id: 'effort', value: v[0], values: v.map((x) => ({ value: x, name: x })) }];
+  eq(sc.checkAfter('antigravity', { fixedEffort: 'high' }, { options: () => levels('low', 'medium'), getModel: () => 'antigravity/gemini-3-flash' }),
+    [{ part: 'effort', value: 'high', model: 'gemini-3-flash' }], 'Antigravity: a fixed effort its model does not list, said once the conversation is made');
+  eq(sc.checkAfter('opencode', { fixedEffort: 'high' }, { options: () => levels('default', 'high'), getModel: () => 'p/m' }), [], 'OpenCode: one its model lists is not');
+  eq(sc.checkAfter('opencode', { fixedEffort: 'high' }, { options: () => [], getModel: () => 'p/m' }), [], 'nor is one whose levels the conversation does not say');
+  eq(sc.checkAfter('claude', { fixedEffort: 'xhigh' }, { options: () => levels('low'), getModel: () => 'claude/opus' }), [], 'Claude Code\'s options before its program starts are not read');
 
   /* ---- the file of what was used last ---- */
   const file = path.join(tmp('kept'), 'new-conversations.json');

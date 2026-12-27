@@ -45,7 +45,8 @@
  *                                   `fixed` the settings' { model, effort }, `kept` read(engine), `models` the agent's
  *                                   ModelInfo[] (null when not listed); `model` and `effort` what to give the engine,
  *                                   '' for none; `effortFor` Codex's { fixed, byModel }, or null
- *   checkAfter(engine, chosen, conv)  the notes of a fixed effort the conversation did not take, once made
+ *   checkAfter(engine, chosen, conv)  the notes of a fixed effort the conversation did not take, once made, where its
+ *                                   model's levels were not known to pick()
  *   noteText(engine, note)          the words of a note
  *
  * No editor API here.
@@ -179,18 +180,24 @@ function pick({ engine, asked = {}, fixed = {}, kept = {}, models = null } = {})
       effortFor = { ...(fixedEffort ? { fixed: fixedEffort } : {}), byModel: { ...byModel } };
     }
   }
-  return { model: model ? modelIdOf(engine, model) : '', effort, effortFor, notes };
+  /* `fixedEffort`: the fixed effort given to the engine unchecked, which checkAfter() looks for once it is made. */
+  const unchecked = fixedEffort && (effort === fixedEffort || (effortFor && effortFor.fixed)) && !(model && settled && entryOf(model) && Array.isArray(entryOf(model).efforts));
+  return { model: model ? modelIdOf(engine, model) : '', effort, effortFor, notes, ...(unchecked ? { fixedEffort } : {}) };
 }
 
-/* A conversation `conv` started with effortFor's fixed effort runs at another: its model does not take it. */
+/* A conversation `conv` given a fixed effort its model's list did not let pick() check (chosen.fixedEffort) does not
+   run at it: its effort option lists levels without it, or, for one Codex decided the model of (effortFor), it runs at
+   another. Claude Code's options are not read: before its program starts they say nothing of the model's levels. */
 function checkAfter(engine, chosen, conv) {
-  const want = chosen && chosen.effortFor && chosen.effortFor.fixed;
-  if (!want || !conv) return [];
-  let now = '';
+  const want = chosen && chosen.fixedEffort;
+  if (!want || !conv || engine === 'claude') return [];
+  let o = null;
   let model = '';
-  try { const o = (typeof conv.options === 'function' ? conv.options() || [] : []).find((x) => x && x.id === 'effort'); now = o ? String(o.value || '') : ''; } catch (_) { now = ''; }
+  try { o = (typeof conv.options === 'function' ? conv.options() || [] : []).find((x) => x && x.id === 'effort') || null; } catch (_) { o = null; }
   try { model = valueOf(engine, typeof conv.getModel === 'function' ? conv.getModel() : ''); } catch (_) { model = ''; }
-  return now && now !== want ? [{ part: 'effort', value: want, model }] : [];
+  const levels = o && Array.isArray(o.values) ? o.values.map((v) => String((v && v.value) || '')).filter(Boolean) : [];
+  const taken = levels.length ? levels.includes(want) : !(chosen.effortFor && o && o.value && String(o.value) !== want);
+  return taken ? [] : [{ part: 'effort', value: want, model }];
 }
 
 function noteText(engine, note) {

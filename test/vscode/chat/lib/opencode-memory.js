@@ -200,7 +200,10 @@ async function run(t) {
       check(xModel === 'fake/fake-large' && setAfter === setBefore && yAfter === yModel,
         "a model picked on one conversation's model button leaves the other conversation's model as it was, and the model set for new OpenCode conversations as the user set it",
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
-      /* Set as default for new conversations, the menu's last row: the model in use becomes the one set. */
+      /* Set as default for new conversations, the menu's last row: the model in use becomes the one set. The first
+         conversation's tab comes forward again, its page the one in front. */
+      await show(X);
+      x.f = await pageOf(X);
       if (await x.f.evaluate(() => document.getElementById('modelMenu').hidden)) await x.f.click('#model');
       const rowWords = await until(() => x.f.evaluate(() => {
         const r = document.querySelector('#modelMenu .model-new-default .menu-item');

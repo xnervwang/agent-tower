@@ -17313,7 +17313,9 @@
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
   }
   /* A Codex page has Codex's speed control there in a row of its own (codex-chrome.js speedRow). */
+  /* With the switches, the row under them, Set as default for new conversations (renderNewDefault). */
   function renderSwitches() {
+    renderNewDefault();
     const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
     const speed = CH ? CH.speedRow() : null;
     switchBox.hidden = !list.length && !speed;
@@ -17546,7 +17548,6 @@
         return row;
       };
       modelList.replaceChildren(...titled(CH.listRows({ list: models.list, current, error: models.error }).map(own)));
-      renderNewDefault();
       renderEffort();
       renderSwitches();
       markModel();
@@ -17580,7 +17581,6 @@
     }
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...titled(out));
-    renderNewDefault();
     renderEffort();
     renderSwitches();
     markModel();

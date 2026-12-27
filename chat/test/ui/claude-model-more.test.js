@@ -114,7 +114,7 @@ function page(list, current, { selection = 'claude/default', saved = 'claude/def
   /* RM, an OpenCode page's Recent models, is the OpenCode page part's (opencode-chat.js): none on a Claude Code page. */
   const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, MM, RM: null, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
     modelFilter: { value: '', hidden: true }, modelActions: new El('div'), modelMenu: { hidden: false }, modelList, titled: (r) => r,
-    renderEffort: () => {}, renderSwitches: () => {}, renderNewDefault: () => {}, markModel: () => {},
+    renderEffort: () => {}, renderSwitches: () => {}, markModel: () => {},
     el: (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     icon: () => new El('i'), drawnCheck: () => { const e = new El('svg'); e.className = 'model-check'; return e; }, drawnLock: () => MM.lockIcon(doc) };
   vm.createContext(ctx);

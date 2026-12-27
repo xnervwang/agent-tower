@@ -27,7 +27,8 @@
  *                      does not trust the folder; with no such window, or none that opens it, it goes on with no tab,
  *                      and the answer says so and why. Refused only while a window shows it, naming that window
  *   open               a new conversation of the agent the supervisor named (its own when it named none) in `folder`, with
- *                      the model and effort it named when that agent lists them (module API models()), started in the
+ *                      the model and effort it named when that agent lists them (module API models()), else those the
+ *                      settings of that agent's new conversations give (src/engines/start-choice.js), started in the
  *                      host (create(), as a scheduled task's new conversation is, src/agent-host/schedule-dispatch.js)
  *                      and given its first message the same way, whether or not a window has `folder` open: with no
  *                      tab, the user finds it in the session list. --tab and --show need a window whose workspace folders
