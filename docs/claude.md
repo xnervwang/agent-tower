@@ -38,7 +38,7 @@ On the **New** bar at the top of the **Conversations** sidebar, click the button
 
 To use Claude Code with **New Conversation**, pick Claude Code on the **New** bar in the **Conversations** sidebar or set `agentTower.chat.engine` to `claude`. If you leave the setting at `auto` (the default) and haven't picked an agent, Agent Tower checks for the `claude` command first. See [Start a conversation](chat.md#start-a-conversation).
 
-For new Claude Code conversations, set `agentTower.chat.model` to `claude/<model>`, such as `claude/sonnet`. Picking a Claude Code model with **Choose Model for New Conversations** also selects Claude Code on the **New** bar.
+The model and effort new Claude Code conversations start with are `agentTower.chat.claudeNewConversationModel` and `agentTower.chat.claudeNewConversationEffort`: [Model and effort of new conversations](chat.md#model-and-effort-of-new-conversations). Picking a Claude Code model with **Choose Model for New Conversations** also selects Claude Code on the **New** bar.
 
 To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**.
 
@@ -364,9 +364,9 @@ Use Up and Down to move between models. When you highlight the model in use, Lef
 
 ### Remembered model and effort
 
-Type `/model` by itself to open the model list in a Claude Code conversation. When you pick a model from the list, Agent Tower saves your choice as `model` in Claude Code's user settings. Claude Code's panel saves it the same way. New Claude Code conversations start with the model saved in `settings.json` in the conversation channel's Claude Code folder (`~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`). Picking Default removes `model` from that file; if Claude Code refuses your model choice, Agent Tower restores the file to its previous state.
+Type `/model` by itself to open the model list in a Claude Code conversation. When `agentTower.chat.claudeNewConversationModel` is empty, picking a model from the list saves it as `model` in `settings.json` in the conversation channel's Claude Code folder (`~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`). New Claude Code conversations start with that model. Choosing **Default** removes `model` from the file. If Claude Code refuses your choice, Agent Tower restores the file to its previous state. When `agentTower.chat.claudeNewConversationEffort` is empty, the same file keeps the effort you used last with each model. Claude Code's own panel saves your choices the same way.
 
-To choose the model for new conversations, set `agentTower.chat.model` to `claude/<model>`. For new Claude Code conversations, the model you set here takes precedence over the one in Claude Code's user settings. You can also set `agentTower.chat.model` with **Choose Model for New Conversations**, which lists models from all agents. The command writes your Claude Code model choice to both `agentTower.chat.model` in your user settings and `model` in Claude Code's user settings. A model you pick on a Claude Code chat page updates `agentTower.chat.model` at its existing scope (user or workspace) only if the setting already names a Claude Code model.
+To start new Claude Code conversations with a fixed model, set `agentTower.chat.claudeNewConversationModel` to an alias such as `sonnet` or `opus`, or to a full model ID. To fix the effort, set `agentTower.chat.claudeNewConversationEffort` to a level the model offers: `low`, `medium`, `high`, `xhigh` or `max`. While either setting is fixed, changing that value on a chat page affects only that conversation and doesn't update Claude Code's user settings. `agentTower.chat.rememberModelPerConversation` and `agentTower.chat.rememberEffortPerConversation` apply only when you reopen an existing Claude Code conversation. See [Model and effort of new conversations](chat.md#model-and-effort-of-new-conversations).
 
 #### Per conversation
 
