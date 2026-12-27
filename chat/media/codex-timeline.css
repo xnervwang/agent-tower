@@ -369,6 +369,14 @@ body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
 body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
   font-size: 16px;
 }
+/* With the skills the turn read after the buttons (chat-log.css .reply-skills), the row is as wide as it needs up to the
+   reply's width, from the same start, and as high as its lines. */
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .reply-skills) {
+  width: fit-content;
+  max-width: calc(100% + var(--acts-out, 0px));
+  height: auto;
+  min-height: var(--acts-height, 24px);
+}
 /* Goal achieved (chat.js paintAchieved, goal-bar.js) has a line of its own under the row, from the row's start and as
    high, since the time line takes the row after the buttons; with nothing before it on that line it has no rule before
    it. The buttons' box then reaches over the time line, and lets the pointer through to it. */

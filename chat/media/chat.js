@@ -9914,6 +9914,51 @@
     else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }
     if (moved) scheduleSide();
   }
+  /* Each ended turn's line of the skills it read, by its turn. */
+  const skillLines = new Map();
+  /*
+   * "Skills:" and the skills turn `turn` read (O.turnSkills), at the end of the row of Copy and Bookmark under the
+   * turn's last reply: each skill once, in the order the turn first read it, its name a link to its SKILL.md where the
+   * page knows that file, the names going on onto more lines where the row is narrow, none cut. The line stays in sight
+   * while the buttons before it are hidden. A turn that read none, and one with no such row, has none. Drawn once the
+   * turn has ended (its figures) and again as a call of an ended turn changes (paintSkillsOf), so a turn read back from
+   * the conversation's record has it too.
+   */
+  function paintSkills(turn) {
+    const old = skillLines.get(turn);
+    const host = turn != null && endedTurns.has(turn) ? figuresHost({ turn }) : null;
+    const items = host && host.acts ? ordered.filter((e) => e.item && e.item.turn === turn).map((e) => e.item) : [];
+    const skills = items.length ? O.turnSkills(items, AGENT) : [];
+    if (!skills.length) {
+      if (old) { old.remove(); skillLines.delete(turn); }
+      return;
+    }
+    const line = old || el('span', 'reply-skills');
+    if (!old) {
+      line.addEventListener('click', (e) => {
+        const a = e.target.closest('a.reply-skill-name');
+        if (!a) return;
+        e.preventDefault();
+        api.postMessage({ type: 'openFile', path: a.dataset.path || '', line: 0, col: 0 });
+      });
+    }
+    line.replaceChildren(el('span', 'reply-skills-label', 'Skills:'));
+    skills.forEach((s, i) => {
+      const one = el('span', 'reply-skill');
+      const name = el(s.file ? 'a' : 'span', 'reply-skill-name', s.name);
+      if (s.file) { name.href = '#'; name.dataset.path = s.file; name.title = s.file; }
+      one.append(name);
+      if (i < skills.length - 1) one.append(el('span', 'reply-skills-dot', '\u00b7'));
+      line.append(document.createTextNode(' '), one);
+    });
+    if (line.parentNode !== host.acts) host.acts.append(line);
+    skillLines.set(turn, line);
+  }
+  /* The lines of the ended turns whose calls are among `items`, an update's, drawn again. */
+  function paintSkillsOf(items) {
+    const turns = new Set((items || []).filter((it) => it && it.kind === 'tool' && endedTurns.has(it.turn)).map((it) => it.turn));
+    for (const turn of turns) paintSkills(turn);
+  }
   /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
      figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
      figures row when the turn has no reply. */
@@ -11628,6 +11673,7 @@
         placeChanges();
         paintAchieved(entry, item);
         paintInterrupted(entry, item);
+        paintSkills(item.turn);
         break;
       }
       case 'other':
@@ -21099,6 +21145,7 @@
       ordered.length = 0;
       userEntries.length = 0;
       turnLast.clear();
+      skillLines.clear();
       turnSent.clear();
       turnStamps.clear();
       toRender.clear();
@@ -21164,6 +21211,7 @@
       if (map) takeMap(map);
       if (wasAtBottom) scheduleEnd();
       else if ((m.items || []).length) noteBelow();
+      paintSkillsOf(m.items);
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();

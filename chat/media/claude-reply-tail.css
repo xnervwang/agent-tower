@@ -65,3 +65,11 @@ body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .meta {
 body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .reply-acts {
   margin: var(--acts-gap, 3px) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto;
 }
+/* With the skills the turn read after the buttons (chat-log.css .reply-skills), the row is as wide as it needs up to the
+   reply's width, still at its right end, and as high as its lines. */
+body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .reply-acts:has(> .reply-skills) {
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--acts-height, 24px);
+}

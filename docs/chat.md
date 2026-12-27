@@ -496,6 +496,8 @@ The row of the call that loads a skill names it:
 | OpenCode | A call of its `skill` tool | `skill` and the skill's name |
 | Antigravity | A read of the skill's `SKILL.md` in a folder Antigravity loads skills from | `Skill` and the skill's name; click the name to open the file |
 
+Under the turn's last reply, after **Copy** and **Bookmark**, `Skills:` lists each skill the turn read once, in the order it first read it, a Claude Code subagent's included; a turn that read none has no such line. Click a name to open that skill's `SKILL.md`; a name that isn't a link is one whose file the agent didn't give.
+
 #### Command output and diffs
 
 A long command output shows some of its lines and a count of the others, such as `395 more lines`. Select the count, or **Show more** under a box with a line cut short, to see more of it, and **Show less** to fold it again.

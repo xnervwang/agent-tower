@@ -781,7 +781,7 @@ function updatePart(agent, mode) {
     if (item.kind === 'text' && item.text !== e.full) { e.full = item.text; ctx.textGrew(e); }
   };
   ctx.applyHead = (h) => { ctx.head = h; if (h.status === 'idle') ctx.turnEnded(); };
-  for (const k of ['takeMap', 'scheduleEnd', 'noteBelow', 'noteAsks', 'paintHookWarning']) ctx[k] = () => {};
+  for (const k of ['takeMap', 'scheduleEnd', 'noteBelow', 'noteAsks', 'paintHookWarning', 'paintSkillsOf']) ctx[k] = () => {};
   vmod.runInNewContext(`${decl}\n${part}\nfunction take(m) { if (m.type === 'none') { ${branch}} }\nthis.heldReply = heldReply; this.textGrew = textGrew; this.turnEnded = turnEnded; this.take = take;`, ctx);
   return { ctx, c };
 }

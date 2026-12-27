@@ -2441,6 +2441,37 @@ async function skill(t) {
   await closeTab(call, uri);
 }
 
+/* ---------- turn-skills-codex ---------- */
+
+/* A Codex turn that reads two skills' SKILL.md, one by its whole path and one by its path in the folder the command ran
+   in, and a file, then replies: under the reply, after its Copy, Bookmark and …, the line "Skills: release-notes ·
+   deploy-check", each name a link to the SKILL.md the command read (lib/turn-skills.js). */
+const TURN_SKILLS_REPLY = 'Release notes written; the deploy check passed.';
+async function turnSkills(t) {
+  const { call, check, shot, until } = t;
+  const { readLines, checkLine } = require('./turn-skills');
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for the line of the skills a turn read')) return;
+  const { chat, uri } = opened;
+  await pageSettled(t, chat);
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Write the release notes and check the deploy.', at: at(1) }, { type: 'turnStart', turnId: 'ts1', at: at(1) },
+    ...readOf('ts-a', SKILL_FILE, '/work/app', at(2)), ...readOf('ts-b', '.agents/skills/deploy-check/SKILL.md', '/work/app', at(4)),
+    ...readOf('ts-c', '/work/app/CHANGELOG.md', '/work/app', at(6)),
+    { type: 'text', delta: TURN_SKILLS_REPLY, at: at(8) }, { type: 'turnEnd', turnId: 'ts1', reason: 'endTurn', at: at(9) },
+  ], now));
+  const lines = await until(async () => { const l = await chat.evaluate(readLines).catch(() => []); return l.length ? l : null; }, 10000, 200) || await chat.evaluate(readLines);
+  const line = checkLine(check, lines, [['release-notes', SKILL_FILE], ['deploy-check', '/work/app/.agents/skills/deploy-check/SKILL.md']], 'Codex');
+  check(!!line && line.lines === 1, 'Codex: the line has room on one line after the buttons', line);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('turn-skills-codex', { features: ['turn-skills-line'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation in a dark theme: the message "Write the release notes and check the deploy.", the rows "Read Release Notes skill", "Read Deploy Check skill" and "Read CHANGELOG.md", the reply "${TURN_SKILLS_REPLY}", and under it on the left the Copy, Bookmark and … icons followed by "Skills:" in grey and "release-notes · deploy-check" in the blue of a link. Not: the names over the icons, cut off, or on a line of their own away from the icons.` });
+  await closeTab(call, uri);
+}
+
 /* The rows the looks of the last turn are drawn in (each with the photo icon a look's row has): its words, whether it is
    the gallery's row (cx-gallery), open (cx-gallery-open), put away (cx-gallery-more) and shown, the images in its
    gallery, the figures over it and whether its head says it is open; and whether the reply has come. */
@@ -2570,4 +2601,4 @@ const standInDropped = (run) => async (t) => {
    goes back to its default (standInDropped), which a step that returned early left on its stand-in. */
 module.exports = { plan: standInDropped(ownTabsClosed(plan, closePlanTabs)), cards: standInDropped(ownTabsClosed(cards)),
   commands: standInDropped(ownTabsClosed(commands)), requests: standInDropped(ownTabsClosed(requests)), thinking: standInDropped(ownTabsClosed(thinking)),
-  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), focus: standInDropped(ownTabsClosed(focus)), skill: standInDropped(ownTabsClosed(skill)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), focus: standInDropped(ownTabsClosed(focus)), skill: standInDropped(ownTabsClosed(skill)), turnSkills: standInDropped(ownTabsClosed(turnSkills)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
