@@ -499,6 +499,8 @@ const PROMPTS = [
   [/^Use the supervise_manage tool to (take|drop) (\S+)\.$/, (m, t) => supervising(t, 'manage', { op: m[1], key: m[2] }, /^Done/)],
   [/^Use the supervise_manage tool to turn (all|new) (on|off)\.$/, (m, t) => supervising(t, 'manage', { op: m[1], value: m[2] }, /^Done/)],
   [/^Use the supervise_peek tool to read (\S+)\.$/, (m, t) => supervising(t, 'peek', { key: m[1] }, /^(?!Not done)/)],
+  /* supervise_open in a new worktree, as a supervisor asks for one. */
+  [/^Use the supervise_open tool to open (.+?) in the new worktree (\S+) with this message: ([\s\S]+)$/, (m, t) => supervising(t, 'open', { folder: m[1], worktree: m[2], text: m[3] }, /^Opened/)],
   [/^Use the list_conversations tool\.$/, (m, t) => {
     const call = t.id('msg');
     return [
