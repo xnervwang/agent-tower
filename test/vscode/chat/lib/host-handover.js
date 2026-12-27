@@ -283,6 +283,13 @@ async function round(t, n, mix) {
     const s2 = await work(busy, ask, ocWait);
     mark(`after the swap: command running ${s2.running}, Claude Code permission waiting ${s2.asking}, OpenCode permission waiting ${s2.ocAsking}, command's page ${JSON.stringify(s2.busy)}`);
     check(s2.running && s2.asking && s2.ocAsking, `${label}: after the swap the command still runs and both permissions still wait, on their pages`, s2);
+    /* The idle Claude Code conversation, whose tab was open before the update, shows its earlier messages once the
+       window is back. The earlier host hands an idle one over at once: the newer host relays it from that host, then
+       takes it on and gives its events anew, which its page is drawn from whenever they come while the page opens
+       (chat/src/host/reset-history.js). */
+    const shown = !!(await answered(idle.id, 'idlebefore', 2, PAGE_BACK_MS));
+    mark(`after the swap the idle Claude Code page shows its earlier messages: ${shown}`);
+    check(shown, `${label}: after the swap the idle Claude Code conversation's page shows its earlier messages`);
     if (mix) {
       mark('installing the released package back');
       const r2 = install(older);
