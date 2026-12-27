@@ -819,8 +819,11 @@ function start(context, log, gate, channel, core) {
       let took = () => [];
       /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
       let historyFailed = '';
-      /* Events the host gives anew from here on, until its page is made, are what that page is made from. */
-      const anew = resets.watch(id);
+      /* Drawn as the grey lines a page's noteLine() draws, where the conversation goes on from. */
+      const noted = openSaid.map((t) => ({ type: 'other', kind: 'localCommand', title: t, at: Date.now() }));
+      /* Events the host gives anew from here on, until its page is made, are what that page is made from, these lines
+         after them. */
+      const anew = resets.watch(id, noted);
       openingStages.set(id, 'its history');
       try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
@@ -829,8 +832,7 @@ function start(context, log, gate, channel, core) {
         const achieved = await Promise.resolve().then(() => inner.achievedGoal()).catch(() => null);
         if (achieved && typeof achieved === 'object') events = [...(Array.isArray(events) ? events : []), { type: 'goal', achieved }];
       }
-      /* Drawn as the grey lines a page's noteLine() draws, where the conversation goes on from. */
-      if (openSaid.length) events = [...(Array.isArray(events) ? events : []), ...openSaid.map((t) => ({ type: 'other', kind: 'localCommand', title: t, at: Date.now() }))];
+      if (noted.length) events = [...(Array.isArray(events) ? events : []), ...noted];
       /* Loads the model list too: drawing a restored reply's context share needs the model's context window. A Codex
          conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
          ran with, and the page lists the models once they come. */
