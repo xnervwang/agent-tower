@@ -97,6 +97,7 @@ const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choi
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, hasMessages, keepEarlier } = require('./src/host/history');
+const { createResets } = require('./src/host/reset-history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
@@ -777,6 +778,10 @@ function start(context, log, gate, channel, core) {
      tab gave up, as stuck, may end with the very object a later one was handed, which the backend gives each opening
      of a conversation it has open, and is not disposed then (session-manager.js abandon()). */
   const innerOf = new WeakMap();
+  /* Where the events the conversation host gives a conversation anew go: its entry, a conversation still opening, and
+     the pages that show it (src/host/reset-history.js). */
+  const resets = createResets({ historyFor, entryOf: (id) => (manager ? manager.get(id) : null),
+    pagesOf: (id) => [...chats].filter((c) => !c.disposed && c.conversation && c.conversation.id === id) });
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
@@ -814,6 +819,8 @@ function start(context, log, gate, channel, core) {
       let took = () => [];
       /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
       let historyFailed = '';
+      /* Events the host gives anew from here on, until its page is made, are what that page is made from. */
+      const anew = resets.watch(id);
       openingStages.set(id, 'its history');
       try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
@@ -860,7 +867,8 @@ function start(context, log, gate, channel, core) {
         answer: (requestId) => saveEdited().then(() => conv.respond(requestId, 'allowOnce')), log });
       const since = took();
       events = [...events, ...since];
-      conv.saved = historyFor(events);
+      conv.saved = anew.given() || historyFor(events);
+      anew.hand(conv);
       conv.historyFailed = historyFailed;
       /* What the engine sent while the history was read, such as the background terminals Codex reports for a
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
@@ -1096,12 +1104,11 @@ function start(context, log, gate, channel, core) {
   /* The conversation host gave a conversation's events anew (it restarted, or reloaded it for another window): its
      pages draw it again from them. */
   subs.push(backend.onDidReset(({ id, events }) => {
-    const shown = historyFor(events);
-    const e = manager.get(id);
-    if (e) { e.conversation.saved = shown; if (typeof e.conversation.dropLate === 'function') e.conversation.dropLate(); }
-    for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id) c.replaceHistory(shown.events);
-    log(`${id} was drawn again from the conversation host's events`);
+    const drawn = resets.reset({ id, events });
+    log(`${id} was drawn again from the conversation host's events (${Array.isArray(events) ? events.length : 0}, on ${drawn} page(s))`);
   }));
+  /* An opening whose entry is made: what the host gives anew goes to that entry from now on. */
+  subs.push(manager.onDidChange((e) => { const id = e && e.sessionId; if (id && manager.get(id)) resets.opened(id); }));
   /* The chimes: agentTower.chat.chime where it is set, else what the toolbar's note button last chose in this editor.
      The button sets the setting, so that every window follows it. */
   let soundOn = memo ? memo.get(SOUND_KEY, true) !== false : true;
@@ -3959,6 +3966,11 @@ function start(context, log, gate, channel, core) {
       if (!page || typeof ctx.text !== 'string') return false;
       page.quote(ctx.text);
       return true;
+    }),
+    /* Archive Closed Rows on the plan bar's menu, for the conversation the page shows (chat/src/host/plan-bar.js). */
+    vscode.commands.registerCommand(`${brand.prefix}.archiveClosedRows`, (ctx) => {
+      const id = ctx && typeof ctx.agentTowerChatSession === 'string' ? ctx.agentTowerChatSession : '';
+      return id ? planBar.archive(id) : false;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.askAboutSelection`, (ctx) => {
       const page = menuPage(ctx);

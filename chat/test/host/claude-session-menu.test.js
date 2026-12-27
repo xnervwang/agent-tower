@@ -152,7 +152,7 @@ test('a Codex page\'s menu is as it was: Cut, Copy and Paste on a link too, Fork
 
 test('as the menu opens, the page tells it whether the conversation is a Codex one', () => {
   const page = chatText.script();
-  assert.match(page, /JSON\.stringify\(P\.menuContext\(\{ file, link: fileEl \? file : href, selected, session: menuSession, aside: asksAside\(\),\n\s*codex: LOOK === 'codex' \}\)\)/);
+  assert.match(page, /JSON\.stringify\(P\.menuContext\(\{ file, link: fileEl \? file : href, selected, session: menuSession, aside: asksAside\(\),\n\s*codex: LOOK === 'codex', planBar \}\)\)/);
   assert.match(page, /const AGENT = document\.body\.dataset\.agent \|\| 'OpenCode';/, 'the agent the page names itself by');
 });
 

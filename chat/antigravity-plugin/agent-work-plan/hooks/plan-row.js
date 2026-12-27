@@ -13,6 +13,7 @@
  *                          [--awaits KEY|ROW [--awaits-title TEXT]]
  *   plan-row.js PLAN summary TEXT
  *   plan-row.js PLAN status --doing TEXT --progress TEXT --next TEXT
+ *   plan-row.js PLAN archive
  *
  * ROW is the number shown in front of a row, closed rows counted: 3 is the third row at the top, 2.1 the first one under
  * the second. `--awaits` names what a `waiting` row waits for: another conversation by its key, or another row of this
@@ -38,6 +39,11 @@
  * all closed and were closed more than ARCHIVE_AFTER ago goes to the archive, with a placeholder left in its place. Before
  * a command changes a row, or adds one under it, that row is put back if it or a row above it was moved; at the end of
  * the command it goes back to the archive if it is still closed and old enough.
+ *
+ * `archive` changes no row and moves those subtrees at once: every one whose rows are all closed, however recently, and
+ * one whose closed rows carry no time as well. It is the same move with the day taken out, which Agent Tower's Archive
+ * Closed Rows runs for the user. It says how many rows it moved on its first line, "moved N closed row(s) ...", or
+ * NOT_MOVED, and writes nothing when there is nothing to move.
  *
  * The two files are written in the order that keeps every row in at least one of them for a reader of the plan such as
  * the Agent Tower views: the archive with the rows newly moved into it first, then the plan, then the archive without the
@@ -1315,28 +1321,33 @@ function bring_back(nodes, number, kept, back) {
 }
 
 /* The newest time a row in `node`'s subtree was closed, in epoch seconds, or null when some row in it is open or
-   has no time. Placeholders below it were closed long enough ago to have been moved already. */
-function closed_since(node) {
+   has no time. Placeholders below it were closed long enough ago to have been moved already. With `untimed` given, a
+   closed row with no time counts as closed at that time instead. */
+function closed_since(node, untimed = null) {
   if (!isDict(node) || !CLOSED_STATES.includes(getd(node, 'state'))) return null;
   let newest = epoch(getd(node, 'closed')) || epoch(getd(node, 'since'));
-  if (none(newest)) return null;
+  if (none(newest)) {
+    if (none(untimed)) return null;
+    newest = untimed;
+  }
   for (const child of children(node)) {
     if (archived(child) || !isDict(child)) continue;
-    const at = closed_since(child);
+    const at = closed_since(child, untimed);
     if (at === null) return null;
     newest = Math.max(newest, at);
   }
   return newest;
 }
 
-/* Replace with placeholders the subtrees closed before `before`, recording them in `moved` by row number. */
-function move_out(nodes, prefix, before, moved) {
+/* Replace with placeholders the subtrees closed before `before`, recording them in `moved` by row number. `untimed` is
+   closed_since's. */
+function move_out(nodes, prefix, before, moved, untimed = null) {
   const list = Array.isArray(nodes) ? nodes : [];
   for (let i = 0; i < list.length; i += 1) {
     const node = list[i];
     if (!isDict(node) || archived(node)) continue;
     const num = prefix + String(i + 1);
-    const at = closed_since(node);
+    const at = closed_since(node, untimed);
     if (at !== null && at < before) {
       const copy = copyDict(node);
       copy.row = num;
@@ -1344,8 +1355,31 @@ function move_out(nodes, prefix, before, moved) {
       let title = collapse(pyStr(getd(node, 'title', '')));
       if (cpLength(title) > ARCHIVED_TITLE_CHARS) title = `${cpHead(title, ARCHIVED_TITLE_CHARS - 1)}\u2026`;
       list[i] = { title, state: getd(node, 'state'), archived: true };
-    } else move_out(getd(node, 'children'), `${num}.`, before, moved);
+    } else move_out(getd(node, 'children'), `${num}.`, before, moved, untimed);
   }
+}
+
+/* How many rows the subtrees in `moved` hold, the placeholders of rows moved before left out. */
+function moved_count(moved) {
+  const rows = (node) => 1 + children(node).reduce((n, c) => n + (isDict(c) && !archived(c) ? rows(c) : 0), 0);
+  return Object.keys(moved).reduce((n, k) => n + rows(moved[k]), 0);
+}
+
+// What `archive` says when no row could be moved.
+const NOT_MOVED = 'moved no rows: every closed row is in the archive already or has an open row under it';
+
+/* What `archive` says it did: how many rows it moved and the subtrees they were in, by the numbers of their top rows in
+   the plan's order. An object lists keys such as "5" before "4.2", so the numbers are put in order here. */
+function archive_said(moved) {
+  const n = moved_count(moved);
+  if (!n) return NOT_MOVED;
+  const parts = (k) => k.split('.').map(pyIntStr);
+  const order = (a, b) => {
+    const x = parts(a), y = parts(b);
+    for (let i = 0; i < Math.min(x.length, y.length); i += 1) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+    return x.length - y.length;
+  };
+  return `moved ${n} closed row${n === 1 ? '' : 's'} to the archive: ${Object.keys(moved).sort(order).join(', ')}`;
 }
 
 function run(args) {
@@ -1398,9 +1432,16 @@ function change(path, args) {
     if (truthy(number)) bring_back(plan.nodes, number, kept, back);
   }
   const told = {};
-  let said = edit(plan, args, told);
+  const archiving = attr(args, 'action') === 'archive';
+  let said = archiving ? '' : edit(plan, args, told);
   const moved = {};
-  move_out(plan.nodes, '', Date.now() / 1000 - ARCHIVE_AFTER, moved);
+  // The archive action moves every closed subtree, as if it had closed more than ARCHIVE_AFTER ago.
+  if (archiving) move_out(plan.nodes, '', Infinity, moved, -Infinity);
+  else move_out(plan.nodes, '', Date.now() / 1000 - ARCHIVE_AFTER, moved);
+  if (archiving) {
+    said = archive_said(moved);
+    if (!Object.keys(moved).length) return said;
+  }
   if (Object.keys(moved).length) M.save_archive(path, merged(kept(), moved));
   save(path, plan);
   // Only rows put back and still in the plan have to leave the archive.
@@ -1553,6 +1594,8 @@ function main(argv = process.argv.slice(2), io = DEFAULT_IO) {
   STATUS_PARTS.forEach((part, i) => {
     status.add_argument(`--${part}`, { required: true, help: `${says[i]} (at most ${BRIEF_WIDTH[part]} wide)` });
   });
+  actions.add_parser('archive', { help: 'move every closed row with no open row under it to the archive now, rather '
+    + 'than a day after it closed' });
   const args = parser.parse_args(argv);
   try {
     io.out(`${run(args)}\n`);
@@ -1566,8 +1609,8 @@ function main(argv = process.argv.slice(2), io = DEFAULT_IO) {
 
 Object.assign(module.exports, {
   WAITING_ON_NONE, Refused, find, enter, note, detail, hold, target_of, awaited, aim, fitted, brief, NEWER, load, save,
-  load_archive, save_archive, bring_back, closed_since, move_out, run, CREATES, change, AWAITS_HINT, edit, who_of, path_of,
-  awaits_args, main,
+  load_archive, save_archive, bring_back, closed_since, move_out, moved_count, NOT_MOVED, archive_said, run, CREATES, change,
+  AWAITS_HINT, edit, who_of, path_of, awaits_args, main,
 });
 
 if (require.main === module) run_cli(main);

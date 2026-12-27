@@ -66,7 +66,7 @@ module.exports = {
       check(!!box && box.title === 'The conversation whose list this is' && box.chosen === 'The conversation in front' && box.all[0] === 'The conversation in front'
         && sameList(box.all.slice(1).sort(), ['Docs pass (Codex)', 'Port the parser (Codex)', 'Release supervisor (Codex)']),
       'a Supervisor box at the top offers The conversation in front, chosen, and each conversation that can supervise as its title and agent', box);
-      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, the title in full, followed on the same line, or together on the line under it where the line has no room for them, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Managed by Release supervisor: 0, the title in full, followed on the same line, or together on the line under it where the line has no room for them, by two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and the button Archive closed rows, greyed out. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* Where the heading's line has no room for the whole title, the panel cuts it to the letters that fit: its box hides
          no letter, the colon comes right after the ellipsis, and the whole title is its hover. */
@@ -96,6 +96,27 @@ module.exports = {
       });
       check(/^Managed by Release supervisor: 1/.test(count) && !!icon && icon.w === 16 && icon.h === 16 && icon.after && icon.gold && !icon.crown,
         "and the heading counts it, the supervisor now with its gold crown icon drawn right after its title", { count, icon });
+      /* Archive closed rows hands the core the conversations on the list, whose one dialog lists each with rows to move.
+         Port the parser gets a plan with a closed row for it. The stand-in's conversation ids are not of the shape a Codex
+         plan is named by, so once Archive is chosen the notice says Port the parser was not archived and why;
+         test/parts/46s-archive-closed-rows.js archives real plans. The plan goes again after. */
+      const archive = () => f.evaluate(() => { const b = document.querySelector('button[data-act="archivePlans"]'); return b ? { text: b.textContent, off: b.disabled, hover: b.title } : null; });
+      const archiveOn = await until(async () => { const b = await archive(); return b && !b.off && b; }, 10000, 300);
+      check(!!archiveOn && archiveOn.text === 'Archive closed rows' && /^Moves the closed rows of the plans of the conversations on this list/.test(archiveOn.hover),
+        'with a conversation on the list, Archive closed rows in the heading can be pressed, and its hover says what it does', archiveOn || await archive());
+      const svpPlan = path.join(profile.plans, 'svp-a.json');
+      writePlan('svp-a', { nodes: [{ title: 'Read the old parser', state: 'done', since: iso(Date.now() - 60e3), closed: iso(Date.now() - 60e3) },
+        { title: 'Port the parser', state: 'doing', since: iso(Date.now() - 60e3) }] });
+      try {
+        await f.click('button[data-act="archivePlans"]');
+        const asked = await until(dialog, 10000, 200);
+        check(!!asked && asked.message === 'Archive 1 closed row of 1 conversation?' && asked.detail.includes('"Port the parser": 1 closed row')
+          && asked.detail.includes('closed folder beside it') && asked.buttons.includes('Archive'),
+        'a press opens one dialog that lists each conversation on the list with rows to move and how many, and where they go', asked);
+        await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Archive$/ }).first().click({ timeout: 10000 });
+        const archived = await toastWith('Not archived: "Port the parser"');
+        check(!!archived, 'Archive there runs Archive Closed Rows on those plans, whose notice names the one its plugin refused', archived || await toasts());
+      } finally { fs.rmSync(svpPlan, { force: true }); fs.rmSync(path.join(profile.plans, 'closed', 'svp-a.json'), { force: true }); }
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor: 1, the title in full with a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
@@ -224,19 +245,19 @@ module.exports = {
         }
         return pageWidth();
       };
-      /* The title as drawn, where the four controls are (`beside` its words when all four are on their line, `under` when
-         all four are below it, `split` otherwise) and how far the furthest of them reaches past the panel's padding. */
+      /* The title as drawn, where the five controls are (`beside` its words when all five are on their line, `under` when
+         all five are below it, `split` otherwise) and how far the furthest of them reaches past the panel's padding. */
       const headAt = () => bounded(f.evaluate(() => {
         const who = document.querySelector('#body .who'), t = who && who.querySelector('.t');
         const parts = [...document.querySelectorAll('#body .head label.every, #body .head .acts button')].map((e) => e.getBoundingClientRect());
-        if (!t || parts.length !== 4) return null;
+        if (!t || parts.length !== 5) return null;
         const w = who.getBoundingClientRect(), mid = (r) => (r.top + r.bottom) / 2;
         const right = Math.max(w.right, ...parts.map((r) => r.right));
         return { width: innerWidth, title: t.textContent, full: t.dataset.full || t.textContent,
           place: parts.every((r) => Math.abs(mid(r) - mid(w)) < 4) ? 'beside' : parts.every((r) => r.top >= w.bottom - 1) ? 'under' : 'split',
           over: Math.round((right - (document.body.getBoundingClientRect().right - parseFloat(getComputedStyle(document.body).paddingRight))) * 10) / 10 };
       }), 'reading the heading of the panel');
-      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor: 1 with the title in full, not cut short by an ellipsis, and a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows, each on one line ending with its time and a small mark of two sheets of paper with a number (2 for Port the parser, 1 for Docs pass), inside the view; where the line is short of room the row's title is cut with an ellipsis, not the mark.` });
+      const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor: 1 with the title in full, not cut short by an ellipsis, and a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. The two switches, All, including new ones and New conversations, the buttons Select all and Clear, and the button Archive closed rows come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows, each on one line ending with its time and a small mark of two sheets of paper with a number (2 for Port the parser, 1 for Docs pass), inside the view; where the line is short of room the row's title is cut with an ellipsis, not the mark.` });
       const seenAt = [];
       let stuck = null;
       try {
@@ -454,7 +475,7 @@ module.exports = {
       const boxLeft = await f.evaluate(() => !!document.querySelector('select[data-subject]'));
       check(!!alone && alone.includes('No other conversation is open in a VS Code window or running in the background.') && !boxLeft,
         'with the other conversations closed, the panel says no other conversation is open in a VS Code window or running in the background, with no Supervisor box', alone || await panelText());
-      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches and the buttons Select all and Clear, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row, and no checkbox but the two switches.' },
+      await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches, the buttons Select all and Clear, and the button Archive closed rows, greyed out, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row, and no checkbox but the two switches.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* Its agent no longer offers it as a supervisor: the panel says so of it by its title. */
       await src('return src.configure({ supervise: false });');

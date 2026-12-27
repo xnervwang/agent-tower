@@ -1105,6 +1105,9 @@ function model_choice(c) {
  *
  *   {"title": TITLE CUT TO ARCHIVED_TITLE_CHARS, "state": "done" or "dropped", "archived": true}
  *
+ * `plan-row.js PLAN archive`, which Agent Tower's Archive Closed Rows runs, moves the same subtrees at once, without
+ * waiting the day, into the same file with the same placeholders.
+ *
  * Agents and hooks read the plan only. The Agent Tower views read both and show the rows as they were. A placeholder
  * read without its archive is a closed row with a short title.
  */
