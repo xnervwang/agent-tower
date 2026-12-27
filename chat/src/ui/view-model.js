@@ -3107,6 +3107,14 @@ function reduce(s, ev, now) {
       return replace(s, ended, { outcome: ev.outcome, cut: flag(ev.outcome === 'interrupted' && ev.cut), beforeRun: flag(ev.outcome === 'interrupted' && ev.beforeRun), reason: undefined, unrecorded: undefined });
     }
 
+    case 'toolSkill': {
+      /* The SKILL.md of the skill a Claude Code Skill call loaded (src/engines/claude/mapper.js skillFileOf), which the
+         page links from the skills the turn read (media/agent-own.js turnSkills). */
+      if (s.engine !== 'claude' || typeof ev.file !== 'string' || !ev.file) return s;
+      const loaded = (s.turn && s.turn.tools[ev.id]) || (lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id) || {}).id;
+      return loaded ? replace(s, loaded, { skillFile: clip(ev.file, 4096) }) : s;
+    }
+
     case 'permission': {
       s = askTurn(s, at, ev);
       const req = ev.request || {};

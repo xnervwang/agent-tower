@@ -452,17 +452,82 @@
   /* The calls of Antigravity's that read a file, by their names: the protocol's kind of a read call, and agy's own. */
   const AGY_READS = new Set(['read', 'read_file', 'view_file']);
   const AGY_PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path', 'AbsolutePath', 'absolutePath'];
-  /* The row of an Antigravity call that reads a skill's SKILL.md (agySkillOf): "Skill" and the skill's name, as a
-     Claude Code page heads a call of its Skill tool, { name, summary, skill }; null for any other call. */
-  function agySkillRow(item) {
+  /* A call's input as an object, from the object or the JSON text the row keeps; {} for none. */
+  const inputOf = (it) => {
+    let v = {};
+    try { v = typeof it.input === 'string' && it.input.trim() ? JSON.parse(it.input) : it.input; } catch (_) { v = {}; }
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  };
+  /* The skill an Antigravity call reads the SKILL.md of (agySkillOf) and that file's path, { skill, path }; null for
+     any other call. */
+  function agySkillRead(item) {
     const it = item && typeof item === 'object' ? item : {};
     const read = AGY_READS.has(String(it.name || '')) || (!!it.display && it.display.kind === 'read');
     if (it.kind !== 'tool' || !read || it.change) return null;
-    let input = {};
-    try { input = typeof it.input === 'string' && it.input.trim() ? JSON.parse(it.input) : (it.input && typeof it.input === 'object' ? it.input : {}); } catch (_) { input = {}; }
-    const fromInput = input && typeof input === 'object' ? AGY_PATH_KEYS.map((k) => input[k]).find((v) => typeof v === 'string' && v) : '';
-    const name = agySkillOf((it.file && typeof it.file.path === 'string' && it.file.path) || fromInput || '');
-    return name ? { name: 'Skill', summary: name, skill: name } : null;
+    const input = inputOf(it);
+    const path = (it.file && typeof it.file.path === 'string' && it.file.path) || AGY_PATH_KEYS.map((k) => input[k]).find((v) => typeof v === 'string' && v) || '';
+    const skill = agySkillOf(path);
+    return skill ? { skill, path } : null;
+  }
+  /* The row of an Antigravity call that reads a skill's SKILL.md (agySkillOf): "Skill" and the skill's name, as a
+     Claude Code page heads a call of its Skill tool, { name, summary, skill }; null for any other call. */
+  function agySkillRow(item) {
+    const read = agySkillRead(item);
+    return read ? { name: 'Skill', summary: read.skill, skill: read.skill } : null;
+  }
+
+  /* Path `p` of a file read in folder `cwd` as a whole path, its "." and ".." parts worked out (pathParts): from the
+     root, the home folder (~) or a drive as `p` is, or else from `cwd`; '' for none. */
+  function wholePath(p, cwd) {
+    const s = String(p || '').replace(/\\/g, '/').trim();
+    if (!s) return '';
+    const from = /^(?:\/|~(?:\/|$)|[A-Za-z]:\/)/.test(s) ? s : cwd ? String(cwd).replace(/\\/g, '/') : '';
+    const parts = pathParts(s, cwd);
+    return from.startsWith('/') ? `/${parts.join('/')}` : parts.join('/');
+  }
+  /*
+   * The skills a turn read, from its rows `items` in their order, for the line after the turn's Copy and Bookmark:
+   * [{ name, file }], each skill once, in the order the turn first read it, `file` its SKILL.md ('' where the page does
+   * not know it). `agent` is the page's agent. A Claude Code page counts its Skill calls (the skill without a leading
+   * "/", its SKILL.md the one the program loaded, `skillFile`) and the Skill calls of the subagents its calls started,
+   * as its folded rows count a subagent's calls with the turn's; an OpenCode page its skill tool's calls (the skill and
+   * the file its result names, `display.skill`, else the skill its input names); a Codex page each read of a skill's
+   * own SKILL.md (codexSkillOf), named by the skill's folder; an Antigravity page each read of one (agySkillRead). A
+   * call that failed or still runs read none.
+   */
+  function turnSkills(items, agent) {
+    const out = [];
+    const add = (name, file) => {
+      const n = String(name || '').trim();
+      if (!n) return;
+      const had = out.find((x) => x.name === n);
+      if (!had) out.push({ name: n, file: file || '' });
+      else if (!had.file && file) had.file = file;
+    };
+    const string = (v) => (typeof v === 'string' ? v : '');
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || it.kind !== 'tool' || it.state !== 'done') continue;
+      if (agent === 'Claude Code') {
+        if (it.name === 'Skill') add(string(inputOf(it).skill).trim().replace(/^\//, ''), string(it.skillFile));
+        const steps = it.child && Array.isArray(it.child.entries) ? it.child.entries : [];
+        for (const e of steps) if (e && e.kind === 'tool' && e.name === 'Skill' && e.state === 'done' && e.head) add(string(e.head.skill).trim().replace(/^\//, ''), '');
+      } else if (agent === 'OpenCode') {
+        const loaded = it.display && it.display.skill && typeof it.display.skill === 'object' ? it.display.skill : null;
+        if (loaded) add(string(loaded.name), string(loaded.file));
+        else if (it.name === 'skill') { const i = inputOf(it); add(string(i.name) || string(i.id), ''); }
+      } else if (agent === 'Codex') {
+        const cwd = commandCwd(it.input);
+        for (const a of Array.isArray(it.actions) ? it.actions : []) {
+          if (!a || a.type !== 'read') continue;
+          const skill = codexSkillOf(a.path || a.name, cwd);
+          if (skill && skill.definition) add(skill.id, wholePath(a.path || a.name, cwd));
+        }
+      } else if (agent === 'Antigravity') {
+        const read = agySkillRead(it);
+        if (read) add(read.skill, wholePath(read.path, ''));
+      }
+    }
+    return out;
   }
 
   /* The name and summary a call's row shows in Codex's words, or null for the call's own: a command Codex read as
@@ -589,5 +654,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, codexSkillOf, codexSkillName, codexSkillRead, agySkillOf, agySkillRow, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout, mcpAsk };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, codexSkillOf, codexSkillName, codexSkillRead, agySkillOf, agySkillRow, agySkillRead, turnSkills, wholePath, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout, mcpAsk };
 }));

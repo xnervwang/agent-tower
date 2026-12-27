@@ -1,0 +1,20 @@
+{
+  "id": "turn-skills-line",
+  "what": "On every agent's page, under a turn's last reply and after its Copy and Bookmark, the line Skills: with the skills the turn read, each once in the order it first read it and a link to its SKILL.md: a Claude Code page's Skill calls (and its subagents'), an OpenCode page's skill tool calls, a Codex or Antigravity page's reads of a skill's SKILL.md; none for a turn that read no skill; the names going on onto more lines in a narrow log",
+  "steps": [
+    "turn-skills-claude",
+    "turn-skills-codex",
+    "turn-skills-opencode",
+    "turn-skills-antigravity"
+  ],
+  "looks": [
+    "turn-skills-claude",
+    "turn-skills-narrow",
+    "turn-skills-codex",
+    "turn-skills-opencode",
+    "turn-skills-antigravity"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
