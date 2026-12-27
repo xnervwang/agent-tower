@@ -187,12 +187,12 @@ module.exports = async ({ eq, tmp, root, note }) => {
       fs.existsSync(wt('failed')), branch('failed'), trees()], ['notReceived', true, false, '', 4],
     'when the conversation does not start, the worktree and its branch are taken back');
 
-    /* ── without --worktree a tab needs a window whose first folder is the folder; the conversation does not ── */
+    /* ── without --worktree a tab needs a window whose workspace holds the folder; the conversation does not ── */
     windowEntry([repo]);
     log.created.length = 0;
     const inBeside = await open(beside, { tab: true });
-    eq([inBeside && inBeside.outcome, /^no VS Code window has .* as its first folder, so no tab can open there; open it without a tab$/.test((inBeside && inBeside.reason) || ''), log.created], ['refused', true, []],
-      'an --open --tab without --worktree needs a window whose first folder is that folder, and starts nothing without one');
+    eq([inBeside && inBeside.outcome, /^no VS Code window has .* among its workspace folders or under one of them, so no tab can open there; open it without a tab$/.test((inBeside && inBeside.reason) || ''), log.created], ['refused', true, []],
+      'an --open --tab without --worktree needs a window whose workspace holds that folder, and starts nothing without one');
     const noTab = await open(beside);
     eq([said(noTab), noTab && noTab.shown, log.created], [['submitted', ''], 'none', [beside]], 'with no tab it is started there all the same, though no window has that folder');
   } finally {

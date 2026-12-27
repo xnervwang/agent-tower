@@ -430,10 +430,13 @@ Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
 - `--show`: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
   window comes to the front.
 
-With `--open`, either option needs a VS Code window whose first folder is `<folder>` (with `--worktree`, a working tree
-of that repository); without one, the script starts nothing and prints `Not done: no VS Code window has <folder> as its
-first folder, so no tab can open there; open it without a tab` (with `--worktree`: `Not done: no VS Code window has a
-folder of the git repository of <folder> as its first folder, so no tab can open there; open it without a tab`).
+With `--open` or `--resume`, either option needs a VS Code window whose workspace folders hold `<folder>` (one of them is
+`<folder>` or a folder above it; with `--worktree`, a window whose first folder is a working tree of that repository).
+The tab opens in the window that holds it most closely. With no such window, `--open` starts nothing and prints `Not
+done: no VS Code window has <folder> among its workspace folders or under one of them, so no tab can open there; open
+it without a tab` (with `--worktree`: `Not done: no VS Code window has a folder of the git repository of <folder> as its
+first folder, so no tab can open there; open it without a tab`); `--resume` still sends the message, with no tab, and
+its answer says that no tab was opened and why.
 
 The script prints one of these:
 

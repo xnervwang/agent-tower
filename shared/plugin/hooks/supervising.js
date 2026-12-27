@@ -903,10 +903,10 @@ function in_worktree(result) {
 }
 
 /**
- * Asks to start a new conversation in `folder`, the VS Code window whose first folder it is, and to send it `text` as
- * its first message: of `agent` (claude, codex, antigravity or opencode; the caller's own when ''), with `model` and
+ * Asks to start a new conversation in `folder` and to send it `text` as its first message: of `agent` (claude, codex, antigravity or opencode; the caller's own when ''), with `model` and
  * `effort` from its first message when given, which Agent Tower checks against what that agent lists. With `temp` it is
- * temporary, with `tab` its tab opens behind the one in front, with `show` in front; by default it has no tab. With
+ * temporary, with `tab` its tab opens behind the one in front, with `show` in front, in the VS Code window whose
+ * workspace folders hold `folder` most closely; by default it has no tab. With
  * `worktree` Agent Tower first makes a git worktree of that name, on a new branch of that name, in the main work tree
  * of `folder`'s repository (.claude/worktrees/<name>), from `base` or else the folder's HEAD, registers it as the new
  * conversation's and opens the conversation there; then the window's first folder need only be in that repository.

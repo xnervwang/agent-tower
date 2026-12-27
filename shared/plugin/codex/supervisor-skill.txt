@@ -258,11 +258,13 @@ Two parameters of both tools open a tab:
 - `show` true: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
   window comes to the front.
 
-With `supervise_open`, either parameter needs a VS Code window whose first folder is `folder` (with `worktree`, a
-working tree of that repository); without one, the tool starts nothing and says `Not done: no VS Code window has
-<folder> as its first folder, so no tab can open there; open it without a tab.` (with `worktree`: `Not done: no VS Code
-window has a folder of the git repository of <folder> as its first folder, so no tab can open there; open it without a
-tab.`).
+With `supervise_open` or `supervise_resume`, either parameter needs a VS Code window whose workspace folders hold
+`folder` (one of them is `folder` or a folder above it; with `worktree`, a window whose first folder is a working tree of
+that repository). The tab opens in the window that holds it most closely. With no such window, `supervise_open` starts
+nothing and says `Not done: no VS Code window has <folder> among its workspace folders or under one of them, so no tab
+can open there; open it without a tab.` (with `worktree`: `Not done: no VS Code window has a folder of the git
+repository of <folder> as its first folder, so no tab can open there; open it without a tab.`); `supervise_resume` still
+sends the message, with no tab, and says that no tab was opened and why.
 
 The tool says one of these:
 
