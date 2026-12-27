@@ -104,6 +104,9 @@ you can. Use these options in order:
    Follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
 
+Assign a task only when the user has asked for it to be done. Use "Each message from the user" to tell a request
+from a question or discussion.
+
 Before you assign a task, pass on a request or propose a plan, weigh the work it would take to build. Consider how
 easily later changes could break it and what it would take to run. If any of those costs is unreasonable, stop and tell
 the user why.
