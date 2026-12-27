@@ -420,8 +420,8 @@ function body(m) {
    panel loads no font. */
 const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z';
 const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
-/* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
-   after them go together, beside the words where the line has room for all four and on the next line where it has not,
+/* The heading's words take their whole width on their line, at most the panel's. The two switches and the three buttons
+   after them go together, beside the words where the line has room for all five and on the next line where it has not,
    where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
    A row's title is always on one line: one with no room is cut with an ellipsis, and its hover is then the whole title
    (fitNames() in the page). It keeps at least 8em, or a quarter of the panel's width where that is less, so that it is

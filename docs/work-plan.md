@@ -104,6 +104,16 @@ Once a row and all the rows under it have been closed for more than a day, they 
 
 The plan file keeps a placeholder in the row's place with its state and up to the first 80 characters of its title, so row numbers stay the same. Changing a moved row or adding a row under it puts that row back in the plan first. The **Work plan** view reads both files, so moved rows still appear in their places.
 
+### Archive closed rows
+
+Click **Agent Tower: Archive Closed Rows**, the fourth button in the **Work plan** title bar (the archive box after **Agent Tower: Refresh**), to archive closed rows in the plan you're viewing without waiting a day. It moves each done or dropped row that has no open row under it, together with all rows under it. Open rows stay, but closed rows under them can move. Rows with no recorded closing time, for example after a file edit, can also move; the automatic move skips them. Both moves use the same [archive file and placeholders](#where-closed-rows-go).
+
+The agent no longer reads the moved rows when it reads the plan file. The [plan bar](plan-bar.md#read-the-bar) excludes them from its count and has **Archive Closed Rows** on its right-click menu. To archive across plans, use the [Supervisor panel](supervisor.md#archive-closed-rows).
+
+You can archive plans for Claude Code, Codex, Antigravity and OpenCode conversations. Archiving takes the same plan lock as the agent's row command, so neither change is lost if they happen together. A notification reports the result, for example `Moved 3 closed rows of "<title>" out of its plan into the archive beside it. The Work plan view still lists them.` If nothing can move, it says `"<title>" has no closed rows to archive: a closed row stays in the plan while a row under it is open.`
+
+The title bar button is greyed out when no row can move, in Restricted Mode, or when another copy of the work plan plugin manages the conversation's plans. If you try to archive from the plan bar or Supervisor panel, the notification says why the plan was skipped.
+
 ## Edit the plan by hand
 
 You can edit the plan file to correct a row the agent got wrong. The **Work plan** view reads the file again when it changes on disk and every 30 seconds.

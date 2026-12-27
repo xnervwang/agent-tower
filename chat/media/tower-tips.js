@@ -256,6 +256,10 @@
       en: ['Right-click a running conversation, then Stop..., to end it.'],
       zh: ['右键正在跑的对话选 Stop...，停掉这一轮和它的后台命令。'],
       'zh-tw': ['在執行中的對話右鍵選 Stop...，停止這一輪和它的背景指令。'] }),
+    tip('archive-rows', 'work-plan.md#archive-closed-rows', ['workPlan'], {
+      en: ['The Work plan\'s archive button moves closed rows out now.'],
+      zh: ['工作计划视图标题栏的归档按钮，马上把已关闭的行移出计划。'],
+      'zh-tw': ['工作計畫檢視標題列的封存按鈕，立刻把已關閉的行移出計畫。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
