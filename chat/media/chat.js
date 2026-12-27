@@ -13914,7 +13914,6 @@
     }
   }
 
-  let queuedNow = [];
   /* Codex's own queue (head.agentQueue). Each message has the queue's buttons: Delete (removes the message and leaves
      the message box as it was), Edit message (as on Codex's own page, the message comes out of the queue into the
      message box, to be sent again only by you), Steer (Codex's own: sent into the turn in progress) and a … with Turn
@@ -14166,7 +14165,6 @@
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
-    queuedNow = h.queued || [];
     queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
     queuedCardsKept = queuedDrawing.cards;
@@ -20170,14 +20168,12 @@
     submit();
   });
   /*
-   * Stops the turn. OpenCode drops the messages queued behind it, so the user's own queued messages go back into the
-   * message box, before the text already there; Claude Code and Codex keep theirs. Those OpenCode held already come
-   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet. On a
-   * Claude Code or OpenCode page the words in the deny box of a request left waiting go to the message box, as Esc in
-   * that box gives them (escapeFromDeny()), and as the panel's Stop does.
+   * Stops the turn. The messages queued behind it stay queued: Claude Code and Codex keep theirs, and OpenCode holds
+   * them until the next message is sent, as its own app does. On a Claude Code or OpenCode page the words in the deny
+   * box of a request left waiting go to the message box, as Esc in that box gives them (escapeFromDeny()), and as the
+   * panel's Stop does.
    */
   function stopTurn() {
-    const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
     const asked = CESC && NEW_LOOK ? openPermission() : null;
     if (asked && !asked.approvalCard && asked.denyBox && !asked.denyBox.hidden && asked.denyBox.value.trim()) {
       input.value = CESC.escapeWords(input.value, asked.denyBox.value);
@@ -20186,10 +20182,6 @@
       input.setSelectionRange(input.value.length, input.value.length);
     }
     api.postMessage({ type: 'abort' });
-    if (!mine.length) return;
-    input.value = [...mine, input.value].filter((t) => t && t.trim()).join('\n\n');
-    input.dispatchEvent(new Event('input'));
-    input.focus();
   }
   /* The stop button puts the focus back in the message box, as a click on the Claude Code panel's Stop does, since the
      button hides once the turn has stopped (paintSend). Words selected in the log stay selected, as on the panel. */

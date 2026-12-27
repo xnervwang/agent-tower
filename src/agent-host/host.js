@@ -2239,6 +2239,8 @@ function createHost(deps) {
       if (!Array.isArray(c.remoteCalls) || !c.remoteCalls.includes(name) || typeof c[name] !== 'function') {
         throw new HostError('unsupported', `This conversation has no ${name}() for windows.`);
       }
+      /* An interrupt stops the turn as abort() does (OpenCode's, chat/src/opencode/index.js interrupt()). */
+      if (name === 'interrupt') rec.abortAt = now();
       try {
         const r = await c[name](...(Array.isArray(p.args) ? p.args : []));
         return r === undefined ? null : r;
