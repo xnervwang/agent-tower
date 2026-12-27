@@ -2035,7 +2035,15 @@ function createHost(deps) {
     const ids = typeof backend.engines === 'function' ? backend.engines().map((x) => x.id) : [];
     await Promise.all(ids.map((eid) => adoptBy(eid, byEngine, folders, taken)));
     for (const children of byEngine.values()) for (const c of children) c.stop(3000);
-    for (const f of journal.list()) if (!taken.has(f) && !own.has(f) && !held.has(f)) journal.remove(f);
+    /* A conversation a window opened here while this ran has written its journal (journal.start()) in the folder an
+       earlier host's journal of it had, under this host's stamp: that folder is this host's now, as are those of the
+       conversations it has open by the time this is done, and only what no host writes goes. */
+    const ownNow = new Set([...records.values()].filter((r) => !r.relay).map((r) => path.basename(journal.folderOf(r.key))));
+    const writtenHere = (f) => {
+      const m = readJson(path.join(d.conversations, f, 'meta.json'));
+      return !!(m && m.writer && stamp && m.writer.instance === stamp.instance);
+    };
+    for (const f of journal.list()) if (!taken.has(f) && !own.has(f) && !held.has(f) && !ownNow.has(f) && !writtenHere(f)) journal.remove(f);
     if (typeof onTaken === 'function') { try { onTaken(); } catch (_) { /* the caller's */ } }
     await goOnCarried();
     log(`took on what an earlier host left in ${now() - began} ms`);
