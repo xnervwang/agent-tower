@@ -2243,9 +2243,11 @@ async function main() {
               }
               check(offered, 'a right click on the plan bar offers Archive Closed Rows in the page\'s menu', offered);
               if (offered) {
-                /* A click in the window, named after the command it runs, as ui.js's viaUi() names one. */
+                /* A click in the window, named after the command it runs, as ui.js's viaUi() names one; the menu takes a
+                   click only once it has been drawn a moment (lib/menu-pick.js). */
                 const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
-                await viaUi('agentTower.chat.archiveClosedRows', () => ARCHIVE.click());
+                const picked = await viaUi('agentTower.chat.archiveClosedRows', () => pickMenuItem(page, ARCHIVE, { what: 'Archive Closed Rows' }));
+                if (!picked) await page.keyboard.press('Escape');
                 const readPlan = () => { try { return JSON.parse(fs.readFileSync(planFile, 'utf8')); } catch (_) { return null; } };
                 const moved = await until(() => { const x = readPlan(); return x && x.nodes[1] && x.nodes[1].archived === true ? x : null; }, 15000);
                 check(!!moved && moved.nodes[0].state === 'doing' && !moved.nodes[0].archived && moved.nodes[1].title === 'Read the notes',
