@@ -7179,6 +7179,10 @@
      tool is "Importer MCP" and the tool's words (mcpRow). */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
   function ownRow(item) {
+    /* On an Antigravity page a read of a skill's SKILL.md is the skill's row, "Skill" and its name, as a Claude Code page
+       heads a call of its Skill tool: agy loads a skill by reading that file (O.agySkillRow). */
+    const skill = AGENT === 'Antigravity' ? O.agySkillRow(item) : null;
+    if (skill) return skill;
     const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
     if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
     if (item.name === 'ExitPlanMode') return planRow(item);
