@@ -1,0 +1,14 @@
+{
+  "id": "codex-skill-rows",
+  "what": "On a Codex page, a command that reads a skill's SKILL.md (where Codex keeps skills: a .codex or .agents skills folder, or a plugin's) is the row Read and the skill in Codex's words, as Release Notes skill; in Focus view the line of a step that read a skill says Read Release Notes skill, and Reading Release Notes skill while it runs",
+  "steps": [
+    "cx-tl-skill"
+  ],
+  "looks": [
+    "cx-tl-skill",
+    "cx-tl-skill-reading"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

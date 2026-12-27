@@ -1,0 +1,13 @@
+{
+  "id": "antigravity-skill-row",
+  "what": "On an Antigravity page, agy's read of a skill's SKILL.md (in a folder Antigravity reads skills from: .agents/skills, .agent/skills, ~/.gemini/config/skills, a plugin's skills, ~/.gemini/antigravity-cli/skills or ~/.gemini/skills) is the row Skill and the skill's name, as a Claude Code page heads a call of its Skill tool",
+  "steps": [
+    "antigravity-skill-row"
+  ],
+  "looks": [
+    "antigravity-skill-row"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
