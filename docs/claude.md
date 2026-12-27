@@ -238,7 +238,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/instructions` | The Memory dialog's **Instructions** page, which opens a `CLAUDE.md` file in the editor; **Restart Claude** in the note that follows saves the file and restarts Claude, so the session reads what you wrote |
 | `/tags` | Claude Code's Tags dialog, where you can pick spend tags for this session if they're available |
 | `/output-style`, **Output styles** in the `/` menu | Claude Code's Output styles menu above the message box. Pick a style, or choose **Build a custom style** to save a new one for this project or for you |
-| `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits and usage credits or this session's cost, time, changed lines and usage by model. See [Sign in](#sign-in) |
+| `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits and usage credits or this session's cost, time, changed lines and usage by model, and what contributed to your limits usage. See [Sign in](#sign-in) and [Account & usage](#account--usage) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it. Where your organization turns feedback off, both stay in the menu and say so when you choose them |
 | `/help` | Claude Code's Slash commands dialog |
 | `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`) |
@@ -567,6 +567,8 @@ In the Conversations sidebar, the `Account & usage` section has a Claude Code bl
 Once Claude Code reports your plan's usage, the block shows a bar for each 5-hour, weekly or Fable limit in the report. Any bar near its limit stays visible while `Account & usage` is folded.
 
 Choose **View details** in the block to open Claude Code's `Account and usage` dialog over the Conversations list. Until Claude Code reports the figures, it shows the block's 5-hour and weekly bars with `Loading usage data…` under them. Type `/usage` to open the same dialog on the conversation's page. You see your account right away, with `Loading usage data…` in place of the bars until the figures arrive from Claude Code.
+
+Unless Claude Code signs in through a cloud provider, the dialog also lists `What’s contributing to your limits usage?` for the last **Day** or **Week**: advice such as `Compact before you step away`, and each skill, subagent, plugin and MCP server with its share of your usage. Select **Show N more** to see all of them.
 
 If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, the block shows **Log out**.
 

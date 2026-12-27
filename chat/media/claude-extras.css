@@ -569,6 +569,149 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scroll
   grid-column: 1 / -1;
   margin: 0;
 }
+/* What's contributing to your limits usage? as the panel's new look draws it: its heading in sight in the strong ink,
+   its notes in the quiet ink; Day and Week a pair of buttons on a well, the one picked raised on the hover fill with a
+   hairline round it, with the period's span beside them; each row its share first, at the right of a column of its own,
+   then its words: a piece of advice in the reading ink with its few words under it, a skill, subagent, plugin or MCP
+   server with its kind after its name, a step smaller in the quiet ink; Show N more in the quiet ink. */
+/* Over the rule further down that keeps the dialog's other headings for a screen reader alone. */
+body[data-look="panel"] .cl-usage-box .cl-section.cl-insights > .cl-section-title {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  margin-bottom: 6px;
+  color: var(--at-ink-strong);
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+.cl-insights-note {
+  margin: -2px 0 6px;
+}
+.cl-insights-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 2px 0 6px;
+}
+.cl-insights-pick {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--at-hairline);
+  border-radius: 6px;
+  background: var(--at-fill);
+}
+body.vscode-dark .cl-insights-pick {
+  background: var(--at-well, var(--at-fill));
+}
+.cl-insights-choice {
+  min-height: max(24px, 1em + 12px);
+  margin: 0;
+  padding: 0 min(14px, 5vw);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--at-ink-quiet, var(--muted));
+  font: inherit;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-weight: 500;
+  cursor: pointer;
+}
+.cl-insights-choice:hover,
+.cl-insights-choice[aria-pressed="true"] {
+  color: var(--at-ink-strong, inherit);
+}
+.cl-insights-choice[aria-pressed="true"] {
+  background: var(--at-fill-hover);
+  box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
+}
+body.vscode-light .cl-insights-choice[aria-pressed="true"] {
+  background: var(--at-raised, var(--at-fill-hover));
+}
+body.vscode-high-contrast .cl-insights-choice[aria-pressed="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--vscode-foreground), inset 0 -3px var(--vscode-foreground);
+}
+/* The pair keeps its buttons inside its edge, so the one with the focus is ringed inside its own. */
+.cl-insights-choice:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.cl-insights-empty {
+  margin: 0;
+}
+.cl-insight-row {
+  display: flex;
+  align-items: baseline;
+  padding: 2px 0;
+  line-height: 1.4;
+}
+.cl-insight-pct {
+  order: -1;
+  flex: none;
+  width: 2.4em;
+  margin-right: 0.9em;
+  text-align: end;
+  color: var(--at-ink-read, inherit);
+  font-variant-numeric: tabular-nums;
+}
+.cl-insight-advice > .cl-insight-pct {
+  color: var(--at-ink-strong, inherit);
+  font-weight: 500;
+}
+.cl-insight-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--at-ink-read, inherit);
+}
+.cl-insight-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+  color: var(--at-ink-read, inherit);
+}
+.cl-insight-term {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-insight-detail,
+.cl-insight-kind {
+  margin: 0;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+.cl-insight-uses {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+.cl-insight-share {
+  margin-bottom: 2px;
+}
+.cl-insight-more {
+  align-self: flex-start;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--at-ink-quiet, var(--muted));
+  font: inherit;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  cursor: pointer;
+}
+.cl-insight-more:hover {
+  color: var(--at-ink-strong, inherit);
+}
 /* Report a problem: the words, then Cancel and Send at the right. */
 .cl-feedback-text {
   box-sizing: border-box;
