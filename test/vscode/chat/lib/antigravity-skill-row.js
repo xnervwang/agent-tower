@@ -7,7 +7,8 @@
  * The skill a turn loaded on an Antigravity page, for test/vscode/chat/run.js on the stand-in agy (lib/agy.js), whose
  * `skill` turn reads the SKILL.md of release-notes in ~/.agents/skills and replies. agy has no call of its own for a
  * skill: it reads the file. The page draws that read as the skill's row, as a Claude Code page heads a call of its
- * Skill tool: "Skill", then "release-notes", with no file name or folder after it (media/agent-own.js agySkillRow).
+ * Skill tool: "Skill", then "release-notes", with no file name or folder after it, the name a link to the file as a read's
+ * row has one (media/agent-own.js agySkillRow).
  * With Focus view off, so that the row is in sight; the setting, the channel and the tab are put back.
  */
 const path = require('path');
@@ -52,7 +53,7 @@ async function run(t) {
       'antigravity skill row: agy\'s read of the skill\'s SKILL.md is the row "Skill" and the skill\'s name, with no file name or folder after it', seen);
     await page.mouse.move(2, 450);
     await shot('antigravity-skill-row', { on: page, part: EDITOR, features: ['antigravity-skill-row'],
-      expect: `An Antigravity page in a dark theme: your message "${ASK}", under it one call row whose name is "Skill" followed in grey by "release-notes", with a dot of a call that ended well; then agy's reply "following release-notes". Not: a row named "read" or "Read SKILL.md", a file name SKILL.md, a folder path after the name, or words cut off or overlapping.` });
+      expect: `An Antigravity page in a dark theme: your message "${ASK}", under it one call row whose name is "Skill" followed by "release-notes" in the colour of a link to the SKILL.md it read, with a dot of a call that ended well; then agy's reply "following release-notes". Not: a row named "read" or "Read SKILL.md", a file name SKILL.md, a folder path after the name, or words cut off or overlapping.` });
   } finally {
     if (id) await k.close(id);
     await setting('agentTower.chat.focusView', focusWas === undefined ? null : focusWas).catch(() => {});
