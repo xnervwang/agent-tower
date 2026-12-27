@@ -1246,26 +1246,12 @@ body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
 }
 /* The skills a turn read, after the buttons under its last reply (chat.js paintSkills): "Skills:" in the quiet ink, then
    each skill's name in the link colour, a dot after each but the last, in the small type, on lines as high as the
-   buttons. The row holding it is as wide as it needs up to the reply's width, at the same end of the reply as the
-   buttons are, and as high as its lines: in a narrow one the names go on onto more lines beside the buttons, each name
-   whole where it fits and broken only where it alone is wider than the line. It shows while the buttons before it are
-   hidden. Each rule names the row as the looks' rules for it do (claude-reply-room.css, claude-reply-tail.css,
-   codex-timeline.css), and outweighs them by the line it holds. */
+   buttons. The row holding it is as high as its lines: in a narrow one the names go on onto more lines beside the
+   buttons, each name whole where it fits and broken only where it alone is wider than the line. It shows while the
+   buttons before it are hidden. How wide the row is in each look, claude-reply-tail.css and codex-timeline.css say. */
 .reply-acts:has(> .reply-skills) {
   height: auto;
   align-items: flex-start;
-}
-body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .reply-acts:has(> .reply-skills) {
-  width: fit-content;
-  max-width: 100%;
-  height: auto;
-  min-height: var(--acts-height, 24px);
-}
-body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .reply-skills) {
-  width: fit-content;
-  max-width: calc(100% + var(--acts-out, 0px));
-  height: auto;
-  min-height: var(--acts-height, 24px);
 }
 .reply-skills {
   flex: 0 1 auto;

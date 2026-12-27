@@ -9914,8 +9914,6 @@
     else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }
     if (moved) scheduleSide();
   }
-  /* The ids of each turn's rows, in the order they were first drawn (upsert), for what the turn read (paintSkills). */
-  const turnRows = new Map();
   /* Each ended turn's line of the skills it read, by its turn. */
   const skillLines = new Map();
   /*
@@ -9923,14 +9921,13 @@
    * turn's last reply: each skill once, in the order the turn first read it, its name a link to its SKILL.md where the
    * page knows that file, the names going on onto more lines where the row is narrow, none cut. The line stays in sight
    * while the buttons before it are hidden. A turn that read none, and one with no such row, has none. Drawn once the
-   * turn has ended (its figures) and again as a call of an ended turn changes, so a turn read back from the
-   * conversation's record has it too.
+   * turn has ended (its figures) and again as a call of an ended turn changes (paintSkillsOf), so a turn read back from
+   * the conversation's record has it too.
    */
   function paintSkills(turn) {
     const old = skillLines.get(turn);
     const host = turn != null && endedTurns.has(turn) ? figuresHost({ turn }) : null;
-    const ids = turnRows.get(turn);
-    const items = host && host.acts && ids ? [...ids].map((id) => { const e = nodes.get(id); return e && e.item; }).filter(Boolean) : [];
+    const items = host && host.acts ? ordered.filter((e) => e.item && e.item.turn === turn).map((e) => e.item) : [];
     const skills = items.length ? O.turnSkills(items, AGENT) : [];
     if (!skills.length) {
       if (old) { old.remove(); skillLines.delete(turn); }
@@ -9956,6 +9953,11 @@
     });
     if (line.parentNode !== host.acts) host.acts.append(line);
     skillLines.set(turn, line);
+  }
+  /* The lines of the ended turns whose calls are among `items`, an update's, drawn again. */
+  function paintSkillsOf(items) {
+    const turns = new Set((items || []).filter((it) => it && it.kind === 'tool' && endedTurns.has(it.turn)).map((it) => it.turn));
+    for (const turn of turns) paintSkills(turn);
   }
   /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
      figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
@@ -12685,10 +12687,8 @@
         else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
         if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
         if (!resetting) { keepQueuedLast(); packSoon(); }
-        if (item.turn != null) { let rows = turnRows.get(item.turn); if (!rows) turnRows.set(item.turn, rows = new Set()); rows.add(item.id); }
       }
       fill(entry, item);
-      if (item.kind === 'tool' && endedTurns.has(item.turn)) paintSkills(item.turn);
     } catch (err) {
       turnBroke(item, err);
       return;
@@ -21145,7 +21145,6 @@
       ordered.length = 0;
       userEntries.length = 0;
       turnLast.clear();
-      turnRows.clear();
       skillLines.clear();
       turnSent.clear();
       turnStamps.clear();
@@ -21203,6 +21202,7 @@
       } finally {
         headComing = null;
       }
+      paintSkillsOf(m.items);
       /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
          drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
          map has those it left running. */

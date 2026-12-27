@@ -188,19 +188,20 @@ test('an OpenCode skill call\'s result names its skill and the folder of its SKI
 
 /* The page's paintSkills (chat.js), run with the turn's rows `items` under a reply whose row of buttons is `acts`. */
 function page({ agent = 'Claude Code', items = [], ended = true, acts = true } = {}) {
-  const from = PAGE.indexOf("  /* The ids of each turn's rows, in the order they were first drawn");
+  const from = PAGE.indexOf("  /* Each ended turn's line of the skills it read, by its turn.");
   const to = PAGE.indexOf('  /* "Goal achieved in <time>"', from);
   assert.ok(from > 0 && to > from, 'paintSkills is in the page');
   const doc = fakeDocument();
   const host = { el: fakeEl('div'), acts: acts ? fakeEl('div') : null };
   if (host.acts) host.acts.append(fakeEl('button'), fakeEl('button'));
-  const nodes = new Map(items.map((it, i) => [`r${i}`, { item: { ...it, id: `r${i}`, turn: 't1' } }]));
+  const ordered = [{ item: { kind: 'user', id: 'u0', turn: 't0', text: 'Earlier.' } }, { item: tool('Skill', { skill: 'earlier-turn' }, { id: 'e0', turn: 't0' }) },
+    ...items.map((it, i) => ({ item: { ...it, id: `r${i}`, turn: 't1' } }))];
+  const nodes = new Map(ordered.map((e) => [e.item.id, e]));
   const posted = [];
-  const ctx = { document: doc, O, AGENT: agent, nodes, endedTurns: new Set(ended ? ['t1'] : []), figuresHost: () => host,
+  const ctx = { document: doc, O, AGENT: agent, ordered, endedTurns: new Set(ended ? ['t0', 't1'] : ['t0']), figuresHost: () => host,
     el: (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     api: { postMessage: (m) => posted.push(JSON.parse(JSON.stringify(m))) } };
-  vmod.runInNewContext(`${PAGE.slice(from, to)}\nthis.paintSkills = paintSkills; this.turnRows = turnRows;`, ctx);
-  ctx.turnRows.set('t1', new Set(nodes.keys()));
+  vmod.runInNewContext(`${PAGE.slice(from, to)}\nthis.paintSkills = paintSkills; this.paintSkillsOf = paintSkillsOf;`, ctx);
   ctx.paintSkills('t1');
   const line = () => (host.acts ? host.acts.children.find((c) => c.className === 'reply-skills') : null) || null;
   return { ctx, host, line, posted, nodes };
@@ -234,24 +235,25 @@ test('no line for a turn that read no skill, one not ended, or a reply with no r
   p.ctx.paintSkills('t1');
   assert.equal(p.host.acts.children.filter((c) => c.className === 'reply-skills').length, 1, 'one line, drawn again in place');
   assert.equal(p.line().children.filter((c) => c.className === 'reply-skill').map((c) => c.children[0].tagName).join(), 'A,A');
-  for (const id of ['r0', 'r2']) p.nodes.delete(id);
-  p.ctx.paintSkills('t1');
-  assert.equal(p.line(), null, 'gone once the turn reads none');
+  p.nodes.get('r0').item = { ...p.nodes.get('r0').item, state: 'error' };
+  p.nodes.get('r2').item = { ...p.nodes.get('r2').item, state: 'error' };
+  p.ctx.paintSkillsOf([{ kind: 'tool', turn: 't1' }, { kind: 'text', turn: 't9' }]);
+  assert.equal(p.line(), null, 'drawn again for an update of a call of an ended turn, and gone once the turn reads none');
   assert.ok(page({ agent: 'Codex', items: [tool('shell', { cwd: '/w' }, { actions: [{ type: 'read', path: '/w/.agents/skills/x/SKILL.md' }] })] }).line(), 'on each agent\'s page by its own reads');
 });
 
-test('the page draws the line once a turn ends, again as a call of an ended turn changes, and forgets it with its rows', () => {
+test('the page draws the line once a turn ends, again as an update changes a call of an ended turn, and forgets it with its rows', () => {
   const figures = PAGE.slice(PAGE.indexOf("      case 'figures': {"), PAGE.indexOf("      case 'other':", PAGE.indexOf("      case 'figures': {")));
   assert.match(figures, /endedTurns\.add\(item\.turn\);[\s\S]*paintInterrupted\(entry, item\);\s*paintSkills\(item\.turn\);/);
-  const upsert = PAGE.slice(PAGE.indexOf('  function upsert(item) {'), PAGE.indexOf('  /* ---------- a part that could not be drawn'));
-  assert.match(upsert, /rows\.add\(item\.id\);/, 'each turn\'s rows are kept as they are first drawn');
-  assert.match(upsert, /fill\(entry, item\);\s*if \(item\.kind === 'tool' && endedTurns\.has\(item\.turn\)\) paintSkills\(item\.turn\);/);
-  assert.match(PAGE, /turnLast\.clear\(\);\s*turnRows\.clear\(\);\s*skillLines\.clear\(\);/, 'a view drawn anew starts without them');
+  assert.match(PAGE, /for \(const item of m\.items \|\| \[\]\) upsert\(item\);\s*\} finally \{\s*headComing = null;\s*\}\s*paintSkillsOf\(m\.items\);/);
+  assert.match(PAGE, /turnLast\.clear\(\);\s*skillLines\.clear\(\);/, 'a view drawn anew starts without them');
 });
 
 test('the line is in the small type on lines as high as the buttons, its names in the link colour, wrapping whole beside the buttons', () => {
-  const css = chatText.style();
+  const media = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8');
+  const css = [chatText.style(), media('claude-reply-tail.css'), media('codex-timeline.css')].join('\n');
   const rule = (sel) => { const at = css.indexOf(`${sel} {`); assert.ok(at >= 0, sel); return css.slice(at, css.indexOf('}', at)); };
+  assert.doesNotMatch(chatText.shared(), /data-look="(panel|codex)"[^{]*reply-skills/, 'what holds for one look alone is in that look\'s sheet');
   assert.match(rule('.reply-skills'), /flex: 0 1 auto;[\s\S]*min-width: 0;[\s\S]*font-size: var\(--small\);[\s\S]*line-height: 18px;[\s\S]*overflow-wrap: anywhere;/);
   assert.match(rule('.reply-skill'), /display: inline-block;\s*max-width: 100%;/, 'a name broken only where it alone is wider than the line');
   assert.match(rule('a.reply-skill-name'), /color: var\(--vscode-textLink-foreground\);\s*text-decoration: none;/);
