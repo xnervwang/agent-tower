@@ -14,9 +14,11 @@
  * how a page came up empty after an update: the newer host relayed a conversation from the earlier one, which had
  * stopped and gave no history, and gave its whole history a few seconds later as it took the conversation on itself.
  *
- *   watch(id)      at the start of the opening, before its history is read: { given(), hand(conv) }. given() is the
- *                  history given anew since, or null; hand(conv) has the ones given later go to `conv` until its entry
- *                  is made.
+ *   watch(id, after)  at the start of the opening, before its history is read: { given(), hand(conv) }. given() is
+ *                  the history given anew since, or null; hand(conv) has the ones given later go to `conv` until its
+ *                  entry is made. `after`: events this window draws after the history it opens with (the grey lines
+ *                  saying what it opened with, index.js openSaid), which history given anew while it opens ends with
+ *                  too; once its page is made, history given anew is drawn as the host gives it.
  *   opened(id)     its entry is made: the opening is let go of, and what is given anew goes to the entry.
  *   reset(ev)      { id, events } from the host: the history, as historyFor() makes it, goes to the conversation's
  *                  entry, to a conversation still opening, and to each page that shows it. Returns the number of pages
@@ -33,8 +35,8 @@ function createResets({ historyFor, entryOf, pagesOf }) {
     if (typeof conv.dropLate === 'function') conv.dropLate();
   };
   return {
-    watch(id) {
-      const w = { shown: null, conv: null };
+    watch(id, after) {
+      const w = { shown: null, conv: null, after: Array.isArray(after) ? after : [] };
       opening.set(id, w);
       return {
         given: () => w.shown,
@@ -46,13 +48,14 @@ function createResets({ historyFor, entryOf, pagesOf }) {
       const shown = historyFor(events);
       const e = entryOf(id);
       const w = opening.get(id);
+      const opens = w && w.after.length ? historyFor([...(Array.isArray(events) ? events : []), ...w.after]) : shown;
       if (w) {
-        w.shown = shown;
-        if (w.conv && (!e || e.conversation !== w.conv)) give(w.conv, shown);
+        w.shown = opens;
+        if (w.conv && (!e || e.conversation !== w.conv)) give(w.conv, opens);
       }
-      if (e && e.conversation) give(e.conversation, shown);
+      if (e && e.conversation) give(e.conversation, w && e.conversation === w.conv ? opens : shown);
       let drawn = 0;
-      for (const page of pagesOf(id)) { page.replaceHistory(shown.events); drawn += 1; }
+      for (const page of pagesOf(id)) { page.replaceHistory((w ? opens : shown).events); drawn += 1; }
       return drawn;
     },
   };

@@ -56,8 +56,6 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.engine` | `auto` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | User or Remote | [Claude Code](claude.md#choose-how-claude-starts) |
-| `agentTower.chat.rememberModelPerConversation` | `true` | User | [Claude Code](claude.md#remembered-model-and-effort) |
-| `agentTower.chat.rememberEffortPerConversation` | `true` | User | [Claude Code](claude.md#remembered-model-and-effort) |
 | `agentTower.chat.claude.usePythonEnvironment` | `true` | User or Workspace | [Claude Code](claude.md#environment-and-lifetime) |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | User or Remote | [Codex](codex.md#channels) |
 | `agentTower.chat.codex.contextWindow` | `{}` | User | [Codex](codex.md#context-window) |
@@ -168,6 +166,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Show a Conversation's Work Plan** | no | A click on a plan bar | [Plan bar](plan-bar.md#read-the-bar) |
 | **Agent Tower: Answer a Question in a Conversation's Plan** | no | `to decide` on a plan bar, a question row in the Work plan view | [Plan bar](plan-bar.md#read-the-bar) |
 | **Agent Tower: Write About This Row in Its Conversation** | no | The pen at the end of a row in the Work plan view | [Work plan](work-plan.md#write-about-a-row-in-its-conversation) |
+| **Agent Tower: Archive Closed Rows** | no | The Work plan view's title bar; **Archive closed rows** in the Supervisor panel's heading | [Work plan](work-plan.md#archive-closed-rows) |
 | **Agent Tower: Search Conversations** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
 | **Agent Tower: Choose the Agents Shown** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
 | **New Session** | no | The plus button in the Conversations sidebar's title bar | [Conversations sidebar](conversations.md#start-a-conversation) |
@@ -214,6 +213,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
 | **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |
+| **Archive Closed Rows** | no | The plan bar's right-click menu on a chat page | [Work plan](work-plan.md#archive-closed-rows) |
 | **Ask Side Question About Reply Text** | no | The chat page's right-click menu on words selected in a reply, in a Claude Code conversation | [Claude Code](claude.md#side-questions-and-suggestions) |
 | **Archive Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page of a Claude Code, Antigravity or OpenCode conversation | [Chat pages](chat.md#commands) |
 | **Set Goal...** | no | `/goal <objective>` in a Codex conversation | [Codex](codex.md#goals) |

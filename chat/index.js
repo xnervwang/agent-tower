@@ -574,9 +574,6 @@ function start(context, log, gate, channel, core) {
       }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
     }, 1200);
   }));
-  /* Whether a model and an effort picked for a Claude Code conversation stay with it (src/host/claude-remember.js). */
-  subs.push(require('./src/host/claude-remember').createClaudeRemember({ vscode, section: brand.prefix, engine: () => backend.engine('claude'),
-    onDidChangeSessions: (fn) => backend.onDidChangeSessions(fn), log }));
   /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js), and has this
      window's lines of the Codex work plan after them. */
   if (core && typeof core.offerStatus === 'function') {
@@ -670,6 +667,9 @@ function start(context, log, gate, channel, core) {
   /* What a conversation this window started says on its first page about the model and effort it started with
      (src/engines/start-choice.js noteText), by its id. */
   const startNotes = new Map();
+  /* The conversations whose page here has said what they opened with that was none of their own (openNoteText,
+     makeConversation), each once. */
+  const openNoted = new Set();
   const folders = new Map();
 
   let toldAuth = 0;
@@ -793,6 +793,7 @@ function start(context, log, gate, channel, core) {
       openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
       if (holdFile) await testHold();
       let inner = made.get(id);
+      let openSaid = [];
       if (!inner) {
         try {
           /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
@@ -800,6 +801,10 @@ function start(context, log, gate, channel, core) {
           if (backend.engineOf(id) === 'codex') beforeCodex();
           const openHere = () => backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
           inner = await (hostLetGo ? hostLetGo.open(id, openHere, backend.engineOf(id)) : openHere());
+          /* What its agent says about a model or effort it opened with that was none of its own (Claude Code's
+             chosenFor): grey lines after its history, once in this window. */
+          const said = Array.isArray(inner && inner.openNotes) ? inner.openNotes.filter((t) => typeof t === 'string' && t) : [];
+          if (said.length && !openNoted.has(id)) { openNoted.add(id); openSaid = said; }
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
           usedEngine(await askedEngine(id), e);
@@ -814,8 +819,11 @@ function start(context, log, gate, channel, core) {
       let took = () => [];
       /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
       let historyFailed = '';
-      /* Events the host gives anew from here on, until its page is made, are what that page is made from. */
-      const anew = resets.watch(id);
+      /* Drawn as the grey lines a page's noteLine() draws, where the conversation goes on from. */
+      const noted = openSaid.map((t) => ({ type: 'other', kind: 'localCommand', title: t, at: Date.now() }));
+      /* Events the host gives anew from here on, until its page is made, are what that page is made from, these lines
+         after them. */
+      const anew = resets.watch(id, noted);
       openingStages.set(id, 'its history');
       try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
@@ -824,6 +832,7 @@ function start(context, log, gate, channel, core) {
         const achieved = await Promise.resolve().then(() => inner.achievedGoal()).catch(() => null);
         if (achieved && typeof achieved === 'object') events = [...(Array.isArray(events) ? events : []), { type: 'goal', achieved }];
       }
+      if (noted.length) events = [...(Array.isArray(events) ? events : []), ...noted];
       /* Loads the model list too: drawing a restored reply's context share needs the model's context window. A Codex
          conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
          ran with, and the page lists the models once they come. */
@@ -922,8 +931,6 @@ function start(context, log, gate, channel, core) {
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
     changed: (id, model) => { for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id && typeof c.modelChanged === 'function') c.modelChanged(model); },
-    remember: () => { const c = vscode.workspace.getConfiguration(brand.prefix); return { model: c.get('rememberModelPerConversation', true) !== false, effort: c.get('rememberEffortPerConversation', true) !== false }; },
-    section: brand.prefix,
     language: () => languageOf(String(vscode.workspace.getConfiguration(brand.prefix).get('supervisorBadgeLanguage') || 'auto'), vscode.env.language),
     log,
   });
@@ -965,6 +972,9 @@ function start(context, log, gate, channel, core) {
      agent it names and taken out (src/host/new-settings.js takeOldModel); a new conversation waits for it
      (newConversationId). */
   const oldModelTaken = newSettings.takeOldModel({ vscode, log }).catch((e) => log(`carrying agentTower.chat.model over failed: ${(e && e.message) || e}`));
+  /* The two settings that let a Claude Code conversation reopen with Claude Code's own default model and effort, taken
+     out where they are set: every existing conversation keeps its own (src/host/new-settings.js takeGone). */
+  newSettings.takeGone({ vscode, log }).catch((e) => log(`taking out settings that are gone failed: ${(e && e.message) || e}`));
   /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
      comments waits for it (codexCmds below). */
   const renamedSettings = takeRenamedSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell });
@@ -3958,6 +3968,11 @@ function start(context, log, gate, channel, core) {
       if (!page || typeof ctx.text !== 'string') return false;
       page.quote(ctx.text);
       return true;
+    }),
+    /* Archive Closed Rows on the plan bar's menu, for the conversation the page shows (chat/src/host/plan-bar.js). */
+    vscode.commands.registerCommand(`${brand.prefix}.archiveClosedRows`, (ctx) => {
+      const id = ctx && typeof ctx.agentTowerChatSession === 'string' ? ctx.agentTowerChatSession : '';
+      return id ? planBar.archive(id) : false;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.askAboutSelection`, (ctx) => {
       const page = menuPage(ctx);

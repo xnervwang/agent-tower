@@ -7,7 +7,8 @@
  * Tests for where a conversation's events that the conversation host gives anew go (src/host/reset-history.js): given
  * while the conversation still opens in this window, they are what its page is made from, rather than the history read
  * before them, which is how a page came up empty after an update; given later, before its entry is made, they replace
- * that conversation's history; once its entry is made, they go to the entry, and each page that shows it draws them.
+ * that conversation's history, both ending with the lines this window draws after the history it opens with; once its
+ * entry is made, they go to the entry as given, and each page that shows it draws them.
  * index.js opens a conversation and takes the host's resets through it.
  */
 const test = require('node:test');
@@ -72,10 +73,34 @@ test('once its entry is made, events given anew go to the entry and are drawn on
   assert.equal(r.reset({ id: 'c3', events: WHOLE }), 0);
 });
 
+test('events given anew while it opens end with the lines this window draws after its history; once its entry is made they are drawn as given', () => {
+  const { r, entries, page, conv } = setup();
+  /* The grey line saying what a Claude Code conversation with no model of its own opened with (index.js openSaid). */
+  const NOTE = { type: 'other', kind: 'localCommand', text: 'opened on the transcript model' };
+  const anew = r.watch('c1', [NOTE]);
+  r.reset({ id: 'c1', events: WHOLE });
+  const c = conv();
+  c.saved = anew.given() || historyFor([NOTE]);
+  anew.hand(c);
+  assert.deepEqual(c.saved.events, [...WHOLE, NOTE], 'given before the history is in: the page is made from them and the line');
+  r.reset({ id: 'c1', events: WHOLE });
+  assert.deepEqual(c.saved.events, [...WHOLE, NOTE], 'given after the history is in, before its entry is made');
+  entries.set('c1', { conversation: c });
+  r.opened('c1');
+  const p = page('c1');
+  const LATER = [...WHOLE, { type: 'text', text: 'a later reply' }];
+  r.reset({ id: 'c1', events: LATER });
+  assert.deepEqual(c.saved.events, LATER, 'its page made, the line it showed once is not put after later replies');
+  assert.deepEqual(p.drawn, [LATER]);
+});
+
 test('index.js watches an opening before it reads the history, makes its page from what was given anew, and takes the host\'s resets through it', () => {
-  const open = INDEX.indexOf('const anew = resets.watch(id);');
+  const noted = INDEX.indexOf("const noted = openSaid.map((t) => ({ type: 'other', kind: 'localCommand', title: t, at: Date.now() }));");
+  const open = INDEX.indexOf('const anew = resets.watch(id, noted);');
   const read = INDEX.indexOf('try { ({ events, took } = await historyFrom(inner)); }');
-  assert.ok(open > 0 && read > open, 'the opening is watched before its history is read');
+  assert.ok(noted > 0 && open > noted, 'the lines saying what it opened with go with the opening');
+  assert.ok(read > open, 'the opening is watched before its history is read');
+  assert.match(INDEX, /if \(noted\.length\) events = \[\.\.\.\(Array\.isArray\(events\) \? events : \[\]\), \.\.\.noted\];/);
   assert.match(INDEX, /conv\.saved = anew\.given\(\) \|\| historyFor\(events\);\n\s*anew\.hand\(conv\);/);
   assert.match(INDEX, /subs\.push\(backend\.onDidReset\(\(\{ id, events \}\) => \{\n\s*const drawn = resets\.reset\(\{ id, events \}\);/);
   assert.match(INDEX, /subs\.push\(manager\.onDidChange\(\(e\) => \{ const id = e && e\.sessionId; if \(id && manager\.get\(id\)\) resets\.opened\(id\); \}\)\);/);

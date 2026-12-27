@@ -8,7 +8,8 @@
  * objects give the router, where Set as default for new conversations and Choose Model for New Conversations write
  * them, and agentTower.chat.model, the one model setting of every agent, carried to the model setting of the agent it
  * names at each level that sets it (the user's, the workspace's, each folder's of a multi-root workspace), then taken
- * out there: a value of each agent, one that names no agent's model, an empty one, one the new setting already has.
+ * out there: a value of each agent, one that names no agent's model, an empty one, one the new setting already has;
+ * and the two settings that are gone with nothing to carry them to, taken out at each level (takeGone).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -123,4 +124,22 @@ test('one that could not be carried stays, to be carried at the next start; none
   const g = fake();
   await ns.takeOldModel({ vscode: g.vscode });
   assert.deepEqual(g.writes, []);
+});
+
+test('the two settings that let a Claude Code conversation reopen with Claude Code\'s defaults are taken out at each level that sets them', async () => {
+  const MODEL = 'agentTower.chat.rememberModelPerConversation';
+  const EFFORT = 'agentTower.chat.rememberEffortPerConversation';
+  const f = fake({ user: { [MODEL]: false, [EFFORT]: true }, workspace: { [EFFORT]: false }, folders: { a: { [MODEL]: false }, b: {} }, multi: true });
+  const lines = [];
+  const done = await ns.takeGone({ vscode: f.vscode, log: (l) => lines.push(l) });
+  assert.deepEqual(done, [['user', MODEL, false], ['user', EFFORT, true], ['workspace', EFFORT, false], ['folder a', MODEL, false]]);
+  assert.deepEqual([f.user, f.workspace, f.folders.a], [{}, {}, {}], 'nothing of them is left');
+  assert.equal(f.writes.some(([k]) => k !== MODEL && k !== EFFORT), false, 'and nothing else is written: they have no setting to carry them to');
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /rememberModelPerConversation = false \(user\)/);
+  assert.deepEqual(await ns.takeGone({ vscode: f.vscode }), [], 'none set, nothing is written');
+  const g = fake({ user: { [MODEL]: false }, refuse: [MODEL] });
+  const said = [];
+  assert.deepEqual(await ns.takeGone({ vscode: g.vscode, log: (l) => said.push(l) }), []);
+  assert.match(said[0], /could not be taken out of the user settings/, 'one that could not be taken out is tried again at the next start');
 });

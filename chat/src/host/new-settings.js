@@ -17,12 +17,19 @@
  *                                    setting of the agent it names, at each level that sets it (the user's, the
  *                                    workspace's and each folder's), and takes it out there; Promise of what it carried,
  *                                    [[level, to, value]]
+ *   takeGone({ vscode, log })        takes agentTower.chat.rememberModelPerConversation and ...EffortPerConversation
+ *                                    (GONE) out of each level that sets them, as takeOldModel takes out a value that
+ *                                    names no agent's model: every existing conversation keeps its own model and effort
+ *                                    now, so neither has anything to carry; Promise of [[level, setting, value]]
  */
 const brand = require('../brand');
 const startChoice = require('../../../src/engines/start-choice');
 const { engineOfModel } = require('../../../src/engines/index');
 
 const OLD = 'model';
+/* Settings that are gone with nothing to carry them to: whether a model and an effort picked for a Claude Code
+   conversation stayed with it, which every conversation of each agent now does. */
+const GONE = Object.freeze(['rememberModelPerConversation', 'rememberEffortPerConversation']);
 const keyOf = (engine, part) => (startChoice.SETTINGS[engine] ? startChoice.SETTINGS[engine][part] : '');
 const full = (engine, part) => `${brand.prefix}.${keyOf(engine, part)}`;
 
@@ -68,10 +75,10 @@ function carriedOf(value) {
   return model ? { engine, model } : null;
 }
 
-async function takeOldModel({ vscode, log = () => {} } = {}) {
-  const done = [];
+/* The levels of settings a setting may be set at: the user's, the workspace's and, in a multi-root workspace, each
+   folder's, each { name, conf, value, target } for inspect() and update(). */
+function levelsOf(vscode) {
   const T = vscode.ConfigurationTarget;
-  if (!T) return done;
   const levels = [{ name: 'user', conf: vscode.workspace.getConfiguration(brand.prefix), value: 'globalValue', target: T.Global }];
   if (T.Workspace !== undefined && vscode.workspace.workspaceFolders) levels.push({ name: 'workspace', conf: vscode.workspace.getConfiguration(brand.prefix), value: 'workspaceValue', target: T.Workspace });
   if (T.WorkspaceFolder !== undefined && vscode.workspace.workspaceFile) {
@@ -79,6 +86,14 @@ async function takeOldModel({ vscode, log = () => {} } = {}) {
       levels.push({ name: `folder ${f.name || f.uri.fsPath}`, conf: vscode.workspace.getConfiguration(brand.prefix, f.uri), value: 'workspaceFolderValue', target: T.WorkspaceFolder });
     }
   }
+  return levels;
+}
+
+async function takeOldModel({ vscode, log = () => {} } = {}) {
+  const done = [];
+  const T = vscode.ConfigurationTarget;
+  if (!T) return done;
+  const levels = levelsOf(vscode);
   for (const level of levels) {
     let was;
     try { const i = level.conf.inspect(OLD); was = i ? i[level.value] : undefined; } catch (_) { was = undefined; }
@@ -105,4 +120,26 @@ async function takeOldModel({ vscode, log = () => {} } = {}) {
   return done;
 }
 
-module.exports = { newSettings, affects, setNew, takeOldModel, carriedOf, keyOf, full };
+/* Takes the settings of GONE out of each level that sets them, logging the value each had; Promise of what it took
+   out, [[level, setting, value]]. */
+async function takeGone({ vscode, log = () => {} } = {}) {
+  const done = [];
+  if (!vscode.ConfigurationTarget) return done;
+  for (const level of levelsOf(vscode)) {
+    for (const key of GONE) {
+      let was;
+      try { const i = level.conf.inspect(key); was = i ? i[level.value] : undefined; } catch (_) { was = undefined; }
+      if (was === undefined) continue;
+      try {
+        await level.conf.update(key, undefined, level.target);
+        done.push([level.name, `${brand.prefix}.${key}`, was]);
+      } catch (e) { log(`${brand.prefix}.${key} could not be taken out of the ${level.name} settings: ${(e && e.message) || e}`); }
+    }
+  }
+  if (done.length) {
+    log(`took out ${done.map(([l, k, v]) => `${k} = ${JSON.stringify(v)} (${l})`).join(', ')}: every existing Claude Code conversation opens with its own model and effort now`);
+  }
+  return done;
+}
+
+module.exports = { newSettings, affects, setNew, takeOldModel, takeGone, carriedOf, keyOf, full, GONE };

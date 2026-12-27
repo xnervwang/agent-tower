@@ -236,15 +236,12 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       `a first listing of ${N + 300} transcripts lists them all, opening each file once and reading its kind from that same head (${opens} opens, ${ms} ms)`);
   }
 
-  /* ---------- the per-conversation model and effort settings ---------- */
+  /* ---------- the per-conversation model and effort settings are gone ---------- */
   {
-    /* The engine keeps one of each for every window and the background process (index.js setRemember), so each is set in
-       the user settings only. */
+    /* Every existing conversation keeps its own model and effort (index.js chosenFor): no setting turns that off. */
     const conf = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).contributes.configuration;
     const props = (Array.isArray(conf) ? conf : [conf]).flatMap((c) => Object.entries(c.properties || {})).filter(([k]) => /^agentTower\.chat\.remember(Model|Effort)PerConversation$/.test(k));
-    eq(props.map(([k, v]) => [k, v.scope || 'window', /one value/.test(v.markdownDescription || v.description || '')]),
-      [['agentTower.chat.rememberModelPerConversation', 'application', true], ['agentTower.chat.rememberEffortPerConversation', 'application', true]],
-      'the two remember settings are application settings, and their descriptions say one value applies to the whole machine');
+    eq(props.map(([k]) => k), [], 'the two remember settings are no longer settings');
   }
 
   /* ---------- the engine's own files, one folder for the machine ---------- */

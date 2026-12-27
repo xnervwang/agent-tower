@@ -48,6 +48,10 @@
  *   checkAfter(engine, chosen, conv)  the notes of a fixed effort the conversation did not take, once made, where its
  *                                   model's levels were not known to pick()
  *   noteText(engine, note)          the words of a note
+ *   openNoteText(engine, { part, value })
+ *                                   the words of a note about an existing conversation that had no model or no effort
+ *                                   of its own to open with, and opens with those of new conversations
+ *                                   (src/engines/claude/index.js chosenFor)
  *
  * No editor API here.
  */
@@ -200,6 +204,17 @@ function checkAfter(engine, chosen, conv) {
   return taken ? [] : [{ part: 'effort', value: want, model }];
 }
 
+/* The words of a note about an existing conversation that opens with no model or no effort of its own (`part`), on
+   `value`, the one its new conversations start with, '' for the agent's own default. */
+function openNoteText(engine, { part, value = '' } = {}) {
+  const label = registry.labelOf(engine) || engine;
+  const setting = value ? ` (agentTower.chat.${(SETTINGS[engine] || {})[part] || ''})` : '';
+  if (part === 'model') {
+    return `No model was kept for this conversation, so it opens on ${value ? `the model set for new ${label} conversations, ${value}${setting}` : `${label}'s default model`}.`;
+  }
+  return `No effort was kept for this conversation, so it opens at ${value ? `the effort set for new ${label} conversations, ${value}${setting}` : `${label}'s default effort for its model`}.`;
+}
+
 function noteText(engine, note) {
   const label = registry.labelOf(engine) || engine;
   const setting = `agentTower.chat.${(SETTINGS[engine] || {})[note.part] || ''}`;
@@ -209,4 +224,4 @@ function noteText(engine, note) {
   return `${note.model || 'This model'} doesn't take the effort set for new ${label} conversations, ${note.value} (${setting}): this conversation starts at the effort you used last with it.`;
 }
 
-module.exports = { SETTINGS, KEPT, KEPT_FILE, FORMAT, EFFORTS_KEPT, modelIdOf, valueOf, isModel, createKept, pick, checkAfter, noteText };
+module.exports = { SETTINGS, KEPT, KEPT_FILE, FORMAT, EFFORTS_KEPT, modelIdOf, valueOf, isModel, createKept, pick, checkAfter, noteText, openNoteText };

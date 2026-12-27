@@ -112,6 +112,12 @@ Use **Select all** to tick the listed conversations that aren't supervisors. It 
 
 Use **Clear** to untick every conversation on the list. With both switches off, clearing the list or unticking its last row makes the conversation in the heading stop being a supervisor.
 
+### Archive closed rows
+
+Click **Archive closed rows** in the Supervisor panel heading, after **Select all** and **Clear**, to run [**Agent Tower: Archive Closed Rows**](work-plan.md#archive-closed-rows) for all ticked conversations at once, including conversations that aren't open. With **All, including new ones** on, this includes the listed conversations that switch ticks. Before any rows move, one modal dialog asks you to confirm for the whole list, for example `Archive 6 closed rows of 2 conversations?`. It lists only conversations with rows it can archive, with a count for each, such as `"<title>": 3 closed rows`; it names up to 20 and shows `and N more conversations` for the rest. One notification reports how many rows moved and from how many conversations, for example `Moved 6 closed rows of 2 conversations out of their plans into the archives beside them. The Work plan view still lists them.` After `Not archived:`, the notification names up to three conversations it could not archive, gives the reason for each, and ends with `and N more` if it skipped more than three.
+
+Archiving changes only the plans, so you can use the button even when the panel can't save the list. When the list is empty, the button is greyed out. Hover over it to see `No conversation is on this list, so there is no plan to archive closed rows of`.
+
 ### Conversation limits
 
 Once a supervisor's list has 100 active conversations, no other conversation can join it. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
@@ -222,7 +228,7 @@ When you ask to archive conversations, Agent Tower skips any that are working, w
 
 ### Model and effort changes
 
-When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off because the conversation would lose the supervisor's model choice when its `claude` program starts again. When you ask a supervisor to change a Claude Code conversation's effort, only that conversation uses the new effort; Claude Code keeps its default effort for new conversations. If `agentTower.chat.rememberEffortPerConversation` is off, Agent Tower refuses your request because the conversation does not store an effort setting and would revert to Claude Code's default effort on a `claude` restart.
+When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. When you ask a supervisor to change a Claude Code conversation's effort, only that conversation uses the new effort; Claude Code keeps its default effort for new conversations. The conversation keeps the supervisor's model and effort when it opens again.
 
 When a supervisor changes the model of a conversation shown in a window, the model picker shows the new model and effort. The window says `Supervisor "<supervisor>" changed the model of "<conversation>" to <model>, effort <effort>, as you asked.` If no window shows the conversation, the change applies from its next message, and the next window to show it tells you.
 
