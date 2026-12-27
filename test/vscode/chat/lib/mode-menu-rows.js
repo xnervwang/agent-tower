@@ -134,7 +134,12 @@ async function run(t) {
     check(!!x, `${name}: a click on the mode pill opens the mode menu`, x || await f.evaluate(readModeMenu).catch(() => null));
     return x;
   };
+  /* OpenCode's page offers Ask before edits, Edit automatically and Plan while agentTower.chat.opencode.askPermissions
+     is on, the menu this step looks at. */
+  const { setting } = require('./window').helpers(call);
+  const asksWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("opencode.askPermissions").globalValue;').catch(() => undefined);
   try {
+    await setting('agentTower.chat.opencode.askPermissions', true);
     await theme('Default Dark Modern');
     // The Claude Code page.
     await k.standIn('Stand-in mode rows', 'claude-look-sizes-auto', path.join(root, 'mode-menu-rows.jsonl'));
@@ -181,6 +186,7 @@ async function run(t) {
     for (const id of ids) await k.close(id);
     await k.putBack(was).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await setting('agentTower.chat.opencode.askPermissions', asksWas === null ? undefined : asksWas).catch(() => {});
   }
 }
 

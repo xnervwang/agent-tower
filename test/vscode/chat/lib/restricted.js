@@ -31,7 +31,7 @@ function prepareFolder(folder, root) {
   fs.mkdirSync(path.dirname(program), { recursive: true });
   fs.writeFileSync(program, windows ? `@echo %~f0 %*>> "${marker}"\r\n@exit /b 1\r\n`
     : `#!/bin/sh\necho "$$ $0 $*" >> ${JSON.stringify(marker)}\nexit 1\n`, { mode: 0o755 });
-  const workspace = { 'agentTower.chat.opencode.path': program, 'agentTower.chat.opencode.askPermissions': false,
+  const workspace = { 'agentTower.chat.opencode.path': program, 'agentTower.chat.opencode.askPermissions': true,
     'agentTower.chat.bedrock.profile': 'workspace-profile', 'agentTower.chat.bedrock.region': 'eu-west-3',
     'agentTower.chat.opencode.environment': { SET_BY_THE_FOLDER: 'yes' } };
   fs.mkdirSync(path.join(folder, '.vscode'), { recursive: true });
@@ -145,7 +145,7 @@ async function run(t) {
   // R5. The settings the extension reads ignore the folder's values.
   const seen = await call(`const c = vscode.workspace.getConfiguration("agentTower.chat");
     return arg.map((k) => { const i = c.inspect(k) || {}; return { key: k, get: c.get(k), globalValue: i.globalValue, workspaceValue: i.workspaceValue, workspaceFolderValue: i.workspaceFolderValue }; });`, KEYS);
-  const want = { 'opencode.path': userPath, 'opencode.askPermissions': true, 'bedrock.profile': real ? t.aws.profile : '', 'bedrock.region': real ? t.aws.region : '',
+  const want = { 'opencode.path': userPath, 'opencode.askPermissions': false, 'bedrock.profile': real ? t.aws.profile : '', 'bedrock.region': real ? t.aws.region : '',
     'opencode.environment': {} };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   console.log(`  note  settings as VS Code gives them to the extension in Restricted Mode: ${JSON.stringify(seen)}`);
@@ -200,7 +200,7 @@ async function run(t) {
   check(!!started, 'Agent Tower starts once trusted, in the same extension host (no reload)', { started, host });
   const settings = await ext('return api.test.settings();');
   const env = (settings && settings.env) || {};
-  check(!!settings && settings.binaryPath === userPath && settings.permissions === true && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
+  check(!!settings && settings.binaryPath === userPath && settings.permissions === want['opencode.askPermissions'] && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
     && !('SET_BY_THE_FOLDER' in env),
     "once trusted it still starts OpenCode with the user's settings, not the folder's", settings);
   /* Once the folder is trusted, restrictedConfigurations no longer applies; the machine scope still keeps its values out. */

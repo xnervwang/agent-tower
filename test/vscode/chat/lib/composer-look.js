@@ -271,6 +271,11 @@ async function run(t) {
   const START_MODE = 'claude.initialPermissionMode';
   const startWas = await call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`);
   const startIn = (v) => call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, v);
+  /* An OpenCode page's modes, pinned for the step to those it offers with agentTower.chat.opencode.askPermissions on
+     (off by default): Ask before edits, and Edit automatically, whose look the step checks. */
+  const ASKS = 'opencode.askPermissions';
+  const asksWas = await call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${ASKS}").globalValue;`);
+  const asksIn = (v) => call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${ASKS}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, v);
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = async (which) => {
@@ -329,6 +334,7 @@ async function run(t) {
     await k.setting('agentTower.chat.codex.channels',
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     await startIn('manual');
+    await asksIn(true);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'composer look: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     await clear();
@@ -460,6 +466,7 @@ async function run(t) {
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', themeWas === undefined ? null : themeWas).catch(() => {});
     await k.putBack(claudeWas).catch(() => {});
     await startIn(startWas === undefined ? null : startWas).catch(() => {});
+    await asksIn(asksWas === undefined ? null : asksWas).catch(() => {});
     await k.setting('agentTower.chat.codex.channels', codexWas).catch(() => {});
   }
 }

@@ -20,13 +20,16 @@ function setup(config = {}, secret, baseEnv = {}) {
 
 const TODO = { OPENCODE_FLAGS: 'todo' };
 
-test('empty settings add only the todo flag; settings that are set become the environment OpenCode starts with', async () => {
+test('empty settings add only the todo flag and ask before nothing, as OpenCode itself; settings that are set become the environment OpenCode starts with', async () => {
   const empty = setup();
   await empty.cfg.ready;
-  assert.deepStrictEqual(empty.cfg.options(), { binaryPath: '', permissions: true, env: TODO, disabledProviders: [] });
-  const s = setup({ 'agentTower.chat.bedrock.profile': 'self', 'agentTower.chat.bedrock.region': 'us-east-1', 'agentTower.chat.opencode.path': '/opt/oc', 'agentTower.chat.opencode.askPermissions': false }, 'k-1');
+  assert.deepStrictEqual(empty.cfg.options(), { binaryPath: '', permissions: false, env: TODO, disabledProviders: [] });
+  const conf = require('../../../package.json').contributes.configuration;
+  const declared = Object.assign({}, ...[].concat(conf).map((c) => (c && c.properties) || {}))['agentTower.chat.opencode.askPermissions'];
+  assert.strictEqual(declared && declared.default, false, 'agentTower.chat.opencode.askPermissions is off by default');
+  const s = setup({ 'agentTower.chat.bedrock.profile': 'self', 'agentTower.chat.bedrock.region': 'us-east-1', 'agentTower.chat.opencode.path': '/opt/oc', 'agentTower.chat.opencode.askPermissions': true }, 'k-1');
   await s.cfg.ready;
-  assert.deepStrictEqual(s.cfg.options(), { binaryPath: '/opt/oc', permissions: false, env: { ...TODO, AWS_PROFILE: 'self', AWS_REGION: 'us-east-1', AWS_BEARER_TOKEN_BEDROCK: 'k-1' }, disabledProviders: [] });
+  assert.deepStrictEqual(s.cfg.options(), { binaryPath: '/opt/oc', permissions: true, env: { ...TODO, AWS_PROFILE: 'self', AWS_REGION: 'us-east-1', AWS_BEARER_TOKEN_BEDROCK: 'k-1' }, disabledProviders: [] });
   assert.deepStrictEqual(s.restarts, [], 'reading the key at activation is no change');
 });
 
@@ -53,9 +56,9 @@ test('a change of setting or key starts OpenCode again, once per real change, an
   await s.control.secrets.store(SECRET_KEY, 'secret-value');
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).env.AWS_BEARER_TOKEN_BEDROCK, 'secret-value');
-  s.control.setConfig('agentTower.chat.opencode.askPermissions', false);
+  s.control.setConfig('agentTower.chat.opencode.askPermissions', true);
   await new Promise((r) => setImmediate(r));
-  assert.strictEqual(s.restarts.at(-1).permissions, false);
+  assert.strictEqual(s.restarts.at(-1).permissions, true);
   s.control.setConfig('agentTower.chat.opencode.environment', { EXTRA_TOKEN: 'extra-value' });
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).env.EXTRA_TOKEN, 'extra-value');

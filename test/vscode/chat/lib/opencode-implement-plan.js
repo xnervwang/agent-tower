@@ -17,6 +17,9 @@ const oc = require('./opencode-turns');
 
 const ASK = '#implementAsk';
 const SENT = 'Please implement the plan.';
+/* Build in the mode picker: Ask before edits ('build'), or Bypass permissions ('build:bypass') while
+   agentTower.chat.opencode.askPermissions is off, as it is by default (composer.js permissionModes). */
+const isBuild = (mode) => mode === 'build' || mode === 'build:bypass';
 
 /* In the page: whether the question shows and its words, the mode picked, the page's status, and how many of your
    messages ask to implement the plan. */
@@ -77,13 +80,13 @@ async function run(t) {
     const again = await until(async () => { const r = await read(); return r.status === 'idle' && r.shown ? r : null; }, 30000, 200);
     if (!check(!!again, 'OI4: the next plan is asked about', await read())) return;
     await f.evaluate((sel) => { const b = document.querySelector(`${sel} .implement-yes`); b.click(); b.click(); }, ASK);
-    const done = await until(async () => { const r = await read(); return r.sent === 1 && r.mode === 'build' && r.status !== 'idle' ? r : null; }, 30000, 200);
+    const done = await until(async () => { const r = await read(); return r.sent === 1 && isBuild(r.mode) && r.status !== 'idle' ? r : null; }, 30000, 200);
     /* The fake backend answers that message with a turn of its own that asks for a permission: stopped here. */
     await f.click('#stop').catch(() => {});
     await until(async () => (await read()).status === 'idle' || null, 20000, 200);
     await sleep(600);
     const after = await read();
-    check(!!done && after.mode === 'build' && after.sent === 1 && !after.shown,
+    check(!!done && isBuild(after.mode) && after.sent === 1 && !after.shown,
       'OI4: Yes switches the mode picker to Build and sends "Please implement the plan." once, though pressed twice; its turn, in build, is not asked about', { done, after });
     await shot('opencode-implement-plan-02-implemented', { features: ['opencode-implement-plan'], part: c.EDITOR,
       expect: 'The same OpenCode chat tab: after "Plan four: change a - b to a + b." your message "Please implement the plan." and the start of the turn that answers it, which was stopped; no Implement this plan? bar over the message box; the mode picker under the box says Build.' });

@@ -692,21 +692,31 @@ async function steps(ctx) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('host-11-bypass-permissions', { features: ['bypass permissions'], part: '#workbench\\.parts\\.editor',
     expect: 'An empty conversation; in the row under the message box, the mode pill near the right reads "Bypass permissions", cut short with an ellipsis (such as "Bypass perm…") where the chat is too narrow; the row does not wrap. No error notice.' });
-  await setting('agentTower.chat.opencode.askPermissions', undefined);
+  await setting('agentTower.chat.opencode.askPermissions', true);
   const asks = await until(async () => { const m = await pill(); return m && m[0] === 'Ask before edits' && m[1] === 'Edit automatically' ? m : null; }, 20000);
-  check(!!asks, 'and with askPermissions back on, the pill offers Ask before edits and Edit automatically', asks || await pill());
-  /* The setting restarts OpenCode each time; the next step needs it running. */
-  await until(async () => ((await ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
+  check(!!asks, 'and with askPermissions on, the pill offers Ask before edits and Edit automatically', asks || await pill());
   void ID;
 }
 
-/* The step, and after it, whether it ran to its end or stopped at a failure, the text editors it opened are closed: a
-   chat page whose editor in front is one of them takes that file as what goes with its next message, ahead of its
-   words, which a later step's stand-in program then does not read as the turn it names. */
+const ASKS = 'agentTower.chat.opencode.askPermissions';
+
+/* The step, with agentTower.chat.opencode.askPermissions on (it is off by default; 11m turns it off and on again), as
+   its turns ask before edits and its mode pill offers Ask before edits and Edit automatically only then. After it,
+   whether it ran to its end or stopped at a failure, the setting is put back, OpenCode, which the setting restarts each
+   time, running again for the next step, and the text editors it opened are closed: a chat page whose editor in front
+   is one of them takes that file as what goes with its next message, ahead of its words, which a later step's stand-in
+   program then does not read as the turn it names. */
 async function run(ctx) {
+  const { setting } = require('./window').helpers(ctx.call);
+  const running = () => ctx.until(async () => ((await ctx.ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
+  const asksWas = await ctx.call(`return vscode.workspace.getConfiguration().inspect("${ASKS}").globalValue;`).catch(() => undefined);
   try {
+    await setting(ASKS, true);
+    await running();
     await steps(ctx);
   } finally {
+    await setting(ASKS, asksWas === null ? undefined : asksWas).catch(() => {});
+    await running();
     const opened = ['codeword.txt', 'notes.txt'].map((n) => path.join(ctx.folder, n));
     const left = await ctx.call(`const named = (t) => t.input instanceof vscode.TabInputText && arg.some((p) => t.input.uri.fsPath.toLowerCase() === p.toLowerCase());
       await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named));
