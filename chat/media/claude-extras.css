@@ -574,7 +574,8 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scroll
    hairline round it, with the period's span beside them; each row its share first, at the right of a column of its own,
    then its words: a piece of advice in the reading ink with its few words under it, a skill, subagent, plugin or MCP
    server with its kind after its name, a step smaller in the quiet ink; Show N more in the quiet ink. */
-body[data-look="panel"] .cl-usage-box .cl-insights > .cl-section-title {
+/* Over the rule further down that keeps the dialog's other headings for a screen reader alone. */
+body[data-look="panel"] .cl-usage-box .cl-section.cl-insights > .cl-section-title {
   position: static;
   width: auto;
   height: auto;
