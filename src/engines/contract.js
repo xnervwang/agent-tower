@@ -1033,6 +1033,8 @@
  *   toolEnd          Claude Code: a call whose toolResult came earlier and that a result of another call of the same
  *                    reply now ends differently: its new `outcome`, `cut` and `beforeRun`, in place of the ones its
  *                    toolResult gave.
+ *   toolSkill        Claude Code: the SKILL.md of the skill a Skill call loaded (`file`), from the message the program
+ *                    adds after the call's result with the skill's folder; none for a skill with no folder.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
  *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
  *                    the conversation waits with no turn running (Conversation.turnRunning false). Codex's live turnEnd
@@ -1229,6 +1231,7 @@
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string, cut?: true, beforeRun?: true } |
  *   { type: 'toolEnd', id: string, outcome: 'declined' | 'interrupted', cut?: true, beforeRun?: true, at: number } |
+ *   { type: 'toolSkill', id: string, file: string, at: number } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string },
  *     blocking?: false, autoResolveMs?: number } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |
