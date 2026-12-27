@@ -236,8 +236,8 @@ async function run(t) {
     await shut(idC);
     const e = await again(OWN_E);
     const onE = e ? await when(e, (r) => r.current === SONNET && r.name === 'Sonnet 5.5') : null;
-    const lineE = e ? await until(async () => ((await said(e)).includes(NO_EFFORT) ? true : null), 15000, 300) : null;
-    check(!!onE && !!lineE, `a conversation Agent Tower kept nothing for opens on its transcript's last reply's model, Sonnet 5.5, not the settings' Haiku, and its page says "${NO_EFFORT}"`,
+    const lineE = e ? await until(async () => { const w = await said(e); return w.includes(NO_EFFORT) && w.indexOf(NO_EFFORT) > w.lastIndexOf('Yes.') ? true : null; }, 15000, 300) : null;
+    check(!!onE && !!lineE, `a conversation Agent Tower kept nothing for opens on its transcript's last reply's model, Sonnet 5.5, not the settings' Haiku, and its page says "${NO_EFFORT}" after its history`,
       { model: e ? await e.f.evaluate(readModel).catch(() => null) : 'no page', said: e ? (await said(e)).slice(-400) : '' });
     if (e) {
       await shot('claude-model-saved-03-own-light', { features: ['claude-model-saved'], part: common.EDITOR,

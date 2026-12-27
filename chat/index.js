@@ -664,10 +664,10 @@ function start(context, log, gate, channel, core) {
      listed or forked session, so that opening it starts it there. */
   const made = new Map();
   /* What a conversation this window started says on its first page about the model and effort it started with
-     (src/engines/start-choice.js noteText), or one it opened about those it had none of its own of (openNoteText), by
-     its id. */
+     (src/engines/start-choice.js noteText), by its id. */
   const startNotes = new Map();
-  /* The conversations whose page here has said what they opened with (makeConversation), each once. */
+  /* The conversations whose page here has said what they opened with that was none of their own (openNoteText,
+     makeConversation), each once. */
   const openNoted = new Set();
   const folders = new Map();
 
@@ -788,6 +788,7 @@ function start(context, log, gate, channel, core) {
       openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
       if (holdFile) await testHold();
       let inner = made.get(id);
+      let openSaid = [];
       if (!inner) {
         try {
           /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
@@ -796,9 +797,9 @@ function start(context, log, gate, channel, core) {
           const openHere = () => backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
           inner = await (hostLetGo ? hostLetGo.open(id, openHere, backend.engineOf(id)) : openHere());
           /* What its agent says about a model or effort it opened with that was none of its own (Claude Code's
-             chosenFor), on its first page here, once in this window. */
+             chosenFor): grey lines after its history, once in this window. */
           const said = Array.isArray(inner && inner.openNotes) ? inner.openNotes.filter((t) => typeof t === 'string' && t) : [];
-          if (said.length && !openNoted.has(id)) { openNoted.add(id); startNotes.set(id, said); }
+          if (said.length && !openNoted.has(id)) { openNoted.add(id); openSaid = said; }
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
           usedEngine(await askedEngine(id), e);
@@ -821,6 +822,8 @@ function start(context, log, gate, channel, core) {
         const achieved = await Promise.resolve().then(() => inner.achievedGoal()).catch(() => null);
         if (achieved && typeof achieved === 'object') events = [...(Array.isArray(events) ? events : []), { type: 'goal', achieved }];
       }
+      /* Drawn as the grey lines a page's noteLine() draws, where the conversation goes on from. */
+      if (openSaid.length) events = [...(Array.isArray(events) ? events : []), ...openSaid.map((t) => ({ type: 'other', kind: 'localCommand', title: t, at: Date.now() }))];
       /* Loads the model list too: drawing a restored reply's context share needs the model's context window. A Codex
          conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
          ran with, and the page lists the models once they come. */

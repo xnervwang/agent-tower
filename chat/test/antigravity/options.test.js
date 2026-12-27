@@ -13,7 +13,7 @@ const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { CWD, setup, nextEvent, record } = require('./helpers');
+const { CWD, setup, nextEvent, record, until } = require('./helpers');
 
 const configCalls = (agent) => agent.sent('session/set_config_option').map((m) => [m.params.configId, m.params.value]);
 
@@ -108,4 +108,21 @@ test("a new conversation can start on a model named for it, and the models agy o
   const later = createAntigravity({ root, home: root, channels: () => [], findAgy: () => { throw new Error('not started'); }, log: () => {} });
   t.after(() => later.dispose());
   assert.deepEqual((await later.listModels()).map((m) => m.id), ['antigravity/gemini-pro', 'antigravity/gemini-flash']);
+});
+
+test('a conversation opened again by another agy, as after a reload or in the background process, keeps the model and thinking level picked in it, whatever another conversation picks since', async (t) => {
+  const { ag, agents } = setup(t, { idleStopMs: 40 });
+  const conv = await ag.createSession(CWD);
+  await conv.setModel('antigravity/gemini-flash');
+  await conv.setOption('effort', 'low');
+  const id = conv.id;
+  conv.dispose();
+  await until(() => agents[0].child.signalCode !== null || agents[0].child.exitCode !== null, 'its agy to stop once nothing is open');
+  const other = await ag.createSession(CWD);
+  await other.setOption('effort', 'medium');
+  const again = await ag.openSession(id, { cwd: CWD });
+  assert.equal(agents.length, 2, 'it opens in another agy');
+  assert.deepEqual([again.getModel(), again.options().find((o) => o.id === 'effort').value, other.getModel()], ['antigravity/gemini-flash', 'low', 'antigravity/gemini-pro'],
+    'agy keeps each conversation\'s own model and thinking level, which the engine opens it with');
+  assert.equal(again.openNotes, undefined, 'and its page says nothing of them');
 });
