@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.14.1 - 2026-12-26
+
+### Fixes
+
+- The full history now appears when you open a conversation during the new background process's takeover after an update. Since Agent Tower 2.0.0, cleanup at the end of the takeover could delete the conversation's log and leave the page empty. That cleanup now keeps every log a background process is still writing.
+- Agent Tower now accepts a supervisor's request to start a conversation in a new Git worktree, with or without a base. Claude Code and Antigravity supervisors use `steward-relay.js --open … --worktree <name>`; Codex and OpenCode supervisors use `supervise_open` with `worktree`. Agent Tower previously refused the request, saying the supervisor had not confirmed the call.
+- After creating a scheduled task, a conversation no longer asks whether you approved it. Agent Tower's reply and instructions tell the conversation to check its task list, which now shows whether you approved each task.
+
 ## 2.14.0 - 2026-12-26
 
 ### New
