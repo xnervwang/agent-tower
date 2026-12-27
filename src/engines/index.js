@@ -14,13 +14,16 @@
  * engine nor a model, the default model, the calls that reach a program) goes to the default engine. When one engine
  * fails to list, the lists of the others are still returned.
  *
- * createBackend({ engines, log, onListError, loadEngine }):
+ * createBackend({ engines, log, onListError, loadEngine, kept }):
  *   engines        { opencode?, claude?, codex?, antigravity? }: the EngineContext of each engine to load
  *   onListError(engineId, error)   called when an engine fails to list its conversations or models
  *   loadEngine     test seam: (id) => module, in place of require
+ *   kept           optional: the models and efforts used last (start-choice.js createKept()); with it, a new
+ *                  conversation's model and effort follow the settings of new conversations (createSession)
  */
 const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
 const registry = require('./registry');
+const startChoice = require('./start-choice');
 const { NOT_ASKED } = require('../list-wanted');
 
 /* The ids of an engine no other engine's ids look like (registry.js idShape): an id none of them owns that has one
@@ -40,9 +43,31 @@ function rewindModesOf(list) {
 /* A model's id without its engine prefix (registry.js bareModel). */
 const bare = (model) => registry.bareModel(model);
 
-function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEngine } = {}) {
+function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEngine, kept: keptChoices = null } = {}) {
   const log = (line) => { try { if (logTo) logTo(line); } catch (_) { /* not logged */ } };
   const load = loadEngine || ((id) => require(registry.byId(id).module));
+  /* The settings of engine `eid`'s new conversations, { model, effort }, from its own settings object. */
+  const newSettingsOf = (eid) => {
+    const name = registry.isEngine(eid) ? registry.byId(eid).ownSettings : '';
+    const fn = name && contexts[eid] ? contexts[eid][name] : null;
+    let s = null;
+    try { s = typeof fn === 'function' ? fn() : null; } catch (_) { s = null; }
+    const v = (k) => (s && typeof s[k] === 'string' ? s[k].trim() : '');
+    return { model: v('newModel'), effort: v('newEffort') };
+  };
+  /* What a new conversation of `eid` with `opts` starts with (start-choice.js pick()); the engine's models are listed
+     only where a fixed model or effort, or a model kept here, has to be found among them. */
+  async function startOf(eid, opts) {
+    const fixed = newSettingsOf(eid);
+    let kept = { model: '', efforts: {} };
+    try { kept = keptChoices.read(eid); } catch (_) { /* nothing kept */ }
+    const needs = !!(fixed.model || fixed.effort || kept.model || (opts.model && Object.keys(kept.efforts || {}).length));
+    let models = null;
+    if (needs) {
+      try { models = (await gatherOf(eid, 'listModels', 'models')).flatMap(([, l]) => l); } catch (_) { models = null; }
+    }
+    return startChoice.pick({ engine: eid, asked: { model: opts.model || '', effort: opts.effort || '' }, fixed, kept, models });
+  }
 
   const loaded = new Map();
   for (const id of ENGINE_IDS) {
@@ -175,13 +200,26 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       for (const e of loaded.values()) if (typeof e.onDidChangeSessions === 'function') subs.push(e.onDidChangeSessions(fn));
       return { dispose() { for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } } } };
     },
-    /* opts: { engine?, model?, channel?, effort? }. Without `engine`, the model's engine is used. */
+    /* opts: { engine?, model?, channel?, effort? }. Without `engine`, the model's engine is used. With `kept`, a model
+       or effort `opts` does not name is the one its settings or the last one used give (start-choice.js), and the
+       conversation's `startNotes` say why a fixed one was passed over. */
     createSession: async (cwd, opts = {}) => {
       const { engine: asked, ...rest } = opts;
       const eid = asked || (rest.model ? engineOfModel(rest.model) : fallback);
       const e = engineOrThrow(eid);
+      const chosen = keptChoices ? await startOf(eid, rest) : null;
+      if (chosen) {
+        if (chosen.model) rest.model = chosen.model;
+        if (chosen.effort) rest.effort = chosen.effort;
+        if (chosen.effortFor) rest.effortFor = chosen.effortFor;
+      }
       if (rest.model) rest.model = bare(rest.model);
-      return tag(eid, await e.createSession(cwd, rest));
+      const conv = tag(eid, await e.createSession(cwd, rest));
+      const notes = chosen ? [...chosen.notes, ...startChoice.checkAfter(eid, chosen, conv)] : [];
+      if (notes.length && conv && typeof conv === 'object') {
+        try { Object.defineProperty(conv, 'startNotes', { value: notes.map((n) => startChoice.noteText(eid, n)), configurable: true }); } catch (_) { /* not shown */ }
+      }
+      return conv;
     },
     session: async (id, opts = {}) => {
       const eid = await whose(id);

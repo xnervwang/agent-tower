@@ -1455,8 +1455,8 @@ function connectWindow(options = {}) {
 
 /*
  * The chat pages' backend with the host: src/engines/index.js's router over the host's engines (connectHost) and the
- * window's own. options as connectHost takes them, plus onListError and loadEngine (a test seam for the window's
- * engines).
+ * window's own. options as connectHost takes them, plus onListError, kept (the router's, src/engines/start-choice.js)
+ * and loadEngine (a test seam for the window's engines).
  */
 function createBackend(options = {}) {
   const hostIds = options.hostEngines || HOST_ENGINES;
@@ -1466,6 +1466,7 @@ function createBackend(options = {}) {
     engines: options.engines || {},
     log: options.log,
     onListError: options.onListError,
+    kept: options.kept || null,
     loadEngine: (id) => (hostIds.includes(id) ? { createEngine: () => conn.engineView(id) } : load(id)),
   });
   return Object.assign({}, router, {

@@ -33,6 +33,9 @@
  *   disableLoginPrompt   agentTower.chat.claude.disableLoginPrompt, else Claude Code's own claudeCode.disableLoginPrompt
  *                        (loginPromptOff()): true has no card ask to sign in, for those signed in another way, such as
  *                        through a cloud provider
+ *   newModel, newEffort  agentTower.chat.claudeNewConversationModel and claudeNewConversationEffort (new-settings.js),
+ *                        '' for the last one used: the model and effort of new conversations (src/engines/start-choice.js);
+ *                        while one is set, a pick in a conversation leaves that one of Claude Code's user settings alone
  *
  * Agent Tower declares the two settings of its own rather than Claude Code's names: VS Code keeps only the first
  * extension's declaration of a setting and drops any other's, so whichever of the two extensions registered first would
@@ -47,6 +50,7 @@
 const brand = require('../brand');
 const tokenMode = require('../../../src/token-mode');
 const { EXTENSION_ID } = require('../../../src/engines/claude/launch');
+const newSettings = require('./new-settings');
 
 const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
@@ -159,13 +163,14 @@ function claudeSettings(vscode, memo) {
     processWrapper: wrapper.value,
     processWrapperSetting: wrapper.setting,
     disableLoginPrompt: loginPromptOff(vscode),
+    ...newSettings.newSettings(vscode, 'claude'),
   };
 }
 
 /* Whether a configuration change `e` may change what claudeSettings() gives. */
 function affects(e) {
   if (!e || typeof e.affectsConfiguration !== 'function') return false;
-  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING)
+  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING) || newSettings.affects(e, 'claude')
     || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.wrapper}`) || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.noLoginPrompt}`);
 }
 

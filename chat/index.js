@@ -67,6 +67,8 @@ const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager, historyFrom } = require('./src/host/session-manager');
 const { newFolder } = require('./src/host/new-folder');
+const newSettings = require('./src/host/new-settings');
+const startChoice = require('../src/engines/start-choice');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat, lockChatGroup: lockGroupOf, primaryColumn, chatColumn } = require('./src/host/chat-group');
 const { createPageKeys } = require('./src/host/page-keys');
@@ -178,7 +180,8 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
-const { createRecentPicks, settleRecentPicks, openCodeEffortOf, lastOpenCodeModel, keepOpenCodePick } = require('./src/host/recent-models');
+const recentModelsHost = require('./src/host/recent-models');
+const { createRecentPicks, settleRecentPicks, openCodeEffortOf, lastOpenCodeModel, keepOpenCodePick } = recentModelsHost;
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -352,21 +355,52 @@ function start(context, log, gate, channel, core) {
     log(text);
     Promise.resolve(noticeTime.error(vscode, away || text)).catch(() => {});
   };
-  const named = () => String(vscode.workspace.getConfiguration(brand.prefix).get('model') || '').trim();
-  /* A model the user picked in a chat page of `engine` (`id` as agentTower.chat.model names it): while that setting
-     names a model of the same agent, it becomes this one, in the settings that set it (the workspace's or the user's),
-     so that the next new conversation starts on the model picked last, as each agent's own panel starts its next one.
-     Left alone while it is empty or names another agent's model. A supervisor's change goes through no chat page. */
-  const pagePicked = (engine, id) => {
-    const name = String(id || '').trim();
-    const now = named();
-    if (!name || !now || now === name || !engine || engineOfModel(now) !== engine || engineOfModel(name) !== engine) return;
-    const conf = vscode.workspace.getConfiguration(brand.prefix);
-    let inWorkspace = false;
-    try { const i = typeof conf.inspect === 'function' ? conf.inspect('model') : null; inWorkspace = !!i && typeof i.workspaceValue === 'string' && i.workspaceValue.trim() === now; } catch (_) { inWorkspace = false; }
-    const T = vscode.ConfigurationTarget;
-    Promise.resolve().then(() => conf.update('model', name, inWorkspace ? T.Workspace : T.Global))
-      .catch((e) => log(`agentTower.chat.model could not take the model picked, ${name}: ${(e && e.message) || e}`));
+  /* The models and efforts used last that Agent Tower keeps for new conversations (src/engines/start-choice.js), which
+     this window's router reads and its pages' picks write (keepStartPick). */
+  const startKept = startChoice.createKept({ log });
+  /* The settings of `engine`'s new conversations here (new-settings.js): { newModel, newEffort }, '' for the last one
+     used. */
+  const newOf = (engine) => newSettings.newSettings(vscode, engine);
+  /* A model or effort the user picked on a chat page of `engine`, as the last one used, where Agent Tower keeps it
+     (src/engines/start-choice.js KEPT: Codex's efforts, OpenCode's and Antigravity's models and efforts): the effort
+     with the model it was picked for, each part only while its setting is empty. Claude Code's and Codex's own files
+     keep the rest, which their engines write. A supervisor's change goes through no chat page. */
+  const keepStartPick = (engine, { model = '', effort = '' } = {}) => {
+    if (!startChoice.KEPT[engine] || !model) return;
+    const fixed = newOf(engine);
+    try { startKept.keep(engine, { model, effort: fixed.newEffort ? '' : effort, asLast: !fixed.newModel }); } catch (_) { /* not kept */ }
+  };
+  /* An OpenCode page's pick, kept in Recent models (src/host/recent-models.js), is the last one used too. */
+  recentModelsHost.keepPicksIn((pick) => keepStartPick('opencode', pick));
+  /* The OpenCode model picked last before Agent Tower kept it there: the first of Recent models, with its efforts. */
+  if (!startKept.read('opencode').model) {
+    const was = lastOpenCodeModel(context.globalState);
+    if (was) keepStartPick('opencode', { model: was, effort: openCodeEffortOf(context.globalState, was) });
+  }
+  /* The model menu's Set as default for new conversations on `chat`'s page of `conv`: the model it runs and its effort
+     become the settings of its agent's new conversations (new-settings.js setNew: where each has a value, else the
+     user's settings), '' for an effort the model does not offer; the page says so in a grey line. */
+  async function setNewDefault(conv, chat) {
+    const engine = conv && conv.engine ? conv.engine : '';
+    if (!startChoice.SETTINGS[engine]) return;
+    let model = '';
+    try { model = typeof conv.getModel === 'function' ? String(conv.getModel() || '') : ''; } catch (_) { model = ''; }
+    let effort = '';
+    try { const o = (typeof conv.options === 'function' ? conv.options() || [] : []).find((x) => x && x.id === 'effort'); effort = o ? String(o.value || '') : ''; } catch (_) { effort = ''; }
+    const value = startChoice.valueOf(engine, model);
+    if (!value) throw new Error('This conversation has no model to set for new conversations yet.');
+    await newSettings.setNew(vscode, engine, { model: value, effort });
+    chat.noteLine(`New ${engineRegistry.labelOf(engine) || engine} conversations start on ${value}${effort ? `, effort ${effort}` : ''} (${newSettings.full(engine, 'model')}${effort ? ` and ${newSettings.keyOf(engine, 'effort')}` : ''}).`);
+  }
+  /* A page's pick of `conv`: the model it now runs with the effort it now has, or an effort for its model. */
+  const pagePicked = (conv, { model, effort } = {}) => {
+    const engine = conv && conv.engine ? conv.engine : '';
+    if (engine === 'opencode' || !startChoice.KEPT[engine]) return;
+    let now = '';
+    try { const o = (typeof conv.options === 'function' ? conv.options() || [] : []).find((x) => x && x.id === 'effort'); now = o ? String(o.value || '') : ''; } catch (_) { now = ''; }
+    let running = '';
+    try { running = typeof conv.getModel === 'function' ? String(conv.getModel() || '') : ''; } catch (_) { running = ''; }
+    keepStartPick(engine, { model: model || running, effort: effort !== undefined ? effort : now });
   };
 
   /* Copies the plugin and its scripts where OpenCode loads them, before anything can start OpenCode. */
@@ -479,9 +513,10 @@ function start(context, log, gate, channel, core) {
   const OPENCODE_ENDS = `${brand.prefix}.opencode.detachedEndNotices`;
   const OWN_CONTEXT = {
     opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }),
-      opencodeSettings: () => ({ detachedEndNotices: vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, OPENCODE_ENDS) !== false }),
+      opencodeSettings: () => ({ detachedEndNotices: vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, OPENCODE_ENDS) !== false,
+        ...newSettings.newSettings(vscode, 'opencode') }),
       onDidChangeSettings: (fn) => {
-        const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(OPENCODE_ENDS)) fn(); })];
+        const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(OPENCODE_ENDS) || newSettings.affects(e, 'opencode')) fn(); })];
         if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
         return { dispose: () => { for (const x of subs) x.dispose(); } };
       } }),
@@ -491,11 +526,15 @@ function start(context, log, gate, channel, core) {
     claude: () => ({ claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn),
       ...(process.platform === 'linux' ? {} : { watchFolder: (dir, on) => require('../src/engines/claude/transcript-watch').vscodeWatch(vscode, dir, on) }) }),
     codex: () => ({ codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) }),
+    /* Antigravity's: only the model and effort of its new conversations (new-settings.js), which the router reads. */
+    antigravity: () => ({ antigravitySettings: () => newSettings.newSettings(vscode, 'antigravity'),
+      onDidChangeSettings: (fn) => vscode.workspace.onDidChangeConfiguration((e) => { if (newSettings.affects(e, 'antigravity')) fn(); }) }),
   };
   backend = createBackend({
     host: inHost,
     options: () => ({
       log,
+      kept: startKept,
       /* When this window lets go of a conversation in the conversation host (its tab closed) before messages sent to it
          have reached the host, they are kept with the messages a closed window kept (src/host/unsent.js), and its next
          page sends them again. Read when the backend is first used, after `unsent` below is made. */
@@ -621,13 +660,15 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel(), memo: context.globalState,
-    agentOf: (id) => backend.engine(id), log });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), memo: context.globalState, kept: startKept, log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* `made` keeps a session this window has just created until its chat tab opens it. `folders` keeps the folder of each
      listed or forked session, so that opening it starts it there. */
   const made = new Map();
+  /* What a conversation this window started says on its first page about the model and effort it started with
+     (src/engines/start-choice.js noteText), by its id. */
+  const startNotes = new Map();
   const folders = new Map();
 
   let toldAuth = 0;
@@ -784,13 +825,13 @@ function start(context, log, gate, channel, core) {
       if (inner.engine !== 'codex') await listing;
       openingStages.set(id, 'the rest of its page');
       /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-         wants. A new OpenCode conversation is started on the OpenCode model picked last (newConversationId), and is
-         opened on the model it has, also one picked on its page before its first message. One that has had no turn
-         yet, whatever else its history holds (its options, its model), asks before its first message while no OpenCode
-         model was picked yet and the model setting names none of OpenCode's (it is empty, or names another agent's). */
-      const fresh = inner.engine === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events);
+         wants. A new OpenCode conversation is started on the model set for new OpenCode conversations, else the one
+         picked last (src/engines/start-choice.js), and is opened on the model it has, also one picked on its page before
+         its first message. One that has had no turn yet, whatever else its history holds (its options, its model), asks
+         before its first message while OpenCode lists neither (models.js startListed). */
+      const fresh = inner.engine === 'opencode' && !hadTurn(events);
       const conv = withModelChoice(inner, {
-        needsChoice: fresh && !models.keptListed(),
+        needsChoice: fresh && !models.startListed(),
         choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),
         tell,
       });
@@ -912,6 +953,9 @@ function start(context, log, gate, channel, core) {
   let pageHeardAt = 0;
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
+  /* agentTower.chat.model, the one model setting of every agent's new conversations, carried to the model setting of the
+     agent it names and taken out (src/host/new-settings.js takeOldModel). */
+  newSettings.takeOldModel({ vscode, log }).catch((e) => log(`carrying agentTower.chat.model over failed: ${(e && e.message) || e}`));
   /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
      comments waits for it (codexCmds below). */
   const renamedSettings = takeRenamedSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell });
@@ -1551,8 +1595,10 @@ function start(context, log, gate, channel, core) {
       promptHistory: ['claude', 'opencode'].includes(conv.engine) ? () => recall.list(conv.engine, conv.cwd) : undefined,
       ocChanges: ocChanges || undefined,
       recentPicks: ocRecent || undefined,
-      /* A model the user picked on the page: the model setting follows it while it names the same agent's. */
-      modelPicked: (id) => pagePicked(conv.engine || '', id),
+      /* A model or effort the user picked on the page: the last one used, where Agent Tower keeps it (pagePicked). */
+      modelPicked: (id) => pagePicked(conv, { model: id }),
+      effortPicked: (value) => pagePicked(conv, { effort: value }),
+      setNewDefault: startChoice.SETTINGS[conv.engine] ? () => setNewDefault(conv, chat) : undefined,
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
@@ -1583,6 +1629,9 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
+    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
+    const startSaid = startNotes.get(entry.id);
+    if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* The conversation's gate for the turns Agent Tower starts in it, while a page of it is open here. */
     if (conv.engine === 'opencode') { const turns = idleTurns.open(conv); panel.onDidDispose(() => turns.release()); }
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
@@ -2842,8 +2891,10 @@ function start(context, log, gate, channel, core) {
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
     threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false } = {}) {
     let s;
-    /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
-    const model = pickedModel || named();
+    /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar, or a
+       supervisor named: that conversation's alone. Otherwise the router gives it the model and effort of the agent's
+       settings of new conversations, or the last ones used (src/engines/start-choice.js). */
+    const model = pickedModel;
     const ofModel = model ? engineOfModel(model) : '';
     /* A command that names its agent starts that one. */
     if (!asked) await lookAuto();
@@ -2882,20 +2933,10 @@ function start(context, log, gate, channel, core) {
     }
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
-    if (pickedModel && pickedEffort && ofModel === engine) opts.effort = pickedEffort;
-    /* A new OpenCode conversation, as OpenCode's own interface starts a new session: with no model asked for, on the
-       OpenCode model picked last (models.js keptListed), once OpenCode lists it; and at the effort last picked with its
-       model on an OpenCode page (recent-models.js). Given as it is made, so that opening it again before its first
-       message keeps what was picked on its page meanwhile. A pick still waiting on a page's list is kept first. */
-    if (engine === 'opencode') {
-      await settleRecentPicks().catch(() => {});
-      if (!opts.model) {
-        if (!models.state().listed) await models.list().catch(() => null);
-        const kept = models.keptListed();
-        if (kept) opts.model = models.fullId(kept);
-      }
-      if (opts.model && !opts.effort) { const e = openCodeEffortOf(memo, opts.model); if (e) opts.effort = e; }
-    }
+    if (pickedEffort && (!model || ofModel === engine)) opts.effort = pickedEffort;
+    /* A new OpenCode conversation, as OpenCode's own interface starts a new session, starts on what was picked last,
+       which the router reads: a pick still waiting on a page's list is kept first. */
+    if (engine === 'opencode') await settleRecentPicks().catch(() => {});
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
        ignore it. */
     if (temp) opts.temporary = true;
@@ -2942,6 +2983,9 @@ function start(context, log, gate, channel, core) {
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
+    /* Why the model or effort set for new conversations was passed over (src/engines/start-choice.js notes): said on
+       its page once it opens, as a grey line. */
+    if (Array.isArray(s.startNotes) && s.startNotes.length) startNotes.set(s.id, s.startNotes.slice());
     if (!standby && !waiting) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
     /* `givenTitle`: the name its caller has for it before its agent has one, which its page and the view take as it
@@ -3349,7 +3393,8 @@ function start(context, log, gate, channel, core) {
     key: () => {
       const e = newEngine();
       if (!standbyEngines.includes(e)) return '';
-      const choices = [e, named(), newFolder(e, vscode.workspace.workspaceFolders, os.homedir())];
+      const fixed = newOf(e);
+      const choices = [e, fixed.newModel, fixed.newEffort, newFolder(e, vscode.workspace.workspaceFolders, os.homedir())];
       if (e === 'claude') choices.push(String(vscode.workspace.getConfiguration(brand.prefix).get('claude.initialPermissionMode') || ''));
       return JSON.stringify(choices);
     },
@@ -3533,7 +3578,7 @@ function start(context, log, gate, channel, core) {
     tellPage: (id, msg) => readyPageOf(id, 15000).then((c) => { if (c) c.post(msg); return !!c; }),
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
-    engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });
+    engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => { const f = newOf('codex'); return { model: f.newModel ? `codex/${f.newModel}` : '', effort: f.newEffort, efforts: startKept.read('codex').efforts }; }, findFiles: (q) => files.search(q), ideContext, sound, memo });
   subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
@@ -4913,10 +4958,12 @@ function start(context, log, gate, channel, core) {
          mode instead ('' to forget it), so that a test step can start from the state a window has when nothing was
          chosen before it. */
       claudeLastMode: (mode) => (mode === undefined ? String(context.globalState.get(CLAUDE_MEMO.lastMode) || '') : Promise.resolve(context.globalState.update(CLAUDE_MEMO.lastMode, mode || undefined)).then(() => true)),
-      /* The same for the OpenCode model new OpenCode conversations take while the model setting names none of OpenCode's,
-         the first of Recent models (src/host/models.js KEPT_KEY): a model given goes first, '' empties the list. */
+      /* The same for the OpenCode model new OpenCode conversations take while no model is set for them, the first of
+         Recent models (src/host/models.js KEPT_KEY), which is the last one used (src/engines/start-choice.js): a model
+         given goes first, '' empties the list and forgets the last one used. */
       openCodeKept: (model) => (model === undefined ? lastOpenCodeModel(context.globalState)
-        : Promise.resolve(model ? keepOpenCodePick(context.globalState, { model }) : context.globalState.update(OPENCODE_KEPT, undefined)).then(() => true)),
+        : Promise.resolve(model ? keepOpenCodePick(context.globalState, { model })
+          : Promise.resolve(context.globalState.update(OPENCODE_KEPT, undefined)).then(() => startKept.clear('opencode'))).then(() => true)),
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),

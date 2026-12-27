@@ -26,6 +26,9 @@
  *                                    `effort`, else the one last picked with it; Promise
  *   settleRecentPicks()              keeps at once the picks of every OpenCode page still waiting out PICK_QUIET_MS,
  *                                    before a new conversation reads what was picked last; Promise
+ *   keepPicksIn(fn)                  fn({ model, effort }) hears each pick kept, which the window keeps where every
+ *                                    window and the conversation host read what a new conversation starts with
+ *                                    (src/engines/start-choice.js); null stops it
  */
 const brand = require('../brand');
 const shared = require('../../media/recent-models.js');
@@ -38,6 +41,9 @@ const EFFORTS_KEPT = 100;
 const PICK_QUIET_MS = 1500;
 /* The OpenCode pages' lists whose picks may still be waiting (settleRecentPicks). */
 const waiting = new Set();
+/* Who hears each pick kept (keepPicksIn). */
+let picksKept = null;
+const keepPicksIn = (fn) => { picksKept = typeof fn === 'function' ? fn : null; };
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 /* The entries kept under `key` in `memo` (the extension's global state, or null, which keeps nothing). */
@@ -74,6 +80,7 @@ function keepEntry(memo, { model, effort }) {
   const e = typeof effort === 'string' ? str(effort, 40) : '';
   const entries = withRecent(readKept(memo, RECENT_KEYS.opencode), { model: m, effort: e }, 'opencode');
   const writes = [Promise.resolve(memo.update(RECENT_KEYS.opencode, entries))];
+  if (picksKept) { try { picksKept({ model: m, effort: e }); } catch (_) { /* the list is kept still */ } }
   if (e) writes.push(Promise.resolve(memo.update(EFFORTS_KEY, withEffort(readEfforts(memo), m, e))));
   return { entries, done: Promise.all(writes).then(() => {}) };
 }
@@ -193,4 +200,4 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
 }
 
 module.exports = { createRecentModels, createRecentPicks, recentRows, withRecent, lastOpenCodeModel, openCodeEffortOf, keepOpenCodePick,
-  settleRecentPicks, RECENT_KEYS, OPENCODE_RECENT_KEY, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };
+  settleRecentPicks, keepPicksIn, RECENT_KEYS, OPENCODE_RECENT_KEY, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };

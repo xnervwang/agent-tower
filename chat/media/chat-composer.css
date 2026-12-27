@@ -1452,6 +1452,13 @@ body.vscode-high-contrast .ring .fill {
   margin-bottom: 2px;
   border-bottom: 1px solid var(--rule);
 }
+/* Set as default for new conversations, the menu's last row (chat.js renderNewDefault), set apart from what is above it
+   as the actions at the top are from the list. */
+.model-new-default {
+  padding-top: 4px;
+  margin-top: 2px;
+  border-top: 1px solid var(--rule);
+}
 /* An OpenCode page's Recent models, between the two actions and the list, set apart from the list as the actions are,
    its rows laid out as the list's. */
 .model-recent {

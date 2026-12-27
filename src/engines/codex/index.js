@@ -75,9 +75,8 @@ const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canT
 /* A conversation's calls the conversation host makes itself, which no window reaches through it. */
 const CONV_HOST_ONLY = Object.freeze(['setShown']);
 /* The engine's own methods a window calls through the conversation host besides the router's: readHistory(), which a
-   tab whose conversation another process holds draws from, and keepModelForNew(), which Choose Model for New
-   Conversations saves its pick with. */
-const OWN_REMOTE_CALLS = Object.freeze(['readHistory', 'keepModelForNew']);
+   tab whose conversation another process holds draws from. */
+const OWN_REMOTE_CALLS = Object.freeze(['readHistory']);
 
 const ID = 'codex';
 const LABEL = 'Codex';
@@ -961,6 +960,13 @@ function createEngine(ctx = {}) {
     return s._approvalConfig.get(cwd);
   }
   const folderConfig = (s, cwd) => configReading(s, cwd).then((r) => r.config || null);
+  /* The parts of a new conversation the window's settings fix (codexSettings() newModel, newEffort): { model, effort }. */
+  const fixedNew = () => {
+    let set = null;
+    try { set = typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : null; } catch (_) { set = null; }
+    const v = (k) => !!(set && typeof set[k] === 'string' && set[k].trim());
+    return { model: v('newModel'), effort: v('newEffort') };
+  };
   /* Clears what handle `s` has cached from config.toml for new conversations (configReading(), folderless(),
      permission-picks.js), once the engine has written the file. */
   const forgetConfig = (s) => { if (s) { s._approvalConfig = null; s._noFolderConfig = null; s._permissionPicks = null; } };
@@ -970,17 +976,23 @@ function createEngine(ctx = {}) {
    * The model and effort picked in a conversation's model menu, saved in config.toml on handle `s` for the
    * conversations started after it, the way setDefaultModelConfig in Codex's composer saves them. The keys are model and
    * model_reasoning_effort, in the profile that config.toml selects, if any; the app-server reads config.toml again.
+   * While the window's settings fix the model or the effort of new conversations (codexSettings() newModel, newEffort),
+   * that key is left as it is: a pick is the conversation's alone then.
    */
-  async function keepModel(s, { model, effort }, { modelOnly = false } = {}) {
+  async function keepModel(s, { model, effort }) {
     if (!s || !model) return;
+    const fixed = fixedNew();
+    const writesModel = !fixed.model;
+    const writesEffort = !fixed.effort;
+    if (!writesModel && !writesEffort) return;
     let profile = '';
     try {
       const r = await s.request('config/read', { includeLayers: false, cwd: null });
       profile = r && r.config && typeof r.config.profile === 'string' ? r.config.profile : '';
     } catch (e) { log(`config/read for the profile in use: ${e.message}`); }
     const at = profile ? `profiles.${keyPart(profile)}.` : '';
-    const edits = [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' }];
-    if (!modelOnly) edits.push({ keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' });
+    const edits = writesModel ? [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' }] : [];
+    if (writesEffort) edits.push({ keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' });
     await s.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
     forgetConfig(s);
   }
@@ -991,14 +1003,25 @@ function createEngine(ctx = {}) {
   }
   /* A new conversation's model and effort (new-choice.js), from config.toml `config` and what `opts` asks for
      ({ model, effort }); the sign-in is read only where it can change the model: a config.toml model on the openai
-     provider that Codex does not list. */
+     provider that Codex does not list. With no effort asked for, opts.effortFor ({ fixed, byModel }, the router's,
+     src/engines/start-choice.js) gives the effort of the model this decides on, where that model takes it: the effort
+     set for new conversations, else the one used last with that model, else config.toml's. `kept` says the effort came
+     from it. */
   async function startChoice(s, name, config, opts = {}) {
     const models = modelsHere(s);
     const c = config || {};
     const own = String(c.model || '');
     const decides = !opts.model && !!own && (c.model_provider == null || c.model_provider === 'openai') && models.some((m) => m && m.isDefault)
       && !models.some((m) => m && (m.id === own || m.model === own));
-    return newChoice({ asked: opts.model || '', askedEffort: opts.effort || '', config: c, models, chatgpt: decides ? await chatgptOn(name) : false });
+    const choice = newChoice({ asked: opts.model || '', askedEffort: opts.effort || '', config: c, models, chatgpt: decides ? await chatgptOn(name) : false });
+    const f = !opts.effort && opts.effortFor && typeof opts.effortFor === 'object' ? opts.effortFor : null;
+    if (!f || !choice.model) return choice;
+    const entry = models.find((m) => m && (m.id === choice.model || m.model === choice.model)) || null;
+    const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String((e && e.reasoningEffort) || '')) : null;
+    const takes = (e) => !!e && (!levels || levels.includes(e));
+    const byModel = f.byModel && typeof f.byModel === 'object' ? f.byModel : {};
+    const effort = [String(f.fixed || ''), String(byModel[choice.model] || '')].find(takes);
+    return effort ? { ...choice, effort, kept: true } : choice;
   }
   /*
    * The approval settings a new conversation starts with, from `approval` (startSettings()) and Codex's requirements
@@ -1938,7 +1961,9 @@ function createEngine(ctx = {}) {
       const waited = typeof opts.replaces === 'string' ? open.get(opts.replaces) : null;
       const waitedEffort = !opts.effort && waited && typeof waited.standsBy === 'function' && waited.standsBy() && typeof waited._effort === 'function'
         && modelIdOfConv(waited) === String(opts.model || '').replace(/^codex\//, '') ? String(waited._effort() || '') : '';
-      const choice = await startChoice(s, channel.name, own, { model: opts.model, effort: opts.effort || waitedEffort });
+      const choice = await startChoice(s, channel.name, own, { model: opts.model, effort: opts.effort || waitedEffort, effortFor: opts.effortFor });
+      /* The effort set for new conversations or used last with the model, which config.toml would otherwise replace. */
+      const keptEffort = choice.kept === true ? String(choice.effort || '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. With no model asked for, Codex runs config.toml's for the folder,
          and model/list's default only when that names none; where config.toml's gives way to the default (startChoice()),
@@ -1952,16 +1977,17 @@ function createEngine(ctx = {}) {
       const picked = opts.memories && typeof opts.memories === 'object' ? opts.memories : readMemories();
       const memories = { ...memoriesOfConfig(await folderConfig(s, cwd)), ...(picked || {}) };
       const memoryConfig = picked ? { 'memories.generate_memories': memories.generateMemories !== false, 'memories.use_memories': memories.useMemories !== false } : null;
-      const startConfig = memoryConfig ? { ...(config || {}), ...memoryConfig } : config;
+      const withMemories = memoryConfig ? { ...(config || {}), ...memoryConfig } : config;
+      const startConfig = keptEffort ? { ...(withMemories || {}), model_reasoning_effort: keptEffort } : withMemories;
       const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(startConfig ? { config: startConfig } : {}), ...(approval || {}),
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       /* A model Codex does not list runs at the effort new-choice.js picks for a new conversation (the waiting page's,
          where it had one), which each turn then carries. */
-      const effort = opts.effort || r.reasoningEffort || newChoice({ asked: r.model || model || choice.model, askedEffort: choice.effort, config: own, models: modelsHere(s) }).effort || '';
+      const effort = opts.effort || keptEffort || r.reasoningEffort || newChoice({ asked: r.model || model || choice.model, askedEffort: choice.effort, config: own, models: modelsHere(s) }).effort || '';
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort, policy: policyOf(r), config, memories, picks, picksRead: true });
       if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
-      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
+      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort || keptEffort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
     },
@@ -2160,17 +2186,6 @@ function createEngine(ctx = {}) {
         }
       }
       return out;
-    },
-    /* A model picked with Choose Model for New Conversations (codex/<model>, or the model alone), saved in config.toml
-       on the app-server of channel `channel`, the first channel when none is named, for the conversations started after
-       it, as a model picked in a conversation's model menu is (keepModel). The effort is left as config.toml has it,
-       since the command picks none. Resolves true once written; false for no model. */
-    async keepModelForNew(model, { channel } = {}) {
-      const name = String(model || '').replace(/^codex\//, '').trim();
-      if (!name) return false;
-      const s = await server(pick(channel).name);
-      await keepModel(s, { model: name }, { modelOnly: true });
-      return true;
     },
     /* Replays a conversation without loading it, for a tab whose conversation another process holds. */
     async readHistory(id) {

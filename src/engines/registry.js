@@ -68,7 +68,9 @@ const FIELDS = Object.freeze({
      (chat/src/host/codex-cmds.js LENS_AGENTS). Only an engine package.json declares can be offered. */
   commentLens: 'boolean',
   /* The field of its EngineContext that gives its own settings object (claudeSettings, codexSettings,
-     opencodeSettings), which the conversation host carries for each window (src/agent-host/context.js); '' for none. */
+     opencodeSettings, antigravitySettings), which the conversation host carries for each window
+     (src/agent-host/context.js); '' for none. Each has newModel and newEffort, the settings of the agent's new
+     conversations, which the router reads (src/engines/start-choice.js). */
   ownSettings: 'string',
   /* The file a folder's instructions are in for it (Open Instructions, chat/src/host/page-entries.js). */
   instructions: 'string',
@@ -246,7 +248,8 @@ const ENGINES_GIVEN = [
     settingsDeclared: true,
     /* The link over TODO comments does not offer it. */
     commentLens: false,
-    ownSettings: '',
+    /* Only the model and effort of its new conversations, which the router reads (src/engines/start-choice.js). */
+    ownSettings: 'antigravitySettings',
     /* agy reads a folder's GEMINI.md, and its AGENTS.md as well. */
     instructions: 'GEMINI.md',
     officialExtension: '',
