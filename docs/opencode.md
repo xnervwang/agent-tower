@@ -120,6 +120,8 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 
 Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
 
+Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the connection to its own server, for example because one of the server's events was larger than the 10 MB OpenCode reads. That turn's error says so, without the Model unavailable label. Send your message again once OpenCode has restarted.
+
 ## Plan mode
 
 Choose a mode under the message box: **Ask before edits**, **Edit automatically** or **Plan**. With `agentTower.chat.opencode.askPermissions` off (see [Settings](#settings)), **Bypass permissions** takes the place of the first two. In **Plan**, OpenCode reads the code and plans the work without changing files.

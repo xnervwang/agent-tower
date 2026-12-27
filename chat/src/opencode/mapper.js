@@ -122,6 +122,19 @@ const THROTTLED = /throttl|rate.?limit|too many requests|too many tokens(?: per 
    ID of a model it serves only through an inference profile ("… with on-demand throughput isn’t supported"). */
 const MODEL_NOT_ENABLED = /model access|don'?t have access to the model|not enabled|use case details|model identifier is invalid|model.*not.*(available|found|supported)|on-demand throughput isn[’']t supported|\bmodel\b[^.\n]*\bdoes not exist|model_not_found/i;
 
+/* Whether an error says OpenCode's ACP has stopped reading the events of its own server (packages/cli/src/acp/catalog.ts
+   and sessions.ts, in 2.4.1 and 2.6.7 alike), and why: an event was larger than the 10485760 bytes its stream reader
+   takes (effect's Sse), which fails the turn it came in with an error named SseError, or the stream is gone
+   (ServerUnavailable). OpenCode opens neither stream again, so its model list and the model chosen stop following it
+   until it starts again, which its engine then does (index.js). The model is not at fault. */
+const STREAM_LOST = { SseError: 'one of its events was larger than the 10 MB OpenCode reads', ServerUnavailable: '' };
+const STREAM_LOST_WORDS = /Pending SSE event exceeded|OpenCode server is unavailable/i;
+function streamLost(message, data) {
+  const type = data && typeof data === 'object' && typeof data.errorName === 'string' ? data.errorName : '';
+  if (Object.prototype.hasOwnProperty.call(STREAM_LOST, type)) return { why: STREAM_LOST[type] };
+  return STREAM_LOST_WORDS.test(String(message || '')) ? { why: /Pending SSE/i.test(String(message)) ? STREAM_LOST.SseError : '' } : null;
+}
+
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
    after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
    finish); `notInstalled` names the engine of one that did not start because its program is not installed
@@ -134,6 +147,10 @@ function toProviderError(message, code, notInstalled = '', data = null) {
   if (code === 'notStarted' && notInstalled) return { kind: 'notInstalled', message: m, notInstalled: true, engine: notInstalled };
   if (code === 'stuck') return { kind: 'stuck', message: m };
   if (code === 'notStarted') return { kind: 'notStarted', message: m };
+  const lost = streamLost(m, data);
+  if (lost) {
+    return { kind: 'disconnected', message: `OpenCode lost the connection to its own server${lost.why ? `: ${lost.why}` : ''}. Agent Tower starts OpenCode again once no turn is running; then send your message again.` };
+  }
   const d = data && typeof data === 'object' ? data : {};
   const type = typeof d.errorName === 'string' ? d.errorName : '';
   const status = Number(d.status) || 0;
@@ -843,7 +860,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
 }
 
 module.exports = {
-  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, notInstalledOf, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
+  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, streamLost, notInstalledOf, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
   questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
   DECLINED_ERRORS, outcomeOfError,
 };

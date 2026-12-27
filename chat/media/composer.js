@@ -895,13 +895,29 @@
     const list = (Array.isArray(names) ? names : []).map((n) => String(n || 'a file'));
     return list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`;
   }
+  /* Why files and images `names` were not attached to a message that has no room for them beside what it holds: its
+     agent takes at most `takes.attachBytes` bytes of them together (an OpenCode page's, whose own server's events
+     carry a message whole, and over 10 MB end its connection to that server: src/opencode/index.js MAX_MESSAGE_BYTES),
+     the agent named `takes.agent`. */
+  function overMessageNote(names, takes = {}) {
+    const mb = Math.round((Number(takes.attachBytes) || 0) / 104857.6) / 10;
+    const agent = String(takes.agent || 'This agent');
+    return `Couldn’t attach ${namesShown(names)} because a message’s files and images can be at most ${mb} MB together for ${agent}, which loses the connection to its server on a larger one.`;
+  }
+  /* Why a message of `bytes` bytes, its words, files and images together, is not sent where its agent (`takes.agent`)
+     takes at most `takes.attachBytes`: the words src/opencode/index.js tooLargeError gives for one it refuses. */
+  function tooLargeNote(bytes, takes = {}) {
+    const mb = (n) => Math.round((Number(n) || 0) / 104857.6) / 10;
+    return `This message comes to ${mb(bytes)} MB with its files and images, more than the ${mb(takes.attachBytes)} MB ${String(takes.agent || 'this agent')} takes: on a larger one it loses the connection to its server. Send fewer or smaller files.`;
+  }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
      says them, with its list of the file kinds that work cut down to those this agent takes (`takes`: { images, pdf,
-     text, anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files
-     of any type).
-     The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, and `more` holds the page's own
-     sentences for images over its limits, each said once. */
-  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
+     text, anyFile, files, attachBytes, agent }, where `files` means the agent reads files named with an @ and `anyFile`
+     that it takes files of any type).
+     The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, those over the limit of the
+     message as a whole in `overMessage` (overMessageNote), and `more` holds the page's own sentences for images over its
+     limits, each said once. */
+  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], overMessage = [], more = [] } = {}, takes = {}) {
     const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
     const docs = takes.anyFile ? 'files' : takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
     const works = [...(takes.images ? ['PNG', 'JPG', 'GIF', 'WebP'] : []), ...(takes.pdf ? ['PDF'] : []), ...(takes.text ? ['common text files'] : [])];
@@ -916,6 +932,7 @@
     if (tooMany.length) notes.push(`Couldn’t attach ${namesShown(tooMany)} because a message can have at most ${MAX_DOCUMENTS} ${docs}.`);
     if (tooLarge.length) notes.push(`Couldn’t attach ${namesShown(tooLarge)} because ${they(tooLarge)} larger than ${MAX_DOCUMENT_BYTES / 1048576} MB.`);
     if (overTotal.length) notes.push(`Couldn’t attach ${namesShown(overTotal)} because the ${docs} of a message can be at most ${MAX_DOCUMENTS_BYTES / 1048576} MB together.`);
+    if (overMessage.length) notes.push(overMessageNote(overMessage, takes));
     notes.push(...new Set((Array.isArray(more) ? more : []).filter((s) => typeof s === 'string' && s)));
     return notes.join(' ');
   }
@@ -940,13 +957,17 @@
     const at = r.length + (sentence ? 1 : 0);
     return [t.slice(0, at), t.slice(at)];
   }
-  /* Whether a document of `size` bytes fits beside `held`, the sizes of those the message has: 'tooMany', 'tooLarge',
-     'overTotal' or '' when it fits. */
-  function documentFits(size, held) {
+  /* Whether a document of `size` bytes fits beside `held`, the sizes of those the message has, and, where the agent
+     takes at most `room.max` bytes of files and images in a message together, beside the `room.images` bytes of its
+     images: 'tooMany', 'tooLarge', 'overTotal', 'overMessage' or '' when it fits. */
+  function documentFits(size, held, room = {}) {
     const list = Array.isArray(held) ? held : [];
+    const docs = list.reduce((s, n) => s + (Number(n) || 0), 0);
     if (list.length >= MAX_DOCUMENTS) return 'tooMany';
     if (Number(size) > MAX_DOCUMENT_BYTES) return 'tooLarge';
-    if (list.reduce((s, n) => s + (Number(n) || 0), 0) + Number(size) > MAX_DOCUMENTS_BYTES) return 'overTotal';
+    if (docs + Number(size) > MAX_DOCUMENTS_BYTES) return 'overTotal';
+    const max = room && Number(room.max) > 0 ? Number(room.max) : 0;
+    if (max && docs + (Number(room.images) || 0) + Number(size) > max) return 'overMessage';
     return '';
   }
 
@@ -1681,5 +1702,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

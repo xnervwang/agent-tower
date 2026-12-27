@@ -1132,7 +1132,8 @@ function createOpenCode(opts = {}) {
     if (DEMO) {
       Object.assign(c, {
         commands: () => COMMANDS,
-        attachments: () => ({ images: true, files: true, selection: true, pdf: true, text: true }),
+        /* As the OpenCode engine's, with its limit of a message's files, images and words together (MAX_MESSAGE_BYTES). */
+        attachments: () => ({ images: true, files: true, selection: true, pdf: true, text: true, maxBytes: 7 * 1024 * 1024 }),
         options: () => Object.entries(OPTION_VALUES).map(([id, o]) => ({ id, name: o.name, value: picked[id], values: o.values })),
         /* OpenCode answers a change with the options as they are now. */
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
