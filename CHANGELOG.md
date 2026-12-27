@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15.1 - 2026-12-27
+
+### Fixes
+
+- After an Agent Tower update, a conversation page no longer comes up empty if its history arrives while the page is still opening.
+
 ## 2.15.0 - 2026-12-27
 
 ### New
