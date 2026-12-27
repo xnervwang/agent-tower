@@ -2062,42 +2062,42 @@
         "agentTower.chat.claudeNewConversationModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new Claude Code conversations with the model you used last. To use a fixed model, enter a Claude Code alias such as `sonnet` or `opus`, or a full model ID without the `claude/` prefix."
+          "markdownDescription": "Leave empty to start new Claude Code conversations with the model you used last. To use a fixed model, enter a Claude Code alias such as `sonnet` or `opus`, or a full model ID without the `claude/` prefix. Existing conversations keep the model they last used; only one with no record of it opens with this one."
         },
         "agentTower.chat.claudeNewConversationEffort": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new Claude Code conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model offers: `low`, `medium`, `high`, `xhigh` or `max`."
+          "markdownDescription": "Leave empty to start new Claude Code conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model offers: `low`, `medium`, `high`, `xhigh` or `max`. Existing conversations keep the effort they last used; only one with no record of it opens with this one."
         },
         "agentTower.chat.codexNewConversationModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new Codex conversations with `model` from `config.toml`, or with Codex's default model if the file names none. To use a fixed model, enter a Codex model ID such as `gpt-5.5` without the `codex/` prefix."
+          "markdownDescription": "Leave empty to start new Codex conversations with `model` from `config.toml`, or with Codex's default model if the file names none. To use a fixed model, enter a Codex model ID such as `gpt-5.5` without the `codex/` prefix. Existing conversations keep the model they last used."
         },
         "agentTower.chat.codexNewConversationEffort": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new Codex conversations with the effort you used last with the conversation's model, or with `model_reasoning_effort` from `config.toml` if you haven't chosen an effort for it. To use a fixed effort, enter a level the Codex model list gives that model, such as `low`, `medium` or `high`."
+          "markdownDescription": "Leave empty to start new Codex conversations with the effort you used last with the conversation's model, or with `model_reasoning_effort` from `config.toml` if you haven't chosen an effort for it. To use a fixed effort, enter a level the Codex model list gives that model, such as `low`, `medium` or `high`. Existing conversations keep the effort they last used."
         },
         "agentTower.chat.antigravityNewConversationModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new Antigravity conversations with the model you used last. To use a fixed model, enter the model ID that `agy` lists without the `antigravity/` prefix."
+          "markdownDescription": "Leave empty to start new Antigravity conversations with the model you used last. To use a fixed model, enter the model ID that `agy` lists without the `antigravity/` prefix. Existing conversations keep the model they last used."
         },
         "agentTower.chat.antigravityNewConversationEffort": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new Antigravity conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model."
+          "markdownDescription": "Leave empty to start new Antigravity conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model. Existing conversations keep the effort they last used."
         },
         "agentTower.chat.openCodeNewConversationModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new OpenCode conversations with the model you used last, the first row of **Recent models**. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`."
+          "markdownDescription": "Leave empty to start new OpenCode conversations with the model you used last, the first row of **Recent models**. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`. Existing conversations keep the model they last used."
         },
         "agentTower.chat.openCodeNewConversationEffort": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new OpenCode conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model."
+          "markdownDescription": "Leave empty to start new OpenCode conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model. Existing conversations keep the effort they last used."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -2298,18 +2298,6 @@
           ],
           "scope": "machine",
           "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box, but reordering the list does not move a conversation that has already started. To use the program's own account, run **Sign In to an Agent** for the channel."
-        },
-        "agentTower.chat.rememberModelPerConversation": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "Whether this setting is on or off, picking a model in a Claude Code conversation saves it in Claude Code's user settings as the default for new conversations, as its own panel does, unless `#agentTower.chat.claudeNewConversationModel#` sets a model. By default, the conversation also keeps your choice when you reopen it, but if you turn this setting off, it reopens with Claude Code's default model. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
-        },
-        "agentTower.chat.rememberEffortPerConversation": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "When you pick an effort other than Max on a Claude Code chat page, Claude Code saves it in its user settings as the default for new conversations on the model you're using, unless `#agentTower.chat.claudeNewConversationEffort#` sets an effort. This happens whether this setting is on or off. Claude Code's own panel saves it the same way. By default, you keep your chosen effort when you reopen a conversation; if you turn this setting off, you get Claude Code's default effort for the conversation's model instead. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
         },
         "agentTower.chat.claude.usePythonEnvironment": {
           "type": "boolean",

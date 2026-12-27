@@ -6,9 +6,11 @@
 /*
  * The model and effort a Claude Code conversation starts with when nothing is kept for it here
  * (src/engines/claude/choices.js): those Claude Code Plus kept for it in its own storage folder, read and never
- * written, field by field, and not while picks of that field are not kept per conversation. Also each line the engine
- * logs, which names the engine once in the window's log and in the conversation host's. Against the stand-in program
- * of 96b-engine-claude.js, with made-up ids, in folders of the check's own.
+ * written, field by field; else its transcript's last reply's model; else, saying so on its page, those of new
+ * conversations (src/engines/claude/index.js chosenFor). One kept here, the program's own Default too, is passed
+ * whatever the user settings name since. Also each line the engine logs, which names the engine once in the window's
+ * log and in the conversation host's. Against the stand-in program of 96b-engine-claude.js, with made-up ids, in
+ * folders of the check's own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -85,17 +87,15 @@ module.exports = async ({ eq, tmp, root }) => {
     plusKeeps(s.plus, ID(12), { model: 'haiku', effort: 'max' });
     const before = snapshot(s.plus);
     const logged = [];
-    const remember = { model: true, effort: true };
-    const ch = C.createChoices({ dir: s.dir, log: (l) => logged.push(l), takePlus: (k) => remember[k] });
+    const ch = C.createChoices({ dir: s.dir, log: (l) => logged.push(l) });
     eq(brief(ch.get(ID(10))), { model: 'opus', effort: 'high' }, 'a conversation with nothing kept here gets the model and effort Claude Code Plus kept for it');
     eq(fs.existsSync(path.join(s.dir, C.FILE)), false, 'reading them writes nothing here');
     ch.set(ID(11), { effort: 'medium', mode: 'plan' });
     eq([brief(ch.get(ID(11))), ch.get(ID(11)).mode], [{ model: 'sonnet', effort: 'medium' }, 'plan'], 'an effort kept here is its own, and the model it never had here is still Claude Code Plus\'s');
     ch.set(ID(12), { model: '' });
     eq(brief(ch.get(ID(12))), { model: '', effort: 'max' }, 'the program\'s own model, picked here as such, is not replaced by Claude Code Plus\'s');
-    remember.model = false;
-    eq(brief(ch.get(ID(10))), { model: '', effort: 'high' }, 'while a model picked is not kept per conversation, Claude Code Plus\'s model is not taken either');
-    remember.model = true;
+    eq([ch.get(ID(12)).has, ch.get(ID(10)).has, ch.get(ID(13)).has], [{ model: true, effort: true }, { model: true, effort: true }, { model: false, effort: false }],
+      'it says which of the two a conversation has of its own: kept here, the program\'s own picked as such too, or Claude Code Plus\'s');
     eq(ch.keepShown(ID(10), { model: 'opus', effort: 'high' }), true, 'the model and effort it is first shown with are kept here');
     eq([ch.keepShown(ID(10), { mode: 'acceptEdits' }), ch.get(ID(10)).mode], [true, 'acceptEdits'], 'and the mode it is first shown in, which it had no record of');
     eq([ch.keepShown(ID(11), { mode: 'default' }), ch.get(ID(11)).mode], [false, 'plan'], 'a mode chosen for it before is not replaced');
@@ -153,18 +153,68 @@ module.exports = async ({ eq, tmp, root }) => {
       r.c.dispose();
     } finally { await engine.dispose(); }
   }
+  /* ---------- the engine: what a conversation it kept nothing for opens with ---------- */
+  /* A transcript whose replies are `replies`, [{ model, held }], `held` the context tokens of the reply's request. */
+  const transcriptOf = (id, replies) => fs.writeFileSync(path.join(pdir, `${id}.jsonl`), [
+    { parentUuid: null, isSidechain: false, cwd, sessionId: id, version: '2.1.346', entrypoint: 'cli', type: 'user', message: { role: 'user', content: 'Before' },
+      uuid: ID(900 + Number(id.slice(0, 8))), timestamp: '2026-12-05T10:00:00.000Z', origin: { kind: 'human' } },
+    ...replies.map((r, i) => ({ parentUuid: ID(900 + Number(id.slice(0, 8))), isSidechain: false, cwd, sessionId: id, version: '2.1.346', entrypoint: 'cli', type: 'assistant',
+      message: { role: 'assistant', model: r.model, content: [{ type: 'text', text: 'Yes.' }], stop_reason: 'end_turn', usage: { input_tokens: 10, cache_read_input_tokens: r.held || 0, output_tokens: 5 } },
+      uuid: ID(960 + i + Number(id.slice(0, 8))), timestamp: `2026-12-05T10:00:0${2 + i}.000Z` })),
+  ].map((r) => JSON.stringify(r) + '\n').join(''));
   {
-    const s = storage('plus-engine-off');
-    transcript(ID(21));
-    plusKeeps(s.plus, ID(21), { model: 'claude-fake-2', effort: 'low' });
-    const engine = createEngine({ env, storageDir: s.dir, channels: () => [chan], log: () => {} });
+    const s = storage('own-engine');
+    const settings = { newModel: '', newEffort: '' };
+    /* Another conversation's pick saved since, as a pick on a page saves it (index.js setModel). */
+    fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ model: 'claude-fake-9', effortLevel: 'max' }));
+    const C2 = C.createChoices({ dir: s.dir });
+    transcriptOf(ID(21), [{ model: 'claude-fake-1' }, { model: 'claude-fake-2' }, { model: '<synthetic>' }]);
+    transcriptOf(ID(22), [{ model: 'claude-fake-1' }]);
+    C2.set(ID(22), { model: '', effort: 'low' });
+    transcriptOf(ID(23), [{ model: 'claude-fake-1' }]);
+    C2.set(ID(23), { model: 'claude-fake-5', effort: 'medium' });
+    transcriptOf(ID(24), []);
+    transcriptOf(ID(25), [{ model: 'claude-fake-4', held: 250000 }]);
+    transcriptOf(ID(26), []);
+    transcriptOf(ID(27), []);
+    const engine = createEngine({ env, storageDir: s.dir, channels: () => [chan], log: () => {}, claudeSettings: () => settings });
     try {
-      await engine.setRemember({ model: false });
-      const r = await argsOfSend(engine, ID(21));
-      eq([r.end.reason, r.model, r.effort], ['endTurn', '', 'low'],
-        'while models are not kept per conversation, the program\'s own model is used, and the effort Claude Code Plus kept still is');
-      r.c.dispose();
-    } finally { await engine.dispose(); }
+      const a = await argsOfSend(engine, ID(21));
+      eq([a.end.reason, a.model, a.effort, a.c.openNotes], ['endTurn', 'claude-fake-2', '',
+        ['No effort was kept for this conversation, so it opens at Claude Code\'s default effort for its model.']],
+        'one kept nothing for opens on its transcript\'s last reply\'s model, Claude Code\'s own replies apart, not the one the user settings name, and its page says it has no effort of its own');
+      a.c.dispose();
+      const b = await argsOfSend(engine, ID(22));
+      eq([b.model, b.effort, b.c.openNotes], ['default', 'low', undefined],
+        'Default kept for it opens as the program\'s own default model, not the one another conversation saved in the user settings, and its page says nothing');
+      b.c.dispose();
+      const c = await argsOfSend(engine, ID(23));
+      eq([c.model, c.effort, c.c.openNotes], ['claude-fake-5', 'medium', undefined], 'a model and an effort kept for it are passed whatever the user settings name and its transcript says');
+      c.c.dispose();
+      const d = await argsOfSend(engine, ID(25));
+      eq(d.model, 'claude-fake-4[1m]', 'a last reply whose request held more than the standard window ran with the million-token one');
+      d.c.dispose();
+      Object.assign(settings, { newModel: 'default', newEffort: 'high' });
+      const e = await argsOfSend(engine, ID(24));
+      eq([e.model, e.effort, e.c.openNotes], ['default', 'high', [
+        'No model was kept for this conversation, so it opens on the model set for new Claude Code conversations, default (agentTower.chat.claudeNewConversationModel).',
+        'No effort was kept for this conversation, so it opens at the effort set for new Claude Code conversations, high (agentTower.chat.claudeNewConversationEffort).']],
+        'one with neither of its own, nor a reply to take the model from, opens with the settings of new conversations, and its page says so');
+      e.c.dispose();
+      Object.assign(settings, { newModel: 'claude-fake-3', newEffort: '' });
+      const g = await argsOfSend(engine, ID(27));
+      eq([g.model, g.c.openNotes.length, /doesn't list the model set for new conversations, claude-fake-3/.test(g.c.openNotes[0])], ['', 3, true],
+        'a model set for new conversations that Claude Code no longer lists is passed over as for a new conversation, which its page says too');
+      g.c.dispose();
+      Object.assign(settings, { newModel: '', newEffort: '' });
+      const f = await argsOfSend(engine, ID(26));
+      eq([f.model, f.effort, f.c.openNotes], ['', '', [
+        'No model was kept for this conversation, so it opens on Claude Code\'s default model.',
+        'No effort was kept for this conversation, so it opens at Claude Code\'s default effort for its model.']],
+        'with those settings empty, it opens on Claude Code\'s own default, which its page says');
+      f.c.dispose();
+      eq(typeof engine.setRemember, 'undefined', 'nothing turns keeping a conversation\'s own model and effort off');
+    } finally { await engine.dispose(); fs.rmSync(path.join(config, 'settings.json'), { force: true }); }
   }
 
   /* ---------- the log: the engine's name once at the start of each line ---------- */

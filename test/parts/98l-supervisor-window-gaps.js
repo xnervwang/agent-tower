@@ -6,10 +6,10 @@
 /*
  * A supervisor's model change, its unwatched-wait notices and its wait notices, as a window and the conversation host
  * carry them out for a Claude Code conversation:
- *   - with rememberModelPerConversation or rememberEffortPerConversation off, a change that needs it is refused in the
- *     same words in a window (chat/src/host/set-model.js) and in the host (src/agent-host/module-api.js), and nothing
- *     is set or kept; with them on, the change is made, and the chat tabs that show the conversation are told the new
- *     model at once (`changed`), which a tab shows as if the model had been picked there (ChatPanel modelChanged);
+ *   - a change is made in a window (chat/src/host/set-model.js) and kept in the host (src/agent-host/module-api.js)
+ *     for one it does not run, whatever settings the window has, and the chat tabs that show the conversation are told
+ *     the new model at once (`changed`), which a tab shows as if the model had been picked there (ChatPanel
+ *     modelChanged);
  *   - a Claude Code conversation idle 30 minutes with a plan row waiting on a build is reported to its lead, under its
  *     own source id, unless its engine's pending event lists something it waits for
  *     (chat/src/host/unwatched.js, session-manager.js `waits`); its plan is read from its own agent's folder;
@@ -25,7 +25,7 @@ const CL = '6b000000-0000-4000-8000-0000000000a1';
 const LEAD = { sourceId: 'claude-code', sessionId: '6b000000-0000-4000-8000-0000000000b2', title: 'Lead', open: true };
 
 module.exports = async ({ eq, tmp, root, wait }) => {
-  const { createSetModel, rememberRefusal } = require(path.join(root, 'chat', 'src', 'host', 'set-model.js'));
+  const { createSetModel } = require(path.join(root, 'chat', 'src', 'host', 'set-model.js'));
   const { createModuleApi } = require(path.join(root, 'src', 'agent-host', 'module-api.js'));
   const { createUnwatched, IDLE_MS } = require(path.join(root, 'chat', 'src', 'host', 'unwatched.js'));
   const createManager = require(path.join(root, 'chat', 'src', 'host', 'session-manager.js')).createSessionManager;
@@ -33,7 +33,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const answers = require(path.join(root, 'src', 'answers.js'));
   const typed = require(path.join(root, 'src', 'supervisors', 'typed.js'));
 
-  /* ── Model changes and the remember settings ── */
+  /* ── Model changes ── */
   const OPUS = { id: 'claude/opus-x', name: 'Opus X', efforts: ['low', 'high'] };
   const SONNET = { id: 'claude/sonnet-x', name: 'Sonnet X', efforts: ['low', 'high'] };
   const conv = { modelName: OPUS.id, effort: 'high', set: [],
@@ -42,36 +42,25 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     async setOption(id, v) { if (id === 'effort') { this.set.push(v); this.effort = v; } } };
   const written = [], kept = [], changed = [];
   const files = { currentOf: (c) => ({ model: c.modelName, effort: c.effort, efforts: ['low', 'high'] }), write: (id) => written.push(id), writeKept: (id) => written.push(id), read: () => ({}) };
-  let remember = { model: false, effort: true };
   let entry = { conversation: conv, state: 'stopped' };
   const s = createSetModel({ manager: { get: () => entry }, models: async () => [OPUS, SONNET], engineOf: () => 'claude', files, keep: async (id, c) => { kept.push(c); return true; },
-    title: () => 'Budget', notify: () => {}, language: () => 'en', log: () => {}, changed: (id, m) => changed.push([id, m ? m.id : null]), remember: () => remember, section: 'agentTower.chat' });
-  const r1 = await s.setModel(CL, { model: 'claude/sonnet-x', by: { key: LEAD.sessionId, title: 'Lead' } });
-  eq([r1.outcome, r1.reason, conv.set, written, changed], ['refused', 'agentTower.chat.rememberModelPerConversation is off in this window, so a model chosen for one conversation would not be kept for it', [], [], []],
-    'with rememberModelPerConversation off, a supervisor does not change a Claude Code conversation\'s model, saying why');
-  remember = { model: true, effort: false };
-  const r2 = await s.setModel(CL, { effort: 'low', by: { key: LEAD.sessionId, title: 'Lead' } });
-  eq([r2.outcome, /rememberEffortPerConversation is off/.test(r2.reason), conv.set], ['refused', true, []], 'with rememberEffortPerConversation off, nor its effort');
-  entry = null;
-  const r3 = await s.setModel(CL, { effort: 'low', by: { key: LEAD.sessionId, title: 'Lead' } });
-  eq([r3.outcome, kept], ['refused', []], 'nor is a choice kept for a conversation no window shows');
-  entry = { conversation: conv, state: 'stopped' };
-  remember = { model: true, effort: true };
+    title: () => 'Budget', notify: () => {}, language: () => 'en', log: () => {}, changed: (id, m) => changed.push([id, m ? m.id : null]) });
   const r4 = await s.setModel(CL, { model: 'claude/sonnet-x', by: { key: LEAD.sessionId, title: 'Lead' } });
-  eq([r4.outcome, conv.set, changed], ['set', [SONNET.id], [[CL, SONNET.id]]], 'with both on, the model changes and the tabs that show it are told the new model at once');
-  eq(rememberRefusal({ model: false, effort: false }, { model: '', effort: '' }), '', 'a request that changes nothing the settings keep is not refused for them');
+  eq([r4.outcome, conv.set, changed], ['set', [SONNET.id], [[CL, SONNET.id]]], 'the model changes and the tabs that show it are told the new model at once');
+  const r2 = await s.setModel(CL, { effort: 'low', by: { key: LEAD.sessionId, title: 'Lead' } });
+  eq([r2.outcome, conv.set], ['set', [SONNET.id, 'low']], 'and so does its effort');
+  entry = null;
+  const r3 = await s.setModel(CL, { effort: 'high', by: { key: LEAD.sessionId, title: 'Lead' } });
+  eq([r3.outcome, kept], ['set', [{ model: '', effort: 'high' }]], 'a choice for a conversation no window shows is kept for when it opens');
+  entry = { conversation: conv, state: 'stopped' };
 
   /* The conversation host, with no window showing the conversation. */
-  let hostRemember = { model: false, effort: true };
   const choices = [];
-  const backend = { engine: (e) => (e === 'claude' ? { setRemember: async () => ({ ...hostRemember }) } : null), listModels: async () => [OPUS, SONNET],
+  const backend = { engine: () => null, listModels: async () => [OPUS, SONNET],
     keepSupervisorChoice: async (id, c) => { choices.push([id, c]); return true; } };
   const { api } = createModuleApi({ records: new Map(), backend: () => backend, stateOf: () => 'stopped', log: () => {} });
-  const h1 = await api.setModel(`claude:${CL}`, { model: 'sonnet-x', effort: '' });
-  eq([h1.outcome, /rememberModelPerConversation is off/.test(h1.reason), choices], ['refused', true, []], 'the host refuses it the same way, keeping nothing');
-  hostRemember = { model: true, effort: true };
   const h2 = await api.setModel(`claude:${CL}`, { model: 'sonnet-x', effort: '', by: { key: LEAD.sessionId, title: 'Lead' } });
-  eq([h2.outcome, choices.length], ['set', 1], 'and keeps the choice once the setting is on');
+  eq([h2.outcome, choices], ['set', [[CL, { model: 'sonnet-x', effort: '' }]]], 'the host keeps the choice for a conversation it does not run');
   {
     /* A conversation the host runs: the change is for it alone, which the Claude Code engine takes as a change that
        leaves the user settings as they are (src/engines/claude/index.js setModel). */

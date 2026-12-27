@@ -156,18 +156,16 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     let refused = '';
     try { await withTimeout(c.setModel('claude/restricted'), 20000, 'a refused pick'); } catch (e) { refused = e.message; }
     eq([/restricted/.test(refused), saved(), c.getModel()], [true, 'claude-fake-2', 'claude/default'], 'a model the program refuses is taken back from the user settings, as Claude Code\'s panel takes back a pick its program refuses');
-    await engine.setRemember({ model: false });
     await withTimeout(c.setModel('claude/default'), 20000, 'Default');
-    eq([saved(), linkKept(), kept(c.id)], ['(none)', true, ''], 'with picks not kept per conversation, Default takes `model` out of the user settings, the link and its bits kept');
+    eq([saved(), linkKept(), kept(c.id)], ['(none)', true, ''], 'Default takes `model` out of the user settings, the link and its bits kept, and is kept for the conversation as the program\'s own');
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'another pick');
-    eq([c.getModel(), saved(), read(settingsFile).theme, linkKept(), kept(c.id)], ['claude/claude-fake-2', 'claude-fake-2', 'dark', true, ''],
-      'and a model picked is saved as the user settings\' `model` while nothing is kept for the conversation');
+    eq([c.getModel(), saved(), read(settingsFile).theme, linkKept(), kept(c.id)], ['claude/claude-fake-2', 'claude-fake-2', 'dark', true, 'claude-fake-2'],
+      'and a model picked is saved as the user settings\' `model` and kept for the conversation');
     await withTimeout(c.setModel('claude/default'), 20000, 'Default again');
     const next = await engine.createSession(cwd, {});
     await withTimeout(next.send('hi'), 20000, 'the next conversation\'s first message');
     eq([saved(), next.getModel(), next.modelSelection()], ['(none)', 'claude/claude-fake-1', 'claude/default'],
       'a conversation started after Default was picked runs on what the program picks with no model in its settings, and its list checks Default');
-    await engine.setRemember({ model: true });
     c.dispose();
     next.dispose();
     await wait(0);

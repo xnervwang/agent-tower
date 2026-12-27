@@ -187,7 +187,8 @@
  * through remote.js connectWindow onModuleEvent and any other link passes over.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
- * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
+ * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }, and startNotes and
+ * openNotes where the conversation has them.
  *
  * deps.modules are the parts that run in the host beside the engines (the supervisors and the messages between
  * conversations, modules.js); each is called with moduleApi() and may return { dispose, holdsHost }. What moduleApi()
@@ -678,6 +679,18 @@ function createHost(deps) {
     else if (owner === 'user') rec.userAt = Math.max(rec.userAt, t);
   }
 
+  /* { startNotes, openNotes } of conversation `c`, each only where it has some. */
+  function notesOf(c) {
+    const out = {};
+    for (const k of ['startNotes', 'openNotes']) {
+      let v = null;
+      try { v = c[k]; } catch (_) { v = null; }
+      const list = Array.isArray(v) ? v.filter((t) => typeof t === 'string' && t).map((t) => t.slice(0, 1000)).slice(0, 10) : [];
+      if (list.length) out[k] = list;
+    }
+    return out;
+  }
+
   function snapOf(rec) {
     const c = rec.conv;
     const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
@@ -702,6 +715,9 @@ function createHost(deps) {
       ...(c.steerSignal === true ? { steerSignal: true } : {}),
       model: read(() => (typeof c.getModel === 'function' ? String(c.getModel() || '') : ''), ''),
       options: read(() => (typeof c.options === 'function' ? c.options() : []), []),
+      /* What a window says on the conversation's first page about the model and effort it started or opened with,
+         where the router or its engine says something (src/engines/start-choice.js noteText, openNoteText). */
+      ...notesOf(c),
       commands: read(() => (typeof c.commands === 'function' ? c.commands() : []), []),
       attachments: read(() => (typeof c.attachments === 'function' ? c.attachments() : null), null),
       /* What the engine's conversation gives besides these: the calls a window may make, and fields read now. */

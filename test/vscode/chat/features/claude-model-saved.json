@@ -1,19 +1,20 @@
 {
   "id": "claude-model-saved",
-  "what": "Where a model picked from a Claude Code page's model list goes: saved as the user settings' model, as Claude Code's own panel saves a pick, the file's other keys kept, a settings file that is a link staying that link and its target keeping its permission bits, and the next new conversation starts with it. With agentTower.chat.rememberModelPerConversation at its default, on, Sonnet picked is kept for its conversation too and saved, and the next new conversation is on Sonnet 5.5, its list checking Sonnet. With it off, nothing is kept for the conversation; Haiku picked is saved and Default picked takes the model out, and the next new conversation is on the program's Default, its button reading Opus 5.5 and its list checking Default; in a dark and a light theme",
+  "what": "Where a model picked from a Claude Code page's model list goes, and what each conversation opens with again: a pick is saved as the user settings' model, as Claude Code's own panel saves one, the file's other keys kept, a settings file that is a link staying that link and its target keeping its permission bits, the next new conversation starting with it, and it is kept for its conversation. Sonnet picked is kept and saved, and the next new conversation is on Sonnet 5.5, its list checking Sonnet. Haiku picked is kept and saved, then Default picked takes the model out and is kept as Default, and the next new conversation is on the program's Default, its button reading Opus 5.5 and its list checking Default. With the user settings naming Haiku again, as after another conversation's pick, the conversation Sonnet was picked in opens again on Sonnet 5.5 and the one Default was picked in on Default; one Agent Tower kept nothing for opens on its transcript's last reply's model, its page saying that no effort was kept for it, and one with no reply either opens on Claude Code's default, its page saying that neither was kept; in a dark and a light theme",
   "steps": [
     "claude-model-saved"
   ],
   "looks": [
     "claude-model-saved-01-kept-dark",
-    "claude-model-saved-02-saved-light"
+    "claude-model-saved-02-saved-light",
+    "claude-model-saved-03-own-light"
   ],
   "settings": [
-    "agentTower.chat.rememberModelPerConversation",
     "agentTower.chat.claude.channels"
   ],
   "commands": [
-    "agentTower.chat.newClaudeConversation"
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.openConversation"
   ],
   "views": []
 }
