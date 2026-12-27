@@ -37,8 +37,8 @@ const NAMES = ['AAL', 'AP', 'CALLHEAD', 'CAS', 'CD', 'CE', 'CEW', 'CESC', 'CFD',
   'WS'].sort();
 /* The hooks of the panel look, on both of its pages, and those of a Claude Code page alone. */
 const LOOK_HOOKS = ['artifactLineIn', 'askLines', 'backgroundStopped', 'blockActions', 'declinedReason', 'failedOut', 'fieldsBoxEnd',
-  'headerFocus', 'markTip', 'nameCardChange', 'nameRowChange', 'outLines', 'outWarnings', 'problemsRow', 'textFigures',
-  'timeSpans', 'wholeRowLine'];
+  'headerFocus', 'markTip', 'nameCardChange', 'nameRowChange', 'outLines', 'outWarnings', 'problemsRow', 'skillCallRow',
+  'textFigures', 'timeSpans', 'wholeRowLine'];
 const CLAUDE_HOOKS = ['agentGoesOn', 'alwaysWords', 'answerPlaces', 'answerUntitled', 'answeredCardGoes', 'askDeclined', 'askLines',
   'askTabs', 'askedCount', 'backgroundFailed', 'cardBoxes', 'cardQuestion', 'changeOpensItself', 'escapedWords',
   'figuresModel', 'fileRowWords', 'findingsCard', 'firedHeadRoom', 'firedPrompt', 'headNoTip', 'mcpCallRow',

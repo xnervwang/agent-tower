@@ -272,6 +272,12 @@
   function ownCallRow(item) {
     return ownRow(item);
   }
+  /* The skill a call loads, as the row that names it (fill's skill): on an Antigravity page agy's read of a skill's
+     SKILL.md is the skill's row, "Skill" and its name, as a Claude Code page heads a call of its Skill tool, since agy
+     loads a skill by reading that file (O.agySkillRow); null on any other page, where a skill has its call's own row. */
+  function skillCallRow(item) {
+    return AGENT === 'Antigravity' ? O.agySkillRow(item) : null;
+  }
   /* Whether the call is one of an MCP tool's, whose box's text is a size larger than other calls' (fill). */
   function mcpCallRow(item) {
     return /^mcp__/.test(String(item.name || ''));
@@ -475,6 +481,7 @@
     outLines,
     outWarnings,
     problemsRow,
+    skillCallRow,
     textFigures,
     timeSpans,
     wholeRowLine,
