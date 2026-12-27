@@ -200,7 +200,7 @@ async function run(t) {
   check(!!started, 'Agent Tower starts once trusted, in the same extension host (no reload)', { started, host });
   const settings = await ext('return api.test.settings();');
   const env = (settings && settings.env) || {};
-  check(!!settings && settings.binaryPath === userPath && settings.permissions === true && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
+  check(!!settings && settings.binaryPath === userPath && settings.permissions === want['opencode.askPermissions'] && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
     && !('SET_BY_THE_FOLDER' in env),
     "once trusted it still starts OpenCode with the user's settings, not the folder's", settings);
   /* Once the folder is trusted, restrictedConfigurations no longer applies; the machine scope still keeps its values out. */

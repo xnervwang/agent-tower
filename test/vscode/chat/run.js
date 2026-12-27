@@ -1283,14 +1283,19 @@ async function main() {
     let chat = await frameWith(page, '#input', 30000);
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
-      /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill. */
+      /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill;
+         in Bypass permissions, OpenCode's mode while agentTower.chat.opencode.askPermissions is off, as the panel dims it
+         there, a faint tint of the mode's colour under a solid mark, where the lit button is filled with that colour. */
       const sendLook = () => chat.evaluate(() => {
-        const s = document.getElementById('send'), cs = getComputedStyle(s);
-        const slash = /\/\s*([\d.]+)(%?)\s*\)\s*$/.exec(cs.color), comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(cs.color);
-        const ink = slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma ? Number(comma[1]) : 1;
-        return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink, color: cs.color };
+        const s = document.getElementById('send'), cs = getComputedStyle(s), mode = document.getElementById('mode');
+        const alpha = (c) => {
+          const slash = /\/\s*([\d.]+)(%?)\s*\)\s*$/.exec(c), comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(c);
+          return slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma ? Number(comma[1]) : c === 'transparent' ? 0 : 1;
+        };
+        return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink: alpha(cs.color), fill: alpha(cs.backgroundColor), color: cs.color,
+          bypass: !!mode && /^(build:bypass|bypassPermissions)$/.test(mode.value) };
       });
-      const dim = (v) => v.opacity < 1 || v.ink < 1;
+      const dim = (v) => v.opacity < 1 || v.ink < 1 || (v.bypass && v.fill < 1);
       /* The box is in the DOM before the page's style sheets have loaded, and the dimmed look is chat.css's. */
       await until(() => chat.evaluate(stylesIn), 30000);
       const dimmed = await sendLook();
@@ -1298,7 +1303,7 @@ async function main() {
       const lit = await until(async () => { const v = await sendLook(); return v.empty ? null : v; }, 5000);
       await chat.fill('#input', '');
       const dimAgain = await until(async () => { const v = await sendLook(); return v.empty ? v : null; }, 5000);
-      check(dimmed.empty && dim(dimmed) && !!lit && lit.opacity === 1 && lit.ink === 1 && !!dimAgain && dim(dimAgain),
+      check(dimmed.empty && dim(dimmed) && !!lit && lit.opacity === 1 && lit.ink === 1 && (!lit.bypass || lit.fill === 1) && !!dimAgain && dim(dimAgain),
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
         const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');
@@ -1979,8 +1984,11 @@ async function main() {
             const inPlan = recorded();
             check(planShown && !fs.existsSync(planFile) && !!inPlan && inPlan.agent === 'plan', 'with Plan picked, the next turn runs as the plan agent and writes no file',
               { planShown, file: fs.existsSync(planFile), agent: inPlan && inPlan.agent });
-            await chat.selectOption('#mode', 'build');
-            await until(async () => (await pickers())[0].value === 'build', 10000);
+            /* Build is Ask before edits ('build'), or Bypass permissions ('build:bypass') while
+               agentTower.chat.opencode.askPermissions is off, as it is by default. */
+            const build = ((await pickers())[0].values || []).find((v) => v === 'build' || v === 'build:bypass') || 'build';
+            await chat.selectOption('#mode', build);
+            await until(async () => (await pickers())[0].value === build, 10000);
             await modelsOpen(true);
             await chat.click('#modelMenu .effort-step[data-effort="low"]');
             const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && /^ low$/i.test(e.named) ? e : null; }, 10000);
@@ -1991,7 +1999,7 @@ async function main() {
             check(lowShown && / low$/.test(fig) && !!inLow && inLow.agent === 'build' && !!inLow.model && inLow.model.variant === 'low',
               'with Build and effort Low picked, the next turn runs with both, and its figures name the effort', { fig, agent: inLow && inLow.agent, model: inLow && inLow.model });
             await shot('04e-effort-low', { features: ['effort in reply figures'],
-              expect: 'The Plan turn says the file could not be written; then "Reply with only the word four." and the reply "four", whose figures end with the model name and "low"; under the message box the effort shows Low and the mode Ask before edits.',
+              expect: 'The Plan turn says the file could not be written; then "Reply with only the word four." and the reply "four", whose figures end with the model name and "low"; under the message box the effort shows Low and the mode ' + (build === 'build:bypass' ? 'Bypass permissions.' : 'Ask before edits.'),
               part: '#workbench\\.parts\\.editor' });
           }
 
