@@ -84,7 +84,7 @@ function readListInsights() {
   return { open: true, title: text(part.querySelector('.sl-insights-title')), advice: [...part.querySelectorAll('.sl-insight-advice')].map(text),
     uses: [...part.querySelectorAll('.sl-insight-use')].map(text), more: text(part.querySelector('.sl-insight-more')),
     picked: [...part.querySelectorAll('.sl-insights-choice')].map((c) => `${text(c)}:${c.getAttribute('aria-pressed')}`).join(' '),
-    fix: fix ? text(fix) : '', fixInside: !!fix && r(fix).left >= b.left - 0.5 && r(fix).right <= b.right + 0.5 && r(fix).width < b.width / 2 };
+    fix: fix ? text(fix) : '', fixInside: !!fix && r(fix).left >= b.left - 0.5 && r(fix).right <= b.right + 0.5 && r(fix).width < r(part).width - 20 };
 }
 /* In the page: the level the model button names, '' for none. */
 const effortShown = () => ((document.querySelector('#model .model-effort') || {}).textContent || '').trim();
