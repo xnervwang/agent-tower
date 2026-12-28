@@ -34,6 +34,10 @@
  *   FAKE_AGY_FIRST=<n>     the number of the first conversation it makes, in its id (idOf), so that stand-ins started
  *                         one after another with no state file make no id twice (1 when not set)
  *   FAKE_AGY_PID=<file>    its process id, written to the file as it starts (`node test/fake-agy.js acp` only)
+ *   FAKE_AGY_CLOCK=1       a conversation it makes, and one a turn ends in, is dated by the clock, as agy dates them;
+ *                         without it, and always for the FAKE_AGY_SESSIONS ones, the made-up dates a minute apart from
+ *                         EPOCH. Those are a year old, which a session list archives as inactive while its row is not
+ *                         yet known as open in a tab
  *
  * A prompt's first word names what its turn does:
  *   text        replies "you said <text>"
@@ -152,9 +156,13 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
   }
   let made = sessions.size;
   const first = Math.max(1, Math.floor(Number(env.FAKE_AGY_FIRST)) || 1);
+  /* Set once the saved conversations are made, so that only the ones made after are dated by the clock. */
+  let live = false;
+  const clock = env.FAKE_AGY_CLOCK === '1';
   const newSession = (cwd, dirs, title = '') => {
     made += 1;
-    const s = { id: idOf(made + first - 1), cwd, dirs, title, updatedAt: new Date(EPOCH + made * 60000).toISOString(), model: 'gemini-pro', thought: 'high', mode: 'default', turns: [] };
+    const at = clock && live ? new Date() : new Date(EPOCH + made * 60000);
+    const s = { id: idOf(made + first - 1), cwd, dirs, title, updatedAt: at.toISOString(), model: 'gemini-pro', thought: 'high', mode: 'default', turns: [] };
     sessions.set(s.id, s);
     return s;
   };
@@ -169,6 +177,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `answer ${i}` } },
     ] });
   }
+  live = true;
   const keep = () => {
     if (!stateFile) return;
     const tmp = `${stateFile}.${process.pid}.tmp`;
@@ -287,7 +296,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     for (const j of run.joined) if (!run.cancelled) say(`noted: ${j}`);
     if (run.cancelled) result = { stopReason: 'cancelled' };
     s.running = null;
-    s.updatedAt = new Date(Date.parse(s.updatedAt) + 1000).toISOString();
+    s.updatedAt = new Date(Math.max(Date.parse(s.updatedAt) + 1000, clock ? Date.now() : 0)).toISOString();
     if (!s.title) {
       s.title = text.slice(0, 60);
       update(s, { sessionUpdate: 'session_info_update', title: s.title });

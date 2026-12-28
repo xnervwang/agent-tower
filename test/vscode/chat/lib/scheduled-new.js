@@ -12,7 +12,9 @@
  * - New Scheduled Task's list of conversations ends with Start a new conversation and Start a new temporary
  *   conversation (lib/scheduled-temp.js has the second); choosing the first shows the new
  *   conversation's fields: the folder, this window's first and chosen, the agent, and its model, effort and mode, blank
- *   for the agent's defaults. Create makes a task that starts a new OpenCode conversation in this window's folder.
+ *   for the agent's defaults. OpenCode's conversations run every tool without asking while
+ *   agentTower.chat.opencode.askPermissions is off, as it is by default, so Create asks to confirm that; Create Anyway
+ *   makes a task that starts a new OpenCode conversation in this window's folder, with the confirmation in it.
  * - Run now: the conversation host starts a conversation in the folder and sends it the prompt, whose fake backend
  *   answers; the run's record ends done with the reply as its summary and names that conversation, which is not the one
  *   the step opened. No tab opens for it, and the session list lists it.
@@ -20,7 +22,7 @@
  * - Delete says that the conversations the task started are archived; confirmed, the task goes, and the conversation
  *   it started moves to Archived in the session list.
  */
-const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK, UNASKED } = require('./scheduled-kit');
 const sessionList = require('./session-list');
 
 const NAME = 'scheduled-new';
@@ -76,10 +78,13 @@ async function run(t) {
     await shot('scheduled-new-00-form', { on: w.page, features: ['scheduled-tasks', 'scheduled-new-conversations'], part: EDITOR,
       expect: 'The New Scheduled Task tab: Name "Fresh triage"; Conversation set to "Start a new conversation"; under it Folder (this window\'s folder, marked "this window"), '
         + 'Agent "OpenCode", and empty Model, Effort and Mode boxes saying "The agent\'s default"; then Prompt, When and the rest. Nothing cut off or overlapping.' });
-    const closed = await k.save(f, 'New Scheduled Task');
+    const { asked: unasked, closed } = await k.saveAsked(f, 'New Scheduled Task');
+    check(!!unasked && UNASKED.message.test(unasked.message) && UNASKED.detail.test(unasked.detail),
+      `${NAME}: Create asks to confirm that the new OpenCode conversations run every tool without asking, as OpenCode's do by default`, unasked);
     const task = closed ? await until(() => store.named(TASK), 15000) : null;
-    check(!!task && task.target.kind === 'new' && task.target.engine === 'opencode' && task.target.cwd === folder && task.whenClosed === false,
-      `${NAME}: Create makes a task that starts a new OpenCode conversation in this window's folder`, task || await k.readForm(f));
+    check(!!task && task.target.kind === 'new' && task.target.engine === 'opencode' && task.target.cwd === folder && task.whenClosed === false
+      && !!task.permission && task.permission.unasked === true,
+    `${NAME}: Create Anyway makes a task that starts a new OpenCode conversation in this window's folder, the confirmation kept in it`, task || await k.readForm(f));
     if (!task) return;
 
     // N2. Run now.

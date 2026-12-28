@@ -47,7 +47,9 @@
  *                      wide, for a narrow view; its width. panelBottom() puts it back at the bottom
  *   toggle(f, id)      the task's arrow
  *   conversation()     a new OpenCode conversation with a turn of its own, listed in the session list, in a tab
- *   form(title)        the frame of the form's page titled `title`; fill(f, fields), readForm(f), save(f, label)
+ *   form(title)        the frame of the form's page titled `title`; fill(f, fields), readForm(f), save(f, label), and
+ *                      saveAsked(f, label), which answers the confirmation of a task whose new conversations run every
+ *                      tool without asking
  *   makeTask(fields)   a task made through New Scheduled Task's form, its definition as the host wrote it
  *   notices(), allNotices(), notice(part, ms), pressNotice(part, label)   VS Code's notifications, shown or in its list
  *   dialog(), pressDialog(label)                            a modal dialog of VS Code's
@@ -82,6 +84,10 @@ const FORM_LOOK = Object.freeze({
   inside: ['h1', 'input', 'select', 'textarea', 'button', '.preview li', '.hint'],
   apart: ['.field', '.when', '.buttons', '.preview ol'],
 });
+/* The confirmation Create asks for a task whose new conversations run every tool without asking
+   (src/scheduled-tasks/window.js confirmUnasked), as OpenCode's do while agentTower.chat.opencode.askPermissions is off,
+   as it is by default: its words, as dialog() reads them, and the button that makes the task. */
+const UNASKED = Object.freeze({ message: /^".+" runs its conversations without asking$/, detail: /^Its new conversations run every tool without asking: /, button: 'Create Anyway' });
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -408,6 +414,20 @@ function kit(w, t, prof) {
     await f.click('#save');
     return !!await until(async () => (!(await k.tabs()).includes(label) ? true : null), 20000, 250);
   };
+  /* Presses Create, and answers Create Anyway when VS Code asks to confirm that the task's new conversations run every
+     tool without asking (UNASKED): { asked, closed }, `asked` that dialog as dialog() read it, null when none came, and
+     `closed` whether the form's tab, `label`, closed. */
+  k.saveAsked = async (f, label) => {
+    await f.click('#save');
+    let asked = null;
+    const closed = !!await until(async () => {
+      if (!(await k.tabs()).includes(label)) return true;
+      const d = asked ? null : await k.dialog();
+      if (d && d.buttons.includes(UNASKED.button)) { asked = d; await k.pressDialog(UNASKED.button); }
+      return null;
+    }, 30000, 250);
+    return { asked, closed };
+  };
   k.makeTask = async (d) => {
     await exec('agentTower.newScheduledTask');
     const f = await k.form('New Scheduled Task');
@@ -468,4 +488,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, ROOT };
