@@ -42,7 +42,7 @@ const COORD = 1e6;
 const WORDS = Object.freeze({
   en: Object.freeze({
     tabTitle: 'Conversation dependencies', title: 'Who waits on whom', updated: 'Updated', showAll: 'Show all', onlyNear: 'Only connected',
-    supervisors: 'Supervisor links', fit: 'Fit', resetLayout: 'Reset layout', waitsYou: 'waits on you', unknown: '?', others: (n, y) => `${n} more${y ? ` · ${y} wait on you` : ''}`,
+    supervisors: 'Supervisor links', fit: 'Fit', resetLayout: 'Reset layout', waitsYou: 'waits on you', unknown: '?', others: (n, y) => `${n} more${y ? ` · ${y} ${y === 1 ? 'waits' : 'wait'} on you` : ''}`,
     here: 'this window', window: 'window', background: 'Tower background', none: 'not open', open: 'Open conversation', openMap: 'Show agent map',
     last: 'Latest', waitingFor: 'Waiting on', subagents: 'Sub-agents', unknownCount: 'not known', nothing: 'nothing', you: 'you',
     unnamed: 'a conversation not named', rowsWait: 'rows wait', empty: 'No conversation in this window has rows under way.',
@@ -54,12 +54,13 @@ const WORDS = Object.freeze({
       wait: 'waits on', mutual: 'wait on each other', manage: 'leads', observe: 'observes', unknown: '?: waits on an unnamed conversation' },
     /* The hovers, one fact a line. */
     dots: { working: 'working', waiting: 'waiting', background: 'work in the background', stopped: 'idle', idle: 'idle' },
-    rowsTip: (n, y) => `Rows: ${n} doing, ${y} waiting`, waitsYouTip: (n) => `${n} rows wait on your answer`,
-    unknownTip: (n) => `${n} rows wait on a conversation the plan does not name`, waitedByTip: (n) => `${n} rows of other conversations wait on it`,
-    subagentsTip: (n) => `${n} subagents running`, supervisorTip: 'Supervises other conversations', latestTip: (n, y) => `Latest, ${n}: ${y}`,
+    rowsTip: (n, y) => `Rows: ${n} doing, ${y} waiting`, waitsYouTip: (n) => `${n} ${n === 1 ? 'row waits' : 'rows wait'} on your answer`,
+    unknownTip: (n) => `${n} ${n === 1 ? 'row waits' : 'rows wait'} on a conversation the plan does not name`,
+    waitedByTip: (n) => `${n} ${n === 1 ? 'row' : 'rows'} of other conversations ${n === 1 ? 'waits' : 'wait'} on it`,
+    subagentsTip: (n) => `${n} ${n === 1 ? 'subagent' : 'subagents'} running`, supervisorTip: 'Supervises other conversations', latestTip: (n, y) => `Latest, ${n}: ${y}`,
     foldedTip: 'Folded into this box:', othersClick: 'A click draws them all',
     waitTip: (n, y) => `${n} waits on ${y}`, mutualTip: (n, y) => `${n} and ${y} wait on each other`, leadsTip: (n, y) => `${n} leads ${y}`,
-    observesTip: (n, y) => `${n} observes ${y}`, rowsWaitTip: (n) => `${n} rows wait`,
+    observesTip: (n, y) => `${n} observes ${y}`, rowsWaitTip: (n) => `${n} ${n === 1 ? 'row waits' : 'rows wait'}`,
     allTip: 'Also draw the conversations folded into the more box', manageTip: 'Draw the lines from supervisors to what they manage',
     fitTip: 'Fit the whole graph to the view', resetTip: 'Put every card you moved back where the layout puts it', updatedTip: (n) => `The graph as read at ${n}`,
   }),
@@ -86,16 +87,28 @@ const WORDS = Object.freeze({
   }),
 });
 
+/* `text` with its first lone 1 (no digit beside it) written as `mark`, or its last with `last`. */
+const oneAs = (text, mark, last) => text.replace(last ? /(?<!\d)1(?!\d)(?![\s\S]*(?<!\d)1(?!\d))/ : /(?<!\d)1(?!\d)/, mark);
+
 /* The page's words for the editor's language: Chinese for a Chinese editor, else English. Functions become their
-   results for the counts the page needs, so the page gets plain strings and templates. The overlap badge's are the
-   Supervisor panel's (src/supervisors/overlap-text.js). */
+   results for the counts the page needs, so the page gets plain strings and templates; where a count of one reads
+   otherwise ("1 row waits", not "1 rows wait"), the template for one too, under the key and One, as the overlap badge's
+   overlapHeadOne. The overlap badge's are the Supervisor panel's (src/supervisors/overlap-text.js). */
 function wordsFor(language) {
   const zh = /^zh/i.test(String(language || ''));
   const w = zh ? WORDS.zh : WORDS.en;
   const out = { ...overlapText.textFor(zh ? 'zh-cn' : 'en') };
-  for (const [k, v] of Object.entries(w)) out[k] = typeof v === 'function' ? v('{n}', '{y}') : v;
+  for (const [k, v] of Object.entries(w)) {
+    if (typeof v !== 'function') { out[k] = v; continue; }
+    out[k] = v('{n}', '{y}');
+    const one = oneAs(v(1, '{y}'), '{n}');
+    if (one !== out[k]) out[`${k}One`] = one;
+  }
   out.others = w.others('{n}', '{y}');
   out.othersNoYou = w.others('{n}', 0);
+  /* The more box's words when one of the conversations folded into it waits on you. */
+  const oneYou = oneAs(w.others('{n}', 1), '{y}', true);
+  if (oneYou !== out.others) out.othersOneYou = oneYou;
   out.more = w.more('{n}');
   out.doingN = w.doingN('{n}');
   out.windowNamed = w.windowNamed('{n}');

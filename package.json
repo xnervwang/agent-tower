@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.18.0",
+  "version": "2.18.1",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -796,7 +796,7 @@
         {
           "id": "agentTowerAgentFiles",
           "title": "Agent Tower - Agent Files",
-          "icon": "$(library)"
+          "icon": "images/agent-files.svg"
         },
         {
           "id": "agentTowerChat",
@@ -819,7 +819,7 @@
         {
           "id": "agentTowerScheduledTasks",
           "title": "%agentTower.scheduledTasks.name%",
-          "icon": "$(calendar)"
+          "icon": "images/scheduled-tasks.svg"
         }
       ],
       "secondarySidebar": [

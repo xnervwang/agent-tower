@@ -11,8 +11,8 @@
  * prompt whose first word names no kind of turn, as a scheduled task's does with its first line, is answered with the
  * mode the conversation runs in (FAKE_AGY_TURN=mode).
  *
- * - An Antigravity conversation with a turn of its own is listed in the session list under the title agy gives it once
- *   that turn ends (the step waits for it: the list shows another before, and the form follows the list's renames), and
+ * - An Antigravity conversation with a turn of its own is listed in the session list, not archived, under the title agy
+ *   gives it once that turn ends (the step waits for it: the list shows another before, and the form follows the list's renames), and
  *   New Scheduled Task's list of conversations offers it by that title, under this window's folder (an option names
  *   its agent only where the row it comes from carries one, which the session list's do not). Chosen, Run while VS
  *   Code is closed is off and greyed,
@@ -79,8 +79,10 @@ async function run(t) {
   const { check, shot, until, sleep, root } = T;
   const { TIMER_LINE } = require(path.join(ROOT, 'chat', 'src', 'timer-line.js'));
   const log = path.join(root, `${NAME}-agy.jsonl`);
+  /* Its conversations dated by the clock, as agy's are: one dated as the stand-in dates them otherwise, a year back, is
+     archived by the session list's first pass after its turn, and an archived conversation is not offered by the form. */
   const channels = [{ name: 'Stand-in agy', program: process.execPath, args: [agy.FAKE_AGY],
-    env: { FAKE_AGY_LOG: log, FAKE_AGY_STATE: path.join(root, `${NAME}-agy-state.json`), FAKE_AGY_TURN: 'mode', FAKE_AGY_FIRST: firstId() } }];
+    env: { FAKE_AGY_LOG: log, FAKE_AGY_STATE: path.join(root, `${NAME}-agy-state.json`), FAKE_AGY_TURN: 'mode', FAKE_AGY_FIRST: firstId(), FAKE_AGY_CLOCK: '1' } }];
   const prof = windowFor(T, 'sched-agy', { settings: { 'agentTower.chat.scheduledNewConversations': true, [agy.SETTING]: channels } });
   const store = storeOf(prof.base);
   let w = null;
@@ -100,9 +102,9 @@ async function run(t) {
     const answered = await until(() => a.answered(FIRST), 30000);
     if (!check(!!answered, `${NAME}: the conversation has a turn of its own, which agy answers`, agy.prompts(log))) return;
     const h = sessionList.create({ page: w.page, call: w.call, until, sleep });
-    const rows = (await h.show()) ? await h.wait((rs) => rs.some((r) => r.id === c.id && r.source === 'antigravity' && r.title.trim() === AGY_TITLE), 30000) : null;
+    const rows = (await h.show()) ? await h.wait((rs) => rs.some((r) => r.id === c.id && r.source === 'antigravity' && r.title.trim() === AGY_TITLE && r.section !== 'archived'), 30000) : null;
     const row = rows ? rows.find((r) => r.id === c.id) : null;
-    if (!check(!!row, `${NAME}: the session list lists the conversation, with the title agy gave it`, rows || (h.sl ? await h.rows().catch(() => null) : null))) return;
+    if (!check(!!row, `${NAME}: the session list lists the conversation, with the title agy gave it, not archived`, rows || (h.sl ? await h.rows().catch(() => null) : null))) return;
     const title = row.title.trim();
     await front(c.id);
 

@@ -41,8 +41,9 @@ module.exports = {
     const csv = (await f.$$(`#graph .gc-card[data-key="${DGK('dg-csv')}"]`))[0];
     if (check(!!csv, 'the CSV export\'s card is drawn', null)) {
       const [r] = await steady.pass({ page, sleep }, f, [{ what: 'the CSV export\'s card', el: csv }]);
-      check(!!r.tip && r.tip.split('\n')[0] === 'Add CSV export' && /rows wait on your answer/.test(r.tip), 'a card\'s tip has its whole title, where it is and what each badge counts', r.tip);
-      await look('dep-graph-hover-card', { expect: 'The Conversation dependencies tab, the pointer on the card "Add CSV export", and next to it the page\'s own tip on the raised surface with a thin edge, one fact a line: its title, where it is, its state, its rows doing and waiting, how many of them wait on you and on a conversation not named, and its latest line. No card or line moved.' },
+      check(!!r.tip && r.tip.split('\n')[0] === 'Add CSV export' && /^(1 row waits|\d+ rows wait) on your answer$/m.test(r.tip) && !/^1 rows /m.test(r.tip),
+        'a card\'s tip has its whole title, where it is and what each badge counts, a count of one in the singular ("1 row waits")', r.tip);
+      await look('dep-graph-hover-card', { expect: 'The Conversation dependencies tab, the pointer on the card "Add CSV export", and next to it the page\'s own tip on the raised surface with a thin edge, one fact a line: its title, where it is, its state, its rows doing and waiting, how many of them wait on you and on a conversation not named, a count of one in the singular ("1 row waits on your answer"), and its latest line. No card or line moved. Not: "1 rows".' },
         page.locator('#workbench\\.parts\\.editor'));
     }
     /* Conversations whose changes overlap now (test/vscode/lib/overlap-marks-file.js, as src/supervisors/overlap-marks.js

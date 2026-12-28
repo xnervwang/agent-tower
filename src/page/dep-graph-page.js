@@ -378,6 +378,8 @@
   /* ---------- the hovers ---------- */
   /* `t` with {n} and {y} filled in: the page's words (src/dep-graph-view.js wordsFor) are templates so. */
   const fill = (t, n, y) => String(t || '').replace('{n}', String(n)).replace('{y}', String(y));
+  /* Words `k` of `w` for a count of `n`: the template for one where the words have one (<key>One), filled in. */
+  const counted = (w, k, n) => fill((n === 1 && w[`${k}One`]) || w[k], n);
   const tipLines = (...parts) => parts.flat().filter(Boolean).join('\n');
   const p2 = (n) => (n < 10 ? '0' : '') + n;
   /* The time of `ms`: HH:MM, a day other than `now`'s with its MM/DD in front, another year's with the year too. */
@@ -411,13 +413,13 @@
     const waiting = rows.filter((r) => r.state === 'waiting').length;
     const nDoing = n.doing > 0 ? n.doing : doing.length;
     return tipLines(n.title || n.sessionId, placeOf(n, w), (w.dots || {})[n.dot] || '', nDoing || waiting ? fill(w.rowsTip, nDoing, waiting) : '',
-      doing.slice(0, 3).map((r) => `${r.number}. ${r.title}`), n.waitsUser > 0 ? fill(w.waitsYouTip, n.waitsUser) : '',
-      n.waitsUnknown > 0 ? fill(w.unknownTip, n.waitsUnknown) : '', n.waitedBy > 0 ? fill(w.waitedByTip, n.waitedBy) : '',
-      Number.isInteger(n.subagents) && n.subagents > 0 ? fill(w.subagentsTip, n.subagents) : '', n.supervisor ? w.supervisorTip : '',
+      doing.slice(0, 3).map((r) => `${r.number}. ${r.title}`), n.waitsUser > 0 ? counted(w, 'waitsYouTip', n.waitsUser) : '',
+      n.waitsUnknown > 0 ? counted(w, 'unknownTip', n.waitsUnknown) : '', n.waitedBy > 0 ? counted(w, 'waitedByTip', n.waitedBy) : '',
+      Number.isInteger(n.subagents) && n.subagents > 0 ? counted(w, 'subagentsTip', n.subagents) : '', n.supervisor ? w.supervisorTip : '',
       overlapCount(n, w), n.last ? (n.lastAt > 0 ? fill(w.latestTip, clockOf(n.lastAt, now), n.last) : `${w.last}: ${n.last}`) : '');
   }
   /* The "N more" box's words, and its hover: those words whole, what a click does, and the titles folded into it. */
-  const othersText = (others, w) => fill(others.waitsUser ? w.others : w.othersNoYou, others.count, others.waitsUser);
+  const othersText = (others, w) => fill(!others.waitsUser ? w.othersNoYou : (others.waitsUser === 1 && w.othersOneYou) || w.others, others.count, others.waitsUser);
   function othersTip(others, w) {
     const titles = others.titles || [];
     return tipLines(othersText(others, w), w.othersClick, titles.length ? [w.foldedTip, ...titles] : [], others.count > titles.length && titles.length ? '\u2026' : '');
@@ -427,7 +429,7 @@
     const rows = (e.rows || []).map((r) => `${r.number}. ${r.title}`);
     if (e.kind === 'manage') return { tip: fill(e.lead ? w.leadsTip : w.observesTip, titleOf(e.from), titleOf(e.to)), countTip: '' };
     const tip = tipLines(fill(e.mutual ? w.mutualTip : w.waitTip, titleOf(e.from), titleOf(e.to)), rows);
-    return { tip, countTip: tipLines(fill(w.rowsWaitTip, e.count), rows) };
+    return { tip, countTip: tipLines(counted(w, 'rowsWaitTip', e.count), rows) };
   }
 
   const api = { layout, levelRoute, sideBySide, lengthOf, DETOUR, sideOf, crossesBox, settle, freeSpot, clashes, align, boundsOf, snap, centred, W, H, OTHERS, GRID, DRAG_PX, ROOM, MAX_ZOOM, PAIR_ROW,

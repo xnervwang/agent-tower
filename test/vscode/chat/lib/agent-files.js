@@ -14,7 +14,7 @@
  *   copy Agent Tower stages in ~/.agent-tower/marketplace/claude), and in the window's workspace folder
  *   .claude/skills/at-build, taken away again at the end.
  *
- * AF1. The activity bar has the container's entry, Agent Tower - Agent Files, drawn as the library codicon.
+ * AF1. The activity bar has the container's entry, Agent Tower - Agent Files, drawn as its own book icon (images/agent-files.svg).
  * AF2. Its view lists the three groups, User, Workspace and Plugins; under Plugins, agent-work-plan has a row described
  *   Claude Code and, with the copy Agent Tower installs in ~/.gemini/config/plugins, one described Antigravity, as
  *   at-tools is; a folder several agents read names them, and the linked one says where it points; a skill's hover gives
@@ -133,12 +133,15 @@ async function run(t) {
     // AF1. The activity bar entry.
     const entry = await until(() => page.evaluate(() => {
       const a = [...document.querySelectorAll('.activitybar .action-item .action-label')].find((x) => /^Agent Tower - Agent Files/.test(x.getAttribute('aria-label') || ''));
-      return a ? { label: a.getAttribute('aria-label'), classes: a.className } : null;
+      if (!a) return null;
+      const s = getComputedStyle(a);
+      return { label: a.getAttribute('aria-label'), classes: a.className, mask: s.maskImage || s.webkitMaskImage || '' };
     }).catch(() => null), 30000, 300);
-    check(!!entry && /\bcodicon-library\b/.test(entry.classes), `${NAME}: the activity bar has Agent Tower - Agent Files, drawn as the library codicon`, entry);
+    check(!!entry && /agent-files\.svg/.test(entry.mask) && !/\bcodicon-library\b/.test(entry.classes),
+      `${NAME}: the activity bar has Agent Tower - Agent Files, drawn as its own book icon, images/agent-files.svg`, entry);
     await page.hover('.activitybar .action-item [aria-label^="Agent Tower - Agent Files"]', { timeout: 3000 }).catch(() => {});
     await shot('agent-files-01-activity-bar', { on: page, part: '#workbench\\.parts\\.activitybar', features: ['agent-files'],
-      expect: 'The activity bar on the left. Among its icons, below the Agent Tower - Conversations icon (a box over two boxes) and the Agent Tower list icon, is the library icon: a row of books, the last one leaning. The pointer is on it, and a label beside it may say Agent Tower - Agent Files.' });
+      expect: 'The activity bar on the left. Among its icons, below the Agent Tower - Conversations icon (a box over two boxes) and the Agent Tower list icon, is the book icon: two books standing and a third leaning on them, drawn as large as the icons above it, not smaller. The pointer is on it, and a label beside it may say Agent Tower - Agent Files.' });
 
     // AF2. The three groups, the folders and a hover.
     await exec('agentTower.agentFiles.focus');
