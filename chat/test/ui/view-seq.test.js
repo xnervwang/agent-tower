@@ -41,6 +41,7 @@ function page(state) {
     const MV = { setMode: (m) => { mode = m; } };
     const paintFocus = () => {};
     const renderSide = () => {};
+    const keepingEnd = (fn) => fn();
     const renderStatus = () => {};
     const opened = () => {};
     const setMapView = (on) => { mapOn = on; };
