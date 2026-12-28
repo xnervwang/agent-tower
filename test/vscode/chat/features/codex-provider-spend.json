@@ -1,0 +1,14 @@
+{
+  "id": "codex-provider-spend",
+  "what": "On a Codex page whose conversation's model provider reports its own spend this month, as a gateway does, /status shows Monthly spend in place of the rate limits, as Codex's own /status does: the share of the limit left, what was spent of it and when it resets; past 70% and 85% of the limit Codex's warning stands over the message box until Dismiss puts it away",
+  "steps": [
+    "cx-composer-turn"
+  ],
+  "looks": [
+    "cx-composer-status-begun",
+    "cx-composer-spend-warning"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

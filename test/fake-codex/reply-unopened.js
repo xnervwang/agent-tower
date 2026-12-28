@@ -15,10 +15,12 @@
  *                      items only for itemsView "full"
  */
 const fs = require('fs');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const load = () => { try { return JSON.parse(fs.readFileSync(process.env.FAKE_CODEX_REPLY_THREADS || '', 'utf8')).threads || []; } catch (_) { return []; } };
 const listed = (t) => ({ id: t.id, sessionId: t.id, preview: t.name || '', name: t.name || null, cwd: t.cwd, createdAt: 1797000000, updatedAt: t.updatedAt,
-  status: { type: 'idle' }, model: 'gpt-test', modelProvider: 'test', source: t.source, path: null, turns: [] });
+  status: { type: 'idle' }, model: 'gpt-test', modelProvider: PROVIDER, source: t.source, path: null, turns: [] });
 
 function handle(method, params, fake) {
   if (!process.env.FAKE_CODEX_REPLY_THREADS) return false;

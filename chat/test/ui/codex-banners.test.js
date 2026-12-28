@@ -270,6 +270,75 @@ test('the /status box has an Alert after a gap when Codex warns of a limit and l
   assert.equal(listed.some((r) => r.label === 'Alert:'), false, 'not with a window listed');
 });
 
+/* A model provider's spend as the host hands it to the page, and when it resets. */
+const SPEND_RESET = new Date(2026, 11, 31, 16, 0).getTime();
+const SPEND_WHEN = `${new Date(SPEND_RESET).toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${new Date(SPEND_RESET).toLocaleTimeString('en-US', { timeStyle: 'short' })}`;
+const SPEND = { name: 'Acme gateway', used: '$3.35', limit: '$5.00', unlimited: false, remainingPercent: 33, resetsAt: SPEND_RESET, reached: false };
+
+test('the /status rows of a model provider\'s spend: Monthly spend with its share left and what was spent, when it resets under it, and no rate limit', () => {
+  const now = new Date(2026, 11, 13, 9, 0).getTime();
+  const rows = CX.statusRows({ sessionId: 's', threadIds: [], context: null, limits: [], spend: SPEND, alert: { remainingPercent: 7, window: 'Weekly limit' } }, now);
+  assert.deepEqual(rows.map((r) => [r.kind, r.label || '', r.value || '', r.detail || '']), [['text', 'Session/Chat:', 's', ''],
+    ['bar', 'Monthly spend:', '33% left', '$3.35 of $5.00 used'], ['more', '', `Resets ${SPEND_WHEN}`, '']],
+  'Monthly spend in place of the rate limits, as on Codex\'s /status, with no Rate limit and no Alert');
+  assert.equal((rows.find((r) => r.kind === 'bar') || {}).left, 33);
+  const open = CX.statusRows({ sessionId: 's', threadIds: [], limits: [], spend: { ...SPEND, used: '$1.01', limit: '', unlimited: true, remainingPercent: 100 } }, now);
+  assert.deepEqual(open.slice(1).map((r) => [r.kind, r.label || '', r.value]), [['text', 'Monthly spend:', '$1.01 used · No limit'], ['more', '', `Resets ${SPEND_WHEN}`]],
+    'with no limit: what was spent and No limit, with no bar');
+  assert.equal(typeof CX.spendWhen === 'function' && CX.spendWhen(SPEND_RESET), SPEND_WHEN, 'the reset is the day and the time, as Codex writes it');
+});
+
+test('the /status card draws when the spend resets as a second line of its row, in the quiet colour', () => {
+  const { part, dock } = makePart();
+  part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: [], context: null, limits: [], spend: SPEND } });
+  const box = dock.find((c) => c.id === 'codexStatus');
+  const labels = box.all((c) => c.classList.contains('cx-status-label'));
+  assert.deepEqual(labels.map((l) => l.textContent), ['Session/Chat:', 'Monthly spend:', ''], 'the second line has no label of its own');
+  assert.equal(labels[2].getAttribute('aria-hidden'), 'true');
+  const values = box.all((c) => c.classList.contains('cx-status-value'));
+  assert.equal(values[2].children[0].className, 'cx-status-detail');
+  assert.equal(values[2].textContent, `Resets ${SPEND_WHEN}`);
+  assert.match(values[1].textContent, /^33% left\$3\.35 of \$5\.00 used$/);
+});
+
+test('the spend banner at 70% or 85%: the usage icon, Codex\'s title and words, and Dismiss, which the host keeps', () => {
+  const { part, dock, posted } = makePart();
+  part.onMessage({ type: 'codexSpend', banner: { kind: 'warning', name: 'Acme gateway', resetsAt: SPEND_RESET, threshold: 70, key: '["Test","gateway","$5.00",1]' } });
+  const box = byClass(dock, 'cx-spend');
+  assert.ok(box, 'a banner over the message box');
+  assert.equal(box.getAttribute('role'), 'status');
+  assert.equal(box.children[0].className, 'codicon codicon-dashboard', 'the usage icon, as Codex\'s gateway warning has its gauge');
+  assert.ok(byText(box, 'You\u2019re approaching the Acme gateway spending limit'));
+  assert.ok(byText(box, `You\u2019ve used at least 70% of your monthly limit. It resets on ${SPEND_WHEN}.`));
+  const buttons = box.all((c) => c.tagName === 'BUTTON');
+  assert.deepEqual(buttons.map((b) => [b.textContent, b.className]), [['Dismiss', 'secondary']]);
+  buttons[0].click();
+  assert.deepEqual(posted.filter((m) => m.type === 'codexSpendDismiss'), [{ type: 'codexSpendDismiss', key: '["Test","gateway","$5.00",1]', threshold: 70 }]);
+  assert.equal(byClass(dock, 'cx-spend'), null, 'and it goes at once');
+  part.onMessage({ type: 'codexSpend', banner: null });
+  assert.equal(byClass(dock, 'cx-spend'), null);
+});
+
+test('the spend banner of a limit reached: no icon, when sending can go on, and Check again, which has the host read it anew; the usage banner waits behind it', () => {
+  const { part, dock, posted } = makePart();
+  const upsell = { type: 'usage_limit', title: 'You are close to your limit', description: 'Add credits', markdown: '', resetAt: null, dismissible: false, scope: '', model: '', ctas: [] };
+  part.onMessage({ type: 'codexUpsell', upsell });
+  part.onMessage({ type: 'codexSpend', banner: { kind: 'reached', name: 'Acme gateway', resetsAt: SPEND_RESET } });
+  const box = byClass(dock, 'cx-spend');
+  assert.ok(box && box.classList.contains('reached'));
+  assert.equal(box.children.some((c) => c && c.className && /codicon/.test(c.className)), false, 'no icon, as Codex\'s banner of the limit reached has none');
+  assert.ok(byText(box, 'Acme gateway spending limit reached'));
+  assert.ok(byText(box, `You can send again when the limit resets on ${SPEND_WHEN}, or ask your administrator to raise it.`));
+  assert.equal(byClass(dock, 'cx-upsell-title') && dock.find((c) => c.classList.contains('cx-upsell') && !c.classList.contains('cx-spend')).hidden, true,
+    'the backend\'s usage banner is held back while the provider\'s shows');
+  byText(box, 'Check again').click();
+  assert.deepEqual(posted.filter((m) => m.type === 'codexSpendRead'), [{ type: 'codexSpendRead', fresh: true }]);
+  assert.ok(byClass(dock, 'cx-spend'), 'the banner stays until the host says otherwise');
+  part.onMessage({ type: 'codexSpend', banner: null });
+  assert.equal(byClass(dock, 'cx-spend'), null);
+  assert.equal(dock.find((c) => c.classList.contains('cx-upsell')).hidden, false, 'and then the usage banner shows again');
+});
+
 test('a limit resets "now" once due, at a time of day within a day, else on a day, as Codex\'s /status says', () => {
   const now = new Date(2026, 11, 13, 9, 0).getTime();
   assert.equal(CX.resetText(now - 1000, now), 'now');

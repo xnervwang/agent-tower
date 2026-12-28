@@ -16,6 +16,8 @@
  *
  * Each turn has the user's message and a reply ("Reply <n>"); the review's turn has its prompt and "Inner reply".
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const LONG = '01a2c0de-0000-7000-8000-000000000023';
 const SHORT = '01a2c0de-0000-7000-8000-000000000003';
@@ -55,7 +57,7 @@ const shown = ({ place, ...t }, full) => ({ ...t, items: full ? t.items : [], it
 
 function threadOf(id, turns) {
   return { id, sessionId: id, preview: 'Message 1', name: 'A long one', cwd: '/w', createdAt: T0, updatedAt: T0 + 2000, recencyAt: T0 + 2000,
-    status: { type: 'idle' }, model: 'gpt-test', modelProvider: 'test', source: 'vscode', path: null, historyMode: 'paginated', turns };
+    status: { type: 'idle' }, model: 'gpt-test', modelProvider: PROVIDER, source: 'vscode', path: null, historyMode: 'paginated', turns };
 }
 
 function handle(method, params, fake) {
@@ -64,7 +66,7 @@ function handle(method, params, fake) {
   const all = turnsOf(id);
   switch (method) {
     case 'thread/resume':
-      fake.reply({ thread: threadOf(id, params.excludeTurns ? [] : all.map((t) => shown(t, true))), model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium',
+      fake.reply({ thread: threadOf(id, params.excludeTurns ? [] : all.map((t) => shown(t, true))), model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium',
         approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
       return true;
     case 'thread/read':

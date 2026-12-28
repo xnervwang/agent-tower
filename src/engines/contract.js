@@ -455,11 +455,19 @@
  *     statusInfo(sessionId, { model? })   { sessionId, threadIds, channel, context: { used, window, percentLeft } | null,
  *                              limits: [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
  *                              resetsAt }], alert: { severity: 'warning' | 'blocked', usedPercent, remainingPercent,
- *                              windowMins, window, resetsAt } | null, reached, spendCapReached, rateLimitUpsell, why }:
+ *                              windowMins, window, resetsAt } | null, reached, spendCapReached, rateLimitUpsell, why, spend }:
  *                              what Codex's /status shows: the main limit's windows with a length and those of the limit
  *                              named for the conversation's model (or `model`); `section` heads that limit's windows,
  *                              `resetsAt` is epoch milliseconds (0 when Codex gave none), `alert` the window nearly used
- *                              up, `why` says why there are no limits
+ *                              up, `why` says why there are no limits; `spend` the model provider's spend this month as
+ *                              providerSpend() gives it, or null, which takes the place of the limits and the alert
+ *     providerSpend(o)         { channel, spend }: for the conversation `o` names (its id, or { sessionId?, fresh?,
+ *                              channelFresh? }),
+ *                              the spend of a model provider that reports its own usage, where Codex's page reads the
+ *                              provider's usage for it: { provider, name, used, limit, unlimited, remainingPercent,
+ *                              usedPercent, resetsAt, reached }, the amounts in US dollars as Codex writes them (limit ''
+ *                              with none), or null; the conversation's own spend read anew with `fresh`, and its
+ *                              channel's reading too with `channelFresh`
  *     authState(o)             { channel, authMethod: 'chatgpt' | 'apikey' | 'personalAccessToken' | 'amazonBedrock' |
  *                              'gcp' | null, openAIAuth, requiresAuth, email, planType, planName, workspace, userId }: how
  *                              the channel is signed in, as Codex's page tells its menus; changes come as

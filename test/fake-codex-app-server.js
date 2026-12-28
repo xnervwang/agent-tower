@@ -19,7 +19,8 @@
  * the mode it names: auto (Codex's default, approvals on request in the workspace sandbox) or granular.
  * When FAKE_CODEX_RESUME_POLICY is set, thread/resume reports the { approvalPolicy, sandbox } JSON it holds instead.
  * With FAKE_CODEX_RESUME_USAGE set the thread's token usage follows the answer at once, as Codex sends it.
- * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
+ * Its conversations run on the model provider fake-codex/thread-provider.js names (FAKE_CODEX_THREAD_PROVIDER, openai
+ * without it). FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), FAKE_CODEX_PREVIEW the preview of the threads it gives (Fix the parser without it), and
  * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
  * "<parent>:<child>", a sub-agent that thread/list gives for ancestorThreadId <parent>. Asked for a folder named
@@ -43,6 +44,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const PROVIDER = require('./fake-codex/thread-provider');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
 const GRANULAR = Object.freeze({ granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } });
@@ -67,7 +69,7 @@ const send = (m) => { process.stdout.write(`${JSON.stringify(m)}\n`); keep(m); }
 const note = (method, params) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify({ method, params })}\n`); };
 const uuid = () => `01a20000-0000-7000-8000-${String(++seq).padStart(12, '0')}`;
 const thread = (id, cwd, turns = []) => ({ id, sessionId: id, preview: process.env.FAKE_CODEX_PREVIEW || 'Fix the parser', name: null, cwd, createdAt: 1797000000, updatedAt: 1797000100,
-  status: { type: 'idle' }, model: 'gpt-test', modelProvider: 'test', source: 'appServer', path: null, turns });
+  status: { type: 'idle' }, model: 'gpt-test', modelProvider: PROVIDER, source: 'appServer', path: null, turns });
 
 /* The record FAKE_CODEX_KEEP names: { seq, threads: { <id>: thread } }. `said` holds the text of each thread's turn/start
    until its turn starts; `touched` the threads this app-server has added turns to, which it writes over the file's. */
@@ -191,7 +193,7 @@ function handle(msg) {
     case 'thread/start': {
       const t = thread(uuid(), params.cwd || '/w');
       threads.set(t.id, t);
-      const answer = () => reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...asking(t.cwd) });
+      const answer = () => reply({ thread: t, model: params.model || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...asking(t.cwd) });
       const ms = Number(process.env.FAKE_CODEX_START_MS) || 0;
       if (ms > 0) { setTimeout(answer, ms); return undefined; }
       return answer();
@@ -206,7 +208,7 @@ function handle(msg) {
       const t = (keepFile && threads.get(params.threadId)) || thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
-      reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',
+      reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'high',
         ...(process.env.FAKE_CODEX_RESUME_POLICY ? JSON.parse(process.env.FAKE_CODEX_RESUME_POLICY) : asking(t.cwd)) });
       /* As Codex does, the thread's token usage right after the answer. */
       if (process.env.FAKE_CODEX_RESUME_USAGE) {
