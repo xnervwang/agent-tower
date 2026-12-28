@@ -738,7 +738,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       goneAbove: document.getElementById('gone').offsetParent !== null,
       items: [...items.querySelectorAll('.sent')].map((s) => ({ when: s.querySelector('.sentwhen').textContent, text: s.querySelector('.senttext').textContent,
         failed: s.querySelector('.sentwhen').classList.contains('failed') })),
-      scroll: { height: items.scrollHeight, shown: items.clientHeight, line: parseFloat(getComputedStyle(items).lineHeight) || 0 },
+      scroll: { height: items.scrollHeight, shown: items.clientHeight, line: parseFloat(getComputedStyle(items).lineHeight) || 0, view: window.innerHeight,
+        edged: items.classList.contains('scrolls') && getComputedStyle(items).borderTopStyle !== 'none' },
+      goneFirst: document.getElementById('loggone').offsetParent !== null && rect(document.getElementById('loggone')).bottom <= rect(document.getElementById('loghead')).top + 0.5,
       boxTop: Math.round(rect(box).top), between: log.offsetParent !== null && rect(q).bottom <= rect(log).top + 0.5 && rect(log).bottom <= rect(box).top + 0.5 };
   });
   /* Where the Answer view's page sits in the window, in CSS pixels: the right edge of what the panel shows, the view's

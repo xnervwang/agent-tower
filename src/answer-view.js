@@ -500,13 +500,15 @@ class AnswerView {
   #question { white-space: pre-wrap; }
   #suggested { color: var(--vscode-descriptionForeground); font-style: italic; }
   #suggested:empty { display: none; }
-  /* The answers sent to the question. The list shows about six lines and scrolls past that, so that a long one does
-     not push the box down. */
+  /* The answers sent to the question. The list shows about six lines, fewer in a low view, and scrolls past that, so
+     that a long one does not push the box down. While it scrolls, a line above and below shows where it is cut. */
   #log { flex: none; display: none; flex-direction: column; gap: 2px; }
   #loghead { color: var(--vscode-descriptionForeground); }
   #loggone { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); }
   #loggone:empty { display: none; }
-  #logitems { display: flex; flex-direction: column; gap: 4px; line-height: 1.4; max-height: calc(6 * 1.4em); overflow-y: auto; }
+  #logitems { display: flex; flex-direction: column; gap: 4px; line-height: 1.4; max-height: min(calc(6 * 1.4em), 30vh); overflow-y: auto; }
+  #logitems.scrolls { padding: 2px 0; border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+    border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent)); }
   .sent { flex: none; }
   .sentwhen { color: var(--vscode-descriptionForeground); }
   .sentwhen.failed { color: var(--vscode-errorForeground); }
@@ -557,7 +559,7 @@ class AnswerView {
   <div id="gone" style="display: none"></div>
   <div id="question"></div>
   <details id="more"><summary>${attr(t.answerMore)}</summary><div id="detail"></div></details>
-  <div id="log"><div id="loghead"></div><div id="loggone"></div><div id="logitems"></div></div>
+  <div id="log"><div id="loggone"></div><div id="loghead"></div><div id="logitems"></div></div>
   <div id="suggested"></div>
   <textarea id="text" placeholder="${attr(t.answerPlaceholder)}"></textarea>
   <div id="bar"><span id="status"></span>
@@ -628,9 +630,18 @@ class AnswerView {
       item.appendChild(el('div', 'senttext', a.text));
       box.appendChild(item);
     }
+    edge();
     if (m.key !== listed.key || log.items.length > listed.count || atEnd) box.scrollTop = box.scrollHeight;
     listed = { key: m.key, count: log.items.length };
   };
+  /* Measured without the lines, which take room of their own. A view made lower or higher can start or stop the
+     list's scrolling. */
+  const edge = () => {
+    const box = $('logitems');
+    box.className = '';
+    box.className = box.scrollHeight > box.clientHeight + 1 ? 'scrolls' : '';
+  };
+  window.addEventListener('resize', edge);
   window.addEventListener('message', (e) => {
     const m = e.data || {};
     /* Cleared only while the box still holds what was sent: anything typed since belongs to the reader. */

@@ -77,7 +77,7 @@ You can switch questions and come back to what you typed. While the window stays
 
 The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
 
-Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If `Your answers` is visible, the list stays and the same message appears at the top of the list. If no answers are listed, you see the message under the `Row N` line.
+Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen and you see the same message above the `Your answers` heading. If no answers are listed, you see the message under the `Row N` line.
 
 If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer. As with a different question, the list starts empty and shows answers sent since the row asked it this time. If the question repeats while an answer is still on its way, that answer stays in the list.
 
@@ -98,7 +98,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 
 ### Your answers
 
-You see `Your answers` below `Row details` and above the answer box when there's at least one answer to this question. The oldest answer is at the top and the newest at the bottom. Once the list grows past about six lines, you can scroll it without moving the answer box.
+You see `Your answers` below `Row details` and above the answer box when there's at least one answer to this question. The oldest answer is at the top and the newest at the bottom. After about six lines, you can scroll the list without moving the answer box; in a short panel, the list scrolls after fewer lines because it takes up at most 30% of the view's height.
 
 The line above each answer's text shows the time and what happened to the answer. Times are in your time zone, as on the status line.
 

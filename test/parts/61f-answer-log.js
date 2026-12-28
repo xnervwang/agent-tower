@@ -152,9 +152,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* The page keeps the list to about six lines, scrolling past that, and draws it between the question and the box. */
   const html = v.html();
-  eq([/#logitems \{[^}]*max-height: calc\(6 \* 1\.4em\)[^}]*overflow-y: auto/.test(html), /#log \{ flex: none;/.test(html),
-    html.indexOf('id="question"') < html.indexOf('id="log"') && html.indexOf('id="log"') < html.indexOf('id="text"')],
-  [true, true, true], 'the list sits between the question and the box, keeps its height, and scrolls past about six lines');
+  eq([/#logitems \{[^}]*max-height: min\(calc\(6 \* 1\.4em\), 30vh\)[^}]*overflow-y: auto/.test(html), /#log \{ flex: none;/.test(html),
+    html.indexOf('id="question"') < html.indexOf('id="log"') && html.indexOf('id="log"') < html.indexOf('id="text"'),
+    html.indexOf('id="loggone"') < html.indexOf('id="loghead"')],
+  [true, true, true, true], 'the list sits between the question and the box, keeps its height, scrolls past about six lines (fewer in a low view), and the line that the row stopped asking goes above it');
 
   /* Through the views: a source's userMessages() is what the list reads. */
   const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9 } });
