@@ -172,17 +172,17 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 #### Pictures, files and sketches under Chats
 
-The message box under **Chats** takes files as well as pictures for your first message. As on a chat page, you can send up to 8 PNG, JPG, GIF or WebP pictures, up to 5 MB each. For other files, the limit is 8 per message, 32 MB per file and 64 MB total.
+In the message box under **Chats**, you can attach pictures and other files to your first message. As on a chat page, you can send up to 8 PNG, JPG, GIF or WebP pictures, each no larger than 5 MB. For other files, you can attach up to 8 per message. Each file can be as large as 32 MB, and the total can't exceed 64 MB.
 
-You can paste a picture into the box or use **+**. When **Chats** is for an agent other than Codex, select **+** at the bottom left of the box. Choose **Attach file** (`From your computer`) to open VS Code's file dialog or **Sketch** (`Draw a sketch`) to start a drawing.
+You can paste a picture into the box or select **+**. In **Chats** for any agent but Codex, the button is at the bottom left of the box. Choose **Attach file** (`From your computer`) to open VS Code's file dialog, or select **Sketch** (`Draw a sketch`).
 
-To drop files anywhere on the view, hold Shift while you drag them. Without Shift, VS Code keeps the drag. If files you drag from your computer reach **Chats** without Shift and VS Code takes the drag, you see the same [notification as on a chat page](#attaching-files). It names the agent **New Conversation** starts.
+To drop files anywhere on the view, hold Shift while you drag them. Without Shift, VS Code keeps the drag. If you drag files from your computer over **Chats** without Shift and VS Code takes them, you see the same [notification as on a chat page](#attaching-files). It names the agent you get when you select **New Conversation**.
 
-Files you drop from VS Code's **Explorer** or an editor tab appear in the box as `@` references, as on a chat page. A folder appears as `@<folder>/`. The files go with your first message if the box still names them when you send it. On Codex's **Chats**, dropping files from the **Explorer** still adds them the same way **Files and folders** does.
+As on a chat page, the box shows `@` references for files you drop from VS Code's **Explorer** or an editor tab. A folder appears as `@<folder>/`. The files go with your first message if their references are still in the box when you send it. On Codex's **Chats**, files you drop from the **Explorer** are added as they are with **Files and folders**.
 
-When you drop files from your computer, the box shows pictures as images and each PDF or text file as a chip with its name. If **Chats** is for an agent other than Codex, files you choose with **Attach file** appear the same way. On Codex's **Chats**, you also get a chip for any other file type you drop from your computer. These attachments go with your first message.
+When you drop files from your computer, the box shows a preview of each picture and a chip with the file name for each PDF or text file. In **Chats** for any agent but Codex, files you choose with **Attach file** appear the same way. On Codex's **Chats**, you also get a chip for any other file type you drop. These attachments go with your first message.
 
-If you drop an empty file or one over the size limits, a banner above the box names it. If the box doesn't accept the file type, the banner names the file and lists the types you can use. You see the same message in the banner if you choose the file with **Attach file**. The banner also names any path that isn't on the machine where the extension runs. If the conversation you start doesn't accept one of the file types in the box, its page says which files it left out.
+If you drop an empty file or one over the size limits, a banner above the box names it. If the box doesn't accept the file type, the banner lists the file name and the types you can use. You see the same message in the banner if you choose the file with **Attach file**. The banner also shows any path that isn't on the machine where the extension runs. If the conversation you start doesn't accept one of the file types in the box, the conversation page lists the files left out of your message.
 
 On Codex's **Chats**, choose **Files and folders** from **+** to attach files. Images appear as pictures, as on a Codex chat page. To draw, choose **Sketch** below **Plan mode** in the **Add** group of **+**, or type `@` or `/` and choose **Sketch** (in the `/` menu, `draw` and `drawing` also find it). Setting a goal hides **Sketch**.
 
@@ -262,15 +262,15 @@ To open a sent image over the page, click its card on your message or focus the 
 
 #### Dragging files onto the page
 
-Hold Shift while you drag files onto a chat page, whether it's in an editor tab or in the **Agent Tower Chat** view in the side bar. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file there without Shift, VS Code opens it in an editor.
+In an editor tab or the side bar's **Agent Tower Chat** view, hold Shift while you drag files onto a chat page. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file on that overlay, VS Code opens it in an editor.
 
-If you drag files from Finder, File Explorer, the desktop or a web browser onto the page without Shift and VS Code takes the drag, Agent Tower shows a VS Code notification. In a Claude Code conversation it says `Hold Shift while dragging to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. You see the notification at most once every five seconds. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
+You can drag files onto the page from Finder, File Explorer, the desktop or a web browser. If you aren't holding Shift and VS Code takes the drag, Agent Tower shows a VS Code notification at most once every five seconds. In a Claude Code conversation it says `Hold Shift while dragging to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
 
-Files and folders you drop from VS Code's **Explorer** or an editor tab go into the message box as `@` references, as in Claude Code's panel. On a Codex page they appear as squares, like files you add with **+**. With any agent, the page takes up to 20 files and folders from one such drop. If you drop more, a note says how many the page didn't add.
+As in Claude Code's panel, the message box shows `@` references for files and folders you drop from VS Code's **Explorer** or an editor tab. On a Codex page, these references and the files you add with **+** both appear as squares. With any agent, you can add up to 20 files and folders in a single drop. If you include more, a note tells you how many were left out.
 
-The page also leaves out paths it can't read and paths that aren't on the machine where the extension runs. In a Remote-SSH window, for example, it leaves out a file on your own computer if you drag its editor tab. The note names each such path even when the page adds other files from the same drop. You see the note above the message box in Claude Code, OpenCode and Antigravity, or in the page's notices in Codex.
+The page also skips a path if it's unreadable or isn't on the machine where the extension runs. In a Remote-SSH window, you can't add a file on your own computer by dragging its editor tab. The note names each skipped path even when the page adds other files from the same drop. You see the note above the message box in Claude Code, OpenCode and Antigravity, or in the page's notices in Codex.
 
-When the page attaches files you drop from your computer, your screen reader announces `Attached` followed by their names, as in Claude Code's panel.
+After files you drop from your computer are attached, your screen reader says `Attached` and their names, the same announcement Claude Code's panel makes.
 
 #### Files left out
 
@@ -429,7 +429,7 @@ In a narrow sidebar, the menu also lists the history button and, if you're viewi
 
 #### A new conversation's page
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's icon, the same letter icon in the agent's colour as in the session list. On a Codex page, each row starts with its agent's logo instead. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open the worktree's folder in a new window.
 
@@ -571,7 +571,7 @@ The map shows how one conversation connects to others and what work it started. 
 
 ![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
-At the right, where the conversation's scroll buttons are and to the left of the scroll bar, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. On a page narrower than 480 pixels that doesn't show its scroll buttons, these buttons appear at the right end of the bar at the top instead. To return, click **Back to conversation** or click the background pill a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+Left of the scroll bar, where the conversation keeps its scroll buttons, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. If the page is narrower than 480 pixels and has no scroll buttons, the map's buttons move to the right end of the top bar. To return, click **Back to conversation** or click the background pill a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
