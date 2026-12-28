@@ -101,7 +101,9 @@
 
   /* ---------- the session's changes ---------- */
 
-  const CHANGES_NOTE = 'Leaves out files changed only by shell commands, and may miss others.';
+  /* What the counts may leave out or take in, in Claude Code's words since 2.1.348, which counts the files shell commands
+     change in auto and bypass permissions mode too. */
+  const CHANGES_NOTE = 'May miss some files, mainly those changed by shell commands, and may include changes made outside this session.';
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   /* A count on the button: 1.2k from 1,000, 12k from 10,000. */
   const shortCount = (n) => (n >= 1000 ? `${Number((n / 1000).toFixed(n < 1e4 ? 1 : 0))}k` : String(n));
@@ -115,7 +117,7 @@
     const label = [`Review changes: ${files}`, added > 0 && `${added.toLocaleString('en-US')} ${added === 1 ? 'line' : 'lines'} added`,
       removed > 0 && `${removed.toLocaleString('en-US')} ${removed === 1 ? 'line' : 'lines'} removed`].filter(Boolean).join(', ');
     return { files: added === 0 && removed === 0 ? files : '', added: added > 0 ? `+${shortCount(added)}` : '', removed: removed > 0 ? `−${shortCount(removed)}` : '',
-      label, title: `${label}. ${CHANGES_NOTE}` };
+      label, title: `${label}. ${CHANGES_NOTE}`, description: CHANGES_NOTE };
   }
 
   /* ---------- a call auto mode's classifier refused ---------- */
@@ -1907,6 +1909,7 @@
       } else reviewBtn.replaceChildren(...parts);
       reviewBtn.title = b.title;
       reviewBtn.setAttribute('aria-label', b.label);
+      reviewBtn.setAttribute('aria-description', b.description);
     }
 
     let record = null;

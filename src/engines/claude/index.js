@@ -796,6 +796,7 @@ function createEngine(ctx = {}) {
     unfollow(c, { followers });
     account.release(c);
     folders.forget(c);
+    extras.forget(c);
   };
   /* The engine's listeners on a conversation, and Account & usage's: `first` while no turn has started in it yet. */
   const attach = (c, first) => {
@@ -1715,6 +1716,7 @@ function createEngine(ctx = {}) {
         c.dispose();
         open.delete(id);
         unfollow(c, { followers });
+        extras.forget(c);
       }
       /* Every copy of its transcript, in every project folder of every Claude Code folder: one continued from another
          folder has a copy in each, and one left behind would bring the conversation back to the list. */

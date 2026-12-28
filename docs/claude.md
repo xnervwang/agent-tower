@@ -187,11 +187,15 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 ### Changed files
 
-Beside the message box buttons, `+N −M` counts the lines added and removed by the conversation's file tools (`Edit`, `Write`, `MultiEdit` and `NotebookEdit`). The count excludes changes made only by shell commands.
+In the header of your Claude Code conversation, `+N −M` shows how many lines were added and removed across the files the conversation changed. Agent Tower compares each file with its version before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
 
-Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares the current version of each file with the version just before the conversation first edited it.
+Within that repository, Agent Tower counts new files the command creates as well as changes to tracked files, including deletions. It skips files ignored by the repository's `.gitignore` and files outside the repository. A rename counts as deleting the old name and creating the new one. A file changed only by commands doesn't count if it isn't text or if its earlier or current version is over 4 MB.
 
-If the files change again, click **Show Latest Changes** in the title bar to reopen the diff.
+Agent Tower skips commands run in **Manual**, **Accept edits**, **Plan** or **Don’t ask** mode and commands run outside any git repository. If you save, create, delete or rename a file in the editor while a command runs, the file doesn't count as that command's change. Neither does a file another conversation changes while the command runs. Agent Tower checks a background command once at the end of the turn that ran it; changes the command makes after that don't count.
+
+Click `+N −M` to open `Changes: <title>`, the multi-file diff named for your conversation. If a command made the first change to a file, the earlier side of the diff shows the contents from when that command started, including any uncommitted changes. When you [fork](#fork-and-rewind) the conversation, the copy's diff uses the same earlier versions.
+
+If any file in the diff changes again, click **Show Latest Changes** in the diff's title bar to reopen it with the current file versions.
 
 ![The changes of a Claude Code conversation in a multi-file diff](../images/shots/claude-session-changes.png)
 

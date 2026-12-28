@@ -111,7 +111,8 @@ const path = require('path');
 const { writeAtomic } = require('../../files');
 const { launchOf, pick } = require('../channels');
 const { cleanEnv } = require('./launch');
-const { createSessionChanges } = require('./session-changes');
+const { createSessionChanges, changeOf } = require('./session-changes');
+const { createCommandChanges, createEditorRecord } = require('./command-changes');
 const { createPromptCache } = require('./prompt-cache');
 const dialogs = require('./program-dialogs');
 const { heldMessageOf } = require('./mapper');
@@ -143,7 +144,7 @@ const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusI
   'mcpServers', 'mcpAuthenticate', 'mcpClearAuth', 'mcpSubmitCallback', 'mcpRemove',
   ...cfg.CALLS]);
 const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace',
-  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions']);
+  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions', 'noteEditorFiles']);
 /* What Claude Code's panel says when an MCP server's request for input cannot be put to the user: its link is not one
    to open, or no page draws the form. */
 const MCP_UNSAFE = (s) => `The MCP server “${s}” asked you to open a link that may be unsafe, so its request was canceled.`;
@@ -175,6 +176,9 @@ const unknownRequest = (e) => !!e && (e.code === 'unsupported_request' || /^Unsu
  */
 function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand, trusted = () => true } = {}) {
   const states = new WeakMap();
+  /* What the windows' editors and the conversations' tools did to files, which tells a command's changes from them
+     (command-changes.js). */
+  const editorRecord = createEditorRecord();
   /* Claude Code's Report a problem (feedback.js). */
   const feedback = createFeedback();
   /* Claude in Chrome (chrome.js), whose Enabled by default reaches the conversations open here. */
@@ -212,6 +216,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       sessionId: () => c.id, transcript: () => s.transcript(), configDir: () => homeOf(c), cwd: () => c.cwd,
       onChange: (sum) => emit({ type: 'sessionChanges', files: sum.files, added: sum.added, removed: sum.removed }),
     });
+    s.commands = createCommandChanges({ configDir: () => homeOf(c), sessionId: () => c.id, record: editorRecord, log, onChange: () => s.changes.schedule() });
     s.cache = createPromptCache({ onChange: (r) => emit({ type: 'promptCache', ...(r || {}) }) });
     states.set(c, s);
     return s;
@@ -281,8 +286,15 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     /* Each turn's system/init says whether the organization takes reports. */
     feedback.note(c, msg);
     s.cache.note(msg, Date.now());
-    s.changes.note(msg);
-    if (msg && msg.type === 'result') s.changes.schedule();
+    if (s.changes.note(msg)) {
+      const one = changeOf(msg.tool_use_result);
+      if (one && path.isAbsolute(one.path)) editorRecord.noteWritten([one.path], Date.now(), c.id);
+    }
+    if (msg && msg.type === 'result') {
+      s.changes.schedule();
+      /* A command run in the background, or one whose call ended without its hook, is compared now. */
+      if (s.commands.pending()) s.commands.settle().catch(() => {});
+    }
     if (msg && msg.type === 'system' && msg.subtype === 'init' && !s.effective && s.proto && !s.proto.closed) {
       s.proto.request('get_settings', {}, { timeout: 5000 }).then((r) => { s.effective = r && r.effective && typeof r.effective === 'object' ? r.effective : null; }, () => {});
     }
@@ -400,9 +412,13 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     /* The fields createConversation() takes for conversation `conv()`. */
     wire: (conv) => ({
       onMessage: (msg) => feed(conv(), msg),
+      /* The hooks that tell the files a Bash call changed (command-changes.js). */
+      hooks: () => [stateOf(conv()).commands.hooks],
       onProtocol: (proto) => {
         const c = conv();
         const s = stateOf(c);
+        /* The calls the program before left waiting are compared with the files as they are now. */
+        if (s.proto && s.proto !== proto && s.commands.pending()) s.commands.settle().catch(() => {});
         s.proto = proto; s.effective = null;
         s.runs += 1;
         /* A new program holds none of the last one's messages, and is told again that a page shows them. */
@@ -718,7 +734,19 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         for (const c of conversations()) { const s = states.get(c); if (s && s.proto && !s.proto.closed) tellShows(c); }
         return showsHeld;
       },
+      /* What a window's editor did to files ({ saved, created, removed } absolute paths, `at` when, in ms): a command
+         running then is not taken to have changed them (command-changes.js createEditorRecord). */
+      noteEditorFiles: async (o) => {
+        const x = o && typeof o === 'object' ? o : {};
+        const at = Number.isFinite(x.at) ? x.at : Date.now();
+        const paths = (v) => (Array.isArray(v) ? v.filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, 1000) : []);
+        editorRecord.noteWritten(paths(x.saved), at, '');
+        editorRecord.noteMoved(paths(x.removed), paths(x.created), at);
+        return true;
+      },
     },
+    /* Lets go of conversation `c`: the folders its commands' snapshots used are removed. */
+    forget(c) { const s = states.get(c); if (s && s.commands) s.commands.dispose(); },
     callNames: ENGINE_CALLS.slice(),
   };
 }
