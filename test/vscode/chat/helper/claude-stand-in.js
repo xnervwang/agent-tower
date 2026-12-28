@@ -41,8 +41,10 @@
  * one that sends a queued message now) withdraws it with a control_cancel_request, as the program does when its turn
  * is interrupted, and
  * `end(text, extra)`, which ends the turn with its result;
- * and `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
- * and returns their texts.
+ * `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
+ * and returns their texts; `hooks(event, tool)`, the callback ids of the hooks the engine's initialize request gave for
+ * that hook event whose matcher takes the tool's name, which the turn calls with hook_callback requests through `ask`,
+ * as the program calls them around a call; `mode()`, the permission mode the session is in; and `sessionId`.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
@@ -375,6 +377,13 @@ function main() {
   };
   /* Control requests the stand-in sends the engine, by request_id, until their control_response comes. */
   const asked = new Map();
+  /* The engine's initialize request, whose hooks a turn calls. */
+  let initRequest = null;
+  const hooksFor = (event, tool) => {
+    const list = initRequest && initRequest.hooks && Array.isArray(initRequest.hooks[event]) ? initRequest.hooks[event] : [];
+    const takes = (m) => { try { return new RegExp(`^(?:${m || '.*'})$`).test(tool); } catch (_) { return false; } };
+    return list.filter((h) => h && takes(h.matcher)).flatMap((h) => (Array.isArray(h.hookCallbackIds) ? h.hookCallbackIds : []));
+  };
   const ask = (request) => new Promise((resolve) => {
     const requestId = id('req');
     asked.set(requestId, resolve);
@@ -420,6 +429,7 @@ function main() {
       return got.map(textOf);
     };
     const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: modelNow(),
+      hooks: hooksFor, mode: () => permissionMode, sessionId,
       end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
     if (!ended) end('');
@@ -508,6 +518,7 @@ function main() {
   };
   const onControl = (m, released = false) => {
     const req = m.request || {};
+    if (req.subtype === 'initialize') initRequest = req;
     if (!released && hold && req.subtype === hold[1] && (held.length || !fs.existsSync(hold[2]))) { holdControl(m); return; }
     if (req.subtype === 'set_permission_mode' && req.mode === 'bypassPermissions' && !allowsBypass) {
       out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: BYPASS_REFUSED } });

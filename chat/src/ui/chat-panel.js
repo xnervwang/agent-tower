@@ -3130,10 +3130,10 @@ ${files.scripts}
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
-    /* How wide messages and the message box can get (view.width(), agentTower.chat.transcriptWidth). */
+    /* How wide messages and the message box can get (view.width(), agentTower.chat.transcriptWidth; 100000 is full). */
     if (this.view && typeof this.view.width === 'function') {
       let px = 1280;
-      try { px = [768, 960, 1280].includes(this.view.width()) ? this.view.width() : 1280; } catch (_) { px = 1280; }
+      try { px = [768, 960, 1280, 100000].includes(this.view.width()) ? this.view.width() : 1280; } catch (_) { px = 1280; }
       this.post({ type: 'width', px });
     }
     /* The parts of the page its settings turn off (view.partsOff(engine), chat/index.js PAGE_PARTS), for its agent. */

@@ -124,6 +124,43 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'an auto-review of an approval is one row ending in its outcome, a rerouted model is a row, and a turn-level notification nobody knows is a row with its method; deltas, progress and what other parts handle are not');
   });
 
+  /* Codex 0.180.0 follows an MCP call that returned a task until the task ends, sending item/mcpToolCall/progress with
+     the newest status message (codex-rs/app-server/README.md "MCP task progress"). */
+  await section('the progress of an MCP call', async () => {
+    const got = [];
+    const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5 });
+    const call = (id) => ({ type: 'mcpToolCall', id, server: 'warehouse', tool: 'query', arguments: {}, status: 'inProgress', result: null, error: null, durationMs: null });
+    const progress = (itemId, message) => m.handle('item/mcpToolCall/progress', { threadId: 'th', turnId: 't1', itemId, message });
+    const shown = () => got.filter((e) => e.type === 'toolProgress').map((e) => [e.id, e.message]);
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't1' } });
+    progress('q1', 'Before the call started');
+    m.handle('item/started', { threadId: 'th', turnId: 't1', item: call('q1'), startedAtMs: 6 });
+    progress('q1', 'Queued');
+    progress('q1', 'Queued');
+    progress('q1', '   ');
+    progress('q1', 'Scanning 12\nof 30\tpartitions \u001b[1mnow\u001b[0m');
+    progress('nobody', 'A call this turn did not start');
+    eq(shown(), [['q1', 'Queued'], ['q1', 'Scanning 12 of 30 partitions now']],
+      'each new status of a call that runs is a toolProgress event for that call, on one line without terminal codes; a repeat, one with no words and one for a call not running give none');
+    eq([others(got), (got.find((e) => e.type === 'toolProgress') || {}).at], [[], 5], 'it is no row of its own, and has the time it came');
+    m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { ...call('q1'), status: 'completed', result: { content: [{ type: 'text', text: '42' }] }, durationMs: 9 }, completedAtMs: 9 });
+    progress('q1', 'After its result');
+    eq([shown().length, got.filter((e) => e.type === 'toolResult' && e.id === 'q1').length], [2, 1], 'once its result came, a progress for it gives nothing');
+
+    got.length = 0;
+    m.handle('item/started', { threadId: 'th', turnId: 't1', item: call('q2'), startedAtMs: 10 });
+    progress('q2', 'x'.repeat(40000));
+    const long = (got.find((e) => e.type === 'toolProgress') || {}).message || '';
+    eq([long.length < 40000, long.endsWith('…')], [true, true], 'a status too long for a row is cut short');
+    m.handle('turn/completed', { threadId: 'th', turn: { id: 't1', status: 'interrupted', items: [] } });
+    progress('q2', 'After the turn ended');
+    eq(shown().length, 1, 'once the turn ended, a progress for a call it left without a result gives nothing');
+
+    const replay = mapper.historyEvents({ id: 'th', turns: [{ id: 't1', status: 'completed', items: [{ ...call('q1'), status: 'completed', result: { content: [] } }] }] });
+    eq([replay.filter((e) => e.type === 'toolProgress').length, replay.filter((e) => e.type === 'toolResult').length], [0, 1],
+      'a replay gives none: Codex keeps no progress with the call');
+  });
+
   await section('the replay', async () => {
     const replay = mapper.historyEvents({ id: 'th', turns: [
       { id: 'ta', status: 'completed', items: [

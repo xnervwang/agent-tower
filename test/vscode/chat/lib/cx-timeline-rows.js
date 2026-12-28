@@ -46,7 +46,9 @@
  *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
  *   cx-tl-live       a turn the stand-in runs live (LIVE): its thinking row open while the model thinks, its summary in
  *                    sight, folded once it is done, with no seconds after the message beside "Thought for"; a web search
- *                    Codex started before it had its query named by the query, not its input as JSON; an MCP call's
+ *                    Codex started before it had its query named by the query, not its input as JSON; an MCP call that
+ *                    runs as a task with the newest status its server gave it on its row while it runs, after the call's
+ *                    words on the row's one line, and none once its result came; an MCP call's
  *                    result with no empty band under it, its raw output a dialog that keeps the focus, closes on Esc
  *                    with the focus outside it and gives the focus back to its button; two messages in a
  *                    row two replies; a link to a file whose
@@ -93,6 +95,12 @@ const THINK_PAUSE_MS = 4000;
 const LIVE = 'Search the web, then change two files.';
 const LIVE_THINK_MS = 3500;
 const LIVE_SEARCH = 'RFC 4180 CSV format';
+/* The MCP call of LIVE runs as a task Codex waits on: its server says LIVE_QUEUED, LIVE_QUEUED_MS later LIVE_PROGRESS,
+   and its result comes LIVE_MCP_MS after that. */
+const LIVE_QUEUED = 'Queued';
+const LIVE_PROGRESS = 'Scanning 12 of 30 partitions';
+const LIVE_QUEUED_MS = 600;
+const LIVE_MCP_MS = 8000;
 /* The conversation that cx-tl-live opens again. The stand-in answers the request for its history SLOW_READ_MS late,
    as Codex can be slow to read a conversation's history, so the page draws its first frames before the rows arrive. */
 const SLOW_ID = '01a2c0de-0000-7000-8000-0000000000e7';
@@ -151,8 +159,9 @@ function handle(method, params, fake) {
 }
 
 /* The turn of LIVE: thinking whose summary streams in two parts LIVE_THINK_MS apart, a web search started with no query
-   and completed with it, an MCP call, two messages in a row (the second with a link to a file), the turn's changes to
-   two files, and its end. */
+   and completed with it, an MCP call that runs as a task, with the two statuses its server gives it while it runs
+   (item/mcpToolCall/progress, as Codex 0.180.0 sends them), two messages in a row (the second with a link to a file),
+   the turn's changes to two files, and its end. */
 function liveTurn(params, fake) {
   const threadId = params.threadId;
   const turnId = `turn-live-${fake.uuid()}`;
@@ -171,11 +180,17 @@ function liveTurn(params, fake) {
       n('item/completed', { item: { type: 'webSearch', id: 'ws-live', query: LIVE_SEARCH, action: { type: 'search', query: LIVE_SEARCH, queries: [LIVE_SEARCH] } }, completedAtMs: at() });
       const mcp = { type: 'mcpToolCall', id: 'mcp-live', server: 'demo', tool: 'echo', arguments: { text: 'hello' }, status: 'inProgress', result: null, error: null, durationMs: null };
       n('item/started', { item: mcp, startedAtMs: at() });
-      n('item/completed', { item: { ...mcp, status: 'completed', result: { content: [{ type: 'text', text: 'echo: hello' }], structuredContent: null }, durationMs: 4 }, completedAtMs: at() });
-      n('item/completed', { item: { type: 'agentMessage', id: 'm-live-1', text: 'First part of the answer.' }, completedAtMs: at() });
-      n('item/completed', { item: { type: 'agentMessage', id: 'm-live-2', text: 'Second part of the answer, which changes [sum.js](/w/src/sum.js) and the exporter.' }, completedAtMs: at() });
-      n('turn/diff/updated', { diff: LIVE_DIFF });
-      n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+      n('item/mcpToolCall/progress', { itemId: mcp.id, message: LIVE_QUEUED });
+      setTimeout(() => {
+        n('item/mcpToolCall/progress', { itemId: mcp.id, message: LIVE_PROGRESS });
+        setTimeout(() => {
+          n('item/completed', { item: { ...mcp, status: 'completed', result: { content: [{ type: 'text', text: 'echo: hello' }], structuredContent: null }, durationMs: 4 }, completedAtMs: at() });
+          n('item/completed', { item: { type: 'agentMessage', id: 'm-live-1', text: 'First part of the answer.' }, completedAtMs: at() });
+          n('item/completed', { item: { type: 'agentMessage', id: 'm-live-2', text: 'Second part of the answer, which changes [sum.js](/w/src/sum.js) and the exporter.' }, completedAtMs: at() });
+          n('turn/diff/updated', { diff: LIVE_DIFF });
+          n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+        }, LIVE_MCP_MS);
+      }, LIVE_QUEUED_MS);
     }, LIVE_THINK_MS);
   });
   return true;
@@ -2086,6 +2101,23 @@ function readMcpRoom() {
     rawInside: !!raw && raw.getBoundingClientRect().bottom <= out.getBoundingClientRect().bottom + 0.5 } : null;
 }
 
+/* In the page: each MCP call's progress in sight (codex-timeline.js paintMcpProgress): its words, the dot before them,
+   whether it is on the call's row itself, on one line, inside the row and clear of the call's words, and whether those
+   words are still in sight beside it. */
+function readMcpProgress() {
+  const seen = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  return [...document.querySelectorAll('#log .cx-mcp-progress')].filter(seen).map((p) => {
+    const head = p.closest('.tool-head');
+    const r = p.getBoundingClientRect();
+    const h = head ? head.getBoundingClientRect() : null;
+    const words = head ? head.querySelector('.tool-summary') : null;
+    const w = words && seen(words) ? words.getBoundingClientRect() : null;
+    return { text: p.textContent, dot: getComputedStyle(p, '::before').content, onRow: !!head && p.parentNode === head,
+      oneLine: !!w && r.height <= w.height + 1, inside: !!h && r.left >= h.left - 0.5 && r.right <= h.right + 0.5,
+      apart: !!w && w.right <= r.left + 0.5, wordsShown: !!w && w.width > 8 };
+  });
+}
+
 /* In the page: the widths, from 400 down to 120 pixels, at which the reply's link to a file has its icon and the first
    line of the file's name on different lines. */
 function readLinkLines() {
@@ -2170,6 +2202,23 @@ async function live(t) {
   }, LIVE_THINK_MS - 500, 100);
   check(!!thinking, 'while the model thinks, its thinking row is open with the summary streaming in view, as Codex\'s page writes it',
     thinking ? thinking.r.think : await (await frameOf() || { evaluate: async () => null }).evaluate(readLive).catch(() => null));
+  /* While the MCP call runs as a task: the newest status its server gave it on its row, after its words, as Codex's
+     terminal writes it after the call's name; the one before it gone. */
+  const progressing = await until(async () => {
+    const f = await frameOf();
+    const lines = f ? await f.evaluate(readMcpProgress) : null;
+    return lines && lines.length === 1 && lines[0].text === LIVE_PROGRESS ? { f, lines } : null;
+  }, LIVE_THINK_MS + LIVE_QUEUED_MS + LIVE_MCP_MS, 100);
+  const pl = progressing ? progressing.lines[0] : null;
+  check(!!pl && pl.onRow && pl.oneLine && pl.inside && pl.apart && pl.wordsShown && /\u00b7/.test(pl.dot),
+    `while an MCP call runs as a task, its row says the newest status its server gave it, "${LIVE_PROGRESS}", after a dot on the row's one line, beside the call's words and clear of them, in place of "${LIVE_QUEUED}"`,
+    progressing ? progressing.lines : await (await frameOf() || { evaluate: async () => null }).evaluate(readMcpProgress).catch(() => null));
+  if (progressing) {
+    await pointerAway(progressing.f);
+    await quiet(call);
+    await shot('cx-tl-mcp-progress', { features: ['codex-live-rows'], part: '#workbench\\.parts\\.editor', settle: 200,
+      expect: `A Codex conversation while its echo tool's call runs: the call's row reads "Demo", the tool's words and, after a dot, "${LIVE_PROGRESS}" in a quieter grey on the same line, nothing cut or overlapping; the web search row "${LIVE_SEARCH}" above it.` });
+  }
   const done = await until(async () => {
     const f = await frameOf();
     const r = f ? await f.evaluate(readLive) : null;
@@ -2179,6 +2228,9 @@ async function live(t) {
   const chat = done.f;
   await sleep(500);
   const r = await chat.evaluate(readLive);
+  const leftOver = await chat.evaluate(readMcpProgress);
+  check(leftOver.length === 0 && !r.tools.some((x) => x.text.includes(LIVE_PROGRESS) || x.text.includes(LIVE_QUEUED)),
+    'once the MCP call\'s result came, its row says no status of its task any more, as Codex\'s terminal clears it', { leftOver, tools: r.tools });
   check(!!r.think && !r.think.open && /^Thought for \d+s$/.test(r.think.label) && !r.think.delayShown,
     'once the model is done, the thinking row is folded with "Thought for Ns", and no seconds after the message beside it', r.think);
   const search = r.tools.filter((x) => /Web search|Searched/.test(x.text));
