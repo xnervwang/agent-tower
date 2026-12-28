@@ -43,6 +43,7 @@ Within a few seconds of startup, VS Code marks Agent Tower's folder for removal.
 | --- | --- |
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
 | `~/.agent-work-plan/attention/`, `open/`, `answers/` | What VS Code windows tell each other; entries go after about ten minutes |
+| `~/.agent-work-plan/answer-log/` | The answers you sent from **Answer**, one file each, with what became of them, kept for up to 30 days (see [Your answers](conversations-panel.md#your-answers)) |
 | `~/.agent-work-plan/messages/` | The requests a conversation's work plan plugin writes to message another conversation, kept for about ten minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-work-plan/supervisors/` | The [supervisors](supervisor.md): who manages whom, their requests in flight and what each was told |

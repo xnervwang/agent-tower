@@ -25,7 +25,7 @@ const folders = require('./folders');
 const sourceIcons = require('./sourceicons');
 const { AnswerView, questionKey } = require('./answer-view');
 const answers = require('./answers');
-const { messagesOf } = require('./answer-log');
+const answerLogs = require('./answer-log');
 const tempWords = require('./temp-words');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
@@ -63,9 +63,6 @@ const REFRESH_MS = 30000;
  * again, a home folder on a network file system, or a file that arrived while no conversation it could go to was open.
  */
 const ANSWER_POLL_MS = 2000;
-/* How long a source has to give a conversation's messages for the Answer view's list of answers (OpenCode's runs a
-   program to read them). */
-const USER_MESSAGES_MS = 20000;
 /* The messages folder is also read on this interval, in case fs.watch() misses a change: well under the 15 seconds
    a request waits for a window to take it (shared/plugin/hooks/messaging.py). */
 const MESSAGE_POLL_MS = 1000;
@@ -1463,6 +1460,32 @@ function create(host, opts = {}) {
 
   /* ── Answers ── */
   const answersDir = () => path.join(opts.home || sharedHome(), 'answers');
+  /* The record of the answers sent from the Answer view of every window (src/answer-log.js). It is kept in its folder
+     from when the answers folder is, and read again while a question is on screen: when the folder changes, and on the
+     answers folder's poll in case that goes unseen. */
+  const answerLogDir = () => path.join(opts.home || sharedHome(), answerLogs.DIR);
+  const answerLog = new answerLogs.AnswerLog({ windowId, say: (l) => say('answer record: ' + l) });
+  let logWatch = null, logSoon = 0;
+  const readLog = () => {
+    if (closing || !trusted() || !answerView.wantsLog()) return;
+    try { if (answerLog.read()) answerView.logChanged(); } catch (e) { say('answer record: ' + ((e && e.message) || e)); }
+  };
+  const dropLogWatch = () => {
+    if (!logWatch) return;
+    try { logWatch.close(); } catch (_) { /* closed already */ }
+    logWatch = null;
+  };
+  const watchLog = () => {
+    dropLogWatch();
+    try {
+      const w = fs.watch(answerLogDir(), () => {
+        if (logSoon || closing) return;
+        logSoon = setTimeout(() => { logSoon = 0; readLog(); }, 50);
+      });
+      logWatch = w;
+      w.on('error', () => { if (logWatch === w) dropLogWatch(); });
+    } catch (e) { say('answer record folder: ' + ((e && e.message) || e)); }
+  };
   const localClock = (ms) => {
     const zone = readerZone() || undefined;
     try { return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone }); }
@@ -1482,16 +1505,7 @@ function create(host, opts = {}) {
       if (!q.running && !canTake(q.sourceId, q.sessionId)) { answerStopped(q, text).catch((e) => say('answer: ' + ((e && e.message) || e))); return; }
       sendAnswer(q, text);
     },
-    /* The user's messages in the question's conversation, from its source's userMessages() (docs/protocol.md), for
-       the list of answers sent to it; null from a source without it, or one that has not answered in time. */
-    history: (q) => {
-      const read = sources.optional(registry.get(q.sourceId), 'userMessages');
-      if (!read || !trusted()) return Promise.resolve(null);
-      let timer = null;
-      const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), USER_MESSAGES_MS); });
-      return Promise.race([Promise.resolve().then(() => read(q.sessionId)).then(messagesOf, () => null), late])
-        .finally(() => clearTimeout(timer));
-    },
+    log: answerLog,
   });
   const sendAnswer = (q, text, ticket) => {
     try {
@@ -1527,7 +1541,9 @@ function create(host, opts = {}) {
         r = got.taken ? got : { ready: false, reason: nobodyOpens(q) };
       }
     } catch (e) { r = { ready: false, reason: String((e && e.message) || e).slice(0, 200) }; }
-    if (closing || !answerView.holds(q.key, ticket)) return;
+    if (closing) return;
+    /* The row asks something else now: the answer is dropped, not sent and not copied. */
+    if (!answerView.holds(q.key, ticket)) { answerView.record(ticket, { kind: 'notReceived', reason: 'its row asked something else', copied: false }); return; }
     if (r.ready) {
       const now = questionNow(conversationsTree.data, q.key);
       if (!now || (now.question || '') !== (q.question || '')) r = { ready: false, reason: 'its row stopped asking that question while the conversation was opening' };
@@ -1582,6 +1598,11 @@ function create(host, opts = {}) {
       watchAnswers(answersDir());
     }
     try { courier.pump(); } catch (e) { say('answer: ' + ((e && e.message) || e)); }
+    if (!logWatch) {
+      try { require('./files').privateDir(answerLogDir()); } catch (_) { /* tried again next time */ }
+      watchLog();
+    }
+    readLog();
   };
   /* The interval also runs while a deliver() call waits, so that a watcher that stopped working cannot hold its
      outcome back until the last check. */
@@ -1601,11 +1622,12 @@ function create(host, opts = {}) {
       claiming: () => trusted() && !closing,
       finish: (sent, result) => {
         if (sent.delivery) { sent.delivery.resolve(result); return; }
-        if (result.closing) return;
+        /* The window is closing: nothing is shown or copied, and the record keeps what became of it. */
+        if (result.closing) { answerView.record(sent.ticket, { kind: result.outcome, reason: result.reason || '', copied: false }); return; }
         /* One taken back because its row asks something else is not shown in the view, which has moved on to the new
            question with the draft still in the box, so nothing is put on the clipboard behind the reader's back. */
         if (result.outcome === 'notReceived' && !result.recalled) Promise.resolve(vscode.env.clipboard.writeText(sent.text)).catch(() => {});
-        answerView.setState(sent.key, { kind: result.outcome, reason: result.reason || '' }, sent.ticket);
+        answerView.setState(sent.key, { kind: result.outcome, reason: result.reason || '', ...(result.recalled ? { copied: false } : {}) }, sent.ticket);
         say(`answer ${sent.id}: ${result.outcome}${result.reason ? ' (' + result.reason + ')' : ''}`);
       },
     });
@@ -1614,6 +1636,11 @@ function create(host, opts = {}) {
       courier.sweep();
       watchAnswers(dir);
     } catch (e) { say('answer folder: ' + ((e && e.message) || e)); }
+    try {
+      answerLog.open(answerLogDir());
+      watchLog();
+      readLog();
+    } catch (e) { say('answer record folder: ' + ((e && e.message) || e)); }
     tuneAnswerPoll();
     return courier;
   };
@@ -2200,6 +2227,7 @@ function create(host, opts = {}) {
     },
     statusLines: () => [
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,
+      `Answer record folder: ${answerLogDir()} (${answerLog.dir ? 'in use' : 'not made yet'})`,
       `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, ${maxPerTenMinutes() ? `at most ${maxPerTenMinutes()} between two conversations in 10 minutes` : 'with no limit between two conversations'}` : 'not used: no extension here supports messages between conversations'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
       ...require('./session-list').byAgent(registry.list()).map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
@@ -2231,6 +2259,8 @@ function create(host, opts = {}) {
     askAll();
     refreshPlans([]);
     try { if (courier) { courier.sweep(); courier.pump(); } } catch (e) { say('answer: ' + ((e && e.message) || e)); }
+    /* A question no row asks any more, as the last pass of the tree knows, goes from the record a while later. */
+    try { if (courier && trusted()) answerLog.sweep((target) => stillAsked(conversationsTree.data, target)); } catch (e) { say('answer record: ' + ((e && e.message) || e)); }
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
@@ -2335,12 +2365,16 @@ function create(host, opts = {}) {
       if (drawTimer) clearTimeout(drawTimer);
       if (rereadTimer) clearTimeout(rereadTimer);
       if (answersSoon) clearTimeout(answersSoon);
+      if (logSoon) clearTimeout(logSoon);
       if (mailPoll) { clearInterval(mailPoll); mailPoll = 0; }
       if (mailSoon) clearTimeout(mailSoon);
       dropWatch();
+      dropLogWatch();
       dropMailWatch();
       if (mailbox) mailbox.dispose();
       if (courier) courier.dispose();
+      /* What is still on its way after that was waiting for its conversation to open, and is not sent. */
+      answerLog.close();
       for (const [t, fn] of waits) { clearTimeout(t); try { fn(); } catch (_) { /* closing anyway */ } }
       waits.clear();
       for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* already disposed */ } }

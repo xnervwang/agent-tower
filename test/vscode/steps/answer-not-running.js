@@ -42,6 +42,14 @@ module.exports = {
       'it is opened once, in a tab of this window, as a click on its row in the session list opens it', opened);
     const sent = await until(async () => { const s = await answerSays(f); return /^Sent at \d\d:\d\d\.$/.test(s.status) && s; }, 15000, 300);
     check(!!sent && sent.text === '', 'and the view says when it was sent and empties the box', sent || await answerSays(f));
+    const listed = await answerLog(f);
+    const shared = path.join(profile.shared, 'answer-log');
+    const recorded = (fs.existsSync(shared) ? fs.readdirSync(shared) : []).filter((n) => n.endsWith('.json'))
+      .map((n) => { try { return JSON.parse(fs.readFileSync(path.join(shared, n), 'utf8')); } catch (_) { return null; } })
+      .filter((e) => e && e.sessionId === 'asks-stopped');
+    check(listed.items.length === 1 && /^\d\d:\d\d · Sent$/.test(listed.items[0].when) && listed.items[0].text === 'Keep it one more release.'
+      && recorded.length === 1 && recorded[0].kind === 'submitted' && recorded[0].text === 'Keep it one more release.',
+    'the list has it as sent, and so does the shared record, after the conversation was opened for it', { listed, recorded });
     await showConversations();
     await look('answer-not-running-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them. No error text.' },
       pane('agentTower.answer'));
