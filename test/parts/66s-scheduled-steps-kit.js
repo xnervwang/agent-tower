@@ -108,7 +108,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
     /* The session list's page, for a step that reads it: its classes are written as el('div', 'sl-a sl-b'). */
     const slPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
-    /* The card a chat page draws over its message box for a task waiting for approval, in the chat page's #dock. */
+    /* The card a chat page draws over its message box for a task waiting for approval, in the chat page's #dock, and its
+       cards in the Agent map's Scheduled tasks section (map-). */
     const askCard = fs.readFileSync(path.join(root, 'chat', 'media', 'scheduled-tasks.js'), 'utf8');
     const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
     /* A conversation's request card on the chat page, which a step answers (scheduled-command-wake-held.js). */
@@ -130,7 +131,7 @@ module.exports = async ({ eq, tmp, root }) => {
       const bare = sel.replace(/\$\{[^}]*\}/g, '');
       for (const m of bare.matchAll(/\.([A-Za-z][\w-]*)/g)) {
         const c = m[1];
-        if (onCard(sel) ? !drawn(chatPage, c) : c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : c.startsWith('task-ask') ? !drawn(askCard, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
+        if (onCard(sel) ? !drawn(chatPage, c) : c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : c.startsWith('task-ask') || c.startsWith('map-') ? !drawn(askCard, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
       }
       for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log', 'dock'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
       for (const m of bare.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {

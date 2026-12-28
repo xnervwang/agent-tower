@@ -11,7 +11,9 @@
  * - The form's Wake lists the conversation; chosen, Wake when (It fails at first) and Message before the result show,
  *   with what Agent Tower adds after the message. Create makes a task that wakes that conversation when it fails, its
  *   message the one written, needing a build that wakes conversations.
- * - Its row names the conversation, which a click opens, and when: "→ <its title>, when it fails".
+ * - Its row names the conversation, which a click opens, and when: "→ <its title>, when it fails". The conversation's
+ *   row in the session list has the alarm clock, whose hover says a scheduled task's command can wake it; on its page
+ *   the Agent map lists the task with its command and when it wakes the conversation.
  * - Run now on a command that exits with 3: the run fails, and its result goes to the conversation. On the
  *   conversation's page the message is folded to its Scheduled task line, the message first in its preview; opened, it
  *   has how the command ended, its folder and its output in code blocks. The conversation's reply ends the turn, and
@@ -21,6 +23,8 @@
  */
 const fs = require('fs');
 const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK } = require('./scheduled-kit');
+const sessionList = require('./session-list');
+const MAP_DIALOG = require('./map-dialog');
 
 const NAME = 'scheduled-command-wake';
 const TASK = 'Build watch';
@@ -48,6 +52,13 @@ function readOpened(label) {
   if (!h) return null;
   const row = h.parentElement;
   return { open: row.classList.contains('line-open'), text: row.innerText || row.textContent || '', blocks: row.querySelectorAll('pre, code').length };
+}
+
+/* In a chat page: the card of task `key` in the Agent map's Scheduled tasks section, its lines and hover text. */
+function mapCard(key) {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const it = document.querySelector(`#background .map-dialog .map-sched .map-item[data-key="${key}"]`);
+  return it ? { lines: [...it.querySelectorAll('.map-meta')].map(text), title: (it.querySelector('.map-card') || {}).title || '', mono: !!it.querySelector('.map-sched-line') } : null;
 }
 
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
@@ -99,6 +110,25 @@ async function run(t) {
     const listed = f ? await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !!x.target; }, 30000) : null;
     const row0 = listed ? k.row(listed, task.id) : null;
     check(!!row0 && row0.cmd === LINE && row0.link && row0.wakes === `→${row0.target}, when it fails`, `${NAME}: the row names the conversation it wakes, as a link, and when`, row0);
+
+    // K2b. The alarm clock and the Agent map.
+    const h = sessionList.create({ page: w.page, call: w.call, until, sleep });
+    const clocked = (await h.show()) ? await h.wait((rs) => rs.some((r) => r.id === c.id && r.alarm), 30000) : null;
+    const crow = clocked ? clocked.find((r) => r.id === c.id) : null;
+    check(!!crow && crow.alarmTip === "A scheduled task's command can wake this conversation", `${NAME}: the conversation's row has the alarm clock, whose hover says a scheduled task's command can wake it`,
+      crow || await h.rows().catch(() => null));
+    let mpage = await c.again(15000);
+    if (mpage) {
+      await MAP_DIALOG.table(mpage);
+      const side = await MAP_DIALOG.pick(mpage, new RegExp(TASK));
+      const card = side ? await until(() => mpage.evaluate(mapCard, `schedule:${task.id}`).catch(() => null), 20000, 250) : null;
+      check(!!card && card.mono && card.lines.some((l) => l.includes(LINE) && l.includes('wakes it when it fails')) && card.title.includes('Wakes this conversation when it fails'),
+        `${NAME}: the Agent map lists the task with its command, in a fixed font, and when it wakes the conversation`, { side, card });
+      await shot('scheduled-command-wake-04-map', { on: w.page, features: FEATURES, part: EDITOR,
+        expect: `An OpenCode chat tab with the agent map's tables and, beside them, the map's list: a SCHEDULED TASKS section with the card "#1 ${TASK}", its dot, a line with the echo command in a fixed font `
+          + 'and "wakes it when it fails", then how often it runs, its next run and "not run yet", with Run now, Pause, Edit and Delete under it. Nothing cut off or overlapping.' });
+      await MAP_DIALOG.leave(mpage);
+    }
 
     // K3. Run now.
     await k.act(f, task.id, 'run');
