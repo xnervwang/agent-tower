@@ -36,6 +36,7 @@ async function run(t) {
   try {
     w = await prof.start();
     let k = kit(w, T, prof);
+    if (!check(!!await k.hostReady(), `${NAME}: the view reads the list from the background process`)) return;
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     await k.exec('notifications.clearAll');
     const task = await k.makeTask({ kind: 'command', name: TASK, line: LINE, cwd, preset: 'cron', cron: '* * * * *', tz: 'UTC', whenClosed: true });

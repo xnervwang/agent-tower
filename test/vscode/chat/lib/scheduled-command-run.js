@@ -51,6 +51,7 @@ async function run(t) {
   try {
     w = await prof.start();
     const k = kit(w, T, prof);
+    if (!check(!!await k.hostReady(), `${NAME}: the view reads the list from the background process`)) return;
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     if (!check(!!cwd, `${NAME}: the window has a folder`, cwd)) return;
 

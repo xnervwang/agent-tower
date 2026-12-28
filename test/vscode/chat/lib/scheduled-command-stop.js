@@ -40,6 +40,7 @@ async function run(t) {
   try {
     w = await prof.start();
     const k = kit(w, T, prof);
+    if (!check(!!await k.hostReady(), `${NAME}: the view reads the list from the background process`)) return;
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const task = await k.makeTask({ kind: 'command', name: 'Long check', line: LONG, cwd, preset: 'daily', time: '05:00', tz: 'UTC', whenClosed: false });
     if (!task) return;

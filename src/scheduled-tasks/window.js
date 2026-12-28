@@ -609,8 +609,9 @@ function create(deps) {
     return Promise.resolve().then(() => deps.lookForAgents()).catch(() => { /* the form opens with what is known */ }).then(() => { open(); return undefined; });
   };
   /* What the form offers (Type among it) follows the host's list, so a form asked for before this window has read the
-     list opens once it has. */
-  const listFirst = (open) => (list || closed ? open() : Promise.resolve(refresh()).catch(() => {}).then(() => open()));
+     list opens once it has, this window's link connected first to a host that runs and has not been reached yet. */
+  const listFirst = (open) => (list || closed ? open() : Promise.resolve(refresh())
+    .then(async () => { if (!list && !closed && await ask().running()) await refresh(); }).catch(() => {}).then(() => open()));
   function newTask() {
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');

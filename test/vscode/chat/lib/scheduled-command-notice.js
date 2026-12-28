@@ -33,6 +33,7 @@ async function run(t) {
   try {
     w = await prof.start();
     const k = kit(w, T, prof);
+    if (!check(!!await k.hostReady(), `${NAME}: the view reads the list from the background process`)) return;
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const code = (n) => fs.writeFileSync(path.join(cwd, 'exit-code.txt'), `${n}\n`);
     /* cmd.exe expands %c% as it reads a line, so the number is read in a .cmd file of its own lines. */

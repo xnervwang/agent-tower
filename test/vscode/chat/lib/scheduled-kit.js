@@ -40,6 +40,9 @@
  *   view()             shows the Scheduled tasks view (Show Scheduled Tasks) and finds its page's frame
  *   read(f)            what the view's page in frame `f` shows (readView below); until(f, test, ms) waits for a read
  *                      that passes `test`
+ *   hostReady(ms)      the view's frame once it has read the list from the conversation host (no box over the list
+ *                      says the host does not answer), null when that does not come: what the form offers, such as
+ *                      Type, follows that list
  *   again(f)           has the view read the list again, by hiding it (the bottom panel closed) and showing it again;
  *                      its new frame
  *   act(f, id, act)    the button `act` of task `id`, the pointer over its row first, as a user reaches it
@@ -307,6 +310,10 @@ function kit(w, t, prof) {
     return k.frame();
   };
   k.read = (f) => f.evaluate(readView).catch(() => null);
+  k.hostReady = async (ms = 60000) => {
+    const f = await k.view();
+    return f && await k.until(f, (r) => !r.banners.length && (r.rows.length > 0 || /^No scheduled tasks yet\./.test(r.empty)), ms) ? f : null;
+  };
   k.until = (f, test, ms = 30000) => until(async () => { const r = await k.read(f); return r && test(r) ? r : null; }, ms, 300);
   k.row = (r, id) => (r ? r.rows.find((x) => x.id === id) : null) || null;
   /* The view is hidden with the bottom panel it is in. */
