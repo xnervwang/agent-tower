@@ -2808,12 +2808,14 @@
           "enum": [
             "narrow",
             "medium",
-            "wide"
+            "wide",
+            "full"
           ],
           "enumDescriptions": [
             "Up to 768 pixels.",
             "Up to 960 pixels.",
-            "Up to 1280 pixels."
+            "Up to 1280 pixels, with diffs side by side when there is room.",
+            "As wide as the panel or tab, with diffs side by side when there is room. The message box gets up to 680 pixels."
           ],
           "default": "wide",
           "scope": "application",

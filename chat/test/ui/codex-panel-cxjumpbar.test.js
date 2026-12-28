@@ -68,7 +68,7 @@ test("a Codex page's column ends 54px short of the page's right edge while the r
 test("a Codex page's pinned message and open request follow the log's right padding", () => {
   assert.equal(value(rule(CHROME, 'body[data-look="codex"] #pinned'), 'right'), 'calc(var(--cx-rail-room) + var(--sb, 0px))');
   assert.equal(value(rule(CHROME, 'body[data-look="codex"]'), '--ask-w'),
-    'min(var(--dock), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)))',
+    'min(var(--box-dock, var(--dock)), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)))',
     "as wide as the message box, giving back what the log's padding takes");
 });
 
