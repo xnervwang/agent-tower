@@ -125,7 +125,14 @@ function read() {
         .map((s) => { const x = getComputedStyle(s); return { stroke: x.stroke, fill: x.fill, width: x.strokeWidth }; })
         .filter((x) => (x.stroke && x.stroke !== 'none' && alpha(x.stroke) > 0.15) || (x.fill && x.fill !== 'none' && alpha(x.fill) > 0.15)) : null;
       const best = inks ? Math.max(0, ...inks.map((x) => Math.max(ratio(x.stroke), ratio(x.fill)))) : ratio(c.backgroundColor);
-      marks.push({ key, seen, best, ink: c.backgroundColor, image: c.backgroundImage === 'none' ? false : /gradient\(/.test(c.backgroundImage) ? 'gradient' : 'url', mask: (c.maskImage || c.webkitMaskImage || 'none') !== 'none',
+      /* What the mark is drawn on: the fill of the nearest box under it that has one (the element itself under its
+         ::before or ::after), or the page's ground. */
+      let under = system.Canvas;
+      for (let n = pseudo ? e : e.parentElement; n && n.nodeType === 1; n = n.parentElement) {
+        const bg = getComputedStyle(n).backgroundColor;
+        if (alpha(bg) > 0.15) { under = bg; break; }
+      }
+      marks.push({ key, seen, best, under, ink: c.backgroundColor, image: c.backgroundImage === 'none' ? false : /gradient\(/.test(c.backgroundImage) ? 'gradient' : 'url', mask: (c.maskImage || c.webkitMaskImage || 'none') !== 'none',
         adjust: c.forcedColorAdjust, edge: edgeW > 0 && alpha(c.borderTopColor) > 0.15 ? c.borderTopColor : '', inks, opacity: faded(e) * Number(c.opacity) });
     }
   }
@@ -163,7 +170,8 @@ function offenders(before, after) {
   const sys = new Set(Object.values(after.system || {}));
   const canvas = (after.system || {}).Canvas;
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? Number(p[3]) : 1; };
-  const filled = (c) => alpha(c) > 0.15 && c !== canvas;
+  /* A fill that shows: not see-through, and not the colour of what it is drawn on. */
+  const filled = (c, under = canvas) => alpha(c) > 0.15 && c !== under;
   const now = new Map(after.marks.map((m) => [m.key, m]));
   const out = [];
   for (const b of before) {
@@ -177,7 +185,7 @@ function offenders(before, after) {
       else if (a.best < 3) say(`faint colour, ${a.best} to 1 at best`);
     } else {
       /* A fill the browser keeps: a system colour, or any colour under forced-color-adjust: none. */
-      const fillKept = filled(a.ink) && (a.adjust === 'none' || sys.has(a.ink));
+      const fillKept = filled(a.ink, a.under) && (a.adjust === 'none' || sys.has(a.ink));
       /* An image of a url the browser keeps; a gradient only under forced-color-adjust: none. */
       const imageKept = (b.image === 'url' && !!a.image) || (!!a.image && a.adjust === 'none');
       const edgeKept = !!a.edge && a.edge !== canvas;

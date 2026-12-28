@@ -12,7 +12,8 @@
    - the context ring's share in the selection colour on a thin track in the text colour;
    - an icon cut out of a fill in the button text colour on a button, the text colour elsewhere;
    - a switch outside a Claude Code or OpenCode page as claude-look.css draws the panel's;
-   - the line between the model menu's sections, the model in use's check and a row's caret in the text colour.
+   - the line between the model menu's sections, the model in use's check and a row's caret in the text colour;
+   - an agent's logo with a file for each theme as the one for the forced ground.
    Last of the page's sheets, after every one whose rules for these marks it overrides. */
 @media (forced-colors: active) {
   /* A row's dot, filled, in every state but those drawn as a ring: a command left running or stopped, a call declined
@@ -120,5 +121,24 @@
   }
   .tool-head > .tool-state .ended-caret {
     stroke: CanvasText !important;
+  }
+}
+/* An agent's logo that has a file for each theme (chat-log.css .mark-light, .mark-dark) shows the one for the ground the
+   forced colours give, which follows the system's light or dark scheme rather than VS Code's theme: the dark logo on a
+   light ground, the light one on a dark ground. */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  body .mark-light {
+    display: inline !important;
+  }
+  body .mark-dark {
+    display: none !important;
+  }
+}
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  body .mark-dark {
+    display: inline !important;
+  }
+  body .mark-light {
+    display: none !important;
   }
 }
