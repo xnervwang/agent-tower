@@ -65,12 +65,16 @@ test('Open session to fix runs the link\'s own command, the conversation\'s own 
       accountInfo: () => ({ rows: [], links: [{ label: 'View details', command: 'agentTower.chat.openClaudeAccountUsage', arguments: [{ sessionId: 's1' }] }] }) } });
     const opened = [];
     vscode.commands.registerCommand('agentTower.chat.openClaudeAccountUsage', (a) => { opened.push(a); return true; });
+    vscode.commands.registerCommand('agentTower.chat.claudeAccountUsageView', () => ({ view: { rows: [] } }));
     const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(tmp, n), planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere' }, { tickMs: 3600e3 });
     try {
       await s.list.refresh();
-      await s.list.accountOpen('claude-code', 0);
+      const r = await s.list.accountLink('claude-code', 0);
+      assert.deepEqual(r && r.link, { command: 'agentTower.chat.openClaudeAccountUsage', args: [{ sessionId: 's1' }] }, 'the dialog drawn in place comes with the link it was opened by');
+      await s.list.accountOpen(r.link);
       assert.deepEqual(opened, [{ sessionId: 's1' }], 'the conversation the link names');
-      assert.equal(await s.list.accountOpen('claude-code', 5), undefined, 'nothing for a link there is not');
+      assert.equal(await s.list.accountOpen({ command: 'agentTower.chat.logOutOfClaude', args: [] }), undefined, 'nothing for a link whose dialog is not drawn in place');
+      assert.equal(await s.list.accountOpen(null), undefined);
       assert.equal(opened.length, 1);
     } finally {
       s.dispose();
@@ -81,26 +85,26 @@ test('Open session to fix runs the link\'s own command, the conversation\'s own 
   const { vscode } = require(path.join(ROOT, 'test', 'fake-vscode.js')).create();
   const asked = [];
   const changes = new (require(path.join(ROOT, 'test', 'fake-vscode.js')).EventEmitter)();
-  const list = { model: () => ({ sections: [], counts: {}, sources: [] }), counts: () => ({}), onDidChange: changes.event, schedule: () => {}, accountOpen: (id, i) => { asked.push([id, i]); } };
+  const list = { model: () => ({ sections: [], counts: {}, sources: [] }), counts: () => ({}), onDidChange: changes.event, schedule: () => {}, accountOpen: (link) => { asked.push(link); } };
   const v = new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') });
   let hear = null;
   v.resolveWebviewView({ visible: true, webview: { options: {}, html: '', cspSource: 'vscode-resource:', asWebviewUri: (u) => `webview:${u.path}`, postMessage: async () => true,
     onDidReceiveMessage: (fn) => { hear = fn; return { dispose() {} }; } }, onDidChangeVisibility: new (require(path.join(ROOT, 'test', 'fake-vscode.js')).EventEmitter)().event,
   onDidDispose: new (require(path.join(ROOT, 'test', 'fake-vscode.js')).EventEmitter)().event });
-  await hear({ kind: 'accountOpen', sourceId: 'claude-code', i: 0 });
+  await hear({ kind: 'accountOpen', seq: 1 });
   if (typeof v.dispose === 'function') v.dispose();
-  assert.deepEqual(asked, [['claude-code', 0]], 'the page\'s word reaches the list');
+  assert.deepEqual(asked, [], 'no dialog was opened in place, so the page\'s word runs nothing (claude-list-usage-open.test.js has the rest)');
 });
 
 /* The list page's insightsPart, run with `v` (insightsView) and the link the dialog was opened by. */
-function part(v, from = { sourceId: 'claude-code', i: 0 }) {
+function part(v, seq = 7) {
   const start = PAGE.indexOf("  /* The period What's contributing to your limits usage? shows");
   const end = PAGE.indexOf("\n  window.addEventListener('message'", start);
   assert.ok(start > 0 && end > start, 'insightsPart is in the list\'s page');
   const sent = [];
   let closed = 0;
   const ctx = { el: (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; },
-    send: (m) => sent.push(JSON.parse(JSON.stringify(m))), closeUsage: () => { closed += 1; }, usageFrom: from };
+    send: (m) => sent.push(JSON.parse(JSON.stringify(m))), closeUsage: () => { closed += 1; }, usageSeq: seq };
   vmod.runInNewContext(`${PAGE.slice(start, end)}\nthis.insightsPart = insightsPart;`, ctx);
   const root = ctx.insightsPart(v);
   const all = (n, cls, out = []) => { for (const c of n.children) { if (String(c.className).split(/\s+/).includes(cls)) out.push(c); all(c, cls, out); } return out; };
@@ -119,7 +123,7 @@ test('the list\'s dialog draws the part as the chat page does, with Open session
   assert.deepEqual(body.children.map((c) => c.className.split(' ').pop()), ['sl-insight-advice', 'sl-insight-advice', 'sl-insight-fix', 'sl-insight-uses'], 'after the advice and before the list');
   fix[0].click();
   assert.equal(p.closed(), 1, 'the dialog closes');
-  assert.deepEqual(p.sent, [{ kind: 'accountOpen', sourceId: 'claude-code', i: 0 }], 'and the conversation\'s own Account and usage opens');
+  assert.deepEqual(p.sent, [{ kind: 'accountOpen', seq: 7 }], 'and the Account and usage of the conversation the dialog was opened for opens');
   fire(p.all('sl-insights-choice')[1], 'click');
   assert.deepEqual(p.all('sl-insight-fix'), [], 'the week has no fix');
   const none = part(viewOf({ day: { behaviors: [{ key: 'cron', pct: 3 }], fix: { keys: ['cron'], messages: ['/compact'] } }, week: { skills: [{ name: 'x', pct: 40 }] } }));
@@ -128,7 +132,8 @@ test('the list\'s dialog draws the part as the chat page does, with Open session
 });
 
 test('the page keeps the link the dialog was opened by and draws the part once the figures come; the part has its look', () => {
-  assert.match(PAGE, /usageFrom = \{ sourceId: link\.dataset\.source, i: Number\(link\.dataset\.link\) \};\s*send\(\{ kind: 'accountLink', \.\.\.usageFrom \}\);/);
+  assert.match(PAGE, /send\(\{ kind: 'accountLink', sourceId: link\.dataset\.source, i: Number\(link\.dataset\.link\) \}\);/);
+  assert.match(PAGE, /const seq = usageSeq;\s*closeUsage\(\);\s*send\(\{ kind: 'accountOpen', seq \}\);/, 'Open session to fix names the dialog by its number');
   assert.match(PAGE, /if \(view\.insights && typeof view\.insights === 'object'\) parts\.push\(insightsPart\(view\.insights\)\);/);
   for (const sel of ['.sl-insights', '.sl-insights-pick', '.sl-insights-choice[aria-pressed="true"]', '.sl-insight-pct', '.sl-insight-fix', '.sl-insight-more']) assert.ok(CSS.includes(`${sel} {`), sel);
   assert.match(CSS, /\.sl-insight-fix \{ align-self: flex-start;/, 'a button as wide as its words');

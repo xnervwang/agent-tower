@@ -1378,8 +1378,7 @@ function dimShare(fg, bg, least) {
     if (t.closest('[data-tool="trust"]')) { send({ kind: 'trust' }); return; }
     const link = t.closest('[data-link]');
     if (link) {
-      usageFrom = { sourceId: link.dataset.source, i: Number(link.dataset.link) };
-      send({ kind: 'accountLink', ...usageFrom });
+      send({ kind: 'accountLink', sourceId: link.dataset.source, i: Number(link.dataset.link) });
       return;
     }
     if (t.closest('[data-tool="agent"]')) { openAgentMenu(); return; }
@@ -1541,8 +1540,6 @@ function dimShare(fg, bg, least) {
   let usageBox = null;
   /* The number of the last View details the host told of. */
   let usageSeq = 0;
-  /* The link the last View details was, { sourceId, i }: the conversation whose figures the dialog shows. */
-  let usageFrom = null;
   const closeUsage = () => { if (usageBox) { usageBox.remove(); usageBox = null; } };
   /* What the host says of View details `msg.seq`: the dialog to wait with (`waiting`) or its figures (`view`), which
      fill the dialog opened for it in place and are dropped once it was closed; or that it gave none (`close`), which
@@ -1681,7 +1678,8 @@ function dimShare(fg, bg, least) {
    * the period's advice after its share, and its skills, subagents, plugins and MCP servers after theirs, each with its
    * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that; or that nothing is over a tenth. A
    * period's fix is Open session to fix here, as Claude Code's session list words it: it closes the dialog and opens the
-   * conversation's own Account and usage (the link's command, accountOpen), whose Fix sends it.
+   * Account and usage of the conversation the dialog was opened for (the host keeps that link with the dialog's number,
+   * usageSeq: session-list-view.js accountOpen), whose Fix sends it.
    */
   function insightsPart(v) {
     const part = el('div', 'sl-insights');
@@ -1716,9 +1714,9 @@ function dimShare(fg, bg, least) {
         const fix = el('button', 'sl-insight-fix', 'Open session to fix');
         fix.type = 'button';
         fix.addEventListener('click', () => {
-          const from = usageFrom;
+          const seq = usageSeq;
           closeUsage();
-          if (from) send({ kind: 'accountOpen', ...from });
+          send({ kind: 'accountOpen', seq });
         });
         out.push(fix);
       }
