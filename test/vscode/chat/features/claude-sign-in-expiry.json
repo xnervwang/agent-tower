@@ -1,0 +1,13 @@
+{
+  "id": "claude-sign-in-expiry",
+  "what": "The warning on top of a Claude Code message box in the last 3 days before a claude.ai sign-in expires (Your sign-in expires within N days, the days rounded up), whose Sign in again shows the sign-in page and whose × (Dismiss warning) keeps it away for the rest of the day (held by the unit check test/parts/96oy-claude-sign-in-expiry.js)",
+  "steps": [
+    "claude-sign-in-expiry"
+  ],
+  "looks": [
+    "claude-sign-in-expiry-01-shown"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

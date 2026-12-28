@@ -44,6 +44,8 @@
  *                             starts: a page that sees it change knows its program was started anew
  *   promptCachingOff()        { tag, text } once the program that runs says that a variable turns prompt caching off
  *                             (program-notes.js cachingOffOf()), null before it says so and once another program starts
+ *   signInExpiresAt()         when the program's sign-in expires, as the last result that said so gave it
+ *                             (credential_expires_at, program-notes.js expiresAtOf()); '' before one does
  *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available, unavailable,
  *                             bypassSwitch } from the answer to initialize (program-dialogs.js autoModeOf()), or null
  *                             before it
@@ -88,7 +90,7 @@
  * { toolId, reason } when auto mode's classifier refused a call, as the call's result says; `alwaysDeliver`
  * { scope, paused } when what of "always deliver" is on changes, { scope: '' } once it is off; `promptCachingOff`
  * { tag, text } when the program says prompt caching is off, and { tag: '', text: '' } when the next program starts after
- * one that said so. An MCP server's request
+ * one that said so; `signInExpiry` { at } when a result gives another time the sign-in expires. An MCP server's request
  * that cannot be put to the user is cancelled with a line saying so. The fields go to a window through the
  * conversation host as remoteFields, the calls as remoteCalls (src/engines/contract.js); the conversation's own calls
  * (conversation.js) that the panel's dialogs and slash commands need are named among them too: answerBypassSwitch,
@@ -140,7 +142,7 @@ let adminAsks = 0;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
-const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver', 'programRun', 'promptCachingOff']);
+const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver', 'programRun', 'promptCachingOff', 'signInExpiresAt']);
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog', 'requestAdminLimitIncrease',
   'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
   'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
@@ -213,7 +215,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
          and the "always deliver" the program says is on for this session (undefined before it says, null for none). */
       held: new Map(), cards: new Map(), toldShows: false, always: undefined, switchTold: null, mcpWarned: new Map(), turns: 0, runs: 0,
       /* What the program that runs said of prompt caching being off (notes.cachingOffOf()), or null. */
-      cachingOff: null };
+      cachingOff: null,
+      /* When the program's sign-in expires, as a result last said it; '' before one does. */
+      expiresAt: '' };
     s.changes = createSessionChanges({
       sessionId: () => c.id, transcript: () => s.transcript(), configDir: () => homeOf(c), cwd: () => c.cwd,
       onChange: (sum) => emit({ type: 'sessionChanges', files: sum.files, added: sum.added, removed: sum.removed }),
@@ -296,6 +300,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     /* Prompt caching turned off: the warning over the message box, until the program ends. */
     const off = notes.cachingOffOf(msg);
     if (off && !(s.cachingOff && s.cachingOff.tag === off.tag && s.cachingOff.text === off.text)) { s.cachingOff = off; emitOf(c)({ type: 'promptCachingOff', ...off }); }
+    /* When the sign-in expires: the panel's warning in its last 3 days. */
+    const expires = notes.expiresAtOf(msg);
+    if (expires && expires !== s.expiresAt) { s.expiresAt = expires; emitOf(c)({ type: 'signInExpiry', at: expires }); }
     /* The program started in another mode where the settings ask for Bypass permissions: the line Claude Code's panel
        shows once a program has started so, which says how to switch back. */
     if (msg && msg.type === 'system' && msg.subtype === 'init' && s.proto && s.switchTold !== s.proto) {
@@ -494,6 +501,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       });
       c.programRun = () => s.runs;
       c.promptCachingOff = () => (s.cachingOff ? { ...s.cachingOff } : null);
+      c.signInExpiresAt = () => s.expiresAt;
       c.restartProgram = async () => {
         /* A program still starting for the message just sent starts first, so that the message is written and is its
            turn's own, and that turn is stopped below as one that runs. */

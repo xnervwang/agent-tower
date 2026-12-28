@@ -17,6 +17,10 @@
  *     engine's promptCachingOff event and field; tag '' once it no longer holds), for the warning over the message box,
  *     with `closed` the tags whose warning Don't show again closed on this computer (claude-notice-kept.js), which the
  *     page's close of one keeps ('claudeCachingOffClosed' { tag });
+ *   - when the program's sign-in expires ('claudeSignInExpiry' { at, signIn, promptOff }, the engine's signInExpiry
+ *     event and signInExpiresAt field), with how it signs in and whether the prompt to sign in is turned off, for the
+ *     warning over the message box in its last 3 days, whose Sign in again ('claudeSignInAgain') shows the sign-in page
+ *     as Switch account does;
  *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
  *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
@@ -475,12 +479,17 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     try { closed = noticeKept.closedTags(noticeFile); } catch (_) { closed = []; }
     return { type: 'claudeCachingOff', tag: off && typeof off.tag === 'string' ? off.tag : '', text: off && typeof off.text === 'string' ? off.text : '', closed };
   };
+  /* When the sign-in expires (`at`), with how the program signs in and whether the prompt to sign in is turned off. */
+  const expirySays = (at) => ({ type: 'claudeSignInExpiry', at: typeof at === 'string' ? at : '', signIn: signInMethod() || '', promptOff: loginPromptOff(vscode) === true });
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
     /* Prompt caching turned off, as the program that runs said it before the page opened. */
     const off = read('promptCachingOff');
     if (off && typeof off === 'object' && off.tag) say(cachingOffSays(off));
+    /* When the sign-in expires, as a result said it before the page opened. */
+    const expires = read('signInExpiresAt');
+    if (typeof expires === 'string' && expires) say(expirySays(expires));
     /* A sign-in command running, or failed, as the page opens. */
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
@@ -1366,6 +1375,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }
       /* The program says prompt caching is off, or a new program no longer does: the warning over the message box. */
       else if (ev.type === 'promptCachingOff') say(cachingOffSays(ev));
+      /* A result says when the sign-in expires: the warning in its last 3 days. */
+      else if (ev.type === 'signInExpiry') say(expirySays(ev.at));
       else if (ev.type === 'heldMessage') {
         const { type, ...held } = ev;
         say({ type: 'claudeHeld', held });
@@ -1477,6 +1488,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (has('requestAdminLimitIncrease')) Promise.resolve().then(() => conv.requestAdminLimitIncrease()).catch((e) => log(`asking the admin for more usage failed: ${messageOf(e)}`));
         return true;
       }
+      /* Sign in again on the warning that the sign-in expires: the sign-in page, as Switch account shows it. */
+      if (msg.type === 'claudeSignInAgain') { switchAccount(); return true; }
       /* The page's Don't show again on the warning that prompt caching is off: kept closed on this computer. */
       if (msg.type === 'claudeCachingOffClosed') {
         if (noticeKept.TAGS.includes(msg.tag)) {

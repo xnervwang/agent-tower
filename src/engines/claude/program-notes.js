@@ -30,6 +30,8 @@
  *                      prompt caching off, for every model or for some (the second tag). The program decides it and
  *                      words it; cachingOffOf() reads the tag and the words. The panel shows them in a warning over
  *                      the message box, not as a line in the conversation, until the program ends.
+ *   result credential_expires_at   When the sign-in the program uses expires. expiresAtOf() reads it; the panel warns
+ *                      over the message box in the last 3 days before a claude.ai sign-in expires.
  */
 const fs = require('fs');
 const path = require('path');
@@ -296,6 +298,14 @@ function cachingOffOf(msg) {
   return text ? { tag: msg.tag, text } : null;
 }
 
+/* The time a result says the program's sign-in expires (credential_expires_at), as the program gives it; '' for a
+   message of another kind, and for one whose time does not read as one. */
+function expiresAtOf(msg) {
+  if (!msg || msg.type !== 'result' || typeof msg.credential_expires_at !== 'string') return '';
+  const at = msg.credential_expires_at.trim().slice(0, 64);
+  return Number.isFinite(Date.parse(at)) ? at : '';
+}
+
 /* What Claude Code's panel says when the program refused fast mode because no usage credits are available. If fast
    mode was turned off, it shows the program's text followed by FAST_OFF_AFTER, or FAST_OFF when there is no text. If
    fast mode could not be turned off, it shows FAST_STILL_ON. */
@@ -390,4 +400,4 @@ function refusalWords(r, models = []) {
 }
 
 module.exports = { NO_AUTH, SIGN_IN_FAILED, TROUBLESHOOTING, authStatusOf, sameAuth, createStartClock, rateLimitOf, windowsOf, withWindows, heldWindows, windowsOfUsage, WINDOWS, LIMIT_TYPES,
-  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, CACHING_OFF_TAGS, cachingOffOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
+  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, CACHING_OFF_TAGS, cachingOffOf, expiresAtOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
