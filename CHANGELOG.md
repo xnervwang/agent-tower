@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.19.1 - 2026-12-28
+
+### Fixes
+
+- In forced colours, such as Windows high contrast, row dots, timelines, subagent lines, the context ring, switches and masked icons on chat pages no longer disappear or fade. The same goes for a question's chosen option, its checked boxes, the **Submit answer** button and the model menu's check.
+- In forced colours, each agent's logo is shown in its light or dark version, whichever fits the system colours.
+- Agent Tower now shows "Hold Shift while dragging to drop files into <agent>" when VS Code takes files you drag onto a chat page without holding Shift, in an editor tab as well as in the side bar and on its home page.
+- On the side bar's home page, a file or folder dragged from the Explorer now becomes an @ reference in the message box and goes with your first message. PDFs and text files from your computer or from **Attach file** are attached too, when the agent can read them.
+- If some paths in a drop are not on this machine, the note now names them even when the rest were added. It also says how many files were left out when a drop has more than 20.
+- Screen readers now announce "Attached <file name>" when a file dropped from outside VS Code is attached.
+- Closing and reopening a Claude Code tab, or reloading the window, while a question or permission request waits for you no longer adds the wait to the turn's working time.
+- If a Claude Code conversation runs without the conversation host and you close its tab while a question waits for you, the question is no longer declined for you. It comes back as a card when you reopen the conversation, and your answer is sent as a new message.
+- Questions with option previews keep their header, and the picked option's preview sits beside the options, or below them when the page is narrow.
+- Once a question with two options is answered, both options stay listed and **Show all options** no longer appears.
+- Focus view now counts the questions in a call ("asked 2 questions").
+- Turning Focus view on or off no longer scrolls the log away from its end.
+- Ctrl+Alt+F now toggles Focus view in the secondary side bar when the chat view is in front of the Claude Code panel.
+- On Claude Code pages, a folded run's dot now matches the panel's. It is red only when a call itself fails and pale yellow when auto mode blocks a call or you send a plan back. When the only calls that didn't go through were declined or stopped, it is a hollow grey ring. A command you stop while it runs counts as `1 tool call · 1 stopped`.
+- **Go to Previous Prompt** and **Go to Next Prompt** (Ctrl+Alt+Up and Ctrl+Alt+Down) now work in the Agent Tower Chat view in the secondary side bar.
+- On a chat page, the **Agent map** view's buttons now sit where the conversation's scroll buttons are, beside the scroll bar at the window's edge. Switching between the map and the conversation no longer moves them.
+- Rows under **Recent sessions** on an empty conversation now start with the session list's letter icons. OpenCode rows used to show a white square.
+
 ## 2.19.0 - 2026-12-28
 
 ### New
