@@ -59,6 +59,8 @@ const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
+/* The engine of each agent's page, by the name the page's body carries (data-agent). */
+const ENGINE_OF = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode', Antigravity: 'antigravity' };
 const DG_TAB = 'Conversation dependencies';
 /* The pill under the message box, the way into the view. */
 const PILL = '#background > summary';
@@ -877,26 +879,27 @@ async function onePage(t, p, theme) {
   }
 }
 
-/* The Claude Code page in the secondary side bar, as wide as the side bar opens and with the side bar as wide as the
-   editor area (Maximize Secondary Side Bar): turned from the conversation to the view, the view's column of buttons, or
+/* The agent's page in the secondary side bar (Claude Code's where the side bar makes a new one; the page it already
+   holds otherwise), as wide as the side bar opens and with the side bar as wide as the editor area (Maximize Secondary
+   Side Bar), given a conversation: turned from the conversation to the view, the view's column of buttons, or
    its buttons up in the bar at the top where the view is too narrow for the column, where the conversation's rail
    stood, and the view's scroll area running to the page's right edge (sideFaults), the column's middle and right edge
    the rail's within 1 px. The side bar is closed again, and its width put back. */
 async function sideBarCells(t) {
   const { page, call, check, until, sleep } = t;
-  /* The side bar's page is of the agent the setting names: Claude Code's for this, put back after. */
+  /* A page the side bar makes is of the agent the setting names: Claude Code's for this, put back after. */
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;').catch(() => undefined);
   const engineTo = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v).catch(() => false);
   await engineTo('claude');
   const opened = await call('await vscode.commands.executeCommand("agentTower.chat.openSidebar"); return true;').catch(() => false);
-  if (!check(!!opened, 'agent map view: a Claude Code page opens in the secondary side bar')) return;
-  /* The Claude Code page whose frame stands in the secondary side bar's part. */
+  if (!check(!!opened, 'agent map view: Agent Tower opens in the secondary side bar')) return;
+  /* An agent's page whose frame stands in the secondary side bar's part. */
   const inBar = () => until(async () => {
     const area = await page.locator(AUX).first().boundingBox().catch(() => null);
     if (!area) return null;
     for (const fr of page.frames()) {
       try {
-        if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== 'Claude Code') continue;
+        if (!(await fr.$('#input')) || !ENGINE_OF[await fr.evaluate(() => document.body.dataset.agent || '')]) continue;
         let top = fr;
         while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
         const el = top.parentFrame() ? await top.frameElement() : null;
@@ -915,28 +918,30 @@ async function sideBarCells(t) {
         await sleep(800);
       }
       const f = await inBar();
-      if (!check(!!f, `agent map view, Claude Code ${at}: the page is found`)) break;
+      if (!check(!!f, `agent map view, ${at}: an agent's page is found`)) break;
+      const label = await f.evaluate(() => document.body.dataset.agent || '').catch(() => '');
+      const engine = ENGINE_OF[label];
       await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-back'); if (b && document.body.classList.contains('map-view')) b.click(); }).catch(() => {});
-      await feed(f, 'claude', false);
+      await feed(f, engine, false);
       const pill = await until(async () => ((await f.evaluate((sel) => { const n = document.querySelector(sel); return !!n && n.getClientRects().length > 0; }, PILL).catch(() => false)) ? true : null), 10000, 200);
-      if (!check(!!pill, `agent map view, Claude Code ${at}: the pill shows under the message box`)) continue;
+      if (!check(!!pill, `agent map view, ${label} ${at}: the pill shows under the message box`)) continue;
       await page.mouse.move(2, 2);
       const railBefore = await f.evaluate(readRail).catch(() => null);
       await f.click(PILL, { timeout: 5000 }).catch(() => f.evaluate((sel) => document.querySelector(sel).click(), PILL).catch(() => {}));
       const on = await until(async () => { const r = await f.evaluate(readView).catch(() => null); return r && r.on ? r : null; }, 10000, 200);
-      if (!check(!!on, `agent map view, Claude Code ${at}: the pill shows the view`)) continue;
+      if (!check(!!on, `agent map view, ${label} ${at}: the pill shows the view`)) continue;
       let sNow = null;
       let bad = [];
       await until(async () => { sNow = await f.evaluate(readSide).catch(() => null); bad = sideFaults(sNow, null); return !bad.length; }, 3000, 150).catch(() => {});
-      alignRow('Claude Code', at, sNow);
-      check(!bad.length, `agent map view, Claude Code ${at}: the view's buttons stand where the conversation's rail stood, at the left of the scroll bar down the page's right edge, or in the bar at the top in a view narrower than ${MV.SIDE_MIN}px`,
+      alignRow(label, at, sNow);
+      check(!bad.length, `agent map view, ${label} ${at}: the view's buttons stand where the conversation's rail stood, at the left of the scroll bar down the page's right edge, or in the bar at the top in a view narrower than ${MV.SIDE_MIN}px`,
         { faults: bad.slice(0, 8), view: sNow && sNow.view && sNow.view.width, up: sNow && sNow.up });
       if (sNow && !sNow.up && railBefore) {
         const shownNow = sNow.buttons.filter((b) => b.box);
         const mid = (Math.min(...shownNow.map((b) => b.box.top)) + Math.max(...shownNow.map((b) => b.box.bottom))) / 2;
-        ALIGN.push({ page: 'Claude Code', at: `${at}, turning from the conversation to the view`, rail: railBefore, column: { mid, right: sNow.side.right } });
+        ALIGN.push({ page: label, at: `${at}, turning from the conversation to the view`, rail: railBefore, column: { mid, right: sNow.side.right } });
         check(Math.abs(mid - railBefore.mid) <= 1 && Math.abs(sNow.side.right - railBefore.right) <= 1,
-          `agent map view, Claude Code ${at}: turned to from the conversation, the column's middle and right edge are the rail's, within 1 px`, { rail: railBefore, column: { mid, right: sNow.side.right } });
+          `agent map view, ${label} ${at}: turned to from the conversation, the column's middle and right edge are the rail's, within 1 px`, { rail: railBefore, column: { mid, right: sNow.side.right } });
       }
       await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-back'); if (b) b.click(); }).catch(() => {});
       await until(async () => ((await f.evaluate(() => !document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
