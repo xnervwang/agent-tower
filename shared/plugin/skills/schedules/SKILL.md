@@ -24,5 +24,6 @@ Write the prompt so that it makes sense on its own when it arrives: what to do, 
 
 - Submitted: the task or the change waits for the user's approval. Do not ask again for the same thing. To learn whether the user has approved it, list the tasks: each says whether it is approved, waiting for the user's approval or rejected. Do not ask the user, and do not put it to them as a question in your work plan.
 - Changed: only its name changed, and it needs no new approval.
+- Listed: one line for each task, starting with its number as the Scheduled tasks view shows it (`#3`), then its name, its `id` and its revision. When the user names a task by its number, find that line and give its `id`: `update` and `delete` take the id, not the number.
 - Stopped: the task is paused and kept; the user can resume or delete it.
 - Not done: the reason follows, and nothing changed.

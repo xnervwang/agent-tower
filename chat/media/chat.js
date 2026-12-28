@@ -4631,7 +4631,17 @@
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
   /* Agent Tower's scheduled tasks that send their prompt to this conversation, on every page: whether the agent map
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
-  const ST = window.ScheduledTasks ? window.ScheduledTasks.create({ api, el, dock, form, joined: window.TokenAsk ? window.TokenAsk.JOINED : [] }) : null;
+  /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
+     (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; 'unasked', which only an
+     OpenCode task's gives, for OpenCode's prompts off, as the menu's Bypass permissions, which it lists only while they
+     are off; another agent's as its menu lists them. */
+  const modeName = (value) => {
+    if (AGENT === 'Claude Code') { const m = C.claudeModes([{ value }])[0]; return (m && m.name) || ''; }
+    if (value === 'unasked') return C.permissionModes(null, false, true).entries[0].name;
+    const o = optionSels.mode && optionSels.mode.options ? Array.from(optionSels.mode.options).find((x) => x.value === value) : null;
+    return o ? o.textContent : '';
+  };
+  const ST = window.ScheduledTasks ? window.ScheduledTasks.create({ api, el, dock, form, joined: window.TokenAsk ? window.TokenAsk.JOINED : [], modeName }) : null;
   /* That card, and the other cards over the message box that ask about a setting, out of the page while a request waits
      on it (media/dock-yield.js). A request coming or going places the box over the context ring again (asksChanged,
      set where the box is made). */
@@ -15806,6 +15816,8 @@
     if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {
+    /* The rail goes under the map's shade while the map is open (claude-menu-look.css). */
+    if (rail) rail.toggleAttribute('data-under-shade', bgEl.open);
     if (!bgEl.open) {
       if (soloOpen) { soloOpen = false; drawMap(); }
       setMapTicker();
@@ -16631,13 +16643,15 @@
   /* On a Codex page a request waiting with its card shown takes the message box's place, as on Codex's own page: an
      approval with its card open (codex-chrome.js approvalCovers), a question's card over the box until it goes from
      there (questionCovers, dockAsk), and Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
-     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The
+     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The log
+     carries the same mark, so that the sheet can stand the request at the log's foot without a :has() on the body. The
      context ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the
      pointer that opened it is no longer on the ring. */
   function coverBox() {
     const CHR = window.CodexChrome;
     const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedCard()) || !implementBox.hidden;
     if (on !== bottom.hasAttribute(CHR.APPROVAL_COVERS)) bottom.toggleAttribute(CHR.APPROVAL_COVERS, on);
+    if (on !== log.hasAttribute(CHR.APPROVAL_COVERS)) log.toggleAttribute(CHR.APPROVAL_COVERS, on);
     if (on && !ctxBox.hidden) closeCtxBox();
   }
 
@@ -17966,6 +17980,8 @@
     paintModePill();
     if (!modeMenu.hidden) renderModeMenu();
     paintTurnControls();
+    /* A scheduled task's card names its permission mode as the mode menu does now. */
+    if (ST) ST.rename();
   }
 
   /* ---------- the mode pill's menu ---------- */

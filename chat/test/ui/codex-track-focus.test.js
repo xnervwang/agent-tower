@@ -160,7 +160,9 @@ function askPage(focus) {
     addEventListener(type, f) { (this.on[type] = this.on[type] || []).push(f); },
     focus() { const was = doc.activeElement; if (was === this) return; doc.activeElement = this; for (const f of (was && was.on && was.on.blur) || []) f(); }, ...extra });
   const box = el('textarea', { value: '' });
-  const log = el('div');
+  const logMarks = new Set();
+  const log = el('div', { hasAttribute: (n) => logMarks.has(n), toggleAttribute: (n, on) => { if (on) logMarks.add(n); else logMarks.delete(n); return on; },
+    marks: logMarks });
   const field = el('textarea');
   const nodes = new Map();
   const frames = [];
@@ -181,7 +183,7 @@ function askPage(focus) {
      once the card leaves the dock (dockAsk); `implementBox`: the Implement this plan? card. */
   const asked = { ask: null };
   const implementBox = { hidden: true };
-  const env = { CS: null, nodes, CH: {}, bottom, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
+  const env = { CS: null, nodes, CH: {}, bottom, log, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
@@ -466,7 +468,9 @@ test('a Codex question over the box, and Implement this plan?, take the message 
 });
 
 test('the box over the context ring closes as an approval or a question takes the message box\'s place, the ring going with the box; a folded card leaves it open', () => {
-  const covered = (p) => p.bottom.hasAttribute(CH.APPROVAL_COVERS);
+  /* The log carries the bar's mark, for the rule that stands the request at its foot (codex-chrome.css). */
+  const covered = (p) => { assert.equal(p.log.hasAttribute(CH.APPROVAL_COVERS), p.bottom.hasAttribute(CH.APPROVAL_COVERS), 'the log marked with the bar');
+    return p.bottom.hasAttribute(CH.APPROVAL_COVERS); };
   const p = askPage('box');
   p.ringBox.hidden = false;
   p.noteAsks();
@@ -507,6 +511,9 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.equal(CH.questionCovers({ el: { hidden: false }, askFolded: true }), false, 'folded');
   assert.equal(CH.questionCovers({ el: { hidden: true } }), false, 'its card hidden');
   assert.match(body, /bottom\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
+  assert.match(body, /log\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'and the log');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #log\[data-cx-approval\]::before \{\n\s*content: '';\n\s*order: 1;[\s\S]*?margin-top: auto;\n\}/,
+    'the request at the log\'s foot, with the log\'s own mark rather than a :has() on the body');
   assert.match(PAGE, /fill\(entry, entry\.item\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);/, 'and again when a card is folded or opened with its button');
   assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
   assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');

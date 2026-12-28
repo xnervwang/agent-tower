@@ -96,9 +96,12 @@ var agentTowerPlanBar = (function () {
      variable the page's palette.css gives it on the root, with that colour as its fallback for a page that draws the bar
      without palette.css, as another extension's page may. A lead of any other source is drawn in Claude Code's. The words and compass take
      the colour itself; the fill and the edge are that colour faded, by the percentages in LEAD_MIX, light themes a step
-     stronger, and the fill stronger again under the pointer. */
+     stronger, and the fill stronger again under the pointer. In a light theme, the high contrast one too, the colour is
+     the deeper one palette.css gives each agent for a pale page (LEAD_DEEP). */
   var LEAD_COLOR = { 'claude-code': 'var(--palette-claude-code-icon, #ff8a5b)', codex: 'var(--palette-codex-icon, #3dd68c)',
     opencode: 'var(--palette-opencode-icon, #5aa9ff)', antigravity: 'var(--palette-antigravity-icon, #e25fcf)' };
+  var LEAD_DEEP = { 'claude-code': 'var(--palette-claude-code-deep, #c35422)', codex: 'var(--palette-codex-deep, #147f4e)',
+    opencode: 'var(--palette-opencode-deep, #2a78cc)', antigravity: 'var(--palette-antigravity-deep, #c23fb0)' };
   var LEAD_MIX = { dark: { fill: 16, hover: 26, edge: 45 }, light: { fill: 12, hover: 20, edge: 55 } };
   var leadKind = function (sourceId) {
     var s = String(sourceId || '');
@@ -256,6 +259,10 @@ var agentTowerPlanBar = (function () {
     + 'body.vscode-light .apb-sup[data-lead],body.vscode-high-contrast-light .apb-sup[data-lead]{' + mixVars(LEAD_MIX.light) + '}'
     + '.apb-sup[data-lead=codex]{--apb-lead:' + LEAD_COLOR.codex + '}.apb-sup[data-lead=opencode]{--apb-lead:' + LEAD_COLOR.opencode + '}'
     + '.apb-sup[data-lead=antigravity]{--apb-lead:' + LEAD_COLOR.antigravity + '}'
+    + Object.keys(LEAD_DEEP).map(function (k) {
+      var at = k === 'claude-code' ? '.apb-sup[data-lead]' : '.apb-sup[data-lead=' + k + ']';
+      return 'body.vscode-light ' + at + ',body.vscode-high-contrast-light ' + at + '{--apb-lead:' + LEAD_DEEP[k] + '}';
+    }).join('')
     + '.apb-sup[data-lead] .apb-icon{color:inherit}'
     + '.apb-sup[data-lead][role=button]:hover{background:color-mix(in srgb, var(--apb-lead) var(--apb-lead-hover), transparent)}'
     + '.apb-sup[role=button]:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'
@@ -781,7 +788,7 @@ var agentTowerPlanBar = (function () {
   }
 
   return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET, LIKE: LIKE, OUTLINE: OUTLINE, ICON: ICON,
-    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_MIX: LEAD_MIX, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
+    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_DEEP: LEAD_DEEP, LEAD_MIX: LEAD_MIX, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
     langOf: langOf, waitOf: waitOf, model: model, create: create };
 })();
 if (typeof module === 'object' && module) module['exports'] = agentTowerPlanBar;

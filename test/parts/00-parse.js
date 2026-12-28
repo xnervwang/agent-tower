@@ -44,9 +44,9 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(pkg.capabilities && pkg.capabilities.untrustedWorkspaces && pkg.capabilities.untrustedWorkspaces.supported, 'limited', 'it runs, limited, in Restricted Mode');
   eq([pkg.icon, fs.existsSync(path.join(root, 'images', 'icon.png')), fs.existsSync(path.join(root, 'images', 'icon.svg'))], ['images/icon.png', true, true], 'the marketplace icon is images/icon.png, with its source beside it');
   const containers = [].concat(pkg.contributes.viewsContainers.activitybar, pkg.contributes.viewsContainers.panel);
-  eq([containers.map((c) => c.icon), ['sidebar.svg', 'sessions.svg', 'supervisor.svg', 'agent-files.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],
-    [['images/sessions.svg', 'images/sidebar.svg', 'images/agent-files.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg', '$(calendar)'], true],
-    'the containers use images/sidebar.svg, the session list\'s images/sessions.svg, the Agent Files view\'s images/agent-files.svg and the Supervisor panel\'s images/supervisor.svg, all in the repository, and the Scheduled tasks tab VS Code\'s own calendar icon');
+  eq([containers.map((c) => c.icon), ['sidebar.svg', 'sessions.svg', 'supervisor.svg', 'agent-files.svg', 'scheduled-tasks.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],
+    [['images/sessions.svg', 'images/sidebar.svg', 'images/agent-files.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg', 'images/scheduled-tasks.svg'], true],
+    'the containers use images/sidebar.svg, the session list\'s images/sessions.svg, the Agent Files view\'s images/agent-files.svg, the Supervisor panel\'s images/supervisor.svg and the Scheduled tasks tab\'s images/scheduled-tasks.svg, all in the repository, none of VS Code\'s own icons');
   /* VS Code puts an extension's activity bar containers in the order package.json lists them. */
   eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerAgentFiles', 'agentTowerChat'],
     'the session list\'s container comes first in the activity bar, above the Work plan\'s and the Agent Files view\'s, and the sidebar chat\'s comes last');

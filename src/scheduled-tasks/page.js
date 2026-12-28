@@ -17,17 +17,20 @@
  *     ctx   { on, now, machine, trusted, background, host, titleOf(target), readerZone, lang }: `on` whether
  *           agentTower.chat.scheduledTasks is on, `readerZone` the reader's zone ('' when not known), `lang` VS Code's
  *           display language (text.js), the rest as the view's model() takes them
- *   A task: { id, name, revision, dot, status: { text, tone }, readOnly, next: { text, zone, local, localZone },
+ *   A task: { id, number?, name, revision, dot, status: { text, tone }, readOnly, next: { text, zone, local, localZone },
  *     freq: { text, title }, last: { text, tone, why, ago } or null, actions, off }. `dot` is 'timer' while it will
  *     run, 'failed' once the scheduler paused it, 'idle' otherwise; `next` is its next run in its own zone and, where
  *     the reader's zone reads otherwise, in the reader's; `freq` how often it runs, as the view's rows say it
  *     (words.js frequencyOf), in `lang`; `actions` are its buttons in order (run, pause or resume, edit, remove), and `off`
- *     says for each of them that cannot be used now why not. The order is the view's: the one due first, then by name.
- *   An ask: { id, revision, name, prompt, made, by: { title, self }, schedule, zone, next, local, localZone, target,
- *     catchUp, whenClosed, expires, permission }: all the task will do, for the user to approve revision `revision`
- *     of it. `made` is 'made' for a task the model made, 'changed' for one it changed; `by` the conversation it was made
- *     in, `self` when that is this one; `next` and `local` its next three times in its zone and in the reader's;
- *     `expires` '' for a task that does not expire, `permission` '' when none was recorded.
+ *     says for each of them that cannot be used now why not, `number` the task's as the view's row has it (absent for none).
+ *     The order is the view's: the one due first, then by name.
+ *   An ask: { id, revision, number?, name, prompt, made, by: { title, self }, schedule, zone, next, local, localZone, target,
+ *     catchUp, whenClosed, expires, permission, mode }: all the task will do, for the user to approve revision
+ *     `revision` of it. `made` is 'made' for a task the model made, 'changed' for one it changed; `by` the conversation
+ *     it was made in, `self` when that is this one; `next` and `local` its next three times in its zone and in the
+ *     reader's; `expires` '' for a task that does not expire, `permission` the permission mode as the task keeps it, ''
+ *     when none was recorded, and `mode` { value, skip } the mode option value it stands for, which the page names as
+ *     its mode menu does (src/schedules/permission.js optionOf).
  *
  *   scheduleText(schedule, tz, now)   a schedule in words: "Weekdays at 09:03", "Every 30 minutes"; a cron line it
  *                                     has no words for as written, after "cron "
@@ -37,6 +40,7 @@
  */
 const viewPart = require('./view');
 const words = require('./words');
+const permissionModes = require('../schedules/permission');
 const { presetOf } = require('./form');
 const { nextRuns, zoneOk, wallOf, atLocal, instantOf } = require('./from-core');
 
@@ -101,7 +105,7 @@ function taskOf(r, item, { now, zone, lock }) {
   const off = {};
   for (const a of actions) if (!r.can[a]) off[a] = lock || r.readOnly || offWhy(a, status);
   return {
-    id: r.id, name: r.name, revision: r.revision,
+    id: r.id, ...(r.number ? { number: r.number } : {}), name: r.name, revision: r.revision,
     dot: status === 'active' && !r.readOnly ? 'timer' : r.status.auto ? 'failed' : 'idle',
     status: { text: r.status.text, tone: r.status.tone }, readOnly: r.readOnly,
     next: { text: r.next.text, zone: r.next.zone, local, localZone: local ? zone : '' },
@@ -120,14 +124,16 @@ function askOf(r, item, { now, zone, key, titleOf }) {
   const at = by.indexOf(':');
   let byTitle = '';
   try { byTitle = at > 0 ? String((titleOf({ engine: by.slice(0, at), sessionId: by.slice(at + 1) }) || {}).title || '').trim() : ''; } catch (_) { byTitle = ''; }
+  const recorded = t.permission && typeof t.permission.recorded === 'string' ? t.permission.recorded : '';
   return {
-    id: t.id, revision: Number(t.revision) || 0, name: r.name, prompt: String(t.prompt || ''), made: Number(t.revision) > 1 ? 'changed' : 'made',
+    id: t.id, revision: Number(t.revision) || 0, ...(r.number ? { number: r.number } : {}), name: r.name, prompt: String(t.prompt || ''), made: Number(t.revision) > 1 ? 'changed' : 'made',
     by: { title: byTitle, self: !!by && by === key },
     schedule: scheduleText(t.schedule, tz, now), zone: tz, next: times.map((x) => words.timeText(x, tz, now)),
     local: other ? times.map((x) => words.timeText(x, zone, now)) : [], localZone: other ? zone : '',
     target: r.target.title, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
     expires: Number(t.expiresAt) > 0 ? words.timeText(Number(t.expiresAt), tz, now) : '',
-    permission: t.permission && typeof t.permission.recorded === 'string' ? t.permission.recorded.slice(0, MAX_PERMISSION) : '',
+    permission: recorded.slice(0, MAX_PERMISSION),
+    mode: permissionModes.optionOf(String((t.target && t.target.engine) || ''), recorded),
   };
 }
 

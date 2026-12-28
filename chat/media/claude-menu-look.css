@@ -194,3 +194,9 @@ body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="at"]::after 
 body[data-look="panel"] #rail {
   z-index: 21;
 }
+/* While the agent map's dialog is open, its shade over the whole page is in the bar (chat.js mapDialog, #background's
+   list), so the rail goes back under the bar, as on a Codex page, and is shaded with the rest of the page. The page
+   marks the rail while the map is open (chat.js, #background's toggle). */
+body[data-look="panel"] #rail[data-under-shade] {
+  z-index: 6;
+}

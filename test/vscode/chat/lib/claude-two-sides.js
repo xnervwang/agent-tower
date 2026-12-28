@@ -184,7 +184,7 @@ async function run(t) {
     check(!!declined && declined.split, "the declined Edit's change, which adds a line and removes one, is side by side too", declined && { split: declined.split, inner: declined.inner });
     await f.evaluate(bringIn, EDIT.new);
     await shot('two-sides-01-wide', { features: ['claude-two-sides'], part: C.EDITOR,
-      expect: 'The conversation alone in the window, no side bar. The Edit row of pyproject.toml, open: its change in two columns of the same width with a thin line between them, the left column with "[project]", "name = "expense-tracker"", "version = "0.4.0"" on a red line marked with a minus sign and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line marked +; only the 4 on the left and the 5 on the right on a stronger patch. The Write row of total.js under it in one column, every line green. Not: the Edit in one column, or its two lines one above the other.' });
+      expect: 'The conversation alone in the window, no side bar. The Edit row of pyproject.toml, open: its change in two columns of the same width with a thin line between them, the left column with "name = "expense-tracker"", "version = "0.4.0"" on a red line marked with a minus sign and "requires-python = ">=3.9"", the right column the same with "version = "0.5.0"" on a green line marked +, one unchanged line kept on each side of the change, so not "[project]" over them; only the 4 on the left and the 5 on the right on a stronger patch. The Write row of total.js under it in one column, every line green. Not: the Edit in one column, or its two lines one above the other.' });
 
     // TS2. A file beside the chat, the chat's group half the editor area: the boxes under 1200 pixels, the Edits in one column.
     await beside();
@@ -205,7 +205,7 @@ async function run(t) {
     check(!!declinedN && !declinedN.split, "the declined Edit's change in one column as well", declinedN && { split: declinedN.split, inner: declinedN.inner });
     await f.evaluate(bringIn, EDIT.new);
     await shot('two-sides-02-narrow', { features: ['claude-two-sides'], part: C.EDITOR,
-      expect: 'Two editor groups: the conversation on the left, half the editor area, sides-note.txt on the right. The Edit row of pyproject.toml, open: its change in one column, "[project]", "name = "expense-tracker"", then "version = "0.4.0"" on a red line marked with a minus sign, "version = "0.5.0"" under it on a green line marked +, then "requires-python = ">=3.9""; only the 4 and the 5 on a stronger patch. Not: two columns, or a line cut short.' });
+      expect: 'Two editor groups: the conversation on the left, half the editor area, sides-note.txt on the right. The Edit row of pyproject.toml, open: its change in one column, "name = "expense-tracker"", then "version = "0.4.0"" on a red line marked with a minus sign, "version = "0.5.0"" under it on a green line marked +, then "requires-python = ">=3.9""; only the 4 and the 5 on a stronger patch. Not: two columns, or a line cut short.' });
 
     // TS3. The chat alone again, the window zoomed: a box a little over 1200 pixels side by side, a little under in one column.
     const back = await after(alone);

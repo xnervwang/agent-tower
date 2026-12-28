@@ -38,7 +38,7 @@
       /* The hovers of the column headers that say what their column counts, and of the cells. */
       colTips: { count: 'Count: the rows on its line, or the messages', rows: 'Rows: the rows of this conversation that wait on it', ran: 'Time: how long it has run' },
       badge: { you: (t) => `${t}: its rows that wait on your answer`, unknown: (t) => `${t}: its rows that wait on a conversation the plan does not name` },
-      counted: { rows: (n) => `${n} rows on its line`, messages: (n) => `${n} messages` },
+      counted: { rows: (n) => `${n} ${Number(n) === 1 ? 'row' : 'rows'} on its line`, messages: (n) => `${n} ${Number(n) === 1 ? 'message' : 'messages'}` },
       question: (q) => `Question: ${q}`, since: (t) => `Since ${t}`, started: (t) => `Started ${t}`,
     }),
     zh: Object.freeze({

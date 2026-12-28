@@ -33,13 +33,14 @@ module.exports = {
       const icon = sup.querySelector('.apb-icon'), pb = window.agentTowerPlanBar;
       return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, icon: icon ? cs(icon).color : '', text: cs(bar).color,
         under: [cs(bar).backgroundColor, cs(document.body).backgroundColor], lead: sup.getAttribute('data-lead'),
-        colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, mix: pb.LEAD_MIX } : null };
+        colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, deep: pb.LEAD_DEEP, mix: pb.LEAD_MIX } : null };
     });
-    /* A LEAD_COLOR value, var(--palette-<agent>-icon, #rrggbb), as the [r, g, b] of its fallback, the colour a page
+    /* A LEAD_COLOR or LEAD_DEEP value, var(--palette-<agent>-<name>, #rrggbb), as the [r, g, b] of its fallback, the colour a page
        without palette.css draws, such as this stand-in conversation's; null for a value of any other form. */
     const leadRgb = (v) => { const m = /^var\(--palette-[a-z-]+, (#[0-9a-f]{6})\)$/i.exec(String(v)); return m ? [1, 3, 5].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
-    /* A label that opens its lead is drawn in the lead's agent colour (shared/page/plan-bar.js LEAD_COLOR): its fill the
-       colour at LEAD_MIX's share, its words and compass the colour itself. Any other label keeps the neutral grey fill
+    /* A label that opens its lead is drawn in the lead's agent colour (shared/page/plan-bar.js LEAD_COLOR), the deeper one
+       for a pale page in a light theme and the high contrast light one (LEAD_DEEP): its fill the colour at LEAD_MIX's
+       share, its words and compass the colour itself. Any other label keeps the neutral grey fill
        and the bar's text colour. The pointer is off the label, whose fill is stronger under it. */
     const capsuleIn = async (f, name) => {
       await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
@@ -51,7 +52,7 @@ module.exports = {
         `${name}: the supervisor label is 18 pixels high with 9-pixel corners, level with "to decide"`, p);
       const shows = p && fill ? apart(over(p.sup.fill, p.under), over(p.under[0], p.under.slice(1))) : 0;
       if (p && p.lead) {
-        const k = p.colors, c = k && k.lead[p.lead] ? leadRgb(k.lead[p.lead]) : null;
+        const k = p.colors, by = k && (light ? k.deep : k.lead), c = by && by[p.lead] ? leadRgb(by[p.lead]) : null;
         const share = k ? k.mix[light ? 'light' : 'dark'].fill / 100 : 0;
         const words = rgbaOfCss(p.words);
         check(!!c && !!fill && c.every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - share) <= 0.01 && shows >= 15,
@@ -150,7 +151,7 @@ module.exports = {
       if (got) {
         const capsuleLook = (name) => {
           const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, in orange as the lead Plus supervisor is a Claude Code conversation: ${light ? 'a pale peach fill' : 'a faint orange fill'} with a thin orange edge${hc ? ', and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in orange (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
+          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, in orange as the lead Plus supervisor is a Claude Code conversation: ${light ? 'a pale peach fill' : 'a faint orange fill'} with a thin ${light ? 'deep ' : ''}orange edge${hc ? ', and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in ${light ? 'a deep orange, clearly readable on the pale fill' : 'orange'} (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
         };
         const inTheme = async (name) => { await theme(name); const box = await barBox(got.f, false); await pointerAbove(box); await capsuleIn(got.f, name); return box; };
         await look('plan-bar-supervisor-dark', capsuleLook(THEMES.dark), await inTheme(THEMES.dark));
@@ -184,10 +185,11 @@ module.exports = {
         const whole = (l) => l.title.sw <= l.title.cw + 1;
         /* The lead is a Claude Code conversation, so the capsule is orange: a faint fill and a thin edge, and its compass
            and words orange. */
-        const capsule = (name) => (name === THEMES.light ? 'the pale peach capsule with a thin orange edge,' : 'the faint orange capsule with a thin orange edge,');
+        const capsule = (name) => (name === THEMES.light ? 'the pale peach capsule with a thin deep orange edge,' : 'the faint orange capsule with a thin orange edge,');
+        const ink = (name) => (name === THEMES.light ? 'deep orange' : 'orange');
         const holds = (l, name) => (l.hidden ? 'no supervisor capsule'
-          : !l.title ? `${capsule(name)} holding only the orange compass, centred in it`
-          : `${capsule(name)} holding a compass and Plus supervisor in orange${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
+          : !l.title ? `${capsule(name)} holding only the ${ink(name)} compass, centred in it`
+          : `${capsule(name)} holding a compass and Plus supervisor in ${ink(name)}${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} CSS pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `the four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `

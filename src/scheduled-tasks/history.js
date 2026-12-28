@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * A scheduled task's whole history of runs, a tab in the editor area: Runs of "<name>", opened by the task's Show All
+ * A scheduled task's whole history of runs, a tab in the editor area: Runs of #<number> "<name>" (words.js labelOf; the
+ * name alone for a task that holds no number), its heading the number and the name, opened by the task's Show All
  * Runs in the Scheduled tasks view (view.js). It is a tab, as the form is (form.js), rather than more of the view,
  * because the view sits in the bottom panel a few lines high, where a long list has no room; and a tab keeps its page
  * and where the user scrolled to while they look at another one (retainContextWhenHidden).
@@ -22,11 +23,13 @@
  *
  * The page's words are English, as the view's.
  *
- *   pageModel(answer, { now, name, sendsTo }) -> what the page shows for `answer`, the host's answer to schedules.history
- *     (or null while it is read): { state, name, sendsTo, text, page, pages, total, newer, rows: [runOf()], taskId },
+ *   pageModel(answer, { now, name, number, sendsTo }) -> what the page shows for `answer`, the host's answer to
+ *     schedules.history (or null while it is read): { state, name, number, sendsTo, text, page, pages, total, newer,
+ *     rows: [runOf()], taskId }, `number` the task's (0 for none), the answer's when it gives one,
  *     `sendsTo` the name of the task's conversation ('' for a task that starts a new one); `state` 'ok',
  *     'loading', 'gone' (no host answers), 'refused' (the task is not there) or 'failed', with `text` saying so
  *   pageHtml(m) -> its HTML
+ *   titleOf(name, number) -> the tab's title
  *   createHistory({ vscode, client, now(), say, openKey(key), openRun(taskId, run), nameOf(task) }) -> { open(item),
  *     changed(id), renamed(), isOpen(id), dispose }: `client` client.js's (history, markSeen), `item` an entry of
  *     schedules.list, `openKey` opens the conversation of a host key, `openRun` the one a run started, as the view's
@@ -39,13 +42,17 @@ const HISTORY = 'agentTower.scheduledTaskHistory';
 const esc = viewPart.esc;
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 const plural = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
-const titleOf = (name) => `Runs of "${String(name || 'Untitled task')}"`;
+const words = require('./words');
+const numbered = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
+/* The tab's title for the task of `name` and `number`. */
+const titleOf = (name, number = 0) => `Runs of ${words.labelOf(name, numbered(number))}`;
 
-function pageModel(answer, { now = Date.now(), name = '', sendsTo = '' } = {}) {
+function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = '' } = {}) {
   const a = answer && typeof answer === 'object' ? answer : null;
   const task = a && a.task && typeof a.task === 'object' ? a.task : null;
   const named = String((task && task.name) || name || '').trim() || 'Untitled task';
-  const base = { name: named, sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [], taskId: task ? String(task.id || '') : '' };
+  const base = { name: named, number: a && Number.isInteger(a.number) ? numbered(a.number) : numbered(number), sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [],
+    taskId: task ? String(task.id || '') : '' };
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });
@@ -59,7 +66,7 @@ function pageModel(answer, { now = Date.now(), name = '', sendsTo = '' } = {}) {
 }
 
 function pageHtml(m) {
-  const head = `<h1>${esc(m.name)}</h1>`;
+  const head = `<h1>${m.number ? `<span class="num">#${m.number}</span> ` : ''}${esc(m.name)}</h1>`;
   if (m.state !== 'ok') {
     const tone = m.state === 'loading' ? '' : m.state === 'gone' ? ' warn' : ' bad';
     const again = m.state === 'gone' || m.state === 'failed' ? ' <button data-page="again">Try Again</button>' : '';
@@ -78,7 +85,7 @@ function pageHtml(m) {
 /* The view's look, the runs as under a task's arrow, in a column as wide as the form's. */
 const STYLE = `${viewPart.STYLE}
 body{padding:12px 24px 24px;max-width:720px}
-.hist h1{font-size:1.4em;font-weight:600;margin:0 0 4px;overflow-wrap:anywhere}
+.hist h1{font-size:1.4em;font-weight:600;margin:0 0 4px;overflow-wrap:anywhere}.hist h1 .num{font-weight:normal;opacity:.7}
 .hist .sub{opacity:.8;margin:0 0 10px}
 .pager{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:6px 0}.pager .where{font-weight:600;margin-left:4px}.pager .count{opacity:.8;margin-right:4px}
 .pager.bottom{margin-top:10px}
@@ -122,6 +129,7 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
         e.pages = Number(r.pages) || 1;
         e.anchor = Number(r.anchor) || 0;
         if (r.task && typeof r.task.name === 'string' && r.task.name.trim()) e.name = r.task.name.trim();
+        if (Number.isInteger(r.number)) e.number = numbered(r.number);
       }
       paint(e, top);
       await markShown(e);
@@ -135,8 +143,8 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
     const task = (e.answer && e.answer.task) || e.task;
     let sendsTo = '';
     try { sendsTo = String(nameOf(task) || ''); } catch (_) { sendsTo = ''; }
-    const html = pageHtml(pageModel(e.answer, { now: now(), name: e.name, sendsTo }));
-    try { e.panel.title = titleOf(e.name); } catch (_) { /* closed */ }
+    const html = pageHtml(pageModel(e.answer, { now: now(), name: e.name, number: e.number, sendsTo }));
+    try { e.panel.title = titleOf(e.name, e.number); } catch (_) { /* closed */ }
     try { e.panel.webview.postMessage({ type: 'body', html, top: !!top }); } catch (_) { /* closed */ }
   }
   /* The runs the page shows that nobody has seen, marked seen once each. */
@@ -161,11 +169,12 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
     if (!id) return null;
     if (open.has(id)) { try { open.get(id).panel.reveal(); } catch (_) { /* closed meanwhile */ } return open.get(id); }
     const name = String(task.name || '').trim() || 'Untitled task';
-    const panel = vscode.window.createWebviewPanel(HISTORY, titleOf(name), { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
+    const number = numbered(item.number);
+    const panel = vscode.window.createWebviewPanel(HISTORY, titleOf(name, number), { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
-    const e = { id, name, task, panel, page: 1, pages: 1, anchor: 0, answer: null, reading: null, again: false, againTop: false, closed: false, marked: new Set() };
+    const e = { id, name, number, task, panel, page: 1, pages: 1, anchor: 0, answer: null, reading: null, again: false, againTop: false, closed: false, marked: new Set() };
     open.set(id, e);
-    panel.webview.html = shell(pageHtml(pageModel(null, { now: now(), name })), crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
+    panel.webview.html = shell(pageHtml(pageModel(null, { now: now(), name, number })), crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg !== 'object') return;
       Promise.resolve().then(async () => {
@@ -195,4 +204,4 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
   };
 }
 
-module.exports = { createHistory, pageModel, pageHtml, shell, HISTORY, STYLE };
+module.exports = { createHistory, pageModel, pageHtml, shell, titleOf, HISTORY, STYLE };

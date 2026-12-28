@@ -75,10 +75,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(made, { id: 'a7a7a7a7a7a7', revision: 1, name: 'From the model', prompt: 'Read the build log\nand say what broke', made: 'made', by: { title: 'Budget desk', self: true },
     schedule: 'Weekdays at 09:03', zone: NY, next: ['Mon, Dec 21, 09:03 EST', 'Tue, Dec 22, 09:03 EST', 'Wed, Dec 23, 09:03 EST'],
     local: ['Mon, Dec 21, 06:03 PST', 'Tue, Dec 22, 06:03 PST', 'Wed, Dec 23, 06:03 PST'], localZone: LA, target: 'Budget desk', catchUp: true, whenClosed: true,
-    expires: 'Sat, Dec 26, 15:00 EST', permission: 'default' },
-  'a card: the whole prompt, the schedule with its next three times in both zones, the conversation, catch-up, running while closed, when it expires');
-  eq([changed.made, changed.by, changed.revision, changed.schedule, changed.catchUp, changed.whenClosed, changed.expires, changed.permission, changed.next.length],
-    ['changed', { title: 'Release notes', self: false }, 3, 'Every 2 hours', false, false, '', '', 3], 'a task a model changed, approved for the revision it is at now');
+    expires: 'Sat, Dec 26, 15:00 EST', permission: 'default', mode: { value: 'default', skip: false } },
+  'a card: the whole prompt, the schedule with its next three times in both zones, the conversation, catch-up, running while closed, when it expires, '
+    + 'and the permission mode kept, with the value of the mode menu it stands for');
+  eq([changed.made, changed.by, changed.revision, changed.schedule, changed.catchUp, changed.whenClosed, changed.expires, changed.permission, changed.mode, changed.next.length],
+    ['changed', { title: 'Release notes', self: false }, 3, 'Every 2 hours', false, false, '', '', { value: '', skip: false }, 3], 'a task a model changed, approved for the revision it is at now');
+  /* What a kept permission mode stands for in each agent's mode menu (src/schedules/permission.js optionOf). */
+  const M = require(path.join(root, 'src', 'schedules', 'permission.js'));
+  eq([M.optionOf('claude', 'bypassPermissions'), M.optionOf('claude', 'odd'), M.optionOf('opencode', 'unasked'), M.optionOf('opencode', 'asks'),
+    M.optionOf('antigravity', 'mode=default skip=0'), M.optionOf('antigravity', 'mode=accept-edits skip=1'), M.optionOf('antigravity', 'mode=yolo skip=0'),
+    M.optionOf('codex', 'approval=on-request sandbox=workspaceWrite reviewer=user'), M.optionOf('codex', 'approval=on-request sandbox=workspaceWrite reviewer=auto_review'),
+    M.optionOf('codex', 'approval=never sandbox=dangerFullAccess reviewer=user'), M.optionOf('codex', 'approval=untrusted sandbox=readOnly reviewer=user'), M.optionOf('gemini', 'x')],
+  [{ value: 'bypassPermissions', skip: false }, { value: '', skip: false }, { value: 'unasked', skip: false }, { value: '', skip: false },
+    { value: 'default', skip: false }, { value: 'accept-edits', skip: true }, { value: '', skip: false },
+    { value: 'ask', skip: false }, { value: 'auto-review', skip: false }, { value: 'full-access', skip: false }, { value: '', skip: false }, { value: '', skip: false }],
+  "a kept mode stands for its mode menu's value: Claude Code's mode, OpenCode's prompts off, agy's mode and whether agy skips its permissions, "
+    + "the Codex mode whose settings they are; none for words no one mode has");
   eq(P.pageOf({ tasks: [list().tasks[6]].map((x) => ({ ...x, task: { ...x.task, machine: 'm-other' } })) }, KEY, ctx()).asks, [], 'one of another machine is not asked about here');
 
   eq([P.scheduleText({ type: 'cron', cron: '7 * * * *' }), P.scheduleText({ type: 'cron', cron: '3 9 * * *' }), P.scheduleText({ type: 'cron', cron: '3 9 * * 1' }),

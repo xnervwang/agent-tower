@@ -430,6 +430,38 @@ module.exports = async ({ eq, tmp, root }) => {
     list.dispose();
   }
 
+  /* ── Held by the conversation host this window runs it in: not taken for closed before any tab showed it, and
+        deleted all the same once closed ── */
+  {
+    const t = setup();
+    const fresh = { createdAt: now0, lastUserAt: now0 };
+    /* As OpenCode's source in a window that runs its conversations in the host lists one the host keeps with no page of
+       it here (chat/src/host/session-source.js rowOf). */
+    const held = { live: true, elsewhere: [{ kind: 'other', label: 'the Agent Tower background process', detail: [], running: false, background: true }] };
+    const codex = source('codex', [conv('h', { title: 'Host holds it', ...fresh }), conv('u', { title: 'Never shown', ...fresh, ...held })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('codex', 'h');
+    list.addTemporary('codex', 'u', { by: 'supervisor' });
+    t.control.setTabs([tab('h')], 0);
+    await list.refresh({ relist: true });
+    t.control.setTabs([], 0);
+    clock = now0 + MIN;
+    t.control.fireTabs({});
+    codex.sessions[0] = conv('h', { title: 'Host holds it', ...fresh, ...held });
+    clock = now0 + 3 * MIN;
+    await list.refresh({ relist: true });
+    const k = (id) => `["codex","${id}"]`;
+    eq([list.store().record('codex', 'u').temp.closedAt, list.store().record('codex', 'h').temp.closedAt > 0],
+      [0, true], 'one the host runs that no tab here has shown is not taken for closed; the one whose tab closed counts down');
+    list.deleteTempNow(k('h'));
+    await settle();
+    eq([t.control.state.said.filter((x) => /"Host holds it" is open again/.test(x.message)).length, deletes(codex).some(([ids]) => ids.includes('h')), list.isTemporary('codex', 'h')],
+      [0, true, false], 'Delete Now deletes the one the host still holds, as the host lets go of it first, and says nothing of it being open');
+    list.dispose();
+  }
+
   /* ── After a reload: the line is still there and its Open button works ── */
   {
     const shared = tmp('shared');

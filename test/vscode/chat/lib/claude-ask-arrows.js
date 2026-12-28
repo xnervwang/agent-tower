@@ -160,7 +160,7 @@ async function run(t) {
     const space = await card((r) => r.question === Q1 && r.rows[1].checked);
     check(!!space && space.focused === 1 && !!space.submit && !space.submit.disabled && space.tabs[1].answered, 'Space picks Blue, and Submit answers can be pressed', space || await c.f.evaluate(readArrows));
     await shot('claude-ask-arrows-04-picked', { features: ['claude-ask-arrows'], part: EDITOR,
-      expect: `The card in Dark Modern on "${Q1}" with the headers "✓ Drink" and "✓ Color": "2 Blue" picked, its round button filled with a dot, and ringed 1px in blue; "1 Red" and "3 Other" empty; the main button is the blue "Submit answers". Not: Red picked, or the card back on "${Q0}".` });
+      expect: `The card in Dark Modern on "${Q1}" with the headers "✓ Drink" and "✓ Color": "2 Blue" picked, its round button filled with a dot, and ringed 1px in blue; "1 Red" and "3 Other" empty; the main button is "Submit answers" filled in Claude's deeper orange. Not: Red picked, or the card back on "${Q0}".` });
     await press('Enter');
     const ended = await c.ended(ASK.done);
     check(!!ended, 'Enter on the picked answer sends the answers and the turn ends', ended && ended.log.slice(-300));

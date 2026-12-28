@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.19.0 - 2026-12-28
+
+### New
+
+- In the **Scheduled tasks** view, each task shows its full number (for example, `#3`) before its name, even when the view is narrow. The runs tab and edit form use the number in their titles (`Runs of #3 "Morning triage"` and `Edit #3 "Morning triage"`), and the **Delete**, **Resume**, **Approve** and **Reject** dialogs, their failure notices and the task's card in a chat page's **Agent map** show it too. A new task gets the lowest unused number on the machine, which can be a deleted task's number, and tasks from earlier versions are numbered in the order they were made. When a model lists its conversation's scheduled tasks, each line starts with the task's number, and you can ask it to change or stop a task by number.
+
+### Changes
+
+- When VS Code's panel shows tabs as icons, the **Scheduled tasks** tab now uses a calendar in the same style as Agent Tower's other icons instead of VS Code's built-in one.
+
+### Fixes
+
+- On a Codex request card, a placeholder too wide for its box, such as "Tell Codex what to do instead", now ends in an ellipsis instead of stopping mid-word.
+- Hover text in the dependency graph and the **Agent map** now says "1 row waits", "1 subagent running" and "1 message" instead of the plural.
+- The status bar messages shown while background conversations move to a new version of Agent Tower now fit in a narrow window instead of being cut off mid-word.
+- In a narrow **Conversations** list, a setting name in a note now breaks only after one of its dots, as in `agentTower.chat.opencode.path`.
+- An OpenCode conversation whose tab this window has closed, while the background process keeps it, is no longer shown as open in another window, and it now goes to **Recently closed**, where **Delete Now** deletes it.
+- Reopening a Claude Code conversation no longer shows a message that no effort setting was saved for it.
+- The **Slash commands** dialog no longer shows "Unsupported: get_skills_dialog".
+- In the **Conversations** list, a row's hover now lists each process once.
+- On a Codex page, a request that takes the message box's place now sits right above **Work locally** in a short conversation too, instead of under the last message with empty space below it.
+- OpenCode pages no longer turn the message box and **Send** button red in **Bypass permissions**, which is their default for new conversations.
+- With forced colours on, the message box's **+**, **/**, **Send** and **Stop** buttons and a reply's **Copy** icon are now drawn.
+- When the **Agent map** is open, its shade now covers the scroll buttons at the right edge of the page too.
+- On the plan bar, the supervisor's label is now readable in light themes, including High Contrast Light.
+- On a blue status bar, as in the Dark+ and Light+ themes, "N conversations need you" now uses the bar's own text colour when its blue would be too faint to read, unless you set a colour in `agentTower.statusBar.attentionForeground`.
+- In the **New Scheduled Task** form, an error such as "Give the task a name." after **Create** now changes as you edit the form to name what is still missing, and clears when nothing is. The form's two checkboxes line up with their labels.
+- A scheduled task's approval card now shows its permission mode as the chat page's menu labels it, such as **Bypass permissions**, instead of the stored setting.
+
 ## 2.18.1 - 2026-12-27
 
 ### Changes

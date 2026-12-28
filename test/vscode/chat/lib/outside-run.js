@@ -184,7 +184,11 @@ async function run(t) {
     /* Its end is later than what the page last showed by more than the slack between the two clocks (outside.js). */
     addTurn(db, id, 'once more', 'UNSEEN-DONE', Date.now() + 8000);
     stopRun(second);
-    check(!!await list.wait((r) => { const x = list.find(r, id); return x && !x.dim; }, 40000), 'once the run has ended, its row is no longer held elsewhere');
+    const free = await list.wait((r) => { const x = list.find(r, id); return x && !x.dim; }, 40000);
+    check(!!free, 'once the run has ended, its row is no longer held elsewhere', free ? undefined : {
+      row: list.find(await list.rows().catch(() => []), id) || null, hover: await list.hoverOf(id),
+      backend: ((await ext('return api.test.sessions();').catch(() => null)) || []).filter((r) => r.id === id)
+        .map((r) => ({ status: r.status, open: r.open, live: r.live, elsewhere: r.elsewhere })) });
     await list.row(id).click();
     f = await frameWith(page, '#input', 30000, id);
     const shown = f ? await until(async () => { const s = await pageOf(f); return s.log.includes('UNSEEN-DONE') && !s.banner ? s : null; }, 30000) : null;

@@ -128,7 +128,7 @@ async function claude(t) {
     check(spanned(at.rows.ask), 'so does the declined question\'s row', at.rows.ask);
     await t.page.mouse.move(5, 5).catch(() => {});
     await shot('live-rows-claude', { features: ['live-rows'], part: EDITOR,
-      expect: `A Claude Code chat tab: the message "${TURN}", "${ROWS.opening}", a Bash row "List the totals folder" whose small grey time line shows a start and an end time joined by an arrow (such as 09:14:03→09:14:05) with no "0s" or other seconds after them, then a row of the declined question "${ROWS.ask[0].question}" whose time line is a start and an end time joined by an arrow too, with no seconds after them, the reply "${ROWS.refused}", a line about the background command that completed, and a folded thinking row whose words read "Thinking…", not "Thought".` });
+      expect: `A Claude Code chat tab: the message "${TURN}", "${ROWS.opening}", a Bash row "List the totals folder" with its name first and no line of times over it, as the Claude Code panel's new look draws a call's row, then a row of the declined question "${ROWS.ask[0].question}" whose small grey time line shows a start and an end time joined by an arrow (such as 09:14:03→09:14:05) with no "0s" or other seconds after them, the reply "${ROWS.refused}", a line about the background command that completed, and a folded thinking row whose words read "Thinking…", not "Thought".` });
 
     // LR1d. The reply ends the thinking: how long it thought.
     fs.writeFileSync(gate, 'go');
@@ -183,7 +183,7 @@ async function opencode(t) {
     check(spanned(v.rows.ask), 'so does the dismissed question\'s row', v.rows.ask);
     await t.page.mouse.move(5, 5).catch(() => {});
     await shot('live-rows-opencode', { features: ['live-rows'], part: oc.EDITOR,
-      expect: `An OpenCode chat tab: the message "${OC.words}", a folded thinking row "Thought for 4s" (or 5s), a bash row "List the totals folder" whose small grey time line reads two clock times joined by an arrow (as 09:14:07→09:14:09) with no seconds after them, a question row that says Dismissed with two clock times joined by an arrow and no seconds after them, and the reply "${OC.done}".` });
+      expect: `An OpenCode chat tab: the message "${OC.words}", a folded thinking row "Thought for 4s" (or 5s), a bash row "List the totals folder" with its name first and no line of times over it, as on a Claude Code page, a question row that says Dismissed, its small grey time line two clock times joined by an arrow (as 09:14:07→09:14:09) with no seconds after them, and the reply "${OC.done}".` });
   } finally {
     await c.close();
   }

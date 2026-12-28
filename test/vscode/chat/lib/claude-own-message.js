@@ -140,7 +140,7 @@ async function run(t) {
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && s.edge[3] >= 2 * s.edge[0] && s.edge[3] <= s.size / 2, `${tag}: its edge a hairline, the bar wider (${s.edge.join('/')})`, s);
       check(SP.near(s.box.height, s.edge[0] + s.pad[0] + s.line + s.pad[2] + s.edge[2], PX), `${tag}: a one-line message's box is its line, its room and its edges high (${s.box.height.toFixed(1)}px)`, s);
       check(r.firstTop > 0 && r.firstTop <= 3 * s.size, `${tag}: the box of the one-line message, the log's first row, is a little under the log's top (${r.firstTop}px)`, { firstTop: r.firstTop });
-      check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
+      check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's colour over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'absolute', `${tag}: Show more has its arrow, taking no row of its own`, l.more);
       /* On the last line: its top no higher than a line over the words' foot, its foot inside the box, a line high with
@@ -152,7 +152,7 @@ async function run(t) {
       /* At the box's right, inside its edge by no more than its padding and the words' size. */
       const moreIn = l.box.right - l.more.rect.right;
       check(moreIn >= 0 && moreIn <= l.edge[1] + l.pad[1] + l.size, `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
-      check(l.more.color === l.want.read && l.more.bg === l.want.bg && l.more.bg === l.bg, `${tag}: Show more is in the text colour ${l.want.read} on the box's own fill ${l.want.bg}, the bar's blue in it`, { more: l.more, want: l.want, box: l.bg });
+      check(l.more.color === l.want.read && l.more.bg === l.want.bg && l.more.bg === l.bg, `${tag}: Show more is in the text colour ${l.want.read} on the box's own fill ${l.want.bg}, the bar's colour in it`, { more: l.more, want: l.want, box: l.bg });
       const lc = l.more.caret;
       /* The caret 0.8 to 1.4 times the words' size, in lines a thirteenth to a sixth of that thick. */
       check(!!lc && !l.more.codicon && lc.width >= l.size * 0.8 && lc.width <= l.size * 1.4 && lc.rotate === '90deg' && lc.line >= l.size / 13 - 0.05 && lc.line <= l.size / 6
@@ -161,7 +161,7 @@ async function run(t) {
       // OM3. Code.
       check(!!l.code && l.code.color === l.want.color && l.code.size <= l.code.words && l.code.size >= l.code.words * 0.75, `${tag}: the code in it is in the strong ink ${l.want.color}, no larger than the words and not much smaller`, l.code);
       const look = { features: ['claude-own-message'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word ONE" in a filled box with a blue bar at its left, its reply ONE, then the long message folded to about eight lines whose last lines fade out, and at the right end of the last, faded line a small "Show more" button with a down arrow, the box ending just under that line. The button covers no words of the lines above the faded one, and there is no empty strip under the faded line. The code words in the message are in small code boxes.` };
+        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word ONE" in a filled box with a bar of Claude's orange at its left and a faint orange fill, its reply ONE, then the long message folded to about eight lines whose last lines fade out, and at the right end of the last, faded line a small "Show more" button with a down arrow, the box ending just under that line. The button covers no words of the lines above the faded one, and there is no empty strip under the faded line. The code words in the message are in small code boxes.` };
       if (tag === 'dark') await shot('claude-own-message-01-folded-dark', look);
       else await shot('claude-own-message-02-folded-light', look);
       // OM2. Opened.

@@ -43,7 +43,8 @@
  * Code that a listing finds), what names a task's conversation is drawn again at once where a name changed, and a
  * trusted window has the host keep the new name as the task's title (schedules.retitle, no new revision), once for
  * each new name; it does the same for a kept title it finds out of date when it reads the list, such as one renamed
- * while no window was open.
+ * while no window was open. The task itself is named by its number and its name (words.js labelOf: #3 "Morning
+ * triage") in the dialogs that ask about it (Delete, Resume, Approve, Reject) and the notices that say it was not done.
  *
  * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
@@ -482,7 +483,8 @@ function create(deps) {
     /* The history changes nothing, so a window that is not trusted shows it too. */
     if (a === 'history') { if (item) history.open(item); return; }
     if (!item || !trusted()) return;
-    const name = String(item.task.name || 'Untitled task');
+    /* The task as the dialogs and notices name it: its number and its name (words.js labelOf). */
+    const name = require('./words').labelOf(item.task.name, item.number);
     let r = null;
     if (a === 'edit') { await afterLook(() => forms.open(item)); return; }
     if (a === 'approve' || a === 'reject') { await decide(item, a === 'approve'); return; }
@@ -490,7 +492,7 @@ function create(deps) {
       const yes = 'Delete';
       const starts = item.task.target && item.task.target.kind === 'new';
       const temp = starts && item.task.target.temporary === true;
-      const pick = await vscode.window.showWarningMessage(`Delete the scheduled task "${name}"?`, { modal: true,
+      const pick = await vscode.window.showWarningMessage(`Delete the scheduled task ${name}?`, { modal: true,
         detail: temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.'
           : 'It stops running. Its conversation stays as it is.' }, yes);
       if (pick !== yes) return;
@@ -502,17 +504,17 @@ function create(deps) {
       const st = item.state || {};
       if (item.task.target && item.task.target.kind === 'new' && st.pausedReason === 'permission-widened') {
         const yes = 'Resume';
-        const pick = await vscode.window.showWarningMessage(`Resume "${name}"?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${UNASKED_TEXT}` }, yes);
+        const pick = await vscode.window.showWarningMessage(`Resume ${name}?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${UNASKED_TEXT}` }, yes);
         if (pick !== yes) return;
         const u = await ask().update(item.task.id, item.task.revision, { permission: { recorded: '', unasked: true } });
-        if (u && u.refused) { noticeTime.warning(vscode, `"${name}" was not resumed: ${require('./words').reasonText(u.refused)}.`); await refresh(); return; }
+        if (u && u.refused) { noticeTime.warning(vscode, `${name} was not resumed: ${require('./words').reasonText(u.refused)}.`); await refresh(); return; }
       }
       r = await ask().resume(item.task.id);
     }
     else return;
     const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
       : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
-    if (failed) noticeTime.warning(vscode, `"${name}" was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
+    if (failed) noticeTime.warning(vscode, `${name} was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
     await refresh();
   }
 
@@ -526,17 +528,17 @@ function create(deps) {
       `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
   }
   async function decide(item, approve) {
-    const name = String(item.task.name || 'Untitled task');
+    const name = require('./words').labelOf(item.task.name, item.number);
     const yes = approve ? 'Approve' : 'Reject';
     const pick = approve
-      ? await vscode.window.showInformationMessage(`Approve the scheduled task "${name}"?`, { modal: true, detail: approvalText(item) }, yes)
-      : await vscode.window.showWarningMessage(`Reject the scheduled task "${name}"?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
+      ? await vscode.window.showInformationMessage(`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
+      : await vscode.window.showWarningMessage(`Reject the scheduled task ${name}?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
     if (pick !== yes) return;
     const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
     const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
       : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
         : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
-    if (failed) noticeTime.warning(vscode, `"${name}" was not ${approve ? 'approved' : 'rejected'}: ${failed}.`);
+    if (failed) noticeTime.warning(vscode, `${name} was not ${approve ? 'approved' : 'rejected'}: ${failed}.`);
     await refresh();
   }
 
@@ -571,7 +573,7 @@ function create(deps) {
   const ANSWERED = Object.freeze({ approve: 'approved', reject: 'rejected' });
   async function pageAct(id, action, revision) {
     if (closed || !on() || typeof id !== 'string' || !itemOf(id)) return false;
-    const name = String(itemOf(id).task.name || 'Untitled task');
+    const name = require('./words').labelOf(itemOf(id).task.name, itemOf(id).number);
     if (Object.prototype.hasOwnProperty.call(ANSWERED, action)) {
       if (!Number.isInteger(revision)) return false;
       if (!trusted()) { noticeTime.info(vscode, 'Trust this workspace to approve or reject a scheduled task.'); return false; }
@@ -581,7 +583,7 @@ function create(deps) {
         const why = !r ? 'no answer' : Number.isInteger(r.conflict) ? 'it changed after its card was drawn; look at its card again'
           : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
             : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || 'no answer';
-        noticeTime.warning(vscode, `"${name}" was not ${ANSWERED[action]}: ${why}.`);
+        noticeTime.warning(vscode, `${name} was not ${ANSWERED[action]}: ${why}.`);
       }
       await refresh();
       return done;

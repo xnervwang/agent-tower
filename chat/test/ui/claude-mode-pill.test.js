@@ -31,7 +31,7 @@ const H = require(path.join(ROOT, 'media', 'claude-mode-hold.js'));
 
 const NC = 'body[data-look="panel"]';
 const MODE_PICK = `${NC} #tools .send-group .mode-pick`;
-const BYPASS = `${NC} #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked)`;
+const BYPASS = `${NC} #composer:has(#mode option[value="bypassPermissions"]:checked)`;
 
 test('the sheet and the script load where the rules they replace and the select they measure are', () => {
   for (const before of ['chat.css', 'claude-composer-footer.css', 'claude-footer-marks.css', 'claude-plan-states.css', 'claude-model-pill.css']) {
@@ -105,7 +105,7 @@ test('while permissions are bypassed the words and the icon are in the panel\'s 
   assert.equal(css.of(PILL, `${BYPASS} #tools .send-group .mode-pick`).color,
     'oklch(from var(--cl-error-label) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)))');
   /* The same turn that chat.css gives the box's mode colour, which the send button takes. */
-  assert.match(css.of(CHAT, `${NC} #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked)`)['--box-mode'],
+  assert.match(css.of(CHAT, `${NC} #composer:has(#mode option[value="bypassPermissions"]:checked)`)['--box-mode'],
     /calc\(h - clamp\(0, h - 20, 40\) \* clamp\(0, 61 - h, 1\)\)/);
 });
 
@@ -116,12 +116,19 @@ test('while permissions are bypassed the send and stop buttons are filled in the
   const empty = css.of(PILL, `${BYPASS} #send.empty`);
   assert.deepEqual([empty.opacity, empty.background, empty.color],
     ['1', 'color-mix(in srgb, var(--box-mode) 16%, transparent)', 'color-mix(in srgb, var(--box-mode) 70%, var(--box-raised))']);
-  const hc = css.of(PILL, `body.vscode-high-contrast${NC.slice(4)} #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty`);
+  const hc = css.of(PILL, `body.vscode-high-contrast${NC.slice(4)} #composer:has(#mode option[value="bypassPermissions"]:checked) #send.empty`);
   assert.deepEqual([hc['border-style'], hc.background, hc.color], ['dashed', 'transparent', 'color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--box-raised))']);
   for (const other of ['body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn', 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty',
     'body.vscode-high-contrast[data-agent="Claude Code"] #stop', 'body.vscode-high-contrast[data-look="panel"] #send.empty']) {
     assert.ok(css.compare(css.specificity(`${BYPASS} #send.empty`), css.specificity(other)) > 0, `outranks ${other}`);
     assert.ok(css.compare(css.specificity(`${BYPASS} .send-btn`), css.specificity(other.replace('#send.empty', '.send-btn'))) > 0, `outranks ${other} for a filled button`);
+  }
+});
+
+test("an OpenCode page's Bypass permissions, its build mode under OpenCode's own rules, keeps the page's blue: no rule turns the box, its send and stop buttons or the mode's words red for it", () => {
+  for (const [name, text] of [["the page's sheets", chatText.style()], ['claude-mode-pill.css', read('claude-mode-pill.css')]]) {
+    const named = text.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.split('{').slice(-2, -1)[0] || '').filter((s) => /build:bypass/.test(s));
+    assert.deepEqual(named.map((s) => s.trim()), [], `${name} have no rule for build:bypass`);
   }
 });
 

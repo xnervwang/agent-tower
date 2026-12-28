@@ -372,7 +372,7 @@ async function run(t) {
     check(/runs this conversation in 2 processes at once/.test(twoTip) && (twoTip.match(/pid \d+, started [^,]+, in terminal pts\/\d+/g) || []).length === 2,
       'corpus-cx-list: the row\'s hover names each process with its pid, start time and terminal', twoTip);
     await t.shot('corpus-cx-list-02-processes', { on: a.page, part: SIDEBAR, features: ['corpus-cx-list'],
-      expect: 'The conversation list in the side bar, one dimmed row with "· 2 processes" in red after its title and its hover box open: a line saying Codex runs this conversation in 2 processes at once, then one line for each process with its pid, when it started and "in terminal pts/<number>". Not: the red words cut off or over the time.' });
+      expect: 'The conversation list in the side bar, one dimmed row with "· 2 processes" in red after its title and its hover box open: a line saying Codex runs this conversation in 2 processes at once, then one line for each process with its pid, when it started and "in terminal pts/<number>"; above it an "Open in terminal pts/<number> …" line for each place, with no process, start or command lines of its own under it. Not: the red words cut off or over the time, a process listed twice.' });
     await list.away();
     /* One terminal holds it while a second window's Agent Tower page asks for it. */
     try { process.kill(holders.pop().pid, 'SIGKILL'); } catch (_) { /* gone */ }

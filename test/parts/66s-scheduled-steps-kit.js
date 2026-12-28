@@ -69,6 +69,8 @@ module.exports = async ({ eq, tmp, root }) => {
       V.body(V.model(list, { ...ctx, consent: true, entry: { needed: true, consent: true, state: 'failed', reason: 'denied: no' } })),
       V.body(V.model({ machine: 'm-here', removeOneTimeAfterDays: 3, tasks: [{ task: task('g00000000008', { schedule: { type: 'at', at: '2026-12-01T09:00' } }),
         state: { status: 'done', endedAt: NOW - 60e3 }, removeAt: NOW + 3 * 86400e3, unseen: 0, lastRuns: [] }] }, ctx)),
+      /* A task with its number before its name. */
+      V.body(V.model({ machine: 'm-here', tasks: [{ task: task('n00000000009'), state: { status: 'active' }, number: 3, unseen: 0, lastRuns: [] }] }, ctx)),
     ];
     const start = F.startOf(null, { readerZone: 'UTC', now: NOW });
     const choice = { key: 'opencode\ns1', sourceId: 'opencode', sessionId: 's1', engine: 'opencode', title: 'Conversation', cwd: '/w/ws', agent: 'OpenCode', here: true };
@@ -91,13 +93,15 @@ module.exports = async ({ eq, tmp, root }) => {
     const runs = Array.from({ length: 12 }, (_, i) => ({ runId: `a-${i}`, slot: NOW - i * 60e3, n: 1, outcome: 'done', summary: 'All green.', dispatchedAt: NOW - i * 60e3, endedAt: NOW - i * 60e3 + 1000, seen: true }));
     for (const answer of [{ task: task('a00000000001'), rows: runs, total: 120, anchor: 120, newer: 0, page: 2, pages: 3, size: 50 },
       { task: task('a00000000001'), rows: [], total: 0, anchor: 0, newer: 0, page: 1, pages: 1, size: 50 }, { gone: true }]) {
-      pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task' })), 'nonce', 'csp'));
+      pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task', number: 3 })), 'nonce', 'csp'));
     }
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
     /* The session list's page, for a step that reads it: its classes are written as el('div', 'sl-a sl-b'). */
     const slPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    /* The card a chat page draws over its message box for a task waiting for approval, in the chat page's #dock. */
+    const askCard = fs.readFileSync(path.join(root, 'chat', 'media', 'scheduled-tasks.js'), 'utf8');
     const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
 
     /* The steps that use the kit; scheduled-map.js reads the chat page's Agent map and approval card, which neither page
@@ -115,14 +119,14 @@ module.exports = async ({ eq, tmp, root }) => {
       const bare = sel.replace(/\$\{[^}]*\}/g, '');
       for (const m of bare.matchAll(/\.([A-Za-z][\w-]*)/g)) {
         const c = m[1];
-        if (c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
+        if (c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : c.startsWith('task-ask') ? !drawn(askCard, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
       }
-      for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
+      for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log', 'dock'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
       for (const m of bare.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
         if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
       }
     }
-    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line and the session list\'s page is one that they draw');
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line, the approval card and the session list\'s page is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
 
     /* scheduled-new's picture of the form: the form brought back to its heading after the last fill, with fields the

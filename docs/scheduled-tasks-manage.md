@@ -8,7 +8,13 @@ Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks fro
 
 ### What a row shows
 
-Each row shows the task's name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation.
+Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation.
+
+Each task shows its number (such as `#3`) before its name. When a narrow view cuts the name short, you still see the full number. The runs tab and edit form use it in their titles: `Runs of #3 "Morning triage"` and `Edit #3 "Morning triage"`. On chat pages, task cards in the **Agent map** show the number. The **Delete**, **Resume**, **Approve** and **Reject** dialogs show the number (`Delete the scheduled task #3 "Morning triage"?`). If one of those actions fails, its notice includes the number.
+
+Agent Tower's background process gives a new task the lowest unused number. The list it checks includes tasks from every project on this machine and from other machines that share your home folder. A task keeps its number until it's deleted, even if you edit, pause or run it. After you delete `#2`, the next task fills the gap between `#1` and `#3`. Some days after a one-time task runs, Agent Tower automatically deletes it and frees its number.
+
+Earlier versions keep the number when they change a task. They leave new tasks unnumbered. When the updated background process next reads the list, it numbers those tasks in the order they were made. It starts at 1 and leaves existing numbers in place. A task from another machine that shares your home folder shows no number until that machine runs a version that assigns one. If two machines create tasks at the same time and assign the same number, the task made first keeps it. A number appears in the other task's row only after its own machine assigns the lowest unused one.
 
 Each row has a line that shows how often the task runs.
 
@@ -65,7 +71,7 @@ Choose **Pause** to stop a task until you choose **Resume**. To pause every acti
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 
-Choose **Delete** to open the `Delete the scheduled task "<name>"?` dialog. It says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). If each run starts a temporary conversation, the dialog tells you those conversations are deleted. See [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task).
+Choose **Delete** to open the `Delete the scheduled task #<number> "<name>"?` dialog. It says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). If each run starts a temporary conversation, the dialog tells you those conversations are deleted. See [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task).
 
 ### Read a task's runs
 
@@ -79,7 +85,7 @@ The view's badge counts run results you have not seen. A bar in the theme's warn
 
 ### See all of a task's runs
 
-Choose **Show All Runs** on a task's row to open `Runs of "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation.
+Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation.
 
 Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it. If each run starts a new temporary conversation, the entry shows how much time is left before that conversation is deleted. After deletion, it shows `The temporary conversation was deleted`.
 
@@ -132,7 +138,7 @@ The sidebar draws the clock as an icon. The chat tab and the **Conversations** v
 
 On any agent's chat page, the [Agent map](chat.md#agent-map) shows a card under **Started here** in the drawing for each scheduled task that sends prompts to the conversation. Each task also has a row in the **Timers** table, where you can choose **Pause** or **Resume**. Click a task's card or its row. A list opens beside the drawing and shows everything the conversation started. In a Claude Code conversation, type `/tasks` or `/workflows` to open the same list in a dialog over the page. In the list's **Scheduled tasks** section, each task has a card. You see this section when `agentTower.chat.scheduledTasks` is on. When the setting is off, you still see the section if the conversation has at least one task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
 
-Each task card shows the task's name, state, next run time and last run result. Under the name, you see the same schedule line as in the **Scheduled tasks** view. Point at the card to see the whole schedule and the time zone. If your time zone differs from the task's, the card also shows the next run in your zone under `your time`. The card's dot is orange when the task will run, red if the scheduler paused it and grey otherwise.
+Each task card shows the task's number, name, state, next run time and last run result. Under the name, you see the same schedule line as in the **Scheduled tasks** view. Point at the card to see the whole schedule and the time zone. If your time zone differs from the task's, the card also shows the next run in your zone under `your time`. The card's dot is orange when the task will run, red if the scheduler paused it and grey otherwise.
 
 Each card in the list and each task row in the **Scheduled tasks** view offer the same buttons: **Run now**, **Pause** or **Resume**, **Edit** and **Delete**. See [Run, pause, edit and delete](#run-pause-edit-and-delete). Point at a greyed-out button to see why it's unavailable. [**Show All Runs**](#see-all-of-a-tasks-runs) appears only in the **Scheduled tasks** view. To add a task, choose **Schedule a task for this conversation** under the cards. The form opens with the conversation already selected.
 
@@ -140,7 +146,7 @@ The Agent map's pill counts these tasks along with the conversation's other time
 
 ### Over the message box
 
-When a model makes or changes a task that needs your approval, a card like a permission request appears above the message box. The card asks `Approve the scheduled task "<name>"?` and identifies the requester with a message such as `This conversation's agent made it. It runs only once you approve it.` It also shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed**, **Expires** and **Permission mode**. If your time zone differs from the task's, **Next runs** shows the scheduled times in both zones.
+When a model makes or changes a task that needs your approval, a card like a permission request appears above the message box. The card asks `Approve the scheduled task #<number> "<name>"?` and identifies the requester with a message such as `This conversation's agent made it. It runs only once you approve it.` It also shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed**, **Expires** and **Permission mode**. If your time zone differs from the task's, **Next runs** shows the scheduled times in both zones.
 
 Choose **Approve** or **Reject** for the version shown on the card. See [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task) for what each choice does. The card is separate from the conversation. If the conversation has its own approval, question or plan waiting, the card stays hidden until you answer, then reappears. Once the task no longer needs approval, the card disappears.
 

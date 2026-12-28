@@ -88,6 +88,16 @@ function create({ page, call, until, sleep }) {
   h.done = async () => { for (let i = 0; i < 3 && await h.sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape'); };
   h.act = async (id, what, section) => { const r = h.row(id, section); await r.hover(); await r.locator(`.sl-act[data-act="${what}"]`).click(); await h.away(); };
   h.hover = () => h.sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; });
+  /* The words of the hover of row `id` (outside Recently closed), which name each place it is open in, for the detail
+     of a failed check; '' when the row is not there or no hover came. */
+  h.hoverOf = async (id) => {
+    try {
+      await h.row(id).hover({ timeout: 3000 });
+      const tip = await until(async () => (await h.hover()) || null, 4000, 200);
+      await h.away();
+      return tip || '';
+    } catch (_) { return ''; }
+  };
   h.notice = () => h.sl.evaluate(() => [...document.querySelectorAll('.sl-notice')].filter((n) => n.offsetParent).map((n) => ({ text: n.querySelector('.sl-note-text').textContent,
     buttons: [...n.querySelectorAll('.sl-note-btn')].map((b) => b.textContent) })));
   h.box = () => page.locator(SIDEBAR);

@@ -1,12 +1,13 @@
 {
   "id": "status-need-you-look",
-  "what": "While a conversation needs the user, the status bar entry has no background of its own and its icon and words are in the theme's chart blue, in a light and a dark theme",
+  "what": "While a conversation needs the user, the status bar entry has no background of its own and its icon and words are in the theme's chart blue, in a light and a dark theme, and in the bar's own text colour on a blue bar such as Light+'s",
   "steps": [
     "status-need-you-look"
   ],
   "looks": [
     "status-need-you-light",
-    "status-need-you-dark"
+    "status-need-you-dark",
+    "status-need-you-light-plus"
   ],
   "settings": [],
   "commands": [],

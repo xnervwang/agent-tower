@@ -425,32 +425,32 @@
   "border-color": "rgba(195, 84, 34, 1)"
  },
  "Claude Code page, light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
   "--cc-clay": "rgba(195, 84, 34, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "Claude Code page, light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
   "--cc-clay": "rgba(195, 84, 34, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "Claude Code page, light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
   "--cc-clay": "rgba(195, 84, 34, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "Claude Code page, light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
   "--cc-clay": "rgba(195, 84, 34, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "Claude Code page, light / running row ::before": {
   "background": "rgba(195, 84, 34, 1)",
@@ -860,32 +860,32 @@
   "border-color": "{--vscode-button-background}"
  },
  "Claude Code page, hc-light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "Claude Code page, hc-light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "Claude Code page, hc-light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "Claude Code page, hc-light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "Claude Code page, hc-light / running row ::before": {
   "background": "{--vscode-progressBar-background}",
@@ -1230,28 +1230,28 @@
   "border-color": "rgba(20, 127, 78, 1)"
  },
  "Codex page, light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "--apb-lead": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "Codex page, light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "--apb-lead": "rgba(20, 127, 78, 1)",
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "Codex page, light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "--apb-lead": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "Codex page, light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "--apb-lead": "rgba(194, 63, 176, 1)",
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "Codex page, light / running row ::before": {
   "background": "rgba(20, 127, 78, 1)",
@@ -1594,32 +1594,32 @@
   "border-color": "{--vscode-button-background}"
  },
  "Codex page, hc-light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "Codex page, hc-light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "Codex page, hc-light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "Codex page, hc-light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "Codex page, hc-light / running row ::before": {
   "background": "{--vscode-progressBar-background}",
@@ -2050,32 +2050,32 @@
   "border-color": "rgba(42, 120, 204, 1)"
  },
  "OpenCode page, light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
   "--oc-deep": "rgba(42, 120, 204, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "OpenCode page, light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
   "--oc-deep": "rgba(42, 120, 204, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "OpenCode page, light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
   "--oc-deep": "rgba(42, 120, 204, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "OpenCode page, light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
   "--oc-deep": "rgba(42, 120, 204, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "OpenCode page, light / running row ::before": {
   "background": "rgba(42, 120, 204, 1)",
@@ -2458,32 +2458,32 @@
   "border-color": "{--vscode-button-background}"
  },
  "OpenCode page, hc-light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "OpenCode page, hc-light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "OpenCode page, hc-light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "OpenCode page, hc-light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "OpenCode page, hc-light / running row ::before": {
   "background": "{--vscode-progressBar-background}",
@@ -2916,32 +2916,32 @@
   "border-color": "rgba(194, 63, 176, 1)"
  },
  "Antigravity page, light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
   "--ag-deep": "rgba(194, 63, 176, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "Antigravity page, light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
   "--ag-deep": "rgba(194, 63, 176, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "Antigravity page, light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
   "--ag-deep": "rgba(194, 63, 176, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "Antigravity page, light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
   "--ag-deep": "rgba(194, 63, 176, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "Antigravity page, light / running row ::before": {
   "background": "rgba(194, 63, 176, 1)",
@@ -3324,32 +3324,32 @@
   "border-color": "{--vscode-button-background}"
  },
  "Antigravity page, hc-light / supervisor label, claude-code lead": {
-  "--apb-lead": "rgba(255, 138, 91, 1)",
-  "background": "rgba(255, 138, 91, 0.12)",
-  "color": "rgba(255, 138, 91, 1)",
+  "--apb-lead": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 0.12)",
+  "color": "rgba(195, 84, 34, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(195, 84, 34, 0.55)"
  },
  "Antigravity page, hc-light / supervisor label, codex lead": {
-  "--apb-lead": "rgba(61, 214, 140, 1)",
-  "background": "rgba(61, 214, 140, 0.12)",
-  "color": "rgba(61, 214, 140, 1)",
+  "--apb-lead": "rgba(20, 127, 78, 1)",
+  "background": "rgba(20, 127, 78, 0.12)",
+  "color": "rgba(20, 127, 78, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(20, 127, 78, 0.55)"
  },
  "Antigravity page, hc-light / supervisor label, opencode lead": {
-  "--apb-lead": "rgba(90, 169, 255, 1)",
-  "background": "rgba(90, 169, 255, 0.12)",
-  "color": "rgba(90, 169, 255, 1)",
+  "--apb-lead": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 0.12)",
+  "color": "rgba(42, 120, 204, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(42, 120, 204, 0.55)"
  },
  "Antigravity page, hc-light / supervisor label, antigravity lead": {
-  "--apb-lead": "rgba(226, 95, 207, 1)",
-  "background": "rgba(226, 95, 207, 0.12)",
-  "color": "rgba(226, 95, 207, 1)",
+  "--apb-lead": "rgba(194, 63, 176, 1)",
+  "background": "rgba(194, 63, 176, 0.12)",
+  "color": "rgba(194, 63, 176, 1)",
   "border": "1px solid {--vscode-contrastBorder}",
-  "box-shadow": "inset 0 0 0 1px rgba(226, 95, 207, 0.55)"
+  "box-shadow": "inset 0 0 0 1px rgba(194, 63, 176, 0.55)"
  },
  "Antigravity page, hc-light / running row ::before": {
   "background": "{--vscode-progressBar-background}",
