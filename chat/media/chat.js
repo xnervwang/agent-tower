@@ -15806,6 +15806,8 @@
     if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {
+    /* The rail goes under the map's shade while the map is open (claude-menu-look.css). */
+    if (rail) rail.toggleAttribute('data-under-shade', bgEl.open);
     if (!bgEl.open) {
       if (soloOpen) { soloOpen = false; drawMap(); }
       setMapTicker();
