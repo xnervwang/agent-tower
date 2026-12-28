@@ -92,12 +92,13 @@ async function run(t) {
     check(!!filled && filled.shown.includes('Message before the result') && filled.wakeWhen === 'failure' && filled.note === NOTE && !filled.wakeWhy
       && filled.hints.some((h) => h.startsWith('Agent Tower adds the result after it')),
     `${NAME}: with the conversation chosen, Wake when (It fails) and Message before the result show, with what Agent Tower adds after the message`, filled);
-    await form.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+    /* Command, Wake, Wake when and the message in sight, for the picture. */
+    await form.evaluate(() => { const x = document.getElementById('wake'); if (x) x.scrollIntoView({ block: 'center' }); }).catch(() => {});
     await sleep(200);
     const formRough = await k.look(form, FORM_LOOK);
     check(formRough.length === 0, `${NAME}: nothing of the form is cut off, overlaps or reaches past its edge`, formRough);
     await shot('scheduled-command-wake-00-form', { on: w.page, features: FEATURES, part: EDITOR,
-      expect: `The New Scheduled Task form in an editor tab: Name "${TASK}", Type with "Run a command" chosen, Command with the echo line in a fixed font, Folder, Time limit 30, Wake with the `
+      expect: `The New Scheduled Task form in an editor tab, scrolled to its middle: Command with the echo line in a fixed font, Folder, Time limit 30, Wake with the `
         + `OpenCode conversation chosen, Wake when "It fails", and "Message before the result" holding "${NOTE}" with a grey line under it saying Agent Tower adds the result after it. `
         + 'Nothing cut off or overlapping.' });
     const saved = await k.saveWake(form, 'New Scheduled Task');
