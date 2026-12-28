@@ -38,7 +38,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. An [Antigravity](antigravity.md#limits) conversation has no temporary conversations, renaming, deleting or account and usage information, and its questions list the answers sent from other windows only while this window has it open. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't start temporary conversations, rename or delete conversations, or view account and usage information. For an Antigravity conversation, a question's list includes answers sent from other windows only while the conversation is open in this window. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
 - In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), a supervisor's suggested answers, and [the answers](conversations-panel.md#your-answers) sent to a question from other windows.

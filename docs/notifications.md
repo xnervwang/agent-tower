@@ -1,6 +1,6 @@
 # Notifications and the status bar
 
-You can see how many conversations need you across all VS Code windows on this machine. In the window you're working in, Agent Tower notifies you when a conversation starts waiting for you or stops with a reply you haven't read. You can also turn on [notifications outside VS Code](#notifications-outside-vs-code) for when you're working in another app.
+You can see how many conversations need you across all VS Code windows on this machine. In the window you're working in, Agent Tower notifies you when an agent pauses for your input or finishes a turn with a reply you haven't read. Turn on [notifications outside VS Code](#notifications-outside-vs-code) to see them while you work in another app.
 
 ![The status bar entry and its hover, listing three conversations that need you](../images/shots/status.png)
 
@@ -119,19 +119,19 @@ To get a notification while you're in another app, turn on [notifications outsid
 
 ## Notifications outside VS Code
 
-Turn on `agentTower.systemNotifications` to get notifications from your operating system while you work in another app. It's off by default. VS Code saves it only in **User** settings on the computer you're using. It covers Claude Code, Codex, OpenCode and Antigravity conversations in Agent Tower. The Claude Code extension uses `claudeCode.systemNotifications` for notifications from its own panel.
+Turn on `agentTower.systemNotifications` to get notifications from your operating system while you work in another app. The setting is off by default and covers Claude Code, Codex, OpenCode and Antigravity conversations in Agent Tower; VS Code saves it only in **User** settings on the computer you're using. The Claude Code extension uses `claudeCode.systemNotifications` for notifications from its own panel.
 
-When no VS Code window on this machine has focus, you get a system notification for each notification Agent Tower [keeps for VS Code](#which-window-shows-a-notification). This includes conversations open in a tab or in the **Agent Tower Chat** sidebar of any of those windows.
+When no VS Code window connected to this machine has focus, your operating system shows each notification Agent Tower [keeps for VS Code](#which-window-shows-a-notification). You get system notifications even for conversations open in a tab or in the **Agent Tower Chat** sidebar of any of those windows.
 
-The [settings for waiting conversations and unread replies](#turn-notifications-off) also control system notifications. A window shows none during its [first 10 seconds](#when-a-notification-is-shown). The [exceptions for unread replies](#when-you-get-no-notification-for-a-reply) apply here too.
+The [settings for waiting conversations and unread replies](#turn-notifications-off) also control system notifications. A window shows no system notifications during its [first 10 seconds](#when-a-notification-is-shown) or when one of the [exceptions for unread replies](#when-you-get-no-notification-for-a-reply) applies.
 
-A window can show a system notification only while it has an Agent Tower page open: a chat tab for any agent, the **Agent Tower Chat** sidebar, or the **Agent Tower - Conversations** list while it's in view. If several windows have a page open, only one shows the notification for a conversation.
+A window can show a system notification only while it has an Agent Tower page open: a chat tab for any agent, the **Agent Tower Chat** sidebar, or the **Agent Tower - Conversations** list. The list must be in view to count. If several windows qualify, only one shows the notification for a conversation.
 
 ### What the system notification says
 
-The notification uses the conversation's title, or the agent's name if the conversation has no title. Agent Tower cuts long titles at a word boundary to at most 60 characters, including the final `…`.
+The notification uses the conversation's title if there is one, or the agent's name otherwise. Agent Tower cuts long titles at a word boundary. The 60-character limit includes the final `…`.
 
-The one-line message uses the same wording as the Claude Code extension's system notifications. For Codex, OpenCode and Antigravity, `<agent>` is the agent's name.
+The one-line message uses the same wording as the Claude Code extension's system notifications. For Codex, OpenCode and Antigravity, you see the matching name in place of `<agent>`.
 
 | The conversation | Claude Code | Codex, OpenCode or Antigravity |
 | --- | --- | --- |
@@ -141,23 +141,23 @@ The one-line message uses the same wording as the Claude Code extension's system
 
 ### When you return to VS Code
 
-Click the system notification to open the conversation and bring its VS Code window to the front, as with [**Open** on a VS Code notification](#open-the-conversation-from-a-notification).
+Whether you click the system notification or choose [**Open** on a VS Code notification](#open-the-conversation-from-a-notification), the conversation opens and its VS Code window comes to the front.
 
-Agent Tower takes the system notification down when any VS Code window on this machine gets focus. It also takes it down when the conversation stops waiting for you, you read the reply, or you turn off `agentTower.systemNotifications`.
+Agent Tower takes the system notification down when any VS Code window connected to this machine gets focus. Agent Tower also clears it when the conversation no longer needs you, when you read the reply, or when you turn off `agentTower.systemNotifications`.
 
-The window you return to still shows the notifications it kept, even if no window had an Agent Tower page open to show a system notification. You see one for each conversation that window doesn't have open, as long as the conversation is still waiting for you or its reply is unread.
+Even if no window had an Agent Tower page open for a system notification, the window you return to shows the notifications it kept. It skips conversations already open there. For each other conversation that still needs your input or has an unread reply, you see one notification.
 
 ### Get notifications from a Remote-SSH window
 
-Agent Tower runs on the remote machine, but the system notification appears on your own computer, where VS Code runs. Only [windows connected to the same machine](#limits) share notifications. A remote conversation can notify you while you work in a local VS Code window because no window connected to that remote machine has focus.
+Agent Tower runs on the remote machine, but the system notification appears on your own computer, where you have VS Code open. Only [windows connected to the same machine](#limits) share notifications. While you work in a local VS Code window, none of the remote windows has focus, so a remote conversation can still notify you.
 
 ### Check notifications on your computer
 
-VS Code on Linux, Windows and macOS gives its pages permission to show notifications. Without that permission, no system notification appears. Agent Tower doesn't ask you for permission itself.
+VS Code on Linux, Windows and macOS gives its pages the permission they need to show system notifications. You don't get a separate prompt from Agent Tower.
 
-On macOS, you choose whether to allow notifications the first time VS Code asks to show them. macOS remembers your answer. If you denied them, turn them on for VS Code in **System Settings** > **Notifications**. A Focus mode such as **Do Not Disturb** holds them back.
+On macOS, you get a permission prompt the first time VS Code tries to show a notification. macOS remembers your answer. If you denied the request, turn on notifications for VS Code in **System Settings** > **Notifications**. Notifications don't appear while a Focus mode such as **Do Not Disturb** is on.
 
-On Windows, check that notifications from VS Code are on in **Settings** > **System** > **Notifications**. **Do not disturb** holds them back. Windows shows notifications for VS Code installations with a Start menu shortcut. The VS Code installer adds one.
+On Windows, check that notifications from VS Code are on in **Settings** > **System** > **Notifications**. Notifications don't appear while **Do not disturb** is on. Windows shows notifications for VS Code installations with a Start menu shortcut, which the installer adds.
 
 On Linux, your desktop session needs a notification service to show system notifications.
 

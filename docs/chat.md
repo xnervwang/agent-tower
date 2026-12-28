@@ -79,7 +79,14 @@ If Agent Tower has no record of a Claude Code conversation, such as one you ran 
 
 ### Where a new chat tab opens
 
-With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a new chat tab in an editor group that holds only chat tabs. Its next choice is a group that holds chat tabs alongside other tabs, such as files, images, diffs, or previews. Agent Tower checks the active group first for each of these two choices. Its third choice is an empty group, but only if the window has just one group. If none of these groups is available, Agent Tower creates a group beside the active one. Agent Tower locks the chosen group unless it also holds other kinds of tabs. The lock sends files you open to other groups. With the setting off, it uses a group that already has chat tabs or falls back to the first group, without creating or locking a group.
+With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower chooses a group for your new chat tab in this order:
+
+1. A group with only chat tabs (active group first).
+2. A group with chat tabs alongside other tabs, such as files, images, diffs, or previews (active group first).
+3. Your window's only group, if it's empty.
+4. A new group beside the active one.
+
+Unless the chosen group also holds other kinds of tabs, Agent Tower locks it so files you open go to other groups. With the setting off, it opens your tab alongside existing chat tabs or in the first group if there are none, without creating or locking a group.
 
 Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in your active editor group when you pick them from the **Conversations** sidebar or the list of conversations shown by **Session History**. The history button in the **Agent Tower Chat** view's title bar opens the same list. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
