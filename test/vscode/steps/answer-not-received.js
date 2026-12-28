@@ -7,7 +7,7 @@ module.exports = {
   window: 'main',
   needs: ['answer-drafted'],
   run: (context) => { with (context) return (async () => { 'use strict';
-    /* It sends the draft that the answer-drafted step leaves in the box. */
+    /* It sends what the answer-drafted step leaves in the box. */
     needs('answer-drafted');
     await src('return src.configure({ canDeliver: false, outcome: { outcome: "submitted" } });');
     await clearToasts();

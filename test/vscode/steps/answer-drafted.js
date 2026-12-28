@@ -47,5 +47,7 @@ module.exports = {
       'once the conversation\'s page in another window sends it from the input box, the list and the status line say it was sent from there, within seconds, and the box is cleared',
       went || { list: await answerLog(answer), says: await answerSays(answer) });
     check(fs.readFileSync(path.join(dir, `${entry.id}.json`), 'utf8') === written, 'and the answer\'s own file is as this window wrote it');
+    /* The answer-not-received step sends what is in the box: the same answer, typed again. */
+    await answer.locator('#text').fill('From the hotfix branch.');
   })(); },
 };
