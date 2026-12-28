@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.18.1 - 2026-12-27
+
+### Changes
+
+- In VS Code's activity bar, the **Agent Files** view's icon is now a row of books instead of the built-in library icon, the same size as Agent Tower's other icons.
+
+### Fixes
+
+- In the **New Scheduled Task** form, the conversation list omits temporary and sub-agent conversations as well as those archived in the session list, even when another VS Code window still lists them. Previously, the form could offer `<title> — Antigravity` for a conversation that was no longer there, so a task created for that conversation was paused on the first run.
+
 ## 2.18.0 - 2026-12-27
 
 ### New
