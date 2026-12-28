@@ -966,7 +966,7 @@ async function turn(t) {
   const resetWhen = await chat.evaluate((ms) => `${new Date(ms).toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${new Date(ms).toLocaleTimeString('en-US', { timeStyle: 'short' })}`,
     SPEND_RESET_SEC * 1000);
   const spendAt = d ? d.rows.findIndex((r) => r[0] === 'Monthly spend:') : -1;
-  check(spendAt > 0 && d.rows[spendAt][1] === '50% left $2.50 of $5.00 used' && JSON.stringify(d.rows[spendAt + 1]) === JSON.stringify(['', `Resets ${resetWhen}`])
+  check(spendAt > 0 && d.rows[spendAt][1] === '50% left$2.50 of $5.00 used' && JSON.stringify(d.rows[spendAt + 1]) === JSON.stringify(['', `Resets ${resetWhen}`])
     && !d.rows.some((r) => r[0] === 'Rate limit:') && requests().some((r) => r.method === 'account/rateLimits/read' && r.params && r.params.threadId === d.conversation),
   'with the thread\'s provider reporting its spend, the card has Monthly spend in place of the rate limits: the share left, what was spent of the limit, and when it resets under it, as Codex\'s /status', d);
   await shot('cx-composer-status-begun', { features: ['codex status dialog', 'codex provider spend'], part: EDITOR,
