@@ -158,6 +158,9 @@ function blockedReason(text) {
 }
 const resultText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p && p.type === 'text' ? String(p.text || '') : '')).join('\n') : '');
 const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code did not answer.') });
+/* The program's answer to a control request it does not know: its error code, or its words for one ("Unsupported
+   control request subtype: …"). */
+const unknownRequest = (e) => !!e && (e.code === 'unsupported_request' || /^Unsupported\b/.test(String(e.message || '')));
 
 /*
  * deps:
@@ -446,7 +449,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       c.sandboxInfo = async () => { try { return dialogs.sandboxDialogOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };
       c.skillsInfo = async (o) => {
         if (o && typeof o === 'object' && o.start === false && (!s.proto || s.proto.closed)) return { skills: [] };
-        try { return { skills: dialogs.skillsOf(await ask(c, 'get_skills_dialog')) }; } catch (e) { return errorOf(e); }
+        /* A program that does not know the request has no skills to list: the dialog lists the commands alone, with no
+           error line, as Claude Code's panel draws it then. */
+        try { return { skills: dialogs.skillsOf(await ask(c, 'get_skills_dialog')) }; } catch (e) { return unknownRequest(e) ? { skills: [] } : errorOf(e); }
       };
       c.setSandboxSetting = (edit) => queued(c, async () => {
         const e = dialogs.sandboxEditOf(edit);
