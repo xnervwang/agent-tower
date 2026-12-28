@@ -77,9 +77,9 @@ You can switch questions and come back to what you typed. While the window stays
 
 The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
 
-Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen and you see the same message above the `Your answers` heading. If no answers are listed, you see the message under the `Row N` line.
+Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen with the same message above the `Your answers` heading; the message appears under the `Row N` line when no answers are listed.
 
-If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer. As with a different question, the list starts empty and shows answers sent since the row asked it this time. If the question repeats while an answer is still on its way, that answer stays in the list.
+If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer. As with a different question, the list starts empty and shows answers sent after the row asks again. An answer already on its way at that point stays in the list.
 
 ### What the status line says
 
@@ -98,7 +98,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 
 ### Your answers
 
-You see `Your answers` below `Row details` and above the answer box when there's at least one answer to this question. The oldest answer is at the top and the newest at the bottom. After about six lines, you can scroll the list without moving the answer box; in a short panel, the list scrolls after fewer lines because it takes up at most 30% of the view's height.
+When the question has at least one answer, you see `Your answers` between `Row details` and the answer box. The oldest answer is at the top and the newest at the bottom. After about six lines, you can scroll the list without moving the answer box. The list takes up at most 30% of the view's height, so fewer lines fit in a short panel before you need to scroll.
 
 The line above each answer's text shows the time and what happened to the answer. Times are in your time zone, as on the status line.
 
@@ -111,13 +111,13 @@ The line above each answer's text shows the time and what happened to the answer
 | `14:05 · Handed over; whether it arrived is not known` | A window took the answer but didn't report whether it arrived. The line changes to `Sent` once the answer appears in the conversation's record. |
 | `14:05 · Sending...` or `14:05 · Opening the conversation...` | Your answer is on its way. |
 
-Answers listed from the conversation's record show as `Sent`. These include answers sent from other VS Code windows on this machine and answers a supervisor passed on. An answer you sent from this window appears only once, even after it's in the record.
+You see `Sent` for answers from the conversation's record, including those sent from other VS Code windows on this machine or passed on by a supervisor. An answer you sent from this window appears only once, even after it's in the record.
 
-If an answer wasn't sent or is still in the conversation's input box, it's listed only in the window where you tried to send it. Once you send a waiting answer from that box, it shows as `Sent` in the other windows too. After you reload the window, **Answer** uses the record to list only the answers that reached the conversation.
+You see unsent answers, including those waiting in the conversation's input box, only in the window where you tried to send them. An answer you send from that box shows as `Sent` in the other windows too. After you reload the window, **Answer** uses the record to list only the answers that reached the conversation.
 
-**Answer** checks the record when you open the question or when the conversation has received a new message from you since the last check, including an answer you sent from another window. If the conversation has been working without a new message from you since the last check, **Answer** checks the record at most once a minute, so an answer passed on by a supervisor can take up to a minute to appear. It also checks after you get a result for an answer you sent and when the row stops asking the question. It checks at most once every 5 seconds.
+**Answer** checks the record when you open the question or when the conversation has received a new message from you since the last check, including an answer you sent from another window. If the conversation is running a turn and no such message has arrived, **Answer** checks the record at most once a minute, so an answer passed on by a supervisor can take up to a minute to appear. It also checks after you get a result for an answer you sent and when the row stops asking the question. Checks are at least 5 seconds apart.
 
-Claude Code, Codex and OpenCode conversations make their records available to **Answer**. An Antigravity conversation does so only while you have it open in this window.
+**Answer** can read the records of Claude Code, Codex and OpenCode conversations. It can read an Antigravity conversation's record only while you have that conversation open in this window.
 
 ## Answer a conversation that is in another window or not running
 
@@ -180,7 +180,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## Restricted Mode
 
-In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box and **Send** are disabled. Suggestions from a supervisor don't appear in the box. **Answer** doesn't read the conversation's record in this mode, so `Your answers` shows only answers sent from this window.
+In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box shows no suggestions from a supervisor and is disabled along with **Send**. **Answer** doesn't read the conversation's record in this mode, so `Your answers` shows only answers sent from this window.
 
 Once you trust the workspace, you can use **Answer** without reloading the window. See [Restricted Mode](known-limits.md#restricted-mode).
 
@@ -194,7 +194,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
-A conversation added by another extension has a brief, takes a supervisor's suggested answers, and lists the answers sent to it from other windows, only if that extension supports them. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension can have a brief, receive suggested answers from a supervisor, and list the answers sent to it from other windows. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 ## See also
 
