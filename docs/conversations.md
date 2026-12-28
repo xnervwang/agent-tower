@@ -324,21 +324,17 @@ Use **Agent Tower: Show Global Conversations** to see what conversations across 
 
 The tab includes conversations open in any VS Code window on this machine, conversations Agent Tower's background process runs, and stopped conversations with a reply you haven't read. In the header, you see counts such as `2 windows · 9 conversations · 2 need you` and can switch between **By project** and **By supervisor**. The tab remembers your view when you close and reopen it.
 
-- Choose **All**, **Needs you**, **Working** or **Hide idle** to filter both views. **Needs you** shows conversations waiting for you to approve a tool call or answer a question. **Hide idle** leaves out `idle` and `not running` conversations.
-- **By project** groups conversations by working folder, with this window's folder first. Conversations from a window with several folders go under their respective folders. A conversation that only the background process runs goes under its own folder.
-- In **By project**, each row shows where the conversation is open: `this window`, `window <name>` (the other window's project name), or `no window`.
-- In **By supervisor**, each [supervisor](supervisor.md) heads a group with its own row, followed by the conversations it leads. Conversations without a supervisor come last under `No lead supervisor`.
-- Click any row's project tag in **By supervisor** to switch to **By project** and scroll to that project's group.
-- The agent's icon beside each title matches the one on the conversation's tab: filled while the conversation's program runs, a frame when it doesn't.
-- On a conversation with a supervisor, click `Supervisor: <name>` to open the supervisor's conversation. A supervisor's own row shows how many conversations it leads with `Supervisor · Leads N`.
-- Each row shows a state from the **Conversations** view (`at a permission prompt`, `needs you`, `working`, `replied, not read` or `idle`) or `not running`. Conversations that need you come first in each group.
-- At a permission prompt, `Approve:` shows the tool and what the call is about. When a conversation is waiting for an answer, `Asks:` shows its question.
-- Other rows show the status the conversation wrote in its work plan's brief. If it hasn't written a status, you see `No status written` and its plan rows in state `doing`.
-- If a conversation runs again more than 5 minutes after writing its status, the status appears in grey followed by `written <age> ago, ran since`.
-- Click a row to select it. The arrow keys move the selection. Double-click a row or press Enter on the selected row to open the conversation in its window and bring that window to the front.
-- On each row, **Agent map** opens the conversation in its [map view](chat.md#agent-map). **Dependencies** opens the [dependency graph](#see-who-waits-on-whom) with that conversation's card selected.
-- The tab uses your VS Code display language, English or Chinese. Titles and the conversations' own statuses appear as written.
-- A narrow tab hides the column showing where each conversation is open. Below about 520 pixels wide, it also hides the row buttons and tags.
+Choose **All**, **Needs you**, **Working** or **Hide idle** to filter both views. **Needs you** shows conversations waiting for you to approve a tool call or answer a question. **Hide idle** leaves out `idle` and `not running` conversations. **By project** groups conversations by working folder, with this window's folder first. If a conversation comes from a window with several folders or runs only in the background process, you see it under its working folder. In **By supervisor**, each [supervisor](supervisor.md) appears in the first row of a group, followed by the conversations it leads. Conversations without a supervisor come last under `No lead supervisor`.
+
+Each row shows a state from the **Conversations** view (`at a permission prompt`, `needs you`, `working`, `replied, not read` or `idle`) or `not running`. Conversations that need you come first in each group. The agent icon beside each title matches the one on the conversation's tab. It's filled while the conversation's program runs and appears as a frame when it doesn't. In **By project**, each row also shows where the conversation is open: `this window`, `window <name>` (the other window's project name), or `no window`.
+
+At a permission prompt, `Approve:` shows the tool and what the call is about. When a conversation is waiting for an answer, `Asks:` shows its question. Other rows show the status the conversation wrote in its work plan's brief. If it hasn't written one, you see `No status written` and its plan rows in state `doing`. When a conversation runs again more than 5 minutes after writing its status, the status appears in grey followed by `written <age> ago, ran since`.
+
+If a conversation has a supervisor, click `Supervisor: <name>` to open the supervisor's conversation. On the supervisor's own row, `Supervisor · Leads N` shows how many conversations it leads. In **By supervisor**, click any row's project tag to switch to **By project** and scroll to that project's group.
+
+Click a row to select it. Use the arrow keys to move the selection. Double-click a row or press Enter on the selected row to open the conversation in its window and bring that window to the front. On each row, **Agent map** opens the conversation in its [map view](chat.md#agent-map), and **Dependencies** opens the [dependency graph](#see-who-waits-on-whom) with that conversation's card selected.
+
+The tab uses your VS Code display language, English or Chinese. You see each conversation's title and status as written. A narrow tab hides the column that shows where each conversation is open. Below about 520 pixels wide, it also hides the row buttons and tags.
 
 ## Reopen a closed conversation
 
