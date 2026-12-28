@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.17.0 - 2026-12-27
+
+### New
+
+- On all chat pages, a "Skills: a · b" line appears under the turn's last reply, to the right of **Copy** and **Bookmark**, only if the agent reads a skill during that turn: each skill's first read adds its name as a link to its `SKILL.md`. On Codex pages, including **Focus** view, a command that reads `SKILL.md` uses the official Codex panel's labels: **Reading \<skill name\> skill** while it runs and **Read \<skill name\> skill** when it finishes. When `agy` reads a skill's `SKILL.md` on an Antigravity page, a **Skill** row shows the skill's name. On Claude Code pages, the **Account and usage** dialog shows the Claude Code panel's **What's contributing to your limits usage?** breakdown by skill, subagent, plugin and MCP server only for accounts that aren't signed in through a cloud provider.
+
+### Changes
+
+- `agentTower.chat.rememberModelPerConversation` and `agentTower.chat.rememberEffortPerConversation` are removed from your configuration.
+- In a supervisor conversation, the supervisor checks what you're asking before passing a message on, and assigns work only when you ask it to. If your intent is unclear, the supervisor treats the message as discussion. For questions and discussion, it answers directly or shows a plan. When the supervisor passes either kind of message to another conversation, it sends the message as a question and asks that conversation to answer without changing anything.
+
+### Fixes
+
+- Each agent's existing conversations reopen with their last model and effort, even if you change either elsewhere or update the defaults. When Agent Tower has no record for a Claude Code conversation, it uses the model from its last reply. If it can't read that model, it uses the settings for new conversations and says so on the chat page.
+
 ## 2.16.0 - 2026-12-27
 
 ### New
