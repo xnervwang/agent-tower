@@ -258,7 +258,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const html = view.pageHtml({ js: 'P.js', css: 'P.css', rowJs: 'R.js', rowCss: 'R.css', noticesJs: 'N.js', csp: 'c', nonce: 'n' });
     eq([html.indexOf('src="N.js"') > 0, html.indexOf('src="N.js"') < html.indexOf('src="P.js"'), fs.existsSync(path.join(root, ...view.NOTICES))], [true, true, true],
       'the Conversations list loads it too, before its own script');
-    const chatJs = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+    /* The text of what chat.js holds, in the files it is cut into. */
+    const chatJs = need('chat/test/ui/page-text.js').script();
     const listJs = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     eq([/window\.SystemNotices\.follow\(/.test(chatJs), /window\.SystemNotices\.follow\(/.test(listJs)], [true, true], 'and both pages start it');
   });
