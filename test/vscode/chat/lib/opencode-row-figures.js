@@ -21,6 +21,7 @@
 const oc = require('./opencode-turns');
 const { readRows } = require('./claude-row-figures');
 const { widthTo } = require('./editor-room');
+const LP = require('./log-place');
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light']]);
 const NARROW = 346;
@@ -100,7 +101,9 @@ async function run(t) {
           `${label}: each figure over ${what} is at the stamp's opacity (--at-stamp-opacity), as its time is`, r && { time: tm && tm.opacity, want: r.want.opacity, parts: r.parts.map((p) => p.opacity) });
       }
       const opts = { features: ['opencode-row-figures'], part: oc.EDITOR,
-        expect: `An OpenCode conversation in ${name} with two turns, under the messages "Read the two lists." and "Read the first list again." (each with the turn it plays folded under Show more). In the first: the words "${WORDS.one}" with a line of small figures after their time, "ctx 10%" first, the same line over the read rows of alpha.txt and beta.txt; a thinking row, the words "${WORDS.two}" and the bash row "List the lists folder", each with "ctx 15%" first; the reply "${WORDS.done}". In the second: the words "${WORDS.again}" and the read row of alpha.txt with the same figures, a cost among them, then "${WORDS.doneAgain}". Every figure in small monospace in the same grey as the time before it. Not: words or a thinking row that show the model alone after their time.` };
+        expect: `An OpenCode conversation in ${name} with two turns, its log at its top, under the messages "Read the two lists." and "Read the first list again." (each with the turn it plays folded under Show more). In the first: the words "${WORDS.one}" with a line of small figures after their time, "ctx 10%" first; the read rows of alpha.txt and beta.txt, each with its name first and no line of times or figures over it, as on a Claude Code page; a thinking row and the words "${WORDS.two}", each with "ctx 15%" first, then the bash row "List the lists folder" with no line over it; the reply "${WORDS.done}". In the second, which can run on below the view (the round jump-to-end button then over the message box): the words "${WORDS.again}" with the same figures, a cost among them, the read row of alpha.txt, then "${WORDS.doneAgain}". Every figure in small monospace in the same grey as the time before it. Not: words or a thinking row that show the model alone after their time, or a line of figures over a call's row.` };
+      /* Two turns are taller than the page: the picture is of the log from its top, the first turn whole. */
+      await LP.logAt(c.f, 'top');
       if (label === 'dark') await shot('opencode-row-figures-01-dark', opts);
       else await shot('opencode-row-figures-02-light', opts);
     }
@@ -126,8 +129,12 @@ async function run(t) {
     const gap = (r) => (r && r.tops.length >= 2 ? Math.round((r.tops[1] - r.tops[0]) * 10) / 10 : null);
     check(gap(words) == null || gap(beside) == null || Math.abs(gap(words) - gap(beside)) <= NEAR,
       `${NARROW} pixels wide: where the line over the words "${WORDS.again}" and the read's beside them wrap, their lines are as far apart`, { words: words && words.tops, read: beside && beside.tops });
+    {
+      const lf = c.f && !c.f.isDetached() ? c.f : await c.again(5000);
+      if (lf) await LP.logAt(lf, 'top');
+    }
     await shot('opencode-row-figures-03-narrow', { features: ['opencode-row-figures'], part: oc.EDITOR,
-      expect: `The OpenCode chat about ${NARROW} pixels wide in Dark 2026 beside an empty group. The lines over the words "${WORDS.one}" and "${WORDS.again}" show the time and "ctx …" and nothing after them; the line over the thinking row wraps, if it must, only between its parts (the time, "ctx …", the model), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, an ellipsis, a scrollbar under the log.` });
+      expect: `The OpenCode chat about ${NARROW} pixels wide in Dark 2026 beside an empty group, its log at its top. The line over the words "${WORDS.one}" shows the time and "ctx …" and nothing after them; the line over the thinking row wraps, if it must, only between its parts (the time, "ctx …", the model), each part whole, nothing running past the conversation's right edge; the second turn, with its words "${WORDS.again}", is further down, in part or out of view. Not: a part split across two lines, an ellipsis, a scrollbar under the log.` });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});

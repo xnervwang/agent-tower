@@ -24,6 +24,7 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const { FILES, WORDS } = require('../helper/stand-in-turns/claude-row-figures');
 const { widthTo } = require('./editor-room');
+const LP = require('./log-place');
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']]);
 const WIDTHS = Object.freeze([346, 393]);
@@ -140,7 +141,9 @@ async function run(t) {
           `${label}: each figure over ${what} is at the stamp's opacity (--at-stamp-opacity), as its time is`, r && { time: tm && tm.opacity, want: r.want.opacity, parts: r.parts.map((p) => p.opacity) });
       }
       const opts = { features: ['claude-row-figures'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name} with two turns. In the first: the words "${WORDS.one}" with "ctx 10% · stand-in-1" after their time and delay, the same line over "${readA}" and "${readB}"; a thinking row, the words "${WORDS.two}" and the row "Bash List the rows folder", each with "ctx 15% · stand-in-1"; the reply "${WORDS.done}" with the turn's line ending "ctx 16% · cost $0.012 · stand-in-1". In the second: the words "${WORDS.again}" and "${readA}" with "ctx 17% · cost $0.012 · stand-in-1", then "${WORDS.doneAgain}". Every figure in small monospace in the same grey or white as the time before it. Not: words that show the model alone after their delay.` };
+        expect: `A Claude Code conversation in ${name} with two turns, its log at its top. In the first: the words "${WORDS.one}" with "ctx 10% · stand-in-1" after their time and delay; the rows "${readA}" and "${readB}", each with its name first and no line of times or figures over it, as the Claude Code panel's new look draws a call's row; a thinking row and the words "${WORDS.two}", each with "ctx 15% · stand-in-1", then the row "Bash List the rows folder" with no line over it; the reply "${WORDS.done}" with the turn's line ending "ctx 16% · cost $0.012 · stand-in-1". In the second, which can run on below the view (the round jump-to-end button then over the message box): the words "${WORDS.again}" with "ctx 17% · cost $0.012 · stand-in-1", the row "${readA}", then "${WORDS.doneAgain}". Every figure in small monospace in the same grey or white as the time before it. Not: words that show the model alone after their delay, or a line of figures over a call's row.` };
+      /* Two turns are taller than the page: the picture is of the log from its top, the first turn whole. */
+      await LP.logAt(c.f, 'top');
       if (label === 'dark') await shot('claude-row-figures-01-dark', opts);
       else if (label === 'light') await shot('claude-row-figures-02-light', opts);
       else await shot('claude-row-figures-03-high-contrast', opts);
@@ -176,8 +179,12 @@ async function run(t) {
         check(!!words && words.tops.length === 1 && gap(beside) != null,
           `${px} pixels wide: the line over the words "${WORDS.again}" keeps one line while the Read's beside them wraps`, { words: words && words.tops, read: beside && beside.tops });
       }
+      if (px === WIDTHS[0]) {
+        const lf = c.f && !c.f.isDetached() ? c.f : await c.again(5000);
+        if (lf) await LP.logAt(lf, 'top');
+      }
       if (px === WIDTHS[0]) await shot('claude-row-figures-04-narrow', { features: ['claude-row-figures'], part: common.EDITOR,
-        expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group. The lines over the words "${WORDS.one}" and "${WORDS.again}" show the time, the delay and "ctx …" and nothing after them, on one line; the line over the thinking row wraps, if it must, only between its parts (the time, the delay, "ctx …", "stand-in-1"), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, an ellipsis, a scrollbar under the log.` });
+        expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group, its log at its top. The line over the words "${WORDS.one}" shows the time, the delay and "ctx …" and nothing after them, on one line; the line over the thinking row wraps, if it must, only between its parts (the time, the delay, "ctx …", "stand-in-1"), each part whole, nothing running past the conversation's right edge; the second turn, with its words "${WORDS.again}", is further down, in part or out of view. Not: a part split across two lines, an ellipsis, a scrollbar under the log.` });
     }
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
