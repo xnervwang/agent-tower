@@ -81,8 +81,6 @@ function readPart({ what, focus, link }) {
   const e = find[what]();
   if (!shown(e)) return { theme, part: null };
   if (focus) e.focus({ preventScroll: true });
-  /* A question's answer draws its ring on the answer round the round button that has the focus, the mode button on
-     the whole button round its select. */
   const drawn = what === 'optionInput' ? e.closest('.q-option') : what === 'mode' ? e.closest('.mode-pick') : e;
   const s = getComputedStyle(drawn);
   const b = drawn.getBoundingClientRect();
@@ -164,17 +162,16 @@ async function run(t) {
       check(!!before && before.a === (before.u <= 0 ? before.n : before.u) - 1, `${name}: Up from the mode button moves the keys to the row before the mode in use`, before);
       await page.keyboard.press('Escape');
       await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
-      /* Opened with the keys, Escape from a row gives them back to the mode button, as the panel's does. */
+      /* When keys opened the menu, Escape from a row gives them back to the mode button, as in the panel. */
       const back = (await c.f.evaluate(readPart, { what: 'mode', focus: false })).part;
-      check(ringed(back, want), `${name}: Escape from the row the keys moved to shuts the menu they opened and gives them back to the mode button, its ring kept`,
+      check(ringed(back, want), `${name}: Escape from that row closes the menu and gives the keys back to the mode button, which keeps its ring`,
         { part: back, active: await c.f.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.className)), want: want.ring });
-      /* The menu opened with the pointer leaves the keys on the button; Down moves them to the row after the mode in use,
-         then the pointer on another row. The click comes from the message box, as when the keys are not on the button. */
+      /* Here the menu is opened with a click from the message box, as when the keys are not on the button. */
       await c.f.focus('#input');
       await c.f.locator('.send-group .mode-pick').first().click();
       await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);
       const pressed = await c.f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, keys: !!document.activeElement && document.activeElement.matches(':focus-visible') }));
-      check(pressed.on === 'mode' && !pressed.keys, `${name}: the mode menu opened with the pointer leaves the focus on the mode button, with no ring of the keys`, pressed);
+      check(pressed.on === 'mode' && !pressed.keys, `${name}: the mode menu opened with the pointer leaves the focus on the mode button, with no focus ring`, pressed);
       await page.keyboard.press('ArrowDown');
       await until(() => c.f.evaluate(() => !!(document.activeElement && document.activeElement.closest('.mode-row'))), 5000, 100);
       const row = (await c.f.evaluate(readPart, { what: 'row', focus: false })).part;
@@ -244,8 +241,8 @@ async function run(t) {
         const p = await keyed(o, 'slash');
         check(ringed(p, want), `${name}: on an OpenCode page, with the keys on it, the / button under the message box is ringed the same way`, { part: p, want: want.ring });
         if (name !== 'Default Dark Modern') continue;
-        /* Its mode menu, which is the Claude Code page's: Enter on the mode button opens it, Tab goes on to its first
-           row with the menu kept open, and Escape gives the keys back to the button. */
+        /* The OpenCode page uses the Claude Code page's mode menu: Enter on the mode button opens it, Tab goes on to its
+           first row with the menu kept open, and Escape gives the keys back to the button. */
         const pick = await until(async () => { const x = (await o.evaluate(readPart, { what: 'mode', focus: false })).part; return x ? x : null; }, 20000, 300);
         if (!check(!!pick, `${name}: the OpenCode page shows its mode button`)) continue;
         await keyed(o, 'mode');
@@ -254,7 +251,7 @@ async function run(t) {
         check(!!opened, `${name}: on an OpenCode page Enter on the mode button opens the mode menu`);
         await page.keyboard.press('Tab');
         const into = await until(() => o.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; const a = rows.indexOf(document.activeElement); return a >= 0 ? { a, n: rows.length } : null; }), 5000, 100);
-        check(!!into && into.a === 0, `${name}: on an OpenCode page Tab from the mode button goes to the menu's first row, the menu kept open`, into);
+        check(!!into && into.a === 0, `${name}: on an OpenCode page Tab from the mode button goes to the menu's first row and the menu stays open`, into);
         await page.keyboard.press('Escape');
         await until(() => o.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
         const back = (await o.evaluate(readPart, { what: 'mode', focus: false })).part;

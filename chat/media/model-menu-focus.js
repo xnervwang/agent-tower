@@ -24,8 +24,8 @@
  * openedBy(menu, how)         the same mark on `menu` opened by `how`, a click no key made
  * wire(how)                   the listeners for Tab, the focus leaving and a press
  *
- * The mode menu of the same pages, as the panel's mode menu: it opens with the keys left on the mode button, and Down,
- * Up, Home and End move them on to a row, which takes the focus, and so does Tab from the button, to the first row.
+ * The mode menu of the same pages works like the panel's: it opens with the keys left on the mode button. Down, Up,
+ * Home and End then move the focus to a row, and Tab from the button moves it to the first row.
  *
  * modeStep(key, at, count)    the index among `count` rows that Down, Up, Home or End moves the keys to from row `at`
  *                             (-1 for none), or undefined for any other key
@@ -142,10 +142,10 @@
     }
   }
 
-  /* how: { rows, holder }. From the mode button `holder` the keys move on from the mode in use (the row marked
-     current), so that Down goes to the row after it and Up to the row before it; from a row, from that row. Tab from the
-     button goes to the first row, as the panel's rows come next after its button; Tab from a row is the page's. A key
-     held with Alt, Ctrl, Meta or Shift, or pressed during composition, is not the menu's. */
+  /* how: { rows, holder }. On the mode button `holder`, Down and Up count from the mode in use (the row marked
+     current); on a row, from that row. Tab from the button goes to the first row, because the panel's rows come right
+     after its button in tab order; Tab from a row is left to the page. So is a key held with Alt, Ctrl, Meta or Shift,
+     or pressed during composition. */
   function modeTarget(e, { rows, holder }) {
     if (!e || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.keyCode === 229) return null;
     const list = rows || [];
