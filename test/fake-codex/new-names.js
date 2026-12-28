@@ -11,11 +11,13 @@
  *   thread/start       a thread with no preview and no name; the stand-in's own answer otherwise
  *   thread/name/set    keeps the name on the thread, answers, and sends thread/name/updated with it
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 function handle(method, params, fake) {
   if (method === 'thread/start') {
     const t = { ...fake.thread(fake.uuid(), params.cwd || '/w'), preview: '', name: null };
     fake.threads.set(t.id, t);
-    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium',
+    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium',
       approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
     return true;
   }

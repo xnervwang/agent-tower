@@ -24,6 +24,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const stateFile = process.env.FAKE_UNDO_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
@@ -107,7 +109,7 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, s[tid]);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } });
+      fake.reply({ thread: t, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } });
       return true;
     }
     case 'thread/resume': {
@@ -115,7 +117,7 @@ function handle(method, params, fake) {
       if (!s[id]) return false;
       const t = threadOf(fake, id, s[id]);
       fake.threads.set(id, t);
-      fake.reply({ thread: t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } });
+      fake.reply({ thread: t, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', approvalPolicy: 'never', sandbox: { type: 'dangerFullAccess' } });
       return true;
     }
     case 'thread/read': {

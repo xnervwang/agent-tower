@@ -6,9 +6,9 @@ The **Agent Files** view lists skills, rules, agents (files that define custom a
 
 ## Open the view
 
-Click the library icon, a row of books, in the activity bar. The icon's title is **Agent Tower - Agent Files**, and so is the side bar it opens.
+Click the **Agent Tower** icon in the activity bar. Below **Work plan**, click the header of the collapsed **Agent Files** section.
 
-If you had moved activity bar icons before this view was added, the library icon may appear above them. Drag it to where you want it.
+The **Agent Files** view stays where you dragged it in an earlier version. If you dragged its old library icon instead, the view is back under the **Agent Tower** icon. To bring a moved view back, drag it onto that icon or run **View: Reset View Locations**, which resets every moved view.
 
 ## What the view lists
 

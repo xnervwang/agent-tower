@@ -22,8 +22,8 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 - [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex, Antigravity and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
 - [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
+- [Agent Files](docs/agent-files.md): the section below **Work plan** under the **Agent Tower** icon, closed until you open it, lists skills, rules, agents, commands and prompts for Claude Code, Codex, Antigravity and OpenCode from your home folder, workspace folders and installed plugins; in this view you can create skills and rules and open, rename or delete files, and files installed by plugins can't be renamed or deleted.
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
-- [Agent Tower - Agent Files](docs/agent-files.md): the **library** icon lists skills, rules, agents, commands and prompts for Claude Code, Codex, Antigravity and OpenCode from your home folder, workspace folders and installed plugins; in this view you can create skills and rules and open, rename or delete files, and files installed by plugins can't be renamed or deleted.
 
 Drag an icon to move it in the activity bar. VS Code remembers the order, and a new icon from an update can land above icons you moved.
 
@@ -34,7 +34,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 ### Bottom panel
 
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
-- [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
+- [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan and see the answers sent to it, or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
 - [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own. The tab also lists [tasks that run a command](docs/scheduled-tasks-commands.md) at set times instead of sending a prompt. Agent Tower saves each command run's output in a log. The tab's badge counts the runs whose results you have not seen. Each row starts with the task's number and says how often it runs. A task's **Show All Runs** opens its whole run history. An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that will receive a prompt from a scheduled task. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
@@ -49,7 +49,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
 - [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, [**Agent Tower: Archive Closed Rows**](docs/work-plan.md#archive-closed-rows), **Agent Tower: Write About This Row in Its Conversation**
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
-- [Agent Tower - Agent Files](docs/agent-files.md): **New Skill**, **New Rule**, **Refresh**; on a row, **Reveal in Folder**, **Copy Path**, **Rename...** and **Delete**
+- [Agent Files](docs/agent-files.md): **New Skill**, **New Rule**, **Refresh**; on a row, **Reveal in Folder**, **Copy Path**, **Rename...** and **Delete**
 
 ### Editor area
 
@@ -100,7 +100,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Work plan](docs/work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](docs/plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](docs/conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands
-- [Notifications and the status bar](docs/notifications.md): when Agent Tower tells you a conversation needs you
+- [Notifications and the status bar](docs/notifications.md): which conversations need you, when VS Code notifies you and how to get system notifications while you work in another app
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed

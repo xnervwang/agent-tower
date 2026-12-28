@@ -15,6 +15,8 @@
  *   thread/read, resume       for FAKE_CODEX_CMP_THREAD: a thread on a model model/list does not give, its rollout
  *                             FAKE_CODEX_CMP_ROLLOUT
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
 const UNLISTED = 'gpt-unlisted';
 
@@ -52,7 +54,7 @@ function handle(method, params, fake) {
     const t = { ...fake.thread(id, '/w'), model: UNLISTED, turns: [], path: process.env.FAKE_CODEX_CMP_ROLLOUT || null };
     fake.threads.set(id, t);
     fake.reply(method === 'thread/read' ? { thread: t }
-      : { thread: t, model: UNLISTED, modelProvider: 'test', reasoningEffort: null, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      : { thread: t, model: UNLISTED, modelProvider: PROVIDER, reasoningEffort: null, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
     return true;
   }
   return false;

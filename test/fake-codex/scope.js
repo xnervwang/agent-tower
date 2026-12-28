@@ -16,6 +16,8 @@
  *                   rows
  */
 const fs = require('fs');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
 const REPLY_LINES = 14;
@@ -35,7 +37,7 @@ function handle(method, params, fake) {
     const s = read();
     s[t.id] = { cwd: t.cwd, texts: [] };
     write(s);
-    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING });
+    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...ASKING });
     return true;
   }
   if (method === 'collaborationMode/list') {
@@ -56,7 +58,7 @@ function handle(method, params, fake) {
         { type: 'agentMessage', id: `a${i}`, text: Array.from({ length: REPLY_LINES }, (_, k) => `Line ${k + 1} of the answer to ${text}.`).join('\n\n') }] }));
     const t = fake.thread(params.threadId, kept.cwd || '/w', turns);
     fake.threads.set(t.id, t);
-    fake.reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING });
+    fake.reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...ASKING });
     return true;
   }
   return false;

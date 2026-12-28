@@ -458,7 +458,8 @@ const SCHEDULE_TOOLS = [
   },
   {
     name: 'schedule_delete', op: 'delete',
-    description: 'Stop a scheduled task this conversation made or that sends to it. It stays in Agent Tower\'s list, paused, for the user to resume or delete.',
+    description: 'Delete a scheduled task this conversation made or that sends to it. One this conversation made is removed. '
+      + 'Any other is paused, and Agent Tower asks the user whether to delete it or keep it.',
     input: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEDULE_ID } },
   },
 ];

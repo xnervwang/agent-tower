@@ -10,8 +10,14 @@ module.exports = {
   run: (context) => { with (context) return (async () => { 'use strict';
     await startWorking([conv('run', 'Running a turn', 'working', 'working'), conv('s-wait', 'Still waits', 'prompt', 'waiting')]);
     await setting('agentTower.workPlanView', false);
-    const gone = await until(async () => !await page.evaluate((re) => [...document.querySelectorAll('.activitybar .action-item .action-label')].some((a) => new RegExp(re).test(a.getAttribute('aria-label') || '')), PLAN_ENTRY), 10000, 300);
-    check(!!gone, 'with agentTower.workPlanView off, the Work plan view goes, and with it the Agent Tower side bar');
+    /* The Agent Files view is in the same side bar, so the side bar and its activity bar entry stay, with that view alone. */
+    await showPlanView();
+    const left = await until(async () => { const r = await page.evaluate((re) => {
+      const box = document.getElementById('workbench.view.extension.agentTower');
+      const bar = [...document.querySelectorAll('.activitybar .action-item .action-label')].some((a) => new RegExp(re).test(a.getAttribute('aria-label') || ''));
+      return { bar, sections: box && box.offsetParent ? [...box.querySelectorAll('.pane > .pane-header')].map((h) => h.getAttribute('aria-label') || '') : null };
+    }, PLAN_ENTRY); return r.bar && r.sections && r.sections.length === 1 && /^Agent Files/.test(r.sections[0]) ? r : null; }, 10000, 300);
+    check(!!left, 'with agentTower.workPlanView off, the Work plan view goes, and the Agent Tower side bar and its activity bar entry stay with the Agent Files view alone', left);
     await setting('agentTower.workPlanView', true);
     await showPlanView();
     check(!!await until(async () => !!await planRows() || !!await welcome('agentTower.workPlan'), 10000, 300), 'turned back on, it is there again');

@@ -1,0 +1,13 @@
+{
+  "id": "claude-caching-off",
+  "what": "The warning on top of a Claude Code message box that a variable such as DISABLE_PROMPT_CACHING, or a model family's DISABLE_PROMPT_CACHING_OPUS, turns prompt caching off, worded from the variables the program gets as it starts, with × (Don't show again) keeping it away for good, a new conversation included (held by the unit checks test/parts/96ox-claude-caching-off.js and test/parts/96oxa-claude-caching-vars.js)",
+  "steps": [
+    "claude-caching-off"
+  ],
+  "looks": [
+    "claude-caching-off-01-shown"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

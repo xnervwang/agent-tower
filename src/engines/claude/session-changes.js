@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The files a Claude Code conversation changed with its file tools (Edit, Write, MultiEdit, NotebookEdit), each as it
- * was before the conversation first changed it and as it is on disk now, as Claude Code's own panel shows them in its
- * session changes: a multi-file diff, and the lines added and removed beside the conversation's title. A change a shell
- * command made is not seen, as Claude Code's panel does not see one either.
+ * The files a Claude Code conversation changed, each as it was before the conversation first changed it and as it is on
+ * disk now, as Claude Code's own panel shows them in its session changes: a multi-file diff, and the lines added and
+ * removed beside the conversation's title. They are the files of its file tools (Edit, Write, MultiEdit, NotebookEdit),
+ * and those its shell commands changed in a git repository in auto or bypass permissions mode (command-changes.js).
  *
  * What a file was before comes from the first of these that has it:
  *   - the program's file checkpoints: the copy it keeps of a file before the session first changes it, under
@@ -20,6 +20,12 @@
  *     call (originalFile, original_file for NotebookEdit, originalFileContents for MultiEdit), and for a Write of a new
  *     file (type 'create') no file. The transcript leaves the text out of a large file; the live message has it.
  * The earliest record of a file decides; one whose text is not known leaves the file's state 'unknown'.
+ * A command's copy (command-copies.jsonl beside the checkpoints, kept by command-changes.js or by Claude Code's panel)
+ * says what a file was when a command first changed it, with the time the command started; between it and any other
+ * record of the file the earlier one decides, as Claude Code's panel takes the earliest. A copy names the file by its
+ * real path, which is shown under the conversation's folder when it lies in it, so that a file both a file tool and a
+ * command changed is one file. A file only commands changed is left out where it cannot be compared (not text, too
+ * large, unknown or a link), as the panel leaves it out, where a file tool's is listed so.
  *
  * A transcript is read on from where the count before stopped, CHUNK bytes at a time and without blocking, so that a
  * transcript of any size costs a piece and its longest record, not its size: only the lines that hold a call's
@@ -36,6 +42,7 @@ const fs = require('fs');
 const path = require('path');
 const { countLines } = require('./line-diff');
 const { checkpointOf, textOf: textOfBuf, MAX_BYTES } = require('./checkpoint-diff');
+const { readCopies, COPIES } = require('./command-changes');
 
 const MAX_FILES = 2000;
 const PATH_KEYS = Object.freeze(['filePath', 'file_path', 'notebook_path', 'notebookPath']);
@@ -79,6 +86,7 @@ function textOf(buf, stamp = '') {
   const text = textOfBuf(buf);
   return text === null ? { binary: true, stamp } : { text, stamp };
 }
+const isLink = (file) => { try { return fs.lstatSync(file).isSymbolicLink(); } catch (_) { return false; } };
 
 /*
  * opts:
@@ -124,10 +132,17 @@ function createSessionChanges(opts) {
     const dir = configDir ? configDir() : '';
     return !!dir && path.extname(file) === '.md' && path.dirname(file) === path.join(dir, 'plans');
   };
+  /* The files a record other than a command's copy names. */
+  const byTools = new Set();
   const offer = (file, b) => {
     if (!file || isPlanFile(file)) return;
+    if (!b.command) byTools.add(file);
     const had = known.get(file);
     if (!had) { if (known.size < MAX_FILES) known.set(file, b); return; }
+    if (had.command || b.command) {
+      if ((b.at || Infinity) < (had.at || Infinity)) known.set(file, b);
+      return;
+    }
     if (isCheckpoint(had) || isCheckpoint(b)) {
       if (madeBefore(had, b)) return;
       if (madeBefore(b, had) || !isCheckpoint(had) || (isCheckpoint(b) && (b.version || 0) < (had.version || 0))) known.set(file, b);
@@ -219,11 +234,37 @@ function createSessionChanges(opts) {
       if (!had || v < had.v) stems.set(m[1], { v, n });
     }
     for (const [file, b] of known) {
-      if (b.kind === 'backup' || b.fromSnapshot) continue;
+      if (b.kind === 'backup' || b.fromSnapshot || b.command) continue;
       const hit = stems.get(backupStem(file));
       if (hit) offer(file, { kind: 'backup', file: path.join(dir, hit.n), version: hit.v, at: b.at });
     }
   };
+  /* The real path `p` as it lies under the conversation's folder, when it does and that folder's path has links in
+     it; else `p`. */
+  let realCwd = { of: '', real: '' };
+  const shownOf = (p) => {
+    const base = cwd();
+    if (!base) return p;
+    if (realCwd.of !== base) { let real = base; try { real = fs.realpathSync.native(base); } catch (_) { real = base; } realCwd = { of: base, real }; }
+    if (realCwd.real === base) return p;
+    const rel = path.relative(realCwd.real, p);
+    return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? path.join(base, rel) : p;
+  };
+  /* The copies of the files commands changed, read again whenever their list has changed. */
+  let copiesRead = '';
+  const readCommandCopies = () => {
+    const dir = path.join(configDir() || '', 'file-history', sessionId());
+    const list = path.join(dir, COPIES);
+    let stamp = '';
+    try { const st = fs.statSync(list); stamp = `${list}:${st.size}:${st.mtimeMs}`; } catch (_) { return; }
+    if (stamp === copiesRead) return;
+    copiesRead = stamp;
+    for (const l of readCopies(list).lines) {
+      offer(shownOf(l.path), l.name === null ? { kind: 'none', at: l.at, command: true } : { kind: 'backup', file: path.join(dir, l.name), at: l.at, command: true });
+    }
+  };
+  /* Whether only commands changed `file`. */
+  const byCommandsAlone = (file, b) => !!b.command && !byTools.has(file);
 
   /* The text file `file` was before: { text } , { none }, { unknown } or { tooLarge }/{ binary }. */
   const beforeOf = (b) => {
@@ -240,12 +281,14 @@ function createSessionChanges(opts) {
 
   const compareOne = (file, b) => {
     const now = readNow(file);
-    const key = `${identity(b)}|${now.stamp || (now.missing ? 'missing' : '')}`;
+    const alone = byCommandsAlone(file, b);
+    const key = `${alone ? 'c:' : ''}${identity(b)}|${now.stamp || (now.missing ? 'missing' : '')}`;
     const kept = counted.get(file);
     if (kept && kept.key === key) return kept.row;
     const was = beforeOf(b);
     let row;
-    if (was.unknown) row = { path: file, state: 'unknown', added: 0, removed: 0 };
+    if (alone && (was.unknown || was.tooLarge || was.binary || now.tooLarge || now.binary || isLink(file))) row = { path: file, state: 'unchanged', added: 0, removed: 0 };
+    else if (was.unknown) row = { path: file, state: 'unknown', added: 0, removed: 0 };
     else if (was.tooLarge || now.tooLarge) row = { path: file, state: 'tooLarge', added: 0, removed: 0 };
     else if (was.binary || now.binary) row = { path: file, state: 'binary', added: 0, removed: 0 };
     else if (was.none && now.missing) row = { path: file, state: 'unchanged', added: 0, removed: 0 };
@@ -263,6 +306,7 @@ function createSessionChanges(opts) {
     running = Promise.resolve().then(async () => {
       await readTranscripts();
       findBackups();
+      readCommandCopies();
       const files = [];
       for (const [file, b] of known) { const row = compareOne(file, b); if (row.state !== 'unchanged') files.push(row); }
       files.sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0));
@@ -300,6 +344,7 @@ function createSessionChanges(opts) {
     async text(file) {
       await readTranscripts();
       findBackups();
+      readCommandCopies();
       const b = known.get(String(file || ''));
       if (!b) return null;
       const row = compareOne(file, b);

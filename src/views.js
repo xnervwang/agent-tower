@@ -25,6 +25,7 @@ const folders = require('./folders');
 const sourceIcons = require('./sourceicons');
 const { AnswerView, questionKey } = require('./answer-view');
 const answers = require('./answers');
+const { messagesOf } = require('./answer-log');
 const tempWords = require('./temp-words');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
@@ -62,6 +63,9 @@ const REFRESH_MS = 30000;
  * again, a home folder on a network file system, or a file that arrived while no conversation it could go to was open.
  */
 const ANSWER_POLL_MS = 2000;
+/* How long a source has to give a conversation's messages for the Answer view's list of answers (OpenCode's runs a
+   program to read them). */
+const USER_MESSAGES_MS = 20000;
 /* The messages folder is also read on this interval, in case fs.watch() misses a change: well under the 15 seconds
    a request waits for a window to take it (shared/plugin/hooks/messaging.py). */
 const MESSAGE_POLL_MS = 1000;
@@ -404,7 +408,8 @@ function create(host, opts = {}) {
   const windowId = `${Date.now().toString(36)}-${require('crypto').randomBytes(4).toString('hex')}`;
   const shared = (name) => path.join(opts.home || sharedHome(), name);
   const notifySettings = () => ({ enabled: cfg().get('notifications.enabled', true) !== false,
-    finished: cfg().get('notifications.finished', true) !== false, waiting: cfg().get('notifications.waiting', true) !== false });
+    finished: cfg().get('notifications.finished', true) !== false, waiting: cfg().get('notifications.waiting', true) !== false,
+    system: cfg().get('systemNotifications', false) === true });
   /* A change in which conversations wait, or for what, goes into the session list at once, and the count is taken from
      the list, so that a row's dot and the count change together. */
   let waitsSaid = '[]';
@@ -436,11 +441,26 @@ function create(host, opts = {}) {
      the session list has it as temporary: a stop of such a conversation is not announced (src/attention.js). */
   const ledOf = (it) => typeof host.stewardsOf === 'function' && host.stewardsOf(it.sourceId, it.sessionId).length > 0;
   const temporaryOf = (it) => !!listed && typeof listed.isTemporary === 'function' && listed.isTemporary(it.sourceId, it.sessionId) === true;
+  /* The pages that put up the notifications of the operating system (src/system-notices.js), which the chat pages link
+     themselves to through the core; a test without the core's host has none. */
+  const noticePages = host.systemNotices || null;
   const needs = keep(attention.createAttention({ dir: shared(attention.ATTENTION_DIR), windowId, focused: windowFocused,
     lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), led: ledOf, temporary: temporaryOf, settings: notifySettings, canWrite: trusted, show: notify,
-    paint: paintAttention, several: () => registry.size > 1, log: say,
+    paint: paintAttention, several: () => registry.size > 1, log: say, system: noticePages,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
+  /* A click on a notification of the operating system opens the conversation as Open on a notification here does
+     (openAnywhere, below), and brings this window to the front when it opened here: the click came from outside VS Code,
+     and a window that shows the conversation comes to the front of its own accord. */
+  if (noticePages) {
+    keep(noticePages.onClick((n) => {
+      Promise.resolve().then(async () => {
+        const it = needs.all().find((x) => x.sourceId === n.sourceId && x.sessionId === n.sessionId) || {};
+        const r = await openAnywhere({ sourceId: n.sourceId, sessionId: n.sessionId, title: it.title || n.title || '', cwd: it.cwd || '' });
+        if (r === 'here') windowOpen.bringToFront(vscode, say, process.platform, context.globalStorageUri, opts.frontRun);
+      }).catch((e) => say('attention: ' + ((e && e.message) || e)));
+    }));
+  }
   /* This window has nothing on the screen when a source's entry for it says no page has reported in for a while (an
      extension host kept alive after its computer slept, while a new window took over). */
   const OPEN_MS = 2000;
@@ -915,6 +935,7 @@ function create(host, opts = {}) {
      so does its row in the Conversations view (refreshConversations). */
   let alarms = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
+    systemNotices: noticePages,
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
     alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
@@ -1477,6 +1498,16 @@ function create(host, opts = {}) {
       if (!trusted()) { answerView.setRestricted(true); return; }
       if (!q.running && !canTake(q.sourceId, q.sessionId)) { answerStopped(q, text).catch((e) => say('answer: ' + ((e && e.message) || e))); return; }
       sendAnswer(q, text);
+    },
+    /* The user's messages in the question's conversation, from its source's userMessages() (docs/protocol.md), for
+       the list of answers sent to it; null from a source without it, or one that has not answered in time. */
+    history: (q) => {
+      const read = sources.optional(registry.get(q.sourceId), 'userMessages');
+      if (!read || !trusted()) return Promise.resolve(null);
+      let timer = null;
+      const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), USER_MESSAGES_MS); });
+      return Promise.race([Promise.resolve().then(() => read(q.sessionId)).then(messagesOf, () => null), late])
+        .finally(() => clearTimeout(timer));
     },
   });
   const sendAnswer = (q, text, ticket) => {
@@ -2212,6 +2243,10 @@ function create(host, opts = {}) {
     if (e.affectsConfiguration(`${CONFIG}.conversationsView`) || e.affectsConfiguration(`${CONFIG}.workPlanView`)
       || e.affectsConfiguration(`${CONFIG}.notifications`)) refreshConversations(true);
     if (e.affectsConfiguration(`${CONFIG}.messages`)) sayMax();
+    /* Turned on, the pages say their permission again: it can have changed while nothing asked them. */
+    if (e.affectsConfiguration(`${CONFIG}.systemNotifications`) && noticePages && notifySettings().system) {
+      try { noticePages.ask(); } catch (err) { say('attention: ' + ((err && err.message) || err)); }
+    }
   }));
   const tick = setInterval(() => {
     askAll();

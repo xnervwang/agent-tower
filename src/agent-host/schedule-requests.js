@@ -32,7 +32,8 @@
  *   create   name, prompt, one of every_minutes, cron and at (YYYY-MM-DDTHH:MM in tz), tz, catch_up,
  *            expires_in_days (more than 0, at most MAX_DAYS; seven when left out), max_run_minutes
  *   update   id, revision (the current one when left out), and any of create's
- *   delete   id: the scheduler stops the task rather than removes it
+ *   delete   id: the scheduler removes a task the caller made ({ outcome: 'deleted' }) and stops one that only sends to
+ *            it ({ outcome: 'stopped', status, waitsForUser }: true while it waits for the user to delete it or keep it)
  *   list     nothing
  *
  * A request older than MAX_AGE_MS when taken is refused as stale; the tool waits less than that. What is left behind (an
@@ -186,7 +187,9 @@ function createScheduleRequests(deps) {
     if (op === 'delete') {
       if (Object.keys(call).some((k) => k !== 'thread' && k !== 'id' && given(call, k))) return refused('unknown: delete takes only id');
       const r = s.remove({ id: String(call.id || '') }, by);
-      return r.refused ? refused(r.refused) : { outcome: 'stopped', id: String(call.id), status: r.state ? r.state.status : '' };
+      if (r.refused) return refused(r.refused);
+      if (r.deleted) return { outcome: 'deleted', id: String(call.id) };
+      return { outcome: 'stopped', id: String(call.id), status: r.state ? r.state.status : '', waitsForUser: r.waitsForUser === true };
     }
     if (conv.trusted === false) return refused('untrusted: the user does not trust this conversation\'s folder');
     const fields = fieldsOf(call, op, { now, zone: typeof req.zone === 'string' ? req.zone : '' });

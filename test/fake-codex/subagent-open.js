@@ -10,6 +10,8 @@
  * thread/turns/list read it either way; a sub-agent of the earlier kind (no agent path) resumes on its own. A turn
  * "run-child" in the parent makes the v2 sub-agent run a turn, reported under the sub-agent's own thread.
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 const PARENT = '01a2aaaa-0000-7000-8000-000000000001';
 const CHILD = '01a2aaaa-0000-7000-8000-000000000002';
 const EARLIER = '01a2aaaa-0000-7000-8000-000000000003';
@@ -37,7 +39,7 @@ const turnsOf = (id) => (id === CHILD || id === EARLIER ? TURNS : []);
 
 function resumed(fake, id) {
   loaded.add(id);
-  fake.reply({ thread: { ...threadOf(fake, id), turns: [] }, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING });
+  fake.reply({ thread: { ...threadOf(fake, id), turns: [] }, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...ASKING });
 }
 
 function runChild(fake, threadId, turnId) {

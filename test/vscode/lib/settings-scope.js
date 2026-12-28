@@ -18,6 +18,9 @@ const APPLICATION = Object.freeze([
   'agentTower.webviewRequestLimit',
   /* Beside the supervisors' table, which every window shares (src/supervisors/notice-batch.js). */
   'agentTower.supervisors.noticeBatchMinutes',
+  /* As Claude Code's own claudeCode.systemNotifications: the notifications show on the computer the user sits at, a
+     remote window's too (src/system-notices.js). */
+  'agentTower.systemNotifications',
   'agentTower.chat.openCodeModels',
   'agentTower.chat.scheduledTasks',
   'agentTower.chat.scheduledNewConversations',

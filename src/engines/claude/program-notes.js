@@ -25,6 +25,17 @@
  *   system model_refusal_fallback   The model refused and the program reran the turn on a fallback model. refusalOf()
  *                      reads which messages it retracted (`retracted_message_uuids`), and refusalWords() builds the
  *                      text of the panel's band.
+ *   system informational, tag prompt_caching_off or prompt_caching_partly_off   The program says that a variable such
+ *                      as DISABLE_PROMPT_CACHING, or one for a model family such as DISABLE_PROMPT_CACHING_OPUS, turns
+ *                      prompt caching off, for every model or for some (the second tag). The program decides it and
+ *                      words it; cachingOffOf() reads the tag and the words. The panel shows them in a warning over
+ *                      the message box, not as a line in the conversation, until the program ends. The program sends
+ *                      it only to a process with the panel's entry point, which the engine's programs do not have, so
+ *                      the engine words the same warning itself from the variables the program reads
+ *                      (cachingOffFrom()), and the program's own words take its place when it sends them.
+ *   result credential_expires_at   When the sign-in the program uses expires. expiresAtOf() reads it; the panel warns
+ *                      over the message box in the last 3 days before a claude.ai sign-in expires, at the later of this
+ *                      time and the loginExpiresAt of `claude auth status --json` (signInStatusOf()).
  */
 const fs = require('fs');
 const path = require('path');
@@ -281,6 +292,56 @@ function noticeOf(msg) {
   return { key: msg.key, text: str(msg.text, 2000).trim(), id: str(msg.uuid, 200) };
 }
 
+/* The tags of the informational messages that say prompt caching is off: for every model, and for some. */
+const CACHING_OFF_TAGS = Object.freeze(['prompt_caching_off', 'prompt_caching_partly_off']);
+/* Reads such a message as { tag, text }, its words with their bidirectional controls written out, as the panel's
+   warning shows them; null for any other message and for one without words. */
+function cachingOffOf(msg) {
+  if (!msg || msg.type !== 'system' || msg.subtype !== 'informational' || !CACHING_OFF_TAGS.includes(msg.tag)) return null;
+  const text = plainWords(msg.content, 2000).trim();
+  return text ? { tag: msg.tag, text } : null;
+}
+
+/* The variables that turn prompt caching off, as the program reads them: for every model, then for each model family. */
+const CACHING_VARS = Object.freeze(['DISABLE_PROMPT_CACHING', 'DISABLE_PROMPT_CACHING_OPUS', 'DISABLE_PROMPT_CACHING_SONNET', 'DISABLE_PROMPT_CACHING_HAIKU',
+  'DISABLE_PROMPT_CACHING_FABLE', 'DISABLE_PROMPT_CACHING_MYTHOS']);
+/* Whether a variable's value turns its switch on, as this engine takes it: 1, true, yes or on. */
+const switchOn = (v) => typeof v === 'string' && ['1', 'true', 'yes', 'on'].includes(v.trim().toLowerCase());
+/*
+ * The warning that prompt caching is off, from `valueOf(name)`, the value the program gets for a variable (undefined
+ * for none): { tag, text, names } with the names of the variables that are on, the tag prompt_caching_off when
+ * DISABLE_PROMPT_CACHING is one of them and prompt_caching_partly_off when only a model family's are; null when none
+ * is. The words are the program's: "Prompt caching is off, so requests can be slower and cost more. If that isn't
+ * intended, remove <names> from your settings or environment, then restart your editor.", with " for some models"
+ * after "off" when only a model family's are on, whichever model the conversation uses, and the names joined by ", "
+ * in this list's order.
+ */
+function cachingOffFrom(valueOf) {
+  const names = CACHING_VARS.filter((n) => { try { return switchOn(valueOf(n)); } catch (_) { return false; } });
+  if (!names.length) return null;
+  const all = names.includes(CACHING_VARS[0]);
+  const text = `Prompt caching is off${all ? '' : ' for some models'}, so requests can be slower and cost more. If that isn't intended, remove ${names.join(', ')} from your settings or environment, then restart your editor.`;
+  return { tag: all ? 'prompt_caching_off' : 'prompt_caching_partly_off', text, names };
+}
+
+/* What `claude auth status --json` printed (`stdout`), as the panel reads it: { loggedIn, authMethod, apiProvider,
+   loginExpiresAt }, loginExpiresAt '' when it gives no time; null for output that is not such an object. */
+function signInStatusOf(stdout) {
+  let d;
+  try { d = JSON.parse(String(stdout || '')); } catch (_) { return null; }
+  if (!obj(d)) return null;
+  const at = typeof d.loginExpiresAt === 'string' ? d.loginExpiresAt.trim().slice(0, 64) : '';
+  return { loggedIn: d.loggedIn === true, authMethod: str(d.authMethod, 60), apiProvider: str(d.apiProvider, 60), loginExpiresAt: Number.isFinite(Date.parse(at)) ? at : '' };
+}
+
+/* The time a result says the program's sign-in expires (credential_expires_at), as the program gives it; '' for a
+   message of another kind, and for one whose time does not read as one. */
+function expiresAtOf(msg) {
+  if (!msg || msg.type !== 'result' || typeof msg.credential_expires_at !== 'string') return '';
+  const at = msg.credential_expires_at.trim().slice(0, 64);
+  return Number.isFinite(Date.parse(at)) ? at : '';
+}
+
 /* What Claude Code's panel says when the program refused fast mode because no usage credits are available. If fast
    mode was turned off, it shows the program's text followed by FAST_OFF_AFTER, or FAST_OFF when there is no text. If
    fast mode could not be turned off, it shows FAST_STILL_ON. */
@@ -375,4 +436,4 @@ function refusalWords(r, models = []) {
 }
 
 module.exports = { NO_AUTH, SIGN_IN_FAILED, TROUBLESHOOTING, authStatusOf, sameAuth, createStartClock, rateLimitOf, windowsOf, withWindows, heldWindows, windowsOfUsage, WINDOWS, LIMIT_TYPES,
-  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
+  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, CACHING_OFF_TAGS, cachingOffOf, CACHING_VARS, cachingOffFrom, signInStatusOf, expiresAtOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };

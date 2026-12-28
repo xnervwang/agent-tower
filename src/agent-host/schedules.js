@@ -22,6 +22,8 @@
  *   schedules.update { id, revision, patch }   { revision }, { conflict: the current revision } or { refused }
  *   schedules.delete { id }               { deleted: true } or { refused }
  *   schedules.pause / resume { id }       { state } or { refused }
+ *   schedules.keep { id }                 { state } or { refused }: the user's Keep of a task its conversation asked to
+ *                                         delete, put back as resume puts it; one not paused so is left as it is
  *   schedules.runNow { id }               { runId } or { refused }: refused while the task waits for approval
  *   schedules.approve / reject { id, revision }   { state }, { conflict } or { refused }
  *   schedules.pauseAll {}                 { paused: n }
@@ -115,6 +117,14 @@
  * nothing once no editor keeps a copy of Agent Tower (launcher.js kept()): its uninstall hook did not run, and
  * holdsHost() is false then, so the host ends as idle.
  *
+ * A model's delete of a task its conversation did not make pauses the task (scheduler.js stopFor), and the user is asked
+ * whether to delete it or keep it, in one window: the window action 'scheduleAsk' (src/scheduled-tasks/window.js) goes
+ * to the windows one at a time, and the first that shows the notification answers 'shown' at once, which the core
+ * keeps in the task's state (asked()), so that no other window, nor a host started later, shows it again. While no
+ * window can show it, it waits in that state: it is tried when the model asks, when more windows are connected than at
+ * the last try, and every ASK_RETRY_MS while one is connected, looked at every ASK_MS. The user's Delete in the
+ * notification is schedules.delete, and Keep schedules.keep.
+ *
  * The models' requests: the scheduled-task tools of the conversations (schedule_* in Codex and OpenCode,
  * schedule-task.py in Claude Code) write theirs into <base>/schedules/requests/, which schedule-requests.js takes, the
  * calls behind them confirmed from the conversations' own events (checks.js createScheduleChecks()). What the host knows
@@ -128,7 +138,7 @@
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
  * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
- * 0 for none) and tempShared (the session list's folder the keeper writes in).
+ * 0 for none), tempShared (the session list's folder the keeper writes in), askMs and askRetryMs.
  *
  * No editor API here.
  */
@@ -146,6 +156,10 @@ const STOP_WAIT_MS = 20e3;
 const ARCHIVE_MS = 60e3;
 /* The states of a conversation that still runs. */
 const STILL_RUNS = Object.freeze(['working', 'waiting', 'background']);
+/* How often an ask of the user no window has shown is looked at, and how long it waits to be tried again while the
+   same windows are connected. */
+const ASK_MS = 2000;
+const ASK_RETRY_MS = 60e3;
 
 function create(opts = {}) {
   return (api) => {
@@ -215,6 +229,7 @@ function create(opts = {}) {
       /* A task whose new conversations are temporary has them deleted when it goes, by the user's Delete or on its own
          as a one-time task days after it ran. */
       onRemoved: (task) => { if (task && task.target && task.target.temporary === true) temps.taskDeleted(task.id); },
+      onAsk: () => { askSoon(); },
       onRetire: (task, keys) => {
         try { store.addArchive(task.id, keys); } catch (e) { say(`scheduled tasks: keeping the conversations of task ${task.id} to archive: ${(e && e.message) || e}`); return; }
         say(`scheduled tasks: ${keys.length} conversation${keys.length === 1 ? '' : 's'} of task ${task.id} to archive`);
@@ -426,6 +441,7 @@ function create(opts = {}) {
       api.handle('schedules.delete', changing((a) => removed(a))),
       api.handle('schedules.pause', changing((a) => scheduler.pause(a || {}))),
       api.handle('schedules.resume', changing((a) => resumed(a || {}))),
+      api.handle('schedules.keep', changing((a) => scheduler.keep(a || {}))),
       api.handle('schedules.runNow', (a) => scheduler.runNow(a || {})),
       api.handle('schedules.approve', changing((a) => scheduler.approve(a || {}))),
       api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
@@ -505,6 +521,47 @@ function create(opts = {}) {
     const archiveTimer = setInterval(() => { archiveSoon(); }, Number(opts.archiveMs) > 0 ? Number(opts.archiveMs) : ARCHIVE_MS);
     if (typeof archiveTimer.unref === 'function') archiveTimer.unref();
 
+    /* ---------- the user's answer a model's delete waits for ---------- */
+    let asking = null, askAgain = false;
+    /* Whether an ask may wait for a window (true at first, for those an earlier host left), and the last try: when, and
+       with how many windows connected. */
+    let askPending = true, askTried = { at: 0, windows: 0 };
+    const askRetryMs = Number(opts.askRetryMs) > 0 ? Number(opts.askRetryMs) : ASK_RETRY_MS;
+    async function askDue() {
+      const due = scheduler.asks();
+      askPending = due.length > 0;
+      const windows = Number(safe(() => api.windows())) || 0;
+      if (!due.length || !(windows > 0) || typeof api.windowAction !== 'function') return;
+      askTried = { at: now(), windows };
+      for (const a of due) {
+        const t = a.target && typeof a.target === 'object' ? a.target : {};
+        const title = String((conversationOf(a.key) || {}).title || (t.key === a.key ? t.title || '' : '')).slice(0, 200);
+        let got = null;
+        try { got = await api.windowAction('scheduleAsk', { id: a.id, number: a.number, name: a.name, key: a.key, title, from: a.from, target: t }, {}); } catch (_) { got = null; }
+        if (got && got.outcome === 'shown') {
+          if (scheduler.asked(a.id, a.at)) say(`scheduled tasks: a window asks the user whether to delete task ${a.id}, which ${a.key} asked to delete`);
+        } else say(`scheduled tasks: no window could ask the user about task ${a.id} yet${got && got.reason ? ` (${got.reason})` : ''}`);
+      }
+      askPending = scheduler.asks().length > 0;
+    }
+    function askSoon() {
+      askPending = true;
+      if (asking) { askAgain = true; return asking; }
+      asking = (async () => {
+        do { askAgain = false; await askDue(); } while (askAgain);
+      })().catch((e) => say(`scheduled tasks: asking the user: ${(e && e.message) || e}`)).finally(() => { asking = null; });
+      return asking;
+    }
+    /* An ask waiting for a window is tried once more windows are connected than at the last try, or once that try is
+       askRetryMs old. */
+    const askTimer = setInterval(() => {
+      if (!askPending || asking) return;
+      const windows = Number(safe(() => api.windows())) || 0;
+      if (!(windows > 0)) { askTried = { at: askTried.at, windows: 0 }; return; }
+      if (windows > askTried.windows || now() - askTried.at >= askRetryMs) askSoon();
+    }, Number(opts.askMs) > 0 ? Number(opts.askMs) : ASK_MS);
+    if (typeof askTimer.unref === 'function') askTimer.unref();
+
     /* What the host knows of the conversation behind a model's request. */
     function conversationOf(key) {
       let rec = null;
@@ -557,6 +614,7 @@ function create(opts = {}) {
       temps,
       dispose() {
         clearInterval(archiveTimer);
+        clearInterval(askTimer);
         tempHold.dispose();
         temps.dispose();
         for (const s of subs) s.dispose();
@@ -569,4 +627,4 @@ function create(opts = {}) {
   };
 }
 
-module.exports = { create, LIST_CUT_AT, ARCHIVE_MS, STOP_WAIT_MS };
+module.exports = { create, LIST_CUT_AT, ARCHIVE_MS, STOP_WAIT_MS, ASK_MS, ASK_RETRY_MS };

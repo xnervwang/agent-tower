@@ -6,6 +6,12 @@
 
 - To run a command at set times instead of sending a prompt, choose **Run a command** under **Type** in the scheduled task form and enter the command, the folder it runs in and a time limit. You can read each run's output log with **Open Log** and stop a run in progress with **Stop**; a VS Code window warns you when a run fails. [Tasks that run a command](docs/scheduled-tasks-commands.md) do not wake a conversation, and you can disable them by turning off `agentTower.chat.scheduledCommands` (on by default).
 
+## 2.19.3 - 2026-12-28
+
+### Changes
+
+- On Codex pages, a long-running MCP tool call now shows its latest progress message, such as `Scanning 12 of 30 partitions`, beside its name. The message goes away when the result arrives or the turn ends.
+
 ## 2.19.2 - 2026-12-28
 
 ### Fixes

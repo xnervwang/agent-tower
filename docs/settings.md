@@ -13,6 +13,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.notifications.enabled` | `true` | User or Workspace | [Notifications and the status bar](notifications.md#turn-notifications-off) |
 | `agentTower.notifications.finished` | `true` | User or Workspace | [Notifications and the status bar](notifications.md#turn-notifications-off) |
 | `agentTower.notifications.waiting` | `true` | User or Workspace | [Notifications and the status bar](notifications.md#turn-notifications-off) |
+| `agentTower.systemNotifications` | `false` | User | [Notifications and the status bar](notifications.md#notifications-outside-vs-code) |
 | `agentTower.webviewRequestLimit` | `ask` | User | [VS Code's request limit](request-limit.md#when-agent-tower-asks) |
 | `agentTower.sessions.archiveAfterDays` | `14` | User or Workspace | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
 | `agentTower.sessions.deleteArchived` | `true` | User or Workspace | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |

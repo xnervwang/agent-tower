@@ -1,0 +1,14 @@
+{
+  "id": "codex-goal-no-words",
+  "what": "/goal with no words on a Codex page while a model Codex lists takes the persistent effort, as Codex's composer has it: the Goal row reads Now uses Persistent mode for long-running tasks, with › while the conversation's model does not take that effort, and picked it lists the models that do, as /persistent does, the box empty and not in goal mode; with the conversation's own model at Persistent it lists nothing, and the message sent next goes to Codex as the task at the persistent effort, with no goal set and no Sent as goal under it (held by the unit checks chat/test/ui/codex-goal-bare.test.js and chat/test/host/codex-goal-bare.test.js)",
+  "steps": [
+    "cx-judge"
+  ],
+  "looks": [
+    "cxj2-goal-row",
+    "cxj4-goal-task"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

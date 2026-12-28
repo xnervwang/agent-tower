@@ -211,7 +211,7 @@ function statusOf(task, state, machine = '') {
       const why = String(s.pausedReason || 'user');
       const word = why.split(':')[0].trim();
       if (word === 'user') return { text: 'Paused', tone: 'warn', auto: false };
-      /* A model's delete of its own task stops it; the user resumes or deletes it. */
+      /* A model's delete of a task its conversation did not make stops it; the user deletes it or keeps it. */
       if (word === 'model') return { text: 'Paused: its conversation asked to stop it', tone: 'warn', auto: false };
       return { text: `Paused: ${reasonText(why)}`, tone: 'bad', auto: true };
     }

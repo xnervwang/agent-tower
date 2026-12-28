@@ -28,6 +28,9 @@ module.exports = {
       'Send hands the conversation the answer with its row and question, through the window that shows it', got);
     const sent = await until(async () => { const s = await answerSays(answer); return /^Sent at \d\d:\d\d\.$/.test(s.status) && s; }, 15000, 300);
     check(!!sent && sent.text === '', 'and the view says when it was sent and empties the box', sent || await answerSays(answer));
+    const listed = await until(async () => { const l = await answerLog(answer); return l.items.length === 1 && l; }, 15000, 300);
+    check(!!listed && listed.between && listed.head === 'Your answers' && /^\d\d:\d\d · Sent$/.test(listed.items[0].when) && listed.items[0].text === 'From main.',
+      'between the question and the box, the answer is listed with when it was sent and that it was sent', listed || await answerLog(answer));
     await look('answer-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them where the view is narrow. No error text.' }, pane('agentTower.answer'));
   })(); },
 };

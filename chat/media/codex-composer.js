@@ -6,9 +6,9 @@
 /*
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
- * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
- * account's usage, the banner of Codex's Windows sandbox setup, a new
- * conversation's first message held back while Codex reads the settings of its folder, the card of a
+ * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model, of the
+ * account's usage and of a model provider's monthly spend near or at its limit, the banner of Codex's Windows
+ * sandbox setup, a new conversation's first message held back while Codex reads the settings of its folder, the card of a
  * connector or plugin Codex suggests, the line shown while the work plan plugin is set up, and
  * the card that asks to trust the work plan hooks; and around
  * approvals, the suggestion of Approve
@@ -114,16 +114,17 @@
   /*
    * The "+" menu's rows, as Codex's composer has them: the Add group (Files and folders, where the conversation takes
    * files, else Images; Goal; Plan mode; Sketch), the Plugins group, and Files, whose row starts a search for files.
-   * `adds` says which of the Add group's rows the page offers: { files, goal, plan, planOn, sketch }. `sketch` is
-   * Sketch's row (media/sketch.js plusRow) on a page that offers it now, and false elsewhere, such as the sidebar's home
-   * page.
+   * `adds` says which of the Add group's rows the page offers: { files, goal, goalWords, plan, planOn, sketch }.
+   * `goalWords` are Goal's words while the page's Goal row stands for Persistent mode (media/page-extras.js goalWords),
+   * '' or none for Codex's usual ones. `sketch` is Sketch's row (media/sketch.js plusRow) on a page that offers it now,
+   * and false elsewhere, such as the sidebar's home page.
    */
   function plusItems({ images = false, plugins = [], adds = null } = {}) {
     const a = adds && typeof adds === 'object' ? adds : {};
     const out = [];
     if (a.files) out.push({ kind: 'action', id: 'files', group: 'Add', name: 'Files and folders', description: '', icon: 'attach' });
     else if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
-    if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' });
+    if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: typeof a.goalWords === 'string' && a.goalWords ? a.goalWords : 'Set a goal to keep pursuing', icon: 'target' });
     if (a.plan) out.push({ kind: 'action', id: 'plan', group: 'Add', name: 'Plan mode', description: a.planOn ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'lightbulb' });
     if (a.sketch && typeof a.sketch === 'object') out.push(a.sketch);
     /* A plugin's row has the plugin's own icon where it has one (a data: URL from the host), else Codex's mark. */
@@ -248,6 +249,13 @@
     if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return d.toLocaleTimeString('en-US', { timeStyle: 'short' });
     return d.toLocaleString('en-US', { timeStyle: 'short', dateStyle: 'medium' });
   }
+  /* When a model provider's monthly limit resets, as Codex's page writes it in its /status and its spend banner: the
+     day and the time ("Dec 31, 2026 at 4:00 PM"), in the page's time zone; '' for none. */
+  function spendWhen(ms) {
+    if (!(Number(ms) > 0)) return '';
+    const d = new Date(ms);
+    return `${d.toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${d.toLocaleTimeString('en-US', { timeStyle: 'short' })}`;
+  }
   /* Whether a usage banner put away for one reset (epoch milliseconds, or null for none) is the one for another, as
      Codex takes resets within five seconds of each other for the same. */
   const upsellSameReset = (a, b) => (a == null || b == null ? a == null && b == null : Math.abs(Number(a) - Number(b)) <= 5000);
@@ -277,6 +285,19 @@
         detail: `(${Math.round(c.used).toLocaleString('en-US')} used / ${kfmt(c.window)})` });
     }
     const limits = Array.isArray(s.limits) ? s.limits : [];
+    /* A model provider's spend takes the place of the rate limits, as on Codex's /status: Monthly spend with the share
+       left and what was spent of the limit, or what was spent and No limit, then when it resets on a line of its own. */
+    const sp = s.spend && typeof s.spend === 'object' && typeof s.spend.used === 'string' ? s.spend : null;
+    if (sp) {
+      if (sp.unlimited) rows.push({ kind: 'text', label: 'Monthly spend:', value: `${sp.used} used · No limit` });
+      else {
+        const left = Math.max(0, Math.min(100, Math.round(Number(sp.remainingPercent) || 0)));
+        rows.push({ kind: 'bar', label: 'Monthly spend:', left, value: `${left}% left`, detail: `${sp.used} of ${sp.limit} used` });
+      }
+      const when = spendWhen(sp.resetsAt);
+      if (when) rows.push({ kind: 'more', value: `Resets ${when}` });
+      return rows;
+    }
     const sections = new Set();
     for (const l of limits) {
       if (l.section && !sections.has(l.section)) { sections.add(l.section); rows.push({ kind: 'section', label: l.section }); }
@@ -1065,7 +1086,57 @@
       box.append(icon('dashboard'), words, acts);
       deps.dock.insertBefore(box, overBox());
       upsellBox = box;
+      /* The model provider's spend banner goes before it, as on Codex's composer. */
+      if (spendBox) box.hidden = true;
     }
+
+    /* ---- the banner of the model provider's monthly spend ---- */
+
+    /* As Codex's composer draws its gateway banner over the message box, in the usage banner's layout: at 70% and 85%
+       of a finite limit (the host's 'codexSpend' { kind: 'warning' }) the usage icon, "You’re approaching the
+       <provider> spending limit", how much was used and when the limit resets, and Dismiss, which the host keeps for
+       that limit and billing period until the next threshold; once the provider says the limit is reached (kind
+       'reached'), "<provider> spending limit reached", when sending can go on, and Check again, which has the host read
+       the spend anew. While it shows, the backend's usage banner waits behind it. */
+    let spendBox = null;
+    const SPEND_WORDS = Object.freeze({
+      warning: (b) => `You\u2019re approaching the ${b.name} spending limit`,
+      warningDetail: (b, when) => `You\u2019ve used at least ${b.threshold}% of your monthly limit.${when ? ` It resets on ${when}.` : ''}`,
+      reached: (b) => `${b.name} spending limit reached`,
+      reachedDetail: (when) => `You can send again when the limit resets${when ? ` on ${when}` : ''}, or ask your administrator to raise it.`,
+      dismiss: 'Dismiss',
+      check: 'Check again',
+    });
+    function showSpend(b) {
+      if (spendBox) spendBox.remove();
+      spendBox = null;
+      if (upsellBox) upsellBox.hidden = false;
+      const reached = !!b && b.kind === 'reached';
+      if (!b || (!reached && (b.kind !== 'warning' || !b.key))) return;
+      const name = String(b.name || 'model provider');
+      const when = spendWhen(b.resetsAt);
+      const box = el('div', `cx-upsell cx-spend${reached ? ' reached' : ''}`);
+      box.setAttribute('role', 'status');
+      const words = el('div', 'cx-upsell-words');
+      words.append(el('div', 'cx-upsell-title', reached ? SPEND_WORDS.reached({ name }) : SPEND_WORDS.warning({ name })),
+        el('div', 'cx-upsell-desc', reached ? SPEND_WORDS.reachedDetail(when) : SPEND_WORDS.warningDetail(b, when)));
+      const acts = el('div', 'cx-upsell-acts');
+      const act = el('button', 'secondary', reached ? SPEND_WORDS.check : SPEND_WORDS.dismiss);
+      act.type = 'button';
+      act.addEventListener('click', () => {
+        if (reached) { api.postMessage({ type: 'codexSpendRead', fresh: true }); return; }
+        api.postMessage({ type: 'codexSpendDismiss', key: b.key, threshold: b.threshold });
+        showSpend(null);
+      });
+      acts.append(act);
+      if (!reached) box.append(icon('dashboard'));
+      box.append(words, acts);
+      deps.dock.insertBefore(box, overBox());
+      spendBox = box;
+      if (upsellBox) upsellBox.hidden = true;
+    }
+    /* As Codex's page reads the spend again whenever its window gets the focus. */
+    if (typeof window === 'object' && window && typeof window.addEventListener === 'function') window.addEventListener('focus', () => api.postMessage({ type: 'codexSpendRead' }));
 
     /* ---- waiting for the work plan plugin ---- */
 
@@ -1947,6 +2018,15 @@
         for (const r of statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())) {
           if (r.kind === 'section') { grid.append(el('div', 'cx-status-section', r.label)); continue; }
           if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); grid.append(gap); continue; }
+          /* A second line of the row above, under its value in the quiet colour. */
+          if (r.kind === 'more') {
+            const none = el('span', 'cx-status-label', '');
+            none.setAttribute('aria-hidden', 'true');
+            const more = el('span', 'cx-status-value');
+            more.append(el('span', 'cx-status-detail', r.value));
+            grid.append(none, more);
+            continue;
+          }
           const label = el('span', 'cx-status-label', r.label);
           const value = el('span', `cx-status-value${r.warn ? ' warn' : ''}`);
           if (r.kind === 'ids') {
@@ -2079,6 +2159,8 @@
           showTrustAsk(m.ask && typeof m.ask === 'object' ? m.ask : null);
         } else if (m.type === 'codexUpsell') {
           showUpsell(m.upsell && typeof m.upsell === 'object' && Array.isArray(m.upsell.ctas) ? m.upsell : null);
+        } else if (m.type === 'codexSpend') {
+          showSpend(m.banner && typeof m.banner === 'object' ? m.banner : null);
         } else if (m.type === 'codexBuffering') {
           buffering = { retry: m.retry === true, off: m.off === true };
           paintNudges();
@@ -2122,7 +2204,7 @@
     };
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, spendWhen, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
     upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, STATUS_LOW, STATUS_CHATS_SHOWN,
     NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, bufferingMenuAt, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create,
     matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED, winSandboxWords, WIN_SANDBOX_WORDS, WIN_SANDBOX_ERRORS };

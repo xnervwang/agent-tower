@@ -17,6 +17,7 @@
  *   update(id, revision, patch)   { revision } or { conflict: revision now }
  *   remove(id)                    { deleted: true }
  *   pause(id), resume(id)         the task's new state
+ *   keep(id)                      the task's new state: the user's Keep of a task its conversation asked to delete
  *   runNow(id)                    { runId }, refused for a task that waits for approval
  *   stopRun(id)                   { stopping: runId }: the run under way of a task that runs a command is asked to stop
  *   approve(id, revision), reject(id, revision)
@@ -67,6 +68,7 @@ function createClient({ link, log = () => {} }) {
     remove: byId('delete'),
     pause: byId('pause'),
     resume: byId('resume'),
+    keep: byId('keep'),
     runNow: byId('runNow'),
     stopRun: byId('stopRun'),
     approve: (id, revision) => decide('approve', id, revision),
