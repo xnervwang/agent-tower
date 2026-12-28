@@ -5,17 +5,18 @@
 'use strict';
 /*
  * Where the keys go when the mode menu of a Claude Code or OpenCode page opens, as in the Claude Code panel's mode
- * menu (media/model-menu-focus.js modeStep and modeTarget, their wiring in media/chat.js openModeMenu, and the mode
- * button's look in media/claude-model-pill.css): the menu opens with the keys left on the mode button, without the
- * ring of the keys when the pointer opened it; Down and Up move them from the button to the row after or before the mode
- * in use, round at the ends, Home and End to the first and the last row, and from a row on to the next; Tab from the
- * button to the first row; Enter and Space on the button shut the menu with the keys left there; Escape gives them
- * back to the mode button when keys opened the menu and to the message box when the pointer did; Shift+Tab on the
- * button moves the mode on as Shift+Tab in the message box does (stepMode), the menu staying open on the mode it moved
- * to. The button takes the ghost button's fill under the pointer and while its menu is open, the fill's edge while it is
- * open, the keyboard's ring round the whole button and, in a high contrast theme, a dashed ring of the focus colour
- * under the pointer. The window steps claude-menu-hover, claude-focus-ring and cards-mode open the menu and press the
- * keys.
+ * menu. The code is modeStep and modeTarget in media/model-menu-focus.js, their wiring in openModeMenu in
+ * media/chat.js, and the mode button's look in media/claude-model-pill.css.
+ *
+ * The menu opens with the keys left on the mode button, with no focus ring when the pointer opened it. From the button,
+ * Down and Up move them to the row after or before the mode in use, wrapping at the ends; Home and End move them to the
+ * first and last row. Tab from the button moves them to the first row. Enter and Space on the button close the menu with the keys left there. Escape gives them back to the
+ * mode button when keys opened the menu, and to the message box when the pointer did. Shift+Tab on the button moves
+ * the mode on as Shift+Tab in the message box does (stepMode), and the menu stays open on the new mode.
+ *
+ * Under the pointer and while its menu is open, the button has the ghost button's fill. The focus ring goes round the whole button, and in a high contrast theme a dashed ring of the
+ * focus colour shows under the pointer. The window steps claude-menu-hover, claude-focus-ring and cards-mode open the
+ * menu and press the keys.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,16 +45,16 @@ function partOf(from, to) {
   return PAGE.slice(a, b);
 }
 
-/* Rows of a mode menu, the one at `current` the mode in use. */
+/* Rows of a mode menu; the row at index `current` is the mode in use. */
 const rowsOf = (n, current) => Array.from({ length: n }, (_, i) => ({ name: `row ${i}`, classList: { contains: (c) => c === 'current' && i === current } }));
 const press = (key, target, more = {}) => ({ key, target, ...more });
 
-test('Down and Up go round the rows, Home and End to the ends; any other key, or no rows, goes nowhere', () => {
+test('Down and Up wrap round the rows and Home and End go to the ends; any other key, or an empty menu, gives no row', () => {
   assert.equal(MF.modeStep('ArrowDown', 1, 4), 2);
   assert.equal(MF.modeStep('ArrowDown', 3, 4), 0, 'from the last row to the first');
   assert.equal(MF.modeStep('ArrowUp', 1, 4), 0);
   assert.equal(MF.modeStep('ArrowUp', 0, 4), 3, 'from the first row to the last');
-  assert.equal(MF.modeStep('ArrowDown', -1, 4), 0, 'with no row to go on from, Down to the first');
+  assert.equal(MF.modeStep('ArrowDown', -1, 4), 0, 'with no current row, Down goes to the first');
   assert.equal(MF.modeStep('ArrowUp', -1, 4), 3, 'and Up to the last');
   assert.equal(MF.modeStep('Home', 2, 4), 0);
   assert.equal(MF.modeStep('End', 0, 4), 3);
@@ -61,11 +62,11 @@ test('Down and Up go round the rows, Home and End to the ends; any other key, or
   assert.equal(MF.modeStep('ArrowDown', 0, 0), undefined);
 });
 
-test('from the mode button the keys go on from the mode in use; from a row, from that row', () => {
+test('from the mode button the keys move relative to the mode in use, and from a row relative to that row', () => {
   const holder = { name: 'button' };
   const rows = rowsOf(4, 3);
   const to = (key, target, more) => MF.modeTarget(press(key, target, more), { rows, holder });
-  assert.equal(to('ArrowDown', holder), rows[0], 'Down from the button: the row after the mode in use, the last, is the first');
+  assert.equal(to('ArrowDown', holder), rows[0], 'Down from the button when the mode in use is the last row: the first row');
   assert.equal(to('ArrowUp', holder), rows[2], 'Up from the button: the row before the mode in use');
   assert.equal(to('Home', holder), rows[0]);
   assert.equal(to('End', holder), rows[3]);
@@ -75,7 +76,7 @@ test('from the mode button the keys go on from the mode in use; from a row, from
   assert.equal(none.name, 'row 0', 'no mode in use: Down from the button to the first row');
 });
 
-test('a key held with another, pressed during composition, or on anything but the button and the rows is not the menu\'s', () => {
+test('a key held with another, pressed during composition, or on anything but the button and the rows is left to the page', () => {
   const holder = { name: 'button' };
   const rows = rowsOf(4, 1);
   for (const more of [{ shiftKey: true }, { altKey: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }, { keyCode: 229 }]) {
@@ -87,13 +88,13 @@ test('a key held with another, pressed during composition, or on anything but th
   assert.equal(MF.modeTarget(press('ArrowDown', holder), { rows: [], holder }), null);
 });
 
-test('the menu opens with the keys on the mode button, with no ring of the keys when the pointer opened it', () => {
+test('the menu opens with the keys on the mode button, with no focus ring when the pointer opened it', () => {
   const open = partOf('function openModeMenu(byPointer) {', 'function closeModeMenu(refocus) {');
   assert.match(open, /const at = MF \? modeSelect : /, 'the mode button where the page has media/model-menu-focus.js');
   assert.match(open, /if \(at && \(byPointer \|\| document\.activeElement !== at\)\) at\.focus\(\{ preventScroll: true, \.\.\.\(byPointer \? \{ focusVisible: false \} : \{\}\) \}\);/);
-  assert.match(open, /modePick\.setAttribute\('aria-expanded', 'true'\);/, 'the button says its menu is open, which its look goes by');
-  assert.match(PAGE, /if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'a press of the button opens it as by the pointer');
-  /* MF is the file's on any page but Codex's, declared before the mode menu. */
+  assert.match(open, /modePick\.setAttribute\('aria-expanded', 'true'\);/, 'the button sets aria-expanded, which its look depends on');
+  assert.match(PAGE, /if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'a click on the button opens it as opened by the pointer');
+  /* MF is model-menu-focus.js's API on every page except Codex's, and is declared before the mode menu. */
   assert.ok(PAGE.indexOf("const MF = LOOK === 'panel' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
   assert.ok(at('model-menu-focus.js') < at('chat.js'), 'the file before chat.js');
 });
@@ -112,12 +113,12 @@ test('keys on the button while the menu is open: to a row, Enter and Space shut 
   assert.match(rows, /const to = MF \? MF\.modeTarget\(e, \{ rows, holder: modeSelect \}\) : null;/, 'from a row the same keys, Home and End too');
 });
 
-test('Tab from the mode button goes to the first row; from a row, or with Shift or another key held, it is not the menu\'s', () => {
+test('Tab from the mode button goes to the first row; from a row, or with Shift or another key held, it is left to the page', () => {
   const holder = { name: 'button' };
   const rows = rowsOf(4, 2);
   const to = (target, more) => MF.modeTarget(press('Tab', target, more), { rows, holder });
   assert.equal(to(holder), rows[0], 'the first row, as the panel\'s rows come next after its button, not the mode in use');
-  assert.equal(to(rows[0]), null, 'Tab between the rows is the page\'s');
+  assert.equal(to(rows[0]), null, 'Tab between the rows is left to the page');
   assert.equal(to(rows[3]), null);
   for (const more of [{ shiftKey: true }, { altKey: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }]) {
     assert.equal(to(holder, more), null, JSON.stringify(more));
@@ -156,21 +157,22 @@ test('Escape gives the keys back to the mode button when keys opened the menu, t
   const pointer = buttonKeys({ byKeys: false });
   pointer.key('Escape');
   assert.deepEqual(pointer.seen, [['box']], 'opened with the pointer: back to the message box');
-  /* A pick and a press of the button with the menu open still give the keys to the message box, however it opened. */
+  /* Picking a mode, or pressing the button while the menu is open, gives the keys to the message box however the menu
+     opened. */
   const picked = buttonKeys({ byKeys: true });
   picked.closeModeMenu(true);
   assert.deepEqual(picked.seen, [['box']]);
   const shut = buttonKeys({ byKeys: true });
   shut.closeModeMenu(false);
   assert.deepEqual(shut.seen, [], 'shut leaving the focus where it is');
-  /* The menu's rows send Escape the same way (opened with the keys, a row has them when Escape is pressed). */
+  /* The menu's rows handle Escape the same way. */
   const rows = partOf("modeMenu.addEventListener('keydown', (e) => {", "document.addEventListener('mousedown'");
   assert.match(rows, /e\.key === 'Escape'\) \{\s*e\.preventDefault\(\);\s*e\.stopPropagation\(\);\s*closeModeMenu\('back'\);/);
   const open = partOf('function openModeMenu(byPointer) {', 'function modeButtonKey(e) {');
   assert.match(open, /modeByKeys = !byPointer;/, 'the menu keeps how it was opened');
 });
 
-test('Tab on the mode button goes into the menu, which stays open; Shift+Tab moves the mode on with the menu kept open on it', () => {
+test('Tab on the mode button goes into the menu, which stays open; Shift+Tab moves the mode on and the menu stays open', () => {
   const tab = buttonKeys({ byKeys: true });
   const t = tab.key('Tab');
   assert.ok(t.prevented);
@@ -179,17 +181,17 @@ test('Tab on the mode button goes into the menu, which stays open; Shift+Tab mov
   const set = buttonKeys({ byKeys: true, stepped: 'set' });
   const s = set.key('Tab', { shiftKey: true });
   assert.ok(s.prevented, 'the keys stay on the button');
-  assert.deepEqual(set.seen, [['stepMode'], ['render']], 'the mode moved on, the menu drawn again on it');
+  assert.deepEqual(set.seen, [['stepMode'], ['render']], 'the mode moved on and the menu redrawn');
   assert.equal(set.menu.hidden, false, 'and still open');
   assert.equal(set.pick.expanded, 'true');
   const asked = buttonKeys({ byKeys: true, stepped: 'asked' });
   const a = asked.key('Tab', { shiftKey: true });
   assert.ok(a.prevented);
   assert.equal(asked.menu.hidden, true, '"Switch to bypass permissions?" in its place: the menu shut under the question');
-  assert.deepEqual(asked.seen, [['stepMode']], 'the question takes the keys itself');
+  assert.deepEqual(asked.seen, [['stepMode']], 'the question takes the focus itself');
   const none = buttonKeys({ byKeys: true, stepped: '' });
   const n = none.key('Tab', { shiftKey: true });
-  assert.ok(!n.prevented, 'no mode to move on to: Shift+Tab goes on as the page\'s');
+  assert.ok(!n.prevented, 'no mode to move on to: Shift+Tab is left to the page');
   assert.equal(none.menu.hidden, true);
   const held = buttonKeys({ byKeys: true, stepped: 'set' });
   held.key('Tab', { shiftKey: true, ctrlKey: true });
@@ -197,7 +199,7 @@ test('Tab on the mode button goes into the menu, which stays open; Shift+Tab mov
   assert.equal(held.menu.hidden, true);
 });
 
-test('Shift+Tab moves the mode on from the message box and from the mode button through the one stepMode', () => {
+test('Shift+Tab moves the mode on from the message box and from the mode button through the same stepMode', () => {
   const src = partOf('  function stepMode() {', '  /* The pill\'s icon is the mode\'s');
   /* Without the Claude Code page's run of presses (MPK, claude-mode-picks.test.js checks it). */
   const make = new Function('optionSels', 'C', 'modeOption', 'CL', 'Event', 'MPK', 'modeCycle', 'stepCycle', `${src}\nreturn stepMode;`);
@@ -229,7 +231,7 @@ test('Shift+Tab moves the mode on from the message box and from the mode button 
   assert.match(keys, /const stepped = stepMode\(\);/);
 });
 
-test('the mode button: the ghost fill under the pointer and while open, the fill\'s edge while open, the rings', () => {
+test('the mode button: the ghost fill under the pointer and while open, the fill\'s edge while open, and the focus rings', () => {
   assert.equal(of(`${PICK}:is(:hover, [aria-expanded="true"])`).background, 'var(--cc-ghost-hover)', 'as the model button\'s');
   assert.equal(of(`${PICK}[aria-expanded="true"]:not(.auto-edit)`)['box-shadow'], 'inset 0 0 0 1px var(--cc-fill-border)', 'the mode\'s own edge kept');
   const ring = of(`${PICK}:has(> #mode:focus-visible)`);

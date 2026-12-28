@@ -80,6 +80,29 @@
  *   keep          a draft and a scroll position kept when the page is closed and opened again        C5.03 C5.04
  *   tabwalk       Tab from the message box twelve times on three states, the focus at each stop     C6.01 C6.03
  *   escask        Escape on a question card                                                          C6.02
+ *   askrows       in a new conversation with its transcript kept, the stand-in's ask turn for each   —
+ *                 case (one question, two, several answers, notes, Other, Escape; fewer with
+ *                 AGENT_TOWER_CHAT_CC_PROBE_ASK_CASES): its card, then the page as the turn runs on
+ *                 and once it has ended, each with Focus view off and on (askState(): the card, the
+ *                 question rows, the call rows, Focus view's folded rows and their dots, the working
+ *                 line); then the conversation closed and opened again, and the window reloaded and
+ *                 it opened again, each case's turn pictured with Focus view off and on
+ *   askrows-side  the same in the side bar, about 300px wide                                          —
+ *   askwait       a question of two waiting: read at once and after 20 s, then with the page behind a —
+ *                 new file for AGENT_TOWER_CHAT_CC_PROBE_ASK_HIDE_MS (330 s), back, answered, as the
+ *                 turn runs on, and once it has ended; the working line's words and time at each
+ *   askwait-close  the same with the tab closed for a minute and the conversation opened again        —
+ *   askwait-reload the same with the window reloaded and the conversation opened again               —
+ *                 The ask probes run Agent Tower's conversations in the conversation host, as
+ *                 agentTower.chat.runInBackground has them by default (the window reloaded to turn it on
+ *                 before each and off after), and read each moment into <side>-ask.json, with
+ *                 whether the log is at its end
+ *   ends          in a new conversation with Focus view on, the stand-in's ends turn for each case    —
+ *                 (ENDS.cases; fewer with AGENT_TOWER_CHAT_CC_PROBE_ENDS_CASES): commands, a read, a
+ *                 plan and a question that fail, are refused by auto mode, are declined or stopped
+ *                 (Escape), alone and mixed; each turn's folded row read into <side>-ends.json: its
+ *                 words, classes and data attributes, and its dot read from a picture of it, filled
+ *                 or a ring and its colour
  *   keys          Ctrl+Escape and Meta+Escape to an editor and back, Ctrl+N and Meta+N on a tab      C6.04 C6.05
  *   keys-side     Ctrl+Escape and Meta+Escape with the page in the side bar                          C6.04 (side bar)
  *   focusview     Ctrl+Alt+F on the page, twice                                                      C6.06 C8.02
@@ -156,6 +179,12 @@
  *                 one and with two queued, each page has the working line before the queued messages, and Agent
  *                 Tower's line ends over the first of them (lineOverQueue())
  *   queuedstatus-side  the same in the side bar, about 300px wide                                             —
+ *   drop          on a new conversation's page, the drags of lib/dragdrop-probe.js (casesFor()): a drag that   —
+ *                 leaves at once without Shift, files from the Explorer dropped with Shift (a workspace file, a
+ *                 vscode-remote: one, a folder, a path not on this machine, both in one list) and files from the
+ *                 system with their bytes; after each, the page's box, cover, cards and notes and the window's
+ *                 notifications noted (readDrop(), notices())
+ *   drop-side     the same in the side bar, about 300px wide                                                 —
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -170,6 +199,7 @@
  * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken, with their items, labels and joined pictures;
  * <out>/cc-probe/contributes.json, the commands, keys and settings each extension contributes.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const cc = require('./cc-compare');
@@ -178,15 +208,16 @@ const ccData = require('./cc-compare-data');
 const cx = require('./cx-compare');
 const shotPlace = require('./shot-place');
 const scroll = require('./cc-scroll');
-const { until, sleep } = require('./window');
+const { until, sleep, CHAT } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const TURNS = require('../helper/stand-in-turns/cc-probe');
 const REPLY_WIDTH = require('../helper/stand-in-turns/cc-reply-width');
+const DD = require('./dragdrop-probe');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', TURNS.THINKHOLD.gate, ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates, ...TURNS.BGCMDS.gates];
-/* The longest time one side of a probe may take. */
+const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable', TURNS.THINKHOLD.gate, TURNS.ASKROWS.gate, ...TURNS.SUBSTEPS.gates, ...TURNS.BGBUTTON.gates, ...TURNS.SUBROWS.gates, ...TURNS.BGCMDS.gates];
+/* The longest time one side of a probe may take, unless the probe gives its own (`ms`). */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
 const PROFILE = 'cc-probe';
@@ -522,6 +553,86 @@ function logWords() {
 }
 
 const mapShown = () => [...document.querySelectorAll('[role="dialog"], #background .bg-list')].some((e) => e.getClientRects().length > 0);
+
+/* What each page shows of AskUserQuestion's questions: the words of the card waiting for an answer ('' with none);
+   each question row in the log with the state it says (Agent Tower's .q-state) and its words; the head of each call
+   row; Focus view's folded rows with their words, classes and dots (the ::before of the row and its small parts); the
+   working line under the log, shown or not, with its words; whether Focus view is on; the page's status (Agent
+   Tower's body[data-status]). */
+function askState() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const cls = (e) => String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '').slice(0, 120);
+  const dot = (e) => {
+    const b = getComputedStyle(e, '::before');
+    const kids = [...e.querySelectorAll('*')].filter((k) => { const r = k.getBoundingClientRect(); return r.width > 0 && r.width <= 14 && r.height > 0 && r.height <= 14; }).slice(0, 4)
+      .map((k) => { const s = getComputedStyle(k); return { cls: cls(k).slice(0, 60), bg: s.backgroundColor, border: `${s.borderTopWidth} ${s.borderTopColor}`, color: s.color, anim: s.animationName }; });
+    return { before: { bg: b.backgroundColor, border: `${b.borderTopWidth} ${b.borderTopColor}`, anim: b.animationName }, kids };
+  };
+  const tower = !!document.querySelector('#log');
+  const out = { tower, status: document.body.dataset.status || '' };
+  if (tower) {
+    const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
+    out.card = shown(card) ? tidy(card.innerText).slice(0, 500) : '';
+    out.rows = [...document.querySelectorAll('#log .question.cc-ask:not(.docked)')].filter(shown)
+      .map((q) => ({ state: tidy((q.querySelector('.q-state') || {}).textContent), text: tidy(q.innerText).slice(0, 500), cls: cls(q), dot: dot(q) }));
+    out.calls = [...document.querySelectorAll('#log .tool.tl')].filter(shown)
+      .map((r) => ({ head: tidy((r.querySelector(':scope > .tool-head') || r).innerText).slice(0, 160), cls: cls(r), dot: dot(r) }));
+    out.focusView = document.body.classList.contains('focus-view');
+  } else {
+    const card = [...document.querySelectorAll('[role="group"]')].find((g) => shown(g) && /Waiting for your answer/i.test(g.getAttribute('aria-label') || ''));
+    out.card = card ? tidy(card.innerText).slice(0, 500) : '';
+    const names = [...document.querySelectorAll('[class*="toolNameText_"]')].filter((n) => shown(n) && /(^|\s)toolNameText_/.test(cls(n)));
+    out.rows = names.filter((n) => /^(Question|Questions|\d+ questions)$/.test(tidy(n.textContent)))
+      .map((n) => { const row = n.closest('[class*="timelineMessage"]') || n.parentElement; return { state: '', text: tidy(row.innerText).slice(0, 500), cls: cls(row), dot: dot(row) }; });
+    out.calls = names.map((n) => { const row = n.closest('[class*="timelineMessage"]') || n.parentElement; return { head: tidy(n.parentElement ? n.parentElement.innerText : n.innerText).slice(0, 160), cls: cls(row), dot: dot(row) }; });
+    out.focusView = [...document.querySelectorAll('[data-testid="focus-fold-row"], [class*="focusFoldRow_"]')].some(shown);
+  }
+  out.folds = [...document.querySelectorAll('[data-testid="focus-fold-row"], [class*="focusFoldRow_"], #log .focus-line')].filter(shown)
+    .filter((e, i, all) => !all.some((o) => o !== e && o.contains(e)))
+    .map((e) => ({ text: tidy(e.innerText).slice(0, 200), cls: cls(e), dot: dot(e) }));
+  const st = document.querySelector('#status');
+  if (st) out.line = { shown: shown(st), cls: cls(st), text: tidy(st.innerText) };
+  else {
+    const row = [...document.querySelectorAll('[class*="spinnerRow"]')].find(shown);
+    out.line = row ? { shown: true, cls: cls(row), text: tidy(row.innerText) } : { shown: false, cls: '', text: '' };
+  }
+  return out;
+}
+
+/* On the card that waits for an answer, marks with data-ccp-hit the option `label` (or the Other row, `other`), the box
+   for words of one's own (`field: 'other'`) or for notes (`field: 'notes'`), the tab of the question headed `tab`, or
+   the button that sends the answers (`submit`), and resolves to its words and place; null when there is none. */
+function markAsk({ label = '', other = false, field = '', tab = '', submit = false }) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  const towerCard = document.querySelector('.question.cc-ask.docked:not(.settled)');
+  const card = towerCard || [...document.querySelectorAll('[role="group"]')].find((g) => shown(g) && /Waiting for your answer/i.test(g.getAttribute('aria-label') || ''));
+  if (!card) return null;
+  const scope = towerCard ? towerCard.querySelector('.q-field:not([hidden])') || towerCard : card;
+  let el = null;
+  if (tab) el = [...card.querySelectorAll('button')].find((b) => shown(b) && tidy(b.innerText) === tab);
+  else if (submit) {
+    const buttons = [...card.querySelectorAll('button')].filter((b) => shown(b) && !b.disabled);
+    el = buttons.find((b) => /^Submit( answers?)?$/i.test(tidy(b.innerText))) || buttons.find((b) => /^Next$/i.test(tidy(b.innerText)));
+  } else if (field) {
+    const boxes = [...scope.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable]:not([contenteditable="false"])')].filter(shown);
+    const said = (b) => `${b.getAttribute('placeholder') || ''} ${b.getAttribute('aria-label') || ''} ${String(b.className || '')}`;
+    el = field === 'notes' ? boxes.find((b) => /note/i.test(said(b))) : boxes.find((b) => /other|q-other|own|type/i.test(said(b))) || boxes.find((b) => !/note/i.test(said(b)));
+  } else if (towerCard) {
+    const rows = [...scope.querySelectorAll('label.q-option')].filter(shown);
+    el = other ? rows.find((r) => r.classList.contains('q-other-row'))
+      : rows.find((r) => [...r.querySelectorAll('input')].some((i) => i.value === label)) || rows.find((r) => tidy(r.innerText).replace(/^\d+\s*/, '').startsWith(label));
+  } else {
+    const rows = [...card.querySelectorAll('[role="radio"], [role="checkbox"], [role="option"]')].filter(shown);
+    el = other ? rows.find((r) => /^Other\b/.test(tidy(r.innerText))) : rows.find((r) => tidy(r.innerText) === label || tidy(r.innerText).startsWith(`${label} `));
+  }
+  if (!el) return null;
+  el.setAttribute('data-ccp-hit', '');
+  const r = el.getBoundingClientRect();
+  return { tag: el.tagName.toLowerCase(), text: tidy(el.innerText || el.value || el.getAttribute('placeholder')).slice(0, 80), rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+}
 
 function openCalls() {
   const heads = [...document.querySelectorAll('button, summary')].filter((e) => e.getClientRects().length && /^Tool calls \(/.test(String(e.innerText || '').trim()));
@@ -1398,6 +1509,580 @@ async function queuedStatusRun(P) {
   }
 }
 
+/* ── AskUserQuestion's rows and the working line while it waits (askrows, askrows-side, askwait, askwait-close,
+   askwait-reload) ── */
+const ASKROWS = TURNS.ASKROWS;
+/* How each case of the stand-in's ask turn is answered on the card: per question, the options picked (`labels`), words
+   of the user's own (`other`) and notes (`notes`, where the card has a box for them); 'esc' declines it with Escape. */
+const ASK_PLAN = Object.freeze({
+  one: [{ labels: ['release/2.4'] }],
+  two: [{ labels: ['Both'] }, { labels: ['docs/releases/'] }],
+  multi: [{ labels: ['Unit tests', 'Docs build'] }],
+  notes: [{ labels: ['Table'], notes: 'Keep the PR column narrow.' }],
+  other: [{ other: 'The hotfix branch only' }],
+  esc: 'esc',
+  wait: [{ labels: ['main'] }, { labels: ['CHANGELOG.md'] }],
+});
+/* The cases askrows and askrows-side play, in order; AGENT_TOWER_CHAT_CC_PROBE_ASK_CASES names fewer. */
+const askCases = () => {
+  const want = String(process.env.AGENT_TOWER_CHAT_CC_PROBE_ASK_CASES || '').split(',').map((s) => s.trim()).filter((s) => ASK_PLAN[s] && s !== 'wait');
+  return want.length ? want : ['one', 'two', 'multi', 'notes', 'other', 'esc'];
+};
+/* How long askwait keeps the page behind another tab while the question waits: longer than the five minutes after which
+   the browser wakes a hidden page's timers once a minute at most. AGENT_TOWER_CHAT_CC_PROBE_ASK_HIDE_MS sets another. */
+const askHideMs = () => Number(process.env.AGENT_TOWER_CHAT_CC_PROBE_ASK_HIDE_MS) > 0 ? Number(process.env.AGENT_TOWER_CHAT_CC_PROBE_ASK_HIDE_MS) : 330000;
+/* How long askwait-close and askwait-reload leave the conversation closed while its question waits. */
+const ASK_AWAY_MS = 60000;
+
+/* Both pages' stand-ins write their transcripts, and the panel's starts its session as `session` (the panel names none
+   for a new one), so that a conversation of the probe opens again from its transcript; with `session` empty, as before. */
+async function askEnv(t, prep, session) {
+  cc.rewriteWrapper(prep, { CLAUDE_STAND_IN_TRANSCRIPT: session ? '1' : '', CLAUDE_STAND_IN_SESSION: session || '' });
+  await setting(t, 'agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
+    env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower, CLAUDE_STAND_IN_PROFILE: PROFILE, ...(session ? { CLAUDE_STAND_IN_TRANSCRIPT: '1' } : {}) } }]);
+}
+/* Whether Agent Tower's pages run their conversations in the conversation host (agentTower.chat.runInBackground), and
+   that setting turned to `on`, the window reloaded for it to take effect; resolves to whether the pages then do. */
+const usesHost = (t) => t.call(`${CHAT} return ex.chat.test.usesHost();`).catch(() => null);
+async function hostTo(t, on) {
+  if ((await usesHost(t)) === on) return true;
+  await setting(t, 'agentTower.chat.runInBackground', on);
+  if (!t.reload) return false;
+  await t.reload().catch(() => {});
+  await until(() => t.call('return !!vscode.extensions.getExtension("xnervwang.agent-tower");').catch(() => false), 30000, 500);
+  return !!(await until(async () => ((await usesHost(t)) === on ? true : null), 30000, 1000));
+}
+/* The probe's `before` and `after`: the transcripts on with a session of its own and Agent Tower's conversations in the
+   conversation host, as the setting is by default; then both off again, as the window steps run, and the made-up latest
+   conversations written again as the folder's latest, so that a new conversation's page lists them first as before. */
+const askBefore = async (t, prep) => {
+  prep.askSession = crypto.randomUUID();
+  await askEnv(t, prep, prep.askSession);
+  const host = await hostTo(t, true);
+  console.log(`  note  cc-probe ask probes: Agent Tower's conversations in the conversation host: ${host}`);
+};
+const askAfter = async (t, prep) => {
+  await askEnv(t, prep, '');
+  await hostTo(t, false);
+  await sleep(2500);
+  prep.recent = ccData.writeRecent(prep.home, prep.folder, Date.now());
+};
+
+/* Reads askState() into <side>-ask.json under `label`, notes it, and pictures the page unless `snap` is false; with
+   `settle` false it reads at once, for the working line's time. */
+async function askRead(P, label, { snap = true, settle = true } = {}) {
+  if (settle) await P.settle(2500);
+  const got = P.frame ? await P.frame.evaluate(askState).catch((e) => ({ error: e.message })) : { error: 'no page' };
+  /* Whether the log is at its end, and how far from it. */
+  if (P.frame && got && !got.error) { const w = await scroll.where(P.frame, { at: 'end' }).catch(() => null); got.end = w ? { ok: !!w.ok, left: w.left } : null; }
+  P.askOut = P.askOut || {};
+  P.askOut[label] = { at: new Date().toISOString(), ...got };
+  fs.mkdirSync(P.dir, { recursive: true });
+  fs.writeFileSync(path.join(P.dir, `${P.side}-ask.json`), JSON.stringify(P.askOut, null, 1));
+  P.note('ask state', { label, card: !!(got && got.card), rows: got && Array.isArray(got.rows) ? got.rows.map((r) => r.state || r.text.slice(0, 80)) : got,
+    line: got && got.line, folds: got && Array.isArray(got.folds) ? got.folds.map((f) => f.text) : null, focusView: got && got.focusView, end: got && got.end });
+  if (snap) await P.snap(label);
+  return got;
+}
+const askCard = (P, ms = 30000) => until(() => P.frame.evaluate(askState).then((s) => (s && s.card ? s : null)).catch(() => null), ms, 300);
+/* Clicks what markAsk() marks for `spec`; resolves to what it marked, or null. */
+async function askClick(P, spec) {
+  const hit = await P.frame.evaluate(markAsk, spec).catch((e) => ({ error: e.message }));
+  P.note('ask control', { spec, hit });
+  if (!hit || hit.error) return null;
+  await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message }));
+  await sleep(450);
+  return hit;
+}
+/* Answers the waiting card as ASK_PLAN[which] says: each question's tab when the card has several, its options, the
+   Other row and the words typed in its box, the notes typed where the card has a box for them; the filled card pictured
+   (<which>-filled), then sent. Escape for 'esc', with the focus in the message box. */
+async function askAnswer(P, which, label = which) {
+  const plan = ASK_PLAN[which];
+  if (plan === 'esc') { await P.box(); await P.key('Escape'); P.note('ask declined with Escape', {}); return; }
+  const questions = ASKROWS.cases[which];
+  for (let i = 0; i < plan.length; i++) {
+    const p = plan[i];
+    if (plan.length > 1) await askClick(P, { tab: questions[i].header });
+    for (const l of p.labels || []) await askClick(P, { label: l });
+    if (p.other) {
+      await askClick(P, { other: true });
+      const box = await P.frame.evaluate(markAsk, { field: 'other' }).catch(() => null);
+      if (box) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {});
+      P.note('ask other box', { box });
+      await P.type(p.other, 15);
+    }
+    if (p.notes) {
+      const box = await P.frame.evaluate(markAsk, { field: 'notes' }).catch(() => null);
+      P.note('ask notes box', { box });
+      if (box) { await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {}); await P.type(p.notes, 15); }
+    }
+  }
+  await sleep(500);
+  await P.snap(`${label}-filled`);
+  if (!(await askClick(P, { submit: true }))) P.note('no button to send the answers', { which });
+}
+/* Agent Tower's conversation `id` opened in the side bar from its history list, as its row's Open in Sidebar opens it. */
+async function towerSideOpen(t, id) {
+  const key = await until(() => t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
+      const h = ex.agentTower.sessionHistory.snapshot(); const row = h && h.rows.find((x) => x.id === arg);
+      if (!row && ex.chat && ex.chat.test && ex.chat.test.sessionsChanged) ex.chat.test.sessionsChanged();
+      return row ? row.key : null;`, id).catch(() => null), 60000, 1000);
+  if (!key) return '';
+  return t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
+    return String(await ex.agentTower.sessionHistory.open(arg, "sidebar"));`, key).catch((e) => String(e.message || e));
+}
+/* The probe's conversation, `id`, closed and opened again where the probe runs, as I.open opens one with history; resolves
+   to whether its page shows `ready`. */
+async function askOpenAgain(P, id, ready) {
+  const { t, side, place } = P;
+  if (place.where === 'sidebar') await exec(t, side === 'tower' ? 'agentTower.chat.closeSidebarConversation' : 'claude-vscode.sideBar.newSession').catch(() => {});
+  await I.layout(t, place);
+  const region = await I.regionOf(t, place);
+  let how = '';
+  if (side === 'official') {
+    await setting(t, 'claudeCode.preferredLocation', place.where === 'sidebar' ? 'sidebar' : 'panel');
+    if (place.where === 'sidebar') await exec(t, 'claude-vscode.editor.open', id, undefined, undefined, undefined, undefined, { programmatic: 'honor-preferred-location' }).catch((e) => { how = e.message; });
+    else {
+      await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg, undefined, vscode.ViewColumn.One, undefined, undefined, { programmatic: "pin-to-panel" }); return true;', id).catch((e) => { how = e.message; });
+      await until(() => t.call('return vscode.window.tabGroups.all.some((g) => g.tabs.some((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")));'), 30000, 300);
+      await t.call('if (vscode.window.tabGroups.all.length > 1) await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;').catch(() => {});
+    }
+  } else if (place.where === 'sidebar') how = await towerSideOpen(t, id);
+  else await exec(t, 'agentTower.chat.openConversation', id).catch((e) => { how = e.message; });
+  region.box = (await t.page.locator(region.sel).first().boundingBox().catch(() => null)) || region.box;
+  const f = await I.shown(t, side, region, ready, 60000);
+  P.frame = f || null;
+  if (f) {
+    P.width = await I.fit(t, place, f);
+    await cx.settled(f);
+    P.region = await I.pictureRegion(t, place, f);
+  }
+  P.note('opened again', { id, ok: !!f, how, width: P.width });
+  return !!f;
+}
+/* The id each page knows its conversation by: Agent Tower's page's own, or the session the panel's stand-in runs. */
+const askId = async (P) => (P.side === 'tower' ? P.frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : P.prep.askSession);
+/* Focus view turned on or off with its key from the message box, as `state.focus` says it now is. */
+async function askFocus(P, state, on) {
+  if (state.focus === on) return;
+  const before = P.frame ? await scroll.where(P.frame, { at: 'end' }).catch(() => null) : null;
+  await P.box();
+  await P.key('Control+Alt+f');
+  state.focus = on;
+  await sleep(1200);
+  /* Where the log is just before and after the key, for whether turning Focus view on or off leaves its end. */
+  const after = P.frame ? await scroll.where(P.frame, { at: 'end' }).catch(() => null) : null;
+  const got = P.frame ? await P.frame.evaluate(askState).catch(() => null) : null;
+  P.note('focus key', { on, focusView: got && got.focusView, before: before && { ok: !!before.ok, left: before.left }, after: after && { ok: !!after.ok, left: after.left } });
+}
+
+/* The context keys askSideKey() notes while a page's box has the keyboard, each on a key of its own. */
+const SIDE_CONTEXT = [
+  ["focusedView of Agent Tower's", "focusedView == 'agentTower.chat.sidebarSecondary' || focusedView == 'agentTower.chat.sidebar'"],
+  ['any focusedView', 'focusedView'],
+  ['auxiliaryBarFocus', 'auxiliaryBarFocus'],
+  ['claude-vscode.sideBarActive', 'claude-vscode.sideBarActive'],
+  ['always', 'true'],
+];
+const SIDE_COMMAND = 'agentTowerTest.askSideContext';
+/* Writes the window's keybindings.json with the context keys' keys and `extra` entries; returns what it held. */
+function sideKeys(user, extra = []) {
+  const file = path.join(user, 'User', 'keybindings.json');
+  let was = null;
+  try { was = fs.readFileSync(file, 'utf8'); } catch (_) { was = null; }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify([...SIDE_CONTEXT.map(([name, when], i) => ({ key: `ctrl+alt+shift+f${i + 1}`, command: SIDE_COMMAND, args: name, when })), ...extra], null, 1));
+  return { file, was };
+}
+/* Agent Tower's page in the side bar: which context keys hold while its box has the keyboard; whether Ctrl+Alt+F turns
+   its Focus view on; whether the command the key names does, when called; and whether the key does once the window's
+   keybindings.json takes Claude Code's own Ctrl+Alt+F away. Into <side>-sidekey.json; Focus view is left off. */
+async function askSideKey(P) {
+  if (!P.t.user) { P.note('side key: no user folder', {}); return; }
+  const out = {};
+  const fv = async () => { const s = await P.frame.evaluate(askState).catch(() => null); return !!(s && s.focusView); };
+  const contexts = async () => {
+    await P.box();
+    await P.t.call('globalThis.__askSide.length = 0; return true;');
+    for (let i = 0; i < SIDE_CONTEXT.length; i++) { await P.key(`Control+Alt+Shift+F${i + 1}`); await sleep(200); }
+    return P.t.call('return globalThis.__askSide.slice();').catch(() => []);
+  };
+  await P.t.call(`if (!globalThis.__askSide) { globalThis.__askSide = []; vscode.commands.registerCommand(${JSON.stringify(SIDE_COMMAND)}, (a) => { globalThis.__askSide.push(a); }); } return true;`);
+  let keys = sideKeys(P.t.user);
+  try {
+    await sleep(2500);
+    out.contexts = await contexts();
+    out.before = await fv();
+    await P.box();
+    await P.key('Control+Alt+f');
+    await sleep(1200);
+    out.byKey = await fv();
+    if (out.byKey !== out.before) { await P.box(); await P.key('Control+Alt+f'); await sleep(1200); }
+    out.byCommand = await P.t.call('return vscode.commands.executeCommand("agentTower.chat.toggleFocusView", { where: "sidebar" });').catch((e) => `failed: ${e.message}`);
+    await sleep(1200);
+    out.byCommandShown = await fv();
+    if (out.byCommandShown) { await P.t.call('return vscode.commands.executeCommand("agentTower.chat.toggleFocusView", { where: "sidebar" });').catch(() => {}); await sleep(1200); }
+    fs.writeFileSync(keys.file, keys.was === null ? '[]\n' : keys.was);
+    keys = sideKeys(P.t.user, [{ key: 'ctrl+alt+f', command: '-claude-vscode.toggleFocusView' }]);
+    await sleep(2500);
+    out.contextsWithout = await contexts();
+    await P.box();
+    await P.key('Control+Alt+f');
+    await sleep(1200);
+    out.byKeyWithout = await fv();
+    if (out.byKeyWithout) { await P.box(); await P.key('Control+Alt+f'); await sleep(1200); }
+  } finally {
+    fs.writeFileSync(keys.file, keys.was === null ? '[]\n' : keys.was);
+  }
+  out.after = await fv();
+  fs.writeFileSync(path.join(P.dir, `${P.side}-sidekey.json`), JSON.stringify(out, null, 1));
+  P.note('side key', out);
+}
+
+/* askrows and askrows-side: in a new conversation, each case of askCases() a turn of its own (the stand-in's ask turn):
+   its card pictured, answered as ASK_PLAN says, then pictured and read (askState()) as the turn runs its next command and
+   once it has ended, each with Focus view off and on. Then the conversation closed and opened again, and the window
+   reloaded and the conversation opened again: each case's turn pictured with Focus view off and on. */
+async function askRowsRun(P) {
+  if (!(await P.open('empty'))) return;
+  if (P.place.where === 'sidebar' && P.side === 'tower') await askSideKey(P).catch((e) => P.note('side key failed', { error: e.message }));
+  const view = { focus: false };
+  const cases = askCases();
+  try {
+    for (const c of cases) {
+      try { fs.unlinkSync(path.join(P.prep.gates[P.side], ASKROWS.gate)); } catch (_) { /* shut */ }
+      await P.box();
+      await P.send(`[turn:cc-probe] ask ${c}`);
+      if (!(await askCard(P))) { P.note('no question card', { case: c }); await askRead(P, `${c}-nocard`); continue; }
+      await askRead(P, `${c}-asked`);
+      await askAnswer(P, c);
+      if (c === 'esc') {
+        if (!(await P.waitText(ASKROWS.refused, 20000))) P.note('no reply after the denial', { case: c });
+        await askRead(P, `${c}-ended`);
+      } else {
+        if (!(await P.waitText(ASKROWS.after.description, 20000))) P.note('no next command after the answer', { case: c });
+        await askRead(P, `${c}-answered`);
+        await askFocus(P, view, true);
+        await askRead(P, `${c}-answered-focus`);
+        await askFocus(P, view, false);
+        await askRead(P, `${c}-answered-off`, { snap: false, settle: false });
+        P.gate(ASKROWS.gate);
+        if (!(await P.waitText(ASKROWS.done, 20000))) P.note('the turn did not end', { case: c });
+        await askRead(P, `${c}-ended`);
+      }
+      await askFocus(P, view, true);
+      await askRead(P, `${c}-ended-focus`);
+      await askFocus(P, view, false);
+    }
+  } finally {
+    P.gate(ASKROWS.gate);
+    if (view.focus) await askFocus(P, view, false);
+  }
+  /* In the editor tab, the dot of Focus view's row of a run with a declined command, and of one whose command was
+     stopped (the stoppable turn), beside the ring of a run whose only miss is a declined question. */
+  if (P.place.where === 'tab') {
+    try {
+      await P.box();
+      await P.send('[turn:cc-probe] deny');
+      if (await until(() => P.frame.evaluate(() => /Clear the build output/.test(document.body.innerText)).catch(() => false), 20000, 300)) {
+        await sleep(1500);
+        await P.box();
+        await P.key('Escape');
+        if (!(await P.waitText(ASKROWS.denied, 20000))) P.note('the denied turn did not end', {});
+        await askFocus(P, view, true);
+        await askRead(P, 'deny-ended-focus');
+        await askFocus(P, view, false);
+      }
+      await P.box();
+      await P.send('[turn:cc-probe] stoppable');
+      if (await P.waitText(TURNS.STOPPABLE.opening, 20000)) {
+        await sleep(1500);
+        await P.box();
+        await P.key('Escape');
+        await sleep(3000);
+        await askFocus(P, view, true);
+        await askRead(P, 'stop-ended-focus');
+        await askFocus(P, view, false);
+      }
+    } finally {
+      P.gate('stoppable');
+      if (view.focus) await askFocus(P, view, false);
+    }
+  }
+  const id = await askId(P);
+  const last = P.place.where === 'tab' ? TURNS.STOPPABLE.opening : cases[cases.length - 1] === 'esc' ? ASKROWS.refused : ASKROWS.done;
+  /* Each case's turn in the middle of the log: its question with Focus view off, its message with it on, which folds
+     the question away. */
+  const look = async (tag) => {
+    for (const on of [false, true]) {
+      await askFocus(P, view, on);
+      for (const c of cases) {
+        if (on || !(await P.scrollTo(ASKROWS.cases[c][0].question))) await P.scrollTo(`[turn:cc-probe] ask ${c}`);
+        await sleep(500);
+        await askRead(P, `${c}-${tag}${on ? '-focus' : ''}`);
+      }
+    }
+    await askFocus(P, view, false);
+  };
+  if (await askOpenAgain(P, id, last)) await look('reopened');
+  if (P.t.reload) {
+    await P.t.reload().catch((e) => P.note('reload failed', { error: e.message }));
+    await until(() => P.t.call('return !!vscode.extensions.getExtension("xnervwang.agent-tower");').catch(() => false), 30000, 500);
+    view.focus = false;
+    if (await askOpenAgain(P, id, last)) {
+      /* A page keeps Focus view across a reload as its conversation keeps it. */
+      const s = await P.frame.evaluate(askState).catch(() => null);
+      view.focus = !!(s && s.focusView);
+      await look('reloaded');
+    }
+  }
+}
+
+/* The working line and the rows while the question of `which` waits (askwait*): the card read at once and after 20 s;
+   then `away(P)` takes the page away and brings it back, and the page is read at once and 3 s later; then the card
+   answered, and the page read at once and 5 s later as the turn runs its next command, and with Focus view on; then the
+   turn let end, and the page read at once, 6 s later and with Focus view on. */
+async function askWaitRun(P, tag, away) {
+  if (!(await P.open('empty'))) return;
+  const view = { focus: false };
+  try {
+    try { fs.unlinkSync(path.join(P.prep.gates[P.side], ASKROWS.gate)); } catch (_) { /* shut */ }
+    await P.box();
+    await P.send('[turn:cc-probe] ask wait');
+    if (!(await askCard(P))) { P.note('no question card', {}); await askRead(P, `${tag}-nocard`); return; }
+    P.note('card shown', { at: Date.now() });
+    await askRead(P, `${tag}-0s`, { settle: false });
+    await sleep(20000);
+    await askRead(P, `${tag}-20s`, { settle: false });
+    const back = await away(P);
+    P.note('page back', { back, at: Date.now() });
+    if (!back || !P.frame) return;
+    await askRead(P, `${tag}-back`, { settle: false });
+    await sleep(3000);
+    await askRead(P, `${tag}-back-3s`, { settle: false });
+    if (!(await askCard(P, 10000))) { P.note('no question card once the page is back', {}); return; }
+    await askAnswer(P, 'wait', `${tag}`);
+    if (!(await P.waitText(ASKROWS.after.description, 20000))) P.note('no next command after the answer', {});
+    await askRead(P, `${tag}-answered`, { settle: false });
+    await sleep(5000);
+    await askRead(P, `${tag}-answered-5s`, { settle: false });
+    await sleep(7000);
+    await askRead(P, `${tag}-answered-12s`, { settle: false });
+    await askFocus(P, view, true);
+    await askRead(P, `${tag}-answered-focus`, { settle: false });
+    await askFocus(P, view, false);
+    P.gate(ASKROWS.gate);
+    if (!(await P.waitText(ASKROWS.done, 20000))) P.note('the turn did not end', {});
+    await askRead(P, `${tag}-ended`, { settle: false });
+    await sleep(6000);
+    await askRead(P, `${tag}-ended-6s`, { settle: false });
+    await askFocus(P, view, true);
+    await askRead(P, `${tag}-ended-focus`);
+  } finally {
+    P.gate(ASKROWS.gate);
+    if (view.focus) await askFocus(P, view, false).catch(() => {});
+  }
+}
+
+/* ── Focus view's folded row of each way a turn's calls can end (ends) ── */
+
+const ENDS = TURNS.ENDS;
+/* The cases ends plays, in order; AGENT_TOWER_CHAT_CC_PROBE_ENDS_CASES names fewer. */
+const endsCases = () => {
+  const want = String(process.env.AGENT_TOWER_CHAT_CC_PROBE_ENDS_CASES || '').split(',').map((s) => s.trim()).filter((s) => ENDS.cases[s]);
+  return want.length ? want : Object.keys(ENDS.cases);
+};
+/* The pixels of a PNG as Playwright writes one, 8 bits a channel, RGB or RGBA, not interlaced: { width, height, at(x, y) }
+   giving [r, g, b]; null for any other kind. */
+function pngPixels(buf) {
+  const zlib = require('zlib');
+  let p = 8, width = 0, height = 0, depth = 0, kind = 0, laced = 0;
+  const data = [];
+  while (p + 8 <= buf.length) {
+    const len = buf.readUInt32BE(p);
+    const type = buf.toString('ascii', p + 4, p + 8);
+    const body = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); depth = body[8]; kind = body[9]; laced = body[12]; }
+    else if (type === 'IDAT') data.push(body);
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (depth !== 8 || (kind !== 2 && kind !== 6) || laced) return null;
+  const bpp = kind === 6 ? 4 : 3;
+  const raw = zlib.inflateSync(Buffer.concat(data));
+  const stride = width * bpp;
+  const px = Buffer.alloc(height * stride);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const cur = px.subarray(y * stride, (y + 1) * stride);
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0;
+      let v = line[x];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      cur[x] = v & 255;
+    }
+    prev = cur;
+  }
+  return { width, height, at: (x, y) => { const i = y * stride + x * bpp; return [px[i], px[i + 1], px[i + 2]]; } };
+}
+/* The dot in a picture of the left end of a folded row (`scale` image pixels to a CSS pixel): the leftmost patch of
+   pixels unlike the picture's commonest colour that is about a dot's size, not counting a column as tall as the
+   picture (a rail through it). { filled, colour, size, ground }: filled when its middle is unlike the ground, its
+   colour then its middle's, else the patch's mean; null when there is no such patch. */
+function dotIn(img, scale) {
+  const key = (c) => c.join(',');
+  const counts = new Map();
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) { const k = key(img.at(x, y)); counts.set(k, (counts.get(k) || 0) + 1); }
+  const ground = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+  const unlike = (c) => Math.abs(c[0] - ground[0]) + Math.abs(c[1] - ground[1]) + Math.abs(c[2] - ground[2]) > 60;
+  const on = Array.from({ length: img.height }, (_, y) => Array.from({ length: img.width }, (__, x) => unlike(img.at(x, y))));
+  for (let x = 0; x < img.width; x++) {
+    let n = 0;
+    for (let y = 0; y < img.height; y++) if (on[y][x]) n++;
+    if (n >= img.height * 0.85) for (let y = 0; y < img.height; y++) on[y][x] = false;
+  }
+  const seen = on.map((r) => r.map(() => false));
+  const patches = [];
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (!on[y][x] || seen[y][x]) continue;
+    const todo = [[x, y]];
+    seen[y][x] = true;
+    const cells = [];
+    while (todo.length) {
+      const [cx, cy] = todo.pop();
+      cells.push([cx, cy]);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx >= 0 && ny >= 0 && nx < img.width && ny < img.height && on[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; todo.push([nx, ny]); }
+      }
+    }
+    const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+    const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    const w = (box.x1 - box.x0 + 1) / scale, h = (box.y1 - box.y0 + 1) / scale;
+    if (w >= 4 && w <= 12 && h >= 4 && h <= 12 && Math.abs(w - h) <= 2.5) patches.push({ box, cells, w, h });
+  }
+  if (!patches.length) return null;
+  const d = patches.sort((a, b) => a.box.x0 - b.box.x0)[0];
+  const mx = Math.round((d.box.x0 + d.box.x1) / 2), my = Math.round((d.box.y0 + d.box.y1) / 2);
+  const middle = [[0, 0], [1, 0], [-1, 0]].map(([dx, dy]) => img.at(Math.min(img.width - 1, Math.max(0, mx + dx)), my + dy));
+  const filled = middle.every(unlike);
+  const mean = [0, 1, 2].map((i) => Math.round(d.cells.reduce((s, [x, y]) => s + img.at(x, y)[i], 0) / d.cells.length));
+  const colour = filled ? middle[0] : mean;
+  return { filled, colour: `rgb(${colour.join(', ')})`, size: [Number(d.w.toFixed(1)), Number(d.h.toFixed(1))], ground: `rgb(${ground.join(', ')})` };
+}
+/* In the page: the last of Focus view's folded rows that holds calls, marked with data-ccp-endfold: its words (Agent
+   Tower's .focus-words), its classes and data attributes, and how many such rows there are. A row of hidden steps alone
+   ("1 hidden step", such as Agent Tower's back in plan mode after a plan sent back) is passed over. */
+function endsFold() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  for (const x of document.querySelectorAll('[data-ccp-endfold]')) x.removeAttribute('data-ccp-endfold');
+  const rows = [...document.querySelectorAll('[data-testid="focus-fold-row"], [class*="focusFoldRow_"], #log .focus-line')].filter(shown)
+    .filter((e, i, all) => !all.some((o) => o !== e && o.contains(e)));
+  const steps = /^\s*(\S+\s+)?\d+ hidden steps?\s*$/;
+  const e = [...rows].reverse().find((r) => !steps.test(tidy((r.querySelector('.focus-words') || r).innerText))) || rows[rows.length - 1];
+  if (!e) return { rows: 0 };
+  e.setAttribute('data-ccp-endfold', '');
+  e.scrollIntoView({ block: 'center' });
+  const cls = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '');
+  return { rows: rows.length, words: tidy((e.querySelector('.focus-words') || e).innerText), cls,
+    data: [...e.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-ccp-endfold').map((a) => `${a.name}=${a.value}`) };
+}
+/* Reads the last folded row after case `c` into <side>-ends.json, with its dot read from a picture of the row's left
+   end (<side>-ends-<c>-dot.png), and pictures the page. */
+async function endsRead(P, c) {
+  await P.settle(2500);
+  const fold = await P.frame.evaluate(endsFold).catch((e) => ({ error: e.message }));
+  await sleep(400);
+  let dot = null;
+  try {
+    const h = await P.frame.$('[data-ccp-endfold]');
+    const b = h ? await h.boundingBox() : null;
+    if (b) {
+      const clip = { x: Math.max(0, b.x - 30), y: b.y, width: 56, height: Math.max(8, Math.min(30, b.height)) };
+      const buf = await P.t.page.screenshot({ clip });
+      fs.mkdirSync(P.dir, { recursive: true });
+      fs.writeFileSync(path.join(P.dir, `${P.side}-ends-${c}-dot.png`), buf);
+      const img = pngPixels(buf);
+      dot = img ? dotIn(img, img.width / clip.width) : { error: 'not a picture this reads' };
+    }
+  } catch (e) { dot = { error: e.message }; }
+  P.endsOut = P.endsOut || {};
+  P.endsOut[c] = { at: new Date().toISOString(), steps: ENDS.cases[c], ...fold, dot };
+  fs.writeFileSync(path.join(P.dir, `${P.side}-ends.json`), JSON.stringify(P.endsOut, null, 1));
+  P.note('ends fold', { case: c, words: fold && fold.words, dot });
+  await P.snap(`ends-${c}`);
+}
+/* In the page: marks with data-ccp-hit the smallest element shown whose words are a plan card's No answer. */
+function markPlanNo() {
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  const no = /^(\d\s*)?No, keep planning$/;
+  const all = [...document.querySelectorAll('button, [role="option"], [role="radio"], [role="button"], label, li, div, span')]
+    .filter((e) => e.getClientRects().length > 0 && no.test(String(e.innerText || '').replace(/\s+/g, ' ').trim()));
+  const e = all.find((x) => !all.some((o) => o !== x && x.contains(o)));
+  if (!e) return false;
+  (e.closest('button, [role="option"], [role="radio"], [role="button"], label') || e).setAttribute('data-ccp-hit', '');
+  return true;
+}
+/* Declines what waits for the user in a step: a command's or a question's with Escape, the focus in the message box;
+   a plan's with a click on its No answer, as its review shows the plan elsewhere, Escape when there is none. */
+async function endsDecline(P, step) {
+  if (step === 'plan') {
+    if (!(await P.waitText('No, keep planning', 20000))) return false;
+    await sleep(1200);
+    if (await P.frame.evaluate(markPlanNo).catch(() => false)) {
+      await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('ends: the plan\'s No answer did not take the click', { error: e.message }));
+      await sleep(1500);
+    }
+    if (await P.frame.evaluate(markPlanNo).catch(() => false)) { await P.box(); await P.key('Escape'); P.note('ends: plan declined with Escape', {}); }
+    await sleep(1500);
+    return true;
+  }
+  const sign = step === 'deny' ? ENDS.deny.command : ENDS.question.question;
+  if (!(await P.waitText(sign, 20000))) return false;
+  await sleep(1200);
+  await P.box();
+  await P.key('Escape');
+  await sleep(1500);
+  return true;
+}
+/* ends: each case a turn of its own with Focus view on; what waits declined and the long command stopped with Escape;
+   the turn's folded row then read. */
+async function endsRun(P) {
+  if (!(await P.open('empty'))) return;
+  const view = { focus: false };
+  try {
+    await askFocus(P, view, true);
+    for (const c of endsCases()) {
+      const steps = ENDS.cases[c];
+      await P.box();
+      await P.send(`[turn:cc-probe] ends ${c}`);
+      let ok = true;
+      for (const s of steps) {
+        if (s === 'deny' || s === 'plan' || s === 'ask') ok = (await endsDecline(P, s)) && ok;
+        else if (s === 'stop') {
+          if (!(await P.waitText('Running a command', 20000))) { ok = false; continue; }
+          await sleep(1500);
+          await P.box();
+          await P.key('Escape');
+          await sleep(3500);
+        }
+      }
+      if (steps[steps.length - 1] !== 'stop' && !(await P.waitText(`Finished the ${c} case.`, 25000))) ok = false;
+      if (!ok) P.note('ends: the case did not play through', { case: c });
+      await endsRead(P, c);
+    }
+  } finally {
+    if (view.focus) await askFocus(P, view, false).catch(() => {});
+  }
+}
+
 const PROBES = {
   longmsg: { place: 'mid', items: ['C1.01'], run: async (P) => {
     if (!(await P.open('empty'))) return;
@@ -2250,6 +2935,33 @@ const PROBES = {
     await P.settle(3000);
     await P.snap('escaped');
   } },
+  askrows: { place: 'mid', items: [], ms: 900000, before: askBefore, after: askAfter, run: askRowsRun },
+  'askrows-side': { place: 'side', items: [], ms: 900000, before: askBefore, after: askAfter, run: askRowsRun },
+  askwait: { place: 'mid', items: [], ms: 900000, before: askBefore, after: askAfter, run: (P) => askWaitRun(P, 'hidden', async (X) => {
+    await exec(X.t, 'workbench.action.files.newUntitledFile');
+    X.note('page behind a new file', { ms: askHideMs() });
+    await sleep(askHideMs());
+    await exec(X.t, 'workbench.action.openPreviousRecentlyUsedEditor');
+    await sleep(800);
+    return !!(await X.refind('', 15000));
+  }) },
+  ends: { place: 'mid', items: [], ms: 900000, run: endsRun },
+  'askwait-close': { place: 'mid', items: [], ms: 600000, before: askBefore, after: askAfter, run: (P) => askWaitRun(P, 'closed', async (X) => {
+    const id = await askId(X);
+    await exec(X.t, 'workbench.action.closeAllEditors');
+    X.note('tab closed', { id, ms: ASK_AWAY_MS });
+    await sleep(ASK_AWAY_MS);
+    return askOpenAgain(X, id, ASKROWS.opening);
+  }) },
+  'askwait-reload': { place: 'mid', items: [], ms: 600000, before: askBefore, after: askAfter, run: (P) => askWaitRun(P, 'reloaded', async (X) => {
+    const id = await askId(X);
+    if (!X.t.reload) return false;
+    await X.t.reload().catch((e) => X.note('reload failed', { error: e.message }));
+    await until(() => X.t.call('return !!vscode.extensions.getExtension("xnervwang.agent-tower");').catch(() => false), 30000, 500);
+    X.note('window reloaded', { id });
+    await sleep(5000);
+    return askOpenAgain(X, id, ASKROWS.opening);
+  }) },
   keys: { place: 'mid', items: ['C6.04', 'C6.05'], before: async (t, prep) => { SEL_FILE(prep); }, run: async (P) => {
     const seen = [];
     for (const key of ['Control+Escape', 'Meta+Escape']) {
@@ -2618,7 +3330,36 @@ const PROBES = {
       if (P.side === 'tower') await listTo(false);
     }
   } },
+  drop: { place: 'mid', items: [], before: async (t, prep) => { dropFolder(prep); }, run: (P) => dropProbe(P) },
+  'drop-side': { place: 'side', items: [], before: async (t, prep) => { dropFolder(prep); }, run: (P) => dropProbe(P) },
 };
+
+/* The workspace file and folder the drop probes drag from the Explorer. */
+function dropFolder(prep) {
+  fs.writeFileSync(path.join(prep.folder, 'notes.txt'), 'Notes for the drag probe.\n');
+  fs.mkdirSync(path.join(prep.folder, 'src'), { recursive: true });
+}
+
+/* The drags of lib/dragdrop-probe.js on a new conversation's page, each on an emptied box, with what followed noted.
+   Claude Code's panel tells of a drag VS Code took at most once in five seconds, so a drag that leaves at once comes
+   that long after the case before. */
+async function dropProbe(P) {
+  if (!(await P.open('empty'))) return;
+  const version = await P.t.call('const e = vscode.extensions.getExtension("anthropic.claude-code"); return e ? e.packageJSON.version : "";').catch(() => '');
+  P.note('drop probe', { version, look: await P.frame.evaluate(() => document.body.dataset.look || '').catch(() => ''), wraps: await P.frame.evaluate(DD.spy).catch(() => null) });
+  for (const c of DD.casesFor(P.prep.folder)) {
+    await P.t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    await P.clear();
+    await P.frame.evaluate(DD.clearBox).catch(() => {});
+    await P.frame.evaluate(DD.spy).catch(() => {});
+    await sleep(c.name.startsWith('leave') ? 5500 : 400);
+    const events = await P.frame.evaluate(DD.dragIn, c).catch((e) => ({ error: e.message }));
+    await sleep(1800);
+    const after = await P.frame.evaluate(DD.readDrop).catch((e) => ({ error: e.message }));
+    P.note(`drop ${c.name}`, { events, after, notices: await DD.notices(P.t.page) });
+    if (['leave-files', 'drop-uri', 'drop-missing', 'drop-files', 'drop-both'].includes(c.name)) await P.snap(`drop-${c.name}`, { window: c.name.startsWith('leave') });
+  }
+}
 
 /* After both sides of a probe: joins the two pictures of each label both sides took (Claude Code's panel on the left,
    Agent Tower's page on the right). */
@@ -2680,7 +3421,7 @@ async function run(t) {
       const failed = [];
       for (const side of ['official', 'tower']) {
         const P = sideOf(t, prep, side, probe.place, dir, log);
-        try { await withTimeout(probe.run(P), PROBE_MS, `${name} on ${side}`); } catch (e) { failed.push(`${side}: ${e.message}`); P.note('probe failed', { error: e.message }); await I.keepWhy(t, path.join(dir, `${side}-failed`)).catch(() => {}); }
+        try { await withTimeout(probe.run(P), probe.ms || PROBE_MS, `${name} on ${side}`); } catch (e) { failed.push(`${side}: ${e.message}`); P.note('probe failed', { error: e.message }); await I.keepWhy(t, path.join(dir, `${side}-failed`)).catch(() => {}); }
         for (const l of P.shots) labels.add(l);
         await P.finish();
         await t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});

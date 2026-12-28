@@ -36,7 +36,7 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
+ *               dropFiles { paths }, dropHint, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
  *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
  *               count, median, p95, slow, slowest }, focusFoldToggled { event, expanded, tool_call_count, hidden_step_count,
@@ -2639,10 +2639,17 @@
     return list[h % list.length];
   }
   /* How long a running turn has worked, as the Claude Code panel's new look counts it on its working line: the time since
-     it started at `turnAt` less the time it waited for you to allow a request or answer a question (`waiting` now).
-     `kept` is what the last call returned for the same turn; returns { kept, ms }. */
-  function turnWorked(kept, turnAt, waiting, now) {
+     it started at `turnAt` less the time it waited for you to allow a request or answer a question. `told`, the page's
+     head, gives those waits from the requests' own times (src/ui/view-model.js turnWaits: `turnWaitedMs`, the waits that
+     are over, and `turnWaitingSince`, the start of the one going on), so that a page opened during a wait, or after
+     one, counts the waits from before it too. Without them, the waits this page saw (`waiting` now): `kept` is what the
+     last call returned for the same turn. Returns { kept, ms }. */
+  function turnWorked(kept, turnAt, waiting, now, told) {
     if (!(Number(turnAt) > 0)) return { kept: null, ms: 0 };
+    if (told && Number.isFinite(told.turnWaitedMs)) {
+      const since = Number(told.turnWaitingSince) > 0 ? Number(told.turnWaitingSince) : now;
+      return { kept: null, ms: Math.max(0, since - turnAt - Math.max(0, told.turnWaitedMs)) };
+    }
     const k = kept && kept.turn === turnAt ? { ...kept } : { turn: turnAt, paused: 0, since: 0 };
     if (waiting && !k.since) k.since = now;
     else if (!waiting && k.since) { k.paused += Math.max(0, now - k.since); k.since = 0; }
@@ -6357,6 +6364,25 @@
           box.append(other);
           inputs.push(other);
         }
+        /* A Claude Code question whose options have previews shows the one picked, else the first that has one, in a
+           pane beside the options, or under them on a narrow page (claude-look.css q-has-preview), with its option's
+           name over it, as the panel's card does; the answered row shows the answer alone. */
+        if (cc && f.options.some((o) => o.preview)) {
+          const pane = el('div', 'q-preview');
+          const named = el('div', 'q-preview-label');
+          const text = el('pre', 'q-preview-text');
+          pane.append(named, text);
+          box.append(pane);
+          const showPreview = () => {
+            const picked = [...box.querySelectorAll('input:checked')].map((i) => f.options.find((o) => o.value === i.value)).find(Boolean);
+            const shown = picked && picked.preview ? picked : picked ? null : f.options.find((o) => o.preview);
+            pane.hidden = !shown;
+            if (shown) { named.textContent = shown.label; text.textContent = shown.preview; }
+          };
+          box.addEventListener('change', showPreview);
+          showPreview();
+          box.classList.add('q-has-preview');
+        }
       } else if (f.type === 'boolean' && f.required && hook('yesNoChoices') && !look) {
         /* A yes-or-no that must be answered is two choices on Codex's form, Yes and No, neither picked at first. */
         for (const { label, input } of hook('yesNoChoices')(f, name)) {
@@ -6754,7 +6780,9 @@
        as the card would be with the row out of the way: its height less the room the row takes over the questions. */
     entry.paintOneHead = () => {
       const card = entry.el;
-      const open = !!entry.askOneTab && !entry.askFolded && card.classList.contains('docked') && !(entry.item && entry.item.decision);
+      /* A question with previews keeps its header over them, as the panel's card does. The field says so: the card's
+         own classes are written anew each time it is filled. */
+      const open = !!entry.askOneTab && !entry.askFolded && !card.querySelector('.q-field.q-has-preview') && card.classList.contains('docked') && !(entry.item && entry.item.decision);
       if (!open && entry.oneHeadWatch && entry.item && entry.item.decision) { entry.oneHeadWatch.disconnect(); entry.oneHeadWatch = null; }
       if (!open || typeof getComputedStyle !== 'function' || typeof card.scrollHeight !== 'number') { delete card.dataset.oneHead; return; }
       const cut = card.dataset.oneHead === 'cut';
@@ -11640,7 +11668,9 @@
           if (entry.paintOneHead) entry.paintOneHead();
           if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: 'AskUserQuestion', doc: document });
         }
-        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
+        /* The choices left out of the answered row, as the Claude Code panel counts them: its options, not the Other row's
+           own pick, which it never lists as a choice. */
+        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not([data-other]):not(.q-other)').length : 0;
         paintAllOptions(entry, decided, unpicked);
         for (const e of nodes.values()) if (e.item && e.item.kind === 'tool' && e.item.questionItem === item.id) fill(e, e.item);
         break;
@@ -12922,9 +12952,11 @@
        (claude-end-words.js heldWord): one a hook, a rule of the settings or Don't ask mode refused. */
     blocked: (it) => (!!CL && !!CL.blockOf(it)) || (!!CEW && (CEW.heldWord(it) || {}).word === 'Blocked'),
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
-    /* On a Claude Code page a run with a call blocked, declined or stopped and none failed has the panel's warning
-       dot. */
+    /* On a Claude Code page a run's dot is the panel's: red for a failure of its own, the warning colour for a call
+       blocked or a plan sent back, a ring for calls declined or stopped. */
     warns: AGENT === 'Claude Code',
+    /* On a Claude Code page a call stopped while it ran is only counted ("1 tool call · 1 stopped"), as the panel says it. */
+    stopsUnsaid: AGENT === 'Claude Code',
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),
@@ -13244,12 +13276,20 @@
     if (focusBtn.title !== label) { focusBtn.title = label; focusBtn.setAttribute('aria-label', label); }
   }
   /* Focus view on or off, as the button under the box turns it, the calls opened in it folded again. */
+  /* Focus view turned on or off while the log follows its end: it still does once the rows have folded or opened. The
+     browser keeps a row in view in place as the rows above it fold away or come back (scroll anchoring), which leaves
+     a log whose rows came back short of its end, as the Claude Code panel's never is. */
+  function keepingEnd(fn) {
+    const was = stick;
+    fn();
+    if (was) { stick = true; scrollEnd(); scheduleEnd(); }
+  }
   function setFocusView(on) {
     focusOpen.clear();
     if (view.focus === on) { renderSide(); paintFocus(); return; }
     view = { ...view, focus: on };
     paintFocus();
-    renderSide();
+    keepingEnd(() => renderSide());
     renderStatus();
     tellView({ type: 'setFocusView', on: view.focus });
   }
@@ -13262,7 +13302,7 @@
     }
     view = { ...view, focus: !view.focus };
     paintFocus();
-    renderSide();
+    keepingEnd(() => renderSide());
     renderStatus();
     tellView({ type: 'setFocusView', on: view.focus });
   });
@@ -16880,7 +16920,7 @@
       }
       return;
     }
-    worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());
+    worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow(), head);
     /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. On
        another page a retry is the turn's working line with a note under it, naming why when the program says, as the
        Claude Code panel's new look writes its spinner row (media/retry-note.js); it is over 2 seconds after it was due
@@ -18591,7 +18631,8 @@
      counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own.
      A sketch (media/sketch.js) comes with `opts`: `sketch`, what its editor keeps, goes with the image, a sketch opened
      again from its card takes the place of image `replace` there, keeping its id and not counting against the limit,
-     and `added()` is called once the image is in. */
+     and `added()` is called once the image is in. `settled(ok)`, when given, is called once the image is in (true) or
+     left out (false). */
   let imagesReading = 0;
   /* The bytes of the images going with the message and of those being read, which the limit of the message as a whole
      counts (caps.attachBytes), but for image `except`, the one a sketch takes the place of. */
@@ -18603,7 +18644,8 @@
      together (C.documentFits). */
   const messageRoom = () => ({ images: imageBytes(), max: caps.attachBytes });
   function addImageFile(file, more, opts = {}) {
-    const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); };
+    const settled = opts && typeof opts.settled === 'function' ? opts.settled : () => {};
+    const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); settled(false); };
     const swap = opts && opts.replace != null && images.some((i) => i.id === opts.replace);
     if (!caps.images) { say('This agent does not accept images.'); return; }
     if (!swap && images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
@@ -18616,18 +18658,19 @@
     if (!swap) imagesReading++;
     imagesReadingBytes.push(file.size);
     const read = () => { imagesReadingBytes.splice(imagesReadingBytes.indexOf(file.size), 1); };
-    reader.onerror = () => { if (!swap) imagesReading--; read(); leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
+    reader.onerror = () => { if (!swap) imagesReading--; read(); leftOutLater(`${file.name || 'That file'} could not be read as an image.`); settled(false); };
     reader.onload = () => {
       if (!swap) imagesReading--;
       read();
       const img = C.imageOfDataUrl(reader.result);
-      if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); return; }
+      if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); settled(false); return; }
       const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
       const item = { id: at >= 0 ? images[at].id : ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result,
         ...(opts && opts.sketch ? { sketch: opts.sketch } : {}) };
       if (at >= 0) images[at] = item; else images.push(item);
       renderAttachments();
       if (opts && typeof opts.added === 'function') opts.added();
+      settled(true);
     };
     reader.readAsDataURL(file);
   }
@@ -18640,31 +18683,33 @@
   /* Whether a Codex page's box already holds the file `name` with base64 `data`, as a copy dropped or pasted before or
      as the file a card names (CM.sameAsCard). */
   const heldAlready = (name, data) => (documents.some((d) => d.name === name && d.data === data) ? Promise.resolve(true) : CM.sameAsCard(name, data));
-  /* Reads `file` into a card. */
-  function addDocument(file, kind, refused) {
+  /* Reads `file` into a card; `settled(ok)`, when given, is called once it is in or already there (true) or left out
+     (false). */
+  function addDocument(file, kind, refused, settled = () => {}) {
     const name = String(file.name || 'Document').slice(0, 200);
-    if (!file.size) { refused.empty.push(name); return; }
+    if (!file.size) { refused.empty.push(name); settled(false); return; }
     const over = C.documentFits(file.size, heldDocuments(), messageRoom());
-    if (over) { refused[over].push(name); return; }
+    if (over) { refused[over].push(name); settled(false); return; }
     const reader = new FileReader();
     documentsReading.push(file.size);
     const done = () => { documentsReading.splice(documentsReading.indexOf(file.size), 1); };
-    reader.onerror = () => { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); };
+    reader.onerror = () => { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); settled(false); };
     reader.onload = () => {
       const at = String(reader.result || '').indexOf(',');
       const data = at >= 0 ? String(reader.result).slice(at + 1) : '';
-      if (!data) { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); return; }
+      if (!data) { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); settled(false); return; }
       const keep = () => {
         const mediaType = kind === 'pdf' ? 'application/pdf' : kind === 'file' ? 'application/octet-stream' : 'text/plain';
         documents.push({ id: ++attSeq, kind, name, mediaType, data, size: file.size });
         renderAttachments();
       };
-      if (!CM) { done(); keep(); return; }
+      if (!CM) { done(); keep(); settled(true); return; }
       /* Its size counts among those being read until it is in the box or found to be there already. The box is checked
          again when the answer comes, since the same file dropped twice at once gets two answers. */
       heldAlready(name, data).then((held) => {
         done();
         if (!held && !documents.some((d) => d.name === name && d.data === data)) keep();
+        settled(true);
       });
     };
     reader.readAsDataURL(file);
@@ -18673,9 +18718,17 @@
      an image, a PDF or a text file as a card where the agent takes them, and a file of another type whose start reads
      as text as a text file. Any other file goes as it is only where the agent takes files of every type (`anyFile`: a
      Codex page, which takes every file "+" takes). The rest is named in the banner with those that are empty or too
-     large. */
-  async function addFiles(list) {
+     large. Files dropped (`dropped`) are named to a screen reader once those that went in are read, as Claude Code's
+     panel names them (C.attachedWords). */
+  async function addFiles(list, { dropped = false } = {}) {
     const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], overMessage: [], more: [] };
+    const reads = [];
+    /* The settled() of a file of `name` being read, which marks it in when it goes in. */
+    const read = (name) => {
+      let settled = () => {};
+      reads.push(new Promise((resolve) => { settled = (ok) => resolve(ok ? name : ''); }));
+      return settled;
+    };
     for (const file of Array.from(list || [])) {
       if (!file) continue;
       let kind = C.attachKind(file.type, file.name);
@@ -18684,14 +18737,16 @@
         try { start = new Uint8Array(await file.slice(0, C.SNIFF_BYTES).arrayBuffer()); } catch (_) { start = null; }
         if (start && C.readsAsText(start)) kind = 'text';
       }
+      const name = String(file.name || '');
       if (kind === 'image' && caps.images) {
         if (!file.size) refused.empty.push(String(file.name || 'image'));
-        else addImageFile(file, leftOutEl ? refused.more : undefined);
-      } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused);
-      else if (caps.anyFile) addDocument(file, 'file', refused);
+        else addImageFile(file, leftOutEl ? refused.more : undefined, { settled: read(name || 'image') });
+      } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused, read(name || 'Document'));
+      else if (caps.anyFile) addDocument(file, 'file', refused, read(name || 'Document'));
       else refused.unsupported.push(String(file.name || 'a file'));
     }
     showLeftOut(C.attachRefusal(refused, takes()));
+    if (dropped && reads.length) Promise.all(reads).then((names) => { const words = C.attachedWords(names); if (words) sayToReader(words); });
   }
 
   /* On a Codex page, when a card now names a file the box already holds a copy of (dropped or pasted before), the copy
@@ -18953,17 +19008,27 @@
      Explorer or an editor tab) as @ references, which the extension makes, and image files from the system as attachments.
      VS Code hands a drag to a page in an editor tab only while Shift is held and keeps it until then, so #dropCover
      shows only while Shift is held. The cover never takes the pointer. It hides when the drag leaves the window, ends
-     or is dropped, and at the pointer's next move after a cancelled drag. */
+     or is dropped, and at the pointer's next move after a cancelled drag. A drag of files VS Code takes from the page
+     because Shift is not held (C.shiftHint) has the extension say to hold Shift ('dropHint'), as the Claude Code panel
+     says it in the side bar; here in an editor tab too. */
   const takesDrag = (dt) => {
     const k = P.dragKinds(dt && dt.types);
     return (k.files && (caps.images || caps.pdf || caps.text || caps.anyFile)) || (k.resources && caps.files);
   };
   const setCover = (on) => { if (dropCover.hidden === on) dropCover.hidden = !on; };
-  const dragMoves = (e) => { if (takesDrag(e.dataTransfer)) setCover(e.shiftKey === true); };
+  const shiftHint = C.shiftHint();
+  const dragMoves = (e) => {
+    const k = P.dragKinds(e.dataTransfer && e.dataTransfer.types);
+    shiftHint.moved({ type: e.type, shiftKey: e.shiftKey === true, relatedTarget: e.relatedTarget, files: k.files || k.resources });
+    if (takesDrag(e.dataTransfer)) setCover(e.shiftKey === true);
+  };
   document.addEventListener('dragenter', dragMoves, true);
   document.addEventListener('dragover', dragMoves, true);
-  document.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) setCover(false); }, true);
-  for (const type of ['drop', 'dragend', 'mousemove']) document.addEventListener(type, () => setCover(false), true);
+  document.addEventListener('dragleave', (e) => {
+    if (e.relatedTarget === null) setCover(false);
+    if (shiftHint.left({ relatedTarget: e.relatedTarget })) api.postMessage({ type: 'dropHint' });
+  }, true);
+  for (const type of ['drop', 'dragend', 'mousemove']) document.addEventListener(type, () => { setCover(false); shiftHint.ended(); }, true);
   document.addEventListener('dragover', (e) => {
     if (takesDrag(e.dataTransfer)) e.preventDefault();
   });
@@ -18982,7 +19047,7 @@
     const files = [...(dt.files || [])];
     if (!files.length) return;
     e.preventDefault();
-    addFiles(files);
+    addFiles(files, { dropped: true });
     input.focus();
   });
 
@@ -21629,7 +21694,7 @@
       if (!behind && MV && (m.mapMode === 'graph' || m.mapMode === 'table')) MV.setMode(m.mapMode);
       /* The conversation's subagent filter as the extension keeps it. */
       if (!behind && typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
-      else renderSide();
+      else keepingEnd(() => renderSide());
       renderStatus();
       opened('view');
     } else if (m.type === 'menuOf') {

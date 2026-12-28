@@ -67,6 +67,10 @@ test('activate registers, and starts nothing', async () => {
     assert.ok(/activeCustomEditorId == 'agentTower.chat\.chat'/.test(k.when) || /^isWorkspaceTrusted && (?:editorTextFocus && )?!agentTower\.chat\.otherChatLast\b/.test(k.when)
       || /^isWorkspaceTrusted && \(focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'\)( && config\.agentTower\.chat\.enableNewConversationShortcut)?( && !agentTower\.chat\.sidebarCodex)?$/.test(k.when)
       || /^isWorkspaceTrusted && agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus && config\.agentTower\.chat\.enableNewConversationShortcut && !agentTower\.chat\.sidebarCodex$/.test(k.when)
+      /* Toggle Focus View and Go to Next and Previous Prompt in the chat view: VS Code names no focused view while the
+         view's page has the keyboard, so the key also works while the view shows in front of the chat tabs and neither
+         an editor nor the panel area has the focus. */
+      || (['agentTower.chat.toggleFocusView', 'agentTower.chat.nextPrompt', 'agentTower.chat.previousPrompt'].includes(k.command) && /^isWorkspaceTrusted && \(focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary' \|\| agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus\)$/.test(k.when))
       /* Cmd+Esc where no other key is meant while Claude Code's panel shows a chat: from that panel it goes to a file
          editor as the panel's own key would, and makes the panel the chat used last (esc-beside-official.test.js). */
       || (k.command === 'agentTower.chat.blurInput' && !!k.args && k.args.otherChat === true && /^isWorkspaceTrusted && claude-vscode\.sideBarActive && /.test(k.when)),

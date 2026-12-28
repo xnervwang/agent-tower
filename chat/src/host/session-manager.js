@@ -791,7 +791,7 @@ function createSessionManager(deps) {
       if (e.panels.size) return;
       let goesOn = false;
       try { goesOn = typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { goesOn = false; }
-      close(id, { abort: !goesOn, goesOn, why: 'its tab was closed before it started on the message' });
+      close(id, { abort: !goesOn && abortsOnClose(e.conversation), goesOn, why: 'its tab was closed before it started on the message' });
     },
     panelOf(id) { const e = entries.get(id); return e && e.panels.size ? [...e.panels][e.panels.size - 1] : null; },
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
@@ -848,4 +848,11 @@ function createSessionManager(deps) {
   };
 }
 
-module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, SESSION_ID, UNSHOWN_MS };
+/* Whether closing conversation `c` here, where nothing keeps it going, stops its turn first. Not while a Claude Code
+   question waits for the user: Claude Code's panel stops the program then without answering for the user, and the
+   question is offered again once the conversation is opened (src/engines/claude/conversation.js dispose). */
+function abortsOnClose(c) {
+  return !(c && c.engine === 'claude' && c.status === 'waiting' && c.waitingKind === 'question');
+}
+
+module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, abortsOnClose, SESSION_ID, UNSHOWN_MS };

@@ -765,6 +765,9 @@ async function boxOf(frame, side) {
  *                          whose words match `words` (a regular expression's source, by default the words Codex's
  *                          page heads its folds of work with) and that holds no other such
  *   { scroll: text }       scrolls the page to `text`, as a mark does
+ *   { drag: <drag> }       makes drag <drag> of lib/dragdrop-probe.js casesFor() on the page (dragIn(); with the drag's
+ *                          `at` 'box', on the message box), and writes what followed (readDrop(), the window's
+ *                          notifications) to <side>-drag-<name>[-box].json
  *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
@@ -875,6 +878,18 @@ async function live(t, frame, side, steps, dir, got) {
       }
     }
     if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
+    if (s.drag) {
+      const DD = require('./dragdrop-probe');
+      await t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+      const events = await frame.evaluate(DD.dragIn, s.drag).catch((e) => ({ error: e.message }));
+      await new Promise((r) => setTimeout(r, 1800));
+      const after = await frame.evaluate(DD.readDrop).catch((e) => ({ error: e.message }));
+      const notices = await DD.notices(t.page);
+      fs.mkdirSync(dir, { recursive: true });
+      const label = `${s.drag.name}${s.drag.at ? `-${s.drag.at}` : ''}`;
+      fs.writeFileSync(path.join(dir, `${side}-drag-${label}.json`), JSON.stringify({ events, after, notices }, null, 1));
+      console.log(`  note  ${got.case} ${side}, drag ${label}: ${JSON.stringify({ after, notices }).slice(0, 400)}`);
+    }
     const click = s.click && (typeof s.click === 'string' || s.click.label ? s.click : s.click[side]);
     if (click && typeof click === 'object') {
       const target = frame.locator(`[aria-label=${JSON.stringify(click.label)}]`).last();

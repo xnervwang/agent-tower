@@ -512,6 +512,9 @@ const STYLES = Object.freeze([
      the map's dialog, whose place and frame it replaces while the view shows. */
   ['media', 'graph-cards.css'],
   ['media', 'agent-map-view.css'],
+  /* The marks drawn by a fill alone, each in a system colour with the system's colours forced, after every sheet whose
+     rules for them it overrides. */
+  ['media', 'forced-marks.css'],
   /* Last: it shows the page, which its HTML keeps hidden until every style sheet before it has applied. */
   ['media', 'page-shown.css'],
 ].map(Object.freeze));

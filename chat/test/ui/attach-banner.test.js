@@ -76,9 +76,9 @@ test('on a Claude Code or OpenCode page the banner sits at the top of the messag
 });
 
 test('a drop, a paste, Attach file and sending all go through the banner, not the note over the box', () => {
-  const add = /async function addFiles\(list\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(add, /\n    showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);$/, 'every add, a note or none');
-  assert.match(add, /else addImageFile\(file, leftOutEl \? refused\.more : undefined\);/, 'an image past the limits joins the note');
+  const add = /async function addFiles\(list, \{ dropped = false \} = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /\n    showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);\n/, 'every add, a note or none');
+  assert.match(add, /else addImageFile\(file, leftOutEl \? refused\.more : undefined, \{ settled: read\(name \|\| 'image'\) \}\);/, 'an image past the limits joins the note');
   const picked = /function addPicked\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(picked, /refused\.empty\.push\(\.\.\.names\(r\.empty\)\);\n\s*refused\.unsupported\.push\(\.\.\.names\(r\.unsupported\)\);/, 'the files the extension left out');
   assert.match(picked, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/);
@@ -87,7 +87,7 @@ test('a drop, a paste, Attach file and sending all go through the banner, not th
   assert.match(taken, /renderAttachments\(\);\n\s*\/\*[^*]*\*\/\n\s*showLeftOut\(''\);/, 'sending takes it away, once the panel took the message');
   const image = /function addImageFile\(file, more, opts = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.doesNotMatch(image, /showNote\(/, 'no image note over the box');
-  const doc = /function addDocument\(file, kind, refused\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  const doc = /function addDocument\(file, kind, refused, settled = \(\) => \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.doesNotMatch(doc, /showNote\(/, 'no document note over the box');
   assert.match(doc, /leftOutLater\(`Couldn’t attach \$\{name\}\. It could not be read\.`\)/);
 });

@@ -27,7 +27,9 @@
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record is parented to the one this
  * process wrote before it. With CLAUDE_STAND_IN_CHAIN=1 the first one is parented to the transcript's last record with
  * a uuid, whatever key its JSON starts with (chainEnd()), since a resumed program continues from that record, and a
- * message read from stdin is recorded under the uuid it came with.
+ * message read from stdin is recorded under the uuid it came with. A program started with neither --resume nor
+ * --session-id, as Claude Code's panel starts one for a new conversation, takes its session's id from
+ * CLAUDE_STAND_IN_SESSION when that is set, else the id of zeros.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -242,7 +244,7 @@ function main() {
     process.exit(0);
   }
 
-  const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
+  const sessionId = opt('--resume') || opt('--session-id') || process.env.CLAUDE_STAND_IN_SESSION || '00000000-0000-4000-8000-000000000000';
   let permissionMode = opt('--permission-mode') || 'default';
   /* Whether it was started allowing Bypass permissions, without which the program refuses to switch to it; a program
      told to refuse it (CLAUDE_STAND_IN_REFUSE_BYPASS) refuses it however it was started. */

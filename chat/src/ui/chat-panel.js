@@ -19,8 +19,9 @@
  *
  * Without one of these constructor options, the page leaves out its feature:
  *   findFiles  workspace files for @
- *   addFiles   (paths) => { refs, note }: the @ references for files dropped from the Explorer or an editor tab
- *              ('dropFiles' { paths }), put in the box as compose does; `note` says why there are none
+ *   addFiles   (paths, { more, max }) => { refs, note }: the @ references for files dropped from the Explorer or an
+ *              editor tab ('dropFiles' { paths }; at most MAX_FILES, `more` the others), put in the box as compose does;
+ *              `note` names those left out and why
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
@@ -232,9 +233,10 @@ const { historyFor, withEarlier, leftOut } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
-const { logoFiles } = require('../host/logo');
+const { logoFiles, tabDrawings } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+const { pickedDocument } = require('../host/picked-files');
 const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
@@ -360,9 +362,23 @@ function wordmarkOf(engine, agent) {
   }
   return `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span>`;
 }
+/* Each agent's mark at the start of a row of an empty page's latest conversations: the letter icon in the agent's
+   colour that the session list draws beside a conversation with no tab (../host/logo.js tabDrawings, its closed
+   state), a drawing for each theme (chat.css .mark-light, .mark-dark), or the agent's packed logo where there is none. */
+function rowMark(engine) {
+  const drawn = tabDrawings(path.join(__dirname, '..', '..'), engine);
+  const closed = drawn && drawn.closed;
+  if (!closed) return AGENT_MARKS[engine];
+  const one = (svg, cls) => String(svg).replace(/^<svg\b[^>]*>/, `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="0 0 24 24" fill="none">`);
+  return closed.light === closed.dark ? one(closed.light, '') : one(closed.light, 'mark-light') + one(closed.dark, 'mark-dark');
+}
+const ROW_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, rowMark(id)])));
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
-   agent's conversation is among them (media/chat.js paintRecent). */
-const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+   agent's conversation is among them (media/chat.js paintRecent): the session list's letter icons, and on a Codex page,
+   which marks its rows with the agents' official logos as Codex's own page does, their packed logos. */
+const markSet = (marks) => Object.keys(marks).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${marks[id]}</svg>`).join('');
+const AGENT_MARK_SET = markSet(AGENT_MARKS);
+const ROW_MARK_SET = markSet(ROW_MARKS);
 /* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
    notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
    drawing's on the page. */
@@ -856,32 +872,6 @@ function documentsOf(list, takes) {
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
-}
-
-/* A file Attach file picked as the page takes a PDF or a text file (media/composer.js attachKind, readsAsText), where
-   the agent takes that kind: { kind, name, size, data }, with no `data` for an empty file or one past the limits
-   beside those already read (`sizes`), whose note the page gives; null for any other file. */
-async function pickedDocument(file, takes, sizes) {
-  if (!takes || (takes.pdf !== true && takes.text !== true)) return null;
-  let st = null;
-  try { st = await fs.promises.stat(file); } catch (_) { return null; }
-  if (!st.isFile()) return null;
-  const name = path.basename(file);
-  let kind = pageLogic.attachKind(path.extname(file).toLowerCase() === '.pdf' ? 'application/pdf' : '', name);
-  if (kind === 'unsupported' && takes.text === true && st.size > 0) {
-    let start = null;
-    try {
-      const h = await fs.promises.open(file, 'r');
-      try { const b = Buffer.alloc(Math.min(st.size, pageLogic.SNIFF_BYTES)); const { bytesRead } = await h.read(b, 0, b.length, 0); start = b.subarray(0, bytesRead); } finally { await h.close(); }
-    } catch (_) { start = null; }
-    if (start && pageLogic.readsAsText(new Uint8Array(start.buffer, start.byteOffset, start.length))) kind = 'text';
-  }
-  if ((kind !== 'pdf' && kind !== 'text') || takes[kind] !== true) return null;
-  if (!st.size || pageLogic.documentFits(st.size, sizes)) return { kind, name, size: st.size };
-  let bytes = null;
-  try { bytes = await fs.promises.readFile(file); } catch (_) { return null; }
-  sizes.push(bytes.length);
-  return { kind, name, size: bytes.length, data: bytes.toString('base64') };
 }
 
 /* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's
@@ -1445,7 +1435,7 @@ ${chatFonts.style(chatFonts.read(this.vscode))}
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -4078,12 +4068,22 @@ ${files.scripts}
         this.pickAttachments().catch((err) => this.showError(err));
         break;
       case 'dropFiles': {
-        const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
+        /* At most MAX_FILES of a drop are looked at; the note says how many more were not (refsOfFiles `more`). */
+        const given = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))];
+        const paths = given.slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
-        Promise.resolve().then(() => this.addFiles(paths)).then((r) => {
+        const more = given.length - paths.length;
+        Promise.resolve().then(() => this.addFiles(paths, more > 0 ? { more, max: MAX_FILES } : {})).then((r) => {
           if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs, dropped: true });
           if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
         }).catch((err) => this.showError(err));
+        break;
+      }
+      /* A drag of files VS Code took from the page because Shift was not held (media/composer.js shiftHint): VS Code
+         says to hold Shift, as the Claude Code panel has it say, with the page's agent named. */
+      case 'dropHint': {
+        const win = this.vscode && this.vscode.window;
+        if (win && typeof win.showInformationMessage === 'function') Promise.resolve(win.showInformationMessage(pageLogic.shiftHintWords(this.agentName()))).catch(() => {});
         break;
       }
       case 'addSelection': {

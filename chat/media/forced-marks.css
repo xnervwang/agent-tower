@@ -1,0 +1,143 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* With the system's colours forced, the browser paints a fill in the page's ground, drops a gradient and a shadow, and
+   leaves an SVG the colours it was given (forced-color-adjust: preserve-parent-color). A mark drawn by a fill alone then
+   does not show, and one drawn in a colour of its own may not read. Here each such mark of an agent's page takes a
+   system colour, as the Claude Code panel's marks do with colours forced:
+   - a row's dot, the dots of a subagent's steps and the dot of the background pill in the text colour, and the line
+     through a row's dots too; a dot drawn as a ring keeps its edge, which forced colours draw in the text colour;
+   - a question's checked box and picked option in the text colour, and its main button framed in it;
+   - the context ring's share in the text colour on a track in the disabled colour;
+   - an icon cut out of a fill in the button text colour on a button, the text colour elsewhere;
+   - a switch outside a Claude Code or OpenCode page as claude-look.css draws the panel's;
+   - the line between the model menu's sections, the model in use's check and a row's caret in the text colour;
+   - an agent's logo with a file for each theme as the one for the forced ground.
+   Last of the page's sheets, after every one whose rules for these marks it overrides. */
+@media (forced-colors: active) {
+  /* A row's dot, filled, in every state but those drawn as a ring: a command left running or stopped, a call declined
+     or stopped, a question declined, a focus line that goes on or holds subagents, and the interrupted row. A subagent's
+     step that halted is a ring too. */
+  body .tl:not(.interrupted-row, .bg-runs, .bg-stopped, .goes-on, .has-subs, .state-aborted, .q-declined):not(:has(> .tool-head > .tool-state.declined:not(:empty)))::before,
+  body #log .agent-steps > .agent-step:not(.step-halted)::before,
+  body #background > summary::before {
+    background-color: CanvasText !important;
+  }
+  /* A call that waits for you is ringed apart from its dot: the page's ground, then the text colour. */
+  body[data-look="panel"] :is(.tl.state-running.waiting, .tool.asking)::before {
+    forced-color-adjust: none;
+    box-shadow: 0 0 0 1.5px Canvas, 0 0 0 2.5px CanvasText !important;
+  }
+  body[data-look="codex"] :is(.tl.state-running.waiting, .tool.asking)::before {
+    forced-color-adjust: none;
+    box-shadow: 0 0 0 2px Canvas, 0 0 0 3px CanvasText !important;
+  }
+  /* The line through the dots, whole or left out round each dot (chat-look.css --dot-mid), and a subagent's line: their
+     colour is the page's rail colour, given here as the text colour; the line round the dots is a gradient, kept. */
+  body .tl::after,
+  body .tl > .meta::after,
+  body #log .tool > .agent-steps::before,
+  body #log :is(.focus-sub, .focus-bg.tl)::after {
+    forced-color-adjust: none;
+    --step-rail: CanvasText;
+    --line: CanvasText;
+  }
+
+  /* A question's checked box, filled with a ring of the ground inside its edge, and a picked option's round button with
+     its dot, in the text colour, as the panel draws its question's picked option; a box or a button that is not picked
+     keeps its edge, which forced colours draw in the text colour. */
+  body .q-option input[type="checkbox"]:checked {
+    forced-color-adjust: none;
+    border-color: CanvasText !important;
+    background: CanvasText !important;
+    box-shadow: inset 0 0 0 3px Canvas !important;
+  }
+  body .q-option input[type="radio"]:checked {
+    forced-color-adjust: none;
+    border-color: CanvasText !important;
+    background: radial-gradient(circle closest-side, CanvasText 0 50%, transparent calc(50% + 0.5px)) !important;
+  }
+
+  /* A tabbed question's main button, which has no border and is edged by a ring of shadow (claude-look.css), framed 1px
+     inside its edge in the text colour, as the panel frames its buttons with colours forced; the keyboard's focus ring
+     keeps its own. */
+  body .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:focus-visible) {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+
+  /* The context ring as the panel draws its own: the track in the disabled colour, the share in use in the text colour,
+     on every page. */
+  :is(#ring, .ring) .track {
+    stroke: GrayText !important;
+  }
+  :is(#ring, .ring) .fill {
+    stroke: CanvasText !important;
+  }
+
+  /* Icons cut out of a fill: on a button in the button text colour, as the composer's marks (claude-footer-marks.css)
+     and the panel's own icon buttons are, which are Undo's and its spinner on a Codex page's card of changes and Review
+     changes in an OpenCode page's header; the changes mark beside Undo, not a button, in the text colour. */
+  body.cx-tl #log .changes-card .changes-undo .codicon::before,
+  #pageHead.cc-head .cl-review > .cl-review-mark {
+    forced-color-adjust: none;
+    background-color: ButtonText !important;
+  }
+  body.cx-tl #log .changes-card .changes-icon .codicon-diff::before {
+    forced-color-adjust: none;
+    background-color: CanvasText !important;
+  }
+
+  /* A switch outside a Claude Code or OpenCode page, and Codex's own: the track framed in the text colour and its knob
+     in it; on, the track in the selection colour and the knob in the selection's text colour. */
+  body:not([data-look="panel"]) .switch-track,
+  .cx-switch {
+    outline: 1px solid CanvasText !important;
+    outline-offset: -1px !important;
+  }
+  body:not([data-look="panel"]) .switch-track > .switch-thumb,
+  .cx-switch-thumb {
+    background: CanvasText !important;
+  }
+  body:not([data-look="panel"]) .switch-track.on,
+  .cx-switch.on {
+    background: Highlight !important;
+  }
+  body:not([data-look="panel"]) .switch-track.on > .switch-thumb,
+  .cx-switch.on .cx-switch-thumb {
+    background: HighlightText !important;
+  }
+
+  /* The model menu's line between its sections, the model in use's check and a row's caret, drawn in the text colour:
+     the check and the caret are SVGs given a colour of their own. */
+  #modelMenu > .model-effort-box::before {
+    background: CanvasText !important;
+  }
+  #modelMenu .model-check,
+  .tool-head > .tool-state svg {
+    color: CanvasText !important;
+  }
+  .tool-head > .tool-state .ended-caret {
+    stroke: CanvasText !important;
+  }
+}
+/* An agent's logo that has a file for each theme (chat-log.css .mark-light, .mark-dark) shows the one for the ground the
+   forced colours give, which follows the system's light or dark scheme rather than VS Code's theme: the dark logo on a
+   light ground, the light one on a dark ground. */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  body .mark-light {
+    display: inline !important;
+  }
+  body .mark-dark {
+    display: none !important;
+  }
+}
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  body .mark-dark {
+    display: inline !important;
+  }
+  body .mark-light {
+    display: none !important;
+  }
+}

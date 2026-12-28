@@ -41,6 +41,7 @@ const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const palette = require('../../../../chat/test/ui/palette');
+const FS = require('./forced-sweep');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -383,6 +384,13 @@ async function run(t) {
             expect: `A ${NAMES[agent]} conversation in ${THEMES[which]} with one message of yours answered. Your message's box has a bar down its left edge and a faint fill in ${{ claude: 'orange', codex: 'green', antigravity: 'magenta', opencode: 'blue' }[agent]}, the words in it easy to read; the message box at the bottom has a faint thin edge in that colour, and its send button is that colour too. Nothing on the page is in another agent's colour, and nothing is cut off or overlaps.` });
         }
       }
+      /* With the system's colours forced, from Dark Modern: every mark of the page drawn by a fill still shows, the rows
+         and parts added for the sweep too (lib/forced-sweep.js). */
+      await theme('dark');
+      await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY.dark).catch(() => false), 15000);
+      await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }).catch(() => {});
+      await f.evaluate(FS.samples).catch(() => {});
+      seen[`${agent} forced`] = await FS.sweep({ page, check }, f, `${NAMES[agent]} page, its rows and the parts added for the sweep`);
       /* With agentTower.chat.userMessageEdge off: no bar, the message's own fill alone. */
       await theme('dark');
       await k.setting('agentTower.chat.userMessageEdge', false);

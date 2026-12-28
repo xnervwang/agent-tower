@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.19.0",
+  "version": "2.19.1",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -2900,38 +2900,38 @@
         "command": "agentTower.chat.nextPrompt",
         "key": "ctrl+alt+down",
         "mac": "cmd+alt+down",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       },
       {
         "command": "agentTower.chat.nextPrompt",
         "args": { "where": "sidebar" },
         "key": "ctrl+alt+down",
         "mac": "cmd+alt+down",
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)"
       },
       {
         "command": "agentTower.chat.previousPrompt",
         "key": "ctrl+alt+up",
         "mac": "cmd+alt+up",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       },
       {
         "command": "agentTower.chat.previousPrompt",
         "args": { "where": "sidebar" },
         "key": "ctrl+alt+up",
         "mac": "cmd+alt+up",
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)"
       },
       {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
       },
       {
         "command": "agentTower.chat.toggleFocusView",
         "args": { "where": "sidebar" },
         "key": "ctrl+alt+f",
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",

@@ -9,5 +9,5 @@ module.exports = {
   order: 6630,
   needs: [],
   runs: ['fake'],
-  run: ({ ccT, w }) => require('../lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow }),
+  run: ({ ccT, w, p }) => require('../lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow, user: p.user }),
 };

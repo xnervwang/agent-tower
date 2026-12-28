@@ -376,10 +376,12 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   assert.deepEqual([props['agentTower.chat.focusView'].default, props['agentTower.chat.pinPrompt'].default, props['agentTower.chat.todoList'].default], [false, true, true]);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.toggleFocusView'));
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.toggleFocusView');
+  /* VS Code sets no focusedView for a webview view's page (chat-sidebar.js ACTIVE), so the side bar's key goes by the
+     view on the screen whose page took the keyboard last, as Ctrl+N there does, and a tab's leaves it to that. */
   assert.deepEqual(keys, [{ command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f',
-    when: "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'" },
+    when: "activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'" },
   { command: 'agentTower.chat.toggleFocusView', args: { where: 'sidebar' }, key: 'ctrl+alt+f',
-    when: "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')" }],
+    when: "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)" }],
   'in the sidebar too, as Claude Code, where it turns the sidebar\'s conversation');
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
@@ -852,14 +854,20 @@ test('files dropped anywhere on the page go with the message, and a cover shows 
   assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text \|\| caps\.anyFile\)\) \|\| \(k\.resources && caps\.files\);/,
     'files from the system if the page takes images, PDF, text or any files, and VS Code\'s files if it takes @ files');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'dropFiles', paths \}\);/, 'VS Code\'s files go to the extension, which makes their @ references');
-  assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files\);/,
-    'files from the system are told apart as a pasted or picked one is (addFiles)');
+  assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files, \{ dropped: true \}\);/,
+    'files from the system are told apart as a pasted or picked one is (addFiles), and named to a screen reader as dropped');
   /* VS Code gives a page in an editor tab the drag only while Shift is held. */
-  assert.match(PAGE, /const dragMoves = \(e\) => \{ if \(takesDrag\(e\.dataTransfer\)\) setCover\(e\.shiftKey === true\); \};/);
+  assert.match(PAGE, /const shiftHint = C\.shiftHint\(\);\n\s*const dragMoves = \(e\) => \{\n\s*const k = P\.dragKinds\(e\.dataTransfer && e\.dataTransfer\.types\);\n\s*shiftHint\.moved\(\{ type: e\.type, shiftKey: e\.shiftKey === true, relatedTarget: e\.relatedTarget, files: k\.files \|\| k\.resources \}\);\n\s*if \(takesDrag\(e\.dataTransfer\)\) setCover\(e\.shiftKey === true\);\n\s*\};/,
+    'each drag of files is watched for one VS Code takes because Shift is not held');
   assert.match(PAGE, /document\.addEventListener\('dragenter', dragMoves, true\);\n\s*document\.addEventListener\('dragover', dragMoves, true\);/);
-  assert.match(PAGE, /document\.addEventListener\('dragleave', \(e\) => \{ if \(e\.relatedTarget === null\) setCover\(false\); \}, true\);/, 'gone when the drag leaves the window');
-  assert.match(PAGE, /for \(const type of \['drop', 'dragend', 'mousemove'\]\) document\.addEventListener\(type, \(\) => setCover\(false\), true\);/,
+  assert.match(PAGE, /document\.addEventListener\('dragleave', \(e\) => \{\n\s*if \(e\.relatedTarget === null\) setCover\(false\);\n\s*if \(shiftHint\.left\(\{ relatedTarget: e\.relatedTarget \}\)\) api\.postMessage\(\{ type: 'dropHint' \}\);\n\s*\}, true\);/,
+    'gone when the drag leaves the window, and the extension asked to say to hold Shift when VS Code took it');
+  assert.match(PAGE, /for \(const type of \['drop', 'dragend', 'mousemove'\]\) document\.addEventListener\(type, \(\) => \{ setCover\(false\); shiftHint\.ended\(\); \}, true\);/,
     'hidden after a drop or dragend, and at the first pointer move after a cancelled drag');
+  assert.match(PANEL, /case 'dropHint': \{[\s\S]*?win\.showInformationMessage\(pageLogic\.shiftHintWords\(this\.agentName\(\)\)\)/, 'VS Code says it, naming the page\'s agent');
+  const add = /async function addFiles\(list, \{ dropped = false \} = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /if \(dropped && reads\.length\) Promise\.all\(reads\)\.then\(\(names\) => \{ const words = C\.attachedWords\(names\); if \(words\) sayToReader\(words\); \}\);/,
+    'a screen reader is told of the files dropped that went in, once they are read');
   assert.match(PANEL, /<\/footer>\n<div id="dropCover" hidden><span>Drop to attach as context<\/span><\/div>/, 'the Claude Code panel\'s words, hidden until a drag');
   const cover = CSS.match(/\n#dropCover \{[^}]*\}/)[0];
   assert.match(cover, /position: fixed;\s*inset: 0;\s*z-index: 100;/, 'over the whole page, the bar and its menus too');

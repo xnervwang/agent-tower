@@ -29,8 +29,11 @@ function questionForm(input) {
   const qs = Array.isArray(input && input.questions) ? input.questions : [];
   const properties = {}, required = [];
   qs.forEach((q, i) => {
+    /* An option's preview (the model's markdown of what it would look like), which the card shows for the option
+       picked, as Claude Code's panel does. */
     const options = (Array.isArray(q && q.options) ? q.options : []).filter((o) => o && o.label)
-      .map((o) => ({ const: String(o.label), title: String(o.label), description: String(o.description || '') }));
+      .map((o) => ({ const: String(o.label), title: String(o.label), description: String(o.description || ''),
+        ...(typeof o.preview === 'string' && o.preview.trim() ? { preview: o.preview } : {}) }));
     const labels = options.map((o) => o.const);
     const base = { title: String((q && q.question) || ''), description: String((q && q.header) || '') };
     properties[`q${i}`] = q && q.multiSelect ? { ...base, type: 'array', items: { type: 'string', enum: labels, anyOf: options } }
@@ -98,4 +101,38 @@ function settledQuestion(toolId, input, { isError = false, content = '', account
     ...(answer ? { settled: 'accept', answer } : { settled: 'decline' }), at };
 }
 
-module.exports = { ASK_TOOL, NOT_ANSWERED, questionForm, answerOf, declinedBy, settledQuestion };
+/* How Claude Code's panel words the answers to a question whose program had stopped while it waited, which it sends as
+   the user's message (its card offered again for the question at the transcript's end): one answer, or a line each. */
+const EARLIER_ONE = 'Answering your earlier question "';
+const EARLIER_MANY = 'Answering your earlier questions:';
+
+/* That message for `answers` ({ <question>: <answer> }) to `questions`, in their order; '' with none. */
+function earlierMessage(questions, answers) {
+  const given = answers && typeof answers === 'object' ? answers : {};
+  const list = (Array.isArray(questions) ? questions : []).filter((q) => q && typeof q.question === 'string' && typeof given[q.question] === 'string' && given[q.question])
+    .map((q) => ({ question: q.question, answer: given[q.question] }));
+  if (!list.length) return '';
+  if (list.length === 1) return `${EARLIER_ONE}${list[0].question}": ${list[0].answer}`;
+  return [EARLIER_MANY, ...list.map((x) => `- "${x.question}": ${x.answer}`)].join('\n');
+}
+
+/* The answers ({ <question>: <answer> }) a message in those words gives to `questions`, as the panel reads it back;
+   null for other words. */
+function earlierAnswers(text, questions) {
+  const t = typeof text === 'string' ? text : '';
+  const asked = (Array.isArray(questions) ? questions : []).map((q) => (q && typeof q.question === 'string' ? q.question : '')).filter(Boolean);
+  if (t.startsWith(EARLIER_ONE)) {
+    const hit = asked.filter((q) => t.startsWith(`${EARLIER_ONE}${q}": `)).sort((a, b) => b.length - a.length)[0];
+    return hit ? { [hit]: t.slice(`${EARLIER_ONE}${hit}": `.length) } : null;
+  }
+  if (!t.startsWith(`${EARLIER_MANY}\n`)) return null;
+  const out = {};
+  const lines = t.slice(EARLIER_MANY.length + 1).split('\n');
+  for (const line of lines) {
+    const hit = asked.filter((q) => line.startsWith(`- "${q}": `)).sort((a, b) => b.length - a.length)[0];
+    if (hit) out[hit] = line.slice(`- "${hit}": `.length);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+module.exports = { ASK_TOOL, NOT_ANSWERED, questionForm, answerOf, declinedBy, settledQuestion, earlierMessage, earlierAnswers };

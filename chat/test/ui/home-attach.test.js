@@ -98,13 +98,60 @@ test('image files dropped from the system go in; another file is named as left o
   assert.equal(ev.defaultPrevented, true);
   await flush();
   assert.deepEqual(p.cards().map((c) => c.name), ['shot.png']);
-  assert.equal(p.note(), C.attachRefusal({ unsupported: ['notes.zip'] }, { images: true }));
-  assert.match(p.note(), /^Couldn’t attach notes\.zip\. Only PNG, JPG, GIF, and WebP files work\./);
+  assert.equal(p.note(), C.attachRefusal({ unsupported: ['notes.zip'] }, { images: true, pdf: true, text: true }));
+  assert.match(p.note(), /^Couldn’t attach notes\.zip\. Only PNG, JPG, GIF, WebP, PDF, and common text files work\./);
   p.$('homeNote').querySelector('.home-note-x').click();
   assert.equal(p.note(), '', '× dismisses it');
   const over = p.doc.event('dragover', { dataTransfer: { types: ['Files'] } });
   p.doc.body.dispatchEvent(over);
   assert.equal(over.defaultPrevented, true, 'a drag of files is let in');
+});
+
+test('a PDF or a text file dropped from the system is a card of its name, as on a conversation\'s page, and goes with the message; a screen reader is told what went in', async () => {
+  const p = page();
+  p.drop([file('report.txt', 'text/plain', 6, 'aGVsbG8K'), file('shot.png'), file('spec.pdf', 'application/pdf', 4, 'JVBERg==')]);
+  await flush();
+  await flush();
+  const docs = () => p.doc.querySelectorAll('#homeImages .att-chip.att-document').map((c) => ({ name: c.querySelector('.att-name').textContent, remove: c.querySelector('.att-remove').getAttribute('aria-label') }));
+  assert.deepEqual(docs(), [{ name: 'report.txt', remove: 'Remove attachment report.txt' }, { name: 'spec.pdf', remove: 'Remove attachment spec.pdf' }]);
+  assert.deepEqual(p.cards().map((c) => c.name), ['shot.png']);
+  assert.equal(p.note(), '', 'none left out');
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(p.doc.querySelector('.live-say').textContent, 'Attached report.txt, shot.png, spec.pdf', 'in the order dropped, as Claude Code\'s panel says it');
+  assert.equal(p.ha.count(), 3);
+  p.doc.querySelectorAll('#homeImages .att-chip.att-document')[1].querySelector('.att-remove').click();
+  assert.deepEqual(docs().map((d) => d.name), ['report.txt'], '× takes a file out');
+  const m = p.ha.message('Read these');
+  assert.deepEqual(m.documents, [{ kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGVsbG8K' }]);
+  assert.equal(m.images.length, 1);
+  assert.deepEqual(docs(), [], 'and they leave the box with the message');
+});
+
+test('files dragged from the Explorer come back from the host as @ references whose words go into the box, and go with the message while it names them', async () => {
+  const p = page();
+  p.box.focus();
+  p.box.value = 'Read ';
+  p.box.setSelectionRange(5, 5);
+  p.say({ type: 'homeRefs', refs: [{ path: '/w/notes.txt', name: 'notes.txt', rel: 'notes.txt', token: '@notes.txt' }, { path: '/w/src', name: 'src', rel: 'src', token: '@src/' }, { path: 7 }], note: '' });
+  assert.equal(p.box.value, 'Read @notes.txt @src/ ');
+  assert.equal(p.note(), '');
+  p.say({ type: 'homeRefs', refs: [], note: 'This path is not on this machine, so it was not added: /Users/someone/report.txt.' });
+  assert.equal(p.note(), 'This path is not on this machine, so it was not added: /Users/someone/report.txt.', 'the host\'s note names what it left out');
+  p.box.value = 'Read @src/ only';
+  assert.deepEqual(p.ha.message(p.box.value).files, [{ path: '/w/src', name: 'src' }], 'only the references the words still name');
+  assert.deepEqual(p.ha.message('Read @notes.txt').files, [], 'and none once they went with a message');
+});
+
+test('a drag of files VS Code takes from the home page because Shift is not held has the host say to hold Shift', async () => {
+  const p = page();
+  const drag = (type, more = {}) => p.doc.body.dispatchEvent(p.doc.event(type, { dataTransfer: { types: ['Files'], files: [] }, ...more }));
+  drag('dragenter');
+  drag('dragover');
+  drag('dragleave');
+  assert.deepEqual(p.sent.filter((m) => m.type === 'homeDropHint'), [{ type: 'homeDropHint' }]);
+  drag('dragenter', { shiftKey: true });
+  drag('dragleave');
+  assert.equal(p.sent.filter((m) => m.type === 'homeDropHint').length, 1, 'not with Shift held');
 });
 
 test('at most 8 pictures go with a message, and one larger than 5 MB is left out, each said in the page\'s words', async () => {
@@ -136,11 +183,17 @@ test('the "+" of a home page other than Codex\'s has Attach file and Sketch; Att
   rows[0].click();
   assert.deepEqual(p.sent.pop(), { type: 'homeAttachPick' });
   assert.equal(pop.hidden, true);
-  p.say({ type: 'homeAttachPicked', images: [{ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` }, { name: 'huge.png', size: HA.MAX_IMAGE_BYTES + 1 }], refused: { unsupported: ['x.pdf'] } });
+  p.say({ type: 'homeAttachPicked', images: [{ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` }, { name: 'huge.png', size: HA.MAX_IMAGE_BYTES + 1 }],
+    documents: [{ kind: 'text', name: 'notes.md', size: 6, data: 'aGVsbG8K' }, { kind: 'pdf', name: 'big.pdf', size: C.MAX_DOCUMENT_BYTES + 1 }], refused: { unsupported: ['x.zip'] } });
+  await flush();
   await flush();
   assert.deepEqual(p.cards().map((c) => c.name), ['a.png']);
-  assert.match(p.note(), /Couldn’t attach x\.pdf\./);
-  assert.match(p.note(), /huge\.png is larger than 5 MB and was not added\./);
+  assert.deepEqual(p.doc.querySelectorAll('#homeImages .att-chip.att-document').map((c) => c.querySelector('.att-name').textContent), ['notes.md'],
+    'a text file picked is a card of its name, as one dropped is');
+  assert.equal(p.note(), C.attachRefusal({ unsupported: ['x.zip'], tooLarge: ['big.pdf'], more: ['huge.png is larger than 5 MB and was not added.'] }, HA.TAKES.other),
+    'and what was left out is named in the words of a drop');
+  assert.match(p.note(), /^Couldn’t attach x\.zip\. Only PNG, JPG, GIF, WebP, PDF, and common text files work\./);
+  assert.deepEqual(p.ha.message('Read it').documents, [{ kind: 'text', name: 'notes.md', mediaType: 'text/plain', data: 'aGVsbG8K' }], 'it goes with the message');
   /* The keys: Down to Sketch, Enter opens the editor. */
   plus.click();
   p.box.focus();
@@ -221,9 +274,10 @@ test('on Codex\'s home page its own "+", "@" and "/" offer Sketch, the other "+"
   p.$('homePop').querySelectorAll('.home-item').find((r) => r.querySelector('.home-name').textContent === 'Sketch').click();
   assert.equal(p.box.value, '', 'the @ and its words leave the box');
   assert.equal(p.sk.opened, 3);
-  p.drop([file('notes.zip', 'application/zip')]);
+  p.drop([file('empty.zip', 'application/zip', 0)]);
+  await flush();
   const toast = p.doc.querySelector('.home-toast');
-  assert.ok(toast && /Couldn’t attach notes\.zip\./.test(toast.textContent), 'said in Codex\'s note at the top of the page');
+  assert.ok(toast && /Couldn’t attach empty\.zip because it’s empty\./.test(toast.textContent), 'said in Codex\'s note at the top of the page');
   assert.equal(p.note(), '');
   toast.querySelector('.home-toast-x').click();
   p.$('homeAdd').click();

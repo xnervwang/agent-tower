@@ -143,17 +143,21 @@ async function steps(t, reloaded) {
   const toggle = () => call('await vscode.commands.executeCommand("agentTower.chat.toggleFocusView"); return true;');
   const inPlace = (p) => p.mine.length === 1 && p.notices.length === 1 && p.second >= 0 && p.third > p.second && p.m > p.second && p.m < p.third
     && p.n > p.second && p.n < p.third && !p.queued.includes(MINE) && !p.queued.includes(NOTICE_WORDS);
+  /* The page keeps a message's words in its box until its panel says it took the message (media/chat.js sendTaken),
+     and an Enter before then sends nothing; so the next message is typed only once the box has let go of these words,
+     as one typed after them by hand would be. True once it has. */
   const sendWhileRunning = async (words) => {
     await c.f.fill('#input', words);
     await c.f.press('#input', 'Enter');
+    return !!(await until(() => c.f.evaluate(() => (document.getElementById('input').value === '' ? true : null)).catch(() => null), 15000, 50));
   };
   try {
     // MT1. While the second command runs, a message of yours and a supervisor's notice are sent.
     await c.send(`[turn:claude-midturn] gate=m1 ${ASK}`);
     const second = await until(async () => { const s = await c.state().catch(() => null); return s && s.status !== 'idle' && s.log.includes(MID.second.command) ? s : null; }, 30000, 200);
     if (!check(!!second, 'the turn runs its second command', await c.state().catch(() => null))) return c;
-    await sendWhileRunning(MINE);
-    await sendWhileRunning(NOTICE);
+    check(await sendWhileRunning(MINE), 'your message leaves the box as its panel takes it', await read());
+    check(await sendWhileRunning(NOTICE), "the supervisor's notice leaves the box as its panel takes it", await read());
     const waiting = await when((r) => r.queued.includes(MINE) && r.queued.includes('Release notes'), 15000);
     check(!!waiting, 'both wait in the queue while the turn runs', await read());
     await sleep(500);
