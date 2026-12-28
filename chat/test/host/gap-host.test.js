@@ -91,7 +91,7 @@ test('@ references: relative inside a workspace folder, absolute outside, with l
   assert.deepEqual(mentions.linesOf({ start: { line: 2, character: 0 }, end: { line: 4, character: 0 } }), { startLine: 3, endLine: 4 }, 'a selection that ends at the start of a line does not include that line');
 });
 
-test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and workspace folders, and its note says when nothing was added', (t) => {
+test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and workspace folders, and its note names the paths it left out', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-refs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'src'));
@@ -103,9 +103,10 @@ test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and work
   assert.deepEqual(got.refs.map((r) => r.token), ['@src/a.js#L2', '@src/', '@b.txt'], 'the selected lines of one file, the folder, the whole of the other');
   assert.deepEqual(got.refs[1], { path: path.join(root, 'src'), name: 'src', rel: 'src', token: '@src/', folder: true });
   assert.equal(got.folders, 1);
-  assert.equal(got.note, '', 'nothing to say when some were added');
+  assert.equal(got.note, `This path is not on this machine, so it was not added: ${path.join(root, 'gone.txt')}.`, 'the missing path is named, though others were added');
   assert.deepEqual(mentions.refsOfFiles([root], { folders: [root] }), { refs: [], folders: 0, note: 'There is no file to add.' }, 'a workspace folder is not added');
-  assert.equal(mentions.refsOfFiles([path.join(root, 'gone.txt')], { folders: [root] }).note, 'There is no file to add.');
+  assert.equal(mentions.refsOfFiles([path.join(root, 'gone.txt')], { folders: [root] }).note, `This path is not on this machine, so it was not added: ${path.join(root, 'gone.txt')}.`,
+    'with nothing added, the path is named too');
 });
 
 test('the lines a reference names are read from the editor\'s text, else from disk, and cut at the limit', (t) => {

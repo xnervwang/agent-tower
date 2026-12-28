@@ -37,6 +37,7 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { kit } = require('./t1-menu');
+const { sideLeftAsFound } = require('./editor-room');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -529,4 +530,4 @@ async function checks(t) {
   }
 }
 
-module.exports = { run, checks, casesFor, dragIn, spy, readDrop, clearBox, notices, probePage, MISSING };
+module.exports = { run: sideLeftAsFound(run), checks: sideLeftAsFound(checks), casesFor, dragIn, spy, readDrop, clearBox, notices, probePage, MISSING };
