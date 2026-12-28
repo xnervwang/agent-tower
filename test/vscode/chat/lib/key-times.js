@@ -49,12 +49,15 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, logs, id: ext } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const show = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return await vscode.commands.executeCommand("agentTower.chat.showTypingDelay");').catch((e) => ({ error: String(e) }));
-  /* The Agent Tower Chat log, as Show Logs opens it; VS Code writes it with the system's line ends. */
+  /* The Agent Tower Chat log, as Show Logs opens it, from every session folder's windows: a step before this one that
+     opened a window of its own left a newer folder than this window's, so the last folder by name is not always this
+     window's. VS Code writes it with the system's line ends. */
   const chatLog = () => {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
-    const last = fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
-    if (!last) return [];
-    return fs.readdirSync(path.join(logs, last)).filter((d) => d.startsWith('window')).map((d) => read(path.join(logs, last, d, 'exthost', ext, 'Agent Tower Chat.log'))).join('\n').split(/\r?\n/);
+    if (!logs || !fs.existsSync(logs)) return [];
+    const windows = (dir) => { try { return fs.readdirSync(dir).filter((d) => d.startsWith('window')); } catch (_) { return []; } };
+    return fs.readdirSync(logs).sort().flatMap((s) => windows(path.join(logs, s)).map((d) => read(path.join(logs, s, d, 'exthost', ext, 'Agent Tower Chat.log'))))
+      .join('\n').split(/\r?\n/);
   };
   const slowLines = (conv) => chatLog().filter((l) => l.includes(`the chat page of ${conv}: a key (`));
   const was = {};

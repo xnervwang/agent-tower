@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.2 - 2026-12-28
+
+### Fixes
+
+- Focus view on Claude Code pages now keeps the `Interrupted` line of a stopped turn whose last rows are folded. With the folded line open, the `Interrupted` line sits below **Collapse**.
+
 ## 2.19.1 - 2026-12-28
 
 ### Fixes

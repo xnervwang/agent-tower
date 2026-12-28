@@ -4448,10 +4448,12 @@ async function main() {
           const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
           const ws = path.join(q.user, 'User', 'workspaceStorage');
           const records = (fs.existsSync(ws) ? fs.readdirSync(ws) : []).map((d) => read(path.join(ws, d, ID, 'chat-tabs.json'))).filter(Boolean);
+          /* Every session folder's windows, as lib/key-times.js reads the log: the newest folder by name may be one a
+             later launch left with no window in it. */
           const logs = path.join(q.user, 'logs');
-          const last = fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
-          const chatLog = last ? read(path.join(logs, last, 'window1', 'exthost', ID, 'Agent Tower Chat.log')) : '';
-          return { records, log: chatLog.split('\n').slice(-15) };
+          const windows = (dir) => { try { return fs.readdirSync(dir).filter((d) => d.startsWith('window')); } catch (_) { return []; } };
+          const chatLog = fs.existsSync(logs) ? fs.readdirSync(logs).sort().flatMap((s) => windows(path.join(logs, s)).map((d) => read(path.join(logs, s, d, 'exthost', ID, 'Agent Tower Chat.log')))).join('\n') : '';
+          return { records, log: chatLog.split(/\r?\n/).slice(-15) };
         };
         return { ...two, ext: ext2, open: own, seen,
           /* VS Code's Quit command, as the user quits it; then only the DevTools connection goes, since close() would end

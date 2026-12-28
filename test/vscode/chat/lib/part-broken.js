@@ -98,13 +98,14 @@ async function run(t) {
      column's edge, not a step of the turn's line. */
   check(!!card && !card.step && !card.steps && card.indent < 15,
     "an OpenCode reply's one-line text before a call is replaced by a card at the column's edge, not on the calls' line", card);
-  /* The extension's log, as Show Logs opens it, has the error once. VS Code writes its logs with the system's line
-     ends, \r\n on Windows. */
+  /* The extension's log, as Show Logs opens it, has the error once: read from every session folder's windows, since a
+     step before this one that opened a window of its own left a newer folder than this window's (lib/key-times.js
+     chatLog). VS Code writes its logs with the system's line ends, \r\n on Windows. */
   const chatLog = () => {
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
-    const last = fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
-    if (!last) return '';
-    return fs.readdirSync(path.join(logs, last)).filter((d) => d.startsWith('window')).map((d) => read(path.join(logs, last, d, 'exthost', id, 'Agent Tower Chat.log'))).join('\n');
+    if (!logs || !fs.existsSync(logs)) return '';
+    const windows = (dir) => { try { return fs.readdirSync(dir).filter((d) => d.startsWith('window')); } catch (_) { return []; } };
+    return fs.readdirSync(logs).sort().flatMap((s) => windows(path.join(logs, s)).map((d) => read(path.join(logs, s, d, 'exthost', id, 'Agent Tower Chat.log')))).join('\n');
   };
   const logged = await until(() => { const l = chatLog().split(/\r?\n/).filter((x) => x.includes(`could not draw a text row: TypeError: ${WHY}`)); return l.length ? l : null; }, 10000, 250);
   check(!!logged && logged.length === 1 && /\(chat\.js:\d+:\d+\)$/.test(logged[0]), "the extension's log has the error once, with where in the page's script it was thrown",

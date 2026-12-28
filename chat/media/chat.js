@@ -9929,10 +9929,18 @@
   }
   /* Whether, on a Claude Code page, the turn's last row is a call you stopped (an Edit, Write or Bash among them), one
      whose row already ends in Stopped or Interrupted: the Claude Code panel's new look then draws no Interrupted row
-     under it. A request the call waited on stands for its call. */
+     under it. A request the call waited on stands for its call. Not while Focus view folds the turn's last row into a
+     run (focusFolds): the panel then ends the turn with its Interrupted row after the run's row. */
   function stoppedCallEnds(turn) {
     const ends = hook('stoppedLastCall');
-    return !!ends && ends(turn);
+    return !!ends && ends(turn) && !focusFolds(turn);
+  }
+  /* Whether Focus view folds turn `turn`'s last row into one of its runs, folded or shown (focusRunOf, as
+     placeFocusLines last worked the runs out): the Claude Code panel's Interrupted row stays after the run's row, and
+     after its Collapse row once the run is shown. */
+  function focusFolds(turn) {
+    const last = turnLast.get(turn);
+    return focusMarked && !!last && !!last.item && focusRunOf.has(last.item.id);
   }
   /* A turn you stopped, or that ended as you declined a request (its figures' reason 'aborted'), ends with an
      Interrupted row after its last row, as the Claude Code panel's new look ends it: a hollow dot and the word; before
@@ -9955,6 +9963,12 @@
     if (row) { if (row.previousElementSibling !== entry.stopRow) { row.before(entry.stopRow); moved = true; } }
     else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }
     if (moved) scheduleSide();
+  }
+  /* Each stopped turn's Interrupted row drawn again once Focus view has worked out its runs (renderSide), on a Claude
+     Code page: a turn whose last call you stopped has it while Focus view folds that call into a run (stoppedCallEnds). */
+  function paintStopRows() {
+    if (!hook('stoppedLastCall')) return;
+    for (const e of ordered) if (e.item && e.item.kind === 'figures' && e.item.reason === 'aborted') paintInterrupted(e, e.item);
   }
   /* Each ended turn's line of the skills it read, by its turn. */
   const skillLines = new Map();
@@ -13126,6 +13140,7 @@
       placeFocusLines(out);
       for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(focusRunOf.get(e.item.id)));
       focusMarked = focusing;
+      paintStopRows();
     }
     if (CX) CX.paintTimeline();
     schedulePin();
