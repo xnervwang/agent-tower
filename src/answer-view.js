@@ -31,10 +31,11 @@
  * Between the question and the box, the view lists the answers sent to this asking of the question, oldest first, each
  * with when it was sent and what became of it (src/answer-log.js): those the conversation's record has, read through
  * `history(q)` when the question is shown, when its conversation has taken a message from the user since, when an
- * answer from here has its outcome and when the row stops asking, at most once in RECHECK_MS; and those this window
- * sent, which it alone knows did not get there. The list stays once the row stops asking, under a line that says so.
- * A row that asks something else, or the same words again later, is a new question, as for the status line, and
- * starts with an empty list but for an answer still on its way to those same words.
+ * answer from here has its outcome and when the row stops asking, at most once in RECHECK_MS, and when the
+ * conversation has only been active since, at most once in ACTIVE_MS; and those this window sent, which it alone knows
+ * did not get there. The list stays once the row stops asking, under a line that says so. A row that asks something
+ * else, or the same words again later, is a new question, as for the status line, and starts with an empty list but
+ * for an answer still on its way to those same words.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -50,6 +51,9 @@ const KEEP_DRAFTS = 200;
 /* The least time between two reads of one question's answers in its conversation's record. A read can be costly
    (OpenCode's runs a program), and the record of a conversation running a turn changes all the time. */
 const RECHECK_MS = 5000;
+/* The least time between two reads when the conversation has only gone on working, with no new message from the user:
+   that changes the record all the time, and a reading can go through a file of a gigabyte. */
+const ACTIVE_MS = 60e3;
 /* The answers of one question this window keeps, the latest ones. */
 const KEEP_SENT = 100;
 /* The states of an answer on its way. */
@@ -92,6 +96,7 @@ class AnswerView {
        read. */
     this.logged = new Map();
     this.logTimer = null;
+    this.logTimerAt = 0;
     this.view = null;
     this.lang = 'en';
     this.current = null;
@@ -208,9 +213,9 @@ class AnswerView {
     this.ask(next.key, next);
     if (!same) this.paint();
     /* A conversation that has taken a message from the user since may have an answer from another window in its
-       record. Its other activity does not count: the record of a conversation running a turn changes all the time,
-       and reading it can mean reading a file of a gigabyte. */
+       record; one that has only gone on working may have one a supervisor passed on, and is read again less often. */
     if (next.userAt !== was.userAt || !!was.gone) this.recheck();
+    else if (next.activeAt !== was.activeAt) this.recheck(ACTIVE_MS);
   }
 
   /*
@@ -345,20 +350,25 @@ class AnswerView {
   }
 
   /*
-   * Reads again the answers the record of the question on screen has, at once when the last read is RECHECK_MS old or
-   * more, else once it is; one read at a time, and one more after it when asked for while it runs. Nothing is read in
+   * Reads again the answers the record of the question on screen has, at once when the last read is `gap` old or more,
+   * else once it is; one read at a time, and one more after it when asked for while it runs. Nothing is read in
    * Restricted Mode.
    */
-  recheck() {
+  recheck(gap = RECHECK_MS) {
     const q = this.current;
     if (!q || q.mode === 'brief' || !this.history || this.restricted) return;
     const key = q.key;
     let l = this.logged.get(key);
-    if (!l) { l = { answers: [], question: q.question || '', read: 0, reading: false, again: false }; this.logged.set(key, l); this.trim(); }
-    if (l.reading) { l.again = true; return; }
-    const wait = l.read ? l.read + RECHECK_MS - this.now() : 0;
+    if (!l) { l = { answers: [], question: q.question || '', read: 0, reading: false, again: 0 }; this.logged.set(key, l); this.trim(); }
+    if (l.reading) { l.again = l.again ? Math.min(l.again, gap) : gap; return; }
+    const wait = l.read ? l.read + gap - this.now() : 0;
     if (wait > 0) {
-      if (!this.logTimer) this.logTimer = this.later(() => { this.logTimer = null; this.recheck(); }, wait);
+      /* One timer, for the soonest read asked for. */
+      const at = this.now() + wait;
+      if (this.logTimer && this.logTimerAt <= at) return;
+      if (this.logTimer) this.cancel(this.logTimer);
+      this.logTimerAt = at;
+      this.logTimer = this.later(() => { this.logTimer = null; this.recheck(gap); }, wait);
       return;
     }
     l.reading = true;
@@ -369,10 +379,10 @@ class AnswerView {
       if (this.logged.get(key) !== l) return;
       if (Array.isArray(messages)) Object.assign(l, { answers: answersIn(messages, row, question), question });
       const again = l.again;
-      l.again = false;
+      l.again = 0;
       if (this.current && this.current.key === key && this.current.mode !== 'brief') {
         this.paint();
-        if (again) this.recheck();
+        if (again) this.recheck(again);
       }
     });
   }

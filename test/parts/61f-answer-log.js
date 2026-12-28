@@ -127,7 +127,23 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   v.revise((k) => Object.assign({}, q, { key: k, userAt: 2, running: false }));
   advance(10000);
   await settle();
-  eq(reads, quiet, 'with no new message from the user, the conversation\'s other activity does not read its record again');
+  eq(reads, quiet, 'with no new message from the user and no activity, its record is not read again');
+
+  /* One that goes on working is read again at most once a minute. */
+  clock += 10000;
+  v.show(Object.assign({}, q, { userAt: 2, activeAt: 200 }));
+  await settle();
+  const busy = reads;
+  for (let i = 1; i <= 11; i++) {
+    clock += 5000;
+    v.revise((k) => Object.assign({}, q, { key: k, userAt: 2, activeAt: 200 + i }));
+    advance(0);
+    await settle();
+  }
+  const meanwhile = reads - busy;
+  advance(5000);
+  await settle();
+  eq([meanwhile, reads - busy], [0, 1], 'a conversation active eleven times in a minute, with no new message from the user, has its record read once, a minute after the last read');
 
   /* The row stops asking. */
   const before = listed();
