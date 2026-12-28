@@ -44,12 +44,15 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(pkg.capabilities && pkg.capabilities.untrustedWorkspaces && pkg.capabilities.untrustedWorkspaces.supported, 'limited', 'it runs, limited, in Restricted Mode');
   eq([pkg.icon, fs.existsSync(path.join(root, 'images', 'icon.png')), fs.existsSync(path.join(root, 'images', 'icon.svg'))], ['images/icon.png', true, true], 'the marketplace icon is images/icon.png, with its source beside it');
   const containers = [].concat(pkg.contributes.viewsContainers.activitybar, pkg.contributes.viewsContainers.panel);
-  eq([containers.map((c) => c.icon), ['sidebar.svg', 'sessions.svg', 'supervisor.svg', 'agent-files.svg', 'scheduled-tasks.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],
-    [['images/sessions.svg', 'images/sidebar.svg', 'images/agent-files.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg', 'images/scheduled-tasks.svg'], true],
-    'the containers use images/sidebar.svg, the session list\'s images/sessions.svg, the Agent Files view\'s images/agent-files.svg, the Supervisor panel\'s images/supervisor.svg and the Scheduled tasks tab\'s images/scheduled-tasks.svg, all in the repository, none of VS Code\'s own icons');
-  /* VS Code puts an extension's activity bar containers in the order package.json lists them. */
-  eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerAgentFiles', 'agentTowerChat'],
-    'the session list\'s container comes first in the activity bar, above the Work plan\'s and the Agent Files view\'s, and the sidebar chat\'s comes last');
+  /* A view's icon is drawn for it when it is moved out of its container on its own (src/agent-files-view.js). */
+  const viewIcons = Object.values(pkg.contributes.views).flat().filter((v) => v.icon).map((v) => [v.id, v.icon]);
+  eq([containers.map((c) => c.icon), viewIcons, ['sidebar.svg', 'sessions.svg', 'supervisor.svg', 'agent-files.svg', 'scheduled-tasks.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],
+    [['images/sessions.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg', 'images/scheduled-tasks.svg'], [['agentTower.agentFiles', 'images/agent-files.svg']], true],
+    'the containers use images/sidebar.svg, the session list\'s images/sessions.svg, the Supervisor panel\'s images/supervisor.svg and the Scheduled tasks tab\'s images/scheduled-tasks.svg, and the Agent Files view images/agent-files.svg, all in the repository, none of VS Code\'s own icons');
+  /* VS Code puts an extension's activity bar containers in the order package.json lists them. The Agent Files view is
+     in the Work plan's container, so it has no entry of its own. */
+  eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerChat'],
+    'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
   /* When a container holds one view, the side bar's title is "<container>: <view>", unless the two names are the same
      and it shows the name once, as it does for the session list's container, which shows the session list alone; its
      other view, a tree that is never shown, carries the activity bar's count until the list's view is made. */

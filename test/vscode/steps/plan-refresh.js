@@ -22,7 +22,7 @@ module.exports = {
     await sleep(2500);
     const kept = await planRows();
     check(!!kept && kept.some((x) => x.title === '2. Rewrite the parser'), 'a plan rewritten with the same size and modification time is not read again by itself', kept);
-    await viaUi('agentTower.refreshWorkPlan', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Refresh"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.refreshWorkPlan', async () => (await planButton('Agent Tower: Refresh')).click({ timeout: 10000 }));
     check(!!await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '2. Rewrite the lexers'); }, 10000, 300),
       'Refresh in the title bar reads it afresh', await planRows());
     QPLANS();

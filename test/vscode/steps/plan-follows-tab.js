@@ -34,7 +34,7 @@ module.exports = {
       'each row\'s icon shows its state, or a question mark on a row waiting for the user\'s answer, with when it was opened beside it, and a doing or waiting row says how long it has been in that state', a);
       check(/ for 10m\b/.test(a[1].shown) && / for 1m\b/.test(a[2].shown), 'and the duration is not cut off at the side bar\'s width', a.map((r) => r.shown));
     }
-    await look('plan-follows-tab', { expect: 'The Agent Tower side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an amber question mark and for 1m; on each row the for comes first, before the date and time it was opened, and is not cut off. The Agent Tower icon in the activity bar carries a badge of 1.' },
+    await look('plan-follows-tab', { expect: 'The Agent Tower side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an amber question mark and for 1m; on each row the for comes first, before the date and time it was opened, and is not cut off. Below the plan, the side bar has a closed AGENT FILES section header. The Agent Tower icon in the activity bar carries a badge of 1.' },
       page.locator('#workbench\\.parts\\.sidebar'));
     await viaUi('agentTower.answerQuestionOf', () => clickRow('agentTower.workPlan', '1. Pick the release branch'));
     const asked = await answerFrame({ title: 'Asked about the release branch' });

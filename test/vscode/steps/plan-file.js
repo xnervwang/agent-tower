@@ -10,7 +10,7 @@ module.exports = {
     needs('plan-follows-tab');
     await openConv('asks-new');
     await showPlanView();
-    await viaUi('agentTower.openWorkPlanFile', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Open the Work Plan File"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.openWorkPlanFile', async () => (await planButton('Agent Tower: Open the Work Plan File')).click({ timeout: 10000 }));
     const t = await until(async () => { const x = await frontTab(); return x && x.label === 'asks-new.json' && x; }, 15000, 300);
     check(!!t && path.basename(t.file) === 'asks-new.json', 'Open the Work Plan File in the title bar opens the plan of the conversation in front in an editor', await frontTab());
     await look('plan-file', { expect: 'An editor tab asks-new.json in front, showing the plan as indented JSON beginning with its rows; the Work plan view still shows that plan.' });

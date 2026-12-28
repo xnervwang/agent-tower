@@ -17,7 +17,7 @@ module.exports = {
     needs('plan-follows-tab');
     const ID = '5e000000-0000-4000-8000-00000000a7c1';
     const TITLE = 'Archive the closed rows';
-    const BUTTON = '#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Archive Closed Rows"]';
+    const LABEL = 'Agent Tower: Archive Closed Rows', BUTTON = planButtonSel(LABEL);
     const file = path.join(profile.plans, `${ID}.json`);
     const closed = path.join(profile.plans, 'closed', `${ID}.json`);
     const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
@@ -40,7 +40,7 @@ module.exports = {
       await clearToasts();
       const press = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${label}$`) }).first().click({ timeout: 10000 });
       const before2 = fs.readFileSync(file, 'utf8');
-      await viaUi('agentTower.archiveClosedRows', () => page.locator(BUTTON).first().click({ timeout: 10000 }));
+      await viaUi('agentTower.archiveClosedRows', async () => (await planButton(LABEL)).click({ timeout: 10000 }));
       const asked = await until(dialog, 10000, 200);
       check(!!asked && asked.message === `Archive 3 closed rows of "${TITLE}"?` && asked.detail.includes(`closed${path.sep}${ID}.json`)
         && asked.detail.includes('The Work plan view still shows them in their places') && asked.buttons.includes('Archive') && asked.buttons.includes('Cancel'),
@@ -50,7 +50,7 @@ module.exports = {
       await press('Cancel');
       await sleep(1500);
       check(fs.readFileSync(file, 'utf8') === before2 && !fs.existsSync(closed) && !await dialog(), 'Cancel leaves the plan as it was and moves nothing', read(file));
-      await viaUi('agentTower.archiveClosedRows', () => page.locator(BUTTON).first().click({ timeout: 10000 }));
+      await viaUi('agentTower.archiveClosedRows', async () => (await planButton(LABEL)).click({ timeout: 10000 }));
       check(!!await until(dialog, 10000, 200), 'pressed again, the dialog asks again', await dialog());
       await press('Archive');
       const moved = await until(() => { const p = read(file); return p && p.nodes[0].archived === true && p.nodes[1].children[0].archived === true ? p : null; }, 15000, 300);
