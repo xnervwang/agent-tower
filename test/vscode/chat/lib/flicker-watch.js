@@ -15,7 +15,9 @@
  *   - every element under the log that is taken out or put in once the page has drawn it: a row of the log (a child of
  *     the element that holds the rows) or a part inside a row, each with its row's id (data-id, or its words where the
  *     row has no id), and whether an element put in is one that was taken out a moment before;
- *   - the log's scrollTop, scrollHeight and clientHeight on every animation frame where one of them changed;
+ *   - the log's scrollTop, scrollHeight and clientHeight on every animation frame where one of them changed, with its
+ *     padding below the last row then (Agent Tower's log runs down behind the message box and pads its end by the
+ *     box's height, chat-log.css #log);
  *   - how many rows the log shows, whether the page is hidden, whether the opening block (#atSplash) is over it,
  *     whether its message box shows with the box's row of buttons held back (#tools hidden while the page opens), and
  *     the page's turn status, on each frame they change;
@@ -38,7 +40,10 @@
  *              what the message box's part of the page alone moves while the box holds the step's own words
  *   rebuilt    rows drawn, taken out and put in again with the same id within REBUILD_MS: the row built anew
  *   redrawn    parts inside a row drawn, taken out and put in again with the same words within REDRAW_MS, by row
- *   back       frames on which a log that was at its end (END_PX) scrolled up by more than a pixel
+ *   back       frames on which a log that was at its end (END_PX) scrolled up by more than a pixel, leaving out a
+ *              frame, while the box holds words the step put in it itself, on which the log's padding below its last
+ *              row fell by as much as its scrollTop or more: the log followed its end down as the box let go of the
+ *              step's words and grew short again
  *   behind     stretches longer than BEHIND_MS in which a log that had been at its end was not, with no scroll of the
  *              step's own between
  *   shrunk     frames on which the log's scrollHeight fell by more than SHRINK_PX
@@ -196,7 +201,10 @@ function watch(cfg) {
       if (rowsAt && !rowsAt.isConnected) observe();
       const top = Math.round(log.scrollTop * 10) / 10, h = log.scrollHeight, ch = log.clientHeight;
       const last = st.scroll[st.scroll.length - 1];
-      if (!last || last.top !== top || last.h !== h || last.ch !== ch) push(st.scroll, { t, top, h, ch, m: st.mark });
+      if (!last || last.top !== top || last.h !== h || last.ch !== ch) {
+        const pb = Math.round((parseFloat(getComputedStyle(log).paddingBottom) || 0) * 10) / 10;
+        push(st.scroll, { t, top, h, ch, pb, m: st.mark });
+      }
       let vis = 0;
       for (const r of rowsAt.children) {
         const b = r.getBoundingClientRect();
@@ -535,10 +543,15 @@ function judge(got, from, to, { own = [] } = {}) {
   const back = [], shrunk = [], behind = [];
   let lost = null;
   const ownNear = (t) => own.some((o) => Math.abs(o - t) < 250);
+  /* The log's end padded by the message box's height, a box made short again as it lets go of the step's own words
+     takes as much off the log's scrollHeight, and the browser brings the scrollTop of a log at its end down with it:
+     the log follows its end, which comes down, and has not scrolled up. Only that much of a fall is the box's, and only
+     while the box holds such words (as ownBox() above). */
+  const boxFall = (a, b) => boxes.some((x) => b.t > x.after && (!x.to || b.t <= x.to)) && (a.pb || 0) - (b.pb || 0) >= a.top - b.top - 1;
   for (let i = 1; i < sc.length; i++) {
     const a = sc[i - 1], b = sc[i];
     if (b.t < from) continue;
-    if (fromEnd(a) <= END_PX && b.top < a.top - 1 && !ownNear(b.t)) back.push({ at: b.t, from: a.top, to: b.top, h: [a.h, b.h], m: b.m });
+    if (fromEnd(a) <= END_PX && b.top < a.top - 1 && !ownNear(b.t) && !boxFall(a, b)) back.push({ at: b.t, from: a.top, to: b.top, h: [a.h, b.h], pb: [a.pb || 0, b.pb || 0], m: b.m });
     if (b.h < a.h - SHRINK_PX && b.ch === a.ch) shrunk.push({ at: b.t, from: a.h, to: b.h, m: b.m });
     if (fromEnd(a) <= END_PX && fromEnd(b) > END_PX && !ownNear(b.t)) lost = { at: b.t, far: fromEnd(b), m: b.m };
     else if (lost && fromEnd(b) <= END_PX) {

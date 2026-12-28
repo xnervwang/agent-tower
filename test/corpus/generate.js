@@ -148,6 +148,21 @@ function prepare(out, force) {
   for (const n of names) fs.rmSync(path.join(out, n), { recursive: true, force: true });
 }
 
+/*
+ * Claude Code's record of `folders` as trusted, the `projects` of its .claude.json: each folder under every key Claude
+ * Code's program reads its trust by when it is started there (src/engines/claude/trust.js folderTrust() `keys`), as
+ * Agent Tower's trustFolder() records it. Elsewhere that is the real path of the folder's repository root, else of the
+ * folder; on Windows it is also the path as given, and each with either case of the drive letter, since VS Code starts
+ * the program of Claude Code's panel in the folder with a lower-case one and the real path has an upper-case one. A
+ * panel that finds no record asks about the folder, and keeps the answer of a box closed unanswered for the rest of the
+ * window. `o` is folderTrust()'s: { env, platform, fsx }.
+ */
+function trustRecord(folders, o) {
+  const { folderTrust } = require('../../src/engines/claude/trust');
+  const keys = [...new Set(folders.flatMap((f) => folderTrust(f, o).keys))];
+  return Object.fromEntries(keys.map((k) => [k, { hasTrustDialogAccepted: true }]));
+}
+
 function main(argv) {
   const o = parseArgs(argv);
   if (o.help || !o.out) {
@@ -196,10 +211,7 @@ function main(argv) {
   const config = path.join(o.out, '.claude');
   fs.mkdirSync(config, { recursive: true });
   lists.put(path.join(config, 'settings.json'), JSON.stringify({ cleanupPeriodDays: 3650 }, null, 2) + '\n', now);
-  /* Under the key Claude Code keeps a folder's trust by: the real path of its repository's root, else of the folder. */
-  const { folderTrust } = require('../../src/engines/claude/trust');
-  const trusted = folders.map((f) => folderTrust(f, { env: { HOME: o.out } }).key);
-  lists.put(path.join(o.out, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(trusted.map((k) => [k, { hasTrustDialogAccepted: true }])) }, null, 2) + '\n', now);
+  lists.put(path.join(o.out, '.claude.json'), JSON.stringify({ projects: trustRecord(folders, { env: { HOME: o.out } }) }, null, 2) + '\n', now);
   const rel = (f) => (f ? path.relative(o.out, f) : '');
   const rows = [];
   const agents = {};
@@ -329,4 +341,4 @@ if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) { console.error(`generate.js: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { main, parseArgs, DEFAULTS, ARCHIVE_DAYS };
+module.exports = { main, parseArgs, trustRecord, DEFAULTS, ARCHIVE_DAYS };
