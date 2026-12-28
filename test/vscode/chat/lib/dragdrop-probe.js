@@ -84,12 +84,19 @@ function casesFor(folder) {
   ];
 }
 
-/* In a page: dispatches the events of drag `c` at a third of the page's height, each with a data transfer of its own
-   that carries the case's files and URI lists, and resolves what each event did (defaultPrevented). The events stop at
-   the document, after the page's own listeners: VS Code's page around the webview, which listens on the window, would
-   otherwise keep the pointer from the webview until a real drag ends. */
+/* In a page: dispatches the events of drag `c` at a third of the page's height (with c.at 'box', in the middle of the
+   message box), each with a data transfer of its own that carries the case's files and URI lists, and resolves what
+   each event did (defaultPrevented). The events stop at the document, after the page's own listeners: VS Code's page
+   around the webview, which listens on the window, would otherwise keep the pointer from the webview until a real
+   drag ends. */
 async function dragIn(c) {
-  const x = Math.round(innerWidth / 2), y = Math.round(innerHeight / 3);
+  let x = Math.round(innerWidth / 2), y = Math.round(innerHeight / 3);
+  if (c.at === 'box') {
+    const box = document.getElementById('input') || document.getElementById('homeInput')
+      || document.querySelector('[role="textbox"][contenteditable], .ProseMirror[contenteditable="true"], [contenteditable="true"]');
+    const r = box && box.getBoundingClientRect();
+    if (r && r.width && r.height) { x = Math.round(r.left + r.width / 2); y = Math.round(r.top + r.height / 2); }
+  }
   const make = () => {
     const dt = new DataTransfer();
     for (const f of c.files || []) dt.items.add(new File([Uint8Array.from(atob(f.b64), (ch) => ch.charCodeAt(0))], f.name, { type: f.type }));
@@ -147,7 +154,7 @@ function readDrop() {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
   const words = (e) => (e ? String(e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300) : '');
   const towerBox = document.getElementById('input') || document.getElementById('homeInput');
-  const officialBox = towerBox ? null : document.querySelector('[role="textbox"][contenteditable]');
+  const officialBox = towerBox ? null : document.querySelector('[role="textbox"][contenteditable], .ProseMirror[contenteditable="true"], [contenteditable="true"]');
   const cover = document.getElementById('dropCover') || [...document.querySelectorAll('[class*="dropInfoOverlay"]')][0] || null;
   const row = document.getElementById('attachments') || document.getElementById('homeImages');
   const chips = row ? [...row.children].filter(shown).map((c) => words(c) || c.title || String(c.className).slice(0, 40)) : [];
@@ -156,13 +163,15 @@ function readDrop() {
   const note = document.getElementById('note');
   const toasts = [...document.querySelectorAll('.cx-toasts .cx-toast')].filter(shown).map(words);
   const live = [...document.querySelectorAll('.live-say, [aria-live="polite"], [aria-live="assertive"]')].map(words).filter(Boolean);
+  /* An official panel's own toasts and alerts, drawn in its page. */
+  const alerts = towerBox ? [] : [...document.querySelectorAll('[role="alert"], [role="status"], [data-sonner-toast]')].filter(shown).map(words).filter(Boolean);
   const form = (officialBox && officialBox.closest('form')) || null;
   return {
     agent: document.body.dataset.agent || '', look: document.body.dataset.look || '',
     box: towerBox ? towerBox.value : officialBox ? words(officialBox) : null,
     cover: { shown: shown(cover), label: words(cover) },
     chips: [...chips, ...(homeChips && shown(homeChips) ? [...homeChips.children].filter(shown).map(words) : [])],
-    banner: words(banner), note: shown(note) ? words(note) : '', toasts, live,
+    banner: words(banner), note: shown(note) ? words(note) : '', toasts, live, alerts,
     composer: form ? words(form) : '',
     sent: window.__ddSent || [], got: window.__ddGot || [],
   };
