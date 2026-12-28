@@ -169,6 +169,20 @@ function dimShare(fg, bg, least) {
   return 100;
 }
 
+/* The words of a note under the New bar in parts: [{ text }] and { wbr: true } for a place to break after each dot
+   inside a dotted name, such as a setting's (agentTower.chat.opencode.path), so that a list too narrow for the name
+   breaks it between its parts. The words still wrap anywhere (session-list-page.css .sl-note-text) where a line has no
+   such place. */
+function noteParts(text) {
+  const out = [];
+  String(text == null ? '' : text).split(/((?<![\w.])[A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)+)/).forEach((p, i) => {
+    if (!p) return;
+    if (i % 2 === 0) { out.push({ text: p }); return; }
+    p.split(/(?<=\.)/).forEach((q, k) => { if (k) out.push({ wbr: true }); out.push({ text: q }); });
+  });
+  return out;
+}
+
 (function () {
   'use strict';
   const host = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : { postMessage() {}, getState() { return null; }, setState() {} };
@@ -604,12 +618,14 @@ function dimShare(fg, bg, least) {
       (model.temps || []).map((c) => [c.key, c.text]), !!model.restricted, light(), logos ? logos.version : 0]);
     if (notes._sig === sig) return;
     notes._sig = sig;
-    const lines = (model.problems || []).map((p) => el('div', 'sl-note sl-warn', p.text));
+    /* `e` holding the note's words, with their places to break (noteParts()). */
+    const worded = (e, text) => { for (const x of noteParts(text)) e.append(x.wbr ? document.createElement('wbr') : document.createTextNode(x.text)); return e; };
+    const lines = (model.problems || []).map((p) => worded(el('div', 'sl-note sl-warn'), p.text));
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
       const img = el('img', 'sl-logo-img');
       newLogo(img, n.id);
-      line.append(img, el('span', 'sl-note-text', n.text));
+      line.append(img, worded(el('span', 'sl-note-text'), n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
     }
