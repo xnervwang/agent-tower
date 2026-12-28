@@ -657,8 +657,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const others = elsewhereByKey.get(k) || [];
         /* A VS Code window the source names stands for one whose entry this window cannot see, so it is dropped once an
            entry names the window. */
-        const elsewhere = others.map((w) => ({ kind: 'vscode', label: windowLabel(w), detail: [], running: false, known: true }))
+        const places = others.map((w) => ({ kind: 'vscode', label: windowLabel(w), detail: [], running: false, known: true }))
           .concat(x.elsewhere.filter((y) => y.kind !== 'vscode' || !others.length));
+        /* The agent's own background process holding a row whose source says its agent runs it (`live`) is the
+           conversation host this window runs it in, which keeps it once its tab is closed, not another place it is open
+           in: the row is drawn as one its agent runs with no tab open, or as closed once the list counts it closed, and a
+           temporary one closed is deleted all the same, the host letting go of it first (src/agent-host/unshown.js).
+           It still keeps a temporary conversation the host runs from being taken for closed (`inHost`, checkTemps). */
+        const inHost = x.live === true && places.some((y) => y.background === true);
+        const elsewhere = inHost ? places.filter((y) => y.background !== true) : places;
         /* When another window reports this conversation waiting before its source's own list says so, the row is drawn
            waiting here too, so that its dot and every count of the conversations that need the user change together. */
         let wait = null;
@@ -666,7 +673,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const own = wait ? Object.assign({}, x, { activity: 'waiting', waitingFor: wait.waitingFor || null, detail: true }) : x;
         let questions = 0;
         /* `near` has asksOf read the plan however long ago the conversation was last active. */
-        const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(own);
+        const near = look.here.has(k) || places.length > 0 || rules.busy(own);
         try { questions = host.asksOf ? Number(host.asksOf(e.id, own, { near })) || 0 : 0; } catch (_) { questions = 0; }
         /* Where each of its processes runs, for the hover and the Supervisor panel. */
         const windowOf = (pid) => (elsewhereByKey.names && elsewhereByKey.names.has(pid) ? windowLabel({ pid, name: elsewhereByKey.names.get(pid) }) : '');
@@ -677,7 +684,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
            with the tab. Nor is one that this window or another VS Code window on the machine shows. One open here is
            drawn as open here; the other places it is open in are kept for its hover only (`alsoIn`, rowView). */
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
-          alsoIn: look.here.has(k) ? elsewhere : [], procs,
+          alsoIn: look.here.has(k) ? elsewhere : [], inHost: inHost && !look.here.has(k), procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || others.length || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp || (away ? away.temp : null), tempIn: away ? away.project : '',
@@ -1277,7 +1284,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         }
         continue;
       }
-      if (tempOpen(r)) { tempHeld.delete(r.key); continue; }
+      if (tempOpen(r) || r.inHost) { tempHeld.delete(r.key); continue; }
       const seen = tempSeenHere.delete(r.key), before = was.here.has(r.key);
       const closedHere = seen || before || tempHeld.has(r.key);
       if (!closedHere && now() - startedAt < TEMP_SETTLE_MS) continue;
