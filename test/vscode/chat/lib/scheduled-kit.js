@@ -73,7 +73,7 @@ const NOTICES = '.notifications-toasts';
 const VIEW_PAGE = '#body > .top button[data-act="pauseAll"]';
 /* What a rough look is in the view's page and in the form's (problems()). */
 const VIEW_LOOK = Object.freeze({
-  cut: ['#body > .top button', '.banner button', 'li.task .name', '.ghead .gname', '.decide button'],
+  cut: ['#body > .top button', '.banner button', 'li.task .num', 'li.task .name', '.ghead .gname', '.decide button'],
   inside: ['#body > .top button', '.banner', 'li.task', '.next', '.freq', '.last', '.status', '.removal', '.why', '.decide button', '.runs li'],
   apart: ['#body > .top', '.l1', '.l2', '.l3', '.decide', '.group > ul', '.runs'],
 });
@@ -177,7 +177,7 @@ function readView() {
     rows: [...g.querySelectorAll('li.task')].map((r) => {
       const next = r.querySelector('.next'), last = r.querySelector('.last'), acts = r.querySelector('.acts');
       return {
-        id: r.dataset.task || '', name: text(r.querySelector('.name')), unseen: text(r.querySelector('.new')), attention: r.classList.contains('attention'),
+        id: r.dataset.task || '', number: text(r.querySelector('.num')), numberFirst: !!r.querySelector('.l1 .num + .name'), name: text(r.querySelector('.name')), unseen: text(r.querySelector('.new')), attention: r.classList.contains('attention'),
         target: text(r.querySelector('.l2 .target')), link: !!r.querySelector('.l2 a.target'), next: text(next), nextTitle: next ? next.title : '',
         freq: text(r.querySelector('.freq')), freqTitle: (r.querySelector('.freq') || {}).title || '',
         removal: text(r.querySelector('.removal')), removalTitle: (r.querySelector('.removal') || {}).title || '',
