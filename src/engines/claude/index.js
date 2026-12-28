@@ -90,7 +90,7 @@
  * Code's panel. setModel writes it to the user's settings.json in the Claude Code folder of the conversation's channel,
  * where that panel writes it too, so conversations started afterwards use it. A supervisor's change is not written
  * there. A conversation with nothing chosen for it keeps the model and effort that its program first reports applying
- * (choices.js keepShown); a pick is kept for its conversation too. An effort picked in a chat page is kept for its
+ * (choices.js keepShown), the program's own effort ('') when it reports none; a pick is kept for its conversation too. An effort picked in a chat page is kept for its
  * conversation, and becomes Claude Code's own default for the conversations started afterwards as a level picked in
  * the panel does: the conversation's program saves it for the model it runs on (conversation.js saveEffortDefault),
  * except Max, which Claude Code does not save, and a supervisor's change (`o.forNew` false), which is the
@@ -632,7 +632,14 @@ function createEngine(ctx = {}) {
       onProcess: () => { changed({ sessionId: c.id }); release(c); }, idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
-      onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
+      onApplied: (a) => {
+        const effort = EFFORTS.includes(a.effort) ? a.effort : '';
+        choices.keepShown(c.id, { model: keptModel(a.model), effort });
+        /* A program that names no effort runs the conversation at its own, which is the conversation's own from then on
+           ('' kept), so that it opens again at it with no line saying it has none (chosenFor). One that
+           CLAUDE_CODE_EFFORT_LEVEL fixes is the program's and is not kept. */
+        if (!effort && !fixedEffort(c.channel(), c.cwd) && !choices.get(c.id).has.effort) choices.set(c.id, { effort: '' });
+      },
       /* A pick its program undid afterwards is taken back from the user settings (setModel). */
       onPickUndone: () => { const s = savedPicks.get(c); savedPicks.delete(c); if (s) s.undo(); },
       onModelCommand: (name, typed) => {

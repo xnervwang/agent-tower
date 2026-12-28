@@ -381,7 +381,7 @@ async function run(t, { shells = false } = {}) {
     check(!!activated, 'corpus-switch: Agent Tower installs into the running VS Code from its .vsix and starts', { inst, tower });
     check(!!gathered, 'corpus-switch: its first start gathers the old extensions\' data (~/.agent-tower/switchover.json has a gather)', gathered);
     await t.shot('corpus-switch-02-tower', { on: a.page, features: ['corpus-switch'],
-      expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now. Not: an error notice.' });
+      expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now, among the notices at the bottom right; over the window there may be Agent Tower\'s question about the conversations open in the official panels, "Open these conversations in Agent Tower?" with Cancel and Move to Agent Tower, which part 5 answers. Not: an error notice.' });
   }
   /* The model and the entry of part 2, in the Claude engine's folder for the machine once Agent Tower has gathered. */
   if (picked.plus && picked.ap) {

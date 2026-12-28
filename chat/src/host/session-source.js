@@ -530,10 +530,11 @@ function createSessionSource(deps) {
     }
     if (places.length) row.elsewhere = places;
     if (host && host.kept) row.live = true;
-    /* The conversation host holding it while this window has no page of it open is a place it is open in, named as
-       Claude Code's and Codex's rows name that process (engine-source.js BACKGROUND_PLACE) and marked `background`: the
-       session list counts the row open, so that a temporary conversation the host runs is not taken for closed
-       (src/session-list.js tempOpen), and opens it here as one not open elsewhere. */
+    /* The conversation host holding it while this window has no page of it open is named as Claude Code's and Codex's
+       rows name that process (engine-source.js BACKGROUND_PLACE) and marked `background`: with the row `live`, the
+       session list takes it for the host this window runs it in (src/session-list.js inHost), so that a temporary
+       conversation the host runs is not taken for closed, while the row is drawn and deleted as one its agent runs
+       with no tab open, and opens here as one not open elsewhere. */
     if (host && host.kept && !here) {
       row.elsewhere = (row.elsewhere || []).concat({ kind: 'other', label: HOST_PLACE, detail: [], running: !!host.activity, background: true });
     }
