@@ -224,18 +224,37 @@ module.exports = async ({ eq, tmp, root }) => {
     const keptOf = (id) => (JSON.parse(fs.existsSync(path.join(s.dir, C.FILE)) ? fs.readFileSync(path.join(s.dir, C.FILE), 'utf8') : '{}')[id] || {});
     const first = createEngine({ env, storageDir: s.dir, channels: () => [quiet], log: () => {}, claudeSettings: () => ({ newModel: '', newEffort: '' }) });
     let r = null;
+    let madeId = '';
     try {
       r = await argsOfSend(first, ID(28));
       for (let i = 0; i < 50 && typeof keptOf(ID(28)).effort !== 'string'; i++) await new Promise((done) => setTimeout(done, 100));
       eq([r.c.openNotes, keptOf(ID(28)).effort], [['No effort was kept for this conversation, so it opens at Claude Code\'s default effort for its model.'], ''],
         'one kept nothing for says once that it has no effort of its own; its program then names none, and the program\'s own is kept as its own');
       r.c.dispose();
+      /* A new conversation made here, as New Claude Code Conversation makes one, whose program names no effort either. */
+      const made = await first.createSession(cwd, {});
+      madeId = made.id;
+      await withTimeout(made.send('first'), 20000, 'the first turn of the new conversation');
+      for (let i = 0; i < 50 && typeof keptOf(madeId).effort !== 'string'; i++) await new Promise((done) => setTimeout(done, 100));
+      eq(keptOf(madeId).effort, '', 'a new conversation whose program names no effort keeps the program\'s own as its own after its first turn');
+      made.dispose();
     } finally { await first.dispose(); }
+    /* Its transcript, as the program writes one for the turn (the stand-in program writes none). */
+    fs.writeFileSync(path.join(pdir, `${madeId}.jsonl`), [
+      { parentUuid: null, isSidechain: false, cwd, sessionId: madeId, version: '2.1.346', entrypoint: 'sdk-cli', type: 'user', message: { role: 'user', content: 'first' },
+        uuid: ID(980), timestamp: '2026-12-05T11:00:00.000Z' },
+      { parentUuid: ID(980), isSidechain: false, cwd, sessionId: madeId, version: '2.1.346', entrypoint: 'sdk-cli', type: 'assistant',
+        message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'echo: first' }], stop_reason: 'end_turn' }, uuid: ID(981), timestamp: '2026-12-05T11:00:02.000Z' },
+    ].map((x) => JSON.stringify(x) + '\n').join(''));
     const again = createEngine({ env, storageDir: s.dir, channels: () => [quiet], log: () => {}, claudeSettings: () => ({ newModel: 'default', newEffort: 'high' }) });
     try {
       const b = await argsOfSend(again, ID(28));
       eq([b.effort, b.c.openNotes], ['', undefined], 'opened again, as after a reload, it runs at the program\'s own effort, not the one set for new conversations, and its page says nothing of it');
       b.c.dispose();
+      const m = await argsOfSend(again, madeId);
+      eq([m.resume, m.effort, m.c.openNotes], [madeId, '', undefined],
+        'and so does the new conversation: opened again after a reload, it resumes at the program\'s own effort, and its page says nothing of an effort it has none of');
+      m.c.dispose();
     } finally { await again.dispose(); }
   }
 
