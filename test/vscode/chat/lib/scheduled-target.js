@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { windowFor, storeOf, kit, EDITOR } = require('./scheduled-kit');
 const { widthTo } = require('./editor-room');
+const { scheduledPrefix } = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'timer-line'));
 
 const NAME = 'scheduled-target';
 const REPLY = 'Checked as asked.';
@@ -141,11 +142,13 @@ async function run(t) {
     check(!!ran && ran.every((x) => x.outcome === 'done' && x.summary === REPLY), `${NAME}: at their time the three runs end done with the reply`, ran || [toB, fresh, temp].map((x) => store.runs(x.id)));
     if (!ran) return;
     const all = sessions();
-    const got = (id) => ((all[id] || {}).events || []).some((e) => e && e.type === 'userMessage' && String(e.text || '').includes('Look at what changed since yesterday.'));
-    check(ran[0].conversationKey === `opencode:${b.id}` && got(b.id) && !got(a.id), `${NAME}: the first went to B, and A got nothing`, { run: ran[0].conversationKey, b: got(b.id), a: got(a.id) });
+    /* A run's message, under the scheduled task's first line: A's own requests hold the prompt too, as a parameter. */
+    const got = (id, names = ['Notes for B', 'Fresh look', 'Quick look']) => ((all[id] || {}).events || []).some((e) => e && e.type === 'userMessage'
+      && names.some((n) => String(e.text || '').replace(/\r\n/g, '\n').startsWith(scheduledPrefix(n))));
+    check(ran[0].conversationKey === `opencode:${b.id}` && got(b.id, ['Notes for B']) && !got(a.id), `${NAME}: the first went to B, and A got nothing`, { run: ran[0].conversationKey, b: got(b.id), a: got(a.id) });
     const newId = (r) => String(r.conversationKey || '').slice('opencode:'.length);
     const made = [ran[1], ran[2]].map(newId);
-    check(made.every((id) => !!id && id !== a.id && id !== b.id && got(id) && (all[id] || {}).cwd === cwd) && made[0] !== made[1],
+    check(made.every((id, i) => !!id && id !== a.id && id !== b.id && got(id, [['Fresh look', 'Quick look'][i]]) && (all[id] || {}).cwd === cwd) && made[0] !== made[1],
       `${NAME}: each of the other two started a new conversation in the folder that got the prompt`, { made, cwd: made.map((id) => (all[id] || {}).cwd) });
     await a.close();
   } finally {
