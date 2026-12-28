@@ -248,6 +248,7 @@ async function run(t) {
     const tightRough = (await k.look(f)).filter((x) => !x.startsWith('li.task .name '));
     check(narrowAt > 0 && narrowAt <= 300 && !!narrowRead && nameCut === true && tightRough.length === 0,
       `${NAME}: in a view about 240 pixels wide the long name is cut short and every number is whole; nothing else is cut off or overlaps`, { width: narrowAt, nameCut, rough: tightRough });
+    await k.toastsAway();
     await shot('scheduled-run-03-numbers-narrow', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: `The panel at the right of the window, about 240 pixels wide, on its Scheduled tasks tab: the three tasks, each starting with its whole number "#1", "#2" and "#3" in a lighter colour, `
         + `the third's long name cut short with an ellipsis after the number; the lines under each name wrap inside the narrow view. No number is cut or overlaps its name.` });

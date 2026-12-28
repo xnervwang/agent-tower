@@ -34,7 +34,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       { task: task('aaaaaaaaaaa4', 'Mine'), state: { status: 'paused', pausedReason: 'user' }, lastRuns: [], unseen: 0 },
     ] };
     const s = S.summaryOf(list, new Set());
-    eq([s.runs, s.unsuccessful, s.paused, s.ids, s.keys], [4, 2, ['Report'], ['aaaaaaaaaaa1', 'aaaaaaaaaaa3'],
+    eq([s.runs, s.unsuccessful, s.paused, s.ids, s.keys], [4, 2, ['"Report"'], ['aaaaaaaaaaa1', 'aaaaaaaaaaa3'],
       ['run:aaaaaaaaaaa1-2', 'run:aaaaaaaaaaa1-3', 'paused:aaaaaaaaaaa3:failures: credentials']],
     'it counts the unseen runs and those that did not succeed, and the tasks the scheduler paused, not one the user paused');
     eq(S.textOf(s), 'While you were away, scheduled tasks ran 4 times and 2 did not succeed. "Report" paused itself.', 'in one sentence');
