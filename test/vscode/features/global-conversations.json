@@ -1,0 +1,20 @@
+{
+  "id": "global-conversations",
+  "what": "The Global Conversations tab from the session list's title bar or an editor's, one per window: every conversation a window on this machine shows or the background process runs, with its state, where it is, what it does now (the call to approve, the question to answer, its brief's status, greyed when it ran since, or its rows doing), its supervisor or how many it leads, Agent map and Dependencies; By project and By supervisor, the view kept, a project tag that goes back to By project, the filter in both; a click selects, a double click or Enter opens",
+  "steps": [
+    "global-conversations"
+  ],
+  "looks": [
+    "global-conversations-project",
+    "global-conversations-supervisor",
+    "global-conversations-light",
+    "global-conversations-narrow"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.openGlobalConversations"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

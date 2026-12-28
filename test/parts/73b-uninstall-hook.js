@@ -78,6 +78,19 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }
 
     {
+      /* The scheduled commands still running are asked to stop, as no host may be left to stop them. */
+      const u = setUp('uninstall-commands');
+      const tasks = path.join(u.agentTowerHome, 'schedules', 'tasks');
+      const claim = (id, owner, keeper) => { const dir = path.join(tasks, `${id}.running`); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify(owner)); if (keeper) fs.writeFileSync(path.join(dir, 'keeper.json'), '{}'); return dir; };
+      const cmd = claim('c0c0c0c0c0c0', { kind: 'command', runId: 'c0c0c0c0c0c0-5' }, true);
+      const prompt = claim('a1a1a1a1a1a1', { runId: 'a1a1a1a1a1a1-5' }, false);
+      const s = stand([], { kept: '' });
+      await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
+      eq([JSON.parse(fs.readFileSync(path.join(cmd, 'stop.json'), 'utf8')).reason, fs.existsSync(path.join(prompt, 'stop.json')), s.lines], ['uninstall', false, ['asked 1 scheduled command still running to stop']],
+        'the last copy asks each scheduled command still running to stop, and says so');
+    }
+
+    {
       const u = setUp('uninstall-failed');
       const s = stand(['1.0.0'], new Error('config.toml still lists the agent-tower marketplace'));
       const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });

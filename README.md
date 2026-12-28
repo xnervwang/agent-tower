@@ -36,7 +36,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan and see the answers sent to it, or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row starts with the task's number and says how often it runs, and a task's **Show All Runs** opens its whole run history. An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that will receive a prompt from a scheduled task. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own. The tab also lists [tasks that run a command](docs/scheduled-tasks-commands.md) at set times instead of sending a prompt. Agent Tower saves each command run's output in a log. The tab's badge counts the runs whose results you have not seen. Each row starts with the task's number and says how often it runs. A task's **Show All Runs** opens its whole run history. An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that will receive a prompt from a scheduled task. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
 ### Status bar
 
@@ -46,7 +46,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 
 ### View title bars and rows
 
-- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), [**Show Global Conversations**](docs/conversations.md#see-every-conversation-on-this-machine), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
 - [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, [**Agent Tower: Archive Closed Rows**](docs/work-plan.md#archive-closed-rows), **Agent Tower: Write About This Row in Its Conversation**
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
 - [Agent Files](docs/agent-files.md): **New Skill**, **New Rule**, **Refresh**; on a row, **Reveal in Folder**, **Copy Path**, **Rename...** and **Delete**
@@ -55,6 +55,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
 - [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, in columns: the conversations that window shows in its tabs or sidebar in the middle, their supervisors and the ones waiting on them on the left, and the ones they manage or wait on on the right; drag its cards to arrange them. A chat page can show its [Agent map](docs/chat.md#agent-map) in place of the conversation. Click **Dependencies** on the right side of the map to open the graph with that conversation's card selected.
+- [Global Conversations](docs/conversations.md#see-every-conversation-on-this-machine): one tab per window that lists every conversation a window on this machine shows or the background process runs, with its state and what it is doing now, grouped by project or by supervisor.
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
@@ -109,6 +110,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
 - [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
 - [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting them
+- [Tasks that run a command](docs/scheduled-tasks-commands.md): a command run at set times instead of a prompt, with its output kept in a log
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

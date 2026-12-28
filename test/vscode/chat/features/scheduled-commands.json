@@ -1,0 +1,26 @@
+{
+  "id": "scheduled-commands",
+  "what": "agentTower.chat.scheduledCommands, which lets a scheduled task run a command instead of sending a prompt: the form's Type with the command, its folder, its time limit and no wake; Run now with the record's exit code, output and log, Open Log; Stop, the time limit and Delete while the command runs; the warning when it starts to fail, with Show Runs; a run with no window open in the login shell's environment, told when a window opens. The keeper, the stops, the output's decoding and the scheduler's rules are in test/parts/98tv-command-keeper.js, 98tv-command-output.js, 98tv-command-env-files.js, 98tu-schedule-commands-core.js, 98tu-schedule-commands-host.js, 98tu-schedule-commands-module.js, 98tu-schedule-command-store.js and 66y-scheduled-commands.js",
+  "steps": [
+    "scheduled-command-run",
+    "scheduled-command-stop",
+    "scheduled-command-notice",
+    "scheduled-command-closed"
+  ],
+  "looks": [
+    "scheduled-command-run-00-form",
+    "scheduled-command-run-01-view",
+    "scheduled-command-run-02-narrow",
+    "scheduled-command-run-03-history",
+    "scheduled-command-stop-00-running",
+    "scheduled-command-stop-01-timeout",
+    "scheduled-command-notice-00-warning",
+    "scheduled-command-notice-01-runs",
+    "scheduled-command-closed-00-told"
+  ],
+  "settings": [
+    "agentTower.chat.scheduledCommands"
+  ],
+  "commands": [],
+  "views": []
+}

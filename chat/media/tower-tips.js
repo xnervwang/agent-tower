@@ -148,6 +148,10 @@
       en: ['Conversations\' hierarchy button maps who waits on whom.'],
       zh: ['Conversations 侧栏的依赖图按钮，画出对话之间谁在等谁。'],
       'zh-tw': ['Conversations 側欄的依賴圖按鈕，畫出對話之間誰在等誰。'] }),
+    tip('global-conversations', 'conversations.md#see-every-conversation-on-this-machine', [], {
+      en: ['Global Conversations lists every window\'s conversations.'],
+      zh: ['「所有对话」标签页，一眼看清本机每个窗口的对话在做什么。'],
+      'zh-tw': ['「所有對話」分頁，一眼看清本機每個視窗的對話在做什麼。'] }),
     tip('agent-map', 'chat.md#agent-map', [], {
       en: ['The background pill under the message box opens Agent map.'],
       zh: ['点输入框下的后台胶囊，打开这个对话的 Agent map。'],
@@ -296,6 +300,10 @@
       en: ['Codex\'s /status shows your provider\'s monthly spend.'],
       zh: ['Codex 的 /status 显示服务商报的本月花费。'],
       'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
+    tip('scheduled-command', 'scheduled-tasks-commands.md#make-a-command-task', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A scheduled task can run a command: pick Run a command.'],
+      zh: ['定时任务也能到点跑一个命令：在表单里选 Run a command。'],
+      'zh-tw': ['排程任務也能定時執行一個命令：在表單裡選 Run a command。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

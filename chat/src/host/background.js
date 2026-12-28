@@ -50,8 +50,12 @@ function confirmation(list) {
 }
 
 /*
+ * Once the user confirmed, the scheduled tasks' commands under way are asked to stop first (the host's module request
+ * schedules.stopCommands, the reason user-stop: src/agent-host/schedules.js), which waits for them a while: with no
+ * host left they would run on to their time limit. A host that does not answer it is stopped all the same.
+ *
  * deps: confirm(message, detail), a modal dialog with a STOP button, resolving whether it was chosen; tell(text);
- * askHost(method) (remote.js askHost for this machine's folder); markStopped() and unmark() (optional: remote.js
+ * askHost(method, params) (remote.js askHost for this machine's folder); markStopped() and unmark() (optional: remote.js
  * markStopped and unmarkStopped, so that no window starts a host by itself until the user needs one, also when none
  * ran; unmark() when the host could not be stopped); log.
  */
@@ -64,6 +68,7 @@ async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, 
   if (!(await confirm(c.message, c.detail))) return false;
   /* Before the host goes, so that no window starts another by itself the moment it is gone. */
   mark();
+  try { await askHost('module', { name: 'schedules.stopCommands', args: { reason: 'user-stop' } }); } catch (e) { log(`stopping the scheduled commands under way: ${(e && e.message) || e}`); }
   let r;
   try { r = await askHost('stop'); } catch (e) {
     try { unmark(); } catch (_) { /* left */ }

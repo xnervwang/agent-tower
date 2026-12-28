@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.19.3",
+  "version": "2.20.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -246,6 +246,11 @@
         "command": "agentTower.openDependencyGraph",
         "title": "Agent Tower: Show Conversation Dependencies",
         "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "agentTower.openGlobalConversations",
+        "title": "Agent Tower: Show Global Conversations",
+        "icon": "$(list-flat)"
       },
       {
         "command": "agentTower.nextConversation",
@@ -979,6 +984,11 @@
           "group": "navigation@4"
         },
         {
+          "command": "agentTower.openGlobalConversations",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@4.5"
+        },
+        {
           "command": "agentTower.reopenClosedConversation",
           "when": "view == agentTower.sessions",
           "group": "2_closed@0"
@@ -1702,6 +1712,11 @@
           "command": "agentTower.openDependencyGraph",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
           "group": "navigation@0.7"
+        },
+        {
+          "command": "agentTower.openGlobalConversations",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
+          "group": "navigation@0.75"
         }
       ],
       "webview/context": [
@@ -2761,6 +2776,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. It can start an ordinary conversation or a temporary one, which stays out of the Conversations list and is deleted `#agentTower.temporaryConversations.deleteAfterMinutes#` minutes after its turn ends unless you open it. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
+        },
+        "agentTower.chat.scheduledCommands": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Let a scheduled task run a command in a folder you trust, as you and with your permissions, instead of sending a prompt. Agent Tower keeps each run's output in a log and tells you when one fails. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run, and a command running now is stopped. Used only while `#agentTower.chat.scheduledTasks#` is on."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",

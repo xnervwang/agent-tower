@@ -8,7 +8,8 @@
  * the queue they wait in, their claims, records and states, and the requests that change the tasks. The files are
  * store.js's and the times time.js's; what a run does is the `dispatch` it is given.
  *
- * A pass looks at every task of this machine that this build understands (format.js) and whose target is an existing
+ * A pass looks at every task of this machine that this build understands (format.js: of a format it reads, naming no need
+ * it does not know) and whose target is an existing
  * conversation, or a new one in a folder, of an agent this build knows (src/engines/registry.js); tasks of another
  * machine, of a newer format or of an agent not known here are shown and left alone: never run, changed or removed
  * here, and never handed to another agent in its place. A request that names an agent not known here is refused. A
@@ -123,7 +124,25 @@
  * machine's, a newer format's, an agent's not known here) is never numbered here: its own host numbers it. Giving a
  * number is no change of the task's: its revision, its approval and its change time stay as they are.
  *
- * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
+ * A task that runs a command (kind 'command', src/agent-host/schedule-commands.js) runs while the windows' switch for
+ * those is on too (enabled.json commands, agentTower.chat.scheduledCommands; off, they are listed and not run, a run
+ * under way stopped). Its command needs no window and no agent, so it holds the host and wants the system's entry as a
+ * task that can run with VS Code closed does. Its run does not take a target conversation's place: at most
+ * LIMITS.commands commands run at once, apart from LIMITS.concurrent, which counts the turns of the conversations. Its
+ * run is handed to deps.commands.run(task, run) rather than to dispatch, with run.owner, the claim's owner, for it to
+ * add to, and no time limit of the core's: the keeper keeps the command's own (command.timeoutMinutes). A run that
+ * another host took on meanwhile ({ lost }) writes nothing here. A slot that comes while its last run's command still
+ * runs is skipped (command-busy), the slots skipped so in a row counted on one record (command.count). Its failures in
+ * a row are counted by kind for the kinds that say the command could not do its work (timeout, cannot-start,
+ * env-failed, not-found, the same signal); an exit code other than 0 is the command's answer, which is not counted
+ * and starts the count again, as a done run does; a run stopped on purpose (stopped) leaves the count as it was. At
+ * start, a claim an earlier host left under way is handed to deps.commands.adopt(task, owner, ours) rather than taken
+ * over, and counts toward LIMITS.commands before any run starts. stopRun(id, reason) and stopCommands(reason) ask the
+ * keepers to stop; a task removed while its command runs keeps its claim folder, marked deleted.json, for its keeper to
+ * end in (schedule-commands.js sweep). Phase one runs commands with no conversation to wake (target { kind: 'none' });
+ * a model cannot ask for one yet.
+ *
+ * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, commands, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
  * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), onRetire(task, keys)
  * (the conversations of a task that starts new ones to archive), onRemoved(task, { archive, why }) (a task removed, by
@@ -134,17 +153,21 @@
 const crypto = require('crypto');
 const path = require('path');
 const time = require('./time');
-const { tooNew } = require('./format');
+const { tooNew, unknownNeeds } = require('./format');
 const registry = require('../engines/registry');
 
 /* Whether `engine` is an agent this build knows, and whether the host can, with no window, do what a task of `target`
    does with its agent: continue its conversation, or start a new one. */
 const knownAgent = (engine) => registry.isEngine(engine);
 const startsNew = (target) => !!target && target.kind === 'new';
+/* A task that runs a command. */
+const isCommand = (task) => !!task && typeof task === 'object' && task.kind === 'command';
 const closedOk = (target) => {
   const d = registry.byId(String((target && target.engine) || ''));
   return !!d && (startsNew(target) ? d.startsWithoutWindow : d.resumesWithoutWindow) === true;
 };
+/* Whether task `task` can run while VS Code is closed: a command always can, whatever it wakes. */
+const closedOkTask = (task) => isCommand(task) || closedOk(task && task.target);
 /* Why a task of `target` cannot run while VS Code is closed. */
 const closedWhy = (target) => `closed-unsupported: ${registry.labelOf(String((target && target.engine) || '')) || 'its agent'} cannot ${startsNew(target) ? 'start' : 'continue'} a conversation while no VS Code window is open, so its tasks run only while VS Code is open`;
 /* How many of the latest runs of a task that starts a new conversation keep theirs. */
@@ -154,6 +177,7 @@ const NEW_OFF = 'new-off: tasks that start a new conversation are turned off (ag
 
 const LIMITS = Object.freeze({
   concurrent: 3,
+  commands: 3,
   queueMs: 30 * 60e3,
   staleMs: 2 * 60e3,
   heartbeatMs: 30e3,
@@ -164,8 +188,14 @@ const LIMITS = Object.freeze({
 });
 const STATUSES = Object.freeze(['active', 'paused', 'pending', 'done', 'expired', 'missed', 'cancelled']);
 /* The fields whose change makes a new revision. */
-const BEHAVIOR = Object.freeze(['prompt', 'schedule', 'tz', 'target', 'permission', 'whenClosed', 'maxRunMinutes', 'expiresAt', 'catchUp']);
+const BEHAVIOR = Object.freeze(['prompt', 'schedule', 'tz', 'target', 'permission', 'whenClosed', 'maxRunMinutes', 'expiresAt', 'catchUp', 'command']);
 const PATCHABLE = Object.freeze(['name', ...BEHAVIOR, 'trust']);
+/* A command task's command: its line, folder and time limit. */
+const COMMAND_LINE_MAX = 4000;
+const COMMAND_MINUTES = 30;
+const COMMAND_MINUTES_MAX = 24 * 60;
+/* Why a task that runs a command does not run. */
+const COMMANDS_OFF = 'commands-off: tasks that run a command are turned off (agentTower.chat.scheduledCommands)';
 /* The outcomes whose class counts toward pausing a task. */
 const COUNTED = Object.freeze(['failed', 'timeout', 'waiting-approval']);
 const OUTCOMES = Object.freeze(['done', 'failed', 'timeout', 'waiting-approval', 'skipped', 'unknown']);
@@ -193,26 +223,13 @@ const NAME_MAX = 200;
 const PROMPT_MAX = 50000;
 const SUMMARY_MAX = 300;
 
-/* What looks like a credential in a reply's first paragraph. */
-const SECRETS = [
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
-  /\bbearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi,
-  /\b(?:token|password|passwd|secret|api[_-]?key|access[_-]?key)\s*[:=]\s*\S+/gi,
-];
-/* A long run of letters and digits mixed, as a key or a token is; a long word or a path is left. */
-const OPAQUE = /[A-Za-z0-9+_=-]{32,}/g;
-const mixed = (m) => (m.match(/\d/g) || []).length >= 4 && (m.match(/[A-Za-z]/g) || []).length >= 4;
+const { redact } = require('./redact');
 
-/* The first paragraph of `text`, on one line, what looks like a credential taken out, at most SUMMARY_MAX long. */
+/* The first paragraph of `text`, on one line, what looks like a credential taken out (redact.js), at most SUMMARY_MAX
+   long. */
 function summaryOf(text) {
   const first = String(text == null ? '' : text).replace(/\r\n/g, '\n').trim().split(/\n\s*\n/)[0] || '';
-  let s = first.replace(/\s+/g, ' ').trim();
-  for (const re of SECRETS) s = s.replace(re, '[redacted]');
-  s = s.replace(OPAQUE, (m) => (mixed(m) ? '[redacted]' : m));
+  const s = redact(first.replace(/\s+/g, ' ').trim());
   return s.length > SUMMARY_MAX ? `${s.slice(0, SUMMARY_MAX - 1)}…` : s;
 }
 
@@ -259,7 +276,11 @@ function createScheduler(deps = {}) {
   const procStart = (() => { try { const s = require('../supervisors/proc-start').startOf(pid); return s === null ? null : String(s); } catch (_) { return null; } })();
   const targetGone = deps.targetGone || (async () => null);
   let dispatch = typeof deps.dispatch === 'function' ? deps.dispatch : stubDispatch;
+  const commands = deps.commands || null;
+  const platform = deps.platform || process.platform;
   const emit = (id) => { try { if (deps.emit) deps.emit(id); } catch (e) { say(`telling the windows of ${id}: ${(e && e.message) || e}`); } };
+  /* A command task's run that ended, or was skipped, for the host to tell the user of it (deps.onRun). */
+  const ranCommand = (task, doc) => { if (isCommand(task) && typeof deps.onRun === 'function') { try { deps.onRun(task, doc); } catch (e) { say(`task ${task.id}: ${(e && e.message) || e}`); } } };
 
   /* The runs waiting: { id, slot, catchUp, manual, extra, queuedAt }. */
   const queue = [];
@@ -273,8 +294,11 @@ function createScheduler(deps = {}) {
   let stopped = false;
   let started = false;
   let on = false;
-  /* Whether the tasks that start a new conversation run as well. */
+  /* Whether the tasks that start a new conversation run as well, and those that run a command. */
   let newOn = false;
+  let cmdOn = false;
+  /* Whether a pass has read the switches once. */
+  let passed = false;
   /* Why nothing runs though the switch is on, or ''. */
   let blockedWhy = '';
   let holding = false;
@@ -287,14 +311,17 @@ function createScheduler(deps = {}) {
   const oneShot = (task) => !!(task && task.schedule && task.schedule.type === 'at');
   const anchorOf = (task) => Number(task && task.createdAt) || 0;
   const approvedNow = (task) => !!(task && task.approval && task.approval.state === 'approved' && task.approval.revision === task.revision);
-  /* A task that sends to an existing conversation, or one that starts a new conversation while those run. */
-  const executable = (task) => !!(task && task.target && (task.target.kind === 'conversation' || (startsNew(task.target) && newOn)));
+  /* A task that sends to an existing conversation, one that starts a new conversation while those run, or one that runs
+     a command while those run (with no conversation to wake, in this phase). */
+  const executable = (task) => !!(task && task.target && (isCommand(task) ? cmdOn && task.target.kind === 'none'
+    : task.target.kind === 'conversation' || (startsNew(task.target) && newOn)));
   /* A task of a kind this build runs, whether or not its switch is on now. */
-  const runnable = (task) => !!(task && task.target && (task.target.kind === 'conversation' || startsNew(task.target)));
+  const runnable = (task) => !!(task && task.target && (isCommand(task) ? task.target.kind === 'none' : task.target.kind === 'conversation' || startsNew(task.target)));
   const readOnlyOf = (task, state) => {
-    if (tooNew(task) || tooNew(state)) return 'format-newer';
+    if (tooNew(task) || tooNew(state) || unknownNeeds(task).length) return 'format-newer';
     if (String((task && task.machine) || '') !== machine) return 'machine-other';
-    if (!knownAgent(String((task && task.target && task.target.engine) || ''))) return 'agent-unknown';
+    /* A command that wakes no conversation has no agent. */
+    if (!(isCommand(task) && task.target && task.target.kind === 'none') && !knownAgent(String((task && task.target && task.target.engine) || ''))) return 'agent-unknown';
     return null;
   };
   const blankState = (id, status = 'active', pausedReason = null) => ({ status, pausedReason, nextDueAt: 0, offsetMs: time.offsetOf(id), lastRun: null, failures: { class: null, count: 0 } });
@@ -415,6 +442,7 @@ function createScheduler(deps = {}) {
       const task = store.task(id);
       if (!task || readOnlyOf(task, store.state(id))) continue;
       const o = store.claimOf(id);
+      if (o !== undefined && isCommand(task) && commands) { if (!running.has(id)) adoptRun(task, o); continue; }
       if (o !== undefined) { if (!running.has(id) && staleClaim(o)) takeOver(id, o); continue; }
       for (const r of store.runs(id)) {
         if (r.doc.outcome !== 'dispatched') continue;
@@ -426,17 +454,59 @@ function createScheduler(deps = {}) {
     }
   }
 
+  /* Takes on the run of command task `task` an earlier host left under way, whose claim's owner wrote `o`: it counts as
+     under way here at once, and ends as deps.commands.adopt() finds it. A claim whose run never got its record is taken
+     over as a prompt task's is. */
+  function adoptRun(task, o) {
+    const id = task.id;
+    const slot = slotOfRun(o && o.runId, id);
+    const recs = slot ? store.runsOfSlot(id, slot) : [];
+    const last = recs[recs.length - 1];
+    if (!o || !o.runId || !last || last.doc.outcome !== 'dispatched') { if (staleClaim(o)) takeOver(id, o); return; }
+    const record = Object.assign({}, last.doc);
+    delete record.format; delete record.writer;
+    const r = { slot, n: last.n, key: '', owner: {}, record, command: true };
+    running.set(id, r);
+    const q = { id, slot, catchUp: !!record.catchUp, manual: false, once: false, extra: {} };
+    Promise.resolve().then(() => commands.adopt(task, o, r.owner)).then((res) => {
+      if (res && res.lost) { if (running.get(id) === r) running.delete(id); say(`the run ${o.runId} of task ${id} is another host's now`); reckon(); pump(); return; }
+      end(store.task(id) || task, q, r, res);
+    }, (e) => {
+      say(`taking on the run ${o.runId} of task ${id}: ${(e && e.message) || e}`);
+      end(store.task(id) || task, q, r, { outcome: 'unknown', reason: `keeper-gone: ${String((e && e.message) || e).slice(0, 200)}` });
+    });
+  }
+
   function beat() {
     if (!running.size || now() - beatAt < limits.heartbeatMs) return;
     beatAt = now();
     for (const [id, r] of running) {
-      if (!r.owner) continue;
+      /* An owner a run taken on fills in only once it has the claim. */
+      if (!r.owner || !r.owner.pid) continue;
       r.owner.heartbeatAt = beatAt;
       store.heartbeat(id, r.owner);
     }
   }
 
   /* ---------- due slots ---------- */
+
+  /* The record of slot `slot` of command task `id` skipped because the run before it still runs: the record of the slot
+     skipped so before, when that is the task's latest, counts one more; else a new one. */
+  function busyCommand(id, slot, extra) {
+    const why = 'command-busy: the run before it is still running';
+    const last = store.runs(id).pop();
+    if (last && last.doc.outcome === 'skipped' && wordOf(last.doc.reason) === 'command-busy') {
+      const doc = Object.assign({}, last.doc, { endedAt: now(), lastSlot: slot, command: Object.assign({}, last.doc.command, { count: (Number(last.doc.command && last.doc.command.count) || 1) + 1 }) });
+      delete doc.format; delete doc.writer;
+      store.putRun(id, last.slot, last.n, doc);
+      emit(id);
+      ranCommand(store.task(id), doc);
+      return doc;
+    }
+    const doc = note(id, slot, 'skipped', why, Object.assign({ command: { count: 1 } }, extra));
+    ranCommand(store.task(id), doc);
+    return doc;
+  }
 
   /* Puts the run of slot `slot` in the queue, or records why not. */
   function offer(task, s, slot, { catchUp = false, extra = {}, manual = false, once = false } = {}) {
@@ -445,7 +515,7 @@ function createScheduler(deps = {}) {
     const had = store.runsOfSlot(id, slot).length;
     if (!manual && had && s.retrySlot !== slot) return null;
     if (inFlight(id)) {
-      const r = note(id, slot, 'skipped', 'busy-slot: the run before it has not ended', extra);
+      const r = isCommand(task) ? busyCommand(id, slot, extra) : note(id, slot, 'skipped', 'busy-slot: the run before it has not ended', extra);
       s.lastRun = lastOf(r);
       if (oneShot(task) && !manual) s.status = 'missed';
       return null;
@@ -490,7 +560,8 @@ function createScheduler(deps = {}) {
     s.nextDueAt = oneShot(task) ? 0 : time.nextSlot(task.schedule, task.tz, last, { anchor: anchorOf(task) });
     if (!live) {
       /* The windows' switch is off: the slot goes by unrun, and a one-time task with it. */
-      const off = on && startsNew(task.target) ? 'switched-off: tasks that start a new conversation were turned off when it came' : 'switched-off: scheduled tasks were turned off when it came';
+      const off = on && isCommand(task) ? 'switched-off: tasks that run a command were turned off when it came'
+        : on && startsNew(task.target) ? 'switched-off: tasks that start a new conversation were turned off when it came' : 'switched-off: scheduled tasks were turned off when it came';
       if (oneShot(task)) { s.lastRun = lastOf(note(id, last, 'discarded', off, extra)); s.status = 'missed'; delete s.retrySlot; }
       return true;
     }
@@ -514,6 +585,7 @@ function createScheduler(deps = {}) {
       queue.splice(queue.indexOf(q), 1);
       const r = note(q.id, q.slot, 'skipped', `queue-timeout: it waited more than ${Math.round(limits.queueMs / 60e3)} minutes for its turn`, q.extra);
       patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (endsOnce(task, s, q)) s.status = 'missed'; });
+      ranCommand(store.task(q.id), r);
     }
   }
 
@@ -525,7 +597,7 @@ function createScheduler(deps = {}) {
       const task = store.task(id);
       const s = store.state(id);
       if (!task || !s || readOnlyOf(task, s) || !executable(task) || s.status !== 'active' || !approvedNow(task)) continue;
-      if (task.whenClosed !== false && closedOk(task.target)) hold = true;
+      if (task.whenClosed !== false && closedOkTask(task)) hold = true;
       const at = Number(s.nextDueAt) > 0 ? Number(s.nextDueAt) + (Number(s.offsetMs) || 0) : 0;
       if (at && (!next || at < next)) next = at;
     }
@@ -544,8 +616,17 @@ function createScheduler(deps = {}) {
   async function pass() {
     const sw = store.enabled();
     try { blockedWhy = typeof deps.blocked === 'function' ? String(deps.blocked() || '') : ''; } catch (_) { blockedWhy = ''; }
+    const switchWas = `${on} ${newOn} ${cmdOn}`;
     on = sw.enabled && sw.runInBackground && !blockedWhy;
     newOn = on && sw.newConversations === true;
+    const cmdWas = cmdOn;
+    cmdOn = on && sw.commands === true;
+    /* What the windows show of every task follows the switches (schedules.list on, newConversations, commands): a change
+       of one is told as a change of all, after the first pass. */
+    if (passed && switchWas !== `${on} ${newOn} ${cmdOn}`) emit('');
+    passed = true;
+    /* Turned off, or Agent Tower uninstalled, the commands under way stop. */
+    if (cmdWas && !cmdOn) stopCommands(String(blockedWhy).startsWith('uninstalled') ? 'uninstall' : 'switch-off');
     const days = Number(sw.removeOneTimeAfterDays);
     number();
     beat();
@@ -559,7 +640,7 @@ function createScheduler(deps = {}) {
       if (readOnlyOf(task, stored) || !runnable(task)) continue;
       const s = plainState(stored || blankState(id, approvedNow(task) ? 'active' : 'pending', approvedNow(task) ? null : 'approval-needed'));
       let changed = !stored;
-      try { changed = advance(task, s, startsNew(task.target) ? newOn : on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
+      try { changed = advance(task, s, isCommand(task) ? cmdOn : startsNew(task.target) ? newOn : on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
       /* A state an earlier build left done or missed is given the time it ended, once. */
       if (stored && REMOVED_AFTER.includes(stored.status) && REMOVED_AFTER.includes(s.status) && !(Number(s.endedAt) > 0)) { s.endedAt = endedOf(task, s) || now(); changed = true; }
       if (changed) { writeState(id, s); emit(id); }
@@ -571,6 +652,7 @@ function createScheduler(deps = {}) {
       }
       if (!removeSoonest || at < removeSoonest) removeSoonest = at;
     }
+    if (commands && typeof commands.sweep === 'function') { try { commands.sweep(); } catch (e) { say(`the claims of removed tasks: ${(e && e.message) || e}`); } }
     reckon();
     pump();
   }
@@ -605,12 +687,15 @@ function createScheduler(deps = {}) {
     if (stopped || !on) return;
     queue.sort((a, b) => a.slot - b.slot || a.queuedAt - b.queuedAt);
     for (const q of [...queue]) {
-      if (running.size >= limits.concurrent) break;
       const task = store.task(q.id);
-      const key = (task && task.target && task.target.key) || '';
+      const command = isCommand(task);
+      /* Commands and turns have limits of their own. */
+      const busy = [...running.values()].filter((r) => !!r.command === command).length;
+      if (busy >= (command ? limits.commands : limits.concurrent)) continue;
+      const key = command ? '' : (task && task.target && task.target.key) || '';
       if (key && [...running.values()].some((r) => r.key === key)) continue;
       queue.splice(queue.indexOf(q), 1);
-      const r = { slot: q.slot, n: 0, key, owner: null, record: null };
+      const r = { slot: q.slot, n: 0, key, owner: null, record: null, command };
       running.set(q.id, r);
       begin(q, r).catch((e) => {
         say(`the run of task ${q.id}: ${(e && e.stack) || e}`);
@@ -625,7 +710,8 @@ function createScheduler(deps = {}) {
   function startWhy(task, s, q) {
     const ro = readOnlyOf(task, s);
     if (ro) return `${ro}: this host does not run it`;
-    if (!executable(task)) return startsNew(task && task.target) ? NEW_OFF : 'not-runnable: its target is not an existing conversation';
+    if (!executable(task)) return isCommand(task) ? (runnable(task) ? COMMANDS_OFF : 'not-runnable: this version of Agent Tower runs a command only with no conversation to wake')
+      : startsNew(task && task.target) ? NEW_OFF : 'not-runnable: its target is not an existing conversation';
     if (!approvedNow(task)) return 'approval-needed: the user has not approved this revision';
     const status = (s && s.status) || 'active';
     if (status === 'cancelled' || status === 'pending') return `${status}: the task does not run`;
@@ -652,7 +738,7 @@ function createScheduler(deps = {}) {
     const why = startWhy(task, store.state(id), q);
     if (why) { left('skipped', why); return; }
     let gone = null;
-    if (!startsNew(task.target)) { try { gone = await targetGone(task); } catch (_) { gone = null; } }
+    if (!startsNew(task.target) && !isCommand(task)) { try { gone = await targetGone(task); } catch (_) { gone = null; } }
     if (gone === true) {
       left('skipped', 'target-gone: its target conversation is not among this machine\'s conversations');
       return;
@@ -662,7 +748,8 @@ function createScheduler(deps = {}) {
     const runId = `${id}-${q.slot}`;
     const owner = { pid, procStart, machine, runId, at: now(), heartbeatAt: now() };
     let c = store.claim(id, owner);
-    if (!c.ok && staleClaim(c.owner)) { takeOver(id, c.owner); c = store.claim(id, owner); }
+    /* A command's claim may be its keeper's still: an earlier host's is taken on at start (adoptRun), never here. */
+    if (!c.ok && !isCommand(task) && staleClaim(c.owner)) { takeOver(id, c.owner); c = store.claim(id, owner); }
     if (!c.ok) { left('skipped', 'busy-slot: another process holds the claim of this task\'s run'); return; }
     r.owner = owner;
     /* Another host may have run this slot meanwhile (two hosts as one hands over to the next). */
@@ -685,6 +772,18 @@ function createScheduler(deps = {}) {
       store.putRun(id, q.slot, r.n, r.record);
       emit(id);
     };
+    if (isCommand(task)) {
+      /* The fingerprint of the files the command named at its run before, for the record to say whether they changed. */
+      const prev = store.runs(id).map((x) => x.doc).filter((d) => d.runId !== runId && d.command && d.command.fingerprint && Array.isArray(d.command.fingerprint.files)).pop();
+      let result;
+      try {
+        result = commands ? await commands.run(task, { runId, slot: q.slot, catchUp: !!q.catchUp, manual: !!q.manual, n: r.n, owner, previousFingerprint: prev ? prev.command.fingerprint.files : null })
+          : { outcome: 'failed', reason: 'cannot-start: this host runs no commands' };
+      } catch (e) { result = { outcome: 'failed', reason: `cannot-start: ${String((e && e.message) || e).slice(0, 200)}` }; }
+      if (result && result.lost) { if (running.get(id) === r) running.delete(id); say(`the run ${runId} of task ${id} is another host's now`); reckon(); pump(); return; }
+      end(task, q, r, result);
+      return;
+    }
     const minutes = Math.min(MAX_RUN_MINUTES, Math.max(1, Math.floor(Number(task.maxRunMinutes)) || DEFAULT_RUN_MINUTES));
     let limit = null;
     const result = await new Promise((resolve) => {
@@ -727,20 +826,23 @@ function createScheduler(deps = {}) {
     const outcome = OUTCOMES.includes(res.outcome) ? res.outcome : 'unknown';
     const reason = typeof res.reason === 'string' && res.reason ? res.reason.slice(0, 300) : (outcome === 'unknown' ? 'no-outcome: the run gave none' : null);
     running.delete(id);
-    if (deleted.has(id) || !store.task(id)) { reckon(); pump(); return; }
+    /* A task removed while its command ran: the keeper has ended, and its claim folder goes now. */
+    if (deleted.has(id) || !store.task(id)) { if (r.command) store.release(id); reckon(); pump(); return; }
+    const command = isCommand(task);
     Object.assign(r.record, { endedAt: now(), outcome, reason, conversationKey: typeof res.conversationKey === 'string' && res.conversationKey ? res.conversationKey.slice(0, 200) : r.record.conversationKey || null,
-      summary: summaryOf(res.summary) });
+      summary: command ? String(res.summary || '').slice(0, SUMMARY_MAX) : summaryOf(res.summary) },
+    command && res.command && typeof res.command === 'object' ? { command: Object.assign({}, r.record.command, res.command) } : {});
     store.putRun(id, q.slot, r.n, r.record);
+    if (command && typeof store.capLogs === 'function') { try { store.capLogs(id); } catch (e) { say(`the logs of task ${id}: ${(e && e.message) || e}`); } }
     if (startsNew(task.target)) retire(id);
     const word = wordOf(reason);
     patchState(id, (s, t) => {
       s.lastRun = lastOf(r.record);
       const f = s.failures && typeof s.failures === 'object' ? s.failures : { class: null, count: 0 };
-      if (outcome === 'done') s.failures = { class: null, count: 0 };
-      else if (COUNTED.includes(outcome)) {
-        const cls = outcome === 'failed' ? (word || 'failed') : outcome;
-        s.failures = f.class === cls ? { class: cls, count: (Number(f.count) || 0) + 1 } : { class: cls, count: 1 };
-      }
+      const cls = command ? commandClass(outcome, reason) : COUNTED.includes(outcome) ? (outcome === 'failed' ? (word || 'failed') : outcome) : null;
+      /* A command's exit code is its answer: it starts the count again, as a run that is done does. */
+      if (outcome === 'done' || (command && word === 'exit')) s.failures = { class: null, count: 0 };
+      else if (cls) s.failures = f.class === cls ? { class: cls, count: (Number(f.count) || 0) + 1 } : { class: cls, count: 1 };
       if (ended(s, t, q, word, outcome)) { /* paused, or a one-time task's end */ } else if (s.status === 'active' && s.failures.count >= limits.failuresToPause) {
         s.status = 'paused';
         s.pausedReason = `failures: ${s.failures.class}`;
@@ -748,9 +850,42 @@ function createScheduler(deps = {}) {
       }
     });
     store.release(id);
+    ranCommand(task, r.record);
     reckon();
     pump();
     arm();
+  }
+
+  /* The kind of failure of a command's run that counts toward pausing its task, or null: the time limit, a command that
+     could not start, an environment that could not be read, a program not found, the same signal. */
+  function commandClass(outcome, reason) {
+    if (outcome === 'timeout') return 'timeout';
+    if (outcome !== 'failed') return null;
+    const w = wordOf(reason);
+    if (['cannot-start', 'env-failed', 'registry-failed', 'not-found'].includes(w)) return w;
+    if (w === 'signal') return `signal ${String(reason).slice(String(reason).indexOf(':') + 1).trim().split(/\s/)[0]}`;
+    return null;
+  }
+
+  /* Asks the keeper of each command under way to stop, for `reason`; how many were asked. */
+  function stopCommands(reason) {
+    let n = 0;
+    for (const [id, r] of running) if (r.command && commands && commands.stop(id, reason)) n++;
+    return n;
+  }
+  /* Asks the keeper of task `id`'s command under way to stop. */
+  function stopRun(args, reason = 'stop-run') {
+    const id = String((args && args.id) || '');
+    const r = running.get(id);
+    if (!r || !r.command || !commands) return refuse('not-running: no command of this task is running');
+    const runId = commands.stop(id, reason);
+    return runId ? { stopping: runId } : refuse('not-running: no command of this task is running');
+  }
+  /* Resolves true once none of tasks `ids` has a command under way, false after `ms`. */
+  async function settled(ids, ms) {
+    const until = now() + ms;
+    while (ids.some((id) => running.has(id)) && now() < until) await new Promise((res) => timers.setTimeout(res, 200));
+    return !ids.some((id) => running.has(id));
   }
 
   /* ---------- requests ---------- */
@@ -761,6 +896,8 @@ function createScheduler(deps = {}) {
      the task, which the windows show while no list names the conversation; it changes nothing the task does. */
   function cleanTarget(t) {
     if (!t || typeof t !== 'object') return null;
+    /* A command that wakes no conversation. */
+    if (t.kind === 'none') return { kind: 'none' };
     const cwd = text(t.cwd, 4096);
     if (cwd && !path.isAbsolute(cwd)) return null;
     if (t.kind === 'conversation') {
@@ -792,15 +929,33 @@ function createScheduler(deps = {}) {
     return { type: String(sc.type || '') };
   }
 
+  /* A command task's command as the task keeps it, or { refused }. */
+  function cleanCommand(c, before) {
+    if (!c || typeof c !== 'object') return refuse('a command task needs its command: { line, cwd, timeoutMinutes }');
+    const line = typeof c.line === 'string' ? c.line : '';
+    if (!line.trim() || line.length > COMMAND_LINE_MAX) return refuse(`command: its line is 1 to ${COMMAND_LINE_MAX} characters`);
+    if (/\u0000/.test(line)) return refuse('command: its line holds a NUL character');
+    if (platform === 'win32' && /[\r\n]/.test(line)) return refuse('command: on Windows a command is one line; put several commands in a .cmd file');
+    const cwd = typeof c.cwd === 'string' ? c.cwd : '';
+    /* The host's own system's paths: a Windows host's on Windows. */
+    const P = platform === 'win32' ? path.win32 : path.posix;
+    if (platform === 'win32' && /^[\\/]{2}/.test(cwd)) return refuse('command: on Windows its folder is on a drive letter; cmd.exe cannot run in a network path');
+    if (!cwd || !P.isAbsolute(cwd)) return refuse('command: its folder is an absolute path');
+    const minutes = c.timeoutMinutes === undefined ? (before && before.timeoutMinutes) || COMMAND_MINUTES : c.timeoutMinutes;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > COMMAND_MINUTES_MAX) return refuse(`command: its time limit is a whole number of minutes from 1 to ${COMMAND_MINUTES_MAX}`);
+    return { line, cwd: P.resolve(cwd), timeoutMinutes: minutes, origin: c.origin === 'model' ? 'model' : 'user' };
+  }
+
   /* The fields of `src` a task keeps, checked; { refused } when one is not valid. */
   function cleanFields(src, before) {
     const out = {};
+    if ('command' in src) { out.command = cleanCommand(src.command, before && before.command); if (out.command.refused) return out.command; }
     if ('name' in src) { out.name = text(src.name, NAME_MAX * 2).trim(); if (!out.name || out.name.length > NAME_MAX) return refuse(`a name is 1 to ${NAME_MAX} characters`); }
     if ('prompt' in src) { out.prompt = typeof src.prompt === 'string' ? src.prompt : ''; if (!out.prompt.trim() || out.prompt.length > PROMPT_MAX) return refuse(`a prompt is 1 to ${PROMPT_MAX} characters`); }
     if ('target' in src) {
       out.target = cleanTarget(src.target);
       if (!out.target) return refuse('the target is neither an existing conversation (key, engine, sessionId) nor a new one in a folder');
-      if (!knownAgent(out.target.engine)) return refuse(`agent-unknown: ${JSON.stringify(out.target.engine)} is no agent this version of Agent Tower knows`);
+      if (out.target.kind !== 'none' && !knownAgent(out.target.engine)) return refuse(`agent-unknown: ${JSON.stringify(out.target.engine)} is no agent this version of Agent Tower knows`);
       if (out.target.temporary === true && registry.byId(out.target.engine).deletes !== true) {
         return refuse(`temporary-unsupported: ${registry.labelOf(out.target.engine) || out.target.engine} cannot start temporary conversations`);
       }
@@ -895,15 +1050,21 @@ function createScheduler(deps = {}) {
       /* A one-time task whose run now is its run has no time to come. */
       const next = !readOnly && executable(task) && state.status === 'active' && !(oneShot(task) && Number(state.runNowSlot) > 0) ? time.upcoming(task, now(), 3) : [];
       const removeAt = readOnly ? 0 : removeAtOf(task, state, days);
-      tasks.push({ task, state, number: held.get(id) || 0, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}) });
+      const since = running.has(id) && running.get(id).command && running.get(id).record ? Number(running.get(id).record.dispatchedAt) || 0 : 0;
+      tasks.push({ task, state, number: held.get(id) || 0, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}),
+        ...(since ? { runningSince: since } : {}) });
     }
-    return { tasks, on, newConversations: newOn, machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
+    /* `kinds`: the kinds of task this host makes, for a window to offer only those; `commands` whether command tasks run. */
+    return { tasks, on, newConversations: newOn, commands: cmdOn, kinds: ['prompt', 'command'], machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
   }
 
   function create(args, by = { kind: 'user' }) {
     const src = args && args.task && typeof args.task === 'object' ? args.task : null;
     if (!src) return refuse('no task given');
     const model = byModel(by);
+    if (src.kind !== undefined && src.kind !== 'prompt' && src.kind !== 'command') return refuse(`kind: there is no ${JSON.stringify(src.kind)} task`);
+    if (src.kind === 'command') return createCommand(src, by);
+    if ('command' in src) return refuse('command: only a task of kind command runs one');
     if (model) {
       const why = callerFault(by) || notYours(src) || expiryFault(src);
       if (why) return refuse(why);
@@ -946,6 +1107,38 @@ function createScheduler(deps = {}) {
     return { id };
   }
 
+  /* A new task that runs a command; this phase's wake no conversation, and only the user makes them. */
+  function createCommand(src, by) {
+    if (byModel(by)) return refuse('command-unsupported: a model cannot ask for a task that runs a command in this version of Agent Tower');
+    const target = src.target === undefined ? { kind: 'none' } : src.target;
+    if (!target || target.kind !== 'none') return refuse('wake-unsupported: this version of Agent Tower runs a command without waking a conversation');
+    if (src.prompt !== undefined && String(src.prompt).trim()) return refuse('prompt: a command that wakes no conversation has no message');
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: null, permission: { recorded: '' } },
+      src, { target, command: Object.assign({}, src.command, { origin: 'user' }) }));
+    if (fields.refused) return fields;
+    for (const k of ['name', 'command', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
+    const bad = time.checkSchedule(fields.schedule, fields.tz);
+    if (bad) return refuse(bad);
+    const t = now();
+    let id = '';
+    do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
+    const taken = new Set(number().values());
+    const task = Object.assign({ id, kind: 'command', number: leastFree(taken), revision: 1, name: fields.name, machine, machineLabel }, fields, { prompt: '',
+      createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: t }, trust: fields.trust || null, createdAt: t, updatedAt: t });
+    const s = blankState(id, 'active', null);
+    s.nextDueAt = time.nextSlot(task.schedule, task.tz, t, { anchor: t });
+    if (!s.nextDueAt && oneShot(task)) return refuse('that time has passed');
+    const why = store.ready();
+    if (why) return refuse(why);
+    store.putTask(task);
+    writeState(id, s);
+    say(`task ${id}, a command, made by the user`);
+    emit(id);
+    reckon();
+    kick();
+    return { id };
+  }
+
   function update(args, by = { kind: 'user' }) {
     const id = String((args && args.id) || '');
     const model = byModel(by);
@@ -957,6 +1150,17 @@ function createScheduler(deps = {}) {
     if (ro) return refuse(`${ro}: the task cannot be changed here`);
     if (!args || args.revision !== before.revision) return { conflict: before.revision };
     const patch = args.patch && typeof args.patch === 'object' ? args.patch : {};
+    if ('kind' in patch && (patch.kind === 'command') !== isCommand(before)) return refuse('kind-fixed: a task keeps its kind; make a new task to change it');
+    if ('kind' in patch) delete patch.kind;
+    if ('command' in patch && !isCommand(before)) return refuse('kind-fixed: a task keeps its kind; make a new task to change it');
+    if (isCommand(before)) {
+      if (model) return refuse('command-unsupported: a model cannot change a task that runs a command in this version of Agent Tower');
+      if ('target' in patch && !(patch.target && patch.target.kind === 'none')) return refuse('wake-unsupported: this version of Agent Tower runs a command without waking a conversation');
+      if ('prompt' in patch && String(patch.prompt || '').trim()) return refuse('prompt: a command that wakes no conversation has no message');
+      if ('prompt' in patch) delete patch.prompt;
+      /* The user who changes the command makes it theirs. */
+      if ('command' in patch) patch.command = Object.assign({}, before.command, patch.command, { origin: 'user' });
+    }
     const unknown = Object.keys(patch).filter((k) => !PATCHABLE.includes(k));
     if (unknown.length) return refuse(`these fields cannot be changed: ${unknown.join(', ')}`);
     if (model) {
@@ -971,8 +1175,8 @@ function createScheduler(deps = {}) {
     if (bad) return refuse(bad);
     /* Running while VS Code is closed is asked for only of an agent whose conversations can be continued then; a task
        whose target changes to another agent's conversation follows what that one can do. */
-    if (fields.whenClosed === true && !closedOk(task.target)) return refuse(closedWhy(task.target));
-    if ('target' in fields && !('whenClosed' in fields) && task.whenClosed !== false && !closedOk(task.target)) task.whenClosed = false;
+    if (fields.whenClosed === true && !closedOkTask(task)) return refuse(closedWhy(task.target));
+    if ('target' in fields && !('whenClosed' in fields) && task.whenClosed !== false && !closedOkTask(task)) task.whenClosed = false;
     if (model) {
       const why = ('target' in fields ? targetFault(fields.target, by) : '') || ('schedule' in fields ? gapFault(task.schedule, task.tz) : '');
       if (why) return refuse(why);
@@ -1076,8 +1280,11 @@ function createScheduler(deps = {}) {
     dropQueued(id);
     /* The conversations it started are archived, once none of them runs (src/agent-host/schedules.js). */
     if (archive && startsNew(task.target)) retire(id, true);
+    const commandRuns = !!(running.get(id) && running.get(id).command);
     if (running.has(id)) deleted.add(id);
-    store.remove(id);
+    /* A command still under way keeps its claim folder, marked, for its keeper to end in. */
+    store.remove(id, commandRuns ? { keepClaim: true } : {});
+    if (commandRuns) { try { require('./store').writeJson(path.join(store.paths.runningOf(id), 'deleted.json'), { format: 1, at: now() }); } catch (e) { say(`marking the claim of task ${id} as removed: ${(e && e.message) || e}`); } }
     say(`task ${id} ${why}`);
     /* What else goes with it is the host's: the temporary conversations of a task that starts one (schedules.js). */
     if (typeof deps.onRemoved === 'function') { try { deps.onRemoved(task, { archive, why }); } catch (e) { say(`task ${id} removed: ${(e && e.message) || e}`); } }
@@ -1236,6 +1443,22 @@ function createScheduler(deps = {}) {
     return {};
   }
 
+  /* Marks the runs `runIds` of task `id` as told to the user at once, for the summary not to tell them again. */
+  function markTold(args) {
+    const id = String((args && args.id) || '');
+    const want = new Set(Array.isArray(args && args.runIds) ? args.runIds.map(String) : []);
+    const task = store.task(id);
+    if (!task || readOnlyOf(task, store.state(id)) || !want.size) return {};
+    for (const r of store.runs(id)) {
+      if (!want.has(String(r.doc.runId)) || r.doc.told === true) continue;
+      const doc = Object.assign({}, r.doc, { told: true });
+      delete doc.format; delete doc.writer;
+      store.putRun(id, r.slot, r.n, doc);
+    }
+    emit(id);
+    return {};
+  }
+
   function retitle(args) {
     const id = String((args && args.id) || '');
     const task = store.task(id);
@@ -1309,6 +1532,11 @@ function createScheduler(deps = {}) {
     reject: guard((a) => decide(a, false)),
     pauseAll: guard(pauseAll),
     markSeen: guard(markSeen),
+    markTold: guard(markTold),
+    stopRun: guard((a) => stopRun(a, 'stop-run')),
+    stopCommands: guard((a) => ({ stopping: stopCommands(String((a && a.reason) || 'user-stop')) })),
+    settled: (ids, ms) => settled(Array.isArray(ids) ? ids.map(String) : [], Number(ms) > 0 ? Number(ms) : 20000),
+    commandRuns: () => [...running].filter(([, r]) => r.command).map(([id]) => id),
     history: guard(history),
     retitle: guard(retitle),
     /* For the checks. */

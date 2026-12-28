@@ -422,9 +422,9 @@ module.exports = async ({ eq, tmp }) => {
     m.store.putTask(Object.assign({}, t, { id: other, machine: 'other-machine', machineLabel: 'elsewhere' }));
     m.store.putState(other, { status: 'active', nextDueAt: START + 10 * MIN, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
     const newerFile = m.store.paths.fileOf(newer);
-    writeJson(newerFile, Object.assign({}, t, { id: newer, format: 2, writer: {} }));
+    writeJson(newerFile, Object.assign({}, t, { id: newer, format: 3, writer: {} }));
     const newState = m.store.paths.stateOf(newer);
-    writeJson(newState, { format: 2, writer: {}, status: 'active', nextDueAt: START + 10 * MIN });
+    writeJson(newState, { format: 3, writer: {}, status: 'active', nextDueAt: START + 10 * MIN });
     const before = require('fs').readFileSync(newState, 'utf8');
     await m.clock.advance(11 * MIN);
     eq(m.calls.map((c) => c.id), [mine], 'only this machine\'s task of a format this build knows runs');
