@@ -113,6 +113,13 @@ test('the plan bar draws a lead\'s label in its agent\'s icon colour, which it f
   }
 });
 
+test('in a light theme the plan bar draws a lead\'s label in its agent\'s deeper colour, which it falls back to on a page without palette.css', () => {
+  const want = Object.fromEntries(Object.keys(palette.AGENTS).map((k) => [k, `var(--palette-${k}-deep, ${palette.colour(k, 'deep')})`]));
+  for (const file of ['shared/page/plan-bar.js', 'chat/media/plan-bar.js']) {
+    assert.deepEqual(require(path.join(ROOT, file)).LEAD_DEEP, want, file);
+  }
+});
+
 test('every palette variable a sheet or a script takes is one palette.css gives', () => {
   const given = new Set(COLOURS.map((c) => `--palette-${c.agent}-${c.name}`));
   const missing = [];

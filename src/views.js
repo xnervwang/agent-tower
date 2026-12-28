@@ -279,6 +279,8 @@ function create(host, opts = {}) {
   const conversationsLang = () => conversationsText.language(vscode.env.language);
   const statusEntry = keep(vscode.window.createStatusBarItem('agentTower.conversations', vscode.StatusBarAlignment.Right, 100));
   statusEntry.name = 'Agent Tower Conversations';
+  /* Whether the attention colour reads on the status bar of the theme in use (src/status-bar-ink.js). */
+  const attentionReads = require('./status-bar-ink').reader(vscode, (f) => fs.readFileSync(f, 'utf8'));
   /* The session list (src/session-list.js). */
   let listed = null;
   const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;
@@ -383,10 +385,12 @@ function create(host, opts = {}) {
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
        bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors) is
-       the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme with
-       a blue status bar, where the chart blue is hard to read, can set another colour in
+       the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one. On a bar
+       where the chart blue does not read, such as the blue bar of Dark+ and Light+ or Dark Modern's while a program is
+       debugged, the entry keeps the bar's own text colour then too, unless the user has set the colour in
        workbench.colorCustomizations. */
-    give('color', count ? 'attention' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
+    const ink = count ? (attentionReads() ? 'attention' : 'bar') : '';
+    give('color', ink, (v) => { statusEntry.color = v === 'attention' ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());
   };
 

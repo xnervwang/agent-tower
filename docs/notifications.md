@@ -6,7 +6,7 @@ You can see how many conversations need you across all VS Code windows on this m
 
 ## The status bar count
 
-Look for the speech-bubble icon on the right of the status bar. The entry reads `1 conversation needs you` or `N conversations need you`. Both the icon and the text use your theme's chart blue. If your theme's status bar is blue and the entry is hard to read, give it another colour with `agentTower.statusBar.attentionForeground` in `workbench.colorCustomizations`, for example `"agentTower.statusBar.attentionForeground": "#ffffff"`. When no conversations need you, the entry uses the status bar's own colours and reads `Conversations M`, where `M` is the number of running conversations in this workspace.
+Look for the speech-bubble icon on the right of the status bar. The entry reads `1 conversation needs you` or `N conversations need you`. Both the icon and the text use your theme's chart blue. On a status bar where that blue is hard to read, such as the blue bar of Dark+ and Light+ or the bar while you debug, the entry keeps the status bar's own text colour instead. To pick the colour yourself, set `agentTower.statusBar.attentionForeground` in `workbench.colorCustomizations`, for example `"agentTower.statusBar.attentionForeground": "#ffffff"`. When no conversations need you, the entry uses the status bar's own colours and reads `Conversations M`, where `M` is the number of running conversations in this workspace.
 
 A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you while Claude Code holds [a message from another session](claude.md#claude-codes-dialogs-cards-and-commands) for you to review.
 

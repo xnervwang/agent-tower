@@ -664,10 +664,11 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
    high contrast), edged with the strong hairline, with 12px corners and no shadow. While the focus is in it the edge is
    the colour of the mode (--box-mode): by default the page's own edge, Claude's orange on a Claude Code page (its clay
    in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme) and the theme's accent on a
-   Codex page and in high contrast. On a Claude Code or OpenCode page it is
-   the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of it too,
-   and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. High contrast
-   rings the focused box 2px in that colour, its edge at rest the contrast border. */
+   Codex page and in high contrast. On a Claude Code or OpenCode page it is the text colour while edits are accepted
+   and the theme's accent in plan mode, whose edge at rest takes 30% of it too; on a Claude Code page it is the panel's
+   error red, one that leans to orange pulled back to red, while permissions are bypassed. An OpenCode page's Bypass
+   permissions, its build mode under OpenCode's own rules, keeps the page's blue. High contrast rings the focused box
+   2px in that colour, its edge at rest the contrast border. */
 #composer {
   --box-raised: oklab(from var(--page-bg) max(calc(l + .05), .195) a b);
   --box-mode: var(--cc-edge, var(--at-accent));
@@ -1274,6 +1275,14 @@ body.vscode-high-contrast .send-btn {
   height: 10px;
   border-radius: 2px;
   background: currentColor;
+}
+/* With the system's colours forced the browser paints the square's fill in the page's ground; it takes the button text
+   colour instead. */
+@media (forced-colors: active) {
+  .stop-mark {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
 }
 
 .ring {

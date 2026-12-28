@@ -45,7 +45,7 @@ function value(decls, name) {
 }
 const PLAN = 'option[value="plan"]:checked';
 const ACCEPT = ':is(option[value="acceptEdits"], option[value="build:auto"]):checked';
-const BYPASS = ':is(option[value="bypassPermissions"], option[value="build:bypass"]):checked';
+const BYPASS = 'option[value="bypassPermissions"]:checked';
 
 test("the box is the page's raised surface, edged with the strong hairline, its corners 12px, with no shadow, on every agent's page", () => {
   const box = only('#composer');
