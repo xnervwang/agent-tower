@@ -24,7 +24,7 @@ const GLOBAL = Object.freeze([
   /^agentTower\.chat\.openCodeEfforts$/,
   /^agentTower\.chat\.(codexRecentModels|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
   /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory|codexPromptRecall|messageSent)$/,
-  /^agentTower\.scheduledTasks\.(told|autostart|launcherSeen)$/,
+  /^agentTower\.scheduledTasks\.(told|autostart|launcherSeen)$/, /^agentTower\.globalConversations\.view$/,
 ]);
 /* Kept for this workspace. */
 const WORKSPACE = Object.freeze([

@@ -1,0 +1,102 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The Global Conversations tab (src/page/global-conversations-page.js), in the editor's own colours: the states in the
+   session list's colours (red for what waits on the user, blue while a turn runs, yellow for a reply not read, grey
+   for idle and not running), what waits on the user in the editor's warning colour, a stale status greyed out. */
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; overflow: hidden; color: var(--vscode-foreground); background: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px);
+}
+button { font-family: inherit; font-size: inherit; color: inherit; }
+
+#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 14px 22px 8px; }
+#heading { margin: 0; font-size: 1.35em; font-weight: 600; white-space: nowrap; }
+#counts { color: var(--vscode-descriptionForeground); white-space: nowrap; }
+#bar .spacer { flex: 1 1 0; }
+#views, #filters { display: flex; flex-wrap: wrap; gap: 6px; }
+#views { margin-right: 6px; }
+.chip {
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 25%, transparent)));
+  border-radius: 10px; padding: 1px 9px; background: transparent; cursor: pointer; white-space: nowrap; color: var(--vscode-foreground);
+}
+.chip:hover { background: var(--vscode-toolbar-hoverBackground); }
+.chip.on { background: var(--vscode-button-background); border-color: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+#views .chip { border-radius: 3px; }
+
+#list { flex: 1 1 auto; overflow: auto; padding: 0 22px 18px; outline: none; }
+.empty { color: var(--vscode-descriptionForeground); padding: 18px 0; }
+.group { margin-top: 12px; }
+.group.flash > .ghead { background: var(--vscode-editor-findMatchHighlightBackground, rgba(255, 200, 0, .2)); }
+.ghead {
+  display: flex; align-items: center; gap: 6px; padding: 4px 0; font-weight: 600; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+}
+.ghead .fold { border: none; background: none; padding: 0 2px; cursor: pointer; width: 16px; }
+.ghead .gname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ghead .gnote { color: var(--vscode-descriptionForeground); font-weight: 400; white-space: nowrap; }
+
+/* icon | title and its tags | state, wide enough for at a permission prompt | where | doing now | buttons */
+.row {
+  display: grid; grid-template-columns: 18px minmax(120px, 2.2fr) minmax(12.5em, 1.1fr) minmax(70px, .9fr) minmax(120px, 4fr) auto;
+  align-items: center; column-gap: 10px; padding: 5px 4px; border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  cursor: default; user-select: none;
+}
+.row:hover { background: var(--vscode-list-hoverBackground); }
+.row.selected { background: var(--vscode-list-inactiveSelectionBackground); }
+#list:focus .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground, inherit); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.row.head { font-weight: 600; }
+/* The rows a supervisor leads are indented by their title alone, so that every column stays in line with its row's. */
+.group > .row.head ~ .row .title { padding-left: 18px; }
+.icon { width: 16px; height: 16px; display: block; }
+.icon.letter { display: flex; align-items: center; justify-content: center; border-radius: 3px; font-size: 11px; font-weight: 700;
+  background: var(--vscode-descriptionForeground); color: var(--vscode-editor-background); }
+.icon.letter.off { background: transparent; border: 1.5px solid var(--vscode-descriptionForeground); color: var(--vscode-descriptionForeground); box-sizing: border-box; }
+.title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.title .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.tag {
+  flex: 0 0 auto; max-width: 14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .85em; font-weight: 400;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 22%, transparent); border-radius: 3px; padding: 0 5px; background: transparent;
+  color: var(--vscode-descriptionForeground);
+}
+button.tag { cursor: pointer; }
+button.tag:hover { color: var(--vscode-textLink-foreground); border-color: var(--vscode-textLink-foreground); }
+.tag.self { color: var(--vscode-charts-yellow, #cca700); border-color: color-mix(in srgb, var(--vscode-charts-yellow, #cca700) 45%, transparent); }
+.state { font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.state::before { content: '\25cf'; margin-right: 5px; }
+.s-prompt .state, .s-needs .state { color: var(--vscode-charts-red, #f14c4c); }
+.s-working .state { color: var(--vscode-charts-blue, #3794ff); }
+.s-unread .state { color: var(--vscode-charts-yellow, #cca700); }
+.s-unread .state::before { content: '\25c6'; }
+.s-idle .state { color: var(--vscode-descriptionForeground); }
+.s-idle .state::before { content: '\25cb'; }
+.s-stopped .state { color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground)); }
+.s-stopped .state::before { content: '\25cc'; }
+.where { color: var(--vscode-descriptionForeground); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.where .tag { max-width: 100%; }
+.now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.now.k-ask { color: var(--vscode-editorWarning-foreground, #cca700); }
+.now.k-none, .now.k-rows { color: var(--vscode-descriptionForeground); }
+.now.stale { color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground)); }
+.now .note { margin-left: 6px; font-size: .85em; color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground)); }
+.btns { display: flex; gap: 6px; justify-content: flex-end; }
+.btn {
+  white-space: nowrap; font-size: .9em; padding: 0 6px; border-radius: 3px; cursor: pointer; background: transparent;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 22%, transparent); color: var(--vscode-descriptionForeground);
+}
+.btn:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
+
+/* A narrow tab keeps the title, the state, what it does and the buttons; where it is goes. Below 520 px the buttons and
+   the title's tags go too, and the state keeps its dot. */
+@media (max-width: 760px) {
+  .row { grid-template-columns: 18px minmax(100px, 2fr) minmax(80px, 1fr) minmax(90px, 3fr) auto; }
+  .row .where { display: none; }
+}
+@media (max-width: 520px) {
+  .row { grid-template-columns: 18px minmax(90px, 2fr) 14px minmax(70px, 2fr); }
+  .row .btns, .title .tag { display: none; }
+  /* The state's dot alone, its words in its hover. */
+  .state .words { display: none; }
+  .state::before { margin-right: 0; }
+}

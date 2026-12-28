@@ -52,6 +52,7 @@ const { createAgentFilesView, VIEW_ID: AGENT_FILES_VIEW } = require('./agent-fil
 const { createViewCheck } = require('./view-check');
 const { createDepGraph } = require('./dep-graph-host');
 const { createDepGraphView } = require('./dep-graph-view');
+const { createGlobalConversationsView } = require('./global-conversations-view');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -946,12 +947,19 @@ function create(host, opts = {}) {
     viewFailed: viewCheck.failed }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
+  /* The Global Conversations tab, made below: while it is open, the graph reads the plan of every conversation it lists. */
+  let globalView = null;
+  const listedEverywhere = () => (globalView && globalView.isOpen() ? needs.all().map((it) => supervisorKeys.keyOf(it.sourceId, it.sessionId)).filter(Boolean) : []);
   depGraph = keep(createDepGraph({ vscode, registry, say, sessionList: sessionList.list, home: opts.home,
-    hostAlive: (sourceId, sessionId) => typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true }));
+    hostAlive: (sourceId, sessionId) => typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true, wantedKeys: listedEverywhere }));
   /* The list draws only the counts; the rest of the graph changing does not draw it again. */
   keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
   const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
     open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
+  globalView = keep(createGlobalConversationsView({ vscode, extensionUri: context.extensionUri, registry, graph: depGraph, attention: needs, say,
+    rows: () => sessionList.list.rows(), onRowsChange: (fn) => sessionList.list.onDidChange(fn),
+    elsewhere: () => sessionWindows.elsewhere(registry.list().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) }))),
+    open: (target) => commands.openConversation(target), openGraph: (target) => depView.show(target), memento: context.globalState }));
   /* The Resources view: what the conversation selected in the Conversations view registered, or while none is, the one
      in front (src/resources-view.js). */
   const resourceTitle = (sourceId, sessionId) => {
@@ -2103,6 +2111,8 @@ function create(host, opts = {}) {
        page's agent map view gives { sourceId, sessionId }, the conversation whose card is selected there; a button in
        an editor's title bar gives the editor's file, which is no conversation. */
     openDependencyGraph: (target) => depView.show(target),
+    /* The Global Conversations tab, one per window: a second click brings it to the front (src/global-conversations-view.js). */
+    openGlobalConversations: () => globalView.show(),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
        only one a window shows or the conversation host holds. */
