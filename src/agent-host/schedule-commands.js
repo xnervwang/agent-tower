@@ -18,7 +18,7 @@
  *      next time, else on Windows the user's from the registry (registry-env.js); never the variables of Agent Tower's
  *      channels. Without the extension host's own variables, with AGENT_TOWER_TASK_ID, _TASK_NUMBER, _TASK_NAME, _RUN_ID,
  *      _SLOT, _CATCH_UP and _LOG added; on Windows each name once whatever its case. One that cannot be had fails the
- *      run, env-failed.
+ *      run: env-failed for the login shell's, registry-failed for the registry's.
  *   3. The files the command names, fingerprinted (src/schedules/command-files.js), so that the record says when they
  *      changed since the run before; nothing is held back for it.
  *   4. The claim's owner.json gets kind, nonce, gen and the log's path; the keeper is copied by its hash and started
@@ -170,14 +170,14 @@ function createCommands(deps = {}) {
     if (w && w.env) return { env: w.env, source: `window: ${w.folder || cwd}` };
     if (platform === 'win32') {
       const r = await (deps.registryEnv || (() => require('./registry-env').read()))();
-      return r && r.ok ? { env: r.env, source: 'registry' } : { error: `the user's environment could not be read from the registry${r && r.detail ? `: ${r.detail}` : ''}` };
+      return r && r.ok ? { env: r.env, source: 'registry' } : { error: `registry-failed: ${(r && r.detail) || 'no answer'}` };
     }
     /* One read while the host runs, shared; a failure is read again the next time. */
     if (!loginRead) {
       loginRead = Promise.resolve().then(() => (deps.loginEnv || (() => require('./login-env').read()))()).then((r) => { if (!r || !r.ok) loginRead = null; return r; }, (e) => { loginRead = null; return { ok: false, reason: 'error', detail: String((e && e.message) || e) }; });
     }
     const r = await loginRead;
-    return r && r.ok ? { env: r.env, source: 'login-shell' } : { error: `the login shell's environment could not be read${r ? ` (${r.reason}: ${r.detail || ''})` : ''}` };
+    return r && r.ok ? { env: r.env, source: 'login-shell' } : { error: `env-failed: ${r ? `${r.reason}: ${r.detail || ''}` : 'no answer'}` };
   }
   async function envFor(task, run, log) {
     const b = await baseEnv(String(task.command.cwd || ''));
@@ -289,7 +289,7 @@ function createCommands(deps = {}) {
     await readCodePages();
     const log = path.join(store.paths.runsOf(task.id), `${run.slot}-${run.n}.log`);
     const e = await envFor(task, run, log);
-    if (e.error) return { outcome: 'failed', reason: `env-failed: ${e.error}`.slice(0, 300), command: { env: '', log: '', logGone: true } };
+    if (e.error) return { outcome: 'failed', reason: e.error.slice(0, 300), command: { env: '', log: '', logGone: true } };
     let fingerprint = null;
     try { fingerprint = commandFiles.fingerprintOf(commandFiles.filesOf(t.line, { cwd, env: e.env, platform })); } catch (_) { fingerprint = null; }
     const fp = fingerprint ? { files: fingerprint, changed: !!run.previousFingerprint && !commandFiles.sameFingerprint(run.previousFingerprint, fingerprint) } : null;

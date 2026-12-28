@@ -849,7 +849,7 @@ function createScheduler(deps = {}) {
     if (outcome === 'timeout') return 'timeout';
     if (outcome !== 'failed') return null;
     const w = wordOf(reason);
-    if (['cannot-start', 'env-failed', 'not-found'].includes(w)) return w;
+    if (['cannot-start', 'env-failed', 'registry-failed', 'not-found'].includes(w)) return w;
     if (w === 'signal') return `signal ${String(reason).slice(String(reason).indexOf(':') + 1).trim().split(/\s/)[0]}`;
     return null;
   }

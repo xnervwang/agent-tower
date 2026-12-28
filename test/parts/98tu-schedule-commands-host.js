@@ -82,7 +82,7 @@ module.exports = async ({ eq, tmp }) => {
         spawned.push({ cmd, args, opts, spec: () => JSON.parse(text), pid: c.pid }); live.add(c.pid); return c; },
       api: over.api || { windowEnvFor: () => null },
       loginEnv: over.loginEnv || (async () => { calls.login++; return { ok: true, env: { PATH: '/usr/bin', HOME: '/home/u', ELECTRON_RUN_AS_NODE: '1' } }; }),
-      registryEnv: async () => { calls.registry++; return { ok: true, env: { Path: 'C:\\Windows' } }; }, codePages: async () => ({ oem: 437, acp: 1252 }),
+      registryEnv: over.registryEnv || (async () => { calls.registry++; return { ok: true, env: { Path: 'C:\\Windows' } }; }), codePages: async () => ({ oem: 437, acp: 1252 }),
       trustOf: over.trustOf || (() => ({ state: 'trusted' })), realpath: over.realpath || ((p) => fs.realpathSync(p)),
       killGroup: (g, sig) => { calls.killGroup.push([g, sig]); return true; }, groupAlive: over.groupAlive || (() => false), kill: (p, sig) => { calls.kill.push([p, sig]); live.delete(p); return true; },
       pollMs: 1000, checkMs: 5000, stuckMs: 180000, startGraceMs: 30000, beatFreshMs: 90000 });
@@ -109,12 +109,14 @@ module.exports = async ({ eq, tmp }) => {
     const s = setup({ loginEnv: async () => { n++; return n === 1 ? { ok: false, reason: 'timeout', detail: 'slow' } : { ok: true, env: { PATH: '/p' } }; } });
     const e1 = await s.cmds.envFor(s.task, s.run, '');
     const e2 = await s.cmds.envFor(s.task, s.run, '');
-    eq([/login shell/.test(e1.error), e2.source, n], [true, 'login-shell', 2], 'a read that failed is not kept: the next run reads again');
+    eq([e1.error, e2.source, n], ['env-failed: timeout: slow', 'login-shell', 2], 'a read that failed is not kept: the next run reads again; the run says why, once');
   }
   {
     const s = setup({ platform: 'win32' });
     const e = await s.cmds.envFor(s.task, s.run, '');
     eq([e.source, e.env.Path, s.calls.login, s.calls.registry], ['registry', 'C:\\Windows', 0, 1], 'on Windows, the registry\'s');
+    const bad = setup({ platform: 'win32', registryEnv: async () => ({ ok: false, detail: 'reg.exe was not found' }) });
+    eq((await bad.cmds.envFor(bad.task, bad.run, '')).error, 'registry-failed: reg.exe was not found', 'on Windows a registry that cannot be read is said as such');
   }
 
   /* ── The folder ── */

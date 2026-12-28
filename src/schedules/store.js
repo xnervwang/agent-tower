@@ -105,8 +105,8 @@ const monthOf = (t) => new Date(Math.min(Math.max(Number(t) || 0, 0), LAST_MS)).
 /* Record `doc` of slot `slot`, number `n`, as one line of a month file in format `f` (its task's): `k` its name first,
    then `f`, then its fields but those that are only the files' own (seen, format, writer) and those empty, with
    `engine` the agent of the conversation it started. Of a command's run (`command`), the line keeps what the history
-   shows of it and leaves out the tail of its output and the log's path, which go with the record's file (the log is
-   removed with it); a wake's message is left out the same way. */
+   shows of it and leaves out the tail of its output, the log's path and the fingerprint of its files, which go with the
+   record's file (the log is removed with it), and its empty fields; a wake's message is left out the same way. */
 function historyLine(slot, n, doc, f = BASE_FORMAT) {
   const out = { k: `${slot}-${n}`, f, slot, n };
   for (const [key, v] of Object.entries(doc && typeof doc === 'object' ? doc : {})) {
@@ -114,8 +114,12 @@ function historyLine(slot, n, doc, f = BASE_FORMAT) {
     out[key] = v;
   }
   if (out.command && typeof out.command === 'object') {
-    const c = Object.assign({}, out.command);
-    delete c.tail; delete c.log; delete c.fingerprint;
+    const c = {};
+    /* Its empty fields go as the record's own do, but its exit code, which 0 is one of. */
+    for (const [key, v] of Object.entries(out.command)) {
+      if (['tail', 'log', 'fingerprint'].includes(key) || (key !== 'exitCode' && (v === null || v === undefined || v === '' || v === false || v === 0))) continue;
+      c[key] = v;
+    }
     c.logGone = true;
     out.command = c;
   }
