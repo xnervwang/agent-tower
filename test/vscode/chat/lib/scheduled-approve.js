@@ -14,8 +14,8 @@
  *   and so by id, and each row shows its number before its name.
  * - Each waits for approval: Approve… and Reject under it, Run now and Pause greyed out. The dialogs below name the
  *   task by its number and its name (#1 "Review watch").
- * - Approve… shows a modal dialog with the whole of the task (its conversation, its times and zone, when it ends, who
- *   asked for it, its revision and its prompt); approved, the task is active, with its next run and its buttons live,
+ * - Approve… shows a modal dialog with the whole of the task (its conversation by its title and agent, its times and
+ *   zone, when it ends, the conversation that asked for it, its revision and its prompt); approved, the task is active, with its next run and its buttons live,
  *   and the host keeps the approval of that revision.
  * - Reject asks too; rejected, the task is cancelled and its buttons to decide go.
  */
@@ -84,8 +84,8 @@ async function run(t) {
     const shown = await until(() => k.dialog(), 10000);
     const detail = shown ? shown.detail : '';
     check(!!shown && shown.message === `Approve the scheduled task ${label(yes, 'Review watch')}?` && shown.buttons.includes('Approve') && detail.includes('When: cron "3 9 1 1 *", in UTC')
-      && detail.includes('Asked for by: the model of the conversation it sends to') && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
-    `${NAME}: Approve… shows the whole task in a modal dialog, named by its number and name: its times and zone, when it ends, who asked for it, its revision and its prompt`, shown);
+      && /^Sends to: "[^"\n]+" \(OpenCode\)$/m.test(detail) && /^Asked for by: the model of "[^"\n]+" \(OpenCode\), the conversation it sends to$/m.test(detail) && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
+    `${NAME}: Approve… shows the whole task in a modal dialog, named by its number and name: its conversation by title and agent, its times and zone, when it ends, the conversation that asked for it, its revision and its prompt`, shown);
     if (shown) await k.pressDialog('Approve');
     const approved = await k.until(f, (r) => { const x = k.row(r, yes); return !!x && !x.status && !x.decide.length && !!x.next && x.acts.every((b) => !b.disabled); }, 30000);
     const kept = store.task(yes) || {};

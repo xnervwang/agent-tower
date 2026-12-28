@@ -284,6 +284,10 @@
       en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
       zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
       'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
+    tip('model-target', 'scheduled-tasks-models.md#where-a-models-task-can-send', ['scheduledTasks'], {
+      en: ['A model\'s task can send to another conversation or a new one.'],
+      zh: ['模型能给别的对话建定时任务，也能让任务每次在指定文件夹新开对话。'],
+      'zh-tw': ['模型能幫別的對話建排程任務，也能讓任務每次在指定資料夾開新對話。'] }),
     tip('answer-log', 'conversations-panel.md#your-answers', ['workPlan', 'conversationsView'], {
       en: ['Answer lists each answer you sent and what became of it.'],
       zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],

@@ -28,8 +28,10 @@
  * that they are deleted, at once or once a turn still running ends (TEMP_DELETE_TEXT).
  *
  * A task that waits for the user's approval (one a model asked for, or changed) is approved or rejected from its buttons
- * in the view, after a modal dialog that shows the whole of what the task does: the conversation it sends to, its
- * times and zone, when it ends, who asked for it, and its prompt in full. The answer goes with the revision the dialog
+ * in the view, after a modal dialog that shows the whole of what the task does: where it sends (the conversation by its
+ * title and agent, or the folder and agent of the new conversation it starts each time, with what those run with and
+ * may run without asking), its times and zone, when it ends, the conversation that asked for it, and its prompt in
+ * full. The answer goes with the revision the dialog
  * showed, so a task that changed meanwhile is not approved: the window says so and reads the list again.
  *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
@@ -209,6 +211,9 @@ function create(deps) {
   };
   /* What names a task's conversation everywhere: the lists' title by its session id, else the one the task keeps. */
   const nameOf = (target) => viewPart.conversationName(target, titleOf(target).title);
+  /* Where a task sends, as the approval dialog says it: its conversation's name and agent, or the folder and agent of
+     the new conversation it starts each time. */
+  const targetName = (target) => viewPart.targetText(target, target && target.kind === 'conversation' ? titleOf(target).title : '');
   const needed = () => entryNeeded(list);
   const entryShown = () => {
     const e = entry || (list && list.autostart) || null;
@@ -266,7 +271,7 @@ function create(deps) {
     if (r) await openKey(r.conversationKey);
   };
   const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey, openRun,
-    nameOf: (task) => (task && task.target && task.target.kind === 'conversation' ? nameOf(task.target) : '') });
+    nameOf: (task) => (task && task.target && task.target.kind === 'conversation' ? nameOf(task.target) : task && task.target && task.target.kind === 'new' ? targetName(task.target) : '') });
 
   /* ── Renamed conversations ── */
   /* The names of the tasks' conversations when what shows them was last drawn, and the title this window last had
@@ -557,14 +562,19 @@ function create(deps) {
     await refresh();
   }
 
-  /* What the approval dialog says a task does. */
+  /* What the approval dialog says a task does: where it sends (view.js targetText), and for a task that starts a new
+     conversation each time what those run with and may run without asking (newRunText), its times, its end, the
+     conversation that asked for it (askerText), its revision and its prompt. */
   function approvalText(item) {
     const t = item.task || {}, s = t.schedule || {};
     const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
-    const by = t.createdBy && t.createdBy.kind === 'model' ? 'the model of the conversation it sends to' : 'you';
+    const k = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '', i = k.indexOf(':');
+    const by = viewPart.askerText(t, i > 0 ? titleOf({ engine: k.slice(0, i), sessionId: k.slice(i + 1) }).title : '');
     const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
-    return [`Sends to: ${t.target ? nameOf(t.target) : 'a conversation'}`, `When: ${when}, in ${t.tz || 'UTC'}`,
-      `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
+    const fresh = !!t.target && t.target.kind === 'new';
+    const run = fresh ? viewPart.newRunText(t) : null;
+    return [`Sends to: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
+      `When: ${when}, in ${t.tz || 'UTC'}`, `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
   }
   async function decide(item, approve) {
     const name = require('./words').labelOf(item.task.name, item.number);

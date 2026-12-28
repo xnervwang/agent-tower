@@ -89,6 +89,46 @@ function conversationName(target, live = '') {
   return String(live || '').trim() || String(t.title || '').trim() || (t.sessionId ? `Conversation ${String(t.sessionId).slice(0, 8)}` : 'No conversation');
 }
 
+/* Where task target `target` sends, as the approval dialog, the chat pages' approval cards and the history tab say it:
+   an existing conversation by its name (conversationName(), `live` the lists' title) and its agent, or the folder and
+   agent of the new conversation it starts each time. */
+function targetText(target, live = '') {
+  const t = target && typeof target === 'object' ? target : {};
+  const label = require('../engines/registry').labelOf(String(t.engine || '')) || String(t.engine || '') || 'an agent';
+  if (t.kind === 'new') return `A new ${t.temporary === true ? 'temporary ' : ''}conversation in ${String(t.cwd || '') || 'no folder'} each time (${label})`;
+  return `"${conversationName(t, live)}" (${label})`;
+}
+
+/* For task `task` that starts a new conversation each time, what the approval dialog and cards say of it: `runsWith`
+   its model, effort and mode, the agent's own where the task names none, and `allowed` what its new conversations may
+   run without asking (src/agent-host/schedule-dispatch.js newPermissionWhy pauses the task at a run that would allow
+   more). */
+function newRunText(task) {
+  const t = (task && task.target) || {}, st = t.settings || {}, p = (task && task.permission) || {};
+  const label = require('../engines/registry').labelOf(String(t.engine || '')) || 'the agent';
+  const named = [['model', st.model], ['effort', st.effort], ['mode', st.permissionMode]].filter(([, v]) => typeof v === 'string' && v.trim());
+  const runsWith = !named.length ? `${label}'s own default model, effort and permission mode`
+    : `${named.map(([k, v]) => `${k} ${v.trim()}`).join(', ')}${named.length < 3 ? `; ${label}'s own default for the rest` : ''}`;
+  const allowed = typeof p.recorded === 'string' && p.recorded ? `No more than ${p.recorded} allows; a run whose new conversation would allow more pauses the task`
+    : p.unasked === true ? 'Every tool, as you confirmed'
+      : 'Not every tool; a run whose new conversation would run every tool without asking pauses the task';
+  return { runsWith, allowed };
+}
+
+/* Who asked for task `task`, as the approval dialog says it: you, or the model of the conversation that asked, named
+   as the lists name it (`live`) else by the title the task keeps of it, with its agent. */
+function askerText(task, live = '') {
+  const by = (task && task.createdBy) || {};
+  if (by.kind !== 'model') return 'you';
+  const k = String(by.key || ''), i = k.indexOf(':');
+  const engine = i > 0 ? k.slice(0, i) : '';
+  const label = require('../engines/registry').labelOf(engine) || engine || 'an agent';
+  const name = String(live || '').trim() || String(by.title || '').trim() || (i > 0 ? `Conversation ${k.slice(i + 1, i + 9)}` : 'a conversation');
+  const t = task.target || {};
+  const self = t.kind === 'conversation' && t.key === k;
+  return `the model of "${name}" (${label})${self ? ', the conversation it sends to' : ''}`;
+}
+
 /* A host key's conversation, as the view opens it: { sourceId, sessionId }, null for a key of no agent known here. */
 function conversationOf(key) {
   const k = String(key || ''), i = k.indexOf(':');
@@ -491,4 +531,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, esc, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };

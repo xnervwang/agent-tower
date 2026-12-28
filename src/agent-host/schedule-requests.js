@@ -23,15 +23,20 @@
  * link, and answers it once it has confirmed that the conversation named as `caller` made that very call
  * (confirm(): checks.js createScheduleChecks(), from the conversation's own events): a process that writes a request in
  * another conversation's name finds no such call there and is refused. Only then is the request made of the scheduler
- * `by` { kind: 'model', key: caller } with what the host knows of that conversation (conversationOf(): its folder, its
- * title, its permission mode and its folder's trust), so that the target of a task a model makes is its own
- * conversation, whatever the parameters say. The scheduler holds a model to its own rules (its file header); this file
- * only turns the tool's parameters into the scheduler's and its answers into the tools'.
+ * `by` { kind: 'model', key: caller, title } with what the host knows of that conversation (conversationOf(): its
+ * folder, its title, its permission mode and its folder's trust). Where the task sends is the host's to work out too
+ * (targetFor(aim, caller, conversation), aimOf() of the parameters): with neither `to` nor `new_in`, the conversation
+ * that asked; with `to`, the conversation of that key, and with `new_in`, a new conversation in that folder each time,
+ * each as the host finds it (src/agent-host/schedules.js), which gives the target with the permission mode and trust
+ * the task keeps for it, or why not. The scheduler holds a model to its own rules (its file header); this file only
+ * turns the tool's parameters into the scheduler's and its answers into the tools'.
  *
  * The parameters (the same for every agent; Codex's tools also take `thread`):
  *   create   name, prompt, one of every_minutes, cron and at (YYYY-MM-DDTHH:MM in tz), tz, catch_up,
- *            expires_in_days (more than 0, at most MAX_DAYS; seven when left out), max_run_minutes
- *   update   id, revision (the current one when left out), and any of create's
+ *            expires_in_days (more than 0, at most MAX_DAYS; seven when left out), max_run_minutes; and where it sends:
+ *            to (a conversation's key, <source id>:<session id>, as the messages list gives it), or new_in (an absolute
+ *            folder) with agent (a source id or engine id; the asking conversation's when left out) and temporary
+ *   update   id, revision (the current one when left out), and any of create's: to or new_in sends it elsewhere
  *   delete   id: the scheduler removes a task the caller made ({ outcome: 'deleted' }) and stops one that only sends to
  *            it ({ outcome: 'stopped', status, waitsForUser }: true while it waits for the user to delete it or keep it)
  *   list     nothing
@@ -62,7 +67,9 @@ const MAX_DAYS = 30;
 const DAY_MS = 24 * 3600e3;
 /* The parameters each op takes, besides Codex's `thread`. */
 const SCHEDULE_PARAMS = Object.freeze(['every_minutes', 'cron', 'at']);
-const TASK_PARAMS = Object.freeze(['name', 'prompt', ...SCHEDULE_PARAMS, 'tz', 'catch_up', 'expires_in_days', 'max_run_minutes']);
+/* The parameters that say where a task sends (aimOf()). */
+const TARGET_PARAMS = Object.freeze(['to', 'new_in', 'agent', 'temporary']);
+const TASK_PARAMS = Object.freeze(['name', 'prompt', ...SCHEDULE_PARAMS, 'tz', 'catch_up', 'expires_in_days', 'max_run_minutes', ...TARGET_PARAMS]);
 const PARAMS = Object.freeze({ create: TASK_PARAMS, update: Object.freeze(['id', 'revision', ...TASK_PARAMS]), delete: Object.freeze(['id']), list: Object.freeze([]) });
 const PROMPT_SHOWN = 300;
 
@@ -112,6 +119,26 @@ function fieldsOf(call, op, { now, zone }) {
   return out;
 }
 
+/* Where the tool's parameters `call` say a task sends: null when they say nothing of it, { kind: 'conversation', key }
+   for `to`, { kind: 'new', cwd, agent, temporary } for `new_in` ('' and false when not given), or { refused }. */
+function aimOf(call) {
+  const c = call && typeof call === 'object' ? call : {};
+  const has = (k) => given(c, k);
+  if (has('to') && has('new_in')) return { refused: 'target: give to or new_in, not both' };
+  if (!has('new_in') && (has('agent') || has('temporary'))) return { refused: 'target: agent and temporary go with new_in' };
+  if (has('to')) {
+    const key = typeof c.to === 'string' ? c.to.trim() : '';
+    if (!key) return { refused: 'target: to is a conversation\'s key, <source id>:<session id>, as the list of conversations gives it' };
+    return { kind: 'conversation', key };
+  }
+  if (!has('new_in')) return null;
+  const cwd = typeof c.new_in === 'string' ? c.new_in.trim() : '';
+  if (!cwd || !path.isAbsolute(cwd)) return { refused: 'target: new_in is the absolute path of a folder' };
+  if (has('agent') && typeof c.agent !== 'string') return { refused: 'target: agent is an agent\'s source id, such as codex' };
+  if (has('temporary') && typeof c.temporary !== 'boolean') return { refused: 'target: temporary is true or false' };
+  return { kind: 'new', cwd, agent: has('agent') ? c.agent.trim() : '', temporary: c.temporary === true };
+}
+
 /* How a schedule reads in the tools' answers. */
 function scheduleText(s) {
   if (!s || typeof s !== 'object') return '';
@@ -119,6 +146,27 @@ function scheduleText(s) {
   if (s.type === 'cron') return `cron "${s.cron}"`;
   if (s.type === 'at') return `once at ${s.at}`;
   return String(s.type || '');
+}
+
+/* Conversation `key` (`<engine>:<session id>`) of title `title` as the tools name it to conversation `caller`: this
+   conversation, else its title and its key as the list of conversations gives it, `<source id>:<session id>`. */
+function conversationText(key, title, caller) {
+  const k = String(key || '');
+  if (k && k === caller) return 'this conversation';
+  const i = k.indexOf(':');
+  const registry = require('../engines/registry');
+  const source = i > 0 && registry.isEngine(k.slice(0, i)) ? `${registry.sourceIdOf(k.slice(0, i))}:${k.slice(i + 1)}` : k;
+  const named = String(title || '').replace(/\s+/g, ' ').trim();
+  return named ? `${JSON.stringify(named)} (${source})` : `another conversation (${source})`;
+}
+/* Where task target `t` sends, as the tools say it to conversation `caller`. */
+function targetText(t, caller) {
+  const target = t && typeof t === 'object' ? t : {};
+  if (target.kind === 'new') {
+    const label = require('../engines/registry').labelOf(String(target.engine || '')) || String(target.engine || 'an agent');
+    return `a new ${target.temporary === true ? 'temporary ' : ''}conversation in ${target.cwd || 'no folder'} each time (${label})`;
+  }
+  return conversationText(target.key, target.title, caller);
 }
 
 /* A task of the scheduler's list as the tools give it to conversation `caller`: `number` the one the Scheduled tasks view
@@ -131,8 +179,8 @@ function shownTask(item, caller) {
     id: t.id, ...(Number.isSafeInteger(item.number) && item.number > 0 ? { number: item.number } : {}), name: t.name, revision: t.revision,
     status: s.status || 'active', pausedReason: s.pausedReason || null,
     approval: approved ? 'approved' : String((t.approval && t.approval.state) || 'pending'),
-    madeBy: by.kind === 'model' ? (by.key === caller ? 'this conversation' : 'another conversation') : 'the user',
-    sendsTo: t.target && t.target.key === caller ? 'this conversation' : 'another conversation',
+    madeBy: by.kind === 'model' ? conversationText(by.key, by.title, caller) : 'the user',
+    sendsTo: targetText(t.target, caller),
     schedule: scheduleText(t.schedule), tz: t.tz || '', catchUp: t.catchUp !== false,
     prompt: String(t.prompt || '').length > PROMPT_SHOWN ? `${String(t.prompt).slice(0, PROMPT_SHOWN - 1)}…` : String(t.prompt || ''),
     next: Array.isArray(item.next) && item.next[0] ? iso(item.next[0].at) : null,
@@ -154,6 +202,9 @@ function listedTasks(items, caller) {
  *   scheduler            scheduler.js createScheduler()
  *   confirm(caller, op, call, { at, via })     Promise of whether conversation `caller` made the call
  *   conversationOf(caller)   { cwd, title, permission, trust } of that conversation as the host knows it, or null
+ *   targetFor(aim, caller, conversation)   Promise of the target aimOf() result `aim` names for a task conversation
+ *                        `caller` asks for: { target, permission, trust } (the target as the task keeps it, and the
+ *                        permission mode and folder trust it keeps for it), or { refused }
  *   enabled()            whether the windows' switch of the scheduled tasks is on
  *   now(), log(line), pollMs, sweepMs
  */
@@ -177,7 +228,7 @@ function createScheduleRequests(deps) {
     if (!yes) return refused('unconfirmed: Agent Tower did not find this call in the conversation it names');
     if (!deps.enabled()) return refused('off: scheduled tasks are turned off in Agent Tower');
     const conv = (() => { try { return deps.conversationOf(caller) || {}; } catch (_) { return {}; } })();
-    const by = { kind: 'model', key: caller, permission: String(conv.permission || ''), ...(conv.trust ? { trust: conv.trust } : {}) };
+    const by = { kind: 'model', key: caller, ...(conv.title ? { title: String(conv.title) } : {}), permission: String(conv.permission || ''), ...(conv.trust ? { trust: conv.trust } : {}) };
     const s = deps.scheduler;
     if (op === 'list') {
       if (Object.keys(call).some((k) => k !== 'thread' && given(call, k))) return refused('unknown: list takes no parameters');
@@ -194,10 +245,20 @@ function createScheduleRequests(deps) {
     if (conv.trusted === false) return refused('untrusted: the user does not trust this conversation\'s folder');
     const fields = fieldsOf(call, op, { now, zone: typeof req.zone === 'string' ? req.zone : '' });
     if (fields.refused) return refused(fields.refused);
+    const aim = aimOf(call);
+    if (aim && aim.refused) return refused(aim.refused);
+    /* The target the parameters name, as the host finds it, with what the task keeps for it; none for an update that
+       leaves it as it is. */
+    let found = null;
+    if (aim) {
+      try { found = typeof deps.targetFor === 'function' ? await deps.targetFor(aim, caller, conv) : { refused: 'target: this host sends a task only to the conversation that asked' }; } catch (e) { found = { refused: `target: ${(e && e.message) || e}` }; }
+      if (!found || found.refused) return refused((found && found.refused) || 'target: the host found none');
+    }
+    const at = found ? Object.assign({}, by, { permission: String(found.permission || '') }, found.trust ? { trust: found.trust } : {}) : by;
     if (op === 'create') {
       const [engine, sessionId] = [caller.slice(0, caller.indexOf(':')), caller.slice(caller.indexOf(':') + 1)];
-      const target = { kind: 'conversation', key: caller, engine, sessionId, cwd: String(conv.cwd || ''), ...(conv.title ? { title: String(conv.title) } : {}) };
-      const r = s.create({ task: Object.assign(fields, { target }) }, by);
+      const target = found ? found.target : { kind: 'conversation', key: caller, engine, sessionId, cwd: String(conv.cwd || ''), ...(conv.title ? { title: String(conv.title) } : {}) };
+      const r = s.create({ task: Object.assign(fields, { target }) }, at);
       return r.refused ? refused(r.refused) : { outcome: 'submitted', id: r.id, name: fields.name, revision: 1 };
     }
     const id = String(call.id || '');
@@ -205,7 +266,7 @@ function createScheduleRequests(deps) {
     if (!before) return refused('there is no such task');
     if (given(call, 'revision') && !Number.isInteger(call.revision)) return refused('revision: it is the whole number schedule_list gives');
     const revision = given(call, 'revision') ? call.revision : before.task.revision;
-    const r = s.update({ id, revision, patch: fields }, by);
+    const r = s.update({ id, revision, patch: found ? Object.assign(fields, { target: found.target }) : fields }, at);
     if (r.conflict !== undefined) return refused(`conflict: the task is at revision ${r.conflict} now; list it again`);
     if (r.refused) return refused(r.refused);
     const after = (s.list({}, by).tasks || []).find((x) => x.task && x.task.id === id);
@@ -313,4 +374,4 @@ function createScheduleRequests(deps) {
   };
 }
 
-module.exports = { createScheduleRequests, fieldsOf, shownTask, listedTasks, scheduleText, FORMAT, OPS, PARAMS, MAX_AGE_MS, LEFT_MS, MAX_DAYS };
+module.exports = { createScheduleRequests, fieldsOf, aimOf, shownTask, targetText, conversationText, listedTasks, scheduleText, FORMAT, OPS, PARAMS, MAX_AGE_MS, LEFT_MS, MAX_DAYS };
