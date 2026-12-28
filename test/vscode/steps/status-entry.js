@@ -28,7 +28,7 @@ module.exports = {
     check(!!await until(async () => !!await convRows(), 10000, 300), 'a click on it shows the Conversations view');
     await exec('workbench.action.closePanel');
     await showPlanView();
-    await viaUi('agentTower.showConversations', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Show Conversations"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.showConversations', async () => (await planButton('Agent Tower: Show Conversations')).click({ timeout: 10000 }));
     check(!!await until(async () => !!await convRows(), 10000, 300), 'and so does the Conversations button in the Work plan view\'s title bar');
     await conversations([conv('run', 'Running a turn', 'working', 'working'), conv('bg', 'Only background work left', 'working', 'background')]);
     const idle = await until(async () => { const e = await entry('conversations'); return e && /Conversations 2/.test(e.text) && !e.error && !e.warning && e; }, 15000, 300);

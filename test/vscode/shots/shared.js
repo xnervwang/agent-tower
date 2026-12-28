@@ -217,8 +217,8 @@ function writeBatch(t, on) {
 }
 const BOXES = 'input[type="checkbox"][data-key]';
 
-/* The Agent Files view's box (src/agent-files-view.js). */
-const AGENT_FILES = '[id="workbench.view.extension.agentTowerAgentFiles"]';
+/* The Agent Files view's section (src/agent-files-view.js) in the Agent Tower side bar, by its header. */
+const AGENT_FILES = '[id="workbench.view.extension.agentTower"] .pane:has(> .pane-header[aria-label^="Agent Files"])';
 const skillText = (name, description) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${description}.\n`;
 /*
  * Writes what the agent-files picture lists, as test/vscode/chat/lib/agent-files.js makes its home: skills and rules
@@ -545,11 +545,13 @@ const shots = [
     area: async (t) => t.around(await winBox(t, '.monaco-dialog-box'), 8),
   },
   {
-    /* The Agent Files side bar over the files of agentFiles(): a few agents' skills and rules in the demo HOME and the
-       workspace, and the Claude Code plugins, release-notes open to its skill. */
+    /* The Agent Tower side bar with the Agent Files section open, below the Work plan's, over the files of agentFiles():
+       a few agents' skills and rules in the demo HOME and the workspace, and the Claude Code plugins, release-notes
+       open to its skill. The section is closed at first; focusing the view opens it. */
     name: 'agent-files',
     async arrange(t) {
       t.agentFilesBack = agentFiles(t);
+      await t.exec('workbench.view.extension.agentTower');
       await t.exec('agentTower.agentFiles.focus');
       await t.sleep(1500);
       const open = ['~/.claude/skills', '~/.agents/skills', '.claude/skills', 'release-notes'];
@@ -574,6 +576,8 @@ const shots = [
     area: async (t) => sidebarDown(t, await treeBottom(t)),
     async restore(t) {
       if (t.agentFilesBack) t.agentFilesBack();
+      /* Closed again, as the pictures after it have it. */
+      await t.page.locator(`${AGENT_FILES} > .pane-header[aria-expanded="true"]`).first().click({ timeout: 3000 }).catch(() => {});
       await t.list();
       await t.sleep(800);
     },

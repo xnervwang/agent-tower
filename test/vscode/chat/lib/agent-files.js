@@ -14,7 +14,8 @@
  *   copy Agent Tower stages in ~/.agent-tower/marketplace/claude), and in the window's workspace folder
  *   .claude/skills/at-build, taken away again at the end.
  *
- * AF1. The activity bar has the container's entry, Agent Tower - Agent Files, drawn as its own book icon (images/agent-files.svg).
+ * AF1. The activity bar has no entry of its own for the view: it is a section of the Agent Tower side bar, below the Work
+ *   plan's, closed at first, and opens when the view is focused.
  * AF2. Its view lists the three groups, User, Workspace and Plugins; under Plugins, agent-work-plan has a row described
  *   Claude Code and, with the copy Agent Tower installs in ~/.gemini/config/plugins, one described Antigravity, as
  *   at-tools is; a folder several agents read names them, and the linked one says where it points; a skill's hover gives
@@ -25,6 +26,10 @@
  *   to Trash takes it away (into the system's trash, or Agent Tower's where the system has none).
  * AF5. Opening the plugin's skill opens it with the notice that the plugin installed it; Copy Path copies a path; a skill
  *   made on disk since is listed after the title bar's Refresh.
+ * AF6. Moved on its own to a new side bar entry (View: Move View), the view's entry in the activity bar is its own book
+ *   icon (images/agent-files.svg, the view's icon), titled Agent Files, and the Agent Tower side bar has the Work plan
+ *   alone; after a reload it is still there, as VS Code keeps a moved view's place by the view's id. Reset View
+ *   Locations puts it back below the Work plan.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +38,9 @@ const { helpers } = require('./window');
 const NAME = 'agent-files';
 const VIEW = 'agentTower.agentFiles';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
+/* The view's section, found by its header wherever the view is: VS Code labels a section's header "<title> Section". */
+const PANE = '.pane:has(> .pane-header[aria-label^="Agent Files"])';
+const TOWER = '[id="workbench.view.extension.agentTower"]';
 const fm = (name, description) => `---\nname: ${name}\ndescription: ${description}\n---\n\nBody.\n`;
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); return file; };
 
@@ -83,13 +91,13 @@ async function run(t) {
     const page = w.page;
     /* The rows of the view as drawn: label, description and level. */
     const rows = () => page.evaluate(() => {
-      const box = document.querySelector('[id="workbench.view.extension.agentTowerAgentFiles"]');
+      const box = [...document.querySelectorAll('.pane')].find((p) => { const h = p.querySelector(':scope > .pane-header'); return h && (h.getAttribute('aria-label') || '').startsWith('Agent Files'); });
       if (!box || !box.offsetParent) return null;
       return [...box.querySelectorAll('.monaco-list-row')].map((r) => ({ title: ((r.querySelector('.label-name') || {}).textContent || '').trim(),
         description: ((r.querySelector('.label-description') || {}).textContent || '').trim(), level: Number(r.getAttribute('aria-level')),
         expanded: r.getAttribute('aria-expanded') })).filter((r) => r.title);
     }).catch(() => null);
-    const rowLoc = (title) => page.locator('[id="workbench.view.extension.agentTowerAgentFiles"] .monaco-list-row')
+    const rowLoc = (title) => page.locator(`${PANE} .monaco-list-row`)
       .filter({ has: page.locator('.label-name', { hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first();
     const rowNamed = async (title, ms = 10000) => until(async () => (await rows() || []).find((r) => r.title === title) || null, ms, 250);
     /* Expands folder row `title` when it is not, clicking it again while it stays closed: a click that lands as the view
@@ -130,23 +138,30 @@ async function run(t) {
     const tabs = () => w.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.input && x.input.uri ? x.input.uri.fsPath : "");').catch(() => []);
     const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
-    // AF1. The activity bar entry.
-    const entry = await until(() => page.evaluate(() => {
-      const a = [...document.querySelectorAll('.activitybar .action-item .action-label')].find((x) => /^Agent Tower - Agent Files/.test(x.getAttribute('aria-label') || ''));
-      if (!a) return null;
+    // AF1. No activity bar entry of its own; a closed section of the Agent Tower side bar, below the Work plan's.
+    const icons = () => page.evaluate(() => [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => {
       const s = getComputedStyle(a);
-      return { label: a.getAttribute('aria-label'), classes: a.className, mask: s.maskImage || s.webkitMaskImage || '' };
-    }).catch(() => null), 30000, 300);
-    check(!!entry && /agent-files\.svg/.test(entry.mask) && !/\bcodicon-library\b/.test(entry.classes),
-      `${NAME}: the activity bar has Agent Tower - Agent Files, drawn as its own book icon, images/agent-files.svg`, entry);
-    await page.hover('.activitybar .action-item [aria-label^="Agent Tower - Agent Files"]', { timeout: 3000 }).catch(() => {});
-    await shot('agent-files-01-activity-bar', { on: page, part: '#workbench\\.parts\\.activitybar', features: ['agent-files'],
-      expect: 'The activity bar on the left. Among its icons, below the Agent Tower - Conversations icon (a box over two boxes) and the Agent Tower list icon, is the book icon: two books standing and a third leaning on them, drawn as large as the icons above it, not smaller. The pointer is on it, and a label beside it may say Agent Tower - Agent Files.' });
+      return { label: a.getAttribute('aria-label') || '', mask: s.maskImage || s.webkitMaskImage || '' };
+    })).catch(() => null);
+    const bar = await until(async () => { const a = await icons(); return a && a.some((x) => /^Agent Tower(?! - )/.test(x.label)) ? a : null; }, 30000, 300);
+    check(!!bar && !bar.some((x) => /Agent Files/.test(x.label) || /agent-files\.svg/.test(x.mask)),
+      `${NAME}: the activity bar has the Agent Tower entry and none of the Agent Files view's own`, bar);
+    const sections = () => page.evaluate((sel) => {
+      const box = document.querySelector(sel);
+      return box && box.offsetParent ? [...box.querySelectorAll('.pane > .pane-header')].map((h) => ({ label: h.getAttribute('aria-label') || '', expanded: h.getAttribute('aria-expanded') })) : null;
+    }, TOWER).catch(() => null);
+    await exec('workbench.view.extension.agentTower');
+    const closed = await until(async () => { const s = await sections(); return s && s.length === 2 && /^Work plan/.test(s[0].label) && /^Agent Files/.test(s[1].label) ? s : null; }, 15000, 300);
+    check(!!closed && closed[1].expanded === 'false', `${NAME}: the Agent Tower side bar has the Work plan's section and below it the Agent Files view's, closed at first`, closed || await sections());
+    await page.mouse.move(2, 300).catch(() => {});
+    await shot('agent-files-01-in-agent-tower', { on: page, part: SIDEBAR, features: ['agent-files'],
+      expect: 'The side bar titled AGENT TOWER with two sections: WORK PLAN, open (its rows or a line saying there is no work plan for the conversation in front), and below it AGENT FILES, closed, with its arrow pointing right and nothing under its header.' });
 
     // AF2. The three groups, the folders and a hover.
     await exec('agentTower.agentFiles.focus');
     const groups = await until(async () => { const r = await rows(); return r && ['User', 'Workspace', 'Plugins'].every((g) => r.some((x) => x.title === g && x.level === 1)) ? r : null; }, 20000, 300);
     check(!!groups, `${NAME}: the view lists three groups, User, Workspace and Plugins`, groups || await rows());
+    check(((await sections()) || [])[1] && (await sections())[1].expanded === 'true', `${NAME}: focusing the view opens its section`, await sections());
     /* The plugin rows, level 2 under Plugins as the folders are under User: title and description. agent-work-plan has a
        row for each agent it is installed for. */
     const pluginsOf = (r) => (r || []).filter((x) => x.level === 2 && (x.title === 'agent-work-plan' || x.title === 'at-tools')).map((x) => `${x.title} (${x.description})`).sort();
@@ -174,7 +189,7 @@ async function run(t) {
     const plugRows = await rows() || [];
     const toolsAt = plugRows.findIndex((r) => r.title === 'at-tools');
     const skillsRow = toolsAt >= 0 && plugRows[toolsAt + 1] && plugRows[toolsAt + 1].title === 'skills' ? toolsAt + 1 : -1;
-    if (skillsRow >= 0) { await page.locator('[id="workbench.view.extension.agentTowerAgentFiles"] .monaco-list-row').nth(skillsRow).click().catch(() => {}); await sleep(300); }
+    if (skillsRow >= 0) { await page.locator(`${PANE} .monaco-list-row`).nth(skillsRow).click().catch(() => {}); await sleep(300); }
     const listed = await rows();
     check(!!listed && ['at-summarize', 'at-shared', 'at-style.md', 'at-deploy-check', 'at-build'].every((n) => listed.some((r) => r.title === n)),
       `${NAME}: the skills, the rule, the workspace's skill and the plugin's skill are listed under their folders`, listed);
@@ -183,7 +198,7 @@ async function run(t) {
     check(!!hover && hover.includes('Summarizes the day\'s changes'), `${NAME}: a skill's hover gives the description in its front matter`, hover);
     await page.mouse.move(2, 300).catch(() => {});
     await shot('agent-files-02-sidebar', { on: page, part: SIDEBAR, features: ['agent-files'],
-      expect: 'The side bar titled AGENT TOWER - AGENT FILES, with buttons for a new folder, a new file and refresh at its top right. Three groups: User (described ~), Workspace and Plugins. Under User, folders named by their paths from ~, such as ~/.claude/skills described "Claude Code, OpenCode", ~/.agents/skills described with Codex, Antigravity and OpenCode, and ~/.gemini/skills described "Antigravity → ~/shelf/skills"; some folders are open, showing skills with a book icon (at-summarize, at-shared) and a rule file at-style.md. Under Plugins, agent-work-plan described "Claude Code", agent-work-plan described "Antigravity" (Agent Tower\'s own copy for each agent), and at-tools (Antigravity) open with its skill at-deploy-check. No error.' });
+      expect: 'The side bar titled AGENT TOWER, its WORK PLAN section above and the open AGENT FILES section below it, whose header may show buttons for a new folder, a new file and refresh at its right. In AGENT FILES, three groups: User (described ~), Workspace and Plugins. Under User, folders named by their paths from ~, such as ~/.claude/skills described "Claude Code, OpenCode", ~/.agents/skills described with Codex, Antigravity and OpenCode, and ~/.gemini/skills described "Antigravity → ~/shelf/skills"; some folders are open, showing skills with a book icon (at-summarize, at-shared) and a rule file at-style.md. Under Plugins, agent-work-plan described "Claude Code", agent-work-plan described "Antigravity" (Agent Tower\'s own copy for each agent), and at-tools (Antigravity) open with its skill at-deploy-check. No error.' });
 
     // AF3. New Skill from the title bar, New Rule on the rules folder.
     const making = exec('agentTower.agentFiles.newSkill');
@@ -240,9 +255,36 @@ async function run(t) {
     put(path.join(skills, 'at-later', 'SKILL.md'), fm('at-later', 'Made on disk'));
     await sleep(500);
     const before = await rowNamed('at-later', 1000);
-    await page.hover(SIDEBAR).catch(() => {});
-    await viaUi('agentTower.agentFiles.refresh', () => page.locator(`${SIDEBAR} .action-label[aria-label="Refresh"]`).first().click({ timeout: 5000 }).catch(() => exec('agentTower.agentFiles.refresh')));
+    /* The view's title bar buttons are on its section's header, shown while the pointer is over the section. */
+    await page.locator(`${PANE} > .pane-header`).first().hover({ timeout: 3000 }).catch(() => {});
+    await viaUi('agentTower.agentFiles.refresh', () => page.locator(`${PANE} > .pane-header .action-label[aria-label="Refresh"]`).first().click({ timeout: 5000 }).catch(() => exec('agentTower.agentFiles.refresh')));
     check(!before && !!await rowNamed('at-later'), `${NAME}: a skill made on disk since is listed after Refresh, not before`, await rows());
+
+    // AF6. Moved on its own, it has its book icon; its place is kept across a reload; Reset View Locations puts it back.
+    await exec('agentTower.agentFiles.focus');
+    await sleep(300);
+    const moving = exec('workbench.action.moveFocusedView', VIEW).catch((e) => String(e));
+    const movedTo = await answer('New Side Bar Entry', /Select a Destination for the View/);
+    await moving;
+    const ownEntry = async () => ((await icons()) || []).find((x) => /agent-files\.svg/.test(x.mask)) || null;
+    const movedEntry = await until(ownEntry, 10000, 300);
+    check(movedTo && !!movedEntry && /^Agent Files/.test(movedEntry.label), `${NAME}: moved on its own to a new side bar entry, the view's entry is its own book icon, images/agent-files.svg, titled Agent Files`, { movedTo, movedEntry, bar: await icons() });
+    await exec('workbench.view.extension.agentTower');
+    const planAlone = await until(async () => { const s = await sections(); return s && s.length === 1 && /^Work plan/.test(s[0].label) ? s : null; }, 10000, 300);
+    check(!!planAlone, `${NAME}: and the Agent Tower side bar has the Work plan alone`, await sections());
+    if (movedEntry) {
+      await page.hover(`.activitybar .action-item .action-label[aria-label^="${movedEntry.label.replace(/"/g, '\\"')}"]`, { timeout: 3000 }).catch(() => {});
+      await shot('agent-files-06-moved', { on: page, part: '#workbench\\.parts\\.activitybar', features: ['agent-files'],
+        expect: 'The activity bar on the left. Below the Agent Tower - Conversations icon (a box over two boxes) and the Agent Tower list icon is the book icon: two books standing and a third leaning on them, drawn as large as the icons above it. The pointer is on it, and a label beside it may say Agent Files.' });
+    }
+    check(!!await w.reload(), `${NAME}: the window reloads`);
+    const kept = await until(ownEntry, 30000, 300);
+    await exec('workbench.view.extension.agentTower');
+    const keptAlone = await until(async () => { const s = await sections(); return s && s.length === 1 && /^Work plan/.test(s[0].label) ? s : null; }, 15000, 300);
+    check(!!kept && !!keptAlone, `${NAME}: after the reload the view is still in its own entry, kept by its id, and not back in the Agent Tower side bar`, { kept, sections: await sections() });
+    await exec('workbench.action.resetViewLocations');
+    const back = await until(async () => { const s = await sections(); return s && s.length === 2 && /^Agent Files/.test(s[1].label) && !await ownEntry() ? s : null; }, 15000, 300);
+    check(!!back, `${NAME}: Reset View Locations puts it back below the Work plan, and its own entry goes`, { sections: await sections(), bar: await icons() });
   } finally {
     if (w) await w.close().catch(() => {});
     prof.logs();
