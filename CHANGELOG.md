@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.18.0 - 2026-12-27
+
+### New
+
+- When Claude Code offers a fix, the **Account and usage** dialog shows a Fix button, labeled as in Claude Code (such as **Fix this**), under the current period's advice in **What's contributing to your limits usage?**. The button stays hidden while a permission request is pending, the conversation is read-only or another program has it open. Clicking the button closes the dialog and sends the fix to the conversation with any effort change applied, but the page shows Claude Code's warning if it can't send the whole fix. In **View details** for a conversation in the **Conversations** list, **Open session to fix** takes you from the same advice to that conversation's **Account and usage** dialog.
+
 ## 2.17.0 - 2026-12-27
 
 ### New
