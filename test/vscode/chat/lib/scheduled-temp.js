@@ -13,8 +13,10 @@
  * - The window writes enabled.json with newConversations true and deleteAfterMinutes 1.
  * - New Scheduled Task's Each time offers Start a new conversation and Start a new temporary conversation; with the
  *   temporary one chosen and Antigravity as the agent, the form says under the agent that Antigravity cannot start
- *   temporary conversations, and Create says so and makes nothing. With OpenCode it makes a task whose target is
- *   temporary, and so do Claude Code's and Codex's forms.
+ *   temporary conversations, and Create says so and makes nothing. With OpenCode, whose conversations run every tool
+ *   without asking while agentTower.chat.opencode.askPermissions is off, as it is by default, Create asks to confirm
+ *   that, and Create Anyway makes a task whose target is temporary; Claude Code's and Codex's forms make theirs with no
+ *   such question.
  * - Run now on each of the three: the run ends done; no tab opens; the session list does not list the conversation;
  *   under the task's arrow the run says how long its conversation has left beside Open Conversation.
  * - A minute after its turn ended, each conversation is deleted: the run says so in place of Open Conversation and
@@ -28,7 +30,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { windowFor, storeOf, kit, quit, PANEL, EDITOR, FORM_LOOK, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, quit, PANEL, EDITOR, FORM_LOOK, UNASKED, ROOT } = require('./scheduled-kit');
 const sessionList = require('./session-list');
 const agy = require('./agy');
 
@@ -119,11 +121,15 @@ async function run(t) {
       await f.selectOption('#engine', engine).catch(() => {});
       const name = `Throwaway ${engine}`;
       await k.fill(f, { name, prompt: engine === 'opencode' ? OC_PROMPT : PONG, preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });
-      const closed = await k.save(f, 'New Scheduled Task');
-      f = null;
+      const { asked, closed } = await k.saveAsked(f, 'New Scheduled Task');
+      /* OpenCode's conversations run every tool without asking while agentTower.chat.opencode.askPermissions is off, as
+         it is by default; Claude Code's and Codex's in the modes they start in ask. */
+      check(engine === 'opencode' ? !!asked && UNASKED.message.test(asked.message) && UNASKED.detail.test(asked.detail) : !asked,
+        `${NAME}: Create ${engine === 'opencode' ? 'asks to confirm that the new OpenCode conversations run every tool without asking' : `asks nothing more for ${engine}`}`, asked);
       const task = closed ? await until(() => store.named(name), 15000) : null;
       check(!!task && task.target.kind === 'new' && task.target.temporary === true && task.target.engine === engine && task.target.cwd === folder,
-        `${NAME}: Create makes a task that starts a new temporary ${engine} conversation in this window's folder`, task);
+        `${NAME}: Create makes a task that starts a new temporary ${engine} conversation in this window's folder`, task || (closed ? null : await k.readForm(f)));
+      f = null;
       if (!task) return;
       tasks[engine] = task;
     }
