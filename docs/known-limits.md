@@ -38,10 +38,10 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't start temporary conversations, rename or delete conversations, or view account and usage information. For an Antigravity conversation, a question's list includes answers sent from other windows only while the conversation is open in this window. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't start temporary conversations, rename or delete conversations, or view account and usage information. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
-- In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), a supervisor's suggested answers, and [the answers](conversations-panel.md#your-answers) sent to a question from other windows.
+- In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
 - Messages between conversations.
 
 ## Terminal
@@ -75,6 +75,12 @@ On Linux, [scheduled tasks](scheduled-tasks.md) can run with VS Code closed from
 If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user-data-dir`, uninstalling Agent Tower from the command line while VS Code has no window open leaves the system entry that starts the [background process](background.md) in place, and that process keeps running your scheduled tasks until you next start VS Code.
 
 VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or 5 minutes on Windows. See [With portable VS Code or other folders](uninstall.md#with-portable-vs-code-or-other-folders).
+
+Agent Tower does not stop [processes that a scheduled command starts in the background](scheduled-tasks-commands.md#time-limit-and-stopping). On Windows, `taskkill` cannot reach a process whose parent has already exited. In a window running an earlier build of Agent Tower, [**Stop Background Conversations**](scheduled-tasks-commands.md#time-limit-and-stopping) stops the background process but leaves scheduled commands running.
+
+Agent Tower guesses the encoding when it displays [a command's output](scheduled-tasks-commands.md#output-and-logs) in the run list. If the program writes in a different encoding, you see the wrong characters there, but the log keeps the original bytes.
+
+On Linux and macOS, a command gets [your login shell's environment](scheduled-tasks-commands.md#where-the-command-runs) when no window has the task's folder open. Values set only by your desktop session, such as `SSH_AUTH_SOCK` for an SSH agent it starts, are missing unless your shell's startup files set them too.
 
 ## Limits in other chapters
 

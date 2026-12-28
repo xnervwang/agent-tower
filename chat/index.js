@@ -4091,7 +4091,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
-      tell, log, askHost: (method) => require('../src/agent-host/remote').askHost(method, { log }),
+      tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
       markStopped: () => require('../src/agent-host/remote').markStopped(), unmark: () => require('../src/agent-host/remote').unmarkStopped(),
     })),
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
@@ -4655,7 +4655,6 @@ function start(context, log, gate, channel, core) {
     onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
     isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
-    userMessages: (id) => require('./src/host/user-messages').userMessagesOf(id, { backend, manager }),
     planDir: () => workplan.planDir(),
     planPath: (id) => workplan.planPath(id),
     brief: () => plan.brief(),

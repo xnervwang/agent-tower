@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Use a scheduled task to send your prompt to a conversation at the times you set.
+Use a scheduled task to send your prompt to a conversation at the times you set. To have the task run a command in a folder you trust instead, see [Tasks that run a command](scheduled-tasks-commands.md).
 
 Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks for Antigravity conversations run only while VS Code is open.
 
@@ -11,6 +11,7 @@ Agent Tower's background process runs your tasks (see [Conversations in the back
 - [Run tasks while VS Code is closed](scheduled-tasks-closed.md): how the background process runs with no window open and how each system starts it (two crontab lines on Linux, a LaunchAgent on macOS, or a scheduled task on Windows)
 - [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation on each run, ordinary or temporary, in the folder you choose for the task
 - [Tasks a model asks for](scheduled-tasks-models.md): tools a model can use to request a task for its own conversation, another conversation or a new conversation each time, limits on those tasks, and how to approve or reject a request
+- [Tasks that run a command](scheduled-tasks-commands.md): a command run in a folder you trust, with its output kept in a log, a time limit, **Stop**, and a warning when it fails
 
 ## Where scheduled tasks appear
 
@@ -78,6 +79,7 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 | `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | Deletes a one-time task and its run history this many days after it ran or was missed; `0` keeps them: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
 | `agentTower.chat.scheduledNewConversations` | `true` | Lets a task start a new conversation, ordinary or temporary, each time it runs: [Tasks that start a new conversation](scheduled-tasks-new-conversations.md) |
+| `agentTower.chat.scheduledCommands` | `true` | Lets a task run a command instead of sending a prompt: [Tasks that run a command](scheduled-tasks-commands.md) |
 | `agentTower.chat.runInBackground` | `true` | Runs conversations in the background process, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** [token mode](token-costs.md#choose-a-token-mode), gives models the tools to ask for a task: [Tasks a model asks for](scheduled-tasks-models.md) |
 
@@ -101,6 +103,9 @@ These commands aren't in the **Command Palette**. [Commands](settings.md#command
 - Agent Tower checks the permission mode before it sends the prompt. A wider mode chosen during a run applies from the next run.
 - If a task starts a new conversation each time, its older conversations are archived only while a VS Code window has their folder open. See [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations).
 - If several machines share your home folder, a task runs only on the machine where you created it. On the other machines, you can see the task but cannot change or delete it.
+- Up to three commands of [tasks that run a command](scheduled-tasks-commands.md) run at once, apart from the three runs that send prompts. Each one stops at its time limit, 30 minutes unless you set another.
+- Agent Tower does not stop the processes a command starts in the background, and on Windows it cannot reach a process whose parent has already exited. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
+- A command's log keeps the bytes it wrote, keys and passwords included; only the run list removes what looks like one. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
 
 ## See also
 

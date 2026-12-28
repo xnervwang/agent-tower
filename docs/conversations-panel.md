@@ -105,19 +105,20 @@ The line above each answer's text shows the time and what happened to the answer
 | Line above the answer | What it means |
 | --- | --- |
 | `14:05 · Sent` | The conversation has the answer as a message. |
-| `14:05 · Sent, passed on by "<title>"` | The [supervisor conversation](supervisor.md) named in quotes passed the answer on to this conversation as a separate message in the same form as an answer you send from **Answer**. |
 | `14:05 · In the conversation's input box, not sent` | The answer is waiting in the conversation's input box. Send it from there. |
 | `14:05 · Not sent; copied to the clipboard` | Your answer didn't reach the conversation and is on your clipboard. You see this line in red for any [status line](#what-the-status-line-says) message that starts with `Not sent`. |
-| `14:05 · Handed over; whether it arrived is not known` | A window took the answer but didn't report whether it arrived. The line changes to `Sent` once the answer appears in the conversation's record. |
+| `14:05 · Not sent` | The answer didn't reach the conversation and wasn't copied to the clipboard: the window sending it closed first, or the row asked something else before any window took it. |
+| `14:05 · Handed over; whether it arrived is not known` | A window took the answer but didn't report whether it arrived. Look in the conversation. |
+| `14:05 · Not known whether it was sent; the window sending it stopped` | The window sending the answer stopped without saying what became of it. |
 | `14:05 · Sending...` or `14:05 · Opening the conversation...` | Your answer is on its way. |
 
-You see `Sent` for answers from the conversation's record, including those sent from other VS Code windows on this machine or passed on by a supervisor. An answer you sent from this window appears only once, even after it's in the record.
+The list shows only answers you send to this question from **Answer** in any VS Code window on this machine. The sending window saves your answer when you send it and updates the entry each time its status changes. If you send an answer from another window, it appears here within a few seconds. When that window gets the result, the line above the answer changes here within a few seconds. In [Restricted Mode](#restricted-mode), **Answer** doesn't read answers sent from other windows.
 
-You see unsent answers, including those waiting in the conversation's input box, only in the window where you tried to send them. An answer you send from that box shows as `Sent` in the other windows too. After you reload the window, **Answer** uses the record to list only the answers that reached the conversation.
+An answer from another window can show any status. If its line reads `Not sent; copied to the clipboard`, that window copied the answer. An answer marked `In the conversation's input box, not sent` keeps that line even after you send it from that box. **Answer** doesn't see what you do in the conversation itself. The list doesn't include what you type in the conversation's own input box, answers a [supervisor](supervisor.md) passes on for you, or messages from another conversation.
 
-**Answer** checks the record when you open the question or when the conversation has received a new message from you since the last check, including an answer you sent from another window. If the conversation is running a turn and no such message has arrived, **Answer** checks the record at most once a minute, so an answer passed on by a supervisor can take up to a minute to appear. It also checks after you get a result for an answer you sent and when the row stops asking the question. Checks are at least 5 seconds apart.
+If you close or reload the sending window before it gets a result, the line changes to `Not sent`, or to `Handed over; whether it arrived is not known` if another window had already taken the answer. If the sending window stops without closing while the answer is pending (for example, if VS Code is killed), the line in other windows changes once 10 minutes have passed since you sent the answer. It reads `Not known whether it was sent; the window sending it stopped`, or `Not sent` if the sending window was still opening the conversation when it stopped.
 
-**Answer** can read the records of Claude Code, Codex and OpenCode conversations. It can read an Antigravity conversation's record only while you have that conversation open in this window.
+When you open the question again after reloading the window or restarting VS Code, the list is still there. It works the same way for Claude Code, Codex, OpenCode and Antigravity conversations and for conversations another extension adds.
 
 ## Answer a conversation that is in another window or not running
 
@@ -180,7 +181,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## Restricted Mode
 
-In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box shows no suggestions from a supervisor and is disabled along with **Send**. **Answer** doesn't read the conversation's record in this mode, so `Your answers` shows only answers sent from this window.
+In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box shows no suggestions from a supervisor and is disabled along with **Send**. **Answer** doesn't read the answers other windows sent in this mode, so `Your answers` shows only answers sent from this window.
 
 Once you trust the workspace, you can use **Answer** without reloading the window. See [Restricted Mode](known-limits.md#restricted-mode).
 
@@ -194,7 +195,9 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
-A conversation added by another extension can have a brief, receive suggested answers from a supervisor, and list the answers sent to it from other windows. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension can have a brief and receive suggested answers from a supervisor. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+
+Agent Tower keeps one file per answer in `~/.agent-work-plan/answer-log`, in your home folder on the machine where it runs. Each file identifies the conversation, row and question and records your answer's text, when you sent it and what happened to it. On macOS and Linux, only your user account can read the folder. Nothing from these files is sent anywhere else. A Remote-SSH window keeps the files on the remote machine and shares the list only with [windows connected to that machine](known-limits.md#vs-code-windows-on-one-machine). For each of the 200 questions you answered most recently, Agent Tower keeps the latest 100 answers. Each answer stays for up to 30 days. When no row asks a question anymore, Agent Tower removes that question's answers a day after you sent the last one.
 
 ## See also
 

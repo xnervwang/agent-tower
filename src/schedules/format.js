@@ -13,10 +13,34 @@
  * A file of a format newer than FORMAT, or of one that is not a number at all, is not understood here: it is shown and
  * left as it is, never written, removed or acted on, and the windows say Agent Tower needs updating. The conversation
  * host and the windows both use this file. No editor API here.
+ *
+ * FORMAT is the newest format this build reads. Files are written in the oldest format that holds them, so that the
+ * builds before keep reading what they can still act on: a task that runs a command (kind 'command'), and every file of
+ * it (its state, its records, its lists of conversations, its history lines), is COMMAND_FORMAT, which a build that
+ * reads BASE_FORMAT only shows; such a build would otherwise take the command task for a prompt task and send its
+ * message to the conversation it wakes. A prompt task's files and the windows' switch (enabled.json) stay BASE_FORMAT.
+ *
+ * `needs` lists what a task uses that came after the format it is written in; a task naming one this build does not
+ * know (unknownNeeds) is read-only here as one of a newer format is, so that a build that knows command tasks but not a
+ * later way of waking a conversation does not run one it cannot finish.
  */
 const path = require('path');
 
-const FORMAT = 1;
+const FORMAT = 2;
+const BASE_FORMAT = 1;
+const COMMAND_FORMAT = 2;
+/* The needs this build knows. */
+const KNOWN_NEEDS = Object.freeze([]);
+
+/* The format the files of task `task` are written in. */
+const formatOf = (task) => (task && typeof task === 'object' && task.kind === 'command' ? COMMAND_FORMAT : BASE_FORMAT);
+
+/* The needs of task `task` this build does not know; a `needs` that is not a list of words is not understood at all. */
+function unknownNeeds(task) {
+  if (!task || typeof task !== 'object' || task.needs === undefined) return [];
+  if (!Array.isArray(task.needs)) return [String(task.needs)];
+  return task.needs.map(String).filter((n) => !KNOWN_NEEDS.includes(n));
+}
 
 let own = null;
 /* This build's { build, version, installed }, read once from the extension's own folder. */
@@ -47,4 +71,4 @@ function tooNew(doc) {
   return !Number.isInteger(doc.format) || doc.format > FORMAT;
 }
 
-module.exports = { FORMAT, writerStamp, tooNew };
+module.exports = { FORMAT, BASE_FORMAT, COMMAND_FORMAT, KNOWN_NEEDS, formatOf, unknownNeeds, writerStamp, tooNew };

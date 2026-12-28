@@ -173,7 +173,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(await N.createNoWindowConfigure({ d, readEnv: ok })(), { skip: 'scheduled tasks are off' }, 'with no enabled.json, scheduled tasks are off and nothing loads');
     enabled({ format: 1, writer: {}, enabled: false });
     eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'scheduled tasks are off', 'nor with enabled false');
-    enabled({ format: 2, writer: {}, enabled: true });
+    /* This build reads up to format 2 (src/schedules/format.js FORMAT). */
+    enabled({ format: 3, writer: {}, enabled: true });
     eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'scheduled tasks are off', 'nor with a newer format of enabled.json');
     enabled({ format: 1, writer: {}, enabled: true, runInBackground: false });
     eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'scheduled tasks are off', 'nor while the windows run their conversations themselves (runInBackground false)');

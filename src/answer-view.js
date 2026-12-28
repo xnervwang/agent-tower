@@ -28,14 +28,13 @@
  * A question whose conversation is not running can be answered too: the host opens the conversation first (state
  * 'opening', which counts as on its way), and sends the answer once the conversation can take it.
  *
- * Between the question and the box, the view lists the answers sent to this asking of the question, oldest first, each
- * with when it was sent and what became of it (src/answer-log.js): those the conversation's record has, read through
- * `history(q)` when the question is shown, when its conversation has taken a message from the user since, when an
- * answer from here has its outcome and when the row stops asking, at most once in RECHECK_MS, and when the
- * conversation has only been active since, at most once in ACTIVE_MS; and those this window sent, which it alone knows
- * did not get there. The list stays once the row stops asking, under a line that says so. A row that asks something
- * else, or the same words again later, is a new question, as for the status line, and starts with an empty list but
- * for an answer still on its way to those same words.
+ * Between the question and the box, the view lists the answers sent from the Answer view of any window on this machine
+ * to this asking of the question, oldest first, each with when it was sent and what became of it. They come from the
+ * record of those answers (src/answer-log.js), to which each sending here is added (begin()) and whose state follows
+ * its outcome (setState()); the host reads the other windows' part again when it changes and says so (logChanged()).
+ * The list stays once the row stops asking, under a line that says so. A row that asks something else, or the same
+ * words again later, is a new question, as for the status line, and starts with an empty list but for an answer still
+ * on its way to those same words.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -43,21 +42,14 @@ const path = require('path');
 const { textFor } = require('./conversations-text');
 const { page } = require('./brief');
 const { keyPart } = require('./sources');
-const { answersIn, merge } = require('./answer-log');
+const { AnswerLog } = require('./answer-log');
 
 /* How many questions' drafts are kept. A draft is only ever dropped to keep this from growing without end in a window
    left open for days, and the oldest goes first. */
 const KEEP_DRAFTS = 200;
-/* The least time between two reads of one question's answers in its conversation's record. A read can be costly
-   (OpenCode's runs a program), and the record of a conversation running a turn changes all the time. */
-const RECHECK_MS = 5000;
-/* The least time between two reads when the conversation has only gone on working, with no new message from the user:
-   that changes the record all the time, and a reading can go through a file of a gigabyte. */
-const ACTIVE_MS = 60e3;
-/* The answers of one question this window keeps, the latest ones. */
-const KEEP_SENT = 100;
-/* The states of an answer on its way. */
+/* The states of an answer on its way, and those of one listed without the colour of a failure. */
 const ON_ITS_WAY = ['waiting', 'opening'];
+const NOT_FAILED = ['submitted', 'drafted', 'uncertain', 'lost', ...ON_ITS_WAY];
 
 /* How a question is named: its source, its conversation and its row. Encoded so that two different triples cannot
    give the same name. */
@@ -75,28 +67,20 @@ const enterKeys = () => {
 
 class AnswerView {
   /** `send(question, text)` sends an answer, `open(target)` goes to a conversation, `age(ms)` says how long ago,
-      `clock(ms)` gives the reader's local time and `onTimeZone(zone)` hears the reader's time zone. `history(question)`,
-      optional, gives a Promise of the user's messages in the question's conversation as answer-log.js messagesOf()
-      has them, or of null when they cannot be read; `now`, `later` and `cancel` are the clock and timers it waits
-      with. */
-  constructor({ send, open, age, clock, onTimeZone = () => {}, history = null, now = Date.now, later = setTimeout, cancel = clearTimeout }) {
+      `clock(ms)` gives the reader's local time and `onTimeZone(zone)` hears the reader's time zone. `log` is the record
+      of the answers sent (src/answer-log.js AnswerLog), one in memory alone when not given. */
+  constructor({ send, open, age, clock, onTimeZone = () => {}, log = null }) {
     this.send = send;
     this.open = open;
     this.age = age;
     this.clock = clock;
     this.onTimeZone = onTimeZone;
-    this.history = typeof history === 'function' ? history : null;
-    this.now = now;
-    this.later = later;
-    this.cancel = cancel;
-    /* Each question's answers sent from here, oldest first: { ticket, text, at, kind, reason }. */
-    this.log = new Map();
-    /* Each question's answers in its conversation's record: { answers, question, read, reading, again }, `answers` as
-       answer-log.js answersIn() gives them for `question`, the words it was read for, and `read` when it was last
-       read. */
-    this.logged = new Map();
-    this.logTimer = null;
-    this.logTimerAt = 0;
+    this.log = log || new AnswerLog();
+    /* The record's id of each sending (begin()), by ticket, and where each question is: { sourceId, sessionId, row }. */
+    this.entries = new Map();
+    this.where = new Map();
+    /* The list last shown, so that a change in the record repaints only when it changes the list. */
+    this.shownLog = '';
     this.view = null;
     this.lang = 'en';
     this.current = null;
@@ -118,7 +102,7 @@ class AnswerView {
 
   /* Remembers the keys whose drafts and states may be kept, oldest first. */
   trim() {
-    for (const map of [this.drafts, this.states, this.sent, this.asked, this.tickets, this.suggested, this.log, this.logged]) {
+    for (const map of [this.drafts, this.states, this.sent, this.asked, this.tickets, this.suggested, this.entries, this.where]) {
       while (map.size > KEEP_DRAFTS) {
         const oldest = map.keys().next();
         if (oldest.done) break;
@@ -180,10 +164,18 @@ class AnswerView {
     const key = questionKey(q.sourceId, q.sessionId, q.row);
     this.current = Object.assign({}, q, { key });
     this.ask(key, q);
+    this.place(key, q);
     if (!this.drafts.has(key)) this.drafts.set(key, '');
     this.trim();
+    /* What the other windows have sent may have changed while no question was on screen. */
+    try { this.log.read(); } catch (_) { /* listed as last read */ }
     this.paint(true);
-    this.recheck();
+  }
+
+  /* Remembers where question `key` is, for the record of the answers sent to it. */
+  place(key, q) {
+    this.where.delete(key);
+    this.where.set(key, { sourceId: q.sourceId || '', sessionId: q.sessionId, row: String(q.row) });
   }
 
   /*
@@ -198,8 +190,6 @@ class AnswerView {
       if (!this.current.gone) {
         this.current = Object.assign({}, this.current, { running: false, gone: true });
         this.paint();
-        /* The answer that made the row stop asking may be in the record by now. */
-        this.recheck();
       } else if (this.age(this.current.since) !== this.shownAge) this.paint();
       return;
     }
@@ -212,10 +202,6 @@ class AnswerView {
     this.current = next;
     this.ask(next.key, next);
     if (!same) this.paint();
-    /* A conversation that has taken a message from the user since may have an answer from another window in its
-       record; one that has only gone on working may have one a supervisor passed on, and is read again less often. */
-    if (next.userAt !== was.userAt || !!was.gone) this.recheck();
-    else if (next.activeAt !== was.activeAt) this.recheck(ACTIVE_MS);
   }
 
   /*
@@ -224,8 +210,7 @@ class AnswerView {
    * `since` is when it was asked), is a question of its own, so the outcome recorded against the last one is dropped;
    * the draft stays, since the reader typed it and only they can say whether it still fits. An answer still on its way
    * when the same words are asked again keeps its outcome: it answers those words as they are asked now. The list of
-   * answers goes the same way, keeping only an answer still on its way to the same words; those in the record are
-   * told apart by their time (answer-log.js merge()), and read again for other words.
+   * answers goes the same way (answer-log.js answersOf()).
    */
   ask(key, q) {
     const now = { question: q.question || '', since: Number(q.since) || 0 };
@@ -234,10 +219,6 @@ class AnswerView {
       this.states.delete(key);
       this.sent.delete(key);
       this.tickets.delete(key);
-      this.log.delete(key);
-      if (was.question !== now.question) this.logged.delete(key);
-    } else if (was && was.since !== now.since && this.log.has(key)) {
-      this.log.set(key, this.log.get(key).filter((e) => ON_ITS_WAY.includes(e.kind)));
     }
     this.asked.set(key, now);
   }
@@ -259,6 +240,7 @@ class AnswerView {
     /* The status line reports the last answer; left in place, it would seem to report this draft. */
     this.states.delete(key);
     if (!this.asked.has(key)) this.asked.set(key, { question: q.question || '', since: Number(q.since) || 0 });
+    this.place(key, q);
     this.trim();
     if (this.view && this.current && this.current.key === key && this.current.mode !== 'brief') {
       this.view.webview.postMessage({ type: 'suggest', key, text, old: now });
@@ -335,56 +317,50 @@ class AnswerView {
   begin(key, kind = 'waiting') {
     const ticket = ++this.ticketSeq;
     this.tickets.set(key, ticket);
-    this.note(key, ticket);
+    this.note(key, kind, ticket);
     this.setState(key, { kind }, ticket);
     return ticket;
   }
 
-  /* Adds the answer being sent for question `key`, the text receive() kept for it, to the question's list. */
-  note(key, ticket) {
+  /* Adds the answer being sent for question `key`, the text receive() kept for it, to the record, in state `kind`;
+     the record's id goes with `ticket` when there is one. */
+  note(key, kind, ticket) {
     const text = String(this.sent.get(key) || '').trim();
-    if (!text) return;
-    const list = this.log.get(key) || [];
-    list.push({ ticket, text, at: this.now(), kind: 'waiting', reason: '' });
-    this.log.set(key, list.slice(-KEEP_SENT));
+    const where = this.where.get(key), asked = this.asked.get(key);
+    if (!text || !where || !asked) return;
+    try {
+      const id = this.log.add(Object.assign({}, where, { question: asked.question, since: asked.since, text, kind }));
+      if (ticket !== undefined) { this.entries.set(ticket, id); this.trim(); }
+    } catch (_) { /* the list goes without it */ }
   }
 
   /*
-   * Reads again the answers the record of the question on screen has, at once when the last read is `gap` old or more,
-   * else once it is; one read at a time, and one more after it when asked for while it runs. Nothing is read in
-   * Restricted Mode.
+   * Records what became of the answer of `ticket` (`state` as in setState()) without saying so on the status line: for
+   * an answer whose outcome the view does not show there, such as one whose window is closing.
    */
-  recheck(gap = RECHECK_MS) {
-    const q = this.current;
-    if (!q || q.mode === 'brief' || !this.history || this.restricted) return;
-    const key = q.key;
-    let l = this.logged.get(key);
-    if (!l) { l = { answers: [], question: q.question || '', read: 0, reading: false, again: 0 }; this.logged.set(key, l); this.trim(); }
-    if (l.reading) { l.again = l.again ? Math.min(l.again, gap) : gap; return; }
-    const wait = l.read ? l.read + gap - this.now() : 0;
-    if (wait > 0) {
-      /* One timer, for the soonest read asked for. */
-      const at = this.now() + wait;
-      if (this.logTimer && this.logTimerAt <= at) return;
-      if (this.logTimer) this.cancel(this.logTimer);
-      this.logTimerAt = at;
-      this.logTimer = this.later(() => { this.logTimer = null; this.recheck(gap); }, wait);
-      return;
-    }
-    l.reading = true;
-    l.read = this.now();
-    const row = q.row, question = q.question || '';
-    Promise.resolve().then(() => this.history(Object.assign({}, q))).then((m) => m, () => null).then((messages) => {
-      l.reading = false;
-      if (this.logged.get(key) !== l) return;
-      if (Array.isArray(messages)) Object.assign(l, { answers: answersIn(messages, row, question), question });
-      const again = l.again;
-      l.again = 0;
-      if (this.current && this.current.key === key && this.current.mode !== 'brief') {
-        this.paint();
-        if (again) this.recheck(again);
-      }
-    });
+  record(ticket, state) {
+    this.mark(ticket, state);
+    this.logChanged();
+  }
+
+  /* Puts the outcome of the answer of `ticket` in the record. */
+  mark(ticket, state) {
+    const id = ticket !== undefined ? this.entries.get(ticket) : undefined;
+    if (!id) return;
+    /* An answer that was not sent and not put on the clipboard. */
+    const kind = ['notReceived', 'error'].includes(state.kind) && state.copied === false ? 'withdrawn' : state.kind;
+    try { this.log.update(id, { kind, reason: state.reason || '' }); } catch (_) { /* the list keeps the last state */ }
+  }
+
+  /** Whether the record matters to the view now: a question is on screen and it is not in Restricted Mode. */
+  wantsLog() {
+    return !!this.current && this.current.mode !== 'brief' && !this.restricted;
+  }
+
+  /** The record has changed (another window has sent, or has its outcome): repaints if the list on screen changes. */
+  logChanged() {
+    if (!this.wantsLog() || !this.view) return;
+    if (JSON.stringify(this.answersShown(this.current, textFor(this.lang))) !== this.shownLog) this.paint();
   }
 
   /** Whether `ticket` still belongs to the answer being sent for question `key`: false once the row asks something
@@ -400,16 +376,12 @@ class AnswerView {
    * not shown.
    */
   setState(key, state, ticket) {
+    /* The record follows the answer's outcome also once the row asks something else: other windows may still show
+       what it asked. One that failed before it got a ticket is recorded as it is. */
+    if (ticket !== undefined) this.mark(ticket, state);
+    else if (!ON_ITS_WAY.includes(state.kind)) this.note(key, state.copied === false ? 'withdrawn' : state.kind);
     if (ticket !== undefined && this.tickets.get(key) !== ticket) return;
     this.states.set(key, Object.assign({ at: Date.now() }, state));
-    /* The answer's line in the list; one that failed before it got a ticket gets a line of its own. */
-    const list = this.log.get(key) || [];
-    const mine = ticket !== undefined ? list.find((e) => e.ticket === ticket) : null;
-    if (mine) Object.assign(mine, { kind: state.kind, reason: state.reason || '' });
-    else if (ticket === undefined && !ON_ITS_WAY.includes(state.kind) && String(this.sent.get(key) || '').trim()) {
-      this.note(key, undefined);
-      Object.assign(this.log.get(key).slice(-1)[0], { kind: state.kind, reason: state.reason || '' });
-    }
     if (state.kind === 'submitted') {
       const text = this.sent.get(key);
       this.sent.delete(key);
@@ -419,22 +391,18 @@ class AnswerView {
       }
     }
     this.trim();
-    if (this.current && this.current.key === key) {
-      this.paint();
-      /* An answer handed over is in the record once the conversation has it; one that was not may have been sent
-         from the clipboard. */
-      if (!ON_ITS_WAY.includes(state.kind)) this.recheck();
-    }
+    if (this.current && this.current.key === key) this.paint();
   }
 
-  /* The list of answers of the question on screen, for the page: { head, gone, items: [{ when, text, failed }] }. */
+  /* The list of answers of the question on screen, for the page: { head, gone, items: [{ when, text, failed }] }. In
+     Restricted Mode the record is not read, and only this window's answers are listed. */
   answersShown(q, t) {
-    const l = this.logged.get(q.key);
-    const logged = l && l.question === (q.question || '') ? l.answers : [];
-    const items = merge(logged, this.log.get(q.key) || [], q.since).map((a) => ({
-      when: t.answerLogState(a.kind, a.at ? this.clock(a.at) : '', a.via),
+    let list = [];
+    try { list = this.log.answersOf(q); } catch (_) { list = []; }
+    const items = list.map((a) => ({
+      when: t.answerLogState(a.kind, a.at ? this.clock(a.at) : ''),
       text: a.text,
-      failed: !['submitted', 'drafted', 'uncertain', ...ON_ITS_WAY].includes(a.kind),
+      failed: !NOT_FAILED.includes(a.kind),
     }));
     return { head: t.answerLog, gone: q.gone && items.length ? t.answerGone : '', items };
   }
@@ -459,6 +427,8 @@ class AnswerView {
     const ago = this.age(q.since);
     this.shownAge = ago;
     const hint = this.suggested.get(q.key);
+    const log = this.answersShown(q, t);
+    this.shownLog = JSON.stringify(log);
     this.view.webview.postMessage({
       type: 'show',
       key: q.key,
@@ -478,7 +448,7 @@ class AnswerView {
       notRunning: this.restricted ? t.answerRestricted : q.gone ? t.answerGone : t.answerNotRunning,
       status: state ? t.answerState(state.kind, this.clock(state.at), state.reason || '') : '',
       failed: !!(state && !['submitted', 'drafted', 'waiting', 'opening'].includes(state.kind)),
-      log: this.answersShown(q, t),
+      log,
     });
   }
 

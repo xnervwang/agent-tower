@@ -10,7 +10,7 @@ If you changed `agentTower.chat.codex.skillsListBudget` or `agentTower.chat.code
 
 Run **Clear Amazon Bedrock API Key** if you stored a Bedrock API key with **Set Amazon Bedrock API Key**. Uninstalling removes both commands but leaves the key in VS Code's secret storage on your computer, where a reinstalled Agent Tower finds it again.
 
-With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower. It keeps running after you uninstall until you reload every window that had Agent Tower; then it stops, together with the OpenCode process it runs and anything your conversations were still doing. To stop it before you uninstall, run **Stop Background Conversations**.
+With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower. It keeps running after you uninstall until you reload every window that had Agent Tower; then it stops, together with the OpenCode process it runs and anything your conversations were still doing. To stop it before you uninstall, run **Stop Background Conversations**, which stops any running scheduled commands first. When you uninstall, Agent Tower asks each scheduled command still running to stop. The next time an Agent Tower background process runs, it records each of those runs as `Stopped` with `Agent Tower was uninstalled`. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
 
 ## Uninstall it
 
@@ -21,7 +21,7 @@ The uninstall script removes the work plan plugins from Claude Code, Codex and A
 
 If no other editor on the machine still has Agent Tower, the uninstall script also removes the system entry that starts the background process for [scheduled tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks). It removes the two crontab lines on Linux, the LaunchAgent on macOS or the scheduled task on Windows, along with the launcher in `~/.agent-tower/bin/` that the entry runs.
 
-If the uninstall script cannot remove the entry, the launcher checks, the next time the system runs it, whether any editor still has Agent Tower installed. If none does, the launcher removes the entry and itself. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`.
+If the uninstall script cannot remove the entry, the launcher checks, the next time the system runs it, whether any editor still has Agent Tower installed. If none does, the launcher removes the entry and itself. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`. If a task runs a command, its logs stay there next to its run records.
 
 ### Uninstall with no VS Code window open
 
@@ -42,7 +42,9 @@ Within a few seconds of startup, VS Code marks Agent Tower's folder for removal.
 | Where | What is in it |
 | --- | --- |
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
-| `~/.agent-work-plan/attention/`, `open/`, `answers/` | What VS Code windows tell each other; entries go after about ten minutes |
+| `~/.agent-work-plan/attention/`, `open/` | What VS Code windows tell each other; entries go after about ten minutes |
+| `~/.agent-work-plan/answers/` | The answers on their way from one VS Code window to another; entries go after about an hour |
+| `~/.agent-work-plan/answer-log/` | The answers you sent from **Answer**, one file each, with what became of them, kept for up to 30 days (see [Your answers](conversations-panel.md#your-answers)) |
 | `~/.agent-work-plan/messages/` | The requests a conversation's work plan plugin writes to message another conversation, kept for about ten minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-work-plan/supervisors/` | The [supervisors](supervisor.md): who manages whom, their requests in flight and what each was told |

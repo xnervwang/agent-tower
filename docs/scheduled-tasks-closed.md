@@ -2,7 +2,7 @@
 
 Agent Tower's [background process](background.md) can keep running after you close the last VS Code window and run your scheduled tasks. Your system can start it again if it stops.
 
-**Run while VS Code is closed** is on by default for each task. If the agent needs a VS Code window to continue the conversation, the option stays off and the background process does not keep running for that task.
+**Run while VS Code is closed** is on by default for each task. If a task sends a prompt and its agent needs a VS Code window to continue the conversation, the option stays off and the background process does not keep running for that task. [Tasks that run a command](scheduled-tasks-commands.md) do not need an agent, so you can enable the option on every system.
 
 As long as a task with this option on is active and approved, the background process keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, that task runs only when the background process is up for another reason, such as an open VS Code window.
 
@@ -41,7 +41,7 @@ Agent Tower saves only channel environment variables that select a provider, reg
 
 It excludes any variable whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `AUTH`. It also excludes OpenCode's environment, which holds the key you stored with **Set Amazon Bedrock API Key**.
 
-A run fails when the agent needs an excluded value that the environment does not supply. The error, `with no VS Code window, the agent lacks part of its settings`, names the missing setting. On Linux and macOS, you can put the value in your login shell's startup files; it reaches your tasks once the background process restarts. Or keep a window open. The first window that connects gives the background process its own settings, which replace the saved settings.
+For a task that sends a prompt, a run fails when the agent needs an excluded value that the environment does not supply. The error, `with no VS Code window, the agent lacks part of its settings`, names the missing setting. On Linux and macOS, you can put the value in your login shell's startup files; it reaches your tasks once the background process restarts. Or keep a window open. The first window that connects gives the background process its own settings, which replace the saved settings. A task that runs a command does not use these saved settings. If no window has the task's folder open, the command gets your login shell's environment on Linux and macOS, or your user and system environment from the registry on Windows. See [Where the command runs](scheduled-tasks-commands.md#where-the-command-runs).
 
 ## When a window opens again
 

@@ -42,6 +42,7 @@ const NEEDS = Object.freeze({
   conversationNavigation: (v) => read(v, 'agentTower.chat.conversationNavigation', true) !== false,
   replyImages: (v) => read(v, 'agentTower.chat.replyImages', true) !== false,
   scheduledNewConversations: (v) => read(v, 'agentTower.chat.scheduledNewConversations', true) !== false,
+  scheduledCommands: (v) => read(v, 'agentTower.chat.scheduledCommands', true) !== false,
   /* The buttons in the editors' title bar, the dependency graph's among them. */
   tabBarButton: (v) => read(v, 'agentTower.chat.tabBarButton', 'tab') !== 'off',
   /* Antigravity left in the lists of agents for a new conversation (agentTower.sessions.newConversationAgents). */
@@ -53,7 +54,7 @@ const NEEDS = Object.freeze({
 const KEYS = Object.freeze([SETTING, tokenMode.SETTING, 'agentTower.chat.workPlan', 'agentTower.chat.conversationBrief', 'agentTower.chat.resources',
   'agentTower.conversationsView', 'agentTower.chat.planBar', 'agentTower.chat.scheduledTasks', 'agentTower.chat.runInBackground',
   'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.conversationNavigation', 'agentTower.chat.replyImages',
-  'agentTower.chat.scheduledNewConversations', 'agentTower.sessions.newConversationAgents', 'agentTower.chat.tabBarButton', 'agentTower.notifications.enabled']);
+  'agentTower.chat.scheduledNewConversations', 'agentTower.chat.scheduledCommands', 'agentTower.sessions.newConversationAgents', 'agentTower.chat.tabBarButton', 'agentTower.notifications.enabled']);
 
 function skipOf(vscode) {
   const off = new Set(Object.keys(NEEDS).filter((k) => { try { return !NEEDS[k](vscode); } catch (_) { return false; } }));

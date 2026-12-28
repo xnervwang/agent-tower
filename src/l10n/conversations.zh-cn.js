@@ -65,12 +65,14 @@ module.exports = {
   }[kind] || '没发：没能交出去。已复制到剪贴板。'),
   answerMessage: (row, question, answer) => `第 ${row} 行的问题「${question}」，我的回答：\n${answer}`,
   answerLog: '你的回答',
-  answerLogState: (kind, time, via) => `${time ? time + ' · ' : ''}${({
-    submitted: via ? `已发出，由「${via}」转发` : '已发出',
+  answerLogState: (kind, time) => `${time ? time + ' · ' : ''}${({
+    submitted: '已发出',
     drafted: '放进了对话的输入框，没发出',
     waiting: '正在发送……',
     opening: '正在打开对话……',
     uncertain: '已交出，不知道收到没有',
+    withdrawn: '没发出',
+    lost: '不知道发出没有：发送它的窗口已经停了',
   })[kind] || '没发出，已复制到剪贴板'}`,
   briefTitle: '简报',
   briefSummary: '总结',

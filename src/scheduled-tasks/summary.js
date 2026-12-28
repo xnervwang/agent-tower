@@ -9,7 +9,9 @@
  * runs nobody has seen and those of them that did not succeed (failed, timed out, skipped, not run, or ended in a way
  * nobody knows), and names the tasks the scheduler paused by itself. It is shown only when there is one of those
  * last two, and only once for each such run or pause on this machine: the keys of what it told are kept in the
- * editor's global state, the latest TOLD_MAX of them.
+ * editor's global state, the latest TOLD_MAX of them. A run a window already warned of as it ended (`told`, a scheduled
+ * command's failure that woke no conversation: src/agent-host/schedules.js noticeFor) is counted among the runs and
+ * not again among those that did not succeed.
  *
  *   summaryOf(list, told)   null, or { runs, unsuccessful, paused: [label], ids, keys }: `paused` each such task as
  *                           words.js labelOf names it (#3 "Morning triage"), `ids` the tasks it is about,
@@ -50,9 +52,10 @@ function summaryOf(list, told = new Set()) {
   for (const item of items) {
     const lastRuns = Array.isArray(item.lastRuns) ? item.lastRuns.filter(Boolean) : [];
     const unseen = Number.isInteger(item.unseen) ? item.unseen : lastRuns.filter((r) => r.seen === false && r.outcome !== 'dispatched').length;
-    const bad = lastRuns.filter((r) => r.seen === false && words.unsuccessful(r));
+    const bad = lastRuns.filter((r) => r.seen === false && r.told !== true && words.unsuccessful(r));
     const counted = Math.max(bad.length, Number.isInteger(item.unseenUnsuccessful) ? item.unseenUnsuccessful : 0);
-    runs += Math.max(unseen, counted);
+    const warned = lastRuns.filter((r) => r.seen === false && r.told === true && words.unsuccessful(r)).length;
+    runs += Math.max(unseen, counted + warned);
     unsuccessful += counted;
     for (const r of bad) { const k = `run:${String(r.runId || '')}`; if (r.runId && !told.has(k)) { keys.push(k); ids.add(item.task.id); } }
     const st = item.state || {};

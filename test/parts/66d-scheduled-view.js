@@ -67,7 +67,7 @@ module.exports = async ({ eq, root }) => {
 
   /* ── What this build cannot change ── */
   {
-    const ro = V.model({ tasks: [item(task('bbbbbbbbbbb1', 'Newer', { format: 2 })), item(task('bbbbbbbbbbb2', 'Other machine', { machine: 'm-there', machineLabel: 'devbox' })),
+    const ro = V.model({ tasks: [item(task('bbbbbbbbbbb1', 'Newer', { format: 3 })), item(task('bbbbbbbbbbb2', 'Other machine', { machine: 'm-there', machineLabel: 'devbox' })),
       item(task('bbbbbbbbbbb3', 'New conversation', { target: { kind: 'new', engine: 'codex', cwd: '/w/budget' } })),
       item(task('bbbbbbbbbbb4', 'Waits', {}), { status: 'pending' })] }, ctx());
     const rs = ro.groups.flatMap((g) => g.rows);
