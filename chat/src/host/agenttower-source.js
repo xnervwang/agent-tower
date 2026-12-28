@@ -21,9 +21,7 @@
  *                   front (onScreen), so that the session list counts its replies seen
  *   answers         sent as a user message; a turn in progress queues it, so it counts as submitted. One waiting for
  *                   an approval or for an answer to a form is refused: the message would only go once the user has
- *                   answered in its window, while the sender takes it as delivered. With `deps.userMessages`,
- *                   'userMessages' is listed and userMessages() gives the user's messages of a conversation, from which
- *                   the Answer view lists the answers sent to a question (src/host/user-messages.js)
+ *                   answered in its window, while the sender takes it as delivered
  *   messages        listed with 'messages' when `deps.messages` is given. Sending is through Agent Tower's own channel
  *                   only, with the plugin's message_conversation tool, and
  *                   madeRequest() looks for the call in the conversation's own events (src/host/messages.js). A message
@@ -337,7 +335,6 @@ function createAgentTowerSource(deps) {
     protocol: PROTOCOL,
     get features() {
       return ['shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []), ...(briefOn() ? ['brief'] : []), ...(canPrefill ? ['prefill'] : []), ...(messages ? ['messages'] : []),
-        ...(typeof deps.userMessages === 'function' ? ['userMessages'] : []),
         ...(supervise && supervisesNow() ? ['supervise'] : []), ...(typeof deps.setModel === 'function' ? ['setModel'] : []), ...(deps.sessions ? deps.sessions.features : [])];
     },
     id: ownId.current(),
@@ -430,12 +427,6 @@ function createAgentTowerSource(deps) {
     },
 
     canDeliver(sessionId) { return trusted() && ownsId(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)); },
-
-    /* Nothing is read in Restricted Mode, where OpenCode may not run. */
-    userMessages(sessionId) {
-      if (typeof deps.userMessages !== 'function' || !trusted() || typeof sessionId !== 'string' || !ownsId(sessionId)) return Promise.resolve(null);
-      return Promise.resolve().then(() => deps.userMessages(sessionId)).catch(() => null);
-    },
 
     /* Never rejects, as Agent Tower requires. */
     prefill(sessionId, text) {

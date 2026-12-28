@@ -96,8 +96,6 @@ function entry(c, plan, located) {
     hasPlan: located || plan ? !!(plan && !plan.error) : c.hasPlan === true,
     title: c.title || (plan && plan.title) || (top && top.title) || c.sessionId,
     since: c.lastActiveAt || 0,
-    /* When the user last wrote to it, which the Answer view reads the answers of a question again by. */
-    lastUserAt: c.lastUserAt > 0 ? c.lastUserAt : 0,
     brief: (plan && plan.brief) || null, top: topRows(nodes),
   };
 }

@@ -31,7 +31,8 @@
  *   schedules    schedule_create, schedule_list, schedule_update and schedule_delete while config.json says
  *                `scheduleTools: true` (the extension writes it from the token mode and its scheduled-tasks switch): each
  *                call one run of schedule-tool.js with the shared scheduling.js, which asks Agent Tower's conversation
- *                host for a scheduled task that sends a prompt to this conversation, once the user approves it there;
+ *                host for a scheduled task that sends a prompt to this conversation, another one or a new one each
+ *                time, once the user approves it there;
  *                the host confirms from this conversation's events that it made the call
  *   wake-ups     set_wakeup and clear_wakeup while config.json says `wakeUps: true` (the extension writes it from the token
  *                mode and agentTower.chat.opencode.wakeUps): <plans>/<session id>.wakeup, which the window that shows the
@@ -425,7 +426,7 @@ const SCHEDULE_SCRIPT = 'schedule-tool.js';
 const SCHEDULE_TIMEOUT_MS = 45000;
 const SCHEDULE_TASK = {
   name: { type: 'string', description: 'A short name for the task, shown in Agent Tower\'s list.' },
-  prompt: { type: 'string', description: 'What is sent to this conversation each time, written to make sense on its own when it arrives later.' },
+  prompt: { type: 'string', description: 'What is sent each time, written to make sense on its own when it arrives later.' },
   every_minutes: { type: 'integer', minimum: 5, description: 'Run every this many minutes, at least 5.' },
   cron: { type: 'string', description: 'Or a five-field cron line in tz, such as "0 9 * * 1-5".' },
   at: { type: 'string', description: 'Or once, at this local time in tz: YYYY-MM-DDTHH:MM.' },
@@ -433,12 +434,17 @@ const SCHEDULE_TASK = {
   catch_up: { type: 'boolean', description: 'Whether a time missed while the machine was off runs once later; true when left out.' },
   expires_in_days: { type: 'number', description: 'Days until the task ends, more than 0 and at most 30; 7 when left out.' },
   max_run_minutes: { type: 'integer', description: 'The longest a run may take, 1 to 1440; 120 when left out.' },
+  to: { type: 'string', description: 'To send it to another conversation than this one: that conversation\'s key, <source id>:<session id>, as list_conversations gives it.' },
+  new_in: { type: 'string', description: 'Or to start a new conversation each time: the absolute path of the folder it works in, one the user trusts in VS Code.' },
+  agent: { type: 'string', description: 'With new_in, the agent of the new conversations, a source id such as opencode or claude-code; this conversation\'s when left out.' },
+  temporary: { type: 'boolean', description: 'With new_in, whether the new conversations are temporary ones, deleted a few minutes after their turn ends.' },
 };
 const SCHEDULE_ID = { type: 'string', description: 'The task\'s id, as schedule_list gives it.' };
 const SCHEDULE_TOOLS = [
   {
     name: 'schedule_create', op: 'create',
-    description: 'Ask Agent Tower for a scheduled task: a prompt it sends to this conversation at the times you give, also while no VS Code window is open. '
+    description: 'Ask Agent Tower for a scheduled task: a prompt it sends at the times you give, also while no VS Code window is open, to this conversation, another one (to) '
+      + 'or a new one each time (new_in). '
       + 'Make one only when the user asks for something to happen later or again. Give one of every_minutes, cron and at. The task waits for the user\'s approval '
       + 'in Agent Tower\'s Scheduled tasks view and never runs before it; it runs at most every 5 minutes, ends after expires_in_days, and a conversation has at most 5. '
       + 'schedule_list says whether the user has approved it; do not ask the user.',
@@ -451,7 +457,7 @@ const SCHEDULE_TOOLS = [
   },
   {
     name: 'schedule_update', op: 'update',
-    description: 'Change a scheduled task this conversation made or that sends to it; give only what changes. A new prompt or schedule makes a new revision, '
+    description: 'Change a scheduled task this conversation made or that sends to it; give only what changes. A new prompt, schedule or target makes a new revision, '
       + 'which waits for the user\'s approval again.',
     input: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEDULE_ID,
       revision: { type: 'integer', description: 'The revision schedule_list gave; the change is refused when the task changed since.' }, ...SCHEDULE_TASK } },

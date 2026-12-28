@@ -45,9 +45,7 @@
  *                  here writes in the other copy's
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
  *                  answer to a form is refused, except that a Claude Code conversation takes the user's own answer then
- *                  as it takes what the user types in its box meanwhile; userMessages() gives the user's messages of
- *                  one of its conversations (src/host/user-messages.js), from which the Answer view lists the answers
- *                  sent to a question, whichever window sent them
+ *                  as it takes what the user types in its box meanwhile
  *   messages       on Agent Tower's own channel ('messages', when deps.messages is given): a Claude Code conversation
  *                  sends with message.py send, a Codex one with the work plan server's tool, and madeRequest() finds the
  *                  call in its events (src/host/messages.js). A message from another conversation goes in as any
@@ -198,7 +196,6 @@ const { outcomeOf } = require('../../../src/delivery-receipt');
 const { backgroundCount } = require('./background-count');
 const conversationStop = require('./conversation-stop');
 const { realPath } = require('../../../src/folders');
-const { userMessagesOf } = require('./user-messages');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -1157,7 +1154,7 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', 'userMessages', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []),
         ...(typeof deps.sidebarStandby === 'function' ? ['madeAhead'] : []), ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' && planOn() ? ['setModel'] : []),
@@ -1287,9 +1284,6 @@ function createEngineSource(agent, deps) {
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)),
     deliverAnswer: (sessionId, text) => deliver(sessionId, text, { answer: true }).then(({ waiting, ...r }) => r),
-    /* For the Answer view's list of the answers sent to a question; nothing is read in Restricted Mode, where an engine
-       may not start its program. */
-    userMessages: (sessionId) => (trusted() && mine(sessionId) ? userMessagesOf(sessionId, deps) : Promise.resolve(null)),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),
   };

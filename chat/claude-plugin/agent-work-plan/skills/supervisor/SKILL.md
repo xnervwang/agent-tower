@@ -559,7 +559,7 @@ Archive conversations you lead only when the user asks for it in this turn: the 
 node <this plugin>/hooks/steward-relay.js --archive <session id or key> [<session id or key> ...]
 ```
 
-Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and unarchived.
+Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and unarchived. It stays in Archived sessions when it is opened, resumed or run again; only Unarchive takes it out, and archiving it again says it is in Archived sessions already.
 
 You can also give session ids or keys one per line in a here-document. Agent Tower takes at most 50 at a time, so use
 another command for the rest. A conversation you observe is not archived; the script says which supervisor leads it.
@@ -1317,4 +1317,4 @@ this is an alarm, not a message from the user, and state what to check.
 
 A scheduled task of Agent Tower's sends a prompt to one conversation at the times it names, also while no VS Code window is open. Agent Tower does not tell you that a conversation such a task will wake has stopped with rows in progress, or that its rows wait on something outside it: the task wakes it, and you hear from it then as from any conversation you lead.
 
-When the user wants something to happen later or again in a conversation, such as a check every morning, you can suggest a scheduled task. The user makes it in Agent Tower's Scheduled tasks view, choosing the conversation, the prompt and the times. Do not make one for the user, and do not ask a conversation to make one: a task a conversation asks for still waits for the user's approval there.
+When the user wants something to happen later or again, such as a check every morning, you can request a scheduled task yourself. Use the `schedules` skill in Claude Code or `schedule_create` in Codex or OpenCode. Set `to` to the key of a conversation you lead, or `new_in` to an absolute folder path to start a new conversation there on each run. The task waits for the user's approval in Agent Tower's Scheduled tasks view. If you have no scheduled-task tools, as in Antigravity, suggest that the user choose the conversation, prompt and times in that view.

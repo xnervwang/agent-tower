@@ -532,6 +532,17 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: /^Not done/.test(said) }, ...streamText(/^Not done/.test(said) ? 'It was not done.' : 'Asked.', 12)]),
     ];
   }],
+  /* The plugin's schedule_create tool with the parameters written as a JSON object: the call, then what the plugin's
+     script says. */
+  [/^Use the schedule_create tool with (\{.*\})\.$/, (m, t) => {
+    const call = t.id('sched');
+    const input = JSON.parse(m[1]);
+    return [
+      { type: 'toolCall', id: call, name: 'schedule_create', input },
+      () => scheduleTool({ op: 'create', session: t.session, call: input }).then((said) => [
+        { type: 'toolResult', id: call, content: said, isError: /^Not done/.test(said) }, ...streamText(/^Not done/.test(said) ? 'It was not done.' : 'Asked.', 12)]),
+    ];
+  }],
   /* The plugin's set_title tool, with asked true or without it: the call as the window receives it, then the window's
      answer. */
   [/^Use the set_title tool(?: with asked (true))? to rename this conversation to (.+)\.$/, (m, t) => {

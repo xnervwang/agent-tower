@@ -306,7 +306,9 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         quietAt: Number.isFinite(raw.quietAt) && raw.quietAt > 0 ? raw.quietAt : 0,
         lastTurnByUser: raw.lastTurnByUser !== false, lastTurnBySupervisor: raw.lastTurnBySupervisor === true,
         waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null,
-        alarm: raw.alarm === true, endedWork: mergeEnded(raw.endedWork), failed: newerFailed(raw.failed), led: raw.led === true, temp: raw.temp === true, unmarked };
+        alarm: raw.alarm === true, endedWork: mergeEnded(raw.endedWork), failed: newerFailed(raw.failed), led: raw.led === true, temp: raw.temp === true, unmarked,
+        /* The windows that show it, by their file's name, which the Global Conversations tab names. */
+        shownBy: new Set(raw.here === true ? [n] : []) };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
       const one = it.here !== had.here;
@@ -315,6 +317,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.unseen = had.unseen || unseen;
       win.legacy = had.legacy && legacy;
       win.here = had.here || it.here;
+      win.shownBy = new Set([...had.shownBy, ...it.shownBy]);
       win.alarm = had.alarm || it.alarm;
       /* When both reports are equally new, false wins: a report without lastTurnByUser can come from a source that does
          not write it. */
@@ -413,6 +416,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     return !!(it && it.kind === 'waiting' && it.waitingFor && it.waitingFor.kind === 'planQuestion') && !(a > 0 && t - a < QUESTION_FRESH_MS); };
   /* What this window last reported, and the keys it shows in front, sorted. */
   let ownItems = [], ownFront = [];
+  /* Each live window's file, by name, with the project it wrote in it, as of the last refresh. */
+  let windowNames = new Map();
   /* What this window's session list counts and hides (setNeeds), and the same of the other live windows as of the last
      refresh, each conversation once. */
   let ownNeeds = { project: '', needs: [], quiet: [] };
@@ -599,6 +604,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     let writes = false;
     try { writes = canWrite() === true; } catch (_) { writes = false; }
     const { merged: next, live, front, settled, asked, needed, focusedIn, notifiers } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
+    windowNames = new Map([...live].map((n) => [n, (needed.get(n) || {}).project || '']));
     focusedElsewhere = new Set([...focusedIn].filter((n) => n !== ownName));
     notifiersElsewhere = new Set([...notifiers].filter((n) => n !== ownName));
     const rows = new Map(), quiet = new Set();
@@ -721,7 +727,9 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []),
     /* All conversations the live windows reported at the last refresh, not only those that need the user. */
-    all: () => (union ? [...union.values()] : []) };
+    all: () => (union ? [...union.values()] : []),
+    /* The live windows at the last refresh, file name -> the project each wrote, and this window's file name. */
+    windows: () => new Map(windowNames), ownWindow: () => ownName };
 }
 
 module.exports = { createAttention, itemsOf, readAll, message, systemNotice, shortTitle, keyOf, kindOf, hushed, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS,

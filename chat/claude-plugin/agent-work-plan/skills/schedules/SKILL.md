@@ -1,18 +1,20 @@
 ---
 name: schedules
-description: Load when the user asks for something to happen in this conversation later, at a set time or again on a schedule, or asks about its scheduled tasks.
+description: Load when the user asks for something to happen later, at a set time or again on a schedule, in this conversation, another one or a new one each time, or asks about scheduled tasks.
 version: 1.0.0
 tags: [conversation, schedule, agent-tower]
 ---
 <!-- Source: agent-tower shared/plugin/skills/schedules/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
-# Scheduled tasks for this conversation
+# Scheduled tasks
 
-A scheduled task is a prompt Agent Tower sends to this conversation at the times the task names: once, every so many minutes, or by a cron line, in a time zone. It arrives as a timer's message, not as the user's, also while no VS Code window is open.
+A scheduled task is a prompt Agent Tower sends once, at an interval in minutes, or on a cron schedule in the task's time zone. It goes to this conversation by default. You can ask for it to go to another existing conversation or to a new conversation on each run. The prompt arrives as a timer's message, not as the user's, and can arrive while no VS Code window is open.
 
 Make one only when the user asks for something to happen later or again. Every task you make, and every change to its prompt or times, waits for the user's approval in Agent Tower's Scheduled tasks view and does not run before it; say so in your reply. You cannot run a task yourself.
 
-A task you make sends only to this conversation. It runs at most every 5 minutes, ends after 7 days unless you give `expires_in_days` (at most 30), and this conversation has at most 5 that may still run. The permission mode, the folder's trust and whether it runs while VS Code is closed are the user's to set.
+Changing where a task sends also makes a new revision that waits for the user's approval. The task records the new destination's permission mode and folder trust. New conversations use their agent's own default model, effort and permission mode. You can list and change tasks you made and tasks that send to this conversation. The list says who made each task and where it sends.
+
+Wherever they send, at most 5 tasks you made can be active, paused or waiting for approval at a time. Each runs at most once every 5 minutes and ends 7 days after you ask unless you set `expires_in_days` (greater than 0 and at most 30). The user controls permission mode, folder trust and whether a task can run while VS Code is closed. Running while VS Code is closed is on by default unless the agent needs an open VS Code window, as Antigravity does.
 
 Write the prompt so that it makes sense on its own when it arrives: what to do, where, and what to report.
 
@@ -33,7 +35,9 @@ node <plugin folder>/hooks/schedule-task.js delete <<'EOF'
 EOF
 ```
 
-`create` takes `name`, `prompt` and one of `every_minutes` (at least 5), `cron` (five fields) and `at` (`YYYY-MM-DDTHH:MM`), and may take `tz` (an IANA zone; the user's when left out), `catch_up` (whether a time missed while the machine was off runs once later; true when left out), `expires_in_days` and `max_run_minutes` (1 to 1440; 120 when left out). `update` takes `id`, may take the `revision` that `list` gave, and changes only what it gives. `delete` takes `id`: a task this conversation made is removed; any other is paused, and Agent Tower asks the user whether to delete it.
+`create` takes `name`, `prompt` and one of `every_minutes` (at least 5), `cron` (five fields) or `at` (`YYYY-MM-DDTHH:MM`). It can also take `tz` (an IANA time zone; defaults to the user's), `catch_up` (whether a time missed while the machine was off runs once later; defaults to `true`), `expires_in_days` and `max_run_minutes` (1 to 1440; defaults to 120). `update` takes `id`, can take the `revision` from `list`, and changes only the fields you give. `delete` takes `id` and removes a task this conversation made, including its runs. If another task sends here and is active or waiting for approval, Agent Tower pauses it and asks the user in a notification whether to delete it or keep it.
+
+On `create` or `update`, give at most one of `to` and `new_in`. For `to`, copy another conversation's key (`<source id>:<session id>`) from the `messages` skill's list of conversations. The source id is `claude-code`, `codex`, `opencode` or `antigravity`. For `new_in`, give the absolute path of the folder where each run should start a new conversation. Use `agent` and `temporary` only with `new_in`. `agent` takes a source id and defaults to this conversation's agent. Set `temporary` to `true` for conversations Agent Tower deletes a few minutes after their turn ends unless the user opens them. Antigravity can't start temporary conversations.
 
 When using Claude Code's PowerShell tool, put the JSON object in a single-quoted here-string and pipe it to `schedule-task.js`; PowerShell has no here-documents. Open the here-string with `@'` and start the closing `'@` in column 1. Run `list` without piping anything to it. Keep the first line to set `$OutputEncoding` to UTF-8 because Windows PowerShell 5.1 pipes text to programs as ASCII by default and loses non-ASCII characters in the JSON, including those in a task's name or prompt. In PowerShell, when those words start with `$env:ELECTRON_RUN_AS_NODE='1';`, put that statement first, on a line of its own.
 

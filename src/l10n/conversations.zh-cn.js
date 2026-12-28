@@ -58,19 +58,26 @@ module.exports = {
     opening: '正在打开那个对话，能接消息后就发出……',
     submitted: `${time} 已发出。`,
     drafted: `${time} 已放进那个对话的输入框，还没发出。到那边按回车发送。`,
+    sentFromBox: `${time} 已从对话的输入框发出。`,
+    editedInBox: `在对话的输入框里改过，${time} 从那里发出。`,
     notReceived: reason === 'nobody'
       ? '没发：开着这个对话的 VS Code 窗口都没有接收。已复制到剪贴板。'
       : `没发${reason ? '：' + reason : ''}。已复制到剪贴板。`,
     uncertain: `${time} 已交出，但不知道对方收到没有。再发之前先去对话里看看；回答留在这里。`,
+    withdrawn: '没发出，也没复制到剪贴板：还没有窗口接收，这一行就不再问这个了。',
   }[kind] || '没发：没能交出去。已复制到剪贴板。'),
   answerMessage: (row, question, answer) => `第 ${row} 行的问题「${question}」，我的回答：\n${answer}`,
   answerLog: '你的回答',
-  answerLogState: (kind, time, via) => `${time ? time + ' · ' : ''}${({
-    submitted: via ? `已发出，由「${via}」转发` : '已发出',
+  answerLogState: (kind, time) => `${time ? time + ' · ' : ''}${({
+    submitted: '已发出',
     drafted: '放进了对话的输入框，没发出',
+    sentFromBox: '放进了对话的输入框，从那里发出了',
+    editedInBox: '放进了对话的输入框，在那里改过后发出了',
     waiting: '正在发送……',
     opening: '正在打开对话……',
     uncertain: '已交出，不知道收到没有',
+    withdrawn: '没发出',
+    lost: '不知道发出没有：发送它的窗口已经停了',
   })[kind] || '没发出，已复制到剪贴板'}`,
   briefTitle: '简报',
   briefSummary: '总结',

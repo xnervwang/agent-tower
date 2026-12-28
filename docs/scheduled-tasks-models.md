@@ -1,6 +1,6 @@
 # Tasks a model asks for
 
-In Claude Code, Codex and OpenCode, the model can request a [scheduled task](scheduled-tasks.md) for its own conversation.
+In Claude Code, Codex and OpenCode, the model can request a [scheduled task](scheduled-tasks.md) for its own conversation, for another conversation, or one that starts a new conversation each time.
 
 ## What a model can ask for
 
@@ -12,7 +12,6 @@ In Claude Code and Codex, a conversation that started before you turned on the t
 
 A task the model creates is held to these limits:
 
-- It sends only to its own conversation.
 - It runs at most once every 5 minutes.
 - In each conversation, up to 5 of the model's tasks can be active, paused or waiting for your approval at one time. Rejecting a task cancels it. Ended and cancelled tasks don't count.
 - By default, a task expires 7 days after the model requests it. Time spent waiting for your approval counts. The model can choose any number of days greater than 0 and up to 30. If it specifies a duration when it updates the task, that period starts at the time of the update.
@@ -24,11 +23,21 @@ When the model lists the tasks in its conversation, each line starts with the nu
 
 You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. For tasks a model creates, **Run while VS Code is closed** is on by default unless the agent needs an open VS Code window to continue the conversation.
 
+## Where a model's task can send
+
+By default, the task sends to the conversation that asked. The limit of 5 tasks active, paused or waiting for your approval applies to that conversation, wherever its tasks send. The model's task list says who made each task and where it sends: `sends to this conversation`, `sends to "<title>" (<key>)` or `sends to a new conversation in <folder> each time (<agent>)`. Changing the destination makes a new revision that waits for your approval and records the new destination's permission mode and folder trust.
+
+To send to another conversation, the model sets `to` to its `<source id>:<session id>` key from the `messages` skill's list in Claude Code or from `list_conversations` in Codex and OpenCode. Agent Tower's background process must list that conversation on this machine. It refuses archived conversations, temporary conversations waiting to be deleted, and conversations whose folder a VS Code window has marked as untrusted. The task keeps the destination's folder, title and permission mode as they were when the model asked. Agent Tower checks each run as it would for a task you made for that conversation. For example, the task pauses if the permission mode later allows more without asking.
+
+To start a new conversation on each run, the model sets `new_in` to the absolute path of an existing folder. `agentTower.chat.scheduledNewConversations` must be on, and a VS Code window on this machine must have trusted the folder or a folder above it. Each run uses the agent of the conversation that asked unless the model names another. Agent Tower must know the agent and its program must be installed on this machine. The model can ask for [temporary conversations](scheduled-tasks-new-conversations.md#temporary-conversations) except with Antigravity, which can't delete its conversations.
+
+The model can't set the model, effort or permission mode for new conversations. They use the agent's own defaults, as when you leave those fields blank in the form. Agent Tower refuses the request if that agent's new conversations in that folder would run every tool without asking. Only you can make such a task, after confirming it in the **Scheduled tasks** view. On a run with the same agent, the task pauses without sending the prompt if the new conversation would allow more without asking than the requesting conversation's permission mode allowed when the model asked. With a different agent, the task pauses without sending the prompt if the new conversation would run every tool without asking.
+
 ## Approve or reject a model's task
 
 Each task the model makes needs your approval, and so does each change it makes to a task's prompt or run times. The task cannot run while its row in the **Scheduled tasks** view says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. You can also review the request on the chat page: see [Over the message box](scheduled-tasks-manage.md#over-the-message-box).
 
-The **Approve…** dialog shows the destination conversation under **Sends to**, the run times and time zone under **When**, and the end date under **Ends**. **Asked for by** identifies the requester, **Revision** gives the version number, and **Prompt** shows the full prompt. Choose **Approve** in the dialog to approve that version only. If the task has changed since the view loaded the list, it stays unapproved and Agent Tower asks you to review it again.
+The **Approve…** dialog shows the destination under **Sends to**. For another conversation it gives the title and agent, such as `"Release notes" (Codex)`. For new conversations it gives the folder and agent, such as `A new conversation in /work/project each time (Claude Code)` or `A new temporary conversation in /work/project each time (Claude Code)`. Only tasks that start new conversations show **Runs with** (for example, `Claude Code's own default model, effort and permission mode`) and **Allowed without asking** (for example, `No more than acceptEdits allows; a run whose new conversation would allow more pauses the task`). **Asked for by** names the conversation that asked, such as `the model of "Supervisor" (Claude Code)`, and adds `, the conversation it sends to` if the task sends to that conversation. **When** gives the run times and time zone, **Ends** the end date, **Revision** the version number and **Prompt** the full prompt. Choose **Approve** to approve only the version shown. If the task has changed since the view loaded the list, it stays unapproved and Agent Tower asks you to review it again.
 
 **Reject** asks you to confirm: `It will not run. The conversation that asked for it is not told.` If you confirm, the task ends as **Cancelled**.
 

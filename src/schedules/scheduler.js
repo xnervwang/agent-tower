@@ -84,15 +84,22 @@
  * `temporary`, only of an agent that can delete its conversations, registry.js deletes; else temporary-unsupported)
  * hands none at all: its conversations are deleted, not archived (src/agent-host/schedule-temps.js).
  *
- * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, permission?,
- * trust? }, `key` the host key of the conversation the host found made the request, and `permission` and `trust` what
- * the host found of that conversation's permission mode and folder). A model's new task, and its change to a task's
- * behavior, wait for the user's approval of that revision (approval.revision); the user's own changes are approved as
- * made. A model is held to more (MODEL_LIMITS): its task sends to its own conversation and to no other, and starts no
- * new one; it runs at most every minMinutes; a conversation has at most perConversation of its own that may still run
- * (any but those ended, cancelled or stopped at its request); it ends after seven days (MODEL_EXPIRY_MS) unless it names
- * a later or sooner instant, never never; USERS_ONLY are the user's fields, which the host fills in for it. A model lists,
- * changes and deletes only the tasks its conversation made or that send to it, and to it any other task is not there.
+ * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, title?,
+ * permission?, trust? }, `key` the host key of the conversation the host found made the request, `title` that
+ * conversation's title, and `permission` and `trust` what the host found for the task's target: the permission mode and
+ * the folder's trust of the conversation it sends to, or, for one that starts a new conversation, the mode those may not
+ * run more unasked than and the trust of their folder). A model's new task, and its change to a task's behavior, wait
+ * for the user's approval of that revision (approval.revision); the user's own changes are approved as made. A model's
+ * task sends to any conversation of this machine, or starts a new one each time, as the user's may: which conversation
+ * and which folder the host checked before it asked (src/agent-host/schedule-requests.js), and one that starts new
+ * conversations is refused while the windows' switch for those is off (new-off). A model's task keeps the title of
+ * the conversation that asked (createdBy.title), for the windows to name it while their lists do not. A model's change
+ * of a task's target takes `permission` and `trust` as its new task does. A model is held to more (MODEL_LIMITS),
+ * counted by the conversation that asked, whatever its tasks send to: they run at most every minMinutes; a conversation
+ * has at most perConversation of its own that may still run (any but those ended, cancelled or stopped at its request);
+ * one ends after seven days (MODEL_EXPIRY_MS) unless it names a later or sooner instant, never never; USERS_ONLY are the
+ * user's fields, which the host fills in for it. A model lists, changes and deletes only the tasks its conversation made
+ * or that send to it, and to it any other task is not there.
  * Its delete of a task its conversation made removes the task as the user's Delete does. Its delete of one that only
  * sends to it (as one the user made does) stops it instead: an active or waiting task is paused (pausedReason `model`),
  * its state's `ask` ({ by, at, from }: the conversation that asked, when, and the status it had) saying that the user is
@@ -1328,8 +1335,10 @@ function createScheduler(deps = {}) {
   };
   const expiryFault = (src) => ('expiresAt' in src && !(Number.isFinite(src.expiresAt) && src.expiresAt > now())
     ? 'expiry: a model\'s task ends at an instant still to come; leave expiresAt out for it to end in seven days' : '');
-  const targetFault = (target, by) => (target && target.kind === 'conversation' && target.key === by.key ? ''
-    : 'target: a model\'s task sends its prompt to the conversation that made it, and to no other');
+  /* Why a model's task may not have `target`, or '': one that starts new conversations while those are turned off. */
+  const targetFault = (target) => (startsNew(target) && store.enabled().newConversations !== true ? NEW_OFF : '');
+  /* What the host found for a model's target, kept in the user's fields of its task. */
+  const foundOf = (by) => Object.assign({ permission: { recorded: text(by.permission, 200) } }, by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {});
   /* Why `schedule` would run more often than a model's task may, or ''. */
   function gapFault(schedule, tz) {
     const least = MODEL_LIMITS.minMinutes * 60e3;
@@ -1402,8 +1411,8 @@ function createScheduler(deps = {}) {
       const why = callerFault(by) || notYours(src) || expiryFault(src);
       if (why) return refuse(why);
     }
-    /* A model's task keeps what the host found of its conversation, in the user's fields. */
-    const found = model ? Object.assign({ permission: { recorded: text(by.permission, 200) } }, by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {}) : {};
+    /* A model's task keeps what the host found of its target, in the user's fields. */
+    const found = model ? foundOf(by) : {};
     /* It runs while VS Code is closed unless told otherwise, where the host can do what it does then. */
     const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: closedOk(src.target && typeof src.target === 'object' ? src.target : null), maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
       permission: { recorded: '' } }, src, found));
@@ -1413,7 +1422,7 @@ function createScheduler(deps = {}) {
     const bad = time.checkSchedule(fields.schedule, fields.tz);
     if (bad) return refuse(bad);
     if (model) {
-      const why = targetFault(fields.target, by) || gapFault(fields.schedule, fields.tz)
+      const why = targetFault(fields.target) || gapFault(fields.schedule, fields.tz)
         || (liveOf(by.key) >= MODEL_LIMITS.perConversation ? `limit: a conversation has at most ${MODEL_LIMITS.perConversation} tasks of its own that may still run` : '');
       if (why) return refuse(why);
     }
@@ -1422,8 +1431,9 @@ function createScheduler(deps = {}) {
     do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
     /* The tasks that hold none are numbered first, so that the new one comes after them. */
     const taken = new Set(number().values());
+    const byTitle = model ? text(by.title, TITLE_MAX * 2).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX) : '';
     const task = Object.assign({ id, number: leastFree(taken), revision: 1, name: fields.name, machine, machineLabel }, fields, {
-      createdBy: model ? { kind: 'model', key: text(by.key, 260) } : { kind: 'user' },
+      createdBy: model ? Object.assign({ kind: 'model', key: text(by.key, 260) }, byTitle ? { title: byTitle } : {}) : { kind: 'user' },
       approval: model ? { state: 'pending', revision: 1, at: 0 } : { state: 'approved', revision: 1, at: t },
       trust: fields.trust || null, createdAt: t, updatedAt: t });
     const s = blankState(id, model ? 'pending' : 'active', model ? 'approval-needed' : null);
@@ -1546,8 +1556,10 @@ function createScheduler(deps = {}) {
     if (fields.whenClosed === true && !closedOkTask(task)) return refuse(closedWhy(task.target));
     if ('target' in fields && !('whenClosed' in fields) && task.whenClosed !== false && !closedOkTask(task)) task.whenClosed = false;
     if (model) {
-      const why = ('target' in fields ? targetFault(fields.target, by) : '') || ('schedule' in fields ? gapFault(task.schedule, task.tz) : '');
+      const why = ('target' in fields ? targetFault(fields.target) : '') || ('schedule' in fields ? gapFault(task.schedule, task.tz) : '');
       if (why) return refuse(why);
+      /* A model's task sent somewhere else keeps what the host found of its new target, as its new task does. */
+      if ('target' in fields && !same(acting(before.target), acting(task.target))) Object.assign(task, foundOf(by));
     }
     const behaves = BEHAVIOR.some((k) => (k === 'target' ? !same(acting(before.target), acting(task.target)) : !same(before[k], task[k])));
     const t = now();
@@ -1923,4 +1935,4 @@ function createScheduler(deps = {}) {
   };
 }
 
-module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS, MODEL_LIMITS, USERS_ONLY, WAKE_WHEN, NOTE_MAX };
+module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS, MODEL_LIMITS, USERS_ONLY, WAKE_WHEN, NOTE_MAX, NEW_OFF };

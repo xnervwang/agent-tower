@@ -294,6 +294,24 @@ test("a task's number comes before its name on its card, keeps its room, and sta
     ['Approve the scheduled task #4 "From the model"?', 'Scheduled task waiting for your approval: #4 From the model']);
 });
 
+test('the card of a task that starts a new conversation each time says where, what those run with and what they may run without asking', () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const part = ST.create({ api: { postMessage() {} }, el, dock, form, joined: [] });
+  const ask = { id: 'a9a9a9a9a9a9', revision: 1, name: 'Daily check', prompt: 'Look', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 09:00', zone: 'UTC', next: ['Mon, Dec 21, 09:00 UTC'], local: [], localZone: '', target: 'A new temporary conversation in /w/project each time (Codex)',
+    catchUp: true, whenClosed: true, expires: '', permission: '', mode: { value: '', skip: false },
+    runsWith: "Codex's own default model, effort and permission mode", allowed: 'Not every tool; a run whose new conversation would run every tool without asking pauses the task' };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const facts = () => dock.find(has('task-ask-wrap')).all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
+  assert.deepEqual(facts().slice(2, 5), [['Sends to', 'A new temporary conversation in /w/project each time (Codex)'], ['Runs with', "Codex's own default model, effort and permission mode"],
+    ['Allowed without asking', 'Not every tool; a run whose new conversation would run every tool without asking pauses the task']],
+  'its folder and agent, then what its conversations run with and may run unasked');
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, target: '"Release notes" (Codex)', runsWith: '', allowed: '' }] });
+  assert.deepEqual(facts().map(([k]) => k).filter((k) => k === 'Runs with' || k === 'Allowed without asking'), [], 'neither line for a task that sends to an existing conversation');
+});
+
 test("a card of a task that runs a command and wakes this conversation names its command, in the editor's font, and when it wakes it, with its results that wait", () => {
   const command = { line: './check.sh --since 1d', title: './check.sh --since 1d\nin /w/proj', when: 'when it fails' };
   const card = ST.mapItems([row({ command, wake: { text: 'Result not delivered yet: the conversation was in a turn', tone: 'warn' } })], { el, metaParts, acting: new Set() })[0].find(has('map-card'));

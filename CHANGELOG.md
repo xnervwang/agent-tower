@@ -1,10 +1,26 @@
 # Changelog
 
-## Unreleased
+## 2.20.0 - 2026-12-28
 
 ### New
 
-- To run a command at set times instead of sending a prompt, choose **Run a command** under **Type** in the scheduled task form and enter the command, the folder it runs in and a time limit. You can read each run's output log with **Open Log** and stop a run in progress with **Stop**; a VS Code window warns you when a run fails. [Tasks that run a command](docs/scheduled-tasks-commands.md) do not wake a conversation, and you can disable them by turning off `agentTower.chat.scheduledCommands` (on by default).
+- On Claude Code, Codex and OpenCode pages, setting `agentTower.chat.transcriptWidth` to `full` makes the conversation as wide as the panel or tab. Claude Code's own panel uses the same value for `claudeCode.transcriptWidth`. The message box stays centred and at most 680px wide, as do the cards above it and any pending request.
+- On Codex pages, when a gateway or other model provider reports this month's spend, the `/status` card replaces rate limits with a `Monthly spend:` line and `Resets ...` below it; the card shows `Rate limit: Unavailable` if it can't read the provider's spend. In both the card and **Account & usage**, the spend line has a bar and reads `$x of $y used`, or `$x used · No limit` if there's no cap. As in the Codex extension, warnings appear above the message box at 70% and 85% of the monthly limit, and a banner there offers **Dismiss** and **Check again** when you reach the limit. When you use a ChatGPT account for a conversation, Agent Tower sends no extra requests to check monthly spend.
+- On Claude Code pages, `/plugin install <plugin>@<marketplace>` and `/plugin install <plugin> --marketplace <source>` open the **Plugins** dialog at that plugin's install step, where you choose who gets it. `/plugins` and `/marketplace` work the same way. The dialog uses Claude Code's wording for a marketplace you haven't added, an unreadable plugin list, or a plugin that's already installed or missing from that marketplace.
+- With `agentTower.systemNotifications` on and no VS Code window in focus, Agent Tower also shows a notification from your operating system when any agent needs your input or finishes with a reply you haven't read. Notifications from Remote-SSH windows appear on your own computer.
+- If a model's conversation created a scheduled task, the model can now delete it without a dialog or notification; as with **Delete** in **Scheduled tasks**, the task's runs and history go with it. The model's delete request used to pause the task and still does if you created the task and it sends its runs to the conversation; you see `Paused: its conversation asked to stop it` and get one notification. Ignoring the notification leaves the task paused, **Delete** removes it without another prompt, and **Keep** restores its previous state: running on its schedule or waiting for your approval.
+- The Answer view lists the answers sent to a question, oldest first, with a timestamp and status for each answer: sent, left in the conversation's input box, or not sent and copied to the clipboard. It reads the conversation's record for answers sent from other windows or passed on by a supervisor.
+
+### Changes
+
+- In the **Agent Tower** side bar, the **Agent Files** section starts collapsed below **Work plan**. The separate **Agent Tower - Agent Files** entry is gone from the activity bar, but the view keeps its book icon and **Agent Files** title when you drag it out of the side bar. A view you had dragged elsewhere stays there until you run **View: Reset View Locations**; if you had dragged the old icon instead, the view is back under the **Agent Tower** icon. Turning off `agentTower.workPlanView` leaves that icon showing only **Agent Files**.
+- On Claude Code pages in a git repository, the `+N −M` total and the **Changes** diff now include file changes from Bash commands when the permission mode is **auto** or **bypass permissions**. Those changes appear alongside edits from file tools, as in Claude Code's own panel. Editor saves and writes from another conversation do not count as changes made by a command running at the same time. The **Changes** button now uses Claude Code's description: "May miss some files, mainly those changed by shell commands, and may include changes made outside this session."
+- On Claude Code pages, the prompt caching warning uses Claude Code's wording and has a **Don't show again** close button. It appears above the message box when an environment variable such as `DISABLE_PROMPT_CACHING` turns off prompt caching. In the 3 days before your claude.ai sign-in expires, you see `Your sign-in expires within N day(s) · Sign in again` and can close that warning for the rest of the day. **Sign in again** opens Agent Tower's sign-in page.
+- On Codex pages, `/goal` without an objective turns on Persistent mode when an available model supports the Persistent level, as the Codex extension does; without such a model, `/goal` alone still enters goal mode. You can type `/goal` in full (it used to stay unsent in the message box) or choose **Goal** from the `/` or **+** menu, where the row reads `Now uses Persistent mode for long-running tasks`. In Persistent mode, Codex treats your next message as an ordinary task; setting an active goal in a new conversation started this way fails with `Use /goal to enable persistent mode, then send your task.`
+
+### Fixes
+
+- With `agentTower.chat.lockEditorGroups` on, a new chat tab opens alongside existing chats even when the group also holds files, images, diffs, or previews. Claude Code's panel uses this kind of group; Agent Tower used to open a new one beside it.
 
 ## 2.19.3 - 2026-12-28
 

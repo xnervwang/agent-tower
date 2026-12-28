@@ -148,6 +148,10 @@
       en: ['Conversations\' hierarchy button maps who waits on whom.'],
       zh: ['Conversations 侧栏的依赖图按钮，画出对话之间谁在等谁。'],
       'zh-tw': ['Conversations 側欄的依賴圖按鈕，畫出對話之間誰在等誰。'] }),
+    tip('global-conversations', 'conversations.md#see-every-conversation-on-this-machine', [], {
+      en: ['Global Conversations lists every window\'s conversations.'],
+      zh: ['「所有对话」标签页，一眼看清本机每个窗口的对话在做什么。'],
+      'zh-tw': ['「所有對話」分頁，一眼看清本機每個視窗的對話在做什麼。'] }),
     tip('agent-map', 'chat.md#agent-map', [], {
       en: ['The background pill under the message box opens Agent map.'],
       zh: ['点输入框下的后台胶囊，打开这个对话的 Agent map。'],
@@ -284,6 +288,10 @@
       en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
       zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
       'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
+    tip('model-target', 'scheduled-tasks-models.md#where-a-models-task-can-send', ['scheduledTasks'], {
+      en: ['A model\'s task can send to another conversation or a new one.'],
+      zh: ['模型能给别的对话建定时任务，也能让任务每次在指定文件夹新开对话。'],
+      'zh-tw': ['模型能幫別的對話建排程任務，也能讓任務每次在指定資料夾開新對話。'] }),
     tip('answer-log', 'conversations-panel.md#your-answers', ['workPlan', 'conversationsView'], {
       en: ['Answer lists each answer you sent and what became of it.'],
       zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],
@@ -296,6 +304,10 @@
       en: ['Codex\'s /status shows your provider\'s monthly spend.'],
       zh: ['Codex 的 /status 显示服务商报的本月花费。'],
       'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
+    tip('scheduled-command', 'scheduled-tasks-commands.md#make-a-command-task', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A scheduled task can run a command: pick Run a command.'],
+      zh: ['定时任务也能到点跑一个命令：在表单里选 Run a command。'],
+      'zh-tw': ['排程任務也能定時執行一個命令：在表單裡選 Run a command。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

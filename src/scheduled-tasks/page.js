@@ -7,7 +7,8 @@
  * What a chat page shows of the scheduled tasks that send their prompt to its conversation, which this window's part
  * (window.js `page`) hands to the chat pages through src/host.js scheduledTasks: the tasks its agent map lists
  * (chat/media/scheduled-tasks.js draws them), and those of them a model made or changed that wait for the user's
- * approval, each shown in a card over the page's message box. A task that has ended (it ran once, expired, was missed,
+ * approval, each shown in a card over the page's message box, with the cards of the tasks the page's conversation
+ * asked for that send to another conversation or start a new one each time, which its map does not list. A task that has ended (it ran once, expired, was missed,
  * or was rejected) is left to the Scheduled tasks view: it runs no more, and the map's pill counts each task the map
  * lists as a timer.
  *
@@ -29,12 +30,16 @@
  *     says for each of them that cannot be used now why not, `number` the task's as the view's row has it (absent for none).
  *     The order is the view's: the one due first, then by name.
  *   An ask: { id, revision, number?, name, prompt, made, by: { title, self }, schedule, zone, next, local, localZone, target,
- *     catchUp, whenClosed, expires, permission, mode }: all the task will do, for the user to approve revision
- *     `revision` of it. `made` is 'made' for a task the model made, 'changed' for one it changed; `by` the conversation
- *     it was made in, `self` when that is this one; `next` and `local` its next three times in its zone and in the
- *     reader's; `expires` '' for a task that does not expire, `permission` the permission mode as the task keeps it, ''
- *     when none was recorded, and `mode` { value, skip } the mode option value it stands for, which the page names as
- *     its mode menu does (src/schedules/permission.js optionOf).
+ *     catchUp, whenClosed, expires, permission, mode, runsWith, allowed }: all the task will do, for the user to approve
+ *     revision `revision` of it. `made` is 'made' for a task the model made, 'changed' for one it changed; `by` the
+ *     conversation it was made in (its title as the lists give it, else as the task keeps it), `self` when that is this
+ *     one; `next` and `local` its next three times in its zone and in the reader's; `target` this conversation's title,
+ *     or where else it sends as the approval dialog says it (view.js targetText); `expires` '' for a task that does not
+ *     expire, `permission` the permission mode as the task keeps it, '' when none was recorded or the task starts new
+ *     conversations, and `mode` { value, skip } the mode option value it stands for, which the page names as its mode
+ *     menu does (src/schedules/permission.js optionOf), '' for another conversation's; for a task that starts a new
+ *     conversation each time, `runsWith` and `allowed` what those run with and may run without asking (view.js
+ *     newRunText), '' otherwise.
  *
  *   scheduleText(schedule, tz, now)   a schedule in words: "Weekdays at 09:03", "Every 30 minutes"; a cron line it
  *                                     has no words for as written, after "cron "
@@ -130,23 +135,33 @@ function askOf(r, item, { now, zone, key, titleOf }) {
   const at = by.indexOf(':');
   let byTitle = '';
   try { byTitle = at > 0 ? String((titleOf({ engine: by.slice(0, at), sessionId: by.slice(at + 1) }) || {}).title || '').trim() : ''; } catch (_) { byTitle = ''; }
+  if (!byTitle && t.createdBy && typeof t.createdBy.title === 'string') byTitle = t.createdBy.title.trim().slice(0, 200);
   const recorded = t.permission && typeof t.permission.recorded === 'string' ? t.permission.recorded : '';
+  const target = t.target || {};
+  /* This page's own conversation is named as before; another, or a new one each time, as the approval dialog says it.
+     A mode is named by this page's menu only for this page's conversation, whose menu it is. */
+  const own = target.kind === 'conversation' && target.key === key;
+  const run = target.kind === 'new' ? viewPart.newRunText(t) : null;
   return {
     id: t.id, revision: Number(t.revision) || 0, ...(r.number ? { number: r.number } : {}), name: r.name, prompt: String(t.prompt || ''), made: Number(t.revision) > 1 ? 'changed' : 'made',
     by: { title: byTitle, self: !!by && by === key },
     schedule: scheduleText(t.schedule, tz, now), zone: tz, next: times.map((x) => words.timeText(x, tz, now)),
     local: other ? times.map((x) => words.timeText(x, zone, now)) : [], localZone: other ? zone : '',
-    target: r.target.title, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
+    target: own ? r.target.title : viewPart.targetText(target, target.kind === 'conversation' ? String((titleOf(target) || {}).title || '') : ''),
+    catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
     expires: Number(t.expiresAt) > 0 ? words.timeText(Number(t.expiresAt), tz, now) : '',
-    permission: recorded.slice(0, MAX_PERMISSION),
-    mode: permissionModes.optionOf(String((t.target && t.target.engine) || ''), recorded),
+    permission: run ? '' : recorded.slice(0, MAX_PERMISSION),
+    mode: own ? permissionModes.optionOf(String(target.engine || ''), recorded) : { value: '', skip: false },
+    runsWith: run ? run.runsWith : '', allowed: run ? run.allowed : '',
   };
 }
 
 function pageOf(list, key, ctx = {}) {
   if (ctx.on !== true) return { on: false, tasks: [], asks: [] };
   const k = typeof key === 'string' ? key : '';
-  const items = k && list && Array.isArray(list.tasks) ? list.tasks.filter((x) => ofKey(x, k) && !TERMINAL.includes(statusOf(x))) : [];
+  /* The tasks that send to this conversation, and those it asked for that send elsewhere, whose cards it shows too. */
+  const asked = (x) => !!x && !!x.task && typeof x.task.id === 'string' && !!x.task.createdBy && x.task.createdBy.kind === 'model' && x.task.createdBy.key === k && !!x.task.target && typeof x.task.target === 'object';
+  const items = k && list && Array.isArray(list.tasks) ? list.tasks.filter((x) => (ofKey(x, k) || asked(x)) && !TERMINAL.includes(statusOf(x))) : [];
   if (!items.length) return { on: true, tasks: [], asks: [] };
   const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
   const zone = typeof ctx.readerZone === 'string' ? ctx.readerZone : '';
@@ -160,7 +175,7 @@ function pageOf(list, key, ctx = {}) {
     for (const r of g.rows) {
       const item = byId.get(r.id);
       if (!item) continue;
-      tasks.push(taskOf(r, item, { now, zone, lock }));
+      if (ofKey(item, k)) tasks.push(taskOf(r, item, { now, zone, lock }));
       if (!r.readOnly && waitsForApproval(item.task, item.state)) asks.push(askOf(r, item, { now, zone, key: k, titleOf }));
     }
   }

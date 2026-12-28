@@ -137,17 +137,34 @@
  * The models' requests: the scheduled-task tools of the conversations (schedule_* in Codex and OpenCode,
  * schedule-task.py in Claude Code) write theirs into <base>/schedules/requests/, which schedule-requests.js takes, the
  * calls behind them confirmed from the conversations' own events (checks.js createScheduleChecks()). What the host knows
- * of the conversation that asks fills the task's target and the user's fields: its folder and title from the host's
- * record of it (moduleApi record(), else the session table), its folder's trust from what the windows recorded
- * (trust.js trustOf(): untrusted refuses, unknown is kept as not trusted), and its permission mode from
- * opts.permissionOf(key), by default the mode the host's record of it gives, '' when the conversation is not open
- * in the host (the first run then records it, as for a task a window made).
+ * of a conversation (conversationOf()): its folder and title from the host's record of it (moduleApi record(), else the
+ * session table), its folder's trust from what the windows recorded (trust.js trustOf(): untrusted refuses, unknown is
+ * kept as not trusted), and its permission mode from opts.permissionOf(key), by default the mode the host's record of it
+ * gives, '' when the conversation is not open in the host (the first run then records it, as for a task a window made).
+ * That of the conversation that asks fills the task's target and the user's fields, unless the request names another
+ * target (targetFor()):
+ *   - another conversation (`to`, its key as the messages list gives it, `<source id>:<session id>`, or with the engine
+ *     id): one the session table lists, after a fresh listing, so that a conversation the model could not have seen is
+ *     refused (target-unknown); not archived nor temporary and closed (target-gone, opts.archived and
+ *     opts.closedTemporary as the run looks at them, schedule-dispatch.js); its folder not marked untrusted. That
+ *     conversation's folder, title, mode and trust fill the task.
+ *   - a new conversation each time in a folder (`new_in`): only while the windows' switch for such tasks is on (new-off);
+ *     of an agent the host starts conversations of (registry.js inHost and settingsDeclared), the asking conversation's
+ *     unless `agent` names one, whose program is on this machine (agent-missing when moduleApi programHere() says it is
+ *     not); in a folder that is there (folder) and that the windows trust (untrusted, as the user's form offers only
+ *     those); with the agent's own model, effort and mode, as the form starts a task of the user's; and not where those
+ *     new conversations would run every tool without asking (unasked-unconfirmed), which only the user confirms. Its
+ *     permission mode is the asking conversation's where the agent is that conversation's, so that a new conversation
+ *     that would run more unasked than the one that asked pauses the task at its run (schedule-dispatch.js), else none,
+ *     so that one that would run every tool unasked does.
  *
  * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
  * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
- * 0 for none), tempShared (the session list's folder the keeper writes in), askMs and askRetryMs.
+ * 0 for none), tempShared (the session list's folder the keeper writes in), askMs, askRetryMs, archived(sourceId,
+ * sessionId) and closedTemporary(engine, sessionId) (whether a model's target conversation is archived, or temporary and
+ * closed).
  *
  * No editor API here.
  */
@@ -660,6 +677,62 @@ function create(opts = {}) {
       const trust = { trusted: t.state === 'trusted', realPath: String(t.of || ''), at: (opts.now || Date.now)() };
       return { cwd: path.isAbsolute(cwd) ? cwd : '', title, permission, trust, trusted: t.state === 'untrusted' ? false : t.state === 'trusted' ? true : null };
     }
+    /* ---------- where a model's task sends ---------- */
+    const registry = require('../engines/registry');
+    const archivedHere = opts.archived || ((sourceId, id) => { const sessionStore = require('../session-store'); return archivedNow().has(sessionStore.storeKey(sourceId, id)); });
+    const closedTempHere = opts.closedTemporary || ((engine, id) => require('./closed-temps').closedTemporary(engine, id));
+    /* The engine of `id`, a source id as the messages list gives it or an engine id; '' for neither. */
+    const engineNamed = (id) => (registry.bySource(id) || registry.byId(id) || {}).id || '';
+    /* Conversation `given` (`<source id>:<session id>`) for a task conversation `caller` asks for: one of the host's
+       session table, not archived nor a closed temporary one, in a folder no window marked untrusted. */
+    async function conversationTarget(given, caller, conv) {
+      const i = given.indexOf(':');
+      const engine = i > 0 ? engineNamed(given.slice(0, i)) : '';
+      const sid = i > 0 ? given.slice(i + 1) : '';
+      const unknown = `target-unknown: Agent Tower lists no conversation ${given} on this machine; list the conversations and give a key the list gives`;
+      if (!engine || !sid || /[\s:]/.test(sid)) return { refused: unknown };
+      const key = `${engine}:${sid}`;
+      const caseless = engine === 'claude';
+      const same = (a, b) => (caseless ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
+      if (same(key, caller)) return { target: Object.assign({ kind: 'conversation', key: caller, engine: caller.slice(0, caller.indexOf(':')), sessionId: caller.slice(caller.indexOf(':') + 1), cwd: String(conv.cwd || '') }, conv.title ? { title: String(conv.title) } : {}), permission: conv.permission, trust: conv.trust };
+      try { if (typeof api.relist === 'function') await api.relist(); } catch (_) { /* the rows listed before */ }
+      let rows = [];
+      try { rows = api.sessions() || []; } catch (_) { rows = []; }
+      const row = rows.find((r) => r && r.engine === engine && same(r.sessionId, sid));
+      if (!row) return { refused: unknown };
+      const hostKey = `${engine}:${row.sessionId}`;
+      const sourceId = api.sourceIdOf ? api.sourceIdOf(engine) : registry.sourceIdOf(engine);
+      if (safe(() => archivedHere(sourceId, row.sessionId)) === true) return { refused: `target-gone: the conversation ${given} is archived` };
+      if (safe(() => closedTempHere(engine, row.sessionId)) === true) return { refused: `target-gone: the conversation ${given} is temporary and waits to be deleted` };
+      const c = conversationOf(hostKey);
+      if (c.trusted === false) return { refused: `untrusted: the user does not trust ${c.cwd || 'the folder'} of the conversation ${given}` };
+      return { target: Object.assign({ kind: 'conversation', key: hostKey, engine, sessionId: row.sessionId, cwd: c.cwd }, c.title ? { title: c.title } : {}), permission: c.permission, trust: c.trust };
+    }
+    /* A new conversation each time in folder `aim.cwd`, of agent `aim.agent` or the asking conversation's, with the
+       agent's own model, effort and mode, as the form starts a task of the user's. Its new conversations are held to
+       the asking conversation's mode where the agent is its own (their modes compare), else to running not every tool
+       without asking: a model's task has no user's confirmation of that (permission.unasked). */
+    async function newTarget(aim, caller, conv) {
+      if (store.enabled().newConversations !== true) return { refused: require('../schedules/scheduler').NEW_OFF };
+      const own = caller.slice(0, caller.indexOf(':'));
+      const engine = aim.agent ? engineNamed(aim.agent) : own;
+      const d = registry.byId(engine);
+      if (!d || !d.inHost || !d.settingsDeclared) return { refused: `agent: ${JSON.stringify(String(aim.agent || engine).slice(0, 40))} is no agent whose conversations Agent Tower starts; give one of ${registry.ENGINES.filter((x) => x.inHost && x.settingsDeclared).map((x) => registry.sourceIdOf(x.id)).join(', ')}` };
+      let here = null;
+      try { here = typeof api.programHere === 'function' ? await api.programHere(engine) : null; } catch (_) { here = null; }
+      if (here === false) return { refused: `agent-missing: ${d.label}'s program is not on this machine` };
+      const cwd = path.resolve(aim.cwd);
+      let dir = false;
+      try { dir = require('fs').statSync(cwd).isDirectory(); } catch (_) { dir = false; }
+      if (!dir) return { refused: `folder: ${cwd} is not a folder on this machine` };
+      const target = Object.assign({ kind: 'new', engine, cwd, settings: { model: '', effort: '', permissionMode: '' } }, aim.temporary ? { temporary: true } : {});
+      const why = newFault(target, null);
+      if (why.startsWith('unasked-unconfirmed')) return { refused: `unasked-unconfirmed: ${d.label}'s new conversations here would run every tool without asking, which only the user can choose, in the Scheduled tasks view` };
+      if (why) return { refused: why };
+      return { target, permission: engine === own ? String(conv.permission || '') : '', trust: trustNow(cwd) };
+    }
+    const targetFor = (aim, caller, conv) => (aim.kind === 'new' ? newTarget(aim, caller, conv || {}) : conversationTarget(String(aim.key || ''), caller, conv || {}));
+
     const checks = createScheduleChecks(api, { confirmMs: opts.confirmMs, pollMs: opts.pollMs, log: say });
     const requests = createScheduleRequests({
       dir: path.join(store.root, 'requests'),
@@ -669,6 +742,7 @@ function create(opts = {}) {
         return checks.madeRequest(key.slice(i + 1), key.slice(0, i), op, call, details);
       },
       conversationOf,
+      targetFor,
       enabled: () => store.enabled().enabled === true,
       now: opts.now,
       log: say,

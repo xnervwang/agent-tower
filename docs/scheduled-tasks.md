@@ -10,7 +10,7 @@ Agent Tower's background process runs your tasks (see [Conversations in the back
 - [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and the message each run sends
 - [Run tasks while VS Code is closed](scheduled-tasks-closed.md): how the background process runs with no window open and how each system starts it (two crontab lines on Linux, a LaunchAgent on macOS, or a scheduled task on Windows)
 - [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation on each run, ordinary or temporary, in the folder you choose for the task
-- [Tasks a model asks for](scheduled-tasks-models.md): tools a model can use to request a task for its own conversation, limits on those tasks, and how to approve or reject a request
+- [Tasks a model asks for](scheduled-tasks-models.md): tools a model can use to request a task for its own conversation, another conversation or a new conversation each time, limits on those tasks, and how to approve or reject a request
 - [Tasks that run a command](scheduled-tasks-commands.md): a command run in a folder you trust, with its output kept in a log, a time limit, **Stop**, and a warning when it fails
 
 ## Where scheduled tasks appear
