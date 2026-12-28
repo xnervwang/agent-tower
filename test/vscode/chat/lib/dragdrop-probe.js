@@ -9,8 +9,9 @@
  * panels. The step runs only when AGENT_TOWER_CHAT_UI_STEPS names it.
  *
  * Each page gets the drags of CASES, made of made-up drag events dispatched in the page at a third of its height:
- *   leave-files   a file from the system enters without Shift and the drag leaves the page 40 ms later, as when VS Code
- *                 takes a drag over a page that does not hold Shift
+ *   leave-files   a file from the system enters without Shift and the drag leaves the page in the same task, as when
+ *                 VS Code takes a drag over a page that does not hold Shift a few milliseconds after it came in: with no
+ *                 timer between them, a busy page cannot push the leave past the 500 ms the page allows it
  *   leave-uris    the same with a file dragged from VS Code's Explorer (its URI list)
  *   drop-uri      a workspace file dropped with Shift held, as VS Code gives one from its Explorer (its URI list, the
  *                 standard URI list of the first file and the list of resource URLs)
@@ -69,7 +70,7 @@ function casesFor(folder) {
   const remote = (p) => `vscode-remote://ssh-remote%2Bdrag-probe-host${pathToFileURL(p).pathname}`;
   const missing = fileUri(MISSING);
   const shiftDrop = [{ type: 'dragenter', shift: true }, { type: 'dragover', shift: true }, { type: 'drop', shift: true }];
-  const leave = [{ type: 'dragenter', shift: false }, { type: 'dragover', shift: false }, { type: 'dragleave', shift: false, wait: 40 }];
+  const leave = [{ type: 'dragenter', shift: false }, { type: 'dragover', shift: false }, { type: 'dragleave', shift: false }];
   const text = { name: 'report.txt', type: 'text/plain', b64: b64('Quarterly numbers\nRow 1, 2, 3\n') };
   const image = { name: 'dot.png', type: 'image/png', b64: PNG };
   return [
@@ -112,7 +113,6 @@ async function dragIn(c) {
   const stop = (e) => e.stopPropagation();
   const out = [];
   for (const ev of c.events) {
-    if (ev.wait) await new Promise((r) => setTimeout(r, ev.wait));
     const at = document.elementFromPoint(x, y) || document.body;
     const e = new DragEvent(ev.type, { dataTransfer: make(), clientX: x, clientY: y, shiftKey: !!ev.shift, bubbles: true, cancelable: true });
     document.addEventListener(ev.type, stop);
