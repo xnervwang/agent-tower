@@ -46,6 +46,13 @@
  * while no window was open. The task itself is named by its number and its name (words.js labelOf: #3 "Morning
  * triage") in the dialogs that ask about it (Delete, Resume, Approve, Reject) and the notices that say it was not done.
  *
+ * A model's delete of a task its conversation did not make leaves the task paused, and the host asks one window to ask
+ * the user (the window action scheduleAsk on this window's link, src/agent-host/schedules.js): a trusted window with the
+ * setting on shows one notification at once, naming the conversation that asked as nameOf does and the task by its
+ * number and name, and saying what Delete and Keep do (askText). Delete removes the task as the view's Delete does, with
+ * no dialog after it: the notification is the question. Keep has the host put it back as it was (schedules.keep). A
+ * notification closed without a pick leaves the task paused, for the view's Resume or Delete.
+ *
  * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
  * Agent Tower may write it (ASK_TEXTS: crontab lines on Linux, a LaunchAgent on macOS, a scheduled task on Windows, the
@@ -322,6 +329,37 @@ function create(deps) {
   };
   const itemOf = (id) => (list && Array.isArray(list.tasks) ? list.tasks.find((x) => x && x.task && x.task.id === id) || null : null);
 
+  /* ── A conversation asked to delete a task it did not make ── */
+  /* What the notification says: the conversation that asked by the name the lists give it (else the title the host
+     gave), the task by its number and name, and what Delete and Keep do with it. */
+  const askText = (a) => {
+    const t = a.target && typeof a.target === 'object' ? a.target : {};
+    const live = t.kind === 'conversation' && t.key === a.key ? titleOf(t).title : '';
+    const conv = live || String(a.title || '').trim() || (t.kind === 'conversation' && t.key === a.key ? viewPart.conversationName(t) : '');
+    const who = conv ? `The conversation "${conv}"` : 'A conversation';
+    const goes = t.kind === 'new' ? (t.temporary === true ? 'its temporary conversations are deleted' : 'each conversation it started is archived once nothing runs in it')
+      : 'its conversation stays as it is';
+    const kept = a.from === 'pending' ? 'Keep puts it back to wait for your approval.' : 'Keep lets it run on its schedule again.';
+    return `${who} asked to delete the scheduled task ${require('./words').labelOf(a.name, a.number)}. It did not make that task, so the task is paused until you choose. `
+      + `Delete removes it; ${goes}. ${kept}`;
+  };
+  /* The host's window action scheduleAsk: the notification, shown without waiting for the user's pick. */
+  const stopAsked = (a) => {
+    if (closed || !on() || !trusted()) return { outcome: 'notHere', reason: closed || !on() ? 'scheduled tasks are off in this window' : 'this window is not trusted' };
+    const id = String((a && a.id) || '');
+    if (!/^[0-9a-f]{12}$/.test(id)) return { outcome: 'refused', reason: 'no task was named' };
+    const label = require('./words').labelOf(a.name, a.number);
+    Promise.resolve(noticeTime.warning(vscode, askText(a), 'Delete', 'Keep')).then(async (pick) => {
+      if (closed || (pick !== 'Delete' && pick !== 'Keep')) return;
+      const r = pick === 'Delete' ? await ask().remove(id) : await ask().keep(id);
+      const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
+        : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
+      if (failed) noticeTime.warning(vscode, `${label} was not ${pick === 'Delete' ? 'deleted' : 'kept'}: ${failed}.`);
+      await refresh();
+    }).catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`));
+    return { outcome: 'shown', reason: '' };
+  };
+
   /* ── The link ── */
   /* With the setting off and never on, nothing is written: a host with no file takes it as off. A change of the setting
      is always written, and so is a file that still says on. */
@@ -335,7 +373,8 @@ function create(deps) {
   };
   function ask() {
     if (!client) {
-      link = deps.link ? deps.link() : require('../agent-host/remote').connectWindow({ log: say, shouldReconnect: () => !closed && on() });
+      const actions = { scheduleAsk: stopAsked };
+      link = deps.link ? deps.link({ actions }) : require('../agent-host/remote').connectWindow({ log: say, actions, shouldReconnect: () => !closed && on() });
       client = createClient({ link: () => link, log: say });
       subs.push(client.onConnect(() => { writeEnabled(); refresh(); }));
       subs.push(client.onChanged((id) => { refresh(); history.changed(id); }));

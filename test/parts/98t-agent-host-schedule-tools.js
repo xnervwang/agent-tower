@@ -195,8 +195,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const changed = await ask('update', `claude:${CLAUDE}`, 'command', { id: made.id, prompt: 'Check the build and the tests.' });
     eq([changed.outcome, changed.revision], ['submitted', 2], 'an update makes a new revision that waits for approval');
     ran(CLAUDE, 'claude', bash(JSON.stringify({ id: made.id }), 'delete'));
-    const stopped = await ask('delete', `claude:${CLAUDE}`, 'command', { id: made.id });
-    eq([stopped.outcome, stopped.status, !!part.scheduler.list({}).tasks.find((x) => x.task.id === made.id)], ['stopped', 'paused', true], 'a delete stops the task and keeps it');
+    const deleted = await ask('delete', `claude:${CLAUDE}`, 'command', { id: made.id });
+    eq([deleted.outcome, !!part.scheduler.list({}).tasks.find((x) => x.task.id === made.id)], ['deleted', false], 'a delete of a task the conversation made removes it');
 
     writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: false, runInBackground: true });
     ran(CLAUDE, 'claude', bash('{}', 'list'));
