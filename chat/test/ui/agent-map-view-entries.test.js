@@ -160,6 +160,10 @@ test('the column stands over the picture\'s right end where the conversation\'s 
   assert.equal(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-button'), rule(LOG_CSS, '#log::-webkit-scrollbar-button'), 'with no arrows, as the log\'s');
   assert.equal(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb'), rule(LOG_CSS, '#log::-webkit-scrollbar-thumb'), 'and its slider');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right:not(.mv-side-over) .mv-canvas') || '', new RegExp(`padding-right: ${MV.SIDE_ROOM}px;`), `the canvas keeps SIDE_ROOM (${MV.SIDE_ROOM}px) at its right for the column`);
+  assert.match(rule(VIEW_CSS, '#mapView.mv-side-over .mv-side-btn,\n#mapView.mv-side-over .mv-mode') || '', /background: var\(--page-bg, var\(--vscode-editor-background\)\);/,
+    'over the picture, the buttons and the switch\'s frame are on the page\'s ground');
+  assert.match(rule(VIEW_CSS, '#mapView.mv-side-over .mv-side-btn:hover') || '', /linear-gradient\(var\(--vscode-toolbar-hoverBackground[^;]*var\(--page-bg, var\(--vscode-editor-background\)\);/,
+    'and a hovered one has the hover\'s wash on that ground');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right .mv-tables') || '', new RegExp(`padding-right: calc\\(12px \\+ ${MV.SIDE_ROOM}px\\);`), 'and the tables, past their own 12px');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right :is(.mv-asks, .mv-note, .mv-legend)') || '', new RegExp(`margin-right: calc\\(var\\(--sb, 0px\\) \\+ ${MV.SIDE_ROOM}px\\);`),
     'the line of the requests, the line of no links and the legend stop short of the column');

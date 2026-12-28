@@ -277,8 +277,9 @@ function readSide() {
     /* A Claude Code or OpenCode page draws a button's tip itself while the pointer or a click holds it, its title
        kept in data-tip meanwhile (chat/media/claude-page-tip.js): the hover is either. */
     buttons: [...side.querySelectorAll('button')].map((b) => ({ kind: [...b.classList].filter((c) => c !== 'mv-side-btn' && c !== 'mv-mode-cell').pop() || '', name: b.getAttribute('aria-label') || '', tip: b.title || b.getAttribute('data-tip') || '',
-      mark: !!b.querySelector('.codicon'), box: R(b), pressed: b.getAttribute('aria-pressed') })),
+      mark: !!b.querySelector('.codicon'), box: R(b), pressed: b.getAttribute('aria-pressed'), ground: getComputedStyle(b).backgroundColor })),
     modes: R(view.querySelector('.mv-side .mv-mode')),
+    modesGround: (() => { const m = view.querySelector('.mv-side .mv-mode'); return m ? getComputedStyle(m).backgroundColor : ''; })(),
     up: side.classList.contains('mv-side-up'), over: view.classList.contains('mv-side-over'), title: R(view.querySelector('.mv-title')), all: R(view.querySelector('.mv-all')),
     side: R(side), view: R(view), canvas: R(view.querySelector('.mv-canvas')), head: R(view.querySelector('.mv-head')), asks: R(view.querySelector('.mv-asks')),
     legend: R(view.querySelector('.mv-legend')), bottom: R(document.getElementById('bottom')), pane: document.body.classList.contains('map-pane') ? R(dialog) : null,
@@ -350,6 +351,13 @@ function sideFaults(s, r) {
   const over = !up && s.view.width < MV.SIDE_MIN;
   if (!up && !!s.over !== over) out.push(`in a view ${s.view.width}px wide the column ${over ? 'does not stand' : 'stands'} over the picture's right edge`);
   const overPicture = over && !!s.canvas;
+  /* Over the picture, nothing of it shows through the buttons: Back to conversation, Dependencies and the switch's frame
+     are each on a ground with no transparency. */
+  const opaque = (c) => { const m = /^rgba?\(([^)]*)\)$/.exec(String(c || '').trim()); if (!m) return false; const p = m[1].split(/[\s,/]+/).filter(Boolean); return p.length < 4 || Number(p[3]) >= 1; };
+  if (overPicture) {
+    for (const b of s.buttons.filter((x) => x.box && (x.kind === 'mv-back' || x.kind === 'mv-graph'))) if (!opaque(b.ground)) out.push(`over the picture, ${b.kind}'s ground is ${b.ground}, which the picture shows through`);
+    if (s.modes && !opaque(s.modesGround)) out.push(`over the picture, the switch's frame's ground is ${s.modesGround}, which the picture shows through`);
+  }
   const shown = s.buttons.filter((b) => b.box);
   const kinds = shown.map((b) => b.kind).join(', ');
   if (kinds !== 'mv-back, mv-mode-graph, mv-mode-table, mv-graph') out.push(`the column shows ${kinds || 'nothing'}, not Back to conversation, Graph and Table, and Dependencies`);
@@ -791,7 +799,7 @@ async function onePage(t, p, theme) {
         await pictureOf(shot, `agent-map-view-0${n[2]}-${engine}-narrow`, { features: ['agent-map-view'], part: EDITOR,
           expect: `A ${label} chat page as narrow as a side bar showing the agent map view: two columns, this conversation's card and its rows at the left, every other section in one column at the right, all of it fitting the width without cards cut off, scrolled down if it is taller. ${engine === 'codex'
             ? 'The view\'s buttons at the right end of the bar at the top: a Codex page puts a waiting request in the message box\'s place, and the conversation\'s column of scroll buttons is hidden while it waits.'
-            : 'At the right, at the left of the scroll bar down the page\'s right edge, where the conversation\'s column of scroll buttons stands, the column of the view\'s buttons, clear of every card and line.'} Judge as the wide picture: compact cards, thin lines in lanes of their own, no words running out of a card, no line over a card.` });
+            : 'At the right, at the left of the scroll bar down the page\'s right edge, where the conversation\'s column of scroll buttons stands, the column of the view\'s buttons over the picture\'s right edge, each button and the switch\'s frame on the page\'s ground, so that no card or line shows through them.'} Judge as the wide picture: compact cards, thin lines in lanes of their own, no words running out of a card, no line over a card.` });
         /* The page at this width turned from the conversation to the view: where the page draws its rail at rest, the
            column where the rail stood (on a Codex page with its turn ended, as a waiting request hides the rail); else
            the buttons up in the bar at the top. */
