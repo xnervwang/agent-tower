@@ -427,13 +427,13 @@ A conversation asks to be renamed through the work plan plugin (`shared/plugin/`
 | --- | --- | --- |
 | `submitted` | The conversation has it as a message | Clears the draft |
 | `drafted` | It is in the conversation's input box, not sent; `reason` can say why | Keeps the draft; says to press Enter there |
-| `notReceived` | It did not get there; `reason` says why | Keeps the draft; copies the answer to the clipboard |
+| `notReceived` | It did not get there; `reason` says why | Keeps the draft; copies the answer to the clipboard, except one the sending window took back because its row stopped asking before any window took it |
 | `uncertain` | Handed over with no outcome within 20 seconds of being taken, or the source cannot tell | Keeps the draft; says to look before sending again; no clipboard copy |
 
 - `submitted` clears the draft only while the Answer view's box still holds the text that was sent; anything typed while the answer was on its way is kept.
 - A row that stopped asking takes no answer: the view says so instead. A row now asking something else keeps its draft and drops the outcome of the question before it.
 - A draft from `answerDraft()` is sent like one the user typed, in the same message that names the row and its question.
-- The Answer view lists the answers sent to the question on screen from the Answer view of any window on this machine, with the outcomes above, from a record the windows keep in `~/.agent-work-plan/answer-log`. A source has no part in it.
+- The Answer view lists the answers sent to the question on screen from the Answer view of any window on this machine, with the outcomes above, from a record the windows keep in `~/.agent-work-plan/answer-log`. A source has no part in it. When an answer left in the input box (`drafted`) is sent from that box on Agent Tower's own chat page, the page adds a file there that names the answer, and the view lists the answer as sent from the box.
 
 - A timeout after a window took the answer is `uncertain`, never a failure: the answer may still arrive.
 - A message sent through `deliver()` gets the same outcomes, given to its caller: nothing is shown in the Answer view and nothing is put on the clipboard.

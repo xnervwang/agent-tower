@@ -1,6 +1,6 @@
 {
   "id": "prefill",
-  "what": "Agent Tower's prefill reopening a conversation with a draft in its message box",
+  "what": "Agent Tower's prefill reopening a conversation with a draft in its message box; an answer the Answer view left in the box, sent from it, marked as sent from there in the shared record of answers",
   "steps": [
     "prefill"
   ],
