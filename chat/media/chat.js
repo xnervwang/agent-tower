@@ -4603,6 +4603,8 @@
     openUsage: () => { if (CL && typeof CL.openUsage === 'function') CL.openUsage(); },
     /* A usage warning closed, kept closed for the account's other conversations; the offer to ask the admin taken. */
     closeWarning: (key) => api.postMessage({ type: 'claudeLimitClosed', key }), askAdmin: () => api.postMessage({ type: 'claudeLimitAsk' }),
+    /* The warning that prompt caching is off closed for good, kept on this computer by its tag. */
+    closeNotice: (tag) => api.postMessage({ type: 'claudeCachingOffClosed', tag }),
     busy: () => !!head && head.status !== 'idle', family: () => pickedFamily(),
     quiet: () => (!head || (head.status === 'idle' && !(Array.isArray(head.queued) && head.queued.length))) && !openPermission() && !(menu && menu.items && menu.items.length) }) : null;
   /* The family of the model picked on a Claude Code page ('fable', 'opus'...), as the Claude Code panel tells it from

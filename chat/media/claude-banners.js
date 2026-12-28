@@ -25,11 +25,16 @@
  *     tint; a Fable limit warning that came while Fable was picked is held back while another model is picked;
  *   - the model refused and the program answers on a fallback model, claudeRefusal { id, headline, why }: a band on top
  *     of the message box, "Switched to <model>" with Why?, which opens the band's explanation, and ×; the next message
- *     sent, a model picked and × take it away, and it waits, unseen, while the usage banner shows.
+ *     sent, a model picked and × take it away, and it waits, unseen, while the usage banner shows;
+ *   - a variable turns prompt caching off, claudeCachingOff { tag, text, closed }: a warning on top of the message box,
+ *     above the others, with the program's words and × (Don't show again), which keeps the warning of that tag away for
+ *     good (the page's storage under CACHING_KEY and the tag, as the panel keeps it, and `closed`, the host's record);
+ *     a message with no tag, as when the next program starts, takes it away.
  *
- * Messages in: claudeAuth, claudeLimit, claudeRefusal. Out, through deps: openLink (Troubleshooting, Get more usage,
- * Learn more), openUsage (View usage, the Account and usage dialog), closeWarning (a warning to keep closed for the
- * account) and askAdmin (the user accepted the offer to ask the admin). The page loads it as window.ClaudeBanners,
+ * Messages in: claudeAuth, claudeLimit, claudeRefusal, claudeCachingOff. Out, through deps: openLink (Troubleshooting,
+ * Get more usage, Learn more), openUsage (View usage, the Account and usage dialog), closeWarning (a warning to keep
+ * closed for the account), askAdmin (the user accepted the offer to ask the admin) and closeNotice (a warning closed
+ * for good, by its tag). The page loads it as window.ClaudeBanners,
  * after claude-extras.js, whose resetText says when a window resets; chat.js creates it for a Claude Code page only.
  */
 (function (root, factory) {
@@ -38,7 +43,7 @@
   if (node) module.exports = api;
   else root.ClaudeBanners = api;
 }(typeof self !== 'undefined' ? self : this, (Extras) => {
-  const TYPES = Object.freeze(['claudeAuth', 'claudeLimit', 'claudeRefusal']);
+  const TYPES = Object.freeze(['claudeAuth', 'claudeLimit', 'claudeRefusal', 'claudeCachingOff']);
   const WORDS = Object.freeze({
     authenticating: 'Authenticating\u2026',
     signInFailed: 'Sign-in command failed: ',
@@ -60,7 +65,18 @@
     graceRunning: 'Usage limit reached \u00b7 wrapping up',
     graceCovered: 'Usage limit reached \u00b7 brief included wrap-up, then usage credits',
     graceStopped: 'Usage limit reached',
+    dontShowAgain: 'Don\u2019t show again',
   });
+  /* Where the page keeps a closed warning that prompt caching is off, followed by its tag, as the panel keeps it. */
+  const CACHING_KEY = 'claude-vscode-prompt-caching-off-dismissed:';
+  const CACHING_TAGS = Object.freeze(['prompt_caching_off', 'prompt_caching_partly_off']);
+  /* The warning that prompt caching is off, from what the program said (`off`, { tag, text }) and the tags closed for
+     good (`closed`, a Set): { tag, words, tooltip }, or null for none. */
+  function cachingView(off, closed) {
+    if (!off || !CACHING_TAGS.includes(off.tag) || typeof off.text !== 'string' || !off.text.trim()) return null;
+    if (closed && closed.has(off.tag)) return null;
+    return { tag: off.tag, words: off.text.trim(), tooltip: WORDS.dontShowAgain };
+  }
   const TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   /* Where Get more usage goes: a free plan's upgrade, else the plan's usage settings, as the panel's banner links them. */
   const UPGRADE = 'https://claude.ai/upgrade?utm_source=claude_code&utm_medium=vscode&utm_campaign=limit_banner';
@@ -404,7 +420,22 @@
       if (deps.dock && deps.form && deps.form.parentNode === deps.dock) deps.dock.insertBefore(node, deps.form);
       else if (deps.dock) deps.dock.append(node);
     };
-    const onTop = (node) => { if (deps.form) deps.form.prepend(node); };
+    /* On top of the form, under the warnings that go above all (aboveAll()). */
+    const ranked = (k) => !!(k && k.dataset && Number(k.dataset.rank) > 0);
+    const onTop = (node) => {
+      if (!deps.form) return;
+      const next = Array.from(deps.form.children || []).find((k) => k !== node && !ranked(k));
+      if (next) deps.form.insertBefore(node, next); else deps.form.append(node);
+    };
+    /* The warnings above the other banners, in the panel's order: each before the first of the form's children that is
+       not one of them of an earlier rank. */
+    const aboveAll = (node, rank) => {
+      if (!deps.form) return;
+      node.dataset.rank = String(rank);
+      const kids = Array.from(deps.form.children || []);
+      const next = kids.find((k) => k !== node && !(k.dataset && Number(k.dataset.rank) > 0 && Number(k.dataset.rank) <= rank));
+      if (next) deps.form.insertBefore(node, next); else deps.form.append(node);
+    };
     const link = (cls, words, href) => {
       const a = el('a', cls, words);
       a.href = '#';
@@ -635,6 +666,36 @@
       paintBand();
     }
 
+    /* ---------- prompt caching turned off ---------- */
+    let cachingOff = null;
+    let cachingBar = null;
+    const cachingClosed = new Set();
+    const storedClosed = (tag) => { try { return typeof localStorage !== 'undefined' && localStorage.getItem(CACHING_KEY + tag) === 'true'; } catch (_) { return false; } };
+    function paintCaching() {
+      const v = cachingView(cachingOff, cachingClosed);
+      if (!v) { if (cachingBar) { cachingBar.remove(); cachingBar = null; } return; }
+      if (!cachingBar) {
+        cachingBar = el('div', 'cl-notice-banner cl-caching-banner');
+        cachingBar.setAttribute('role', 'status');
+        cachingBar.dataset.testid = 'prompt-caching-off-banner';
+        aboveAll(cachingBar, 2);
+      }
+      cachingBar.dataset.tag = v.tag;
+      const close = closeButton(v.tooltip, () => {
+        cachingClosed.add(v.tag);
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(CACHING_KEY + v.tag, 'true'); } catch (_) { /* the host keeps it */ }
+        if (typeof deps.closeNotice === 'function') deps.closeNotice(v.tag);
+        paintCaching();
+      });
+      cachingBar.replaceChildren(icon('warning'), el('span', 'cl-limit-words', v.words), close);
+    }
+    function takeCaching(m) {
+      for (const t of Array.isArray(m.closed) ? m.closed : []) if (CACHING_TAGS.includes(t)) cachingClosed.add(t);
+      for (const t of CACHING_TAGS) if (storedClosed(t)) cachingClosed.add(t);
+      cachingOff = CACHING_TAGS.includes(m.tag) && typeof m.text === 'string' ? { tag: m.tag, text: m.text } : null;
+      paintCaching();
+    }
+
     return {
       handles: (type) => TYPES.includes(type),
       onMessage(m) {
@@ -642,6 +703,7 @@
         if (m.type === 'claudeAuth') takeAuth(m.status);
         else if (m.type === 'claudeLimit') takeLimit(m);
         else if (m.type === 'claudeRefusal') takeRefusal(m);
+        else if (m.type === 'claudeCachingOff') takeCaching(m);
       },
       /* A message was sent: the band goes away, as the panel's does. */
       sent() { if (refusal) { refusal = null; paintBand(); } },
@@ -659,7 +721,7 @@
     };
   }
 
-  return { create, limitWords, limitKey, resetSince, mergedWindows, moreUsageUrl, authView, creditsFollowOf, warningKeyOf, closedIn, graceClaimOf, graceAfter, graceWords,
+  return { create, cachingView, CACHING_KEY, CACHING_TAGS, limitWords, limitKey, resetSince, mergedWindows, moreUsageUrl, authView, creditsFollowOf, warningKeyOf, closedIn, graceClaimOf, graceAfter, graceWords,
     resetLineAt, newLimit, limitTake, limitView, limitClose, limitIdle, limitPass, limitPassAt,
     WORDS, TYPES, TROUBLESHOOTING, UPGRADE, USAGE_SETTINGS, WRAP_UP, AUTH_SHOW_MS, RESET_LINE_AFTER_MS, RESET_LINE_EVERY_MS, ASK_SEND_MS, LIMIT_NAMES, ADMIN_WORDS };
 }));

@@ -13,6 +13,10 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
+ *   - the program's word that a variable turns prompt caching off ('claudeCachingOff' { tag, text, closed }, the
+ *     engine's promptCachingOff event and field; tag '' once it no longer holds), for the warning over the message box,
+ *     with `closed` the tags whose warning Don't show again closed on this computer (claude-notice-kept.js), which the
+ *     page's close of one keeps ('claudeCachingOffClosed' { tag });
  *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
  *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
@@ -199,6 +203,8 @@ const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = re
 const modeLineKept = require('./claude-mode-line-kept');
 /* The usage warnings closed on this computer, for each account. */
 const limitKept = require('./claude-limit-kept');
+/* The warnings closed for good on this computer: that prompt caching is off. */
+const noticeKept = require('./claude-notice-kept');
 /* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
 const UNAVAILABLE = "isn't available in this environment.";
 /* The ways of signing in the sign-in page asks that command for by name: Anthropic Console's, which is not the default. */
@@ -398,13 +404,14 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * env           for checks: the environment the extension runs in
  * modeLineFile  for checks: the file the closed auto mode lines are kept in (claude-mode-line-kept.js fileOf())
  * limitFile     for checks: the file the closed usage warnings are kept in (claude-limit-kept.js fileOf())
+ * noticeFile    for checks: the file the warnings closed for good are kept in (claude-notice-kept.js fileOf())
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), signInUp(), dispose() },
  * or null for a conversation whose engine gives none of this; signInUp() is whether the page shows its sign-in page over
  * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
   addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf(),
-  limitFile = limitKept.fileOf() }) {
+  limitFile = limitKept.fileOf(), noticeFile = noticeKept.fileOf() }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -461,9 +468,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (has('alwaysDeliver')) { const a = read('alwaysDeliver'); say({ type: 'claudeAlwaysDeliver', ...(a && typeof a === 'object' ? a : { scope: '' }) }); }
   }
 
+  /* The warning that prompt caching is off as the program said it (`off`, { tag, text }, or none), with the tags closed
+     for good here. */
+  const cachingOffSays = (off) => {
+    let closed = [];
+    try { closed = noticeKept.closedTags(noticeFile); } catch (_) { closed = []; }
+    return { type: 'claudeCachingOff', tag: off && typeof off.tag === 'string' ? off.tag : '', text: off && typeof off.text === 'string' ? off.text : '', closed };
+  };
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
+    /* Prompt caching turned off, as the program that runs said it before the page opened. */
+    const off = read('promptCachingOff');
+    if (off && typeof off === 'object' && off.tag) say(cachingOffSays(off));
     /* A sign-in command running, or failed, as the page opens. */
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
@@ -1347,6 +1364,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const { type, ...record } = ev;
         say({ type: 'claudeCache', record });
       }
+      /* The program says prompt caching is off, or a new program no longer does: the warning over the message box. */
+      else if (ev.type === 'promptCachingOff') say(cachingOffSays(ev));
       else if (ev.type === 'heldMessage') {
         const { type, ...held } = ev;
         say({ type: 'claudeHeld', held });
@@ -1456,6 +1475,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* The user took the usage banner's offer to ask the organization's admin for more usage. */
       if (msg.type === 'claudeLimitAsk') {
         if (has('requestAdminLimitIncrease')) Promise.resolve().then(() => conv.requestAdminLimitIncrease()).catch((e) => log(`asking the admin for more usage failed: ${messageOf(e)}`));
+        return true;
+      }
+      /* The page's Don't show again on the warning that prompt caching is off: kept closed on this computer. */
+      if (msg.type === 'claudeCachingOffClosed') {
+        if (noticeKept.TAGS.includes(msg.tag)) {
+          try { noticeKept.close(msg.tag, noticeFile); } catch (e) { log(`the closed prompt caching warning could not be kept: ${messageOf(e)}`); }
+        }
         return true;
       }
       /* The page closed one of its auto mode lines: kept closed for this user, for the pages that open later. */

@@ -25,6 +25,11 @@
  *   system model_refusal_fallback   The model refused and the program reran the turn on a fallback model. refusalOf()
  *                      reads which messages it retracted (`retracted_message_uuids`), and refusalWords() builds the
  *                      text of the panel's band.
+ *   system informational, tag prompt_caching_off or prompt_caching_partly_off   The program says that a variable such
+ *                      as DISABLE_PROMPT_CACHING, or one for a model family such as DISABLE_PROMPT_CACHING_OPUS, turns
+ *                      prompt caching off, for every model or for some (the second tag). The program decides it and
+ *                      words it; cachingOffOf() reads the tag and the words. The panel shows them in a warning over
+ *                      the message box, not as a line in the conversation, until the program ends.
  */
 const fs = require('fs');
 const path = require('path');
@@ -281,6 +286,16 @@ function noticeOf(msg) {
   return { key: msg.key, text: str(msg.text, 2000).trim(), id: str(msg.uuid, 200) };
 }
 
+/* The tags of the informational messages that say prompt caching is off: for every model, and for some. */
+const CACHING_OFF_TAGS = Object.freeze(['prompt_caching_off', 'prompt_caching_partly_off']);
+/* Reads such a message as { tag, text }, its words with their bidirectional controls written out, as the panel's
+   warning shows them; null for any other message and for one without words. */
+function cachingOffOf(msg) {
+  if (!msg || msg.type !== 'system' || msg.subtype !== 'informational' || !CACHING_OFF_TAGS.includes(msg.tag)) return null;
+  const text = plainWords(msg.content, 2000).trim();
+  return text ? { tag: msg.tag, text } : null;
+}
+
 /* What Claude Code's panel says when the program refused fast mode because no usage credits are available. If fast
    mode was turned off, it shows the program's text followed by FAST_OFF_AFTER, or FAST_OFF when there is no text. If
    fast mode could not be turned off, it shows FAST_STILL_ON. */
@@ -375,4 +390,4 @@ function refusalWords(r, models = []) {
 }
 
 module.exports = { NO_AUTH, SIGN_IN_FAILED, TROUBLESHOOTING, authStatusOf, sameAuth, createStartClock, rateLimitOf, windowsOf, withWindows, heldWindows, windowsOfUsage, WINDOWS, LIMIT_TYPES,
-  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };
+  creditOfferOf, adminOfferOf, ADMIN_ASK, adminAskRequest, FABLE_CREDITS, onFable, NOTICE_KEYS, noticeOf, CACHING_OFF_TAGS, cachingOffOf, FAST_OFF_AFTER, FAST_OFF, FAST_STILL_ON, fastOffWords, hybridWords, writeFastModeOff, refusalOf, refusalWords };

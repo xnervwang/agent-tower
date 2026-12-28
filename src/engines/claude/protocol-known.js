@@ -81,7 +81,7 @@ const SYSTEM_SUBTYPES = Object.freeze({
   elicitation_complete: { ignored: 'an MCP server says a link it asked to open is done with; the card waits for the user\'s "I\'m done, continue" (program-dialogs.js mcpFormOf), as the Claude Code panel\'s does' },
   permission_denied: { ignored: 'a call refused without asking; its tool result says so, and the call is drawn with it' },
   mirror_error: { ignored: 'written by the Agent SDK\'s own session store, which the engine does not use' },
-  informational: { in: 'mapper.js', handled: 'a notice event, a prompt a hook blocked, and the model the organization\'s settings refused (conversation.js)' },
+  informational: { in: 'mapper.js', handled: 'a notice event, a prompt a hook blocked, and the model the organization\'s settings refused (conversation.js); one that says prompt caching is off is the warning over the message box (extras.js promptCachingOff)' },
   session_writes_lost: { ignored: 'the disk was full as the program exited; the Agent SDK says it is safe to ignore' },
 });
 
