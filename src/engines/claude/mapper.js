@@ -720,13 +720,14 @@ const SHOWN_TAGS = new Set(['brass_thimble', 'managed_mcp_arrived']);
  * itself gives, with `title` its first line, `text` all of it, and `level` the program's level ('warning', 'error').
  * Its `id` is made of the time the program gives it and its words, which the message and the transcript's record of it
  * share, their uuids being different. null for one the panel leaves out: of level 'info' and no tag of SHOWN_TAGS,
- * with no words, or a message a hook blocked (promptBlockedOf()).
+ * with no words, a message a hook blocked (promptBlockedOf()), or one that says prompt caching is off, which the panel
+ * shows in a warning over the message box instead (program-notes.js cachingOffOf(), extras.js).
  */
 function noticeLine(msg, { at } = {}) {
   const m = msg && typeof msg === 'object' ? msg : null;
   if (!m || m.type !== 'system' || m.subtype !== 'informational' || typeof m.content !== 'string') return null;
   const text = m.content.trim();
-  if (!text || (m.level === 'info' && !SHOWN_TAGS.has(m.tag))) return null;
+  if (!text || (m.level === 'info' && !SHOWN_TAGS.has(m.tag)) || notes.CACHING_OFF_TAGS.includes(m.tag)) return null;
   if (promptBlockedOf(m.content, m.prompt_submit_outcome || m.promptSubmitEnding)) return null;
   const title = text.split('\n').map((l) => l.trim()).find(Boolean);
   const ev = { type: 'other', kind: 'localCommand', title, text, status: 'done', at };

@@ -18,6 +18,8 @@
  *   test/childDone { threadId }    it finishes: idle, and its completed activity in the parent's ended turn
  * and thread/list for ancestorThreadId <parent>, which gives the sub-agent with its status now.
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 const kids = new Map();
 
 const spawn = (parent) => ({ subAgent: { thread_spawn: { parent_thread_id: parent, depth: 1, agent_path: '/root/verify_totals', agent_nickname: 'Boyle', agent_role: null } } });
@@ -27,7 +29,7 @@ function handle(method, p, fake) {
   if (method === 'thread/start' && p.cwd === '/fresh') {
     const t = { ...fake.thread(fake.uuid(), '/fresh'), preview: '' };
     fake.threads.set(t.id, t);
-    reply({ thread: t, model: p.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+    reply({ thread: t, model: p.model || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
     return true;
   }
   if (method === 'turn/start') {

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Where a new chat tab goes among the window's editor groups (agentTower.chat.lockEditorGroups, chat/src/host/chat-group.js
- * placeChat): on, as by default, a group of its own beside the file, which is locked once the tab is in it; off, the first
- * group, with nothing locked.
+ * placeChat): on, as by default, a group of its own beside the file, which is locked once the tab is in it, and later the
+ * group that holds chat tabs, even once a file is among them; off, the first group, with nothing locked.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -62,6 +62,9 @@ test('lockEditorGroups: off, a new conversation opens in the first group; on, as
   assert.deepStrictEqual([opened.pop(), locks()], [vscode.ViewColumn.Beside, 1], 'on by default: a new group beside the file, locked');
   await control.state.handlers['agentTower.chat.newConversation']();
   assert.deepStrictEqual([opened.pop(), locks()], [2, 2], 'the next one joins that group of chats, locked again, which leaves a locked group locked');
+  control.groups[1].tabs.push({ label: 'b.txt', input: new vscode.TabInputText(vscode.Uri.file('/w/b.txt')), isActive: false, group: control.groups[1] });
+  await control.state.handlers['agentTower.chat.newConversation']();
+  assert.deepStrictEqual([opened.pop(), locks()], [2, 2], 'with a file among them, the chat tabs\' group still takes it, and is not locked again');
 });
 
 test('the new group is locked also when the window\'s tabs show the chat tab only after vscode.openWith resolved', async () => {

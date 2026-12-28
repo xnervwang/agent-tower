@@ -2902,7 +2902,9 @@ ${files.scripts}
         const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
           ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}), ...(c.filterOnly === true ? { filterOnly: true } : {}),
-          ...(c.slashOnly === true ? { slashOnly: true } : {}) };
+          ...(c.slashOnly === true ? { slashOnly: true } : {}),
+          /* A Codex page's Goal row that stands for Persistent mode (src/host/codex-composer.js goalCommand). */
+          ...(c.persistent === true ? { persistent: true } : {}) };
       });
     /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
     const version = String(this.read('programVersion', '') || '').trim();

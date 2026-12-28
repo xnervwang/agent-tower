@@ -3283,8 +3283,10 @@
       if (SUBMENUS[it.name] && it.page && (it.name !== 'model' || officialModel())) row.append(icon('chevron-right'));
       /* /approve's list of denials and /persistent's of models open over the message box from the composer's part
          (media/codex-composer.js), with › on their rows as on Codex's: /persistent's while it lists models
-         ('codexPersistent' { submenu }), not where the conversation's own model is put on straight away. */
-      else if (it.page && (it.name === 'approve' || (it.name === 'persistent' && persistentSub))) row.append(icon('chevron-right'));
+         ('codexPersistent' { submenu }), not where the conversation's own model is put on straight away; and so does
+         Goal's while it stands for Persistent mode (`persistent`, media/page-extras.js bareGoal), as Codex's Goal then
+         takes Persistent mode's list. */
+      else if (it.page && (it.name === 'approve' || ((it.name === 'persistent' || (it.name === 'goal' && it.persistent === true)) && persistentSub))) row.append(icon('chevron-right'));
     }
     let persistentSub = false;
     window.addEventListener('message', (ev) => {

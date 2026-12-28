@@ -6,7 +6,8 @@
 'use strict';
 /*
  * A model's requests about Agent Tower's scheduled tasks: make one that sends a prompt to this conversation at the times
- * it names (create), list this conversation's (list), change one (update) or stop one (delete). The Codex plugin's
+ * it names (create), list this conversation's (list), change one (update) or delete one (delete: one this conversation
+ * made is removed; one that only sends to it is paused, and the user asked whether to delete it). The Codex plugin's
  * schedule_* tools, the OpenCode plugin's and Claude Code's schedule-task.js call request() with the tool's parameters as
  * the model gave them; Agent Tower's conversation host carries the request out (its src/agent-host/schedule-requests.js),
  * once it has found that very call in the conversation the request names, so a request in another conversation's name
@@ -62,7 +63,9 @@ const UNCLEAR = 'Unclear whether it was done: the background process took the re
 const APPROVAL = 'It does not run until the user approves it in Agent Tower\'s Scheduled tasks view, where they may also reject '
   + 'it; say so in your reply. The list of this conversation\'s tasks says whether they have: list them to find out, and do not '
   + 'ask the user.';
-const DONE = ['submitted', 'changed', 'listed', 'stopped'];
+const DONE = ['submitted', 'changed', 'listed', 'stopped', 'deleted'];
+/* What a list says that delete does, under the tasks. */
+const DELETE_DOES = 'delete removes a task made by this conversation; any other it pauses, and Agent Tower asks the user whether to delete it.';
 
 const WIN = process.platform === 'win32';
 
@@ -287,7 +290,9 @@ function readAnswer(p) {
 
 /**
  * Writes the request and waits for the host's answer: an object with "outcome" ("submitted", "changed", "listed",
- * "stopped" or "refused" from the host; "untaken", "unclear" or "failed" from here) and "reason".
+ * "deleted", "stopped" or "refused" from the host; "untaken", "unclear" or "failed" from here) and "reason". A "stopped"
+ * answer says in "waitsForUser" whether the task now waits for the user to delete it or keep it; an earlier host's says
+ * nothing of it.
  */
 function request(op, caller, call, { via = 'tool', zone = '', wait = WAIT, claimed_wait = CLAIMED_WAIT, env = null } = {}) {
   if (!OPS.includes(op)) return { outcome: 'refused', reason: `there is no ${pyRepr(op)}; use create, list, update or delete` };
@@ -338,6 +343,8 @@ function taskLine(t) {
   let state = or(get(t, 'status'), 'active');
   if (get(t, 'approval') !== 'approved') {
     state = state === 'pending' || get(t, 'approval') === 'pending' ? 'waiting for the user\'s approval' : `${pyStr(state)}, ${pyStr(get(t, 'approval'))}`;
+  } else if (state === 'paused' && get(t, 'pausedReason') === 'model') {
+    state = 'approved, paused at this conversation\'s request until the user deletes it or keeps it';
   } else if (state === 'paused' && truthy(get(t, 'pausedReason'))) {
     state = `approved, paused: ${pyStr(get(t, 'pausedReason'))}`;
   } else if (typeof state === 'string') {
@@ -367,6 +374,15 @@ function describe(result, op) {
   if (outcome === 'submitted' && op === 'create') return `Submitted: the task "${name()}" (id ${id()}). ${APPROVAL}`;
   if (outcome === 'submitted') return `Submitted: the change to "${name()}" (id ${id()}) is revision ${pyStr(get(r, 'revision'))}. ${APPROVAL}`;
   if (outcome === 'changed') return `Changed: "${name()}" (id ${id()}). Its schedule and prompt are as they were, so it needs no new approval.`;
+  if (outcome === 'deleted') return `Deleted: the task (id ${id()}) was made by this conversation, so it is removed with its runs and does not run again.`;
+  if (outcome === 'stopped' && get(r, 'waitsForUser') === true) {
+    return `Paused: the task (id ${id()}) was not made by this conversation, so it is paused rather than deleted. Agent Tower asks `
+      + 'the user in a notification whether to delete it or keep it; do not ask the user again.';
+  }
+  if (outcome === 'stopped' && get(r, 'waitsForUser') === false) {
+    return `Not changed: the task (id ${id()}) is ${pyStr(or(get(r, 'status'), 'not active'))} and does not run now; it stays in the `
+      + 'Scheduled tasks view, where the user can delete it.';
+  }
   if (outcome === 'stopped') {
     return `Stopped: the task (id ${id()}) is paused and runs no more; it stays in the Scheduled tasks view, where the user `
       + 'can resume or delete it.';
@@ -374,7 +390,7 @@ function describe(result, op) {
   if (outcome === 'listed') {
     const tasks = pyIter(or(get(r, 'tasks'), [])).filter(isDict);
     if (!tasks.length) return 'No scheduled task was made by this conversation or sends to it.';
-    return ['Scheduled tasks made by this conversation or sending to it:', ...tasks.map(taskLine)].join('\n');
+    return ['Scheduled tasks made by this conversation or sending to it:', ...tasks.map(taskLine), DELETE_DOES].join('\n');
   }
   if (outcome === 'unclear') return reason;
   return `Not done: ${reason ? `${reason.replace(/\.+$/, '')}.` : outcome || 'no answer'}`;

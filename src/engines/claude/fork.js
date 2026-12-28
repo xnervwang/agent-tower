@@ -21,7 +21,8 @@
  * Each copied message keeps its file checkpoint: its snapshot, with the later records' deltas the copy holds folded in
  * and those of the records after the copy's end taken out, under the message's new uuid, and the backup files it names
  * linked (else copied) into the copy's own file-history folder. A rewind in the copy so changes only what the copy's
- * messages changed.
+ * messages changed. The copies of the files the original's commands changed up to the copy's last message go with them
+ * (command-changes.js inheritCopies()), as Claude Code's panel gives them to a fork.
  *
  * Also written: the title, the original's with " (fork)" after it unless the copy takes the original's place (a rewind),
  * kept as a name the user gave when the original has one, else as a generated title; the summary of the last record;
@@ -752,6 +753,10 @@ async function copyRecords(all, { file, configDir, sourceId, before = '', at = '
     const leaf = written[written.length - 1];
     const leafId = leaf.uuid;
     const stampedFrom = timeOf(shown[shown.length - 1]);
+    /* The copies the original kept of the files its commands changed, up to the copy's last message
+       (command-changes.js). */
+    await require('./command-changes').inheritCopies({ configDir, from: sourceId, to: id, until: Number.isNaN(stampedFrom) || stampedFrom <= 0 ? Infinity : stampedFrom, log })
+      .catch((e) => log(`the copies of the original's command changes could not be given to the copy: ${e.message}`));
     const times = new Map(Number.isNaN(stampedFrom) || stampedFrom <= 0 ? [] : [[leafId, stampedFrom]]);
     const ended = takesPlace ? endedIn(d) : null;
     const stop = tasksOf(written).filter((x) => (ended ? ended.has(x) : true));

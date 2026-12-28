@@ -41,8 +41,10 @@
  * one that sends a queued message now) withdraws it with a control_cancel_request, as the program does when its turn
  * is interrupted, and
  * `end(text, extra)`, which ends the turn with its result;
- * and `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
- * and returns their texts.
+ * `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
+ * and returns their texts; `hooks(event, tool)`, the callback ids of the hooks the engine's initialize request gave for
+ * that hook event whose matcher takes the tool's name, which the turn calls with hook_callback requests through `ask`,
+ * as the program calls them around a call; `mode()`, the permission mode the session is in; and `sessionId`.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
@@ -56,7 +58,12 @@
  * --version and exits at once in either case, reading nothing from its input. With CLAUDE_STAND_IN_PLUGINS, the JSON of
  * an array of installed plugins as `claude plugin list --json` lists them, it answers that command with them (and no
  * plugin to install), `claude plugin marketplace list --json` with no marketplace, and `claude plugin enable` or
- * `disable` with the result line the program prints for one that went (pluginAnswer), changing nothing.
+ * `disable` with the result line the program prints for one that went (pluginAnswer), changing nothing. With it,
+ * CLAUDE_STAND_IN_AVAILABLE, the JSON of an array of plugins to install as `--available` lists them ({ pluginId, name,
+ * marketplaceName, ... }), gives those instead of none, and CLAUDE_STAND_IN_MARKETPLACES, the JSON of an array of
+ * marketplaces as `claude plugin marketplace list --json` lists them ({ name, source, repo | url | path }), those.
+ * `claude auth status --json` prints the status of the profile CLAUDE_STAND_IN_PROFILE names, when it exports
+ * `authStatus()`, else that of no sign-in, as the program prints it with an empty config folder (authAnswer).
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
  * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
@@ -214,14 +221,29 @@ function pluginAnswer(args) {
   if (args[1] === 'list') {
     let installed = [];
     try { installed = JSON.parse(process.env.CLAUDE_STAND_IN_PLUGINS); } catch (_) { installed = []; }
-    return `${JSON.stringify({ installed: Array.isArray(installed) ? installed : [], available: [] })}\n`;
+    const listed = (name) => { try { const v = JSON.parse(process.env[name] || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+    return `${JSON.stringify({ installed: Array.isArray(installed) ? installed : [], available: args.includes('--available') ? listed('CLAUDE_STAND_IN_AVAILABLE') : [] })}\n`;
   }
-  if (args[1] === 'marketplace' && args[2] === 'list') return '[]\n';
+  if (args[1] === 'marketplace' && args[2] === 'list') {
+    try { const m = JSON.parse(process.env.CLAUDE_STAND_IN_MARKETPLACES || '[]'); return `${JSON.stringify(Array.isArray(m) ? m : [])}\n`; } catch (_) { return '[]\n'; }
+  }
   if (args[1] === 'enable' || args[1] === 'disable') {
     const plugin = String(args[args.indexOf('--') + 1] || '');
     return `${JSON.stringify({ command: args[1], plugin, outcome: 'ok', nonce: process.env.CLAUDE_CODE_RESULT_NONCE || '' })}\n`;
   }
   return '';
+}
+
+/* What `claude auth status --json` prints: the profile's `authStatus()`, else no sign-in. */
+function authAnswer() {
+  const name = process.env.CLAUDE_STAND_IN_PROFILE || '';
+  let status = null;
+  try {
+    const file = path.join(PROFILES_DIR, `${name}.js`);
+    const p = NAME.test(name) && fs.existsSync(file) ? require(file) : null;
+    if (p && typeof p.authStatus === 'function') status = p.authStatus();
+  } catch (_) { status = null; }
+  return `${JSON.stringify(status && typeof status === 'object' ? status : { loggedIn: false, authMethod: 'none', apiProvider: 'firstParty', loginExpiresAt: null })}\n`;
 }
 
 function main() {
@@ -241,6 +263,7 @@ function main() {
   if (!args.includes('--input-format')) {
     if (args.includes('--version')) process.stdout.write(`${VERSION} (Claude Code)\n`);
     else if (args[0] === 'plugin' && process.env.CLAUDE_STAND_IN_PLUGINS) { process.stdout.write(pluginAnswer(args), () => process.exit(0)); return; }
+    else if (args[0] === 'auth' && args[1] === 'status') { process.stdout.write(authAnswer(), () => process.exit(0)); return; }
     process.exit(0);
   }
 
@@ -354,6 +377,13 @@ function main() {
   };
   /* Control requests the stand-in sends the engine, by request_id, until their control_response comes. */
   const asked = new Map();
+  /* The engine's initialize request, whose hooks a turn calls. */
+  let initRequest = null;
+  const hooksFor = (event, tool) => {
+    const list = initRequest && initRequest.hooks && Array.isArray(initRequest.hooks[event]) ? initRequest.hooks[event] : [];
+    const takes = (m) => { try { return new RegExp(`^(?:${m || '.*'})$`).test(tool); } catch (_) { return false; } };
+    return list.filter((h) => h && takes(h.matcher)).flatMap((h) => (Array.isArray(h.hookCallbackIds) ? h.hookCallbackIds : []));
+  };
   const ask = (request) => new Promise((resolve) => {
     const requestId = id('req');
     asked.set(requestId, resolve);
@@ -399,6 +429,7 @@ function main() {
       return got.map(textOf);
     };
     const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: modelNow(),
+      hooks: hooksFor, mode: () => permissionMode, sessionId,
       end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
     if (!ended) end('');
@@ -487,6 +518,7 @@ function main() {
   };
   const onControl = (m, released = false) => {
     const req = m.request || {};
+    if (req.subtype === 'initialize') initRequest = req;
     if (!released && hold && req.subtype === hold[1] && (held.length || !fs.existsSync(hold[2]))) { holdControl(m); return; }
     if (req.subtype === 'set_permission_mode' && req.mode === 'bypassPermissions' && !allowsBypass) {
       out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: BYPASS_REFUSED } });

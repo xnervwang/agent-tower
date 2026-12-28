@@ -33,10 +33,13 @@
  *                      the first request with its first answer; a click on the second's card leaves the focus on its
  *                      Allow once, where Enter answers it; the third is answered by a click on its first button; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
- *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
+ *                      Keep manual approvals putting the box back; the Status card with the conversation's id and, as
+ *                      the stand-in's model provider reports its own spend for the thread, Monthly spend in place of
+ *                      the rate limits with the share left, what was spent of the limit and when it resets; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
  *                      the model button's effort in the page's quiet ink, the colour of a call row's name, as the Claude
- *                      Code panel draws its own.
+ *                      Code panel draws its own; once the spend passes 85% of the limit, Codex's warning over the
+ *                      message box, which Dismiss puts away.
  */
 const fs = require('fs');
 const os = require('os');
@@ -88,17 +91,39 @@ function standDir() {
 function letAsk(n) {
   fs.writeFileSync(`${standDir().go}.${n}`, '');
 }
+/* What the stand-in's model provider reports of its spend for a thread from now on: `used` dollars of a $5.00 limit
+   (spendFile(), which handle() below answers a thread's account/rateLimits/read with), or nothing again with null. */
+const SPEND_LIMIT = 5;
+const SPEND_RESET_SEC = 1798761600;
+const spendFile = () => `${standDir().go}.spend`;
+function setSpend(used) {
+  if (used === null) { fs.rmSync(spendFile(), { force: true }); return; }
+  const left = Math.round((1 - used / SPEND_LIMIT) * 100);
+  fs.writeFileSync(spendFile(), JSON.stringify({ accountId: null, rateLimits: { limitId: 'window-gateway', limitName: 'Window gateway', normalModelSlug: null, primary: null,
+    secondary: null, credits: null, individualLimit: { unit: 'usd', limit: SPEND_LIMIT.toFixed(2), used: used.toFixed(2), remainingPercent: left, resetsAt: SPEND_RESET_SEC },
+    spendControlReached: false, planType: null, rateLimitReachedType: null }, rateLimitsByLimitId: null, ordinaryUsageAllowed: null, rateLimitResetCredits: null, rateLimitUpsell: null }));
+}
+/* The model provider's spend banner over the message box, or null. */
+function readSpendBanner() {
+  const b = document.querySelector('#dock .cx-spend');
+  if (!b) return null;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  return { title: text(b.querySelector('.cx-upsell-title')), desc: text(b.querySelector('.cx-upsell-desc')), buttons: [...b.querySelectorAll('button')].map(text),
+    icon: !!b.querySelector('.codicon-dashboard'), beforeBox: !!(b.compareDocumentPosition(document.getElementById('composer')) & Node.DOCUMENT_POSITION_FOLLOWING) };
+}
+
 /* The requests the stand-in was sent, { method, params } each. */
 function requests() {
   try { return fs.readFileSync(standDir().log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
 }
 /* Codex for the window is the stand-in, from now until leave(): its conversations in Codex's Read only mode, or in the
    mode `mode` names (FAKE_CODEX_MODE), such as auto, Codex's default. In auto, Codex's panel counts approvals toward
-   its suggestion of Approve for me. */
-async function standIn(t, { mode = '' } = {}) {
+   its suggestion of Approve for me. Its conversations run on the openai model provider, as a ChatGPT sign-in's do, or
+   on the one `provider` names (FAKE_CODEX_THREAD_PROVIDER), such as a gateway that reports its own spend. */
+async function standIn(t, { mode = '', provider = '' } = {}) {
   const s = standDir();
   const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go,
-    ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } };
+    ...(mode ? { FAKE_CODEX_MODE: mode } : {}), ...(provider ? { FAKE_CODEX_THREAD_PROVIDER: provider } : {}) } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
 /* Closes the tab of the new conversation `id`, by the id it is named by, and of the conversation its page `frame` now
@@ -869,7 +894,8 @@ async function pageStep(t) {
 
 async function turn(t) {
   const { page, ext, check, shot, until, sleep, frameWith } = t;
-  await standIn(t, { mode: 'auto' });
+  /* Its conversation runs on a gateway, whose spend the stand-in reports once setSpend() gives one. */
+  await standIn(t, { mode: 'auto', provider: 'window-gateway' });
   /* Choosing Keep manual approvals below is remembered for every Codex conversation in this VS Code; the step sets it
      back as it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
   const keptManual = typeof ext === 'function' ? await ext('return api.test.keepManualApprovals();').catch(() => null) : null;
@@ -932,13 +958,21 @@ async function turn(t) {
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });
 
 
+  /* The stand-in's provider reports $2.50 of $5.00 spent for the conversation's thread, as a gateway does. */
+  setSpend(2.5);
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
   check(!!d && d.rows.some((r) => r[0] === 'Session/Chat:' && r[1] === d.conversation) && !!d.conversation,
     'once the first message has gone, the Status card\'s Session/Chat row names the conversation by its id', d);
-  await shot('cx-composer-status-begun', { features: ['codex status dialog'], part: EDITOR,
-    expect: 'Right above the message box a card titled "Status" with "Close" at its right; under it, in a monospaced font, "Session/Chat:" with a long id like 01a20000-…, then "Rate limit:" with "Unavailable". The conversation behind it is not dimmed.' });
+  const resetWhen = await chat.evaluate((ms) => `${new Date(ms).toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${new Date(ms).toLocaleTimeString('en-US', { timeStyle: 'short' })}`,
+    SPEND_RESET_SEC * 1000);
+  const spendAt = d ? d.rows.findIndex((r) => r[0] === 'Monthly spend:') : -1;
+  check(spendAt > 0 && d.rows[spendAt][1] === '50% left$2.50 of $5.00 used' && JSON.stringify(d.rows[spendAt + 1]) === JSON.stringify(['', `Resets ${resetWhen}`])
+    && !d.rows.some((r) => r[0] === 'Rate limit:') && requests().some((r) => r.method === 'account/rateLimits/read' && r.params && r.params.threadId === d.conversation),
+  'with the thread\'s provider reporting its spend, the card has Monthly spend in place of the rate limits: the share left, what was spent of the limit, and when it resets under it, as Codex\'s /status', d);
+  await shot('cx-composer-status-begun', { features: ['codex status dialog', 'codex provider spend'], part: EDITOR,
+    expect: `Right above the message box a card titled "Status" with "Close" at its right; under it, in a monospaced font, "Session/Chat:" with a long id like 01a20000-…, then "Monthly spend:" with a short bar half filled, "50% left" and "$2.50 of $5.00 used" in grey, and on the line under it, in grey, "Resets ${resetWhen}". There is no "Rate limit:" row. The conversation behind it is not dimmed.` });
   await page.keyboard.press('Escape');
   await until(() => chat.evaluate(statusGone), 5000);
 
@@ -976,17 +1010,48 @@ async function turn(t) {
     expect: `A Codex conversation of one turn: your "List the files.", a row of the command "ls" and the reply "One file.". The model button under the message box names the model and after it the effort "${inks.effortText || 'Medium'}" in a quieter grey than the model's name, the same grey as the name at the start of the command's row.` });
   await sleep(300);
   await chat.fill('#input', '').catch(() => {});
+
+  /* Past 85% of the limit, Codex's warning over the message box; the page reads the spend again as it gets the focus,
+     and the thread's last reading lasts a few seconds. */
+  setSpend(4.3);
+  const warned = await until(() => chat.evaluate(() => { window.dispatchEvent(new Event('focus')); return null; }).then(() => chat.evaluate(readSpendBanner)), 30000, 1000);
+  check(!!warned && warned.title === 'You\u2019re approaching the Window gateway spending limit'
+    && warned.desc === `You\u2019ve used at least 85% of your monthly limit. It resets on ${resetWhen}.` && warned.buttons.join(' | ') === 'Dismiss' && warned.icon && warned.beforeBox,
+  'once the spend passes 85% of the limit, Codex\'s warning is over the message box: the usage icon, the provider\'s name, the share used, when it resets, and Dismiss', warned);
+  if (warned) {
+    await shot('cx-composer-spend-warning', { features: ['codex provider spend'], part: EDITOR,
+      expect: `Over the message box a banner with round corners: a gauge icon at the left, the bold line "You’re approaching the Window gateway spending limit" and under it in grey "You’ve used at least 85% of your monthly limit. It resets on ${resetWhen}.", and a "Dismiss" button at the right.` });
+    await chat.click('#dock .cx-spend button');
+    const away = await until(() => chat.evaluate(readSpendBanner).then((b) => (b ? null : true)), 5000);
+    await chat.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await sleep(500);
+    check(!!away && !(await chat.evaluate(readSpendBanner)), 'Dismiss puts the warning away, and it does not come back for the same limit and month', await chat.evaluate(readSpendBanner));
+  }
+  setSpend(null);
   await leave(t, startId, chat);
 }
 
 /* For the stand-in app-server, which loads this file with the others of FAKE_CODEX_EXTRA: the window's list of Codex
    conversations is empty. The stand-in's own list has one waiting for an approval, whose notice would sit over the
-   pictures; asked for a folder or for a conversation's sub-agents, the stand-in answers as it does. */
+   pictures; asked for a folder or for a conversation's sub-agents, the stand-in answers as it does. A thread's rate
+   limits are the model provider's spend setSpend() left, while it left one. */
 function handle(method, params, fake) {
+  if (method === 'account/rateLimits/read' && params && params.threadId && process.env.APPROVALS_GO) {
+    let given = null;
+    try { given = JSON.parse(fs.readFileSync(`${process.env.APPROVALS_GO}.spend`, 'utf8')); } catch (_) { given = null; }
+    if (given) { fake.reply(given); return true; }
+    return false;
+  }
   if (method !== 'thread/list' || (params && (params.ancestorThreadId || params.cwd))) return false;
   fake.reply({ data: [], nextCursor: null });
   return true;
 }
 
+/* The turn step, which leaves the stand-in's provider reporting no spend however it ends, so that no later step that
+   loads this file into its stand-in (standIn()) is given one. */
+async function turnStep(t) {
+  try { return await turn(t); } finally { setSpend(null); }
+}
+
 /* Each step's tab is closed however it ends, by the id it is named by (lib/own-tabs.js). */
-module.exports = { menu: ownTabsClosed(menu), page: ownTabsClosed(pageStep), turn: ownTabsClosed(turn), handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests, letAsk };
+module.exports = { menu: ownTabsClosed(menu), page: ownTabsClosed(pageStep), turn: ownTabsClosed(turnStep), handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests, letAsk };

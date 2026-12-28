@@ -1489,6 +1489,10 @@ function start(context, log, gate, channel, core) {
         /* /reset finds it too, as the program's /clear is also named. */
         if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: ['reset'] });
         if (cxComposer) {
+          /* While Persistent mode stands for Goal, the row says so and /goal with no words puts it on, as in Codex's
+             composer (src/host/codex-composer.js goalCommand); /goal <objective> still sets the goal. */
+          const goal = list.find((c) => c.name === 'goal');
+          if (goal) Object.assign(goal, cxComposer.goalCommand());
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
@@ -1671,6 +1675,13 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
+    /* Every chat page, of any agent, in a tab or the side bar, is one that can put up the core's notifications of the
+       operating system while no VS Code window has the focus (src/system-notices.js); VS Code keeps a hidden one
+       alive (src/host/trust-gate.js). */
+    if (core && core.systemNotices && typeof core.systemNotices.link === 'function') {
+      panel.onDidDispose(core.systemNotices.link({ post: (m) => chat.post(m), webview: panel.webview,
+        from: `${panel.inSidebar === true ? 'the side bar' : 'a tab'} of ${conv.engine || 'a'} chat` }));
+    }
     /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
        their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
     panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
@@ -2907,7 +2918,7 @@ function start(context, log, gate, channel, core) {
      the window starts on its own or for the session list; only such a conversation can be made temporary here
      (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false, goal = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar, or a
        supervisor named: that conversation's alone. Otherwise the router gives it the model and effort of the agent's
@@ -2962,6 +2973,9 @@ function start(context, log, gate, channel, core) {
     /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
        Implement with Codex; the other engines ignore it. */
     if (threadSource) opts.threadSource = String(threadSource);
+    /* `goal`: one started for a goal, whose thread keeps Codex's goal tools, which a new one has off while Persistent mode
+       stands for Goal (the engine's createSession). */
+    if (goal === true && engine === 'codex') opts.goal = true;
     /* The channel its caller picked, such as the one picked on the page of the sidebar's conversation that waited for
        this one's first message (startFromStandby). */
     if (channel) opts.channel = String(channel);
@@ -4951,6 +4965,9 @@ function start(context, log, gate, channel, core) {
   /* The Claude Code engine's editor tools: this window answers for the conversations its chat pages show. */
   subs.push(require('./src/host/claude-ide').answerEditorRequests({ vscode, engine: () => backend.engine('claude'),
     shows: (id) => [...chats].some((c) => c.conversation && c.conversation.id === id), log }));
+  /* The files this window's editor saves, creates, deletes and renames, which the Claude Code engine leaves out of the
+     files a conversation's command changed meanwhile. */
+  subs.push(require('./src/host/claude-editor-files').tellEditorFiles({ vscode, engine: () => backend.engine('claude'), log }));
   /* The Python environments of this window's folders, for the programs the Claude Code engine starts. */
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */

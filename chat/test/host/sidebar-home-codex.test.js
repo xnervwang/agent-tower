@@ -256,7 +256,8 @@ test('the conversation the home page starts runs the model and effort picked; wi
   const goal = cmdsMore();
   const run = goal.c.startInSidebar({ text: 'Make every test pass', goal: true, model: 'codex/gpt-5.5', effort: 'low' });
   await settle();
-  assert.deepEqual(goal.made, [{ engine: '', where: 'sidebar', model: 'codex/gpt-5.5', effort: 'low' }], 'the model and effort as it starts');
+  assert.deepEqual(goal.made, [{ engine: '', where: 'sidebar', model: 'codex/gpt-5.5', effort: 'low', goal: true }],
+    'the model and effort as it starts, started for a goal so that its thread keeps Codex\'s goal tools');
   goal.openNow('cx-1');
   await run;
   assert.deepEqual([goal.delivered, goal.goals], [[['cx-1', '/goal Make every test pass']], [['cx-1', { objective: 'Make every test pass', status: 'active' }, { sentBefore: 1 }]]],

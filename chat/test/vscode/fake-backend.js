@@ -425,6 +425,8 @@ const messageTool = (asked) => pluginScript('message-tool.js', asked);
 /* The plugin's supervise_* tools ({ kind, session, ...the tool's parameters }), with the plans folder as the plugin
    passes it. */
 const superviseTool = (asked) => pluginScript('supervise-tool.js', asked, [path.join(chatHome(), 'plans')], 'Not done');
+/* The plugin's schedule_* tools ({ op, session, call }), with the plans folder as the plugin passes it. */
+const scheduleTool = (asked) => pluginScript('schedule-tool.js', asked, [path.join(chatHome(), 'plans')], 'Not done');
 /* The plugin's set_title tool ({ title, asked }) for `session`, played as the plugin's retitle() plays it
    (chat/opencode-plugin/agent-work-plan/index.js): the request in <plans>/retitle/, then the window's answer beside it,
    in the tool's words. */
@@ -517,6 +519,17 @@ const PROMPTS = [
       { type: 'toolCall', id: call, name: 'message_conversation', input },
       () => messageTool({ kind: 'send', session: t.session, ...input }).then((said) => [
         { type: 'toolResult', id: call, content: said, isError: !/^Sent:/.test(said) }, ...streamText(/^Sent:/.test(said) ? 'Sent.' : 'It was not sent.', 12)]),
+    ];
+  }],
+  /* The plugin's schedule_delete tool: the call, which the conversation host confirms a request by, then what the
+     plugin's script says. */
+  [/^Use the schedule_delete tool to delete the scheduled task ([0-9a-f]{12})\.$/, (m, t) => {
+    const call = t.id('sched');
+    const input = { id: m[1] };
+    return [
+      { type: 'toolCall', id: call, name: 'schedule_delete', input },
+      () => scheduleTool({ op: 'delete', session: t.session, call: input }).then((said) => [
+        { type: 'toolResult', id: call, content: said, isError: /^Not done/.test(said) }, ...streamText(/^Not done/.test(said) ? 'It was not done.' : 'Asked.', 12)]),
     ];
   }],
   /* The plugin's set_title tool, with asked true or without it: the call as the window receives it, then the window's

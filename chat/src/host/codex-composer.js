@@ -17,7 +17,13 @@
  *   speeds       with a sign-in that has them, a slash command for each speed the model offers (Fast, Ultrafast:
  *                serviceTiers), which turns it on, or off again when it is on, and the Speed rows of the model popup
  *   /persistent  Persistent mode, while a model Codex offers takes the "persistent" effort (persistentModels): the
- *                conversation's own model when it does, else the list of those that do, from which the page picks one
+ *                conversation's own model when it does, else the list of those that do, from which the page picks one.
+ *                Meanwhile the page's Goal row stands for it (goalCommand), as Codex's composer has its Goal command
+ *                take Persistent mode's action then, worded "Now uses Persistent mode for long-running tasks": /goal
+ *                with no words puts Persistent mode on, and the message sent next is the task. Not where the
+ *                conversation is on a Cyber or Daybreak model that does not take the effort, where Codex keeps Goal.
+ *                The rule is the engine's (src/engines/codex/model-offers.js standsForGoal), by which a new thread
+ *                starts with Codex's goal tools off, so that the page and the thread never disagree.
  *   the banners  of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
  *                again each time the conversation's model changes, its × and Switch now kept for every conversation in
  *                the extension's global state; and of the account's usage, as Codex's backend words it (rateLimitUpsell)
@@ -52,8 +58,9 @@
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
  * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. src/host/codex-mcp-reauth.js
- * handles the prompt to reconnect an MCP server whose sign-in expired, and src/host/codex-winsandbox.js the banner of
- * Codex's Windows sandbox setup.
+ * handles the prompt to reconnect an MCP server whose sign-in expired, src/host/codex-winsandbox.js the banner of
+ * Codex's Windows sandbox setup, and src/host/codex-spend.js the banner of a model provider's monthly spend near or at
+ * its limit. /status shows that spend in place of the rate limits.
  */
 const fs = require('fs');
 const path = require('path');
@@ -61,8 +68,10 @@ const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
 const { createCodexWinSandbox } = require('./codex-winsandbox');
+const { createCodexSpend } = require('./codex-spend');
 const { createCodexAgents } = require('./codex-agents');
 const { createCodexHooks } = require('./codex-hooks');
+const { standsForGoal } = require('../../../src/engines/codex/model-offers');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -80,6 +89,8 @@ const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'm
 const STATUS = Object.freeze({ name: 'status', description: 'Show chat ID, context usage, and rate limits', icon: 'pulse' });
 const FEEDBACK = Object.freeze({ name: 'feedback', description: 'Send feedback about this chat', icon: 'feedback' });
 const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Keep working on long-running tasks', icon: 'sync' });
+/* The Goal row's words while Persistent mode stands for it, as Codex's composer words its Goal command then. */
+const PERSISTENT_GOAL = 'Now uses Persistent mode for long-running tasks';
 /* /approve, as Codex's composer offers it in Approve for me mode while the conversation has an action automatic review
    denied. */
 const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
@@ -206,7 +217,20 @@ function statusForPage(st) {
     spendCapReached: s.spendCapReached === true,
     why: str(s.why),
     alert: alertForPage(s.alert),
+    spend: spendForPage(s.spend),
   };
+}
+
+/* The model provider's spend for the /status box's Monthly spend row: { name, used, limit, unlimited,
+   remainingPercent, resetsAt (epoch milliseconds, 0 for none), reached }, the amounts as the engine writes them; null
+   for none. */
+function spendForPage(p) {
+  if (!p || typeof p !== 'object' || !str(p.used, 40)) return null;
+  const unlimited = p.unlimited === true;
+  if (!unlimited && !str(p.limit, 40)) return null;
+  const left = Number.isFinite(p.remainingPercent) ? Math.max(0, Math.min(100, Math.round(p.remainingPercent))) : 0;
+  return { name: str(p.name, 200), used: str(p.used, 40), limit: unlimited ? '' : str(p.limit, 40), unlimited, remainingPercent: left,
+    resetsAt: Number.isFinite(p.resetsAt) && p.resetsAt > 0 ? p.resetsAt : 0, reached: p.reached === true };
 }
 
 /* The limit Codex warns of, for the /status box's Alert: { remainingPercent, window }, or null. */
@@ -315,7 +339,7 @@ function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
  * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation; `onModel(model)`
  * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill; `prompts()`
  * gives the messages typed in Codex conversations for Up on the page (src/host/codex-chrome.js).
- * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
+ * Returns { pageCommands(), goalCommand(), runs(name), run(name), onMessage(msg), dispose() }.
  */
 function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null,
   onModel = () => {}, prompts = null } = {}) {
@@ -332,6 +356,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
   /* The banner over the message box while Codex's Windows sandbox is not set up (src/host/codex-winsandbox.js). */
   const winSandbox = createCodexWinSandbox({ conversation, engine, post: say, log });
+  /* The banner over the message box of the model provider's spend near or at its limit (src/host/codex-spend.js). */
+  const spendBanner = createCodexSpend({ conversation, engine, post: say, log });
   /* The conversation's sub-agents for the "@" menu and the background agents panel (src/host/codex-agents.js), and
      Review hooks (src/host/codex-hooks.js). */
   const agents = createCodexAgents({ conversation, engine, post: say, log });
@@ -372,18 +398,26 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
      and Codex's memories feature, which /memories goes with. */
   let speeds = null;
   let persistent = [];
+  /* The model the conversation is on now, as Codex names it; '' when it names none. */
+  const ownModel = () => {
+    try { return String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '').replace(/^codex\//, ''); } catch (_) { return ''; }
+  };
   /* Whether `m`, one of Persistent mode's models, is the conversation's own: by the model the conversation is on now,
      which a change of model sets before Persistent mode is read again for it, so that /persistent typed meanwhile goes
      by the new model; by the engine's mark of that read when the conversation names no model. */
   const ownPersistent = (m) => {
-    let own = '';
-    try { own = String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '').replace(/^codex\//, ''); } catch (_) { own = ''; }
+    const own = ownModel();
     return own ? m.model === own || m.id === own : !!m.current;
   };
+  /* Whether the Goal row stands for Persistent mode: while /persistent is offered, by the engine's rule (standsForGoal),
+     the one by which a new thread starts with Codex's goal tools off, each model of Persistent mode marked `current`
+     as ownPersistent() takes it. */
+  const persistentGoal = () => typeof conversation.usePersistent === 'function'
+    && standsForGoal(persistent.map((m) => ({ ...m, current: ownPersistent(m) })), ownModel());
   let memories = null;
   let reading = null;
   let again = false;
-  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, !!(memories && memories.featureEnabled === true), approvable(), modelRows()]);
+  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, persistentGoal(), !!(memories && memories.featureEnabled === true), approvable(), modelRows()]);
   /* Tells the page its commands changed when what they are made of has. */
   let shownKey = null;
   const tellCommands = () => {
@@ -756,6 +790,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (modelRows()) list.push({ ...REASONING });
       return list;
     },
+    /* What the page's Goal row takes while it stands for Persistent mode: Codex's words for it, and `persistent`, by
+       which the page runs /persistent for /goal with no words; {} otherwise. */
+    goalCommand: () => (persistentGoal() ? { description: PERSISTENT_GOAL, persistent: true } : {}),
     /* Reasoning's list is the page's: the host has nothing to run for it. */
     runs: (name) => name === STATUS.name || name === FEEDBACK.name || name === PERSISTENT.name || name === APPROVE.name || name === MEMORIES.name
       || name === REASONING.name || speedCommands(speeds).some((c) => c.name === name),
@@ -776,12 +813,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (undo && undo.onMessage(msg)) return true;
       if (reauth.onMessage(msg)) return true;
       if (winSandbox.onMessage(msg)) return true;
+      if (spendBanner.onMessage(msg)) return true;
       if (agents.onMessage(msg)) return true;
       if (hookReview.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); winSandbox.ready(); readUpsell(); agents.ready(); hookReview.ready();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); winSandbox.ready(); spendBanner.ready(); readUpsell(); agents.ready(); hookReview.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
         say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: bufferingOff() });
         readDenials();
@@ -852,6 +890,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
       reauth.dispose();
       winSandbox.dispose();
+      spendBanner.dispose();
       agents.dispose();
       hookReview.dispose();
       chrome.dispose();
@@ -874,6 +913,6 @@ function mentionsOf(list) {
   return out;
 }
 
-module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
+module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, spendForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
   speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
-  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES };
+  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES, PERSISTENT_GOAL };

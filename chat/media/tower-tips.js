@@ -276,10 +276,26 @@
       en: ['Set Chat: Transcript Width to full to fill the tab or panel.'],
       zh: ['把 Chat: Transcript Width 设成 full，对话记录占满整个标签页或面板。'],
       'zh-tw': ['把 Chat: Transcript Width 設成 full，對話記錄佔滿整個分頁或面板。'] }),
+    tip('system-notifications', 'notifications.md#notifications-outside-vs-code', ['notifications'], {
+      en: ['Get system notifications while you work in another app.'],
+      zh: ['打开系统通知，人不在 VS Code 里时也能知道对话在等你。'],
+      'zh-tw': ['開啟系統通知，人不在 VS Code 裡時也能知道對話在等你。'] }),
+    tip('model-delete', 'scheduled-tasks-models.md#when-the-model-deletes-a-task', ['scheduledTasks'], {
+      en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
+      zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
+      'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
     tip('answer-log', 'conversations-panel.md#your-answers', ['workPlan', 'conversationsView'], {
       en: ['Answer lists each answer you sent and what became of it.'],
       zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],
       'zh-tw': ['Answer 裡列出你對這個問題發過的每則回答，以及它有沒有送出。'] }),
+    tip('plugin-install', 'claude.md#claude-codes-dialogs-cards-and-commands', [], {
+      en: ['/plugin install name@marketplace jumps to its install.'],
+      zh: ['输入 /plugin install 插件名@市场，直达安装步骤。'],
+      'zh-tw': ['輸入 /plugin install 外掛名@市集，直達安裝步驟。'] }),
+    tip('codex-spend', 'codex.md#what-depends-on-how-codex-is-signed-in', [], {
+      en: ['Codex\'s /status shows your provider\'s monthly spend.'],
+      zh: ['Codex 的 /status 显示服务商报的本月花费。'],
+      'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

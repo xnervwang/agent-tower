@@ -1,0 +1,14 @@
+{
+  "id": "claude-plugin-install-step",
+  "what": "/plugin install <plugin>@<marketplace> and /plugin install <plugin> --marketplace <source> typed in a Claude Code message box open the Plugins dialog on its Plugins tab at that plugin's install step, with its name in the search; a source not added asks to trust it first, and a marketplace not added is said so in a box (held by the unit checks test/parts/96oz-claude-plugin-install-step.js and chat/test/ui/claude-plugin-install-step.test.js)",
+  "steps": [
+    "claude-plugin-install-step"
+  ],
+  "looks": [
+    "claude-plugin-install-step-01-named",
+    "claude-plugin-install-step-02-trust"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -9,12 +9,20 @@
  *   code copy        the copy button of each of an earlier reply's two code blocks, one of two lines and one of one
  *                    line, puts the block's code on the clipboard without a line break at its end, as Codex's panel
  *                    copies it
+ *   /goal alone      with that model listed, "/goal" lists Goal in Codex's words for it then, "Now uses Persistent mode
+ *                    for long-running tasks", with › while the conversation's model does not take the persistent
+ *                    effort; picked, it lists the model that does, as /persistent does, and the box is left empty and
+ *                    not in goal mode; Esc closes the list with nothing picked
  *   Persistent mode  with a model Codex lists that takes the persistent effort, "/persist" lists Persistent mode with
  *                    Codex's words "Keep working on long-running tasks"; picked while the conversation's model does not
  *                    take that effort, it lists the models that do, and the one picked is the conversation's model at
  *                    Persistent, its model pill saying so; picked again it lists nothing and the pill stays. Nothing is
  *                    written into Codex's configuration (config.toml) for it, as Codex's composer does not make it the
  *                    default: the stand-in's log has no config write
+ *   then the task    "/goal" again, the conversation's own model now at Persistent: Goal has no ›, and picked it lists
+ *                    nothing, the box empty and not in goal mode; the message sent next goes to Codex as it is, its
+ *                    turn at the persistent effort, with no goal set (no thread/goal/set in the stand-in's log) and no
+ *                    Sent as goal under it on the page
  * The channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
@@ -29,14 +37,29 @@ const { CODE_THREAD } = require(EXTRA);
 const CHANNEL = 'Codex stand-in';
 const EDITOR = '#workbench\\.parts\\.editor';
 const COPIED = ['x = 1\nprint(x)', 'print("hi")'];
+/* Codex's words for its Goal row while Persistent mode stands for it, and the message sent after /goal. */
+const GOAL_WORDS = 'Goal Now uses Persistent mode for long-running tasks';
+const TASK = 'Keep the monthly totals right';
 
-/* The "/" menu or the list that opens in its place: each row's parts with a space between each two. */
+/* The "/" menu or the list that opens in its place: each row's parts with a space between each two, and whether it
+   has › (`more`). */
 function readMenu() {
   const m = document.getElementById('menu');
   if (!m || m.hidden) return null;
   const text = (n) => (n ? [...n.childNodes].map((c) => c.textContent).join(' ').replace(/\s+/g, ' ').trim() : '');
-  return { rows: [...m.querySelectorAll('.menu-item')].map((n) => ({ text: text(n), lit: n.classList.contains('active') })), input: document.getElementById('input').value };
+  return { rows: [...m.querySelectorAll('.menu-item')].map((n) => ({ text: text(n), lit: n.classList.contains('active'), more: !!n.querySelector('.codicon-chevron-right') })),
+    input: document.getElementById('input').value };
 }
+
+/* The message box: its text, its placeholder, whether it is in goal mode (its Goal mark shown) and whether a menu is
+   open over it. */
+function readBox() {
+  const input = document.getElementById('input');
+  const chip = document.querySelector('.goal-chip');
+  const m = document.getElementById('menu');
+  return { input: input ? input.value : null, placeholder: input ? input.placeholder : null, goalMode: !!chip && !chip.hidden, menu: !!m && !m.hidden };
+}
+const GOAL_PLACEHOLDER = 'Describe your goal, define measurable outcomes for best results';
 
 /* Whether the model pill (readModel) names GPT Long, the model Persistent mode's list offers, at Persistent. The page
    hears of the two in separate messages: the effort with the conversation's options while the switch is made, the
@@ -81,7 +104,25 @@ async function run(t) {
     await shot('cxj1-code-copied', { features: ['codex code block copy'], part: EDITOR,
       expect: 'A Codex conversation tab: "Show me two code blocks" in your message, under it a reply "Two blocks:" with two code blocks, the first headed Python with the lines "x = 1" and "print(x)", the second with the one line print("hi"); the copy button at the top right of each block shows a tick.' });
 
-    // J2. Persistent mode.
+    // J2. /goal with no words while Persistent mode is offered, the conversation's model not taking its effort.
+    const goalRow = (m) => (m ? m.rows.find((r) => /^Goal\b/.test(r.text)) || null : null);
+    const stands = await until(async () => { const m = await slash(chat, 'goal'); const r = goalRow(m); return r && r.text === GOAL_WORDS ? { m, r } : null; }, 20000);
+    check(!!stands && stands.r.more,
+      '"/goal" lists Goal in Codex\'s words while Persistent mode stands for it, Now uses Persistent mode for long-running tasks, with › while the conversation\'s model does not take the persistent effort',
+      stands || await chat.evaluate(readMenu));
+    await page.mouse.move(2, 450);
+    await shot('cxj2-goal-row', { features: ['codex goal no words'], part: EDITOR,
+      expect: 'A Codex conversation tab with "/goal" in its message box and, over the box, the "/" menu with a row "Goal" and the words "Now uses Persistent mode for long-running tasks", a › at the row\'s right end.' });
+    await page.keyboard.press('Enter');
+    const goalList = await until(async () => { const m = await chat.evaluate(readMenu); return m && m.rows.length && !goalRow(m) ? m : null; }, 8000);
+    const goalBox = await chat.evaluate(readBox);
+    check(!!goalList && goalList.rows.length === 1 && /Long/.test(goalList.rows[0].text) && goalBox.input === '' && !goalBox.goalMode && goalBox.placeholder !== GOAL_PLACEHOLDER,
+      "picked, /goal lists the one model that takes the persistent effort, as /persistent does, the box empty and not in goal mode", { list: goalList || await chat.evaluate(readMenu), box: goalBox });
+    await page.keyboard.press('Escape');
+    const goalClosed = await until(async () => { const b = await chat.evaluate(readBox); return b && !b.menu ? b : null; }, 5000);
+    check(!!goalClosed && !goalClosed.goalMode, 'Esc closes the list with nothing picked, the box still not in goal mode', goalClosed || await chat.evaluate(readBox));
+
+    // J3. Persistent mode.
     const before = asked().length;
     const offered = await until(async () => { const m = await slash(chat, 'persist'); return m && m.rows.some((r) => /^Persistent mode\b/.test(r.text)) ? m : null; }, 20000);
     check(!!offered && offered.rows.some((r) => r.text === 'Persistent mode Keep working on long-running tasks'),
@@ -113,6 +154,34 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('cxj3-persistent-on', { features: ['codex persistent mode'], part: EDITOR,
       expect: 'A Codex conversation tab whose model pill under the message box names the model GPT Long, with "Persistent" after its name; no menu is open over the box.' });
+
+    // J4. /goal with no words on the model now at Persistent, then the task.
+    const sentFrom = asked().length;
+    const ownRow = goalRow(await slash(chat, 'goal'));
+    check(!!ownRow && ownRow.text === GOAL_WORDS && !ownRow.more, "with the conversation's own model at the persistent effort, Goal has Codex's words and no ›", ownRow || await chat.evaluate(readMenu));
+    await page.keyboard.press('Enter');
+    await sleep(800);
+    const plain = { box: await chat.evaluate(readBox), model: await chat.evaluate(readModel) };
+    check(!plain.box.menu && plain.box.input === '' && !plain.box.goalMode && plain.box.placeholder !== GOAL_PLACEHOLDER && onPersistent(plain.model),
+      'picked, /goal lists nothing, leaves the box empty and not in goal mode, and the model pill stays at Persistent', plain);
+    await chat.click('#input');
+    await page.keyboard.type(TASK, { delay: 10 });
+    await page.keyboard.press('Enter');
+    /* The turn's words, whatever else Codex is given with them. */
+    const said = (x) => (x.params.input || []).filter((c) => c && c.type === 'text').map((c) => String(c.text || '')).join('\n');
+    const started = await until(() => asked().slice(sentFrom).find((x) => x.method === 'turn/start') || null, 15000);
+    const goalSets = asked().slice(sentFrom).filter((x) => /^thread\/goal\//.test(x.method) && x.method !== 'thread/goal/get');
+    check(!!started && said(started).includes(TASK) && !/^\s*\/goal\b/m.test(said(started)) && started.params.effort === 'persistent' && !goalSets.length,
+      'the message sent next goes to Codex as it is, its turn at the persistent effort, and no goal is set', { started, goalSets });
+    const shown = await until(() => chat.evaluate((t) => {
+      const m = [...document.querySelectorAll('#log .msg.user')].find((n) => n.textContent.includes(t));
+      return m ? { goal: !!m.querySelector('.sent-goal'), text: m.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) } : null;
+    }, TASK), 10000);
+    check(!!shown && !shown.goal, 'on the page the message is yours with no Sent as goal under it', shown);
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    await page.mouse.move(2, 450);
+    await shot('cxj4-goal-task', { features: ['codex goal no words'], part: EDITOR,
+      expect: `A Codex conversation tab whose last message of yours reads "${TASK}", with no "Sent as goal" under it, and what Codex did in the turn after it; no goal bar over the message box, and the model pill under it names GPT Long with "Persistent" after its name.` });
   } finally {
     await call('const id = arg; const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.includes(id)); if (tabs.length) await vscode.window.tabGroups.close(tabs); return tabs.length;',
       CODE_THREAD).catch(() => {});

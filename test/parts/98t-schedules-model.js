@@ -8,8 +8,8 @@
  * its task sends only to the conversation that made it; it waits for the user's approval of that revision, and no run
  * comes before it; it runs no more often than every five minutes; a conversation has at most five of its own that may
  * still run; it ends after seven days unless it says when, and never "never"; the fields of permission, trust and running
- * with VS Code closed are the user's; a model sees and changes only its conversation's tasks; and its delete stops a task
- * rather than removing it. The user's own requests are held to none of this.
+ * with VS Code closed are the user's; a model sees and changes only its conversation's tasks; and its delete removes a task
+ * its conversation made and stops one the user made for it. The user's own requests are held to none of this.
  */
 const path = require('path');
 
@@ -136,7 +136,7 @@ module.exports = async ({ eq, tmp }) => {
     eq(!!m.sched.create({ task: spec({ name: 'Mine' }) }).id, true, 'and the user can make more for it');
     m.sched.reject({ id: ids[0], revision: 1 });
     eq(!!m.sched.create({ task: spec({ name: 'T6' }) }, by(1)).id, true, 'one the user rejected no longer counts');
-    eq(m.sched.remove({ id: ids[1] }, by(1)).stopped, true, 'the model stops one');
+    eq(m.sched.remove({ id: ids[1] }, by(1)), { deleted: true }, 'the model deletes one');
     eq(!!m.sched.create({ task: spec({ name: 'T7' }) }, by(1)).id, true, 'which no longer counts either');
     eq(word(m.sched.create({ task: spec({ name: 'T8' }) }, by(1))), 'limit', 'five that may still run are the most again');
     m.sched.stop();
@@ -194,11 +194,11 @@ module.exports = async ({ eq, tmp }) => {
     m.sched.stop();
   }
 
-  /* ── A model's delete stops the task ── */
+  /* ── A model's delete of a task the user made for its conversation stops the task (98tk-schedules-model-delete.js has
+     the rest of a model's delete) ── */
   {
     const m = await started(make());
-    const { id } = m.sched.create({ task: spec() }, by(1));
-    m.sched.approve({ id, revision: 1 });
+    const { id } = m.sched.create({ task: spec() });
     const r = m.sched.remove({ id }, by(1));
     eq([r.stopped, r.state && r.state.status, r.state && r.state.pausedReason], [true, 'paused', 'model'], 'a model\'s delete pauses the task, saying the conversation asked');
     eq(!!m.store.task(id), true, 'and keeps it');

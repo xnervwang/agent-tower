@@ -41,6 +41,8 @@
  * does, newest first with sortDirection 'desc' and oldest first otherwise (test/fake-codex/longhist.js).
  */
 const fs = require('fs');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const WORD = 'Jump watch';
 const T0 = 1797000000;
@@ -92,7 +94,7 @@ const shown = ({ place, ...t }, full) => ({ ...t, items: full ? t.items : [], it
 function threadOf(id, turns) {
   const name = id === THREADS.SHORT ? 'Short one' : id === THREADS.LONG ? 'Long one' : id === THREADS.COMPACT ? 'Compacted one' : 'Running one';
   return { id, sessionId: id, preview: 'Message 1', name, cwd: '/w', createdAt: T0, updatedAt: T0 + 4000, recencyAt: T0 + 4000,
-    status: id === THREADS.RUNNING ? { type: 'active', activeFlags: [] } : { type: 'idle' }, model: 'gpt-test', modelProvider: 'test', source: 'vscode', path: null,
+    status: id === THREADS.RUNNING ? { type: 'active', activeFlags: [] } : { type: 'idle' }, model: 'gpt-test', modelProvider: PROVIDER, source: 'vscode', path: null,
     historyMode: 'paginated', turns };
 }
 
@@ -104,7 +106,7 @@ function openThread(method, params, fake) {
   if (!known(id)) return false;
   const all = turnsOf(id);
   if (method === 'thread/resume') {
-    fake.reply({ thread: threadOf(id, params.excludeTurns ? [] : all.map((t) => shown(t, true))), model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium',
+    fake.reply({ thread: threadOf(id, params.excludeTurns ? [] : all.map((t) => shown(t, true))), model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium',
       approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
     if (id === THREADS.RUNNING && !goingOn.has(id)) {
       goingOn.add(id);

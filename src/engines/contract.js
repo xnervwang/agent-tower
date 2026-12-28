@@ -166,12 +166,14 @@
  *                              Codex makes or removes the conversation's lock file, and when what one not open here left
  *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
  *                              change, which it looks at every few seconds.
- *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders? },
+ *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders?, goal? },
  *                              `model` without the engine's prefix and `channel` a name from ctx.channels(). The program
  *                              may start only when the first message is sent. `folders`, the window's, are where
  *                              Antigravity's conversation works besides `cwd` (agy's additionalDirectories); the others
- *                              ignore them. `temporary` true starts a temporary
- *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
+ *                              ignore them. `goal` true, for a conversation started for a goal, keeps Codex's goal
+ *                              tools on in its thread, which a new one has off while Persistent mode stands for Goal
+ *                              (src/engines/codex/model-offers.js); the other engines ignore it. `temporary` true starts
+ *                              a temporary conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it. Codex's given no folder ('' or '/', as the window has none open) is a
  *                              conversation for which no thread is started and whose every message is refused, as
@@ -455,11 +457,19 @@
  *     statusInfo(sessionId, { model? })   { sessionId, threadIds, channel, context: { used, window, percentLeft } | null,
  *                              limits: [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
  *                              resetsAt }], alert: { severity: 'warning' | 'blocked', usedPercent, remainingPercent,
- *                              windowMins, window, resetsAt } | null, reached, spendCapReached, rateLimitUpsell, why }:
+ *                              windowMins, window, resetsAt } | null, reached, spendCapReached, rateLimitUpsell, why, spend }:
  *                              what Codex's /status shows: the main limit's windows with a length and those of the limit
  *                              named for the conversation's model (or `model`); `section` heads that limit's windows,
  *                              `resetsAt` is epoch milliseconds (0 when Codex gave none), `alert` the window nearly used
- *                              up, `why` says why there are no limits
+ *                              up, `why` says why there are no limits; `spend` the model provider's spend this month as
+ *                              providerSpend() gives it, or null, which takes the place of the limits and the alert
+ *     providerSpend(o)         { channel, spend }: for the conversation `o` names (its id, or { sessionId?, fresh?,
+ *                              channelFresh? }),
+ *                              the spend of a model provider that reports its own usage, where Codex's page reads the
+ *                              provider's usage for it: { provider, name, used, limit, unlimited, remainingPercent,
+ *                              usedPercent, resetsAt, reached }, the amounts in US dollars as Codex writes them (limit ''
+ *                              with none), or null; the conversation's own spend read anew with `fresh`, and its
+ *                              channel's reading too with `channelFresh`
  *     authState(o)             { channel, authMethod: 'chatgpt' | 'apikey' | 'personalAccessToken' | 'amazonBedrock' |
  *                              'gcp' | null, openAIAuth, requiresAuth, email, planType, planName, workspace, userId }: how
  *                              the channel is signed in, as Codex's page tells its menus; changes come as

@@ -100,7 +100,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Work plan](docs/work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](docs/plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](docs/conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands
-- [Notifications and the status bar](docs/notifications.md): when Agent Tower tells you a conversation needs you
+- [Notifications and the status bar](docs/notifications.md): which conversations need you, when VS Code notifies you and how to get system notifications while you work in another app
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed

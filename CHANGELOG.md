@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.3 - 2026-12-28
+
+### Changes
+
+- On Codex pages, a long-running MCP tool call now shows its latest progress message, such as `Scanning 12 of 30 partitions`, beside its name. The message goes away when the result arrives or the turn ends.
+
 ## 2.19.2 - 2026-12-28
 
 ### Fixes
