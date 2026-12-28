@@ -214,11 +214,11 @@ async function run(t) {
     if (check(!!newRow, `${NAME}: the view lists the task that starts new conversations`, newRow)) {
       await k.act(g, nid, 'history');
       const other = await until(async () => {
-        for (const fr of w.page.frames()) { try { if (await fr.evaluate(() => (document.querySelector('.hist h1') || {}).textContent === 'New each time')) return fr; } catch (_) { /* detached */ } }
+        for (const fr of w.page.frames()) { try { if ((await fr.evaluate(readHistory)).name === 'New each time') return fr; } catch (_) { /* detached */ } }
         return null;
       }, 20000, 250);
       const shown = other ? await until(async () => { const r = await other.evaluate(readHistory).catch(() => null); return r && r.rows.length === 1 ? r : null; }, 20000) : null;
-      check(!!shown && shown.rows[0].open && shown.count === '1 run', `${NAME}: its tab shows its run with Open Conversation`, shown);
+      check(!!shown && shown.rows[0].open && shown.count === '1 run' && shown.number === '#2', `${NAME}: its tab, headed #2, the host having numbered the task it found without one, shows its run with Open Conversation`, shown);
       if (other) await other.click('a.open-run', { timeout: 5000 }).catch(() => other.evaluate(() => { const a = document.querySelector('a.open-run'); if (a) a.click(); }));
       const opened = await until(() => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg && x.isActive);`, c.id).then((x) => x || null, () => null), 30000, 500);
       check(!!opened, `${NAME}: Open Conversation opens the conversation the run started`, await k.tabs());

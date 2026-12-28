@@ -50,8 +50,9 @@ function read() {
   const rows = sec ? [...sec.querySelectorAll('.map-item')].map((it) => ({
     key: it.dataset.key || '', num: text(it.querySelector('.map-sched-num')), name: text(it.querySelector('.map-name')), lines: [...it.querySelectorAll('.map-meta')].map(text), title: (it.querySelector('.map-card') || {}).title || '',
     freq: text(it.querySelector('.map-sched-freq')),
-    /* Whether the frequency's words start inside the card's text column: a line clips the room left of its parts. */
-    freqWhole: (() => { const l = it.querySelector('.map-sched-freq'), p = l && l.querySelector('.map-part'), n = it.querySelector('.map-name');
+    /* Whether the frequency's words start inside the card's text column, where the first line's words start (the task's
+       number, else its name): a line clips the room left of its parts. */
+    freqWhole: (() => { const l = it.querySelector('.map-sched-freq'), p = l && l.querySelector('.map-part'), n = it.querySelector('.map-sched-num') || it.querySelector('.map-name');
       return !!p && !!n && p.getBoundingClientRect().left >= n.getBoundingClientRect().left - 1; })(),
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),

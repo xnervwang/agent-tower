@@ -236,8 +236,9 @@ async function run(t) {
     const numRough = await k.look(f);
     check(numRough.length === 0, `${NAME}: nothing of the numbered rows is cut off, overlaps or reaches past its edge`, numRough);
     await shot('scheduled-run-02-numbers', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: `The bottom panel on its Scheduled tasks tab: under "ws" three tasks, each with its number in a lighter colour right before its bold name: "#1 ${NAMES[0]}", "#2 ${NAMES[1]}" `
-        + `and "#3 ${NAMES[2]}", each with its conversation and next run, "Every day at 07:00 · 0 7 * * *" and "Not run yet". Nothing cut off or overlapping.` });
+      expect: `The bottom panel on its Scheduled tasks tab: under "ws" three tasks, in the order of their next runs rather than of their numbers, each with its number in a lighter colour `
+        + `right before its bold name: "#1 ${NAMES[0]}", "#2 ${NAMES[1]}" and "#3 ${NAMES[2]}", each with its conversation and next run, "Every day at 07:00 · 0 7 * * *" and "Not run yet". `
+        + 'Nothing cut off or overlapping; the panel may end below the last row.' });
     /* A narrow view: the long name gives way, the number does not. */
     const narrowAt = await k.panelWidth(240);
     f = (await k.frame(10000)) || f;
