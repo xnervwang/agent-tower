@@ -64,6 +64,10 @@
  *              thinking_tokens system message every THINKHOLD.stepMs); then the block closes, the model says
  *              THINKHOLD.done and the turn ends. Each page shows its working line, with the word for thinking, as
  *              long as the gate stays shut
+ *   ask        the model runs a command, then asks with AskUserQuestion the questions of one of ASKROWS' cases and
+ *              waits for the answer; answered, it runs another command, held until gate `ask-after` opens, and ends
+ *              the turn; declined, it ends the turn with a reply. Its records are in Claude Code 2.1.358's shapes
+ *              (ASKROWS, below)
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const crypto = require('crypto');
@@ -204,6 +208,95 @@ const MIDNOTICES = Object.freeze({
   afterOutput: ' M src/retry.js',
   done: 'The tests pass, and the app log shows three errors.',
 });
+const BRANCH = Object.freeze({ question: 'Which branch should the release notes cover?', header: 'Branch', multiSelect: false,
+  options: Object.freeze([Object.freeze({ label: 'main', description: 'Everything merged since the last release' }),
+    Object.freeze({ label: 'release/2.4', description: 'Only the fixes picked for the next patch' }),
+    Object.freeze({ label: 'Both', description: 'One section for each branch' })]) });
+const PLACE = Object.freeze({ question: 'Where should the release notes go?', header: 'Place', multiSelect: false,
+  options: Object.freeze([Object.freeze({ label: 'CHANGELOG.md', description: 'At the top of the changelog' }),
+    Object.freeze({ label: 'docs/releases/', description: 'A page of their own' })]) });
+const CHECKS = Object.freeze({ question: 'Which checks should pass before the release?', header: 'Checks', multiSelect: true,
+  options: Object.freeze([Object.freeze({ label: 'Unit tests', description: 'npm test' }), Object.freeze({ label: 'Lint', description: 'npm run lint' }),
+    Object.freeze({ label: 'Docs build', description: 'npm run docs:build' }), Object.freeze({ label: 'End-to-end tests', description: 'npm run test:e2e' })]) });
+const LAYOUT = Object.freeze({ question: 'Which layout should the release page use?', header: 'Layout', multiSelect: false,
+  options: Object.freeze([Object.freeze({ label: 'Table', description: 'One row per change', preview: '| Change | PR |\n|---|---|\n| Split each file once | #41 |' }),
+    Object.freeze({ label: 'List', description: 'One line per change', preview: '- Split each file once (#41)' })]) });
+/* BRANCH in other words, so that each case's question is found by its words alone. */
+const branchAs = (question) => Object.freeze({ ...BRANCH, question });
+/*
+ * `[turn:cc-probe] ask <case>`: the model runs ASKROWS.first, then asks with AskUserQuestion the questions of
+ * ASKROWS.cases[<case>] (one, two, multi, notes, other, esc, wait), and waits for the page's answer. With
+ * CLAUDE_STAND_IN_LOG set, the answer goes to that log as a line { pid, askrows, case, answered }. The program's records
+ * come as Claude Code 2.1.358 writes them, with the transcript on: the kinds only its transcript has (mode, atis-latch,
+ * agent-name, api-request-route, api-request) before each request, a call-started record before each command's call
+ * and none before the question's. An answer with answers gets the result 2.1.358 gives: its words ASKROWS.head, each
+ * `"<question>"="<answer>"` (with ` notes: <notes>` after one the user wrote notes on, `annotations` of the answer, or
+ * ASKROWS.notes on the notes case's option when the page sent none), and
+ * ASKROWS.tail, with the parts of those words on its output (tool_result_meta parts) and in its transcript
+ * (toolResultParts), its account { questions, answers, annotations? } and the user's decision; the model then runs
+ * ASKROWS.after, whose result comes once gate ASKROWS.gate opens, and ends the turn with ASKROWS.done. A denial ends the
+ * call in an error in the denial's words, and the model ends the turn with ASKROWS.refused.
+ */
+const ASKROWS = Object.freeze({
+  opening: 'I will check the branch first.',
+  first: Object.freeze({ command: 'git branch --show-current', description: 'Show the current branch' }),
+  firstOutput: 'main',
+  cases: Object.freeze({ one: [BRANCH], two: [branchAs('Which branch should the summary cover?'), PLACE], multi: [CHECKS], notes: [LAYOUT],
+    other: [branchAs('Which branch should the hotfix notes cover?')], esc: [branchAs('Which branch should the patch notes cover?')],
+    wait: [branchAs('Which branch should the upgrade notes cover?'), PLACE] }),
+  /* The notes of the notes case's answer, which the program keeps when the user wrote them where its questions allow
+     notes (its terminal); a page that sends none gets them in the result, so that each page shows notes it reads. */
+  notes: 'Keep the PR column narrow.',
+  after: Object.freeze({ command: 'git log --oneline -3', description: 'Show the latest commits' }),
+  afterOutput: 'c41e2a1 Split each file once\n9b07d3f Stream files over 5 MB\n2a5f0c8 Update the docs',
+  done: 'Noted, I will write the release notes that way.',
+  refused: 'No answer, so I left the release notes as they are.',
+  gate: 'ask-after',
+  head: 'The user answered: ',
+  tail: '. Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say.',
+});
+/* Appends `rec` as it stands, with the session's id, to the transcript the stand-in keeps (CLAUDE_STAND_IN_TRANSCRIPT=1):
+   a record of a kind the program writes without a uuid or a parent. */
+function rawRecord(ctx, rec) {
+  if (process.env.CLAUDE_STAND_IN_TRANSCRIPT !== '1') return;
+  const { transcriptOf } = require('../claude-stand-in');
+  const sessionId = ctx.base().session_id;
+  const file = transcriptOf(sessionId, ctx.cwd);
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.appendFileSync(file, `${JSON.stringify({ ...rec, sessionId })}\n`); } catch (_) { /* no transcript */ }
+}
+/* The records 2.1.358 writes before each request to the model, made up but in its shapes. */
+function requestRecords(ctx) {
+  rawRecord(ctx, { type: 'mode', mode: 'normal' });
+  rawRecord(ctx, { type: 'atis-latch', atis: '' });
+  rawRecord(ctx, { type: 'agent-name', agentName: 'release-notes' });
+  rawRecord(ctx, { type: 'api-request-route', provider: 'bedrock', credential: 'cloud' });
+  rawRecord(ctx, { type: 'api-request', id: crypto.randomUUID(), timestamp: new Date().toISOString(), version: '2.1.358', querySource: 'sdk',
+    shapeHash: crypto.randomBytes(8).toString('hex'), params: { model: ctx.model, max_tokens: 128000 }, thread: { type: 'none' }, echoWireToolInputs: false,
+    base: crypto.randomBytes(8).toString('hex'), keep: 12 });
+}
+/* The call-started record 2.1.358 writes as a command's call begins. */
+function callStarted(ctx, toolUseId, name, input) {
+  rawRecord(ctx, { type: 'call-started', timestamp: new Date().toISOString(), toolUseId, name, input, promptUuid: crypto.randomUUID(), lastRowUuid: crypto.randomUUID() });
+}
+/* The result words of an answer, as 2.1.358 writes them, and their parts: [{ kind, length }]. */
+function answerWords(questions, answers, annotations) {
+  const parts = [];
+  let words = '';
+  const put = (kind, text) => { if (text) { parts.push({ kind, length: text.length }); words += text; } };
+  put('wording', ASKROWS.head);
+  questions.filter((q) => typeof answers[q.question] === 'string').forEach((q, i) => {
+    if (i) put('wording', ', ');
+    put('wording', '"');
+    put('question', q.question);
+    put('wording', '"="');
+    put('answer', answers[q.question]);
+    put('wording', '"');
+    const notes = annotations && annotations[q.question] && typeof annotations[q.question].notes === 'string' ? annotations[q.question].notes : '';
+    if (notes) put('wording', ` notes: ${notes}`);
+  });
+  put('wording', ASKROWS.tail);
+  return { words, parts };
+}
 /* The notice the program gives the model once a command it ran in the background (task `taskId`, call `toolId`,
    output in `file`) has ended with `status` and `summary`, as its transcript writes it. */
 const commandNotice = (taskId, toolId, file, status, summary) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
@@ -537,10 +630,55 @@ async function play(ctx, words) {
     ran(afterCall, N.afterOutput);
     ctx.answer([{ type: 'text', text: N.done }], 'end_turn');
     ctx.end(N.done, { num_turns: 5 });
+  } else if (what === 'ask') {
+    const A = ASKROWS;
+    const which = String(words || '').trim().split(/\s+/)[1] || 'one';
+    const questions = A.cases[which] || A.cases.one;
+    const first = ctx.id('toolu');
+    requestRecords(ctx);
+    callStarted(ctx, first, 'Bash', A.first);
+    ctx.answer([{ type: 'text', text: A.opening }, { type: 'tool_use', id: first, name: 'Bash', input: A.first }], 'tool_use');
+    ctx.result(first, A.firstOutput, { stdout: A.firstOutput, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    requestRecords(ctx);
+    const call = ctx.id('toolu');
+    const input = { questions };
+    ctx.answer([{ type: 'tool_use', id: call, name: 'AskUserQuestion', input }], 'tool_use');
+    const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: call });
+    if (process.env.CLAUDE_STAND_IN_LOG) {
+      try { fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, askrows: true, case: which, at: Date.now(), answered: answer })}\n`); } catch (_) { /* no log */ }
+    }
+    const given = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers && typeof answer.updatedInput.answers === 'object' ? answer.updatedInput : null;
+    if (!given) {
+      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : 'The user refused this call.';
+      const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: true }] };
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${said}` });
+      ctx.keep({ type: 'user', message, toolUseResult: `Error: ${said}` });
+      requestRecords(ctx);
+      ctx.answer([{ type: 'text', text: A.refused }], 'end_turn');
+      ctx.end(A.refused);
+      return;
+    }
+    const sent = given.annotations && typeof given.annotations === 'object' && !Array.isArray(given.annotations) ? given.annotations : null;
+    const picked = which === 'notes' ? questions[0].options.find((o) => o.label === given.answers[questions[0].question]) : null;
+    const annotations = sent || (picked ? { [questions[0].question]: { notes: A.notes, ...(picked.preview ? { preview: picked.preview } : {}) } } : null);
+    const account = { questions, answers: given.answers, ...(annotations ? { annotations } : {}) };
+    const { words: said, parts } = answerWords(questions, given.answers, annotations);
+    const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: false }] };
+    ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, tool_result_meta: [{ id: call, parts }] });
+    ctx.keep({ type: 'user', message, toolUseResult: account, toolResultParts: parts, permissionDecision: { decision: 'accept', source: 'user_temporary', grantScope: 'once', reasonCode: 'unknown' } });
+    requestRecords(ctx);
+    const after = ctx.id('toolu');
+    callStarted(ctx, after, 'Bash', A.after);
+    ctx.answer([{ type: 'tool_use', id: after, name: 'Bash', input: A.after }], 'tool_use');
+    await kit.gate(A.gate);
+    ctx.result(after, A.afterOutput, { stdout: A.afterOutput, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    requestRecords(ctx);
+    ctx.answer([{ type: 'text', text: A.done }], 'end_turn');
+    ctx.end(A.done, { num_turns: 3 });
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES, THINKHOLD };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES, THINKHOLD, ASKROWS, answerWords };
