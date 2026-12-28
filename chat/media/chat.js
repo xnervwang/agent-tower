@@ -4632,12 +4632,12 @@
   /* Agent Tower's scheduled tasks that send their prompt to this conversation, on every page: whether the agent map
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
   /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
-     (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; on a page whose mode pill
-     is OpenCode's permission modes, OpenCode's prompts off ('unasked') as its Bypass permissions, which it lists only
-     while they are off; another agent's as its menu lists them. */
+     (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; 'unasked', which only an
+     OpenCode task's gives, for OpenCode's prompts off, as the menu's Bypass permissions, which it lists only while they
+     are off; another agent's as its menu lists them. */
   const modeName = (value) => {
     if (AGENT === 'Claude Code') { const m = C.claudeModes([{ value }])[0]; return (m && m.name) || ''; }
-    if (perm.shown) return value === 'unasked' ? C.permissionModes(null, false, true).entries[0].name : '';
+    if (value === 'unasked') return C.permissionModes(null, false, true).entries[0].name;
     const o = optionSels.mode && optionSels.mode.options ? Array.from(optionSels.mode.options).find((x) => x.value === value) : null;
     return o ? o.textContent : '';
   };

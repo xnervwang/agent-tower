@@ -96,20 +96,22 @@ async function run(t) {
     const boxes = await f.evaluate(checkRows).catch(() => []);
     check(boxes.length === 2 && boxes.every((x) => x.gap >= 6 && Math.abs(x.dy) <= 2 && x.indent === 0),
       `${NAME}: each tick box stands in a row with its words, apart from them and level with them, the line under it starting where they do`, boxes);
-    /* The form is taller than the editor area of the test's window: scrolled to its end, the picture has the ticks, the
-       next runs and the buttons, which the step is about; the heading and the name are above the top edge. */
-    const inView = await f.evaluate(() => {
-      document.getElementById('save').scrollIntoView({ block: 'end' });
-      const r = document.getElementById('save').getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= window.innerHeight;
-    }).catch(() => false);
-    check(inView, `${NAME}: scrolled to its end, the form shows Create and Cancel`, inView);
+    /* The form is a little taller than the editor area of the test's window: scrolled to its end, the picture has the
+       ticks, the next runs and the buttons, which the step is about; what does not fit is above the top edge. */
+    await f.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)).catch(() => {});
+    await T.sleep(300);
+    const end = await f.evaluate(() => {
+      const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+      return { save: r('save'), cancel: r('cancel'), view: document.documentElement.clientHeight, scrolled: Math.round(window.scrollY), content: document.documentElement.scrollHeight };
+    }).catch((e) => ({ error: e.message }));
+    check(!!end.save && [end.save, end.cancel].every((b) => b.top >= 0 && b.bottom <= end.view), `${NAME}: scrolled to its end, the form shows Create and Cancel`, end);
     await shot('scheduled-form-00-new', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: EDITOR,
-      expect: 'A tab "New Scheduled Task" scrolled to its end, its heading and Name above the top edge: Conversation (a drop-down with the conversation), a two-line '
-        + 'Prompt, When (Weekdays, at 09:03), Time zone (Asia/Tokyo), two ticks, each box in a row with its bold words a little apart from them and level with them, '
-        + 'the grey line under each starting where the words do (Catch up ticked, Run while VS Code is closed not); a grey-edged box "Next runs" with three weekday '
-        + 'times at 09:03 GMT+9, then the same in your time zone where it differs; no red line under it; Create (filled) and Cancel at the bottom, whole. Each '
-        + 'label over its field, nothing cut off or overlapping but the fields at the top edge.' });
+      expect: 'A tab "New Scheduled Task" scrolled to its end, what does not fit above the top edge: a large heading, Name ("Weekday check"), '
+        + 'Conversation (a drop-down with the conversation), a two-line Prompt, When (Weekdays, at 09:03), Time zone (Asia/Tokyo), two ticks, each box in a '
+        + 'row with its bold words a little apart from them and level with them, the grey line under each starting where the words do (Catch up ticked, Run '
+        + 'while VS Code is closed not); a grey-edged box "Next runs" with three weekday times at 09:03 GMT+9, then the same in your time zone where it '
+        + 'differs; no red line under it; Create (filled) and Cancel at the bottom, whole. Each label over its field, nothing cut off or overlapping but '
+        + 'what is at the top edge.' });
 
     // F3. Create.
     const closed = await k.save(f, 'New Scheduled Task');

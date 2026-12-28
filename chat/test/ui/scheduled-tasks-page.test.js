@@ -206,7 +206,8 @@ test('chat.js makes it on every page and draws the section in the agent map, wit
     'on every page, whatever its agent');
   const named = PAGE.slice(PAGE.indexOf('  const modeName = (value) => {'), PAGE.indexOf('\n  };\n', PAGE.indexOf('  const modeName = (value) => {')));
   assert.match(named, /if \(AGENT === 'Claude Code'\) \{ const m = C\.claudeModes\(\[\{ value \}\]\)\[0\]; return \(m && m\.name\) \|\| ''; \}/, "Claude Code's modes in the panel's words");
-  assert.match(named, /if \(perm\.shown\) return value === 'unasked' \? C\.permissionModes\(null, false, true\)\.entries\[0\]\.name : '';/, "OpenCode's prompts off as its menu's Bypass permissions");
+  assert.match(named, /if \(value === 'unasked'\) return C\.permissionModes\(null, false, true\)\.entries\[0\]\.name;/, "OpenCode's prompts off as its menu's Bypass permissions");
+  assert.doesNotMatch(named, /perm\.shown/, 'whatever the page draws its mode pill as, which every page of an agent the conversation host runs may');
   assert.match(named, /Array\.from\(optionSels\.mode\.options\)\.find\(\(x\) => x\.value === value\)/, "another agent's as its mode menu lists them");
   assert.match(PAGE, /paintTurnControls\(\);\n\s+\/\* A scheduled task's card names its permission mode as the mode menu does now\. \*\/\n\s+if \(ST\) ST\.rename\(\);\n  \}/,
     'each change of the options names it again');
