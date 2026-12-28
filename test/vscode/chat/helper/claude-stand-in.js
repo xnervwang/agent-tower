@@ -56,7 +56,10 @@
  * --version and exits at once in either case, reading nothing from its input. With CLAUDE_STAND_IN_PLUGINS, the JSON of
  * an array of installed plugins as `claude plugin list --json` lists them, it answers that command with them (and no
  * plugin to install), `claude plugin marketplace list --json` with no marketplace, and `claude plugin enable` or
- * `disable` with the result line the program prints for one that went (pluginAnswer), changing nothing.
+ * `disable` with the result line the program prints for one that went (pluginAnswer), changing nothing. With it,
+ * CLAUDE_STAND_IN_AVAILABLE, the JSON of an array of plugins to install as `--available` lists them ({ pluginId, name,
+ * marketplaceName, ... }), gives those instead of none, and CLAUDE_STAND_IN_MARKETPLACES, the JSON of an array of
+ * marketplaces as `claude plugin marketplace list --json` lists them ({ name, source, repo | url | path }), those.
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
  * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
@@ -214,9 +217,12 @@ function pluginAnswer(args) {
   if (args[1] === 'list') {
     let installed = [];
     try { installed = JSON.parse(process.env.CLAUDE_STAND_IN_PLUGINS); } catch (_) { installed = []; }
-    return `${JSON.stringify({ installed: Array.isArray(installed) ? installed : [], available: [] })}\n`;
+    const listed = (name) => { try { const v = JSON.parse(process.env[name] || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+    return `${JSON.stringify({ installed: Array.isArray(installed) ? installed : [], available: args.includes('--available') ? listed('CLAUDE_STAND_IN_AVAILABLE') : [] })}\n`;
   }
-  if (args[1] === 'marketplace' && args[2] === 'list') return '[]\n';
+  if (args[1] === 'marketplace' && args[2] === 'list') {
+    try { const m = JSON.parse(process.env.CLAUDE_STAND_IN_MARKETPLACES || '[]'); return `${JSON.stringify(Array.isArray(m) ? m : [])}\n`; } catch (_) { return '[]\n'; }
+  }
   if (args[1] === 'enable' || args[1] === 'disable') {
     const plugin = String(args[args.indexOf('--') + 1] || '');
     return `${JSON.stringify({ command: args[1], plugin, outcome: 'ok', nonce: process.env.CLAUDE_CODE_RESULT_NONCE || '' })}\n`;

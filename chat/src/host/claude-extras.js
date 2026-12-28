@@ -36,6 +36,11 @@
  *     first, then the marketplaces' other plugins, which take Claude Code a while to list. /model, /effort,
  *     /output-style and /context stand in for the program's only typed alone, /output-style offered whether or not the
  *     program lists an /output-style, /tags only while the program lists it;
+ *     /plugin install <plugin>@<marketplace> and /plugin install <plugin> --marketplace <source> (and with /plugins or
+ *     /marketplace, `install` or `i`) open the Plugins dialog at that plugin's install step ('claudeOpenDialog'
+ *     { kind: 'plugins', install: { pluginName, marketplaceName?, marketplaceSource? } }), /plugin install <plugin> at the
+ *     plugin's name in the search, and /plugin with other words goes to the program, as Claude Code's panel reads them
+ *     (pluginInstallOf());
  *     /sandbox exclude <pattern> adds the pattern to the sandbox's excluded commands, and /plan [open|<description>]
  *     turns plan mode on, sends the description or shows the plan (the program runs neither in a chat page);
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
@@ -173,7 +178,7 @@ const COMMANDS = Object.freeze([
   { name: 'skills', kind: 'skills', call: 'skillsInfo', description: 'List available skills', icon: 'library' },
   { name: 'memory', kind: 'memory', call: 'memoryInfo', description: 'View and manage what Claude remembers about this project', icon: 'book' },
   { name: 'instructions', kind: 'memory', call: 'memoryInfo', page: 'instructions', description: 'Edit CLAUDE.md files', icon: 'note' },
-  { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
+  { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', words: true, description: 'List installed plugins and marketplaces', icon: 'extensions' },
   { name: 'rewind', aliases: ['checkpoint', 'undo'], kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
   /* Offered even when the program lists no /output-style: Claude Code's panel always offers Output styles. */
   { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
@@ -192,6 +197,16 @@ const COMMANDS = Object.freeze([
   { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },
   { name: 'logout', kind: 'logout', call: '', account: true, bare: true, description: 'Sign out of Claude on this computer', icon: 'sign-out' },
 ]);
+/* The words after /plugin that ask to install a plugin, as Claude Code's panel reads them: `install` or `i`, the
+   plugin's name (an npm-like @scope/name, or a name without a slash, a backslash or an @ that does not start with -),
+   then its marketplace's name after an @, or --marketplace and the marketplace's source. */
+const PLUGIN_INSTALL = /^(?:install|i)\s+(@[^\s@]+|[^\s@/\\-][^\s@/\\]*)(?:@([^\s@]+)|\s+--marketplace(?:=|\s+)([^\s-]\S*))?$/i;
+/* The install that `words` ask for: { pluginName, marketplaceName?, marketplaceSource? }, or null for other words. */
+function pluginInstallOf(words) {
+  const m = PLUGIN_INSTALL.exec(String(words || '').trim());
+  if (!m) return null;
+  return { pluginName: m[1], ...(m[2] !== undefined ? { marketplaceName: m[2] } : {}), ...(m[3] !== undefined ? { marketplaceSource: m[3] } : {}) };
+}
 /* The dialogs whose data the page asks for ('claudeDialog'). */
 const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback', 'usage']);
 /* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the conversation's sign-in page
@@ -699,7 +714,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'pluginOptions': return need('pluginOptions').pluginOptions({ id, ...where });
       case 'pluginOptionsSave': return need('savePluginOptions').savePluginOptions({ id, values: plainOf(m.values, RESULT_MAX) || {}, ...where });
       case 'pluginReload': return need('reloadPlugins').reloadPlugins();
-      case 'marketAdd': return need('addMarketplace').addMarketplace({ source: str(m.source, 2000), ...where });
+      case 'marketAdd': return need('addMarketplace').addMarketplace({ source: str(m.source, 2000), ...(m.fromLink === true ? { fromLink: true } : {}), ...where });
       case 'marketRemove': return need('removeMarketplace').removeMarketplace({ name: str(m.name, 200), ...where });
       case 'marketRefresh': return need('refreshMarketplace').refreshMarketplace({ name: str(m.name, 200), ...where });
       case 'mcpStatus': {
@@ -1339,6 +1354,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         return true;
       }
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
+      /* /plugin install …: the Plugins dialog at that plugin; other words go to the program. */
+      if (c.kind === 'plugins' && words) {
+        const install = pluginInstallOf(words);
+        if (!install) return passOn(`/${name} ${words}`);
+        say({ type: 'claudeOpenDialog', kind: 'plugins', install });
+        return true;
+      }
       /* /feedback [report] and Report a problem open the feedback box with the words typed after it, and its words and
          button; while the program refuses reports, or has said nothing of what it does with one, they say so in a
          notification, as Claude Code's panel does. Before the program has answered at all the box opens, as the panel's
@@ -1638,4 +1660,4 @@ async function mcpText(conv, { title = '', now = Date.now() } = {}) {
   return [head, '', ...(rows.length ? rows : ['  (none)']), '', 'Add a server with `claude mcp add` in a terminal, or in the project\'s .mcp.json.'].join('\n');
 }
 
-module.exports = { createClaudeExtras, notify, CLOUD_SIGN_INS, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
+module.exports = { createClaudeExtras, pluginInstallOf, notify, CLOUD_SIGN_INS, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
