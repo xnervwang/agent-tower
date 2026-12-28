@@ -180,3 +180,13 @@ test("the agent map keeps a task's number, a positive whole number only", () => 
   const m = agentMap.mapOf(snap, [], { schedules: [row('a1a1a1a1a1a1', { number: 3 }), row('a2a2a2a2a2a2', { number: 0 }), row('a3a3a3a3a3a3', { number: '4' }), row('a4a4a4a4a4a4')] });
   assert.deepEqual(m.schedules.map((e) => [e.id, 'number' in e ? e.number : null]), [['a1a1a1a1a1a1', 3], ['a2a2a2a2a2a2', null], ['a3a3a3a3a3a3', null], ['a4a4a4a4a4a4', null]]);
 });
+
+test("the agent map keeps what a card shows of a task that runs a command and wakes the conversation: its command and when, and its results that wait", () => {
+  const snap = { title: 'T', activity: 'stopped', background: [] };
+  const command = { line: './check.sh --since 1d', title: './check.sh --since 1d\nin /w/proj', when: 'when it fails', extra: 'x' };
+  const m = agentMap.mapOf(snap, [], { schedules: [row('a1a1a1a1a1a1', { command, wake: { text: 'Result not delivered yet: the conversation was in a turn', tone: 'warn' } }),
+    row('a2a2a2a2a2a2', { command: { line: '' }, wake: { text: 42 } }), row('a3a3a3a3a3a3')] });
+  assert.deepEqual(m.schedules.map((e) => [e.id, e.command || null, e.wake || null]), [
+    ['a1a1a1a1a1a1', { line: './check.sh --since 1d', title: './check.sh --since 1d\nin /w/proj', when: 'when it fails' }, { text: 'Result not delivered yet: the conversation was in a turn', tone: 'warn' }],
+    ['a2a2a2a2a2a2', null, null], ['a3a3a3a3a3a3', null, null]], 'kept with only their own fields; an empty command or words that are not a string are left out');
+});
