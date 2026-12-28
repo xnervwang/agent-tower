@@ -15806,8 +15806,6 @@
     if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {
-    /* The body says so while the map's dialog is open, for the rail to go under its shade (claude-menu-look.css). */
-    document.body.classList.toggle('map-open', bgEl.open);
     if (!bgEl.open) {
       if (soloOpen) { soloOpen = false; drawMap(); }
       setMapTicker();
