@@ -9,9 +9,11 @@
  *
  * - The form opens in a tab of the editor area, the conversation offered under this window's folder, Run while VS Code
  *   is closed ticked; with agentTower.chat.scheduledNewConversations not set, as it is on by default, the list ends
- *   with the two choices under Each time. Create with no name says what is missing and makes nothing.
+ *   with the two choices under Each time. Create with no name says what is missing and makes nothing; once the fields
+ *   lack nothing, it says so no more.
  * - Weekdays at 09:03 in Asia/Tokyo: under the fields the next three runs, each a weekday at 09:03 in that zone, and, when
- *   the reader's zone reads those times otherwise, the same three in it. Nothing of the form is cut off or overlaps.
+ *   the reader's zone reads those times otherwise, the same three in it. Nothing of the form is cut off or overlaps; each
+ *   tick box stands in a row with its words, and the line under it starts where they do.
  * - Create closes the tab, and the host keeps the task as the form gave it: its conversation, its cron line and zone,
  *   made by the user and approved.
  * - The view lists the tasks by folder, this window's folder first even though another sorts before it (a task the step
@@ -30,6 +32,17 @@ const PROMPT = 'Look at the build log.\nSay what broke, if anything did.';
 /* A run's time as words.js timeText writes it for 09:03 in Asia/Tokyo, a weekday. */
 const TOKYO_0903 = /^(Mon|Tue|Wed|Thu|Fri), [A-Z][a-z]{2} \d{1,2}(, \d{4})?, 09:03 (GMT\+9|JST)$/;
 const WHEN = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}(, \d{4})?, \d\d:\d\d \S+$/;
+
+/* In the form's page: each tick box's row, its box against its words: the room between them, how far the middle of the
+   box is from the middle of the words, and how far the line under them starts from where the words do. */
+function checkRows() {
+  return [...document.querySelectorAll('label.check')].map((l) => {
+    const b = l.querySelector('input').getBoundingClientRect(), w = l.querySelector('span').getBoundingClientRect();
+    const hint = l.nextElementSibling && l.nextElementSibling.classList.contains('hint') ? l.nextElementSibling.getBoundingClientRect() : null;
+    return { name: l.querySelector('input').name, gap: Math.round(w.left - b.right), dy: Math.round((b.top + b.bottom) / 2 - (w.top + w.bottom) / 2),
+      indent: hint ? Math.round(hint.left - w.left) : null };
+  });
+}
 
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
 async function run(t) {
@@ -64,6 +77,8 @@ async function run(t) {
 
     // F2. Weekdays at 09:03 in Asia/Tokyo, and the next three runs.
     await k.fill(f, { name: TASK, target: c.id, prompt: PROMPT, preset: 'weekdays', time: '09:03', tz: ZONE, whenClosed: false });
+    const named = await until(async () => { const r = await k.readForm(f); return r && !r.error ? r : null; }, 10000);
+    check(!!named, `${NAME}: once the fields lack nothing, the form no longer says the name is missing`, await k.readForm(f));
     const shownForm = await until(async () => { const r = await k.readForm(f); return r && r.lists[0] && r.lists[0].length === 3 && r.lists[0].every((l) => TOKYO_0903.test(l)) ? r : null; }, 15000);
     check(!!shownForm && shownForm.labels[0] === 'Next runs', `${NAME}: under the fields, the next three runs, each a weekday at 09:03 in Asia/Tokyo`, shownForm || await k.readForm(f));
     /* The reader's zone is the one the window's pages report, this machine's (src/scheduled-tasks/form.js). */
@@ -78,11 +93,23 @@ async function run(t) {
     } else check(!local, `${NAME}: and, the reader's zone reading them alike, no second list`, shownForm);
     const rough = await k.look(f, FORM_LOOK);
     check(rough.length === 0, `${NAME}: nothing of the form is cut off, overlaps or reaches past its edge`, rough);
+    const boxes = await f.evaluate(checkRows).catch(() => []);
+    check(boxes.length === 2 && boxes.every((x) => x.gap >= 6 && Math.abs(x.dy) <= 2 && x.indent === 0),
+      `${NAME}: each tick box stands in a row with its words, apart from them and level with them, the line under it starting where they do`, boxes);
+    /* The form is taller than the editor area of the test's window: scrolled to its end, the picture has the ticks, the
+       next runs and the buttons, which the step is about; the heading and the name are above the top edge. */
+    const inView = await f.evaluate(() => {
+      document.getElementById('save').scrollIntoView({ block: 'end' });
+      const r = document.getElementById('save').getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= window.innerHeight;
+    }).catch(() => false);
+    check(inView, `${NAME}: scrolled to its end, the form shows Create and Cancel`, inView);
     await shot('scheduled-form-00-new', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: EDITOR,
-      expect: 'A tab "New Scheduled Task": a large heading, then Name ("Weekday check"), Conversation (a drop-down with the conversation under "ws (this window)"), '
-        + 'a two-line Prompt, When (Weekdays, at 09:03), Time zone (Asia/Tokyo), two ticks (Catch up ticked, Run while VS Code is closed not), and a grey-edged box '
-        + '"Next runs" with three weekday times at 09:03 GMT+9, then the same in your time zone where it differs; Create (filled) and Cancel under it. Each label '
-        + 'over its field, nothing cut off or overlapping.' });
+      expect: 'A tab "New Scheduled Task" scrolled to its end, its heading and Name above the top edge: Conversation (a drop-down with the conversation), a two-line '
+        + 'Prompt, When (Weekdays, at 09:03), Time zone (Asia/Tokyo), two ticks, each box in a row with its bold words a little apart from them and level with them, '
+        + 'the grey line under each starting where the words do (Catch up ticked, Run while VS Code is closed not); a grey-edged box "Next runs" with three weekday '
+        + 'times at 09:03 GMT+9, then the same in your time zone where it differs; no red line under it; Create (filled) and Cancel at the bottom, whole. Each '
+        + 'label over its field, nothing cut off or overlapping but the fields at the top edge.' });
 
     // F3. Create.
     const closed = await k.save(f, 'New Scheduled Task');
