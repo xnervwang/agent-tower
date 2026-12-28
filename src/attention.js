@@ -59,6 +59,15 @@
  * already in front of them. A window drops what it kept once another window has noted the same conversation since, so
  * the next window the user goes to does not show it again.
  *
+ * With agentTower.systemNotifications on, what would be kept so while no window on this machine has the focus is also
+ * put up as a notification of the operating system (src/system-notices.js), by one window alone: each window marks its
+ * file `focused` while it has the focus and `notifier` while a page of its own can put one up, and the window whose
+ * file name sorts first of those marked `notifier` puts it up. Shown in a tab or not, every conversation it would
+ * announce gets one, as the user is in none of the windows; its title is the conversation's and its words are those of
+ * Claude Code's own (systemNotice()). Such a notification does not count as telling the user: the window that gets the
+ * focus next still shows what it kept. So once any window has the focus, or the conversation no longer needs the user
+ * that way, the window takes its notification down again.
+ *
  * A window of an older version writes `state` alone, and only `prompt` and `unread`, read here as waiting and as
  * stopped with an unread reply. Such a window never reports a turn running, so its unread reply is announced on
  * turning up, after the stable period, as that version announced it.
@@ -232,8 +241,10 @@ function procsOf(v) {
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), asked = new Map(), needed = new Map();
+  /* The live windows marked `focused` and `notifier`. */
+  const focusedIn = new Set(), notifiers = new Set();
   let names = [];
-  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, asked, needed }; }
+  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, asked, needed, focusedIn, notifiers }; }
   /* `kept` holds each file's parse with its inode, size and modification time, and a file with the same three is not
      read again: every window checks every file each second. On Windows a read can fail while that window renames its
      new copy into place; that read uses the kept copy instead, so the window's conversations stay in the union. */
@@ -261,6 +272,8 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     if (dropAfter && dropped(n, d && Number.isFinite(d.at) ? d.at : mtime(n))) continue;
     if (!d || d.format !== FORMAT || !Array.isArray(d.items) || !(now - d.at < STALE_MS)) continue;
     live.add(n);
+    if (d.focused === true) focusedIn.add(n);
+    if (d.notifier === true) notifiers.add(n);
     front.set(n, new Set((Array.isArray(d.front) ? d.front.slice(0, MAX_ITEMS) : [])
       .filter((p) => Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string').map((p) => keyOf(p[0], p[1]))));
     const notes = new Map(), questions = new Map();
@@ -324,7 +337,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     }
   }
   for (const it of merged.values()) it.kind = kindOf(it);
-  return { merged, live, front, settled, asked, needed };
+  return { merged, live, front, settled, asked, needed, focusedIn, notifiers };
 }
 
 /* The text of the notification about conversation `it`. A waiting conversation's reason is named where the source gave
@@ -339,19 +352,51 @@ function message(it, { several }) {
   return text ? `${name} ${waitReason.predicate(r)}: ${text}${/[.?!…]$/.test(text) ? '' : '.'}` : `${name} ${waitReason.predicate(r)}.`;
 }
 
+/* A notification of the operating system has Claude Code's own words: the conversation's title, cut at a word to at
+   most SYSTEM_TITLE characters, or the agent's name when it has none, over one line for what it needs. The words call
+   the agent what Claude Code's notifications call Claude (AGENT_WORDS), and say that the agent stopped unexpectedly
+   when its latest turn ended with an error. */
+const SYSTEM_TITLE = 60;
+const AGENT_WORDS = { 'Claude Code': 'Claude' };
+/* Control characters, and those that change the direction of the text after them. */
+const UNSHOWN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+function shortTitle(text) {
+  const chars = Array.from(String(text || '').replace(UNSHOWN, '').replace(/\s+/g, ' ').trim());
+  if (chars.length <= SYSTEM_TITLE) return chars.join('');
+  const cut = chars.slice(0, SYSTEM_TITLE - 1).join('');
+  const space = cut.search(/\s\S*$/);
+  const words = space === -1 ? '' : cut.slice(0, space).trimEnd();
+  return `${Array.from(words).length > SYSTEM_TITLE / 2 ? words : cut.trimEnd()}…`;
+}
+function systemNotice(it) {
+  const product = clip(it.source, 40) || clip(it.sourceId, 40) || 'Agent Tower';
+  const agent = AGENT_WORDS[product] || product;
+  const own = it.title && it.title !== it.sessionId ? shortTitle(titleMarks.withoutMarks(it.title)) : '';
+  const body = it.kind === 'waiting' ? `${agent} needs your answer.` : it.failed ? `${product} stopped unexpectedly.` : `${agent} is ready for your next message.`;
+  return { tag: it.key || keyOf(it.sourceId, it.sessionId), title: own || product, body, sourceId: String(it.sourceId), sessionId: String(it.sessionId), kind: it.kind };
+}
+
 /*
  * `lookedAt(item)` answers whether this window shows that conversation in front now, and `shownHere(item)` whether it
  * shows it in any tab or a side bar; `led(item)` whether this window knows a supervisor manages it, and
  * `temporary(item)` whether it is a temporary conversation; `canWrite()` is false in Restricted Mode, where this window
- * writes nothing; `show(text, item)` puts up the notification for that conversation.
+ * writes nothing; `show(text, item)` puts up the notification for that conversation. `settings()` gives { enabled,
+ * finished, waiting, system }. `system`, src/system-notices.js's registry or null, puts up the notifications of the
+ * operating system: ready(), show(notice) and close(tags).
  */
 function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowId, now = Date.now, focused, lookedAt = () => false,
   shownHere = () => false, led = () => false, temporary = () => false, settings, canWrite = () => true, show, paint = () => {}, several = () => false, log = () => {},
-  batchMs = BATCH_MS, warmupMs = WARMUP_MS, stableMs = STABLE_MS, preciseMs = PRECISE_MS }) {
+  system = null, batchMs = BATCH_MS, warmupMs = WARMUP_MS, stableMs = STABLE_MS, preciseMs = PRECISE_MS }) {
   const ownName = `${windowId}.json`;
   const own = path.join(dir, ownName);
   const startedAt = now();
   let written = '', writtenAt = 0, union = null, timer = null, closed = false, hadFocus = false;
+  /* What this window marks its file with (`focused`, `notifier`), and the other live windows so marked, as of the last
+     refresh. */
+  let ownFocused = false, ownNotifier = false, focusedElsewhere = new Set(), notifiersElsewhere = new Set();
+  /* key -> kind: the notifications of the operating system this window has up. */
+  const posted = new Map();
+  const systemReady = () => { try { return !!system && system.ready() === true; } catch (_) { return false; } };
   const lastRead = new Map();
   /* key -> { kind, queuedAt }: what this window would have shown while it did not have the focus. */
   const missed = new Map();
@@ -397,11 +442,12 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   function write() {
     if (closed || !canWrite()) return;
     const front = ownFront.map((k) => JSON.parse(k));
-    const text = JSON.stringify([ownItems, front, told, ownNeeds]);
+    const text = JSON.stringify([ownItems, front, told, ownNeeds, ownFocused, ownNotifier]);
     if (text === written && now() - writtenAt < BEAT_MS) return;
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      writeAtomic(own, JSON.stringify(Object.assign({ format: FORMAT, at: now(), items: ownItems, front, settled: told }, ownNeeds)) + '\n', 0o600);
+      const marks = Object.assign(ownFocused ? { focused: true } : {}, ownNotifier ? { notifier: true } : {});
+      writeAtomic(own, JSON.stringify(Object.assign({ format: FORMAT, at: now(), items: ownItems, front, settled: told }, marks, ownNeeds)) + '\n', 0o600);
       written = text;
       writtenAt = now();
     } catch (e) { log('attention: writing ' + own + ': ' + ((e && e.message) || e)); }
@@ -502,6 +548,27 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       missed.set(it.key, { kind: it.kind, queuedAt: it.queuedAt });
       if (missed.size > MAX_ITEMS) missed.delete(missed.keys().next().value);
     }
+    if (s.system === true && !focusedElsewhere.size && puts()) putUp(items);
+  }
+
+  /* Whether this window is the one to put up notifications of the operating system: one that can, whose file name sorts
+     first of the live windows marked `notifier`. */
+  const puts = () => ownNotifier && systemReady() && [...notifiersElsewhere].every((n) => ownName < n);
+  function putUp(items) {
+    for (const it of items) {
+      const notice = systemNotice(it);
+      let up = false;
+      try { up = system.show(notice) === true; } catch (e) { log('attention: system notification: ' + ((e && e.message) || e)); }
+      if (!up) continue;
+      posted.delete(it.key);
+      posted.set(it.key, it.kind);
+      if (posted.size > MAX_ITEMS) posted.delete(posted.keys().next().value);
+    }
+  }
+  function takeDown(keys) {
+    if (!keys.length) return;
+    for (const k of keys) posted.delete(k);
+    try { system.close(keys); } catch (e) { log('attention: system notification: ' + ((e && e.message) || e)); }
   }
 
   /* On getting the focus, shows what this window kept while it had no focus, leaving out conversations that moved on
@@ -531,7 +598,9 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const t = now();
     let writes = false;
     try { writes = canWrite() === true; } catch (_) { writes = false; }
-    const { merged: next, live, front, settled, asked, needed } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
+    const { merged: next, live, front, settled, asked, needed, focusedIn, notifiers } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
+    focusedElsewhere = new Set([...focusedIn].filter((n) => n !== ownName));
+    notifiersElsewhere = new Set([...notifiers].filter((n) => n !== ownName));
     const rows = new Map(), quiet = new Set();
     for (const [n, l] of needed) {
       if (n === ownName) continue;
@@ -540,8 +609,16 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     }
     away = { rows: [...rows.values()], quiet };
     const focus = isFocused();
+    let s = {};
+    try { s = settings() || {}; } catch (_) { s = {}; }
+    const canPut = !!s.enabled && s.system === true && systemReady();
     const mine = focus ? [...next.values()].filter((it) => it.kind && inFront(it)).map((it) => it.key).sort() : [];
-    if (mine.join('\n') !== ownFront.join('\n')) { ownFront = mine; write(); }
+    /* A change of the marks goes out at once to a file this window has written already; a window that has written
+       none yet puts them in its first. */
+    const marked = (focus !== ownFocused || canPut !== ownNotifier) && written !== '';
+    ownFocused = focus;
+    ownNotifier = canPut;
+    if (mine.join('\n') !== ownFront.join('\n') || marked) { ownFront = mine; write(); }
     looking = new Set(mine);
     for (const [n, keys] of front) if (n !== ownName) for (const k of keys) looking.add(k);
     toldElsewhere = new Map();
@@ -612,6 +689,12 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       if ([...was.from].some((w) => live.has(w)) || t - was.at >= REMEMBER_MS) last.delete(k);
     }
     union = next;
+    /* The user is back in a window, the setting is off, or the conversation moved on: its notification of the operating
+       system comes down. */
+    if (posted.size) {
+      const back = focus || focusedElsewhere.size > 0 || !s.enabled || s.system !== true;
+      takeDown([...posted].filter(([k, kind]) => back || !next.has(k) || next.get(k).kind !== kind).map(([k]) => k));
+    }
     if (focus && !hadFocus) replay();
     hadFocus = focus;
     const all = [...next.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key));
@@ -620,6 +703,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   }
 
   function dispose() {
+    if (posted.size) takeDown([...posted.keys()]);
     closed = true;
     if (timer) clearTimeout(timer);
     if (written) { try { fs.unlinkSync(own); } catch (_) { /* gone */ } }
@@ -640,5 +724,5 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     all: () => (union ? [...union.values()] : []) };
 }
 
-module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, hushed, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS, BATCH_MS, STABLE_MS,
-  WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS, QUESTION_FRESH_MS };
+module.exports = { createAttention, itemsOf, readAll, message, systemNotice, shortTitle, keyOf, kindOf, hushed, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS,
+  BATCH_MS, STABLE_MS, WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS, QUESTION_FRESH_MS, SYSTEM_TITLE };

@@ -76,6 +76,16 @@ const TEXT = {
         + 'the answer is kept here.',
     }[kind] || 'Not sent: it could not be handed over. Copied to the clipboard.'),
     answerMessage: (row, question, answer) => `My answer to row ${row} ("${question}"):\n${answer}`,
+    /* The list of the answers sent to the question (src/answer-log.js): its heading, and above each answer when it was
+       sent, '' when that is not known, and what became of it; `via` names the conversation that passed it on. */
+    answerLog: 'Your answers',
+    answerLogState: (kind, time, via) => `${time ? time + ' · ' : ''}${({
+      submitted: via ? `Sent, passed on by "${via}"` : 'Sent',
+      drafted: 'In the conversation\'s input box, not sent',
+      waiting: 'Sending...',
+      opening: 'Opening the conversation...',
+      uncertain: 'Handed over; whether it arrived is not known',
+    })[kind] || 'Not sent; copied to the clipboard'}`,
     /* The page a conversation's row opens in the Answer view (src/brief.js). */
     briefTitle: 'Brief',
     briefSummary: 'Summary',

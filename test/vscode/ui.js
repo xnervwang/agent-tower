@@ -244,10 +244,10 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     get DOTS() { return DOTS; }, get dotsWrong() { return dotsWrong; }, get QPLANS() { return QPLANS; },
     get QCONVS() { return QCONVS; }, get answerFrame() { return answerFrame; },
     get answerSays() { return answerSays; }, get answerFits() { return answerFits; },
-    get fitsWide() { return fitsWide; }, get answerBox() { return answerBox; }, get answers() { return answers; },
-    get answer() { return answer; }, set answer(to) { answer = to; }, get SUGGESTION() { return SUGGESTION; },
-    get suggest() { return suggest; }, get hintOf() { return hintOf; }, get Q3() { return Q3; },
-    get writeBriefed() { return writeBriefed; }, get writeBarPlan() { return writeBarPlan; },
+    get fitsWide() { return fitsWide; }, get answerLog() { return answerLog; }, get answerBox() { return answerBox; },
+    get answers() { return answers; }, get answer() { return answer; }, set answer(to) { answer = to; },
+    get SUGGESTION() { return SUGGESTION; }, get suggest() { return suggest; }, get hintOf() { return hintOf; },
+    get Q3() { return Q3; }, get writeBriefed() { return writeBriefed; }, get writeBarPlan() { return writeBarPlan; },
     get barFrame() { return barFrame; }, get barColours() { return barColours; }, get over() { return over; },
     get rgbaOfCss() { return rgbaOfCss; }, get apart() { return apart; }, get greyish() { return greyish; },
     get lum() { return lum; }, get ratio() { return ratio; }, get hue() { return hue; },
@@ -641,8 +641,10 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
      the ids of the stand-ins of Claude Code, Codex and OpenCode. With AGENT_TOWER_CHAT_TEST_SOURCES_OFF the chat pages
      register none of them when they start, here and after every reload, so that the stand-in of Codex Plus, which
-     registers as it activates, never finds the id taken. */
-  await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1' } });
+     registers as it activates, never finds the id taken. With AGENT_TOWER_TEST_FOCUS a step can have the window report
+     no focus, or the focus, whatever the display gives it (src/views.js windowFocused); until one does, it reports
+     what VS Code says. */
+  await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1', AGENT_TOWER_TEST_FOCUS: '1' } });
   appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   quietChat = true;
   await chatSources('dispose');
@@ -726,6 +728,23 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       tall: { page: document.documentElement.scrollHeight - document.documentElement.clientHeight, main: main && main.offsetParent ? main.scrollHeight - main.clientHeight : 0 } };
   });
   const fitsWide = (x) => !!x && x.scroll <= x.width && !x.out && x.status * 2 >= x.width;
+  /* The list of answers sent to the question in the Answer view's page: whether it shows, its heading and the line
+     above it, each answer's line of when and what became of it with its text, how far its items scroll (their height,
+     the height shown and one line's height, in CSS pixels), where the box's top is, and whether the list lies between
+     the question and the box. */
+  const answerLog = (f) => f.evaluate(() => {
+    const log = document.getElementById('log'), items = document.getElementById('logitems'), box = document.getElementById('text');
+    const q = document.getElementById('question');
+    const rect = (e) => e.getBoundingClientRect();
+    return { shown: !!log && log.offsetParent !== null, head: document.getElementById('loghead').textContent, gone: document.getElementById('loggone').textContent,
+      goneAbove: document.getElementById('gone').offsetParent !== null,
+      items: [...items.querySelectorAll('.sent')].map((s) => ({ when: s.querySelector('.sentwhen').textContent, text: s.querySelector('.senttext').textContent,
+        failed: s.querySelector('.sentwhen').classList.contains('failed') })),
+      scroll: { height: items.scrollHeight, shown: items.clientHeight, line: parseFloat(getComputedStyle(items).lineHeight) || 0, view: window.innerHeight,
+        edged: items.classList.contains('scrolls') && getComputedStyle(items).borderTopStyle !== 'none' },
+      goneFirst: document.getElementById('loggone').offsetParent !== null && rect(document.getElementById('loggone')).bottom <= rect(document.getElementById('loghead')).top + 0.5,
+      boxTop: Math.round(rect(box).top), between: log.offsetParent !== null && rect(q).bottom <= rect(log).top + 0.5 && rect(log).bottom <= rect(box).top + 0.5 };
+  });
   /* Where the Answer view's page sits in the window, in CSS pixels: the right edge of what the panel shows, the view's
      pane, the frame VS Code lays over it, the width the page is given, and the right edge of the box and the buttons. */
   const answerBox = async (f) => {

@@ -4643,6 +4643,9 @@
   /* Every chat page's card over the message box asking which features may add to the agent's context, put up by the
      first message sent from any chat page of the window (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
+  /* Every chat page can put up the notifications of the operating system that Agent Tower's core sends while no VS Code
+     window has the focus (media/system-notices.js). */
+  if (window.SystemNotices) window.SystemNotices.follow({ post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)), root: window });
   /* Agent Tower's scheduled tasks that send their prompt to this conversation, on every page: whether the agent map
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
   /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps

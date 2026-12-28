@@ -1,6 +1,6 @@
 # Notifications and the status bar
 
-You can see how many conversations need you across all VS Code windows on this machine. In the window you're working in, Agent Tower notifies you when a conversation starts waiting for you and also when it stops with a reply you haven't read.
+You can see how many conversations need you across all VS Code windows on this machine. In the window you're working in, Agent Tower notifies you when a conversation starts waiting for you or stops with a reply you haven't read. You can also turn on [notifications outside VS Code](#notifications-outside-vs-code) for when you're working in another app.
 
 ![The status bar entry and its hover, listing three conversations that need you](../images/shots/status.png)
 
@@ -115,7 +115,51 @@ Close the tab while the conversation is waiting for you, and you'll get a notifi
 
 While no VS Code window has focus, Agent Tower keeps the notification. It appears once, in the first window to get focus, as long as the conversation is still waiting for you or its reply is unread.
 
-There's no system notification outside VS Code.
+To get a notification while you're in another app, turn on [notifications outside VS Code](#notifications-outside-vs-code).
+
+## Notifications outside VS Code
+
+Turn on `agentTower.systemNotifications` to get notifications from your operating system while you work in another app. It's off by default. VS Code saves it only in **User** settings on the computer you're using. It covers Claude Code, Codex, OpenCode and Antigravity conversations in Agent Tower. The Claude Code extension uses `claudeCode.systemNotifications` for notifications from its own panel.
+
+When no VS Code window on this machine has focus, you get a system notification for each notification Agent Tower [keeps for VS Code](#which-window-shows-a-notification). This includes conversations open in a tab or in the **Agent Tower Chat** sidebar of any of those windows.
+
+The [settings for waiting conversations and unread replies](#turn-notifications-off) also control system notifications. A window shows none during its [first 10 seconds](#when-a-notification-is-shown). The [exceptions for unread replies](#when-you-get-no-notification-for-a-reply) apply here too.
+
+A window can show a system notification only while it has an Agent Tower page open: a chat tab for any agent, the **Agent Tower Chat** sidebar, or the **Agent Tower - Conversations** list while it's in view. If several windows have a page open, only one shows the notification for a conversation.
+
+### What the system notification says
+
+The notification uses the conversation's title, or the agent's name if the conversation has no title. Agent Tower cuts long titles at a word boundary to at most 60 characters, including the final `…`.
+
+The one-line message uses the same wording as the Claude Code extension's system notifications. For Codex, OpenCode and Antigravity, `<agent>` is the agent's name.
+
+| The conversation | Claude Code | Codex, OpenCode or Antigravity |
+| --- | --- | --- |
+| Starts waiting for you | `Claude needs your answer.` | `<agent> needs your answer.` |
+| Stops with a reply you haven't read | `Claude is ready for your next message.` | `<agent> is ready for your next message.` |
+| Stops after its latest turn ended with an error | `Claude Code stopped unexpectedly.` | `<agent> stopped unexpectedly.` |
+
+### When you return to VS Code
+
+Click the system notification to open the conversation and bring its VS Code window to the front, as with [**Open** on a VS Code notification](#open-the-conversation-from-a-notification).
+
+Agent Tower takes the system notification down when any VS Code window on this machine gets focus. It also takes it down when the conversation stops waiting for you, you read the reply, or you turn off `agentTower.systemNotifications`.
+
+The window you return to still shows the notifications it kept, even if no window had an Agent Tower page open to show a system notification. You see one for each conversation that window doesn't have open, as long as the conversation is still waiting for you or its reply is unread.
+
+### Get notifications from a Remote-SSH window
+
+Agent Tower runs on the remote machine, but the system notification appears on your own computer, where VS Code runs. Only [windows connected to the same machine](#limits) share notifications. A remote conversation can notify you while you work in a local VS Code window because no window connected to that remote machine has focus.
+
+### Check notifications on your computer
+
+VS Code on Linux, Windows and macOS gives its pages permission to show notifications. Without that permission, no system notification appears. Agent Tower doesn't ask you for permission itself.
+
+On macOS, you choose whether to allow notifications the first time VS Code asks to show them. macOS remembers your answer. If you denied them, turn them on for VS Code in **System Settings** > **Notifications**. A Focus mode such as **Do Not Disturb** holds them back.
+
+On Windows, check that notifications from VS Code are on in **Settings** > **System** > **Notifications**. **Do not disturb** holds them back. Windows shows notifications for VS Code installations with a Start menu shortcut. The VS Code installer adds one.
+
+On Linux, your desktop session needs a notification service to show system notifications.
 
 ## Open the conversation from a notification
 
@@ -161,6 +205,8 @@ Turn off `agentTower.notifications.enabled` to stop all notifications. The `agen
 
 The `agentTower.notifications.finished` setting controls whether you're notified when a conversation stops with a reply you haven't read. Agent Tower drops notifications while their setting is off. Turning it back on doesn't bring them back.
 
+All three settings also control [notifications outside VS Code](#notifications-outside-vs-code). To stop only those, turn off `agentTower.systemNotifications`.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -168,6 +214,7 @@ The `agentTower.notifications.finished` setting controls whether you're notified
 | `agentTower.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below |
 | `agentTower.notifications.waiting` | `true` | Notifications for conversations waiting for you |
 | `agentTower.notifications.finished` | `true` | Notifications for conversations that stopped with a reply you have not read |
+| `agentTower.systemNotifications` | `false` | Shows [notifications outside VS Code](#notifications-outside-vs-code) when no VS Code window on this machine has focus |
 | `agentTower.conversationsView` | `true` | Also decides what a click on the status bar entry does (see [Conversations panel](conversations-panel.md#settings)) |
 
 ## Limits
