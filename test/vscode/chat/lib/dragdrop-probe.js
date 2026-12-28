@@ -333,4 +333,161 @@ async function run(t) {
   }
 }
 
-module.exports = { run, casesFor, dragIn, spy, readDrop, clearBox, notices, probePage, MISSING };
+/*
+ * Step dragdrop's checks, on the same pages and with the same drags as the probe (casesFor()):
+ *   - a drag of files VS Code takes from a page because Shift is not held (leave-files) has VS Code say "Hold Shift
+ *     while dragging to drop files into <agent>", the page's agent named, on a new conversation of each agent in an
+ *     editor tab, on a conversation's page and Claude Code's new conversation's page in the side bar, and on the side
+ *     bar's home page (New Conversation's agent named);
+ *   - a drop from the Explorer of a workspace file and a path not on this machine (drop-mixed) puts in the file's @
+ *     reference and names the other path in the page's note; a drop of that path alone (drop-missing) names it too;
+ *   - files dropped from the system (drop-files) are named to a screen reader: "Attached report.txt, dot.png";
+ *   - on the home page, files from the Explorer go into the box as @ references (a folder as @src/), a text file from
+ *     the system is a card beside the picture, a file of no type the agent takes is named in the page's words, a path
+ *     not on this machine is named in the banner, and the message sent from it starts a conversation in the side bar
+ *     that is sent the text file and the reference (the fake backend's reply reads both).
+ */
+async function checks(t) {
+  const { page, call, ext, check, shot, until, sleep, folder, root } = t;
+  const k = kit(t);
+  fs.writeFileSync(path.join(folder, 'notes.txt'), 'Notes for the drag probe.\n');
+  fs.mkdirSync(path.join(folder, 'src'), { recursive: true });
+  const read = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key);
+  const was = { claude: await k.channels(), codex: await read('agentTower.chat.codex.channels'), agy: await read('agentTower.chat.antigravity.channels'), engine: await read('agentTower.chat.engine') };
+  const standDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dragdrop-'));
+  const codexHome = path.join(standDir, 'codex-home');
+  fs.mkdirSync(codexHome);
+  const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "${VIEW}")
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`);
+  const clear = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  const all = casesFor(folder);
+  const drag = (f, name) => f.evaluate(dragIn, all.find((c) => c.name === name)).catch((e) => ({ error: e.message }));
+  const after = (f) => f.evaluate(readDrop).catch(() => null);
+  /* Every note a page shows of what it left out: its note over the box, its banner and a Codex page's notices. */
+  const notes = (r) => (r ? [r.note, r.banner, ...(r.toasts || [])].filter(Boolean).join(' | ') : '');
+  const said = (r) => (r ? (r.live || []).join(' | ') : '');
+  const gone = `This path is not on this machine, so it was not added: ${MISSING}.`;
+  const made = [];
+  /* The checks every page has: `where` names it, `agent` the agent its notice names. */
+  const common = async (f, where, agent, { box = 'box' } = {}) => {
+    await clear();
+    await f.evaluate(clearBox).catch(() => {});
+    await drag(f, 'leave-files');
+    const hint = `Hold Shift while dragging to drop files into ${agent}`;
+    const shown = await until(async () => ((await notices(page)).some((n) => n.includes(hint)) ? true : null), 8000, 200);
+    check(!!shown, `drag checks (${where}): a drag of files VS Code takes because Shift is not held has VS Code say "${hint}"`, await notices(page));
+    await clear();
+    await f.evaluate(clearBox).catch(() => {});
+    await drag(f, 'drop-mixed');
+    const mixed = await until(async () => { const r = await after(f); return r && notes(r).includes(gone) ? r : null; }, 10000, 200);
+    const r1 = mixed || await after(f);
+    const named = r1 && (box === 'chips' ? (r1.chips || []).some((c) => c.includes('notes.txt')) : /(^|\s)@notes\.txt\s/.test(String(r1.box || '')));
+    check(!!mixed && !!named, `drag checks (${where}): a drop of a workspace file and a path not on this machine puts in the file's reference and names the other path`, r1);
+    await f.evaluate(clearBox).catch(() => {});
+    await drag(f, 'drop-missing');
+    const missing = await until(async () => { const r = await after(f); return r && notes(r).includes(gone) ? r : null; }, 10000, 200);
+    check(!!missing, `drag checks (${where}): a drop of a path not on this machine alone names it`, missing || await after(f));
+    await f.evaluate(clearBox).catch(() => {});
+    await drag(f, 'drop-files');
+    const told = await until(async () => { const r = await after(f); return r && said(r).includes('Attached report.txt, dot.png') ? r : null; }, 10000, 200);
+    check(!!told, `drag checks (${where}): files dropped from the system are named to a screen reader, "Attached report.txt, dot.png"`, told || await after(f));
+    return { mixed: r1 };
+  };
+  try {
+    await k.standIn('Stand-in drag checks', '', path.join(root, 'dragdrop-claude.jsonl'));
+    await k.setting('agentTower.chat.codex.channels',
+      [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
+    await k.setting('agentTower.chat.antigravity.channels', [{ name: 'Stand-in', program: process.execPath, args: [AGY_STAND_IN], env: { FAKE_AGY_LOG: path.join(standDir, 'agy.jsonl') } }]);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, "drag checks: Claude Code's record marks the workspace folder as trusted", trust);
+
+    // DC1. A new conversation of each agent in an editor tab.
+    for (const agent of AGENTS) {
+      const known = ((await tabs()) || []).map((x) => x.id);
+      await call(`return vscode.commands.executeCommand("${NEW[agent]}");`).catch(() => {});
+      const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+      if (!check(!!id, `drag checks: New ${NAMES[agent]} Conversation opens a page`, await tabs())) continue;
+      made.push(id);
+      const f = await until(() => k.pageOf(id), 30000);
+      if (!check(!!f, `drag checks: the ${NAMES[agent]} page loads`, id)) continue;
+      await sleep(1500);
+      await common(f, `${NAMES[agent]} tab`, NAMES[agent], { box: agent === 'codex' ? 'chips' : 'box' });
+      if (agent === 'claude') {
+        await f.evaluate(clearBox).catch(() => {});
+        await drag(f, 'drop-mixed');
+        await until(async () => { const r = await after(f); return r && notes(r).includes(gone) ? r : null; }, 10000, 200);
+        await shot('dragdrop-01-left-out', { part: EDITOR, features: ['drop-left-out'],
+          expect: `A new Claude Code conversation in an editor tab: the box holds "@notes.txt", and over it the page's note "This path is not on this machine, so it was not added: ${MISSING}."` });
+      }
+    }
+
+    // DC2. The side bar: a conversation's page, the home page while New Conversation starts OpenCode, and Claude Code's
+    // new conversation's page while it starts Claude Code.
+    const where = await ext('return api.test.sidebar();').catch(() => null);
+    const part = where && SIDE_PARTS[where.viewId];
+    if (check(!!part, 'drag checks: the chat pages have a sidebar view', where)) {
+      await k.setting('agentTower.chat.engine', 'opencode');
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+      const conv = await until(async () => ((await ext('return api.test.sidebar();').catch(() => null)) || {}).current || null, 20000);
+      const f = conv ? await frameIn(page, part, '#input', until) : null;
+      if (check(!!f, 'drag checks: the side bar shows a conversation\'s page', conv)) {
+        await sleep(1500);
+        await common(f, 'side bar conversation', 'OpenCode');
+      }
+      await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+      const home = await frameIn(page, part, '#homeInput', until, 20000);
+      if (check(!!home, 'drag checks: the side bar\'s empty view is its home page while New Conversation starts OpenCode')) {
+        await clear();
+        await drag(home, 'leave-files');
+        const hint = 'Hold Shift while dragging to drop files into OpenCode';
+        const shown = await until(async () => ((await notices(page)).some((n) => n.includes(hint)) ? true : null), 8000, 200);
+        check(!!shown, `drag checks (side bar home page): a drag of files VS Code takes because Shift is not held has VS Code say "${hint}"`, await notices(page));
+        await home.evaluate(clearBox).catch(() => {});
+        await drag(home, 'drop-uri');
+        await drag(home, 'drop-folder');
+        const refs = await until(async () => { const r = await after(home); return r && /@notes\.txt\s/.test(String(r.box || '')) && /@src\/\s/.test(String(r.box || '')) ? r : null; }, 10000, 200);
+        check(!!refs, 'drag checks (side bar home page): a file and a folder dragged from the Explorer go into the box as @notes.txt and @src/', refs || await after(home));
+        await drag(home, 'drop-missing');
+        const missing = await until(async () => { const r = await after(home); return r && notes(r).includes(gone) ? r : null; }, 10000, 200);
+        check(!!missing, 'drag checks (side bar home page): a path not on this machine is named in the banner', missing || await after(home));
+        await drag(home, 'drop-odd');
+        const odd = await until(async () => { const r = await after(home); return r && /^Couldn’t attach blob\.bin\. Only PNG, JPG, GIF, WebP, PDF, and common text files work\./.test(notes(r)) ? r : null; }, 10000, 200);
+        check(!!odd, 'drag checks (side bar home page): a file of no type the agent takes is named in a conversation\'s page\'s words', odd || await after(home));
+        await drag(home, 'drop-files');
+        const files = await until(async () => { const r = await after(home); return r && (r.chips || []).some((c) => c.includes('report.txt')) && (r.chips || []).some((c) => c.includes('dot.png'))
+          && said(r).includes('Attached report.txt, dot.png') ? r : null; }, 10000, 200);
+        check(!!files, 'drag checks (side bar home page): a text file and a picture from the system are cards over the box, named to a screen reader', files || await after(home));
+        await shot('dragdrop-02-home-refs', { part, features: ['drop-home-refs'],
+          expect: 'The side bar\'s home page: its box holds "@notes.txt @src/", over it a card of the picture dot.png and a card of the text file report.txt with a file icon, each with ×; the banner over the box, if it shows, names what was left out.' });
+        await home.evaluate(() => { const n = document.querySelector('#homeNote .home-note-x'); if (n && !document.getElementById('homeNote').hidden) n.click(); });
+        await home.fill('#homeInput', 'Read these: @notes.txt @src/');
+        await home.press('#homeInput', 'Enter');
+        const sent = await until(() => frameIn(page, part, '#input', until, 2000).then((g) => (g ? g.evaluate(() => {
+          const log = document.getElementById('log');
+          const words = log ? log.innerText : '';
+          return /report\.txt reads: Quarterly numbers/.test(words) && /notes\.txt reads: Notes for the drag probe\./.test(words) ? words.slice(-600) : null;
+        }).catch(() => null) : null)), 45000, 500);
+        check(!!sent, 'drag checks (side bar home page): its message starts a conversation in the side bar that is sent the text file and the @ reference, as the fake backend\'s reply reads', sent);
+        await shot('dragdrop-03-home-sent', { part, features: ['drop-home-refs'],
+          expect: 'An OpenCode conversation in the side bar started from the home page: your message "Read these: @notes.txt @src/" with its files, and the reply naming what came with it, "report.txt reads: Quarterly numbers…" and "notes.txt reads: Notes for the drag probe."' });
+        await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+      }
+      await k.setting('agentTower.chat.engine', 'claude');
+      const standby = await frameIn(page, part, '#input', until, 30000);
+      if (check(!!standby, 'drag checks: while New Conversation starts Claude Code the side bar\'s empty view is a new conversation\'s page')) {
+        await sleep(1500);
+        await common(standby, 'side bar new Claude Code conversation', 'Claude Code');
+      }
+    }
+  } finally {
+    await clear();
+    for (const id of made) await k.close(id);
+    await k.setting('agentTower.chat.engine', was.engine).catch(() => {});
+    await k.putBack(was.claude).catch(() => {});
+    await k.setting('agentTower.chat.codex.channels', was.codex).catch(() => {});
+    await k.setting('agentTower.chat.antigravity.channels', was.agy).catch(() => {});
+    try { fs.rmSync(standDir, { recursive: true, force: true }); } catch (_) { /* left for the system */ }
+  }
+}
+
+module.exports = { run, checks, casesFor, dragIn, spy, readDrop, clearBox, notices, probePage, MISSING };

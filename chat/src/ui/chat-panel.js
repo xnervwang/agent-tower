@@ -19,8 +19,9 @@
  *
  * Without one of these constructor options, the page leaves out its feature:
  *   findFiles  workspace files for @
- *   addFiles   (paths) => { refs, note }: the @ references for files dropped from the Explorer or an editor tab
- *              ('dropFiles' { paths }), put in the box as compose does; `note` says why there are none
+ *   addFiles   (paths, { more, max }) => { refs, note }: the @ references for files dropped from the Explorer or an
+ *              editor tab ('dropFiles' { paths }; at most MAX_FILES, `more` the others), put in the box as compose does;
+ *              `note` names those left out and why
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
@@ -4078,12 +4079,22 @@ ${files.scripts}
         this.pickAttachments().catch((err) => this.showError(err));
         break;
       case 'dropFiles': {
-        const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
+        /* At most MAX_FILES of a drop are looked at; the note says how many more were not (refsOfFiles `more`). */
+        const given = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))];
+        const paths = given.slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
-        Promise.resolve().then(() => this.addFiles(paths)).then((r) => {
+        const more = given.length - paths.length;
+        Promise.resolve().then(() => this.addFiles(paths, more > 0 ? { more, max: MAX_FILES } : {})).then((r) => {
           if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs, dropped: true });
           if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
         }).catch((err) => this.showError(err));
+        break;
+      }
+      /* A drag of files VS Code took from the page because Shift was not held (media/composer.js shiftHint): VS Code
+         says to hold Shift, as the Claude Code panel has it say, with the page's agent named. */
+      case 'dropHint': {
+        const win = this.vscode && this.vscode.window;
+        if (win && typeof win.showInformationMessage === 'function') Promise.resolve(win.showInformationMessage(pageLogic.shiftHintWords(this.agentName()))).catch(() => {});
         break;
       }
       case 'addSelection': {

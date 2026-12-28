@@ -45,18 +45,43 @@ function refFor(file, { folders, startLine, endLine } = {}) {
   return out;
 }
 
+/* Paths a note names: up to three, then how many more, as a chat page names files (media/composer.js namesShown). */
+const pathsShown = (list) => (list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`);
+
+/*
+ * What a drop of files says of those it did not add: the paths that are not on this machine (`missing`), those that
+ * could not be read (`unread`), and `more`, how many past the `max` a drop takes were not looked at; '' when none was
+ * left out, and 'There is no file to add.' when nothing was added (`added` 0) and none of those says why.
+ */
+function leftOutNote({ added = 0, missing = [], unread = [], more = 0, max = 0 } = {}) {
+  const out = [];
+  if (missing.length === 1) out.push(`This path is not on this machine, so it was not added: ${missing[0]}.`);
+  else if (missing.length) out.push(`${missing.length} paths are not on this machine, so they were not added: ${pathsShown(missing)}.`);
+  if (unread.length === 1) out.push(`This path could not be read, so it was not added: ${unread[0]}.`);
+  else if (unread.length) out.push(`${unread.length} paths could not be read, so they were not added: ${pathsShown(unread)}.`);
+  if (more > 0) out.push(`Only the first ${max} were looked at; ${more} more ${more === 1 ? 'was' : 'were'} not added.`);
+  if (!out.length && !added) return 'There is no file to add.';
+  return out.join(' ');
+}
+
 /*
  * The @ references for `files` (absolute paths), each with the lines `linesIn(file)` returns ({} for the whole file),
  * as Add to Conversation and a drop on the chat page use them. A folder is added as @<folder>/ (`folder: true`), as
- * Claude Code's panel adds one; `folders` counts them. A path that cannot be read is left out; `note` says so when
- * nothing is added.
+ * Claude Code's panel adds one; `folders` counts them. A path that is not on this machine or cannot be read is left
+ * out, and `note` names it (leftOutNote), as it says how many `more` a drop had past the `max` it takes; '' when every
+ * one was added.
  */
-function refsOfFiles(files, { folders, linesIn = () => ({}), stat = fs.statSync } = {}) {
+function refsOfFiles(files, { folders, linesIn = () => ({}), stat = fs.statSync, more = 0, max = 0 } = {}) {
   const refs = [];
+  const missing = [];
+  const unread = [];
   let dirs = 0;
   for (const file of Array.isArray(files) ? files : []) {
     let info = null;
-    try { info = stat(file); } catch (_) { continue; }
+    try { info = stat(file); } catch (e) {
+      (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR') ? missing : unread).push(file);
+      continue;
+    }
     if (info.isDirectory()) {
       const ref = refFor(file, { folders });
       if (ref && !(Array.isArray(folders) && folders.includes(file))) { dirs++; refs.push({ ...ref, token: `${ref.token}/`, folder: true }); }
@@ -65,7 +90,7 @@ function refsOfFiles(files, { folders, linesIn = () => ({}), stat = fs.statSync 
     const ref = refFor(file, { folders, ...linesIn(file) });
     if (ref) refs.push(ref);
   }
-  const note = refs.length ? '' : 'There is no file to add.';
+  const note = leftOutNote({ added: refs.length, missing, unread, more: Number(more) > 0 ? Number(more) : 0, max: Number(max) || 0 });
   return { refs, folders: dirs, note };
 }
 
@@ -141,4 +166,4 @@ function fixDraft(ref, diagnostics) {
   return `Fix ${list.length === 1 ? 'this problem' : 'these problems'} in ${ref.token}:\n${lines.join('\n')}`;
 }
 
-module.exports = { refFor, relOf, refsOfFiles, misreadByClaude, misreadNote, cellWords, linesOf, rangeText, fixDraft, MAX_CHARS, MAX_DIAGNOSTICS };
+module.exports = { refFor, relOf, refsOfFiles, leftOutNote, misreadByClaude, misreadNote, cellWords, linesOf, rangeText, fixDraft, MAX_CHARS, MAX_DIAGNOSTICS };

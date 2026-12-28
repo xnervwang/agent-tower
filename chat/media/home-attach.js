@@ -4,15 +4,21 @@
 
 'use strict';
 /*
- * The pictures the chat sidebar's home page sends with its message, on the home page of every agent
- * (chat/src/host/chat-sidebar.js embeds this file with media/sketch.js and media/composer.js). As on a conversation's
- * page, a picture goes in by a paste into the box, a drop of image files from the system anywhere on the page, the "+"
- * menu, and Sketch:
+ * The pictures, files and @ references the chat sidebar's home page sends with its message, on the home page of every
+ * agent (chat/src/host/chat-sidebar.js embeds this file with media/sketch.js and media/composer.js). As on a
+ * conversation's page, a picture goes in by a paste into the box, a drop of image files from the system anywhere on the
+ * page, the "+" menu, and Sketch:
  *
- *   a drop            image files from the system go in as pasted ones do; files VS Code drags from its Explorer or an
- *                     editor tab, read as a conversation's page reads them (dropPaths, dragKinds: media/chat.js), go to
- *                     the host as files picked (homeDropFiles), which reads their images as Attach file does and names
- *                     the rest as left out, or on Codex's home page sorts them as its Files and folders does
+ *   a drop            files from the system go in as pasted ones do, told apart as a conversation's page tells them
+ *                     (composer.js attachKind, readsAsText): a picture as a picture, a PDF or a text file as a card,
+ *                     what the agent of the home page takes (takes(): every file on Codex's) as a card, the rest named
+ *                     as left out; a screen reader is told of those that went in (composer.js attachedWords). Files
+ *                     VS Code drags from its Explorer or an editor tab, read as a conversation's page reads them
+ *                     (dropPaths, dragKinds: media/chat.js), go to the host (homeDropFiles), which on Codex's home page
+ *                     sorts them as its Files and folders does, and on another's makes them @ references as it does for
+ *                     a conversation's page ('homeRefs' { refs, note }): their words go into the box, `note` names those
+ *                     left out. A drag of files VS Code takes from the page because Shift is not held has the host say
+ *                     to hold Shift (homeDropHint), as on a conversation's page (composer.js shiftHint)
  *
  *   the "+" menu      on Codex's home page its own (media/codex-home.js), whose Files and folders gives the images
  *                     picked as pictures (the host's homePicked `images`) and whose Add group has Sketch's row; on the
@@ -25,19 +31,21 @@
  *                     its card opens the editor again with the drawing, a new one taking the old one's place
  *
  * Each picture is a card over the box, as on a conversation's page: a thumbnail, its name (Image, or Image 2 and on for
- * pasted ones) and × to take it out. At most MAX_IMAGES go with a message and each at most MAX_IMAGE_BYTES; one left
+ * pasted ones) and × to take it out; a file is a card of its icon, its name and ×. At most MAX_IMAGES go with a message and each at most MAX_IMAGE_BYTES; one left
  * out says why, in a conversation's page's words: in a banner at the top of the box on Claude Code's and OpenCode's home
  * page, with × to dismiss it, and in a note at the top of the page on Codex's, as that page says it. The pictures go
- * with the message that starts the conversation (take()), as a conversation's page sends them, and go with the page:
- * a draft keeps the words of a box, not its pictures (src/host/kept-drafts.js).
+ * with the message that starts the conversation (message()), as a conversation's page sends them, with the files and
+ * the @ references still named in the box's words, and go with the page: a draft keeps the words of a box, not its
+ * pictures (src/host/kept-drafts.js).
  *
  * Nothing runs until a picture comes or "+" is pressed: no timer and no poll, and the "+" menu's keys and a press
  * outside it are listened for only while it is open; the editor's files load the first time Sketch opens
  * (media/sketch.js).
  *
- * create({ doc, win, api, box, C, Sketch, codex: { toast, goal, holdDialog }, read? }) makes it on the page: C is
- * composer.js, Sketch media/sketch.js, `codex` what Codex's home page part gives (media/codex-home.js), `read(file)` a
- * Promise of a file's data: URL (FileReader by default).
+ * create({ doc, win, api, box, C, Sketch, icons, codex: { toast, goal, holdDialog }, read? }) makes it on the page: C
+ * is composer.js, Sketch media/sketch.js, `icons` the marks of its menu's rows and of a file's card (upload, plus,
+ * file), `codex` what Codex's home page part gives (media/codex-home.js), `read(file)` a Promise of a file's data: URL
+ * (FileReader by default).
  */
 (function (root, factory) {
   const api = factory();
@@ -125,6 +133,31 @@
       .slice(0, MAX_IMAGES).map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(typeof i.name === 'string' && i.name ? i.name : 'image').slice(0, 200) }));
   }
 
+  /* The kinds of file a home page's message carries besides pictures, as a conversation's page sends them (media/chat.js
+     documents): a PDF, a text file, and on Codex's home page a file of another type. */
+  const DOCUMENT_TYPES = Object.freeze({ pdf: 'application/pdf', text: 'text/plain', file: 'application/octet-stream' });
+  /* What a message carries of the files: { kind, name, mediaType, data } each. */
+  function documentsForMessage(documents) {
+    return (Array.isArray(documents) ? documents : []).map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data }));
+  }
+  /* What the host takes of the files a home page sends: at most `C.MAX_DOCUMENTS` of a kind above (C: composer.js),
+     each with base64 data no larger than C.MAX_DOCUMENT_BYTES and all together no larger than C.MAX_DOCUMENTS_BYTES,
+     and a name: { kind, name, mediaType, data, size } each. */
+  function documentsFromPage(list, C) {
+    const out = [];
+    let total = 0;
+    for (const d of Array.isArray(list) ? list : []) {
+      if (!d || !Object.prototype.hasOwnProperty.call(DOCUMENT_TYPES, d.kind) || typeof d.data !== 'string' || !d.data || d.data.length % 4 !== 0
+        || !/^[A-Za-z0-9+/]+={0,2}$/.test(d.data)) continue;
+      const size = Math.floor(d.data.length * 3 / 4) - (d.data.endsWith('==') ? 2 : d.data.endsWith('=') ? 1 : 0);
+      if (!size || out.length >= C.MAX_DOCUMENTS || size > C.MAX_DOCUMENT_BYTES || total + size > C.MAX_DOCUMENTS_BYTES) continue;
+      total += size;
+      const name = String(typeof d.name === 'string' && d.name ? d.name : 'Document').split(/[\\/]/).pop().slice(0, 200) || 'Document';
+      out.push({ kind: d.kind, name, mediaType: DOCUMENT_TYPES[d.kind], data: d.data, size });
+    }
+    return out;
+  }
+
   /* ---------- the page ---------- */
 
   function create(deps) {
@@ -143,8 +176,31 @@
     /* Whether the page is Codex's home page now (homeCodex), whose own "+" is Codex's and whose notes are its own. */
     let codexOn = false;
     const images = [];
+    /* The files that go with the message, and the sizes of those being read. */
+    const documents = [];
+    const documentsReading = [];
+    /* The @ references the host made of files dragged from the Explorer (homeRefs), which go with the message while
+       the box names them. */
+    const picked = [];
     let seq = 0;
     let reading = 0;
+    /* What the agent of the home page takes from the computer besides pictures, as its conversation's page takes them:
+       every file on Codex's, PDF and text files on another's. */
+    const takes = () => (codexOn ? { images: true, text: true, anyFile: true } : { images: true, pdf: true, text: true });
+    /* Words for a screen reader alone, in a status region made the first time, as a conversation's page has
+       (media/chat.js sayToReader). */
+    let liveSay = null;
+    const tellReader = (words) => {
+      if (!words) return;
+      if (!liveSay) {
+        liveSay = node('div', 'live-say');
+        liveSay.setAttribute('role', 'status');
+        liveSay.setAttribute('aria-live', 'polite');
+        doc.body.append(liveSay);
+      }
+      liveSay.textContent = '';
+      win.setTimeout(() => { liveSay.textContent = words; }, 50);
+    };
 
     /* ---- what was left out ---- */
     const say = (text) => {
@@ -164,6 +220,20 @@
     /* ---- the cards ---- */
     function paint() {
       if (!row) return;
+      const docCard = (d) => {
+        const chip = node('span', 'att-chip att-document');
+        chip.title = d.name;
+        const mark = node('span', 'home-doc-icon');
+        mark.setAttribute('aria-hidden', 'true');
+        mark.innerHTML = (deps.icons && deps.icons.file) || '';
+        const x = node('button', 'att-remove', '×');
+        x.type = 'button';
+        x.title = WORDS.remove;
+        x.setAttribute('aria-label', `${WORDS.remove} ${d.name}`);
+        x.setAttribute('data-remove', String(d.id));
+        chip.append(mark, node('span', 'att-name', d.name), x);
+        return chip;
+      };
       row.replaceChildren(...images.map((img) => {
         const name = label(images, img);
         const chip = node('span', 'att-chip att-image');
@@ -186,14 +256,15 @@
         x.setAttribute('data-remove', String(img.id));
         chip.append(thumb, node('span', 'att-name', name), x);
         return chip;
-      }));
-      row.hidden = !images.length;
+      }), ...documents.map(docCard));
+      row.hidden = !images.length && !documents.length;
     }
     /* `file` added as a picture, in place of picture `replace` (a sketch opened again) when it is there; why one is left
        out goes to say(), or into `more` when given. `sketch` is what the editor keeps with it, `added()` called once it
        is in. */
-    function add(file, more, { replace = null, sketch = null, added = null } = {}) {
-      const out = (s) => { if (Array.isArray(more)) more.push(s); else say(s); };
+    function add(file, more, { replace = null, sketch = null, added = null, settled = null } = {}) {
+      const done = (ok) => { if (typeof settled === 'function') settled(ok); };
+      const out = (s) => { if (Array.isArray(more)) more.push(s); else say(s); done(false); };
       const name = String((file && file.name) || 'image').slice(0, 200);
       const swap = replace != null && images.some((i) => i.id === replace);
       if (!swap && images.length + reading >= MAX_IMAGES) { out(WORDS.tooMany); return false; }
@@ -202,27 +273,80 @@
       Promise.resolve().then(() => read(file)).then((url) => {
         if (!swap) reading -= 1;
         const img = C.imageOfDataUrl(url);
-        if (!img || !IMAGE_TYPES.includes(img.mediaType)) { say(WORDS.unread(name)); return; }
+        if (!img || !IMAGE_TYPES.includes(img.mediaType)) { say(WORDS.unread(name)); done(false); return; }
         const at = swap ? images.findIndex((i) => i.id === replace) : -1;
         const item = { id: at >= 0 ? images[at].id : ++seq, mediaType: img.mediaType, data: img.data, name, url, ...(sketch ? { sketch } : {}) };
         if (at >= 0) images[at] = item; else images.push(item);
         paint();
         if (typeof added === 'function') added();
-      }, () => { if (!swap) reading -= 1; say(WORDS.unread(name)); });
+        done(true);
+      }, () => { if (!swap) reading -= 1; say(WORDS.unread(name)); done(false); });
       return true;
     }
-    /* Files pasted, dropped or picked: the images as pictures, the rest named as left out, in a conversation's page's
-       words (composer.js attachRefusal) for a message that takes images alone. */
-    function addFiles(list) {
-      const refused = { empty: [], unsupported: [], more: [] };
+    /* `file` read into a card of kind `kind`, as a conversation's page reads it (media/chat.js addDocument); why one is
+       left out goes into `refused`. A Promise of its name once it is in, '' when it is left out. */
+    function addDocument(file, kind, refused) {
+      const name = String(file.name || 'Document').slice(0, 200);
+      if (!file.size) { refused.empty.push(name); return Promise.resolve(''); }
+      const over = C.documentFits(file.size, [...documents.map((d) => d.size), ...documentsReading]);
+      if (over) { refused[over].push(name); return Promise.resolve(''); }
+      documentsReading.push(file.size);
+      const settle = () => { documentsReading.splice(documentsReading.indexOf(file.size), 1); };
+      const unread = () => { settle(); say(`Couldn’t attach ${name}. It could not be read.`); return ''; };
+      return Promise.resolve().then(() => read(file)).then((url) => {
+        const at = String(url || '').indexOf(',');
+        const data = at >= 0 ? String(url).slice(at + 1) : '';
+        if (!data) return unread();
+        settle();
+        documents.push({ id: ++seq, kind, name, mediaType: DOCUMENT_TYPES[kind], data, size: file.size });
+        paint();
+        return name;
+      }, unread);
+    }
+    /* Files pasted, dropped or picked, told apart as a conversation's page tells them (media/chat.js addFiles): a
+       picture as a picture, a PDF or a text file as a card and, on Codex's home page, a file of another type as a card;
+       the rest named as left out in a conversation's page's words (composer.js attachRefusal) for what this agent takes
+       (takes()). Files dropped (`dropped`) are named to a screen reader once those that went in are read. */
+    async function addFiles(list, { dropped = false } = {}) {
+      const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
+      const took = takes();
+      const reads = [];
       for (const f of Array.from(list || [])) {
         if (!f) continue;
         const name = String(f.name || 'a file').slice(0, 200);
-        if (C.attachKind(f.type, f.name) !== 'image') refused.unsupported.push(name);
-        else if (!f.size) refused.empty.push(name);
-        else add(f, refused.more);
+        let kind = C.attachKind(f.type, f.name);
+        if (kind === 'unsupported' && took.text) {
+          let start = null;
+          try { start = new Uint8Array(await f.slice(0, C.SNIFF_BYTES).arrayBuffer()); } catch (_) { start = null; }
+          if (start && C.readsAsText(start)) kind = 'text';
+        }
+        if (kind === 'image') {
+          if (!f.size) refused.empty.push(name);
+          else reads.push(new Promise((resolve) => { add(f, refused.more, { settled: (ok) => resolve(ok ? name : '') }); }));
+        } else if ((kind === 'pdf' && took.pdf) || (kind === 'text' && took.text)) reads.push(addDocument(f, kind, refused));
+        else if (took.anyFile) reads.push(addDocument(f, 'file', refused));
+        else refused.unsupported.push(name);
       }
-      say(C.attachRefusal(refused, { images: true }));
+      say(C.attachRefusal(refused, took));
+      if (dropped && reads.length) Promise.all(reads).then((names) => tellReader(C.attachedWords(names)));
+    }
+    /* The @ references the host made of files dragged from the Explorer ('homeRefs'): their words go into the box at
+       its caret, as a conversation's page puts them in (composer.js insertRefs), and they go with the message while the
+       box names them; `note` names those left out. */
+    function addRefs(m) {
+      const refs = (Array.isArray(m && m.refs) ? m.refs : []).slice(0, 50).filter((r) => r && typeof r.token === 'string' && r.token
+        && typeof r.path === 'string' && r.path && typeof r.rel === 'string' && r.rel);
+      for (const r of refs) if (!picked.some((x) => x.path === r.path && x.token === r.token)) picked.push({ path: r.path, name: String(r.name || ''), rel: r.rel, token: r.token });
+      if (refs.length) {
+        const at = doc.activeElement === box ? box.selectionStart : box.value.length;
+        const put = C.insertRefs(box.value, at, refs);
+        box.value = put.text;
+        box.focus();
+        box.setSelectionRange(put.caret, put.caret);
+        if (typeof win.Event === 'function') box.dispatchEvent(new win.Event('input', { bubbles: true }));
+      }
+      if (m && typeof m.note === 'string' && m.note) say(m.note);
+      else if (refs.length) say('');
     }
     /* A picture the host read as a data: URL (Files and folders, Attach file), as a File; one larger than the page
        takes comes with its size alone. */
@@ -255,8 +379,11 @@
       row.addEventListener('click', (e) => {
         const x = e.target.closest('button[data-remove]');
         if (x) {
-          const i = images.findIndex((img) => String(img.id) === x.getAttribute('data-remove'));
+          const id = x.getAttribute('data-remove');
+          const i = images.findIndex((img) => String(img.id) === id);
           if (i >= 0) images.splice(i, 1);
+          const d = documents.findIndex((one) => String(one.id) === id);
+          if (d >= 0) documents.splice(d, 1);
           paint();
           box.focus();
           return;
@@ -384,6 +511,16 @@
       addFiles(withWords ? files.filter((f) => C.attachKind(f.type, f.name) === 'image') : files);
     });
     doc.addEventListener('dragover', (e) => { const k = dragKinds(e.dataTransfer && e.dataTransfer.types); if (k.files || k.resources) e.preventDefault(); });
+    /* A drag VS Code takes from the page because Shift is not held: the host says to hold Shift, as on a conversation's
+       page (media/chat.js, composer.js shiftHint). */
+    const hint = typeof C.shiftHint === 'function' ? C.shiftHint() : null;
+    if (hint) {
+      const moved = (e) => { const k = dragKinds(e.dataTransfer && e.dataTransfer.types); hint.moved({ type: e.type, shiftKey: e.shiftKey === true, relatedTarget: e.relatedTarget, files: k.files || k.resources }); };
+      doc.addEventListener('dragenter', moved, true);
+      doc.addEventListener('dragover', moved, true);
+      doc.addEventListener('dragleave', (e) => { if (hint.left({ relatedTarget: e.relatedTarget })) api.postMessage({ type: 'homeDropHint' }); }, true);
+      for (const type of ['drop', 'dragend', 'mousemove']) doc.addEventListener(type, () => hint.ended(), true);
+    }
     doc.addEventListener('drop', (e) => {
       const dt = e.dataTransfer;
       if (!dt) return;
@@ -400,7 +537,7 @@
       const files = [...(dt.files || [])];
       if (!files.length) return;
       e.preventDefault();
-      addFiles(files);
+      addFiles(files, { dropped: true });
       box.focus();
     });
 
@@ -410,6 +547,7 @@
         if (!m || typeof m.type !== 'string') return false;
         if (m.type === 'homeCodex') { codexOn = m.on === true && m.signIn !== true; paintPlus(); return false; }
         if ((m.type === 'homePicked' && Array.isArray(m.images)) || m.type === 'homeAttachPicked') { addPicked(m); return true; }
+        if (m.type === 'homeRefs') { addRefs(m); return true; }
         return false;
       },
       /* The pictures for the message, then let go of. */
@@ -420,15 +558,27 @@
         say('');
         return out;
       },
+      /* What the message of words `text` carries, then let go of: its pictures, its files, and the paths of the @
+         references the words still name (composer.js filesInText), each { path, name }. */
+      message(text) {
+        const files = C.filesInText(text, picked).filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));
+        const out = { images: forMessage(images), documents: documentsForMessage(documents), files };
+        images.splice(0, images.length);
+        documents.splice(0, documents.length);
+        picked.splice(0, picked.length);
+        paint();
+        say('');
+        return out;
+      },
       /* Sketch's row of Codex's home page's "+" while it is offered, else false; and whether its "/" has it. */
       sketchRow: () => (SK && offered() ? deps.Sketch.plusRow() : false),
       sketchOffered: () => !!SK && offered(),
       openSketch: () => (SK ? SK.open() : false),
       /* Whether the "+" menu here is open, for the box's keys. */
       menuOpen: () => !!menu,
-      count: () => images.length,
+      count: () => images.length + documents.length,
     };
   }
 
-  return { MAX_IMAGES, MAX_IMAGE_BYTES, IMAGE_TYPES, WORDS, label, plusRows, forMessage, fromPage, dragKinds, dropPaths, create };
+  return { MAX_IMAGES, MAX_IMAGE_BYTES, IMAGE_TYPES, DOCUMENT_TYPES, WORDS, label, plusRows, forMessage, fromPage, documentsForMessage, documentsFromPage, dragKinds, dropPaths, create };
 }));

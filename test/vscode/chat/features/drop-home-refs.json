@@ -1,0 +1,17 @@
+{
+  "id": "drop-home-refs",
+  "what": "On the side bar's home page, files and folders dragged from the Explorer go into the box as @ references, as on a conversation's page (a folder as @<folder>/), a path not on this machine is named in the banner, a PDF or a text file dropped from the system is a card of its name beside the pictures, a file of no type the agent takes is named in a conversation's page's words, and the message sent from the home page starts its conversation with those files and the references its words still name",
+  "steps": [
+    "dragdrop"
+  ],
+  "looks": [
+    "dragdrop-02-home-refs",
+    "dragdrop-03-home-sent"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversationInSidebar",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

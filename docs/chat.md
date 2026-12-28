@@ -170,9 +170,19 @@ With Codex, **Chats** lists only Codex conversations. Conversations that are run
 
 When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. For either agent, click **View all** to open the whole list. Send a message in the box under **Chats** to start a conversation in the view.
 
-#### Pictures and sketches under Chats
+#### Pictures, files and sketches under Chats
 
-You can send up to 8 PNG, JPG, GIF or WebP pictures with your first message, up to 5 MB each, as on a chat page. Paste a picture into the message box under **Chats**, drop image files from your computer or VS Code's Explorer anywhere on the view, or use **+**. When **Chats** is for an agent other than Codex, use **+** at the bottom left of the box and choose **Attach file** ("From your computer") to open VS Code's file dialog or **Sketch** ("Draw a sketch") to start a drawing.
+The message box under **Chats** takes files as well as pictures for your first message. As on a chat page, you can send up to 8 PNG, JPG, GIF or WebP pictures, up to 5 MB each. For other files, the limit is 8 per message, 32 MB per file and 64 MB total.
+
+You can paste a picture into the box or use **+**. When **Chats** is for an agent other than Codex, select **+** at the bottom left of the box. Choose **Attach file** (`From your computer`) to open VS Code's file dialog or **Sketch** (`Draw a sketch`) to start a drawing.
+
+To drop files anywhere on the view, hold Shift while you drag them. Without Shift, VS Code keeps the drag. If files you drag from your computer reach **Chats** without Shift and VS Code takes the drag, you see the same [notification as on a chat page](#attaching-files). It names the agent **New Conversation** starts.
+
+Files you drop from VS Code's **Explorer** or an editor tab appear in the box as `@` references, as on a chat page. A folder appears as `@<folder>/`. The files go with your first message if the box still names them when you send it. On Codex's **Chats**, dropping files from the **Explorer** still adds them the same way **Files and folders** does.
+
+When you drop files from your computer, the box shows pictures as images and each PDF or text file as a chip with its name. On Codex's **Chats**, you also get a chip for any other file type. These attachments go with your first message.
+
+If you drop a file of a type the box doesn't accept, a banner above the box names the file and lists the types you can use. The banner also names any path that isn't on the machine where the extension runs. If the conversation you start doesn't accept one of the file types in the box, its page says which files it left out.
 
 On Codex's **Chats**, choose **Files and folders** from **+** to attach files. Images appear as pictures, as on a Codex chat page. To draw, choose **Sketch** below **Plan mode** in the **Add** group of **+**, or type `@` or `/` and choose **Sketch** (in the `/` menu, `draw` and `drawing` also find it). Setting a goal hides **Sketch**.
 
@@ -250,6 +260,18 @@ The page recognizes text files the same way Claude Code's panel does: by a text 
 
 To open a sent image over the page, click its card on your message or focus the card and press Enter. In Claude Code and OpenCode, click the card of an editor selection you sent to open the file at the selection's first line. To see what the agent received, click the card's eye button, **Show the text that was sent**. The text opens in an editor named `Attachment`.
 
+#### Dragging files onto the page
+
+Hold Shift while you drag files onto a chat page, whether it's in an editor tab or in the **Agent Tower Chat** view in the side bar. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file there without Shift, VS Code opens it in an editor.
+
+If you drag files from Finder, File Explorer, the desktop or a web browser onto the page without Shift and VS Code takes the drag, Agent Tower shows a VS Code notification. In a Claude Code conversation it says `Hold Shift while dragging to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. You see the notification at most once every five seconds. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
+
+Files and folders you drop from VS Code's **Explorer** or an editor tab go into the message box as `@` references, as in Claude Code's panel. On a Codex page they appear as squares, like files you add with **+**. With any agent, the page takes up to 20 files and folders from one such drop. If you drop more, a note says how many the page didn't add.
+
+The page also leaves out paths it can't read and paths that aren't on the machine where the extension runs. In a Remote-SSH window, for example, it leaves out a file on your own computer if you drag its editor tab. The note names each such path even when the page adds other files from the same drop. You see the note above the message box in Claude Code, OpenCode and Antigravity, or in the page's notices in Codex.
+
+When the page attaches files you drop from your computer, your screen reader announces `Attached` followed by their names, as in Claude Code's panel.
+
 #### Files left out
 
 The page skips empty files and unsupported file types without inserting an `@` reference. In Claude Code and OpenCode, a banner at the top of the message box names each file left out and says why: the file is empty, its type is unsupported, or it exceeds the message's attachment limit. For an unsupported type, the banner lists the supported types. In Codex, the same notice appears in the notifications at the top of the page.
@@ -262,7 +284,7 @@ You can draw on a canvas that opens over the chat page and attach your sketch to
 
 #### Open the editor
 
-The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer, or while [Goal mode](codex.md#goals) is active on a Codex page. You can also draw a sketch from the message box under [**Chats**](#pictures-and-sketches-under-chats).
+The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer, or while [Goal mode](codex.md#goals) is active on a Codex page. You can also draw a sketch from the message box under [**Chats**](#pictures-files-and-sketches-under-chats).
 
 Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code, Antigravity and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
 
