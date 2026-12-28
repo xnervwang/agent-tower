@@ -43,8 +43,10 @@ const LOOK = {
 const UNSEEN_SCHEME = 'agent-tower-unseen';
 /* The scheme of a row's resource for each combination of its marks, and the marks each names. */
 const MARK_SCHEMES = Object.freeze({ [UNSEEN_SCHEME]: { alarm: false, unseen: true }, 'agent-tower-alarm': { alarm: true, unseen: false },
-  'agent-tower-alarm-unseen': { alarm: true, unseen: true } });
-const schemeOf = (c) => (c.alarm === true ? (c.unseen === true ? 'agent-tower-alarm-unseen' : 'agent-tower-alarm') : UNSEEN_SCHEME);
+  'agent-tower-alarm-unseen': { alarm: true, unseen: true }, 'agent-tower-wake': { alarm: true, unseen: false, command: true },
+  'agent-tower-wake-unseen': { alarm: true, unseen: true, command: true } });
+/* A conversation only a command's result wakes has marks of its own, whose hover says so (c.alarmWords). */
+const schemeOf = (c) => (c.alarm === true ? `agent-tower-${c.alarmWords ? 'wake' : 'alarm'}${c.unseen === true ? '-unseen' : ''}` : UNSEEN_SCHEME);
 
 /* The row icon states a dot stands for (src/sources.js ROW_ICON_STATES), as the session list's rows read them, and
    those of a conversation that is not running: the framed icon with the same dot, as the session list draws one that is
@@ -115,7 +117,7 @@ class ConversationsProvider {
         if (!m) return undefined;
         const t = textFor(this.lang);
         return new vscode.FileDecoration((m.alarm ? titleMarks.ALARM : '') + (m.unseen ? envelope(vscode) : ''),
-          [m.alarm ? t.alarm : '', m.unseen ? t.unseen : ''].filter(Boolean).join('\n'));
+          [m.alarm ? (m.command ? t.alarmCommand : t.alarm) : '', m.unseen ? t.unseen : ''].filter(Boolean).join('\n'));
       },
     };
     this._theme = onEnvelopeChange(vscode, () => badges.fire(undefined));
@@ -228,7 +230,7 @@ class ConversationsProvider {
          the row shows them, and the icon and the envelope already show most of the state. */
       item.description = [c.questions.length ? t.questions(c.questions.length) : '', c.hasPlan ? t.open(c.open) : '',
         c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
-      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.alarm === true ? t.alarm : '', c.unseen === true ? t.unseen : '',
+      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.alarm === true ? c.alarmWords || t.alarm : '', c.unseen === true ? t.unseen : '',
         c.cwd ? t.folder(c.cwd) : '', c.unknown ? t.unknownTip(c.unknown) : ''].filter(Boolean).join('\n');
       item.contextValue = 'agentTowerConversation';
       item.command = c.briefs

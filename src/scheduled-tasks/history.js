@@ -53,7 +53,9 @@ function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = 
   const task = a && a.task && typeof a.task === 'object' ? a.task : null;
   const named = String((task && task.name) || name || '').trim() || 'Untitled task';
   const base = { name: named, number: a && Number.isInteger(a.number) ? numbered(a.number) : numbered(number), sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [],
-    taskId: task ? String(task.id || '') : '', runs: task && task.kind === 'command' && task.command ? String(task.command.line || '') : '' };
+    taskId: task ? String(task.id || '') : '', runs: task && task.kind === 'command' && task.command ? String(task.command.line || '') : '',
+    /* Whom a command wakes, and when. */
+    wakes: task && task.kind === 'command' && task.target && task.target.kind === 'conversation' ? `${String(sendsTo || '') || viewPart.conversationName(task.target)}, ${words.wakeWhenText(task.wake && task.wake.when)}` : '' };
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });
@@ -63,7 +65,7 @@ function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = 
   }
   const pages = Math.max(1, Number(a.pages) || 1);
   return Object.assign(base, { state: 'ok', text: '', page: Math.min(pages, Math.max(1, Number(a.page) || 1)), pages, total: Number(a.anchor) || Number(a.total) || 0,
-    newer: Math.max(0, Number(a.newer) || 0), rows: a.rows.filter((r) => r && typeof r === 'object').map((r) => viewPart.runOf(r, task || {}, now)) });
+    newer: Math.max(0, Number(a.newer) || 0), rows: a.rows.filter((r) => r && typeof r === 'object').map((r) => viewPart.runOf(r, task || {}, now, String(sendsTo || ''))) });
 }
 
 function pageHtml(m) {
@@ -79,7 +81,7 @@ function pageHtml(m) {
     + `<span class="count">${plural(m.total, 'run', 'runs')}${m.newer ? ` · ${count(m.newer)} newer` : ''}</span>`;
   const pager = (cls) => `<div class="pager${cls}">${btn('first', 'First', first)}${btn('prev', 'Previous', first)}${where}${btn('next', 'Next', last)}${btn('last', 'Last', last)}</div>`;
   const runs = m.rows.length ? `<ol class="runs">${m.rows.map((x) => viewPart.runHtml(x, m.taskId)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>';
-  const sends = m.runs ? `Runs <code>${esc(m.runs.length > 120 ? `${m.runs.slice(0, 119)}…` : m.runs)}</code>. ` : m.sendsTo ? `Sends to ${esc(m.sendsTo)}. ` : '';
+  const sends = m.runs ? `Runs <code>${esc(m.runs.length > 120 ? `${m.runs.slice(0, 119)}…` : m.runs)}</code>${m.wakes ? ` and wakes ${esc(m.wakes)}` : ''}. ` : m.sendsTo ? `Sends to ${esc(m.sendsTo)}. ` : '';
   return `<div class="hist">${head}<p class="sub">${sends}Every run of this task, newest first.</p>${pager('')}${runs}${m.rows.length > 10 ? pager(' bottom') : ''}</div>`;
 }
 

@@ -938,6 +938,7 @@ function create(host, opts = {}) {
     systemNotices: noticePages,
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
     alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
+    alarmWords: (sourceId, sessionId) => (alarms && typeof alarms.wordsOf === 'function' ? alarms.wordsOf(sourceId, sessionId) : ''),
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
@@ -1258,7 +1259,11 @@ function create(host, opts = {}) {
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
         /* A conversation a scheduled task will send to has the alarm clock at its row's end (src/conversations-view.js). */
-        if (alarms && alarms.has(c.sourceId, c.sessionId) === true) c.alarm = true;
+        if (alarms && alarms.has(c.sourceId, c.sessionId) === true) {
+          c.alarm = true;
+          const words = typeof alarms.wordsOf === 'function' ? alarms.wordsOf(c.sourceId, c.sessionId) : '';
+          if (words) c.alarmWords = words;
+        }
         /* A row has its source's icon of its state, the letter icon its tab and its session list row have
            (src/conversations-view.js rowIcon): a supervisor's always, with its supervisor's icon, any other with more
            than one source registered. With more than one source, a row of a source that gives no such icons has its
