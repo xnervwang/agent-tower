@@ -311,7 +311,7 @@ Background work can keep running after a turn. When that work ends and the conve
 
 ### When a conversation stops
 
-The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
+The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it. The lead also gets no notice if a scheduled task wakes the conversation every time it runs a command. If the task wakes the conversation only when the command fails or prints something, that may never happen, so the lead still gets the notice.
 
 When a conversation's turn ends with an error, for example a timed-out or refused model request, expired credentials or an agent program that exited, and the conversation has plan rows in progress, the lead gets a notice if no new turn starts within 2 minutes. The notice quotes the first line of the error and lists the rows in progress. A question for you, background work or an alarm doesn't hold it back. The lead gets one notice per failed turn, grouped with other changes. If a new turn starts before the notice goes out, Agent Tower drops it. When the failed turn is the one a supervisor's message started, the end-of-turn notice quotes the error instead, and no second notice follows.
 
