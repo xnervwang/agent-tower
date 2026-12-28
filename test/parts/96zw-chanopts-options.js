@@ -23,18 +23,22 @@ const { readJsonLines } = require('../lib/jsonl');
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
-  const extras = [path.join(root, 'test', 'fake-codex', 'channel-move.js'), path.join(root, 'test', 'fake-codex', 'chanopts.js')].join(path.delimiter);
+  const extras = [path.join(root, 'test', 'fake-codex', 'channel-move.js'), path.join(root, 'test', 'fake-codex', 'chanopts.js'),
+    path.join(root, 'test', 'fake-codex', 'linger-exit.js')].join(path.delimiter);
   const base = tmp('chanopts-options');
   const locks = path.join(base, 'locks');
   fs.mkdirSync(locks, { recursive: true });
   const logOf = (name) => path.join(base, `${name.toLowerCase()}.jsonl`);
   const sent = (name, method) => { try { return readJsonLines(logOf(name)).filter((r) => r.method === method).map((r) => r.params || {}); } catch (_) { return []; } };
   const textOf = (p) => ((p.input || []).find((c) => c && c.type === 'text') || {}).text || '';
-  /* Work and Other start Codex with one Codex home; Bare and Far each with another. */
+  /* Work and Other start Codex with one Codex home; Bare and Far each with another. Work's Codex goes on for a second
+     after it is stopped, as Codex does (linger-exit.js), holding the conversations' locks: Other's resume of the one
+     moved first, which does not wait for Work to stop, is refused and tried again, as on a machine too busy for Work
+     to have ended first. */
   const signed = tmp('chanopts-home-signed'), apart = tmp('chanopts-home-apart'), farHome = tmp('chanopts-home-far');
-  const channel = (name, home) => ({ name, program: process.execPath, args: [fake],
-    env: { FAKE_CODEX_EXTRA: extras, FAKE_MOVE_DIR: locks, FAKE_MOVE_LET_GO_MS: '200', FAKE_CODEX_LOG: logOf(name), CODEX_HOME: home } });
-  const work = channel('Work', signed), other = channel('Other', signed), bare = channel('Bare', apart), far = channel('Far', farHome);
+  const channel = (name, home, more = {}) => ({ name, program: process.execPath, args: [fake],
+    env: { FAKE_CODEX_EXTRA: extras, FAKE_MOVE_DIR: locks, FAKE_MOVE_LET_GO_MS: '200', FAKE_CODEX_LOG: logOf(name), CODEX_HOME: home, ...more } });
+  const work = channel('Work', signed, { FAKE_LINGER_EXIT_MS: '1000' }), other = channel('Other', signed), bare = channel('Bare', apart), far = channel('Far', farHome);
   const box = { chans: [work], subs: new Set() };
   const engine = createEngine({ home: path.join(base, 'home'), env: process.env, storageDir: tmp('chanopts-store'), log: () => {}, channels: () => box.chans,
     onDidChangeChannels: (fn) => { box.subs.add(fn); return { dispose: () => box.subs.delete(fn) }; } });
@@ -83,9 +87,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'with Work gone, the button lists the channels now set and stands on Other, which starts Codex with the same Codex home, for both conversations');
     eq(await until(() => leftFrom(c, workServer) && leftFrom(idle, workServer) && !!workServer.exited), true,
       'both conversations go on in the app-server of Other, and Work\'s stops once neither is loaded in it');
-    eq([sent('Other', 'thread/resume').map((p) => p.threadId).sort(), sent('Work', 'thread/name/set').filter((p) => p.threadId === idle.id).map((p) => p.name)],
+    /* The conversations Other resumed, each once however often it was asked: a resume Codex refused while Work still
+       held the conversation is tried again (index.js resume()). */
+    eq([[...new Set(sent('Other', 'thread/resume').map((p) => p.threadId))].sort(), sent('Work', 'thread/name/set').filter((p) => p.threadId === idle.id).map((p) => p.name)],
       [[c.id, idle.id].sort(), ['New conversation']],
-      'Other\'s app-server resumes both, the one sent no message yet once Work\'s has named it so that Codex keeps it');
+      'Other\'s app-server resumes both, also one refused at first while Work still held it, the one sent no message yet once Work\'s has named it so that Codex keeps it');
     const otherServer = c._server;
     n = page.count();
     setChannels([bare, far]);
