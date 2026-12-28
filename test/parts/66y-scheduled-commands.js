@@ -155,6 +155,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([Wd.outcomeOf(run(1, 'failed', 'registry-failed: reg.exe was not found', {})).why, Wd.statusOf({}, { status: 'paused', pausedReason: 'failures: registry-failed' }).text],
       ['your user and system environment could not be read from the registry (reg.exe was not found)', 'Paused: it failed three times in a row (your user and system environment could not be read from the registry)'],
       'an environment Windows\' registry could not give says so, on the run and on the pause');
+    eq(Wd.outcomeOf(run(1, 'timeout', 'timeout: the command ran longer than 30 minutes and was stopped', { activeMs: 1800e3 })).why, 'the command ran longer than 30 minutes and was stopped',
+      'a time limit reached is said once, with the minutes');
+    const emptyOn = V.body(V.model({ on: true, kinds: ['prompt', 'command'], commands: true, tasks: [] }, ctx));
+    const emptyOff = V.body(V.model({ on: true, kinds: ['prompt', 'command'], commands: false, tasks: [] }, ctx));
+    eq([/sends a prompt to one of your conversations, or runs a command, at the times/.test(emptyOn), /conversations at the times/.test(emptyOff)], [true, true],
+      'with no task yet, the view says a task can run a command while command tasks are on');
+    eq(/<span class="wakes"><span class="sep">→<\/span><span class="target">wakes nobody<\/span><\/span>/.test(html), true, 'the arrow keeps to what it points at');
     eq([Wd.durationText(300), Wd.durationText(12e3), Wd.durationText(72e3), Wd.durationText(3780e3), Wd.durationText(0)], ['<1 s', '12 s', '1 min 12 s', '1 h 3 min', ''], 'how long a command ran, under a second said so');
     eq([Wd.unsuccessful(run(1, 'failed', 'stopped: you stopped it', {})), Wd.unsuccessful(run(1, 'failed', 'exit: 2', { exitCode: 2 }))], [false, true],
       'a command the user stopped did not fail; one that exited with 2 did');

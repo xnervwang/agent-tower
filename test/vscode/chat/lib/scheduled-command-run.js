@@ -73,6 +73,8 @@ async function run(t) {
     const refused = await until(async () => { const r = await k.readForm(form); return r && r.error ? r : null; }, 10000);
     check(!!refused && refused.error === 'That folder does not exist.', `${NAME}: a folder that is not there is not saved, and the form says so`, refused);
     await k.fill(form, { cwd });
+    await form.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+    await sleep(200);
     const rough = await k.look(form, FORM_LOOK);
     check(rough.length === 0, `${NAME}: nothing of the form is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-command-run-00-form', { on: w.page, features: FEATURES, part: EDITOR,

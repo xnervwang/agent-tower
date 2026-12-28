@@ -278,6 +278,8 @@ function model(list, ctx = {}) {
     out.groups.push(g);
   }
   out.groups.sort((a, b) => (b.here - a.here) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  /* Whether the host runs tasks that run a command, for what the empty list says a task does. */
+  out.commands = !!list && list.commands === true && Array.isArray(list.kinds) && list.kinds.includes('command');
   return out;
 }
 
@@ -357,7 +359,7 @@ function row(m, r) {
     btn('edit'), btn('remove')].join('');
   const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
   const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
-  const target = r.command ? `<span class="cmd" title="${esc(r.command.title)}">${icon('terminal')}<span class="line">${esc(r.command.preview)}</span></span><span class="sep">→</span><span class="target">${esc(r.command.wakes)}</span>`
+  const target = r.command ? `<span class="cmd" title="${esc(r.command.title)}">${icon('terminal')}<span class="line">${esc(r.command.preview)}</span></span><span class="wakes"><span class="sep">→</span><span class="target">${esc(r.command.wakes)}</span></span>`
     : r.target.sourceId && r.target.sessionId
       ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>` : `<span class="target">${esc(r.target.title)}</span>`;
   const last = r.running ? `<span class="last busy">${esc(r.running.text)}</span>`
@@ -393,7 +395,7 @@ function body(m) {
     return head + banners(m) + wait;
   }
   if (!m.groups.length) {
-    return `${head}${banners(m)}<p class="empty">No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code window is open.</p>`;
+    return `${head}${banners(m)}<p class="empty">No scheduled tasks yet. A task sends a prompt to one of your conversations${m.commands ? ', or runs a command,' : ''} at the times you choose, also while no VS Code window is open.</p>`;
   }
   const group = (g) => `<div class="group"><div class="ghead" title="${esc(g.folder || 'Tasks whose conversation has no folder')}"><span class="gname">${esc(g.name)}</span>`
     + `${g.here ? '<span class="here">this window</span>' : ''}<span class="count">${g.rows.length}</span></div><ul>${g.rows.map((r) => row(m, r)).join('')}</ul></div>`;
@@ -453,7 +455,7 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
 .run .summary.mono,.cmd .line{font-family:var(--vscode-editor-font-family);font-size:.95em}.run .note{flex-basis:100%;opacity:.75;font-style:italic}.took{opacity:.8;white-space:nowrap}
-.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.wakes{white-space:nowrap}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmd svg{flex:0 0 auto;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round;opacity:.8}
 .open-log{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-log:hover{text-decoration:underline}
 .open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}

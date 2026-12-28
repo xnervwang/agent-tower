@@ -110,7 +110,6 @@ const REASONS = Object.freeze({
   signal: 'its command was ended by a signal',
   'cannot-start': 'its command could not start',
   'registry-failed': 'your user and system environment could not be read from the registry',
-  timeout: 'it ran longer than its time limit and was stopped',
   stopped: 'it was stopped',
   'keeper-gone': 'the process that ran its command stopped before it recorded the end; processes it started may be left',
   'command-busy': 'the run before it was still running',
@@ -177,7 +176,8 @@ function commandOutcome(run) {
   switch (run.outcome) {
     case 'dispatched': return { text: 'Running', tone: 'busy', why: '' };
     case 'done': return { text: `Exit ${code === null ? 0 : code}`, tone: 'ok', why: '' };
-    case 'timeout': return { text: 'Timed out', tone: 'bad', why: reasonText(run.reason) };
+    /* Its own reason says the time limit: "the command ran longer than 30 minutes and was stopped". */
+    case 'timeout': return { text: 'Timed out', tone: 'bad', why: detail };
     case 'skipped': {
       const n = Number(c.count) || 1;
       return { text: n > 1 ? `Skipped ${n} times` : 'Skipped', tone: 'warn', why: reasonText(run.reason) };
