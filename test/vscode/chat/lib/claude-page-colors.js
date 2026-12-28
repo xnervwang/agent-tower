@@ -48,7 +48,10 @@ async function readColours() {
     box.innerHTML = '<span class="switch-track on" role="switch" aria-checked="true"><span class="switch-thumb"></span></span>'
       + '<div class="model-effort-steps" role="slider" style="display:block"><div class="effort-fill" style="width:60%"></div></div>'
       + '<div class="signin-root cl-signin" style="position:static;inset:auto;z-index:auto;width:auto;height:auto;min-height:0;padding:0;background:none">'
-      + '<button type="button" class="signin-method main">Sign in with Claude</button></div>'
+      /* The main sign-in card as the sign-in page builds it (media/signin-page.js methods): the card, the button in it
+         that holds the words, and its note. */
+      + '<div class="signin-methods"><div class="signin-method main"><button type="button" class="signin-way" aria-describedby="cpc-signin-note">Claude.ai subscription</button>'
+      + '<p class="signin-note" id="cpc-signin-note">Individual, Team, or Enterprise</p></div></div></div>'
       + '<div class="permission cl-mcp-form-card" style="margin:0"><div class="perm-actions"><button type="button" class="primary" id="cpc-send">Send</button></div></div>';
     document.body.append(box);
   }
@@ -67,7 +70,8 @@ async function readColours() {
     slider: paint(s('.model-effort-steps > .effort-fill').backgroundColor),
     ring: ring ? paint(getComputedStyle(ring).stroke) : null,
     running: probe(document.body, 'color', 'var(--cc-working-mark)'),
-    signinMain: { bg: paint(main.backgroundColor), ink: probe(box.querySelector('.signin-method.main'), 'color', 'var(--signin-ink-strong)') },
+    /* The words as they are drawn on the card: its button's colour, and its note's. */
+    signinMain: { bg: paint(main.backgroundColor), ink: paint(s('.signin-method.main > .signin-way').color), note: paint(s('.signin-method.main > .signin-note').color) },
     signinBusy: probe(box.querySelector('.signin-root'), 'color', 'var(--signin-working-mark)'),
     send: { bg: paint(send.backgroundColor), ink: paint(send.color), edge: paint(send.borderTopColor) },
     theme: { active: probe(document.body, 'color', 'var(--vscode-inputOption-activeBorder)'), button: probe(document.body, 'color', 'var(--vscode-button-background)'),
@@ -115,8 +119,8 @@ async function run(t) {
       // The sign-in page's main button.
       const card = DEEP.map((v) => Math.round(v * 0.92));
       const cardRatio = contrast(r.signinMain.ink, r.signinMain.bg);
-      check(same(r.signinMain.bg, card) && same(r.signinMain.ink, [255, 255, 255]) && cardRatio >= 4.5,
-        `${at}: the sign-in page's main button is ${rgb(DEEP)} made a shade darker, ${rgb(card)}, with white text at a contrast of ${cardRatio.toFixed(2)} to 1`, r.signinMain);
+      check(same(r.signinMain.bg, card) && same(r.signinMain.ink, [255, 255, 255]) && same(r.signinMain.note, [255, 255, 255]) && cardRatio >= 4.5,
+        `${at}: the sign-in page's main card is ${rgb(DEEP)} made a shade darker, ${rgb(card)}, its button's words and its note white at a contrast of ${cardRatio.toFixed(2)} to 1`, r.signinMain);
       // An MCP form's Send, at rest.
       const sendFill = hc ? r.theme.button : DEEP;
       const sendInk = hc ? r.theme.buttonInk : [255, 255, 255];
@@ -141,9 +145,9 @@ async function run(t) {
         { hover, want: hoverWant });
       await c.f.hover('#log', { position: { x: 4, y: 24 } }).catch(() => {});
       const look = { features: ['claude page colours'], part: c.EDITOR,
-        expect: `A Claude Code chat tab in ${name} with a row of controls near its top left: a switch that is on, an effort slider partly filled, a "Sign in with Claude" button and a "Send" button. `
-          + (hc ? "The switch and the slider's fill are the theme's colour for an active option; Sign in with Claude is a deep orange with white text; Send has the theme's button colours."
-            : 'The switch, the slider\'s fill and Send are the same deep orange; Sign in with Claude is that orange a shade darker. Both buttons have white text.') };
+        expect: `A Claude Code chat tab in ${name} with a row of controls near its top left: a switch that is on, an effort slider partly filled, the sign-in page's main card "Claude.ai subscription" with "Individual, Team, or Enterprise" under it, and a "Send" button. `
+          + (hc ? "The switch and the slider's fill are the theme's colour for an active option; the sign-in card is a deep orange with white words; Send has the theme's button colours."
+            : 'The switch, the slider\'s fill and Send are the same deep orange; the sign-in card is that orange a shade darker. The card\'s words and Send\'s are white.') };
       if (kind === 'dark') await shot('claude-page-colors-01-dark', look);
       else if (kind === 'light') await shot('claude-page-colors-02-light', look);
       else if (kind === 'hc') await shot('claude-page-colors-03-hc', look);

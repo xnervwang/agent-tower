@@ -25,6 +25,7 @@ const { roomFor } = require('./claude-two-sides');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const FM = require('./forced-marks');
+const FS = require('./forced-sweep');
 
 const MESSAGE = '[turn:claude-diff-sides] Raise the limit and keep ALPHA alone.';
 /* How far two lengths that should be the same may differ, in pixels; how far two colour channels, out of 1. */
@@ -245,6 +246,8 @@ async function run(t) {
       check(!!marks && marks.forced && !FM.off(marks, ['plus', 'slash', 'send', 'copy']).length,
         "forced colours: the message box's +, its / and the send button's arrow, and the reply's copy icon, are drawn in the button text colour, not in the page's ground",
         marks && { off: FM.off(marks, ['plus', 'slash', 'send', 'copy']), ...marks });
+      /* Every other mark of the page: the rows' dots and the line through them, the context ring, the reply's marks. */
+      await FS.sweep({ page, check }, f, 'two Edits side by side, the turn ended');
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
       await pointerAway(page, f, until);
       await shot('diff-sides-04-forced-colours', { features: ['claude-diff-sides'], part: C.EDITOR,
