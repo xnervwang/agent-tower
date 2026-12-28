@@ -393,6 +393,12 @@ function create(host, opts = {}) {
     give('color', ink, (v) => { statusEntry.color = v === 'attention' ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());
   };
+  /* The bar's colour changes with the theme and while a program is debugged: the entry's colour follows at once rather
+     than with the next refresh. */
+  for (const on of [vscode.window.onDidChangeActiveColorTheme, vscode.debug && vscode.debug.onDidStartDebugSession,
+    vscode.debug && vscode.debug.onDidTerminateDebugSession]) {
+    if (typeof on === 'function') keep(on(() => paintConversations()));
+  }
 
   /* ── Conversations that need the user, in any window (src/attention.js) ── */
   const windowId = `${Date.now().toString(36)}-${require('crypto').randomBytes(4).toString('hex')}`;

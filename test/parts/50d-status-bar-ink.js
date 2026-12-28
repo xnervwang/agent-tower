@@ -23,9 +23,11 @@ module.exports = async ({ eq, tmp, root }) => {
   write('light_vs.json', '{ "colors": {} }');
   write('light_plus.json', '{ "include": "./light_vs.json" }');
   write('light_modern.json', '{ "include": "./light_plus.json", "colors": { "statusBar.background": "#F8F8F8", "statusBar.debuggingBackground": "#FD716C" } }');
-  const themes = [['Default Dark+', 'dark_plus.json', 'vs-dark'], ['Default Dark Modern', 'dark_modern.json', 'vs-dark'],
-    ['Default Light+', 'light_plus.json', 'vs'], ['Default Light Modern', 'light_modern.json', 'vs'], ['Default High Contrast', 'hc_black.json', 'hc-black']]
-    .map(([id, file, uiTheme]) => ({ id, label: id.replace('Default ', ''), path: './' + file, uiTheme }));
+  /* As VS Code's default themes are contributed: ids without the word Default, which workbench.colorTheme still names
+     them by, and labels that are keys of the extension's localized strings. */
+  const themes = [['Dark+', 'dark_plus.json', 'vs-dark'], ['Dark Modern', 'dark_modern.json', 'vs-dark'],
+    ['Light+', 'light_plus.json', 'vs'], ['Light Modern', 'light_modern.json', 'vs'], ['Default High Contrast', 'hc_black.json', 'hc-black']]
+    .map(([id, file, uiTheme]) => ({ id, label: `%${id.replace(/\W/g, '')}ThemeLabel%`, path: './' + file, uiTheme }));
   const reads = [];
   const readFile = (f) => { reads.push(path.basename(f)); return fs.readFileSync(f, 'utf8'); };
   /* A VS Code with these themes, `theme` in use, of `kind`, and the settings in `set`. */
@@ -45,9 +47,10 @@ module.exports = async ({ eq, tmp, root }) => {
   [{ a: 'x // y', b: [1, 2] }, true, true, false],
   'theme files are read with their comments and trailing commas, a // in a string kept; a customization names a theme by its name, with * for any letters');
 
-  eq([['Default Dark+', 2], ['Default Light+', 1], ['Default Dark Modern', 2], ['Default Light Modern', 1]].map(([t, k]) => ink.reads(as(t, k), readFile)),
-    [false, false, true, true],
-    'the chart blue does not read on the blue bar of Dark+ and Light+, which give no bar colour of their own, and reads on the grey bar of Dark Modern and Light Modern');
+  eq([['Default Dark+', 2], ['Default Light+', 1], ['Default Dark Modern', 2], ['Default Light Modern', 1], ['Dark+', 2], ['Light Modern', 1]].map(([t, k]) => ink.reads(as(t, k), readFile)),
+    [false, false, true, true, false, true],
+    'the chart blue does not read on the blue bar of Dark+ and Light+, which give no bar colour of their own, and reads on the grey bar of Dark Modern and Light Modern; '
+      + 'the theme found by the name workbench.colorTheme gives, with or without the word Default before it');
 
   eq([ink.reads(as('Default Dark Modern', 2, { debug: { configuration: {} } }), readFile), ink.reads(as('Default Light Modern', 1, { debug: { configuration: {} } }), readFile),
     ink.reads(as('Default Dark Modern', 2, { debug: { configuration: { noDebug: true } } }), readFile),

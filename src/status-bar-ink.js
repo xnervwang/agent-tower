@@ -64,6 +64,10 @@ function parseLoose(text) {
   return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
 }
 
+/* The names VS Code has given its default themes before, which it still takes in workbench.colorTheme for the themes'
+   ids now. */
+const MOVED = { 'Default Dark Modern': 'Dark Modern', 'Default Light Modern': 'Light Modern', 'Default Dark+': 'Dark+', 'Default Light+': 'Light+' };
+
 /* The theme in use by its id or label: the one workbench.colorTheme names, or with the window following the system's
    scheme the preferred one of the active theme's kind. */
 function themeName(vscode, kind) {
@@ -100,11 +104,12 @@ function colours(vscode, readFile) {
   const kind = vscode.window.activeColorTheme && vscode.window.activeColorTheme.kind;
   const name = themeName(vscode, kind);
   if (!name) return null;
+  const named = [name, MOVED[name]].filter(Boolean);
   let found = null;
   for (const e of vscode.extensions.all || []) {
     const themes = (e.packageJSON && e.packageJSON.contributes && e.packageJSON.contributes.themes) || [];
-    const t = themes.find((x) => x && (x.id === name || x.label === name));
-    if (t && t.path) { found = { file: path.join(e.extensionPath, t.path), names: [t.id, t.label] }; break; }
+    const t = themes.find((x) => x && (named.includes(x.id) || named.includes(x.label)));
+    if (t && t.path) { found = { file: path.join(e.extensionPath, t.path), names: [...named, t.id, t.label] }; break; }
   }
   if (!found) return null;
   const chain = [];
