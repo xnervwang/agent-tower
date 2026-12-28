@@ -24,7 +24,7 @@ Reload the VS Code window or restart VS Code. Your VS Code windows connect to th
 
 As soon as the new background process starts, it tells the earlier process to stop all its conversations. You don't need to click anything. Any turn in progress stops, and so does any command or subagent the conversation left running in the background. If a permission request or question in the stopped turn is still waiting for your answer, the earlier process responds with a denial. It then exits.
 
-The new background process reopens each stopped conversation from its saved transcript, and its chat tab reloads with the full conversation. Codex keeps a conversation locked for about a minute after it closes, so reopening it can take up to a minute. The status bar says "Agent Tower: the background conversations of the earlier version stop and start again in this version."
+The new background process reopens each stopped conversation from its saved transcript, and its chat tab reloads with the full conversation. Codex keeps a conversation locked for about a minute after it closes, so reopening it can take up to a minute. The status bar says "Agent Tower: background conversations restart".
 
 Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. A Codex queue that you paused yourself before the update stays paused. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. To continue the work of a stopped turn, send the conversation a new message.
 
