@@ -1342,6 +1342,11 @@ body.vscode-high-contrast .cc-file-version:hover {
 .perm-deny-row .perm-deny:focus {
   outline: none;
 }
+/* A placeholder wider than its box ends in an ellipsis on every agent's card, a Codex one too, rather than stopping in
+   the middle of a word at the box's edge. Only the placeholder: words typed in are not cut. */
+.perm-deny-row .perm-deny:placeholder-shown {
+  text-overflow: ellipsis;
+}
 .perm-deny-row:focus-within {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
