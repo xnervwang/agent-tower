@@ -47,11 +47,13 @@ async function readColours() {
     box.style.cssText = 'position:fixed;left:16px;top:96px;z-index:9999;display:flex;align-items:center;gap:14px;padding:10px;background:var(--page-bg);';
     box.innerHTML = '<span class="switch-track on" role="switch" aria-checked="true"><span class="switch-thumb"></span></span>'
       + '<div class="model-effort-steps" role="slider" style="display:block"><div class="effort-fill" style="width:60%"></div></div>'
-      + '<div class="signin-root cl-signin" style="position:static;inset:auto;z-index:auto;width:auto;height:auto;min-height:0;padding:0;background:none">'
-      /* The main sign-in card as the sign-in page builds it (media/signin-page.js methods): the card, the button in it
-         that holds the words, and its note. */
-      + '<div class="signin-methods"><div class="signin-method main"><button type="button" class="signin-way" aria-describedby="cpc-signin-note">Claude.ai subscription</button>'
-      + '<p class="signin-note" id="cpc-signin-note">Individual, Team, or Enterprise</p></div></div></div>'
+      + '<div class="signin-root cl-signin" style="position:static;inset:auto;z-index:auto;flex:none;width:22em;height:auto;min-height:0;padding:0;overflow:visible;background:none">'
+      /* The main sign-in card as the sign-in page builds it (media/claude-signin.js the page's first step, and
+         media/signin-page.js methods): the step, the cards, the main card, the button in it that holds the words, and
+         its note. */
+      + '<div class="signin-page start"><div class="signin-methods"><div class="signin-method main">'
+      + '<button type="button" class="signin-way" aria-describedby="cpc-signin-note">Claude.ai subscription</button>'
+      + '<p class="signin-note" id="cpc-signin-note">Individual, Team, or Enterprise</p></div></div></div></div>'
       + '<div class="permission cl-mcp-form-card" style="margin:0"><div class="perm-actions"><button type="button" class="primary" id="cpc-send">Send</button></div></div>';
     document.body.append(box);
   }
