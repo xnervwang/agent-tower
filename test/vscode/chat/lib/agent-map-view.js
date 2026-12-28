@@ -879,20 +879,20 @@ async function onePage(t, p, theme) {
   }
 }
 
-/* The agent's page in the secondary side bar (Claude Code's where the side bar makes a new one; the page it already
-   holds otherwise), as wide as the side bar opens and with the side bar as wide as the editor area (Maximize Secondary
-   Side Bar), given a conversation: turned from the conversation to the view, the view's column of buttons, or
+/* A new conversation's page in the secondary side bar (New Conversation in the Sidebar, with OpenCode for new
+   conversations, which the fake backend runs), as wide as the side bar opens and with the side bar as wide as the
+   editor area (Maximize Secondary Side Bar), given a conversation: turned from the conversation to the view, the view's column of buttons, or
    its buttons up in the bar at the top where the view is too narrow for the column, where the conversation's rail
    stood, and the view's scroll area running to the page's right edge (sideFaults), the column's middle and right edge
-   the rail's within 1 px. The side bar is closed again, and its width put back. */
+   the rail's within 1 px. The conversation is closed in the side bar, which is closed again, its width put back. */
 async function sideBarCells(t) {
   const { page, call, check, until, sleep } = t;
-  /* A page the side bar makes is of the agent the setting names: Claude Code's for this, put back after. */
+  /* A new conversation is of the agent the setting names: OpenCode's for this, put back after. */
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;').catch(() => undefined);
   const engineTo = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v).catch(() => false);
-  await engineTo('claude');
-  const opened = await call('await vscode.commands.executeCommand("agentTower.chat.openSidebar"); return true;').catch(() => false);
-  if (!check(!!opened, 'agent map view: Agent Tower opens in the secondary side bar')) return;
+  await engineTo('opencode');
+  const opened = await call('await vscode.commands.executeCommand("agentTower.chat.openSidebar"); await vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar"); return true;').catch(() => false);
+  if (!check(!!opened, 'agent map view: a new conversation opens in the secondary side bar')) return;
   /* An agent's page whose frame stands in the secondary side bar's part. */
   const inBar = () => until(async () => {
     const area = await page.locator(AUX).first().boundingBox().catch(() => null);
@@ -948,6 +948,7 @@ async function sideBarCells(t) {
     }
   } finally {
     if (widened) await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizedAuxiliaryBar"); return true;').catch(() => {});
+    await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
     await engineTo(engineWas === undefined ? null : engineWas);
   }
