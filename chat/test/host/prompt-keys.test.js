@@ -25,8 +25,10 @@ test('Ctrl+Alt+Down and Up (Cmd+Alt on macOS) go to the next and previous prompt
   for (const [id, key, mac] of [['nextPrompt', 'ctrl+alt+down', 'cmd+alt+down'], ['previousPrompt', 'ctrl+alt+up', 'cmd+alt+up']]) {
     const keys = k.filter((x) => x.command === `agentTower.chat.${id}`);
     assert.deepEqual(keys.map((x) => [x.key, x.mac, x.args || null]), [[key, mac, null], [key, mac, { where: 'sidebar' }]], id);
-    assert.equal(keys[0].when, "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus");
-    assert.equal(keys[1].when, "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')");
+    assert.equal(keys[0].when, "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus");
+    /* VS Code names no focused view while the chat view's page has the keyboard, so the view's key also holds while the
+       view is in front and neither an editor nor the panel area has the focus, as Toggle Focus View's does. */
+    assert.equal(keys[1].when, "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)");
   }
   /* Go to Next and Previous Prompt are left out of the Command Palette, their keys running them; Focus Last Message is
      in it in a trusted workspace. */

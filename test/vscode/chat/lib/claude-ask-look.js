@@ -12,8 +12,12 @@
  *   AL2 a turn that asks two questions in one call, then Focus view on with Ctrl+Alt+F: the turn's line says it asked 2
  *       questions; a turn whose question was declined, Focus view still on: its line has the grey ring of a declined
  *       call, not the warning dot; Focus view off with Ctrl+Alt+F at the end of the log: the log stays at its end;
- *   AL3 in the secondary side bar, narrower: the preview under the options and the header over the card; Ctrl+Alt+F,
- *       the focus in its message box, turns Focus view on and off.
+ *  AL2b with Focus view on, a turn with a command declined and one stopped while it ran: its line counts only the
+ *       declined one among the commands tried and has the ring; a turn whose plan is sent back to planning: its line
+ *       says "1 tool call · 1 failed" with the warning dot, the count not in red;
+ *   AL3 in the secondary side bar, narrower: the preview under the options and the header over the card; with the
+ *       focus in its message box, Ctrl+Alt+F turns Focus view on and off, Ctrl+Alt+Up and Down go to your message
+ *       before and after, and Ctrl+Esc goes back to the file editor.
  * The channels, the engine for new conversations, the tabs and the side bar are put back as they were.
  */
 const fs = require('fs');
@@ -21,7 +25,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { helpers, pendingFrame, NEW_IN_SIDEBAR } = require('./window');
 const { sideLeftAsFound } = require('./editor-room');
-const { ASKROWS } = require('../helper/stand-in-turns/cc-probe');
+const { ASKROWS, ENDS } = require('../helper/stand-in-turns/cc-probe');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const QCARD = '.question.cc-ask.docked:not(.settled)';
@@ -212,6 +216,43 @@ async function run(t) {
       check(atEnd.left <= 3 && !off.focus && after.room > 50 && after.left <= 3,
         'AL2: Focus view turned off with Ctrl+Alt+F at the end of the log, the log, longer than the page, stays at its end, as Claude Code\'s panel keeps it', { before: atEnd.left, after: after.left, room: after.room });
     }
+
+    /* AL2b. With Focus view on, a turn whose command is declined and whose next one is stopped while it runs, then one
+       whose plan is sent back to planning: their lines say and mark them as Claude Code's panel does. */
+    await focusKey(f, true);
+    await f.fill('#input', '');
+    await C.send(f, '[turn:cc-probe] ends deny-stop');
+    if (await until(() => f.evaluate((w) => document.body.innerText.includes(w), ENDS.deny.command).catch(() => false), 20000, 300)) {
+      await sleep(1200);
+      await C.tap(f, '#input');
+      await page.keyboard.press('Escape');
+      await until(() => f.evaluate(() => /Running a command/.test(document.body.innerText)).catch(() => false), 20000, 300);
+      await sleep(1200);
+      await C.tap(f, '#input');
+      await page.keyboard.press('Escape');
+    }
+    v = await until(async () => { const x = await read(f); const l = x.lines[x.lines.length - 1]; return x.status === 'idle' && l && /stopped/.test(l.words) ? x : null; }, 30000, 300) || await read(f);
+    let line = v.lines[v.lines.length - 1];
+    check(!!line && line.words === 'Tried to run a command · 1 declined · 1 stopped' && line.state === 'declined',
+      'AL2b: a command declined and one stopped: the line counts only the declined one among the commands tried, with the ring, as Claude Code\'s panel draws it', v.lines.slice(-2));
+    await f.fill('#input', '');
+    await C.send(f, '[turn:cc-probe] ends deny-plan');
+    const planNo = await until(() => f.evaluate(() => [...document.querySelectorAll('.permission:not(.settled) button, .permission:not(.settled) [role="option"]')]
+      .find((b) => b.getClientRects().length && /No, keep planning/.test(b.textContent)) ? true : null).catch(() => null), 20000, 300);
+    if (planNo) {
+      await sleep(800);
+      await f.evaluate(() => { for (const x of document.querySelectorAll('[data-al-hit]')) x.removeAttribute('data-al-hit'); const b = [...document.querySelectorAll('.permission:not(.settled) button, .permission:not(.settled) [role="option"]')].find((x) => x.getClientRects().length && /No, keep planning/.test(x.textContent)); if (b) b.setAttribute('data-al-hit', ''); });
+      await f.click('[data-al-hit]', { timeout: 5000 }).catch(() => {});
+    }
+    v = await until(async () => { const x = await read(f); return x.status === 'idle' && x.lines.some((l) => l.words === '1 tool call · 1 failed') ? x : null; }, 30000, 300) || await read(f);
+    line = [...v.lines].reverse().find((l) => l.words === '1 tool call · 1 failed');
+    const soft = await f.evaluate(() => { const ls = [...document.querySelectorAll('#log .focus-line')].filter((l) => /1 tool call/.test(l.textContent)); const st = ls.length ? ls[ls.length - 1].querySelector('.focus-state.failed') : null;
+      return st ? { soft: st.classList.contains('soft'), colour: getComputedStyle(st).color, ink: getComputedStyle(st.parentElement).color } : null; }).catch(() => null);
+    check(!!planNo && !!line && line.state === 'warning' && !!soft && soft.soft && soft.colour === soft.ink,
+      'AL2b: a plan sent back to planning: "1 tool call · 1 failed" with the warning dot and its count in the row\'s own ink, not red, as Claude Code\'s panel draws it', { planNo, line, soft });
+    await shot('claude-ask-look-04-ended-lines', { features: ['claude-ask-look'], part: C.EDITOR,
+      expect: 'Focus view on: a line "Tried to run a command · 1 declined · 1 stopped" with a hollow grey ring, and later a line "1 tool call · 1 failed" with a pale yellow dot and "1 failed" in the ordinary grey of the line, not red.' });
+    await focusKey(f, false);
     await closeTab(id);
     id = '';
 
@@ -237,6 +278,38 @@ async function run(t) {
       check(on.focus === true, 'AL3: Ctrl+Alt+F with the focus in the side bar\'s message box turns its Focus view on', { focus: on.focus });
       const off = await focusKey(s, false);
       check(off.focus === false, 'AL3: and again turns it off', { focus: off.focus });
+
+      /* The side bar's other keys, the focus in its message box: Ctrl+Alt+Up and Down go to your message before and
+         after, and Ctrl+Esc (Cmd+Esc on macOS) back to the file editor. */
+      await s.fill('#input', '');
+      await C.send(s, 'Say hello.');
+      await until(async () => { const x = await read(s); return x.status === 'idle' && !x.waiting ? x : null; }, 30000, 300);
+      const logAt = () => s.evaluate(() => { const l = document.getElementById('log'); return l ? { top: Math.round(l.scrollTop), room: Math.round(l.scrollHeight - l.clientHeight) } : null; });
+      await s.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
+      await sleep(600);
+      const end = await logAt();
+      await C.tap(s, '#input');
+      await sleep(300);
+      await page.keyboard.press('Control+Alt+ArrowUp');
+      const up = await until(async () => { const x = await logAt(); return x && x.top < end.top - 20 ? x : null; }, 3000, 150) || await logAt();
+      check(!!end && end.room > 50 && !!up && up.top < end.top - 20, 'AL3: Ctrl+Alt+Up with the focus in the side bar\'s message box goes up to your message before', { end, up });
+      await C.tap(s, '#input');
+      await sleep(300);
+      await page.keyboard.press('Control+Alt+ArrowDown');
+      const down = await until(async () => { const x = await logAt(); return x && up && x.top > up.top + 20 ? x : null; }, 3000, 150) || await logAt();
+      check(!!down && !!up && down.top > up.top + 20, 'AL3: and Ctrl+Alt+Down goes down to the one after', { up, down });
+      const notes = path.join(folder, 'ask-look-notes.txt');
+      fs.writeFileSync(notes, 'Notes for the release.\n');
+      await call('const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.One, preserveFocus: true }); return true;', notes);
+      await C.tap(s, '#input');
+      await sleep(400);
+      const held = await s.evaluate(() => document.hasFocus()).catch(() => null);
+      await page.keyboard.press('Control+Escape');
+      const onFile = () => call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.fsPath === vscode.Uri.file(arg).fsPath;', notes).catch(() => false);
+      const back = await until(async () => ((await onFile()) && (await s.evaluate(() => document.hasFocus()).catch(() => null)) === false ? true : null), 4000, 200);
+      check(held === true && back === true, 'AL3: Ctrl+Esc with the focus in the side bar\'s message box goes back to the file editor', { held, file: await onFile(), pageHasFocus: await s.evaluate(() => document.hasFocus()).catch(() => null) });
+      await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+      try { fs.unlinkSync(notes); } catch (_) { /* gone */ }
     }
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
   } finally {

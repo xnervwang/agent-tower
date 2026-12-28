@@ -78,6 +78,12 @@
   const WRITES = /^write$/i;
   /* The file Claude Code keeps a plan in: writing it is not an edit the row counts. */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
+  /* How the words begin that Claude Code writes as a call's error when the user refused it: a failure the row counts,
+     but not one of the run's own, as the panel tells them apart. So too a question's or a plan's error (the words a
+     plan sent back to planning gets), unless it is the program's own error for the call (OWN_ERROR). */
+  const REFUSAL = /^The user doesn't want to proceed with this tool use\./;
+  const ASKS_USER = /^(askuserquestion|exitplanmode)$/i;
+  const OWN_ERROR = /^<tool_use_error>/;
 
   const str = (v) => (typeof v === 'string' ? v : '');
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -187,7 +193,8 @@
    * `opts.declined(it)` says whether you declined a call, `opts.blocked(it)` whether auto mode refused it (a refused
    * call still counts as tried), `opts.exitCode(it)` whether a failed command gave an exit code, `opts.goOn` the ids of
    * the calls whose command or agent still runs in the background: a kind of those whose every call does was started,
-   * not done ("Started a command").
+   * not done ("Started a command"). With `opts.stopsUnsaid` a call stopped while it ran says nothing of what it did, as
+   * the Claude Code panel leaves it to the row's count ("1 tool call · 1 stopped").
    */
   function foldWords(calls, opts = {}) {
     const did = new Map();
@@ -201,6 +208,7 @@
       if (kind === 'edited' && PLAN_FILE.test((it.file && str(it.file.path)) || '')) continue;
       if (kind === 'agent') lines = null;
       const o = outcome(it, opts.declined, opts.blocked);
+      if (o === 'stopped' && opts.stopsUnsaid === true) continue;
       const notFetched = kind === 'fetch' && it.fetched === false;
       const through = o === '' ? !notFetched
         : o === 'failed' && kind === 'command' ? !!(opts.exitCode && opts.exitCode(it))
@@ -275,10 +283,12 @@
    *           " · ": the word alone when the run is that one call, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
    *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; with
-   *           `opts.warns`, 'warning' for a run none of whose calls failed but one was blocked, declined or stopped, as
-   *           the Claude Code panel's new look draws the dot of such a folded row in its warning colour, and 'declined'
-   *           for one whose only miss is a question the user declined, which the panel draws as a ring; `goesOn`
-   *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
+   *           `opts.warns`, as the Claude Code panel's new look draws the dot of a folded row: 'error' only for a
+   *           failure of the run's own, not one the user's answer wrote (REFUSAL, ASKS_USER: a plan sent back); 'warning' with
+   *           none such for a run with a call blocked or such a refused failure; 'declined', drawn as a ring, for one
+   *           whose only misses are calls declined or stopped; `softFail` then while every failure counted is such a
+   *           refused one, whose count is not in the failure colour; `goesOn` while a command it started still runs in
+   *           the background (`opts.goOn`), for a dot drawn as a ring;
    *   collapse the Collapse row's name for a screen reader;
    *   text    the whole row as one string.
    */
@@ -291,12 +301,16 @@
     const states = statesOf(all, opts.declined, opts.blocked);
     const running = all.filter((it) => it.state === 'running');
     const failed = states.some(([, w]) => w === 'failed');
-    /* The panel's warning dot is for a run with a call blocked, declined or stopped, a question the user declined left
-       out (its t$(): the run's errors less its unanswered questions); a run whose only miss is such a question has the
-       ring of the question's own row ('declined'). */
-    const declinedAsk = (it) => kindOf(it) === 'question' && outcome(it, opts.declined, opts.blocked) === 'declined';
-    const warned = states.length ? statesOf(all.filter((it) => !declinedAsk(it)), opts.declined, opts.blocked) : states;
-    const state = running.length ? 'running' : failed ? 'error' : opts.warns === true && warned.length ? 'warning' : opts.warns === true && states.length ? 'declined' : 'done';
+    const has = (word) => states.some(([, w]) => w === word);
+    /* The panel's dot (its dot(): a failure of the run's own red, else the warning colour for a call refused, else a
+       ring for calls declined or stopped): a failure the user's refusal wrote is no failure of the run's. */
+    const ownFail = failed && all.some((it) => it.state !== 'running' && outcome(it, opts.declined, opts.blocked) === 'failed'
+      && (!ASKS_USER.test(str(it.name)) || OWN_ERROR.test(str(it.result))) && !REFUSAL.test(str(it.result)));
+    const warns = opts.warns === true;
+    const softFail = warns && failed && !ownFail;
+    const state = running.length ? 'running'
+      : !warns ? (failed ? 'error' : 'done')
+        : ownFail ? 'error' : has('blocked') || softFail ? 'warning' : states.length ? 'declined' : 'done';
     const statesText = (sep, alone) => states.map(([a, w]) => `${sep}${alone && n === 1 && a === 1 ? w : `${counted(a)} ${w}`}`).join('');
     if (running.length) {
       const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
@@ -304,23 +318,23 @@
       const live = waiting ? (running.length === 1 && kindOf(running[0]) === 'plan' ? 'Waiting for your review…' : 'Waiting for permission…')
         : kindOf(now) === 'question' ? 'Waiting for your answer…' : liveWords(now);
       const rest = n === 1 && !states.length ? '' : `${count}${statesText(' · ', false)}`;
-      return { live, rest, words: null, lines: null, states, count, state, waiting: live.startsWith('Waiting'), goesOn: false, collapse: `Collapse ${count}${statesText(' · ', false)}`, text: rest ? `${live} ${rest}` : live };
+      return { live, rest, words: null, lines: null, states, softFail, count, state, waiting: live.startsWith('Waiting'), goesOn: false, collapse: `Collapse ${count}${statesText(' · ', false)}`, text: rest ? `${live} ${rest}` : live };
     }
     /* The model thinks between two calls: the count follows, as the panel writes it while it thinks. */
     if (opts.thinking === true && n) {
       const rest = `${count}${statesText(' · ', false)}`;
-      return { live: 'Thinking…', rest, words: null, lines: null, states, count, state: 'running', waiting: false, goesOn: false, collapse: `Collapse ${rest}`, text: `Thinking… ${rest}` };
+      return { live: 'Thinking…', rest, words: null, lines: null, states, softFail, count, state: 'running', waiting: false, goesOn: false, collapse: `Collapse ${rest}`, text: `Thinking… ${rest}` };
     }
     const goesOn = opts.goOn instanceof Set && list.some((it) => kindOf(it) === 'command' && opts.goOn.has(String(it.id)));
     const fw = opts.says === false ? null : foldWords(list, opts);
     if (!fw) {
       const text = `${count}${statesText(' · ', false)}`;
-      return { live: '', rest: '', words: null, lines: null, states, count, state, waiting: false, goesOn, collapse: `Collapse ${text}`, text };
+      return { live: '', rest: '', words: null, lines: null, states, softFail, count, state, waiting: false, goesOn, collapse: `Collapse ${text}`, text };
     }
     const said = fw.parts.join(', ');
     const lineText = fw.lines ? `${fw.lines.added ? ` +${counted(fw.lines.added)}` : ''}${fw.lines.removed ? ` \u2212${counted(fw.lines.removed)}` : ''}` : '';
     const spoken = [fw.parts.join(', '), ...(fw.lines ? [fw.lines.spoken] : [])].join(', ').toLowerCase();
-    return { live: '', rest: '', words: fw.parts, lines: fw.lines, states, count, state, waiting: false, goesOn,
+    return { live: '', rest: '', words: fw.parts, lines: fw.lines, states, softFail, count, state, waiting: false, goesOn,
       collapse: `Collapse ${spoken}${statesText(' · ', true)}`, text: `${said}${lineText}${statesText(' · ', true)}` };
   }
 
@@ -359,7 +373,7 @@
    * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a row's
    * { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown, `toggle(key)`
    * shows or folds them, `post(message)` sends the host a message; `declined`, `blocked` and `exitCode` as foldWords
-   * takes them, `warns` as lineWords takes it; `thinking(key)` whether the model thinks now on that run's row, and
+   * takes them, `warns` as lineWords takes it and `stopsUnsaid` as foldWords does; `thinking(key)` whether the model thinks now on that run's row, and
    * `goOn()` the ids of the calls whose work still runs in the background, as lineWords takes them.
    *
    * place(lines) puts each run's row in front of the run's first row, a Run in background row under it while folded,
@@ -381,7 +395,7 @@
    * words); `dot` false in them draws the row with no dot (`no-dot`). `stamp(key, box)`, optional, writes the run's one
    * time line into `box`, a .meta first in its row, each time the row is drawn.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, warns = false, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, wordsOf = null, stamp = null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, warns = false, stopsUnsaid = false, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, wordsOf = null, stamp = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -459,14 +473,14 @@
     function paint(r) {
       const list = calls(r);
       const sub = typeof subCalls === 'function' ? subCalls(r.run) : null;
-      const o = { declined, blocked, exitCode, warns, thinking: thinking(r.run) === true, goOn: goOn(), sub };
+      const o = { declined, blocked, exitCode, warns, stopsUnsaid, thinking: thinking(r.run) === true, goOn: goOn(), sub };
       const w = (typeof wordsOf === 'function' && wordsOf(r.run, list, o)) || lineWords(list, o);
       const open = isOpen(r.run);
       /* `has-subs` while the page puts rows of its own under the row (`under`). */
       const subs = typeof under === 'function' && (under(r.run) || []).length > 0;
       const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}${subs ? ' has-subs' : ''}${w.dot === false ? ' no-dot' : ''}${r.stamp ? ' stamped' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
-      const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
+      const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count, !!w.softFail]);
       if (r.key !== key) {
         r.key = key;
         r.label.textContent = '';
@@ -486,7 +500,7 @@
           const alone = !!w.words && list.length + (Array.isArray(sub) ? sub.length : 0) === 1;
           for (const [a, word] of w.states) {
             r.label.append(doc.createTextNode(w.words ? '\u00a0· ' : ' · '));
-            r.label.append(make('i', `focus-state ${word}`, alone && a === 1 ? word : `${counted(a)} ${word}`));
+            r.label.append(make('i', `focus-state ${word}${word === 'failed' && w.softFail ? ' soft' : ''}`, alone && a === 1 ? word : `${counted(a)} ${word}`));
           }
         }
         r.rest.textContent = w.rest;

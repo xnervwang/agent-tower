@@ -260,6 +260,44 @@ const ASKROWS = Object.freeze({
   head: 'The user answered: ',
   tail: '. Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say.',
 });
+/*
+ * `[turn:cc-probe] ends <case>`: the model writes ENDS.opening and makes the calls ENDS.cases[<case>] names, one after
+ * another, each ending as its step says, then ends the turn with `Finished the <case> case.`; a turn whose last step is
+ * `stop` ends where it is stopped. The steps:
+ *   ok        a command that succeeds
+ *   fail      a command that fails with an exit code
+ *   failread  a read of a file that is not there, which fails with no exit code
+ *   blocked   a command auto mode refuses, its result in the program's words for that, marked automode-blocked
+ *   deny      a command that asks for permission, which the probe declines
+ *   stop      a command that runs until the probe stops the turn (the interrupt), which ends stopped while it ran
+ *   plan      a plan to approve (ExitPlanMode), which the probe declines
+ *   ask       a question (AskUserQuestion), which the probe declines
+ * A declined step goes on to the next, as the model goes on after a denial it can work around.
+ */
+const ENDS = Object.freeze({
+  opening: 'I will work through the steps.',
+  ok: Object.freeze({ command: 'npm run lint', description: 'Lint the code' }),
+  okOutput: 'No problems found.',
+  fail: Object.freeze({ command: 'npm run build', description: 'Build the project' }),
+  failOutput: 'Exit code 1\nsrc/index.ts(3,1): error TS1005: \';\' expected.',
+  missing: 'notes/missing.md',
+  missingOutput: 'File does not exist.',
+  blocked: Object.freeze({ command: 'curl -X POST https://example.com/deploy', description: 'Deploy the build' }),
+  blockedOutput: 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: deploying is outside what the task asked for. If you have other tasks that don\'t depend on this action, continue working on those.',
+  deny: Object.freeze({ command: 'rm -rf build/output', description: 'Clear the build output' }),
+  long: Object.freeze({ command: 'npm run test:e2e', description: 'Run the end-to-end tests' }),
+  plan: '1. Split the parser into a module of its own.\n2. Add tests for each rule.',
+  question: Object.freeze({ question: 'Which branch should the changelog cover?', header: 'Branch', multiSelect: false,
+    options: Object.freeze([Object.freeze({ label: 'main', description: 'Everything merged since the last release' }),
+      Object.freeze({ label: 'release/2.4', description: 'Only the fixes picked for the next patch' })]) }),
+  cases: Object.freeze({
+    'fail-cmd': ['ok', 'fail'], 'fail-read': ['failread'], blocked: ['blocked'], 'deny-cmd': ['deny'], stop: ['stop'], 'deny-plan': ['plan'],
+    'deny-ask': ['ask'], 'fail-blocked': ['fail', 'blocked'], 'blocked-deny': ['blocked', 'deny'], 'fail-deny': ['fail', 'deny'],
+    'deny-ask-cmd': ['deny', 'ask'], 'blocked-ask': ['blocked', 'ask'], 'fail-stop': ['fail', 'stop'], 'deny-stop': ['deny', 'stop'],
+    'blocked-plan': ['blocked', 'plan'],
+  }),
+});
+const DENIED = "The user doesn't want to proceed with this tool use.";
 /* Appends `rec` as it stands, with the session's id, to the transcript the stand-in keeps (CLAUDE_STAND_IN_TRANSCRIPT=1):
    a record of a kind the program writes without a uuid or a parent. */
 function rawRecord(ctx, rec) {
@@ -650,6 +688,70 @@ async function play(ctx, words) {
     }
     ctx.answer([{ type: 'text', text: A.denied }], 'end_turn');
     ctx.end(A.denied);
+  } else if (what === 'ends') {
+    const which = String(words || '').trim().split(/\s+/)[1] || 'fail-cmd';
+    const steps = ENDS.cases[which] || ENDS.cases['fail-cmd'];
+    const ran = (id, out) => ctx.result(id, out, { stdout: out, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    /* A call's result that is an error, `account` its tool_use_result and `meta` what the program tells of it. */
+    const failed = (id, content, account, meta = null, kept = {}) => {
+      const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] };
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, ...(meta ? { tool_result_meta: [{ id, ...meta }] } : {}) });
+      ctx.keep({ type: 'user', message, toolUseResult: account, ...kept });
+    };
+    const declined = (id, answer) => {
+      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : DENIED;
+      failed(id, said, `Error: ${said}`);
+    };
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      const id = ctx.id('toolu');
+      const lead = i === 0 ? [{ type: 'text', text: ENDS.opening }] : [];
+      const use = (name, input) => ctx.answer([...lead, { type: 'tool_use', id, name, input }], 'tool_use');
+      if (step === 'ok') { use('Bash', ENDS.ok); ran(id, ENDS.okOutput); } else if (step === 'fail') {
+        use('Bash', ENDS.fail);
+        failed(id, ENDS.failOutput, `Error: ${ENDS.failOutput}`);
+      } else if (step === 'failread') {
+        use('Read', { file_path: path.join(ctx.cwd, ENDS.missing) });
+        failed(id, ENDS.missingOutput, `Error: ${ENDS.missingOutput}`);
+      } else if (step === 'blocked') {
+        use('Bash', ENDS.blocked);
+        failed(id, ENDS.blockedOutput, `Error: ${ENDS.blockedOutput}`, { non_execution_kind: 'automode-blocked' }, { toolDenialKind: 'automode-blocked' });
+      } else if (step === 'deny') {
+        use('Bash', ENDS.deny);
+        const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input: ENDS.deny, tool_use_id: id });
+        if (answer && answer.behavior === 'allow') ran(id, ''); else declined(id, answer);
+      } else if (step === 'plan') {
+        const input = { plan: ENDS.plan };
+        use('ExitPlanMode', input);
+        const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'ExitPlanMode', input, tool_use_id: id });
+        if (answer && answer.behavior === 'allow') ctx.result(id, 'User has approved your plan. You can now start coding.', { plan: ENDS.plan, isAgent: false });
+        else declined(id, answer);
+      } else if (step === 'ask') {
+        const input = { questions: [ENDS.question] };
+        use('AskUserQuestion', input);
+        const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: id });
+        const given = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers ? answer.updatedInput.answers : null;
+        if (given) ctx.result(id, answerWords([ENDS.question], given).words, { questions: [ENDS.question], answers: given });
+        else declined(id, answer);
+      } else if (step === 'stop') {
+        stopNow = false;
+        use('Bash', ENDS.long);
+        if (!stopNow) await new Promise((resolve) => { wake = resolve; });
+        wake = null;
+        const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: STOPPED, is_error: true }] };
+        ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: 'User rejected tool use',
+          tool_result_meta: [{ id, non_execution_kind: 'user-rejected', call_ended: 'stopped_during_run' }] });
+        ctx.keep({ type: 'user', message, toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected', toolCallEnded: 'stopped_during_run' });
+        const note = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
+        ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
+        ctx.keep({ type: 'user', message: note });
+        ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
+        return;
+      }
+    }
+    const done = `Finished the ${which} case.`;
+    ctx.answer([{ type: 'text', text: done }], 'end_turn');
+    ctx.end(done, { num_turns: steps.length + 1 });
   } else if (what === 'ask') {
     const A = ASKROWS;
     const which = String(words || '').trim().split(/\s+/)[1] || 'one';
@@ -714,4 +816,4 @@ async function play(ctx, words) {
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES, THINKHOLD, ASKROWS, answerWords };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES, THINKHOLD, ASKROWS, ENDS, answerWords };

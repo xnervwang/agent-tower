@@ -1,13 +1,14 @@
 {
   "id": "claude-ask-look",
-  "what": "How Claude Code's questions look, as the Claude Code panel draws them: a question whose options have previews keeps its header over the card and shows the preview of the option picked under its name, beside the options in an editor tab and under them in the narrower secondary side bar; answered, a question of two options lists both with no Show all options; in Focus view a turn that asked two questions in one call says it asked 2 questions, and a turn whose question was declined has the grey ring of a declined call rather than the warning dot; turning Focus view off at the end of the log keeps the log at its end; Ctrl+Alt+F with the focus in the side bar's page turns its Focus view on and off",
+  "what": "How Claude Code's questions look, as the Claude Code panel draws them: a question whose options have previews keeps its header over the card and shows the preview of the option picked under its name, beside the options in an editor tab and under them in the narrower secondary side bar; answered, a question of two options lists both with no Show all options; in Focus view a turn that asked two questions in one call says it asked 2 questions, and a turn whose question was declined has the grey ring of a declined call rather than the warning dot, a turn with a command declined and one stopped while it ran counts only the declined one and has the ring, and a turn whose plan was sent back says 1 tool call \u00b7 1 failed with the warning dot and the count not in red; turning Focus view off at the end of the log keeps the log at its end; with the focus in the side bar's page, Ctrl+Alt+F turns its Focus view on and off, Ctrl+Alt+Up and Down go to your message before and after, and Ctrl+Esc goes back to the file editor",
   "steps": [
     "claude-ask-look"
   ],
   "looks": [
     "claude-ask-look-01-preview-tab",
     "claude-ask-look-02-focus-lines",
-    "claude-ask-look-03-preview-side"
+    "claude-ask-look-03-preview-side",
+    "claude-ask-look-04-ended-lines"
   ],
   "settings": [
     "agentTower.chat.claude.channels"

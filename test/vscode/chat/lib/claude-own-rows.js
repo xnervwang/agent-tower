@@ -193,14 +193,14 @@ async function steps(t, reloaded) {
       expect: 'The end of the same page: an "Agent Check save path" row with its Stopped pill at its right end, just before the transcript icon, and no grey bar between the title and the pill; under the reply a centred line "Background agent \\"Check save path\\" didn\'t finish before the previous session ended" whose time is that of the reply above it.' });
 
     // TR5. Focus view on: the figures of /cost, the model line and the todo list stay in view; the stopped command's
-    // line says what it tried.
+    // line only counts it, as Claude Code's panel says it.
     await toggle();
     const fv = await when((x) => x.focus && x.folds.length > 0, 15000);
     check(!!fv && fv.result.some((x) => x.text === LINES.cost) && fv.switches.some((x) => /^Switched to /.test(x)),
       'with Focus view on, the output of /cost and the model line stay in view', fv && { result: fv.result, switches: fv.switches });
     check(!!fv && fv.tools.some((x) => x.tool === 'TodoWrite' && x.shown), 'and so does the todo list', fv && fv.tools.filter((x) => x.tool === 'TodoWrite'));
-    check(!!fv && fv.folds.some((x) => /^Tried to run a command\s·\sstopped$/.test(x)) && !fv.folds.some((x) => /^1 tool call\b/.test(x)),
-      'the stopped command\'s run folds into the line "Tried to run a command · stopped"', fv && fv.folds);
+    check(!!fv && fv.folds.some((x) => /^1 tool call\s·\s1 stopped$/.test(x)) && !fv.folds.some((x) => /^Tried to run a command\s·\sstopped$/.test(x)),
+      'the stopped command\'s run folds into the line "1 tool call · 1 stopped", as Claude Code\'s panel says it', fv && fv.folds);
     check(!!fv && fv.folds.some((x) => /1\sblocked/.test(x)), 'the folded line of the run with the refused command counts it as blocked', fv && fv.folds);
     check(!!fv && fv.folds.some((x) => /^Ran a command, used a tool\s·\s1 stopped$/.test(x)), 'the folded line of the run that stopped a background command ends in "1 stopped"', fv && fv.folds);
     check(!!fv && fv.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the line saying a hook blocked the message stays in view', fv && fv.hooked);

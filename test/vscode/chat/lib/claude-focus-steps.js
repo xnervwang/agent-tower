@@ -84,12 +84,14 @@ async function steps(t) {
   if (!c) return null;
   const read = () => c.f.evaluate(readSteps).catch(() => null);
   const when = (ok, ms = 30000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 200);
-  /* The extension's log (lib/key-times.js chatLog): its lines that tell of a fold opened or folded in this conversation. */
+  /* The extension's log (lib/key-times.js chatLog): its lines that tell of a fold opened or folded in this conversation,
+     from every session folder's windows. A step before this one that opened a window of its own left a newer folder
+     than this window's, so the last folder by name is not always this window's. */
   const toggles = () => {
     const readFile = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
-    const last = logs && fs.existsSync(logs) ? fs.readdirSync(logs).sort().pop() : '';
-    if (!last) return [];
-    return fs.readdirSync(path.join(logs, last)).filter((d) => d.startsWith('window')).map((d) => readFile(path.join(logs, last, d, 'exthost', ext, 'Agent Tower Chat.log')))
+    if (!logs || !fs.existsSync(logs)) return [];
+    const windows = (dir) => { try { return fs.readdirSync(dir).filter((d) => d.startsWith('window')); } catch (_) { return []; } };
+    return fs.readdirSync(logs).sort().flatMap((s) => windows(path.join(logs, s)).map((d) => readFile(path.join(logs, s, d, 'exthost', ext, 'Agent Tower Chat.log'))))
       .join('\n').split(/\r?\n/).filter((l) => l.includes(`focus_fold_toggled of ${c.id}:`));
   };
   const lineOf = (r) => turnOf(r).filter((x) => x.k === 'line');

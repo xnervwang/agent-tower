@@ -12942,9 +12942,11 @@
        (claude-end-words.js heldWord): one a hook, a rule of the settings or Don't ask mode refused. */
     blocked: (it) => (!!CL && !!CL.blockOf(it)) || (!!CEW && (CEW.heldWord(it) || {}).word === 'Blocked'),
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
-    /* On a Claude Code page a run with a call blocked, declined or stopped and none failed has the panel's warning
-       dot. */
+    /* On a Claude Code page a run's dot is the panel's: red for a failure of its own, the warning colour for a call
+       blocked or a plan sent back, a ring for calls declined or stopped. */
     warns: AGENT === 'Claude Code',
+    /* On a Claude Code page a call stopped while it ran is only counted ("1 tool call · 1 stopped"), as the panel says it. */
+    stopsUnsaid: AGENT === 'Claude Code',
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),
