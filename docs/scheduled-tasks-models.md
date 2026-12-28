@@ -14,13 +14,13 @@ A task the model creates is held to these limits:
 
 - It sends only to its own conversation.
 - It runs at most once every 5 minutes.
-- In each conversation, up to 5 of the model's tasks can be active, paused or waiting for your approval at one time. Rejecting a task cancels it. Ended and cancelled tasks don't count, and neither does a task paused because the model asked to delete it.
+- In each conversation, up to 5 of the model's tasks can be active, paused or waiting for your approval at one time. Rejecting a task cancels it. Ended and cancelled tasks don't count.
 - By default, a task expires 7 days after the model requests it. Time spent waiting for your approval counts. The model can choose any number of days greater than 0 and up to 30. If it specifies a duration when it updates the task, that period starts at the time of the update.
 - Each run times out after two hours unless the model sets a time limit from 1 minute to 24 hours.
 
-The model can list, change or stop only the tasks that its conversation created or that send to it. It cannot start a run itself. If the model asks to delete a task, Agent Tower pauses it and shows `Paused: its conversation asked to stop it`. You can then resume or delete it.
+The model can list, change or delete only the tasks that its conversation created or that send to it. It cannot start a run itself. What a delete does depends on who created the task: see [When the model deletes a task](#when-the-model-deletes-a-task).
 
-When the model lists the tasks in its conversation, each line starts with the number you see in **Scheduled tasks** (such as `#3`), followed by the task's name and id. You can ask the model to change or stop a task by number. It looks up the task's id in the list and passes it to its tools.
+When the model lists the tasks in its conversation, each line starts with the number you see in **Scheduled tasks** (such as `#3`), followed by the task's name and id. You can ask the model to change or delete a task by number. It looks up the task's id in the list and passes it to its tools.
 
 You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. For tasks a model creates, **Run while VS Code is closed** is on by default unless the agent needs an open VS Code window to continue the conversation.
 
@@ -31,6 +31,14 @@ Each task the model makes needs your approval, and so does each change it makes 
 The **Approve…** dialog shows the destination conversation under **Sends to**, the run times and time zone under **When**, and the end date under **Ends**. **Asked for by** identifies the requester, **Revision** gives the version number, and **Prompt** shows the full prompt. Choose **Approve** in the dialog to approve that version only. If the task has changed since the view loaded the list, it stays unapproved and Agent Tower asks you to review it again.
 
 **Reject** asks you to confirm: `It will not run. The conversation that asked for it is not told.` If you confirm, the task ends as **Cancelled**.
+
+## When the model deletes a task
+
+When the model deletes a task its conversation created, Agent Tower stops the task and deletes its run history, as [**Delete**](scheduled-tasks-manage.md#run-pause-edit-and-delete) does in **Scheduled tasks**. You see no dialog or notification. The model can ask to delete other tasks, including ones you created, only if they send to its conversation. Agent Tower pauses such a task if it's active or waiting for your approval. If it's already paused for another reason or has ended, nothing changes and you see no notification.
+
+When Agent Tower pauses the task, its row says `Paused: its conversation asked to stop it`. You get one notification with the conversation title and the task number and name, such as `#3 "Morning triage"`. Only one VS Code window shows it. That window must be outside Restricted Mode and have `agentTower.chat.scheduledTasks` on. If no window is connected to Agent Tower's background process when the model asks, the notification appears once a window that can show it connects.
+
+Choose **Delete** in the notification to remove the task and its run history without another prompt. The task's conversation stays as it is. **Keep** restores the task to its previous state: it runs on its schedule again or waits for your approval again. If you close the notification without choosing, the task stays paused. You can choose **Resume** or **Delete** on its row later. Agent Tower tells the model whether its request deleted the task or paused it for you to decide.
 
 ## See also
 

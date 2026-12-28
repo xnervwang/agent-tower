@@ -947,9 +947,9 @@ TOOLS.push(
       revision: { type: 'integer', description: 'The revision schedule_list gave; '
         + 'the change is refused when the task changed since.' },
       ...SCHEDULE_TASK } } },
-  { name: 'schedule_delete', description: 'Stop a scheduled task this conversation made or that sends to it. It stays '
-    + "in Agent Tower's list, paused, for the user to resume or delete.",
-  annotations: { ...ANNOTATIONS, title: 'Stop a scheduled task' },
+  { name: 'schedule_delete', description: 'Delete a scheduled task this conversation made or that sends to it. One this '
+    + 'conversation made is removed. Any other is paused, and Agent Tower asks the user whether to delete it or keep it.',
+  annotations: { ...ANNOTATIONS, title: 'Delete a scheduled task' },
   inputSchema: { type: 'object', required: ['thread', 'id'], additionalProperties: false,
     properties: { thread: THREAD, id: SCHEDULE_ID } } },
 );
