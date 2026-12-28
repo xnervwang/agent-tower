@@ -48,11 +48,18 @@
  *
  * On every agent's home page the message takes pictures, as a conversation's page does (media/home-attach.js): pasted
  * into the box, image files dropped from the system, picked with "+" (Codex's Files and folders, the images of what it
- * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick), dragged
- * from VS Code's Explorer (homeDropFiles, taken as files picked there), and drawn
+ * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick, which takes
+ * what a drop from the system takes, takeAttached), dragged
+ * from VS Code's Explorer (homeDropFiles: on Codex's home page taken as files picked there, on another's made @
+ * references as a conversation's page makes them, takeRefs), and drawn
  * with Sketch (media/sketch.js), whose row is in Codex's "+", "@" and "/" and in the other "+", and whose editor's
  * files the page loads from the extension the first time it opens (sketchParts(), `chatUri`). They go with the
- * message that starts the conversation (deps.start `images`), as many and as large as a conversation's page sends.
+ * message that starts the conversation (deps.start `images`), as many and as large as a conversation's page sends. A PDF
+ * or a text file dropped from the system or picked with Attach file goes with it too (`documents`, every file dropped
+ * on Codex's home page), and the @
+ * references its words still name (`files`). A drag of files VS Code took from the page because Shift was not held
+ * (homeDropHint) has VS Code say to hold Shift, naming the agent New Conversation starts, as a conversation's page has
+ * it said (src/ui/chat-panel.js dropHint).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -63,6 +70,10 @@ const openingSplash = require('../ui/opening-splash');
 const pageFiles = require('../ui/page-files');
 const { pageUri } = require('../../../src/page-mark');
 const homeAttach = require('../../media/home-attach.js');
+const composer = require('../../media/composer.js');
+const mentions = require('./mentions');
+const { pickedDocument } = require('./picked-files');
+const engineRegistry = require('../../../src/engines/registry');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -338,6 +349,12 @@ body[data-agent="Codex"] #homeImages { flex-wrap: wrap; overflow-x: visible; ali
 #homeImages .att-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
 #homeImages .att-remove { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: none; background: none; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
 #homeImages .att-remove:hover { color: var(--vscode-foreground); }
+/* A file going with the message: its icon, its name and ×, as a conversation's page draws a file's card. */
+#homeImages .att-chip.att-document { padding-left: 6px; }
+#homeImages .home-doc-icon { display: inline-flex; width: 14px; height: 14px; color: var(--vscode-descriptionForeground); }
+#homeImages .home-doc-icon svg { width: 14px; height: 14px; }
+/* Words for a screen reader alone (media/home-attach.js tellReader). */
+.live-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* The "+" of a home page other than Codex's, at the box's bottom left and drawn as a Claude Code or OpenCode page draws
    its own (chat.css .tool-btn, claude-composer-footer.css): 26px with rounded corners, in the text colour, the hover's
    fill also while its menu is open; the box keeps the room under its words for it and the send button. */
@@ -546,11 +563,12 @@ let HA = null;
 /* Codex's part of the page (media/codex-home.js): what it picked goes with the message. */
 const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, put: putIn, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit,
   sketch: { row: () => (HA ? HA.sketchRow() : false), offered: () => !!HA && HA.sketchOffered(), open: () => { if (HA) HA.openSketch(); } } }) : null;
-HA = window.HomeAttach ? window.HomeAttach.create({ doc: document, win: window, api: vscode, box, C, Sketch: window.ChatSketch || null, icons: ${JSON.stringify({ upload: ICONS.upload, plus: ICONS.plus })},
+HA = window.HomeAttach ? window.HomeAttach.create({ doc: document, win: window, api: vscode, box, C, Sketch: window.ChatSketch || null, icons: ${JSON.stringify({ upload: ICONS.upload, plus: ICONS.plus, file: ICONS.file })},
   codex: { toast: (t) => { if (CX) CX.toast(t); }, goal: () => !!CX && CX.goalOn(), holdDialog: window.CodexChrome ? window.CodexChrome.holdDialog : null } }) : null;
 const go = () => {
-  const images = HA && HA.count() ? HA.take() : [];
-  vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}), ...(images.length ? { images } : {}) });
+  const carried = HA ? HA.message(box.value) : { images: [], documents: [], files: [] };
+  vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}), ...(carried.images.length ? { images: carried.images } : {}),
+    ...(carried.documents.length ? { documents: carried.documents } : {}), ...(carried.files.length ? { refs: carried.files } : {}) });
   box.value = '';
 };
 window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); if (HA) HA.onMessage(ev.data); });
@@ -956,19 +974,35 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
         const codex = picked(m);
         const images = homeAttach.fromPage(m.images);
-        Promise.resolve().then(() => start({ text, ...codex, ...(images.length ? { images } : {}) })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+        const documents = homeAttach.documentsFromPage(m.documents, composer);
+        /* The @ references the words name go with the message as files named with @ do from a conversation's page. */
+        const refs = (Array.isArray(m.refs) ? m.refs : []).map((r) => r && r.path).filter((f) => typeof f === 'string' && path.isAbsolute(f));
+        const files = [...new Set([...(codex.files || []), ...refs])].slice(0, MAX_PICKED);
+        Promise.resolve().then(() => start({ text, ...codex, ...(files.length ? { files } : {}), ...(images.length ? { images } : {}), ...(documents.length ? { documents } : {}) }))
+          .catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
       } else if (m.type === 'openLink') {
         /* The day's tip's link to the handbook (media/tower-tips.js), which opens in the browser. */
         const href = typeof m.href === 'string' ? m.href : '';
         if (/^https:\/\/github\.com\/xnervwang\/agent-tower\//.test(href)) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(href))).catch(() => {});
       } else if (m.type === 'homePick') pickFiles(w);
-      else if (m.type === 'homeAttachPick') pickImages(w);
+      else if (m.type === 'homeAttachPick') pickAttachments(w);
       /* Files dragged from VS Code's Explorer or an editor tab, as the page read their paths (media/home-attach.js
-         dropPaths): taken as files picked, Codex's home page's as its Files and folders takes them, another's as its
-         Attach file does. */
+         dropPaths): Codex's home page takes them as its Files and folders does; another's puts them in the box as @
+         references, as a conversation's page does (takeRefs). */
       else if (m.type === 'homeDropFiles') {
-        const chosen = [...new Set((Array.isArray(m.paths) ? m.paths : []).filter((x) => typeof x === 'string' && x && x.length <= 1024 && !/[\0\r\n]/.test(x) && path.isAbsolute(x)))].slice(0, MAX_PICKED);
-        if (chosen.length) (homeInfo ? takeFiles : takeImages)(w, chosen).catch((e) => log(`the home page's dropped files: ${(e && e.message) || e}`));
+        const given = [...new Set((Array.isArray(m.paths) ? m.paths : []).filter((x) => typeof x === 'string' && x && x.length <= 1024 && !/[\0\r\n]/.test(x) && path.isAbsolute(x)))];
+        const chosen = given.slice(0, MAX_PICKED);
+        const more = given.length - chosen.length;
+        if (chosen.length) Promise.resolve().then(() => (homeInfo ? takeFiles(w, chosen) : takeRefs(w, chosen, more))).catch((e) => log(`the home page's dropped files: ${(e && e.message) || e}`));
+      }
+      /* A drag of files VS Code took from the home page because Shift was not held (media/composer.js shiftHint). */
+      else if (m.type === 'homeDropHint') {
+        let engine = '';
+        try { engine = typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
+        const win = vscode.window;
+        if (win && typeof win.showInformationMessage === 'function') {
+          Promise.resolve(win.showInformationMessage(composer.shiftHintWords(engineRegistry.labelOf(engine) || brand.displayName))).catch(() => {});
+        }
       }
       else if (ASKS.includes(m.type) && homeInfo && typeof ask === 'function') {
         /* Init takes what the page picked, as a message does; the Share feedback report only its own fields. */
@@ -1050,9 +1084,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if ((items.length || images.length) && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items, ...(images.length ? { images } : {}) })).catch(() => {});
   }
   /* Attach file on a home page other than Codex's: VS Code's open dialog, as a Claude Code or OpenCode page's Attach
-     file (src/ui/chat-panel.js pickAttachments), for a message that takes pictures and nothing else: the images, those
-     too large by their size alone, and the names of the empty files and the others, which the page says it left out. */
-  async function pickImages(w) {
+     file (src/ui/chat-panel.js pickAttachments), the files picked read by takeAttached. */
+  async function pickAttachments(w) {
     const win = vscode.window;
     if (!win || typeof win.showOpenDialog !== 'function') return;
     let uris = null;
@@ -1060,13 +1093,36 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
     } catch (e) { log(`the home page's Attach file: ${(e && e.message) || e}`); return; }
     const chosen = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED);
-    if (chosen.length) await takeImages(w, chosen);
+    if (chosen.length) await takeAttached(w, chosen);
   }
-  /* The absolute paths `chosen` on a home page other than Codex's: the images read, those too large by their size alone,
-     and the names of the empty files and the others, which the page says it left out. */
-  async function takeImages(w, chosen) {
-    const { images, empty, others } = await picturesOf(chosen);
-    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(empty.length || others.length ? { refused: { empty, unsupported: others } } : {}) })).catch(() => {});
+  /* The absolute paths `chosen` dragged from the Explorer to a home page other than Codex's: @ references, as a
+     conversation's page makes them (mentions.refsOfFiles), whose words the page puts into its box ('homeRefs'), with the
+     note that names those left out and `more`, how many past MAX_PICKED were not looked at. */
+  function takeRefs(w, chosen, more = 0) {
+    const folders = ((vscode.workspace && vscode.workspace.workspaceFolders) || []).filter((f) => f && f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+    /* Each path as VS Code names the file on this machine (Uri.fsPath: on Windows with back slashes and a lower-case
+       drive letter), as a conversation's page hands its drop to refsOfFiles (chat/index.js addFiles). */
+    const { refs, note } = mentions.refsOfFiles(chosen.map((p) => vscode.Uri.file(p).fsPath), { folders, more, max: MAX_PICKED });
+    const sent = refs.map((r) => ({ path: r.path, name: r.name, rel: r.rel, token: r.token }));
+    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeRefs', refs: sent, note })).catch(() => {});
+  }
+  /* The absolute paths `chosen` picked with Attach file on a home page other than Codex's, told apart as a
+     conversation's page's Attach file tells them (src/ui/chat-panel.js pickAttachments) for what the home page takes
+     from the computer, the same as for a drop (media/home-attach.js TAKES): the images read (one too large by its size
+     alone), each PDF or text file read (picked-files.js pickedDocument; one empty, or past the limits by its size
+     alone), and the names of the empty files and the others, which the page names as left out in a drop's words. */
+  async function takeAttached(w, chosen) {
+    const images = [], documents = [], empty = [], unsupported = [], sizes = [];
+    for (const p of chosen) {
+      const one = await picturesOf([p]);
+      if (one.images.length || one.empty.length) { images.push(...one.images); empty.push(...one.empty); continue; }
+      const d = await pickedDocument(p, homeAttach.TAKES.other, sizes);
+      if (d && !d.size) empty.push(d.name);
+      else if (d) documents.push(d);
+      else unsupported.push(path.basename(p));
+    }
+    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(documents.length ? { documents } : {}),
+      ...(empty.length || unsupported.length ? { refused: { empty, unsupported } } : {}) })).catch(() => {});
   }
   /* The agent, the model or effort of an agent's new conversations (new-settings.js), or Claude Code's starting mode
      changed (standby.key()): the empty view is drawn again, and the home page switches to or from Codex's. */

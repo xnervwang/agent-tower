@@ -1571,7 +1571,7 @@ function start(context, log, gate, channel, core) {
       modelInfo: (providerId, modelId) => models.cached(providerId ? `${providerId}/${modelId}` : modelId) || models.cached(modelId),
       findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query, how) => files.search(query, undefined, how) : undefined,
       /* folderPaths is defined further down this function; a drop comes only once the page has loaded. */
-      addFiles: (paths) => mentions.refsOfFiles(paths.map((p) => vscode.Uri.file(p).fsPath), { folders: folderPaths() }),
+      addFiles: (paths, o = {}) => mentions.refsOfFiles(paths.map((p) => vscode.Uri.file(p).fsPath), { folders: folderPaths(), more: o.more, max: o.max }),
       selection,
       onPage: () => { pageHeardAt = Date.now(); },
       onTimeZone: (zone) => {

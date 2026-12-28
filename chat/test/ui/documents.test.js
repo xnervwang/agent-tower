@@ -152,21 +152,21 @@ test('the agent\'s limit of files and images in a message together reaches the p
 });
 
 test('the page tells dropped, pasted and picked files apart the same way, and sends the PDF and text files with the message', () => {
-  const add = /async function addFiles\(list\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  const add = /async function addFiles\(list, \{ dropped = false \} = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(add, /let kind = C\.attachKind\(file\.type, file\.name\);/);
   assert.match(add, /if \(kind === 'unsupported' && caps\.text\) \{[\s\S]*?file\.slice\(0, C\.SNIFF_BYTES\)\.arrayBuffer\(\)[\s\S]*?if \(start && C\.readsAsText\(start\)\) kind = 'text';/,
     'a file of another type is read, only where the agent takes text');
   assert.match(add, /if \(kind === 'image' && caps\.images\) \{\n\s*if \(!file\.size\) refused\.empty\.push/, 'an empty image is refused as empty');
-  assert.match(add, /else if \(\(kind === 'pdf' && caps\.pdf\) \|\| \(kind === 'text' && caps\.text\)\) addDocument\(file, kind, refused\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused\);\n\s*else refused\.unsupported\.push/,
+  assert.match(add, /else if \(\(kind === 'pdf' && caps\.pdf\) \|\| \(kind === 'text' && caps\.text\)\) addDocument\(file, kind, refused, read\(name \|\| 'Document'\)\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused, read\(name \|\| 'Document'\)\);\n\s*else refused\.unsupported\.push/,
     'a file type the agent does not accept is not attached, unless it accepts any file (codex-dropped-files.test.js)');
   assert.match(add, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/, 'one note for all of them');
-  assert.match(PAGE, /e\.preventDefault\(\);\n\s*addFiles\(files\);\n\s*input\.focus\(\);/, 'a drop');
+  assert.match(PAGE, /e\.preventDefault\(\);\n\s*addFiles\(files, \{ dropped: true \}\);\n\s*input\.focus\(\);/, 'a drop');
   assert.match(PAGE, /addFiles\(withWords \? files\.filter\(\(f\) => C\.attachKind\(f\.type, f\.name\) === 'image'\) : files\);/, 'a paste');
   assert.match(PAGE, /attachFile\.addEventListener\('change', \(\) => \{\n\s*addFiles\(\[\.\.\.\(attachFile\.files \|\| \[\]\)\]\);/, 'Codex\'s own picker');
   assert.match(PAGE, /attachFile\.accept = caps\.pdf \|\| caps\.text \? '' : 'image\/\*';/);
   assert.match(PAGE, /for \(const d of Array\.isArray\(m\.documents\) \? m\.documents : \[\]\) \{/, 'Attach file\'s, read by the extension');
-  const doc = /function addDocument\(file, kind, refused\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(doc, /if \(!file\.size\) \{ refused\.empty\.push\(name\); return; \}\n\s*const over = C\.documentFits\(file\.size, heldDocuments\(\), messageRoom\(\)\);/);
+  const doc = /function addDocument\(file, kind, refused, settled = \(\) => \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(doc, /if \(!file\.size\) \{ refused\.empty\.push\(name\); settled\(false\); return; \}\n\s*const over = C\.documentFits\(file\.size, heldDocuments\(\), messageRoom\(\)\);/);
   assert.ok(doc.indexOf('documentsReading.push(file.size);') < doc.indexOf('reader.readAsDataURL(file);'), 'a read counts toward the limits from when it is asked for');
   assert.match(doc, /const mediaType = kind === 'pdf' \? 'application\/pdf' : kind === 'file' \? 'application\/octet-stream' : 'text\/plain';\n\s*documents\.push\(\{ id: \+\+attSeq, kind, name, mediaType, data, size: file\.size \}\);/,
     'the file\'s bytes in base64, as the data: URL gives them');

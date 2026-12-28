@@ -133,6 +133,8 @@ const MAX_FILES = 50;
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
+/* The type a folder among those files is named with, as a conversation's page names one (src/ui/chat-panel.js). */
+const FOLDER_TYPE = 'application/x-directory';
 /* How long the look at Codex's folder for kept conversations holds. */
 const WANTED_MS = 60000;
 
@@ -317,7 +319,8 @@ function createCodexCmds(deps) {
     } catch (e) { log(`codex commands: setting up ${id} failed: ${(e && e.message) || e}`); }
   }
   /* What the home page attached, as a message carries it: an image file up to MAX_IMAGE_BYTES as an image, the rest
-     (and a larger image) as files the agent reads itself. Undefined when none. */
+     (and a larger image) as files the agent reads itself, a folder named as one, as a conversation's page sends it
+     (src/ui/chat-panel.js extraOf). Undefined when none. */
   function attachmentsOf(paths) {
     const images = [];
     const files = [];
@@ -327,19 +330,22 @@ function createCodexCmds(deps) {
       if (type && images.length < MAX_IMAGES) {
         try { if (fs.statSync(p).size <= MAX_IMAGE_BYTES) bytes = fs.readFileSync(p); } catch (_) { bytes = null; }
       }
+      let dir = false;
+      if (!bytes) { try { dir = fs.statSync(p).isDirectory(); } catch (_) { dir = false; } }
       if (bytes) images.push({ mediaType: type, data: bytes.toString('base64'), name: path.basename(p) });
-      else files.push({ path: p, name: path.basename(p) });
+      else files.push({ path: p, name: path.basename(p), ...(dir ? { mimeType: FOLDER_TYPE } : {}) });
     }
     return images.length || files.length ? { ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) } : undefined;
   }
   /*
    * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
-   * message; `files`, absolute paths that go with it, and `images`, the pictures the page attached ({ mediaType, data,
-   * name }, at most MAX_IMAGES with the images of `files`), either of which sends it with no text. Where the
-   * conversation takes no images (its attachments()), the pictures do not go with the message: they go to its page as
-   * images picked with Attach file (deps.tellPage, 'attachPicked'), which says it in its own words, as it says it of any
-   * picture it cannot take. `source`, as Codex names what started a
+   * message; `files`, absolute paths that go with it, `images`, the pictures the page attached ({ mediaType, data,
+   * name }, at most MAX_IMAGES with the images of `files`), and `documents`, the PDF, text and other files it attached
+   * ({ kind, name, mediaType, data }), any of which sends it with no text. Where the conversation takes no images (its
+   * attachments()), the pictures do not go with the message: they go to its page as images picked with Attach file
+   * (deps.tellPage, 'attachPicked'), which says it in its own words, as it says it of any picture it cannot take; so
+   * do the names of the files of a kind it does not take, which its page says it left out. `source`, as Codex names what started a
    * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger. From the page of
    * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there,
    * `extra`, what goes with the message as that page made it (images, files, mentions, the IDE's state), in place of
@@ -348,7 +354,7 @@ function createCodexCmds(deps) {
    * that conversation's id; and, for that page in a tab, `where` 'tab' and `viewColumn`, its group, where this one opens
    * in place of the sidebar.
    */
-  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], images = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
+  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], images = [], documents = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
     channel = '', extra: given = null, name = '', replaces = '', where = 'sidebar', viewColumn = 0 } = {}) {
     const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
     const calledAs = typeof name === 'string' ? name.trim() : '';
@@ -360,8 +366,9 @@ function createCodexCmds(deps) {
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
     const made = given && typeof given === 'object' && Object.keys(given).length ? { ...given } : null;
     let pics = made ? [] : (Array.isArray(images) ? images : []).filter((i) => i && typeof i.data === 'string' && i.data && typeof i.mediaType === 'string').slice(0, MAX_IMAGES);
+    let docs = made ? [] : (Array.isArray(documents) ? documents : []).filter((d) => d && typeof d.data === 'string' && d.data && ['pdf', 'text', 'file'].includes(d.kind));
     const settings = { mode: typeof mode === 'string' ? mode : '', plan: plan === true };
-    if (!words.trim() && !paths.length && !made && !pics.length && !settings.mode && !settings.plan) return id;
+    if (!words.trim() && !paths.length && !made && !pics.length && !docs.length && !settings.mode && !settings.plan) return id;
     if (!(await whenOpen(id))) return id;
     if (settings.mode || settings.plan) await setUp(id, settings);
     /* With Goal the words are the conversation's goal, which Codex then works toward: as Codex's page starts a
@@ -373,9 +380,18 @@ function createCodexCmds(deps) {
       if (typeof deps.tellPage === 'function') Promise.resolve().then(() => deps.tellPage(id, { type: 'attachPicked', images: back })).catch((e) => log(`codex commands: telling the page of ${id}: ${(e && e.message) || e}`));
       pics = [];
     }
-    if (!words.trim() && !paths.length && !made && !pics.length) return id;
+    /* The files of a kind the conversation does not take are named to its page, which says it left them out. */
+    const taken = docs.filter((d) => takesDocument(id, d.kind));
+    if (taken.length < docs.length && typeof deps.tellPage === 'function') {
+      const unsupported = docs.filter((d) => !taken.includes(d)).map((d) => String(d.name || 'a file'));
+      log(`codex commands: ${id} takes none of ${unsupported.length} file(s) of its first message`);
+      Promise.resolve().then(() => deps.tellPage(id, { type: 'attachPicked', refused: { unsupported } })).catch((e) => log(`codex commands: telling the page of ${id}: ${(e && e.message) || e}`));
+    }
+    docs = taken;
+    if (!words.trim() && !paths.length && !made && !pics.length && !docs.length) return id;
     const extra = made || { ...(attachmentsOf(paths) || {}) };
     if (pics.length) extra.images = [...(extra.images || []), ...pics.map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(i.name || 'image') }))].slice(0, MAX_IMAGES);
+    if (docs.length) extra.documents = docs.map((d) => ({ kind: d.kind, name: String(d.name || 'Document'), mediaType: String(d.mediaType || ''), data: d.data }));
     const named = made ? [] : mentionsOf(mentions);
     if (named.length) extra.mentions = named;
     const context = !made && ide === true ? ideText(folder) : '';
@@ -391,6 +407,14 @@ function createCodexCmds(deps) {
       } catch (e) { log(`codex commands: setting the goal of ${id} failed: ${(e && e.message) || e}`); }
     }
     return id;
+  }
+  /* Whether conversation `id` takes a file of kind `kind` ('pdf', 'text', or 'file' for any other), as its page offers
+     them (its attachments()): a PDF or a text file where it takes that kind, another file where it takes every file. */
+  function takesDocument(id, kind) {
+    let conv = null;
+    try { conv = typeof deps.conversationOf === 'function' ? deps.conversationOf(id) : null; } catch (_) { conv = null; }
+    if (!conv || typeof conv.attachments !== 'function') return false;
+    try { const a = conv.attachments() || {}; return kind === 'file' ? a.anyFile === true : a[kind] === true || a.anyFile === true; } catch (_) { return false; }
   }
   /* Whether conversation `id` takes images, as its page offers them (its attachments()); true where it does not say. */
   function takesImages(id) {

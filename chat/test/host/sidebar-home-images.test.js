@@ -6,8 +6,9 @@
 /*
  * The host's side of the pictures of the chat sidebar's home page (src/host/chat-sidebar.js, src/host/codex-cmds.js
  * startInSidebar): the pictures a message from the page carries go to the conversation it starts, as many and as large
- * as a conversation's page sends, on every agent's home page; Attach file and Codex's Files and folders read the images
- * picked; and the page loads the Sketch editor's files from the chat pages' folder, its policy letting them in.
+ * as a conversation's page sends, on every agent's home page; Attach file reads the images and the PDF and text files
+ * picked, as a drop takes them, and Codex's Files and folders the images it picks; and the page loads the Sketch
+ * editor's files from the chat pages' folder, its policy letting them in.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,17 +26,17 @@ class Emitter {
   fire(v) { for (const fn of [...this.fns]) fn(v); }
   dispose() { this.fns.clear(); }
 }
-const Uri = { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p), scheme: 'file' }), parse: (s) => s };
+const Uri = { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p), scheme: 'file' }), parse: (s) => s, file: (p) => ({ fsPath: p, scheme: 'file' }) };
 const CHAT = path.join(__dirname, '..', '..');
 
 /* A sidebar whose view is built at once, on the home page; `info` what home() answers (null for another agent's). */
 function make({ info = null, picked = [], chatUri = null } = {}) {
-  const started = [], posts = [], dialogs = [];
+  const started = [], posts = [], dialogs = [], infos = [];
   const vscode = {
     version: '1.110.0', EventEmitter: Emitter, Uri,
     commands: { executeCommand: async () => {} },
     env: { openExternal: async () => {} },
-    window: { showOpenDialog: async (o) => { dialogs.push(o); return picked.map((p) => ({ fsPath: p })); } },
+    window: { showOpenDialog: async (o) => { dialogs.push(o); return picked.map((p) => ({ fsPath: p })); }, showInformationMessage: async (m) => { infos.push(m); } },
     workspace: { workspaceFolders: [{ uri: { fsPath: '/w' } }], onDidChangeConfiguration: () => ({ dispose() {} }) },
   };
   const heard = new Set();
@@ -43,10 +44,10 @@ function make({ info = null, picked = [], chatUri = null } = {}) {
     postMessage: async (m) => { posts.push(m); return true; }, onDidReceiveMessage: (fn) => { heard.add(fn); return { dispose: () => heard.delete(fn) }; } };
   const view = { visible: true, description: '', webview, onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: () => ({ dispose() {} }), show() {} };
   const s = sidebarMod.createChatSidebar({ vscode, editor: { resolveCustomEditor: async () => {} }, uriOf: (id) => ({ id }), tabOf: () => null, chatUri,
-    start: (o) => { started.push(o); }, home: async () => info });
+    start: (o) => { started.push(o); }, home: async () => info, standby: { engine: () => (info ? 'codex' : 'opencode') } });
   s.provider.resolveWebviewView(view);
   const say = (m) => { for (const fn of heard) fn(m); };
-  return { s, view, webview, say, posts, started, dialogs };
+  return { s, view, webview, say, posts, started, dialogs, infos };
 }
 const PIC = { mediaType: 'image/png', data: 'iVBORw0KGgo=', name: 'Sketch.png' };
 const MODES = [{ value: 'ask', name: 'Ask for approval', description: '' }];
@@ -67,19 +68,24 @@ test('a message from the home page takes its pictures to the conversation it sta
   }
 });
 
-test('Attach file reads the images picked in VS Code\'s dialog and names the rest; Codex\'s Files and folders gives its images as pictures', async () => {
+test('Attach file reads the images and the PDF and text files picked in VS Code\'s dialog, as a drop takes them, and names the rest; Codex\'s Files and folders gives its images as pictures', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-images-'));
   const png = path.join(dir, 'shot.png'), empty = path.join(dir, 'empty.png'), md = path.join(dir, 'notes.md');
+  const pdf = path.join(dir, 'spec.pdf'), bin = path.join(dir, 'blob.bin'), none = path.join(dir, 'empty.txt');
   fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   fs.writeFileSync(empty, '');
   fs.writeFileSync(md, '# notes\n');
-  const h = make({ picked: [png, empty, md] });
+  fs.writeFileSync(pdf, '%PDF-1.4\n');
+  fs.writeFileSync(bin, Buffer.from([0, 1, 2, 0xff, 0xfe, 0]));
+  fs.writeFileSync(none, '');
+  const h = make({ picked: [png, empty, md, pdf, bin, none] });
   await settle();
   h.say({ type: 'homeAttachPick' });
   await settle();
   assert.deepEqual(h.dialogs[0], { canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' }, 'the dialog of a Claude Code or OpenCode page\'s Attach file');
   assert.deepEqual(h.posts.find((m) => m.type === 'homeAttachPicked'), { type: 'homeAttachPicked', images: [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }],
-    refused: { empty: ['empty.png'], unsupported: ['notes.md'] } });
+    documents: [{ kind: 'text', name: 'notes.md', size: 8, data: Buffer.from('# notes\n').toString('base64') }, { kind: 'pdf', name: 'spec.pdf', size: 9, data: Buffer.from('%PDF-1.4\n').toString('base64') }],
+    refused: { empty: ['empty.png', 'empty.txt'], unsupported: ['blob.bin'] } }, 'a text file, sniffed as a drop is, and a PDF go as files; an empty one and one of no type the home page takes are named');
   h.s.dispose();
   const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' }, picked: [png, empty, md] });
   await settle();
@@ -90,17 +96,27 @@ test('Attach file reads the images picked in VS Code\'s dialog and names the res
   cx.s.dispose();
 });
 
-test('files dragged from VS Code\'s Explorer are taken as files picked: Attach file\'s way on another agent\'s home page, Files and folders\' on Codex\'s', async () => {
+test('files dragged from VS Code\'s Explorer are @ references on another agent\'s home page, as on a conversation\'s page, and files picked on Codex\'s', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-drop-'));
-  const png = path.join(dir, 'drop.png'), md = path.join(dir, 'notes.md');
+  const png = path.join(dir, 'drop.png'), md = path.join(dir, 'notes.md'), sub = path.join(dir, 'src'), gone = path.join(dir, 'gone.txt');
   fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   fs.writeFileSync(md, '# notes\n');
+  fs.mkdirSync(sub);
   const h = make();
   await settle();
   h.say({ type: 'homeDropFiles', paths: [png, md, 'relative.png', 7, png] });
   await settle();
-  assert.deepEqual(h.posts.find((m) => m.type === 'homeAttachPicked'), { type: 'homeAttachPicked', images: [{ name: 'drop.png', dataUrl: 'data:image/png;base64,iVBORw==' }], refused: { empty: [], unsupported: ['notes.md'] } },
-    'the image read, the other file named as left out; a path that is not absolute dropped, one given twice taken once');
+  const ref = (p, token) => ({ path: p, name: path.basename(p), rel: token.slice(1).replace(/\/$/, ''), token });
+  assert.deepEqual(h.posts.find((m) => m.type === 'homeRefs'), { type: 'homeRefs', refs: [ref(png, `@${png}`), ref(md, `@${md}`)], note: '' },
+    'each file an @ reference, a path that is not absolute dropped, one given twice taken once');
+  assert.equal(h.posts.some((m) => m.type === 'homeAttachPicked'), false, 'none named as left out for its type');
+  h.say({ type: 'homeDropFiles', paths: [sub, gone] });
+  await settle();
+  assert.deepEqual(h.posts.filter((m) => m.type === 'homeRefs').pop(), { type: 'homeRefs', refs: [{ path: sub, name: 'src', rel: sub, token: `@${sub}/` }],
+    note: `This path is not on this machine, so it was not added: ${gone}.` }, 'a folder as @<folder>/, a path not on this machine named in the note');
+  h.say({ type: 'homeDropFiles', paths: Array.from({ length: 52 }, (_, i) => path.join(dir, `missing-${i}.txt`)) });
+  await settle();
+  assert.match(h.posts.filter((m) => m.type === 'homeRefs').pop().note, /^50 paths are not on this machine, so they were not added: .* and 47 more\. Only the first 50 were looked at; 2 more were not added\.$/);
   assert.equal(h.dialogs.length, 0, 'no dialog opens');
   h.s.dispose();
   const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' } });
@@ -155,6 +171,46 @@ function cmdsWith(conv = null) {
   });
   return { c, made, delivered, told, openNow: (id) => { open.add(id); opened.fire(); } };
 }
+
+test('a message from another agent\'s home page takes its files and the @ references its words name to the conversation it starts', async () => {
+  const h = make();
+  await settle();
+  const TXT = { kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGk=' };
+  h.say({ type: 'start', text: 'Read @notes.md', refs: [{ path: '/w/notes.md', name: 'notes.md' }, { path: 'relative.md' }, 7], documents: [TXT, { kind: 'zip', name: 'x.zip', data: 'aGk=' }, { kind: 'pdf', name: 'bad.pdf', data: '***' }] });
+  await settle();
+  assert.deepEqual(h.started[0], { text: 'Read @notes.md', files: ['/w/notes.md'], documents: [{ ...TXT, size: 2 }] }, 'an absolute path once, and only files of a kind a message carries');
+  h.s.dispose();
+});
+
+test('a drag VS Code took from the home page because Shift was not held has VS Code say to hold Shift, naming the agent New Conversation starts', async () => {
+  const h = make();
+  await settle();
+  h.say({ type: 'homeDropHint' });
+  assert.deepEqual(h.infos, ['Hold Shift while dragging to drop files into OpenCode']);
+  h.s.dispose();
+});
+
+test('the conversation the home page starts is sent its files with the first message where it takes their kind; the page of one that does not names them', async () => {
+  const TXT = { kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGk=' };
+  const BIN = { kind: 'file', name: 'blob.bin', mediaType: 'application/octet-stream', data: 'AAE=' };
+  const h = cmdsWith({ attachments: () => ({ images: true, text: true }) });
+  const run = h.c.startInSidebar({ text: 'Read it', documents: [TXT, BIN] });
+  await settle();
+  h.openNow('c-1');
+  await run;
+  await settle();
+  assert.deepEqual(h.delivered, [['c-1', 'Read it', { documents: [{ kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGk=' }] }]]);
+  assert.deepEqual(h.told, [['c-1', { type: 'attachPicked', refused: { unsupported: ['blob.bin'] } }]], 'the file of a kind it does not take is named to its page');
+  h.c.dispose();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-start-'));
+  const folder = cmdsWith({ attachments: () => ({ images: true }) });
+  const run2 = folder.c.startInSidebar({ text: 'Look in @src/', files: [dir] });
+  await settle();
+  folder.openNow('c-1');
+  await run2;
+  assert.deepEqual(folder.delivered, [['c-1', 'Look in @src/', { files: [{ path: dir, name: path.basename(dir), mimeType: 'application/x-directory' }] }]], 'a folder named as one, as a conversation\'s page names it');
+  folder.c.dispose();
+});
 
 test('the conversation the home page starts is sent its pictures with the first message, a message of pictures alone too; none to one that takes none', async () => {
   const h = cmdsWith({ attachments: () => ({ images: true }) });

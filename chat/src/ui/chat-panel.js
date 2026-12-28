@@ -19,8 +19,9 @@
  *
  * Without one of these constructor options, the page leaves out its feature:
  *   findFiles  workspace files for @
- *   addFiles   (paths) => { refs, note }: the @ references for files dropped from the Explorer or an editor tab
- *              ('dropFiles' { paths }), put in the box as compose does; `note` says why there are none
+ *   addFiles   (paths, { more, max }) => { refs, note }: the @ references for files dropped from the Explorer or an
+ *              editor tab ('dropFiles' { paths }; at most MAX_FILES, `more` the others), put in the box as compose does;
+ *              `note` names those left out and why
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
@@ -235,6 +236,7 @@ const agentMap = require('../host/agent-map');
 const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+const { pickedDocument } = require('../host/picked-files');
 const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
@@ -856,32 +858,6 @@ function documentsOf(list, takes) {
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
-}
-
-/* A file Attach file picked as the page takes a PDF or a text file (media/composer.js attachKind, readsAsText), where
-   the agent takes that kind: { kind, name, size, data }, with no `data` for an empty file or one past the limits
-   beside those already read (`sizes`), whose note the page gives; null for any other file. */
-async function pickedDocument(file, takes, sizes) {
-  if (!takes || (takes.pdf !== true && takes.text !== true)) return null;
-  let st = null;
-  try { st = await fs.promises.stat(file); } catch (_) { return null; }
-  if (!st.isFile()) return null;
-  const name = path.basename(file);
-  let kind = pageLogic.attachKind(path.extname(file).toLowerCase() === '.pdf' ? 'application/pdf' : '', name);
-  if (kind === 'unsupported' && takes.text === true && st.size > 0) {
-    let start = null;
-    try {
-      const h = await fs.promises.open(file, 'r');
-      try { const b = Buffer.alloc(Math.min(st.size, pageLogic.SNIFF_BYTES)); const { bytesRead } = await h.read(b, 0, b.length, 0); start = b.subarray(0, bytesRead); } finally { await h.close(); }
-    } catch (_) { start = null; }
-    if (start && pageLogic.readsAsText(new Uint8Array(start.buffer, start.byteOffset, start.length))) kind = 'text';
-  }
-  if ((kind !== 'pdf' && kind !== 'text') || takes[kind] !== true) return null;
-  if (!st.size || pageLogic.documentFits(st.size, sizes)) return { kind, name, size: st.size };
-  let bytes = null;
-  try { bytes = await fs.promises.readFile(file); } catch (_) { return null; }
-  sizes.push(bytes.length);
-  return { kind, name, size: bytes.length, data: bytes.toString('base64') };
 }
 
 /* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's
@@ -4078,12 +4054,22 @@ ${files.scripts}
         this.pickAttachments().catch((err) => this.showError(err));
         break;
       case 'dropFiles': {
-        const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
+        /* At most MAX_FILES of a drop are looked at; the note says how many more were not (refsOfFiles `more`). */
+        const given = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))];
+        const paths = given.slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
-        Promise.resolve().then(() => this.addFiles(paths)).then((r) => {
+        const more = given.length - paths.length;
+        Promise.resolve().then(() => this.addFiles(paths, more > 0 ? { more, max: MAX_FILES } : {})).then((r) => {
           if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs, dropped: true });
           if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
         }).catch((err) => this.showError(err));
+        break;
+      }
+      /* A drag of files VS Code took from the page because Shift was not held (media/composer.js shiftHint): VS Code
+         says to hold Shift, as the Claude Code panel has it say, with the page's agent named. */
+      case 'dropHint': {
+        const win = this.vscode && this.vscode.window;
+        if (win && typeof win.showInformationMessage === 'function') Promise.resolve(win.showInformationMessage(pageLogic.shiftHintWords(this.agentName()))).catch(() => {});
         break;
       }
       case 'addSelection': {

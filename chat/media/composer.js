@@ -971,6 +971,47 @@
     return '';
   }
 
+  /* How soon a drag of files that came in without Shift has to leave for the page to take it that VS Code took the drag,
+     and how seldom the page then says to hold Shift, as Claude Code's panel tells it. */
+  const SHIFT_HINT_MS = 500;
+  const SHIFT_HINT_EVERY_MS = 5000;
+  /*
+   * Watches a page's drags for one VS Code takes away because Shift is not held: VS Code keeps a drag of files from a
+   * page that does not hold Shift, and the page sees the drag come in and then leave the window at once. moved(e) takes
+   * each dragenter and dragover, left(e) each dragleave, e being { type, shiftKey, relatedTarget, files }, `files`
+   * whether the drag carries files (from the system or VS Code's own); ended() a drop, a dragend or a pointer move.
+   * left() is true when the page is to say to hold Shift: the drag came in without Shift, left the window (no
+   * relatedTarget) within SHIFT_HINT_MS of coming in, and the page has not said so in the last SHIFT_HINT_EVERY_MS.
+   * `now` gives the time in milliseconds.
+   */
+  function shiftHint({ now = () => Date.now() } = {}) {
+    let since = null;
+    let said = -Infinity;
+    return {
+      moved(e) {
+        if (!e || !e.files) return;
+        if (e.type === 'dragenter' && e.relatedTarget == null) since = null;
+        since = e.shiftKey ? null : since == null ? now() : since;
+      },
+      left(e) {
+        if (!e || e.relatedTarget != null) return false;
+        const t = now();
+        const says = since != null && t - since < SHIFT_HINT_MS && t - said > SHIFT_HINT_EVERY_MS;
+        since = null;
+        if (says) said = t;
+        return says;
+      },
+      ended() { since = null; },
+    };
+  }
+  /* What the page of agent `agent` (its name) says to hold Shift in, the Claude Code panel's words for its own. */
+  const shiftHintWords = (agent) => `Hold Shift while dragging to drop files into ${String(agent || '').trim() || 'Claude Code'}`;
+  /* What a screen reader is told of the files `names` just attached, as the Claude Code panel tells it; '' for none. */
+  const attachedWords = (names) => {
+    const list = (Array.isArray(names) ? names : []).map((n) => String(n || '').trim()).filter(Boolean);
+    return list.length ? `Attached ${list.join(', ')}` : '';
+  };
+
   /* The base64 of `text` as UTF-8. */
   function base64Of(text) {
     const bytes = new TextEncoder().encode(String(text));
@@ -1702,5 +1743,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));
