@@ -156,6 +156,22 @@ async function run(t) {
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
         + '(filled), a greyed Pause All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed), then "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
         + 'window is open." in grey. No box above the list. Nothing is cut off or overlaps.' });
+
+    // V4b. The tab's own icon, which VS Code draws when the panel's tabs show no words.
+    await k.setting('workbench.panel.showLabels', false);
+    const tabIcon = await until(() => w.page.evaluate(() => {
+      const a = [...document.querySelectorAll('.part.panel .composite-bar .action-label')].find((x) => /^scheduled tasks\b/i.test(x.getAttribute('aria-label') || ''));
+      if (!a) return null;
+      const st = getComputedStyle(a);
+      return { label: a.getAttribute('aria-label'), classes: a.className, mask: st.maskImage || st.webkitMaskImage || '' };
+    }).catch(() => null), 10000, 300);
+    check(!!tabIcon && /scheduled-tasks\.svg/.test(tabIcon.mask) && !/\bcodicon-calendar\b/.test(tabIcon.classes),
+      `${NAME}: with the panel's tabs drawn as icons, the Scheduled tasks tab is its own calendar icon, images/scheduled-tasks.svg`, tabIcon);
+    await k.toastsAway();
+    await shot('scheduled-view-02-tab-icon', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: 'The bottom panel with its tabs drawn as icons, no words. The Scheduled tasks tab, in front, is a calendar: a box with a bar across its top, two rings over its top edge '
+        + 'and two rows of short dashes, drawn with lines as thick as those of the icons beside it and as large as they are, not smaller. The Scheduled tasks view below it.' });
+    await k.setting('workbench.panel.showLabels', true);
     await c.close();
 
     // V5. Off again.
