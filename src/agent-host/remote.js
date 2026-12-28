@@ -121,10 +121,10 @@ function endedPending(ev, cwd, held) {
 /* The status bar lines of a hand-over to this window's version. The status bar cuts a line with no ellipsis where the
    window has no room for it, so each says what happens in a few words, short enough for a window about 800px wide. */
 const HANDOVER_NOTICE = Object.freeze({
-  done: 'Agent Tower: background now on this version',
-  restarting: 'Agent Tower: background conversations restart',
-  whenIdle: 'Agent Tower: background moves when idle',
-  noneBusy: 'Agent Tower: background moves once none is busy',
+  done: 'Agent Tower: conversations moved to this version',
+  restarting: 'Agent Tower: restarting background conversations',
+  whenIdle: 'Agent Tower: moving conversations once idle',
+  noneBusy: 'Agent Tower: moving once no conversation is busy',
 });
 
 /* A short line in this window's status bar, where there is one. */
