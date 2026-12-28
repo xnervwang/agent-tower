@@ -18,6 +18,15 @@
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
  * colour.
  *
+ * A task that runs a command (kind 'command') names its command in place of a conversation, a terminal's mark before
+ * its first COMMAND_SHOWN characters (the whole line and its folder in the hover text), and that it wakes nobody; it is
+ * grouped by its command's folder. While its command runs, its row says for how long, with Stop; its last run says how
+ * the command ended and how long it ran (words.js outcomeOf, durationText), and Open Log opens the latest log there is.
+ * Each run says the same, with Open Log, or that its log was deleted, and when its command left processes running, the
+ * files its command names changed since the run before, or its log could not be written. While the host says command
+ * tasks are off (schedules.list commands, agentTower.chat.scheduledCommands) such a task is shown only, and can be
+ * deleted.
+ *
  * A task's Show All Runs, with its other buttons, opens the tab of its whole history (history.js), which draws each run
  * as the arrow does (runOf, runHtml); a window that is not trusted shows it too, and a task this build leaves alone.
  *
@@ -50,6 +59,8 @@ const { textFor } = require('./text');
 const { FORMAT, nextRuns } = require('./from-core');
 
 const VIEW = 'agentTower.scheduledTasks';
+/* How much of a command a row shows. */
+const COMMAND_SHOWN = 60;
 /* How many of a task's runs its arrow shows (the scheduler gives the latest five). */
 const RUNS_SHOWN = 5;
 
@@ -106,10 +117,19 @@ function runOf(r, task, now) {
   const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
   const fresh = !!task.target && task.target.kind === 'new';
   const gone = fresh && !!r.temporary && r.temporary.state === 'deleted';
+  const c = task.kind === 'command' && r.command && typeof r.command === 'object' ? r.command : null;
+  /* Of a command's run: how long it ran, its log, and what else its record says. */
+  const notes = [];
+  if (c && c.leftBehind) notes.push('Processes it started in the background were still running when it ended.');
+  if (c && c.left) notes.push(`${String(c.left).charAt(0).toUpperCase()}${String(c.left).slice(1)}.`);
+  if (c && c.logError) notes.push(`Its log could not be written: ${c.logError}`);
+  if (c && c.fingerprint && c.fingerprint.changed) notes.push('The files its command uses changed since the run before.');
+  if (c && r.outcome === 'skipped' && Number(c.count) > 1 && Number(r.lastSlot) > 0) notes.push(`From ${words.timeText(Number(r.slot), task.tz, now)} to ${words.timeText(Number(r.lastSlot), task.tz, now)}.`);
   return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
     summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
     conversation: fresh && !gone ? conversationOf(r.conversationKey) : null,
-    temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone };
+    temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone,
+    command: !!c, took: c && r.outcome !== 'skipped' ? words.durationText(c.activeMs) : '', log: !!(c && c.log && !c.logGone), logGone: !!(c && c.logGone && r.outcome !== 'skipped'), notes };
 }
 
 /*
@@ -188,8 +208,10 @@ function model(list, ctx = {}) {
   for (const item of items) {
     const task = item.task, state = item.state || {};
     const target = task.target || {};
+    const command = task.kind === 'command' ? (task.command && typeof task.command === 'object' ? task.command : {}) : null;
     const runs = (Array.isArray(item.lastRuns) ? item.lastRuns : []).filter((r) => r && typeof r === 'object').slice(0, RUNS_SHOWN);
-    const last = state.lastRun && state.lastRun.outcome ? state.lastRun : runs[0] || null;
+    /* A command's last run is read from its record, which says how the command ended. */
+    const last = command && runs[0] && runs[0].outcome !== 'dispatched' ? runs[0] : state.lastRun && state.lastRun.outcome ? state.lastRun : runs[0] || null;
     const status = words.statusOf(task, state, here);
     const newer = item.readOnly === 'format-newer' || Number(task.format) > FORMAT || String(state.pausedReason || '').split(':')[0] === 'format-newer';
     const elsewhere = item.readOnly === 'machine-other' || !!(task.machine && here && task.machine !== here);
@@ -198,6 +220,8 @@ function model(list, ctx = {}) {
     const readOnly = newer ? 'A newer Agent Tower made this task; update Agent Tower to change it'
       : elsewhere ? `It runs on ${task.machineLabel || 'another machine'}, which keeps its schedule`
         : unknown ? 'Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it'
+          : command && !(list && list.commands === true) ? 'It runs a command, which runs only while agentTower.chat.scheduledCommands is on'
+            : command ? ''
           : target.kind === 'new' && !newOn ? 'It starts a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on'
             : target.kind && target.kind !== 'conversation' && target.kind !== 'new' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
     const st = String(state.status || 'active');
@@ -211,7 +235,11 @@ function model(list, ctx = {}) {
       reject: live && !readOnly && st === 'pending',
       /* Reading the history changes nothing: a window that is not trusted shows it, and a task left alone here. */
       history: host.state === 'ok',
+      /* A command under way can be stopped. */
+      ...(command ? { stop: live && item.running === true && !newer && !elsewhere } : {}),
     };
+    /* The latest run of a command whose log is still there. */
+    const logRun = command ? runs.find((r) => r.command && r.command.log && !r.command.logGone) : null;
     const named = titleOf(target) || {};
     const lastOut = last ? words.outcomeOf(last) : null;
     const unseen = unseenOf(item, runs);
@@ -230,11 +258,16 @@ function model(list, ctx = {}) {
       freq: words.frequencyOf(task.schedule, task.tz, { lang, now }),
       removal: Number(item.removeAt) > 0 && !readOnly ? { text: words.removalText(Number(item.removeAt), now, lang),
         title: textFor(lang).removalTitle(words.timeText(Number(item.removeAt), task.tz, now), keepDays, REMOVE_SETTING) } : null,
-      last: lastOut ? { ...lastOut, ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
+      last: lastOut ? { ...lastOut, took: command && last.command && last.outcome !== 'skipped' ? words.durationText(last.command.activeMs) : '',
+        ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
+      command: command ? { preview: String(command.line || '').length > COMMAND_SHOWN ? `${String(command.line).slice(0, COMMAND_SHOWN - 1)}…` : String(command.line || ''),
+        title: `${String(command.line || '')}\nin ${String(command.cwd || '')}`, wakes: 'wakes nobody' } : null,
+      running: command && item.running === true ? { text: `Running for ${words.durationText(Math.max(60e3, now - (Number(item.runningSince) || now))).replace(/ \d+ s$/, '')}` } : null,
+      log: logRun ? String(logRun.runId || '') : '',
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
       runs: runs.map((r) => runOf(r, task, now)),
     };
-    const folder = String(target.cwd || '');
+    const folder = String((command ? command.cwd : target.cwd) || '');
     const key = folder ? realish(folder) : '';
     if (!groups.has(key)) groups.set(key, { key, name: folder ? path.basename(key) || key : 'No folder', folder: key, here: !!folder && folders.some((f) => inside(key, f)), rows: [] });
     groups.get(key).rows.push(row);
@@ -257,9 +290,12 @@ const ICON = {
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
   arrow: '<path d="M6 4l4 4-4 4"/>',
   history: '<path d="M3.3 8a4.7 4.7 0 1 0 1.4-3.3"/><path d="M3 2.7v2.5h2.5"/><path d="M8 5.3V8l2 1.3"/>',
+  stop: '<path d="M4.5 4.5h7v7h-7z" fill="currentColor" stroke="none"/>',
+  log: '<path d="M4 2.5h5.5L12 5v8.5H4z"/><path d="M9.5 2.5V5H12"/><path d="M6 8h4M6 10.5h4"/>',
+  terminal: '<path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5l2 1.5-2 1.5M8.5 10h2.5"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[name]}</svg>`;
-const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete', history: 'Show All Runs' };
+const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete', history: 'Show All Runs', stop: 'Stop', log: 'Open Log' };
 /* The buttons under a task that waits for approval, as words. */
 const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
@@ -297,11 +333,13 @@ function entryBanner(m) {
 
 /* Run `x` (runOf()) of task `id` as a line of its runs. */
 const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
-  + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
+  + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.took ? `<span class="took">${esc(x.took)}</span>` : ''}${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
   + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
   + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
-  + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`;
+  + `${x.log ? `<a href="#" class="open-log" data-log="${esc(x.runId)}" data-id="${esc(id)}" title="Open the whole output of this run">Open Log</a>` : x.logGone ? '<span class="temp gone">The log was deleted</span>' : ''}`
+  + `${x.summary ? `<div class="summary${x.command ? ' mono' : ''}">${esc(x.summary)}</div>` : ''}${(x.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join('')}</li>`;
 
+const PAUSE_COMMAND = 'Pause: a command already running goes on until it ends; Stop ends it';
 /* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
 const HISTORY_OFF = 'The background process does not answer, so the runs cannot be read now';
 
@@ -309,15 +347,21 @@ function row(m, r) {
   const why = lockWhy(m) || r.readOnly;
   const btn = (act) => {
     const on = r.can[act];
-    const title = on ? ACTS[act] : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || 'not for this task now'}`;
+    /* Pause leaves a command that runs now to end by itself, which its hover text says. */
+    const title = on ? (act === 'pause' && r.command ? PAUSE_COMMAND : ACTS[act]) : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || 'not for this task now'}`;
     return `<button class="icon" data-act="${act}" data-id="${esc(r.id)}" title="${esc(title)}" aria-label="${esc(title)}"${on ? '' : ' disabled'}>${icon(act)}</button>`;
   };
-  const acts = [btn('run'), r.can.resume ? btn('resume') : btn('pause'), btn('history'), btn('edit'), btn('remove')].join('');
+  const acts = [btn('run'), ...(r.can.stop ? [btn('stop')] : []), r.can.resume ? btn('resume') : btn('pause'), btn('history'),
+    ...(r.command ? [r.log ? `<button class="icon" data-act="log" data-id="${esc(r.id)}" data-run="${esc(r.log)}" title="Open Log" aria-label="Open Log">${icon('log')}</button>`
+      : `<button class="icon" data-act="log" data-id="${esc(r.id)}" title="Open Log: no run of it has a log" aria-label="Open Log: no run of it has a log" disabled>${icon('log')}</button>`] : []),
+    btn('edit'), btn('remove')].join('');
   const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
   const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
-  const target = r.target.sourceId && r.target.sessionId
-    ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>` : `<span class="target">${esc(r.target.title)}</span>`;
-  const last = r.last ? `<span class="last ${r.last.tone}"${r.last.why ? ` title="${esc(r.last.why)}"` : ''}>${esc(r.last.text)}</span>`
+  const target = r.command ? `<span class="cmd" title="${esc(r.command.title)}">${icon('terminal')}<span class="line">${esc(r.command.preview)}</span></span><span class="sep">→</span><span class="target">${esc(r.command.wakes)}</span>`
+    : r.target.sourceId && r.target.sessionId
+      ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>` : `<span class="target">${esc(r.target.title)}</span>`;
+  const last = r.running ? `<span class="last busy">${esc(r.running.text)}</span>`
+    : r.last ? `<span class="last ${r.last.tone}"${r.last.why ? ` title="${esc(r.last.why)}"` : ''}>${esc(r.last.text)}</span>${r.last.took ? `<span class="sep">·</span><span class="took">${esc(r.last.took)}</span>` : ''}`
     + `${r.last.why && r.last.tone !== 'ok' ? `<span class="why">${esc(r.last.why)}</span>` : ''}${r.last.ago ? `<span class="ago">${esc(r.last.ago)}</span>` : ''}` : '<span class="last none">Not run yet</span>';
   const status = r.status.text ? `<span class="status ${r.status.tone}">${esc(r.status.text)}</span>` : '';
   const freq = r.freq && r.freq.text ? `<div class="l2 when"><span class="freq" title="${esc(r.freq.title)}">${esc(r.freq.text)}</span></div>` : '';
@@ -408,6 +452,10 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run{display:flex;flex-wrap:wrap;gap:0 6px;padding:2px 0;font-size:.92em}.run .when{opacity:.8;white-space:nowrap}.run .what{font-weight:600}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.run .summary.mono,.cmd .line{font-family:var(--vscode-editor-font-family);font-size:.95em}.run .note{flex-basis:100%;opacity:.75;font-style:italic}.took{opacity:.8;white-space:nowrap}
+.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd svg{flex:0 0 auto;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round;opacity:.8}
+.open-log{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-log:hover{text-decoration:underline}
 .open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}
 .run .temp{opacity:.85}.run .temp.gone{font-style:italic}
 .tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
@@ -422,7 +470,7 @@ function shell(content, nonce, cspSource) {
 const vscode = acquireVsCodeApi();
 /* The button or link that has the focus is found again in a new body by what it is for, and given the focus back, so
    that a body drawn while one goes through it with the keyboard does not send the focus to the page. */
-const FOCUS_KEYS = [['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-act', 'data-id']];
+const FOCUS_KEYS = [['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-log', 'data-id'], ['data-act', 'data-id']];
 const focusOf = () => { const a = document.activeElement, b = document.getElementById('body'); if (!a || !b || a === b || !b.contains(a)) return null; for (const ks of FOCUS_KEYS) if (a.hasAttribute(ks[0])) return [a.tagName.toLowerCase(), ks, ks.map((k) => a.getAttribute(k))]; return null; };
 const refocus = (f) => { if (!f) return; for (const n of document.getElementById('body').querySelectorAll(f[0] + '[' + f[1][0] + ']')) if (f[1].every((k, i) => n.getAttribute(k) === f[2][i])) { n.focus({ preventScroll: true }); return; } };
 const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); };
@@ -441,9 +489,12 @@ document.addEventListener('click', (e) => {
   if (a) { e.preventDefault(); vscode.postMessage({ type: 'open', id: a.dataset.open }); return; }
   const o = e.target.closest('a[data-run]');
   if (o) { e.preventDefault(); vscode.postMessage({ type: 'openRun', id: o.dataset.id, runId: o.dataset.run }); return; }
+  const g = e.target.closest('a[data-log]');
+  if (g) { e.preventDefault(); vscode.postMessage({ type: 'openLog', id: g.dataset.id, runId: g.dataset.log }); return; }
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
   if (t.dataset.toggle) vscode.postMessage({ type: 'toggle', id: t.dataset.toggle });
+  else if (t.dataset.act === 'log') vscode.postMessage({ type: 'openLog', id: t.dataset.id || '', runId: t.dataset.run || '' });
   else if (t.dataset.act) vscode.postMessage({ type: 'act', act: t.dataset.act, id: t.dataset.id || '' });
 });
 </script></body></html>`;
@@ -491,4 +542,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };

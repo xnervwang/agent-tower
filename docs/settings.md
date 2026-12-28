@@ -119,6 +119,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.scheduledTasks` | `true` | User | [Scheduled tasks](scheduled-tasks.md#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | User | [Manage scheduled tasks](scheduled-tasks-manage.md#what-a-row-shows) |
 | `agentTower.chat.scheduledNewConversations` | `true` | User | [Scheduled tasks](scheduled-tasks-new-conversations.md) |
+| `agentTower.chat.scheduledCommands` | `true` | User | [Tasks that run a command](scheduled-tasks-commands.md) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |

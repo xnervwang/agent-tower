@@ -4,11 +4,11 @@ You can see your [scheduled tasks](scheduled-tasks.md) and their latest runs in 
 
 ## Use the Scheduled tasks view
 
-Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks from every project on this machine, grouped by the folder of each task's conversation. This window's folders come first.
+Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks from every project on this machine, grouped by the folder of each task's conversation or the folder its command runs in. This window's folders come first.
 
 ### What a row shows
 
-Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation.
+Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation. If the task runs a command, you see a terminal icon, the first 60 characters of the command and `→ wakes nobody`. Point at the command to see all of it and the folder it runs in.
 
 Each task shows its number (such as `#3`) before its name. When a narrow view cuts the name short, you still see the full number. The runs tab and edit form use it in their titles: `Runs of #3 "Morning triage"` and `Edit #3 "Morning triage"`. On chat pages, task cards in the **Agent map** show the number. The **Delete**, **Resume**, **Approve** and **Reject** dialogs show the number (`Delete the scheduled task #3 "Morning triage"?`). If one of those actions fails, its notice includes the number.
 
@@ -32,7 +32,7 @@ Each row has a line that shows how often the task runs.
 
 Point at the line to see the whole schedule and its time zone, for example `Cron: 0 9 * * * · Time zone: America/Los_Angeles`. With VS Code's display language set to Simplified Chinese, the schedule words are Chinese, for example `每天 09:00 · 0 9 * * *`. The time left before a one-time task is deleted automatically is also in Chinese. The **关闭时也运行** (**Run While Closed**) button has a Chinese label, and you see Chinese text when you point at it. The rest of the view stays in English.
 
-The schedule and next run time use the task's time zone. An example next run time is `Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name. The row shows the task's state or the result of its last run. For a result, it gives the reason and how long ago the run ended.
+The schedule and next run time use the task's time zone. An example next run time is `Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name. The row shows the task's state or the result of its last run. For a task that sends a prompt, the result gives the reason and how long ago the run ended. While a command runs, you see its elapsed time, for example `Running for 12 min`. Afterward, you see the result, how long the command ran and how long ago it ended, as in `Exit 0 · 12 s · 3 min ago`. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
 | A row says | It means |
 | --- | --- |
@@ -54,30 +54,30 @@ Until deletion, the row shows the time left, for example `Removed automatically 
 
 Deletion happens while the background process runs, even with no VS Code window open. Nothing is deleted while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. Automatic deletion skips repeating tasks. It also skips one-time tasks in any of these states: not run yet, waiting for your approval, paused, expired or rejected.
 
-Some rows are read-only. A task made by a newer version of Agent Tower can be changed only after you update. A task made on another machine that shares your home folder says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one.
+Some rows are read-only. A task made by a newer version of Agent Tower can be changed only after you update. A task made on another machine that shares your home folder says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one. While `agentTower.chat.scheduledCommands` is off, the row for a task that runs a command is read-only and says `It runs a command, which runs only while agentTower.chat.scheduledCommands is on`. You can still delete a task that's read-only for this reason. See [Turn command tasks off](scheduled-tasks-commands.md#turn-command-tasks-off).
 
 If this version of Agent Tower doesn't recognize the task's agent, the row says `Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it`. The task does not run, and no other agent runs it instead.
 
 ### Run, pause, edit and delete
 
-Point at a row or move focus to it to see **Run now**, **Pause** or **Resume**, **Show All Runs** (the clock), **Edit** and **Delete**. If a button is greyed out, point at it to see why.
+Point at a row or move focus to it to see the buttons that apply: **Run now**, **Stop**, **Pause** or **Resume**, **Show All Runs** (the clock), **Open Log**, **Edit** and **Delete**. **Stop** and **Open Log** are for tasks that run a command. **Stop** appears only while the command runs and lets you stop that run. **Open Log** opens the log for the task's latest run that has one. It's greyed out if none of the task's runs has a log. Point at any button that's greyed out to see why.
 
 **Run now** is available for active tasks and tasks you've paused. It's unavailable while the task awaits approval or has a run waiting or under way. What it does depends on the task:
 
 - For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 - For a one-time task, including one you've paused, **Run now** uses up its only run. Its scheduled time does not start a second run, even if the first is still waiting or under way. When the run ends, the task shows **Ran once; finished**, or **Missed: too late to catch up** if the prompt was not sent. The wait before automatic deletion starts then.
 
-Choose **Pause** to stop a task until you choose **Resume**. To pause every active task, choose **Pause All** at the top of the view. It doesn't ask first, and it tells you how many tasks were paused.
+Choose **Pause** to stop new runs of a task until you choose **Resume**. Pausing doesn't stop a command that's already running. Point at **Pause** on a task that runs a command to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. It doesn't ask first, and it tells you how many tasks were paused.
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 
-Choose **Delete** to open the `Delete the scheduled task #<number> "<name>"?` dialog. It says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). If each run starts a temporary conversation, the dialog tells you those conversations are deleted. See [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task).
+Choose **Delete** to open the `Delete the scheduled task #<number> "<name>"?` dialog. If the task sends its prompt to one conversation, the dialog says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). If each run starts a temporary conversation, the dialog tells you those conversations are deleted. See [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task). For a task that runs a command, you see `It stops running. Its runs and their logs are deleted.` If the command is running, the dialog adds `Its command is running now; deleting the task stops it.` See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
 
 ### Read a task's runs
 
 Choose the arrow at the left of a row to see the task's latest five runs. Opening the list marks those results as seen. Each entry shows when the run took place, its result and the reason. The **caught up** tag means the task ran once to make up for a missed time. See [Where run records are kept](scheduled-tasks-runs.md#where-run-records-are-kept).
 
-When a run has a reply, the entry shows its first paragraph, up to 300 characters. Agent Tower replaces anything that looks like a key, token or password with `[redacted]`.
+When a run has a reply, the entry shows its first paragraph, up to 300 characters. For a command run, the entry shows how long the command ran. In place of a reply, you see the last 5 lines of output (up to 300 characters) in a fixed-width font. In either case, Agent Tower replaces anything that looks like a key, token or password with `[redacted]`. A command run's entry also has **Open Log** or says `The log was deleted`. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
 
 In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped** or **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)). Red marks **Failed**, **Timed out** or **Result unknown**.
 
@@ -85,7 +85,7 @@ The view's badge counts run results you have not seen. A bar in the theme's warn
 
 ### See all of a task's runs
 
-Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation.
+Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation. If the task runs a command, that line shows the command instead, for example `Runs ./check.sh --since 1d.`
 
 Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it. If each run starts a new temporary conversation, the entry shows how much time is left before that conversation is deleted. After deletion, it shows `The temporary conversation was deleted`.
 

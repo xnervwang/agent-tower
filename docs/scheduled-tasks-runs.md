@@ -6,9 +6,11 @@ Agent Tower's [background process](background.md) sends each scheduled task's pr
 
 Each task starts a few seconds after its scheduled time so tasks set for the same minute don't all start at once. The delay varies between tasks, but each task has the same delay on every run, always under 45 seconds.
 
-Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times).
+Up to three runs can be under way across all tasks that send a prompt, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Commands have a separate limit of three at once and don't take a conversation's turn. See [Busy and missed runs](scheduled-tasks-commands.md#busy-and-missed-runs).
 
 Choosing **Run now** queues a run that's due now. It waits its turn but skips the task's usual delay of a few seconds. A repeating task gets an extra run without changing its next scheduled time. If the task runs only once, the **Run now** run is its only run, even if you've paused it.
+
+The table applies to tasks that send a prompt. For command run results, see [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
 | At the run's time | What happens | The run's result |
 | --- | --- | --- |
@@ -39,7 +41,7 @@ Turn off **Catch up on a missed time** if your prompt makes sense only at its sc
 
 ## When a task pauses itself
 
-The scheduler pauses a task before sending its prompt if it detects one of the changes to the conversation or folder listed below.
+The scheduler pauses a task before sending its prompt if it detects one of the changes to the conversation or folder listed below. A task that runs a command counts failures differently. An exit code other than 0 doesn't pause the task. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
 Three matching results in a row pause the task: **Failed** with the same reason, **Timed out**, or **Skipped** because the conversation was waiting for your approval or answer. To see each failed run's reason, choose the arrow at the left of the task's row in the **Scheduled tasks** view. A switch between these results or a change in failure reason starts a new count at one. Other **Skipped** runs, **Not run** and **Result unknown** don't affect the count. A successful run, one that ends **Done**, resets it to zero.
 
@@ -69,9 +71,9 @@ While one of your active tasks will wake the conversation, its lead supervisor g
 
 The background process keeps every task's run records in `~/.agent-tower/schedules/tasks/`. Each of a task's latest 200 runs has its own file in `<task id>.runs`. To find the task's 12-character ID, look for its name in the task definitions in `~/.agent-tower/schedules/tasks/`. The matching definition's file name is `<task id>.json`. A run still under way keeps its file until it ends, even if it falls outside the latest 200.
 
-The background process moves runs that have ended and are older than the latest 200 into `<task id>.history`. Each run takes one line in the file for the month it ended, in UTC. For example, a run that ended in December 2026 goes in `2026-12.jsonl`. The history has no size limit. The [**Show All Runs** tab](scheduled-tasks-manage.md#see-all-of-a-tasks-runs) shows the latest 200 runs from their own files, followed by older runs from the monthly history files. Deleting a task deletes its run records and its history.
+The background process moves runs that have ended and are older than the latest 200 into `<task id>.history`. Each run takes one line in the file for the month it ended, in UTC. For example, a run that ended in December 2026 goes in `2026-12.jsonl`. The history has no size limit. For a command run, the log is in `<task id>.runs` next to the run record. When the background process moves the run to history, it deletes the log. The history line keeps the exit code, how long the command ran, the end of its output as shown in the run list and which environment it used. See [Output and logs](scheduled-tasks-commands.md#output-and-logs). The [**Show All Runs** tab](scheduled-tasks-manage.md#see-all-of-a-tasks-runs) shows the latest 200 runs from their own files, followed by older runs from the monthly history files. Deleting a task deletes its run records and its history.
 
-A task that runs every 5 minutes has about 105k runs a year. At the average line size of 375 bytes, those runs add about 40 MB of history. A year's history for a daily task takes about 140 KB. Each line includes a summary of the reply: up to 300 characters from its first paragraph. Its size depends on the length of that summary and whether the run started a conversation.
+A task that runs every 5 minutes has about 105k runs a year. If the task sends a prompt, each history line includes a summary of the reply: up to 300 characters from its first paragraph. The line size depends on the length of that summary and whether the run started a conversation. At an average of 375 bytes per line, a year's history takes about 40 MB for a prompt every 5 minutes and about 140 KB for a daily prompt. A history line for a command run averages about 455 bytes, so a task that runs a command every 5 minutes adds about 48 MB of history a year.
 
 | Run | Approximate bytes per history line |
 |---|---:|
@@ -80,6 +82,12 @@ A task that runs every 5 minutes has about 105k runs a year. At the average line
 | 300-character reply summary (the longest kept) | 500 |
 | 300-character reply summary and a conversation started by the run | 590 |
 | Average over reply summaries of 0 to 300 characters | 375 |
+| Command run with no output | 285 |
+| Command run with a 150-character end of output | 475 |
+| Command run with a 300-character end of output (the longest kept) | 625 |
+| Command run with a 300-character end of output, in a window's environment | 660 |
+| Skips while the run before still ran, counted in one line | 290 |
+| Average over command runs with 0 to 300 characters of output | 455 |
 
 Agent Tower 2.0.0 is an earlier version that has no run history and keeps only the latest 200 runs of each task. As its background process runs your tasks, it deletes each run that falls outside its task's latest 200. If you delete a task in 2.0.0, any `<task id>.history` folder a later version created for that task stays on disk.
 

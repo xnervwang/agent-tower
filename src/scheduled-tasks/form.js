@@ -47,15 +47,27 @@
  * (data-temp-why), which the page shows under the agent while the temporary choice is made, and such a task is not
  * saved (draftError).
  *
+ * While the host has tasks that run a command and agentTower.chat.scheduledCommands is on (deps.commandsOn()), Type
+ * under the name chooses a task that sends a prompt or one that runs a command; a task keeps its type, so Type is greyed
+ * when one is changed. A command task's fields take the place of the conversation's and the prompt's: the command (one
+ * line on Windows, where several go in a .cmd file), the folder it runs in (one of the folders a new conversation may
+ * work in, deps.folders(), or a folder inside one, which must exist; on Windows on a drive letter), its time limit in
+ * minutes (COMMAND_MINUTES by default, 1 to COMMAND_MINUTES_MAX), and Wake, which this version offers only as Don't wake
+ * a conversation. Two fixed sentences under the command say that it runs as the user in a shell Agent Tower does not
+ * check, and where its environment comes from (COMMAND_HINTS). Such a task runs while VS Code is closed whatever its
+ * folder's agent; on macOS the box says what macOS asks of its folder, which the next times that come back with each
+ * change carry (fenced).
+ *
  * The page posts the fields as they are (draftOf in its script) and the extension turns them into a task (taskOf),
  * checks them (draftError) and sends schedules.create, or schedules.update with the revision the form was opened at
  * and only the fields that changed. When the scheduler answers that the task changed meanwhile, the form says so and
  * offers to open it again with what it is now.
  *
- *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice), patchOf(task, next),
+ *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice, opts), patchOf(task, next),
  *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
  *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
- *     confirmUnasked(task), newAgentsValue(), newBarAgent(), missingAgents(), platform, home }) -> { open(item, opts), isOpen(id),
+ *     confirmUnasked(task), newAgentsValue(), newBarAgent(), missingAgents(), commandsOn(), isFolder(path), platform, home })
+ *     -> { open(item, opts), isOpen(id),
  *     dispose }
  */
 const crypto = require('crypto');
@@ -68,12 +80,52 @@ const { nextRuns, scheduleError, zoneOk, wallOf, atLocal, instantOf } = require(
 const FORM = 'agentTower.scheduledTaskForm';
 const PROMPT_MAX = 20000;
 const NAME_MAX = 100;
+/* A command's length, and its time limit in minutes (src/schedules/scheduler.js COMMAND_LINE_MAX, COMMAND_MINUTES). */
+const COMMAND_MAX = 4000;
+const COMMAND_MINUTES = 30;
+const COMMAND_MINUTES_MAX = 1440;
+const KIND_FIXED = 'A task keeps its type. Make a new task to change it.';
+/* What the form says under a command on each system. */
+const COMMAND_HINTS = Object.freeze({
+  shell: 'Runs as you, with your permissions, in a shell (/bin/sh here; cmd.exe on Windows). Agent Tower does not check what it does.',
+  shellWin: 'Runs as you, with your permissions, in a shell (cmd.exe here; /bin/sh on Linux and macOS). Agent Tower does not check what it does.',
+  env: "While a VS Code window has its folder open, it gets that window's environment; otherwise it gets your login shell's environment (on Windows, your user and system environment). "
+    + 'Variables you set only in a terminal, and the keys Agent Tower keeps for its channels, are not there.',
+});
+const isCommandDraft = (d) => !!d && d.kind === 'command';
+/* The path functions of the system the host runs on. */
+const pathsOf = (platform) => (platform === 'win32' ? path.win32 : path.posix);
+/* Whether `cwd` is `f` or inside it, as names compare on `platform`. */
+function within(cwd, f, platform) {
+  const P = pathsOf(platform);
+  const fold = platform === 'win32' || platform === 'darwin' ? (x) => x.toLowerCase() : (x) => x;
+  const rel = P.relative(fold(P.resolve(f)), fold(P.resolve(cwd)));
+  return rel === '' || (!rel.startsWith('..') && !P.isAbsolute(rel));
+}
+/* What is wrong with a command task's own fields, '' when nothing is: opts { folders, platform, isFolder(path) }. */
+function commandError(d, { folders = [], platform = process.platform, isFolder = () => true } = {}) {
+  const line = String(d.line || '');
+  if (!line.trim()) return 'Write the command it runs.';
+  if (line.length > COMMAND_MAX) return 'The command is longer than 4,000 characters.';
+  if (platform === 'win32' && /[\r\n]/.test(line)) return 'On Windows, put several commands in a .cmd file.';
+  const cwd = String(d.cwd || '').trim();
+  if (platform === 'win32' && /^[\\/]{2}/.test(cwd)) return 'Choose a folder on a drive letter: cmd.exe cannot run in a network path.';
+  if (!cwd || !pathsOf(platform).isAbsolute(cwd)) return 'Choose the folder the command runs in.';
+  if (!folders.some((f) => typeof f === 'string' && f && within(cwd, f, platform))) return 'Choose one of the folders offered, or a folder inside one: a command runs only in a folder VS Code trusts.';
+  let there = false;
+  try { there = isFolder(cwd) === true; } catch (_) { there = false; }
+  if (!there) return 'That folder does not exist.';
+  if (int(d.timeout, 1, COMMAND_MINUTES_MAX) === null) return 'The time limit is a whole number of minutes from 1 to 1,440.';
+  return '';
+}
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PRESETS = Object.freeze([
   ['hourly', 'Every hour'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['weekly', 'Every week'], ['once', 'Once'], ['cron', 'Custom (cron)'],
 ]);
-/* Fields of a task whose change the scheduler counts as a new revision, and the others the form can change. */
+/* Fields of a task whose change the scheduler counts as a new revision, and the others the form can change; those of a
+   task that runs a command. */
 const FIELDS = ['name', 'target', 'prompt', 'schedule', 'tz', 'catchUp', 'whenClosed'];
+const COMMAND_FIELDS = ['name', 'command', 'schedule', 'tz', 'catchUp', 'whenClosed'];
 /* The values of the target list's choices that start a new conversation each time, and a new temporary one. */
 const NEW = 'new';
 const NEW_TEMP = 'new-temp';
@@ -134,17 +186,21 @@ function scheduleOf(d) {
 }
 
 /* What is wrong with the fields, '' when nothing is. opts: { choice (the conversation chosen, or null), now, folders
-   (the folders a new conversation may work in), agents (those it may be of, newAgents()) }. */
-function draftError(d, { choice, now = Date.now(), folders = [], agents = newAgents() } = {}) {
+   (the folders a new conversation may work in, and a command run in or inside), agents (those it may be of,
+   newAgents()), platform and isFolder(path) for a command's folder }. */
+function draftError(d, { choice, now = Date.now(), folders = [], agents = newAgents(), platform = process.platform, isFolder } = {}) {
   if (!String(d.name || '').trim()) return 'Give the task a name.';
   if (String(d.name).trim().length > NAME_MAX) return `The name is longer than ${NAME_MAX} characters.`;
-  if (startsNew(d.target)) {
+  if (isCommandDraft(d)) {
+    const why = commandError(d, { folders, platform, ...(isFolder ? { isFolder } : {}) });
+    if (why) return why;
+  } else if (startsNew(d.target)) {
     if (!d.folder || !path.isAbsolute(d.folder) || !folders.includes(d.folder)) return 'Choose the folder the new conversation works in.';
     if (!agents.some((a) => a.engine === d.engine)) return 'Choose the agent of the new conversation.';
     if (d.target === NEW_TEMP && words.tempText(d.engine)) return `${words.tempText(d.engine)} Choose another agent, or Start a new conversation.`;
   } else if (!choice) return 'Choose the conversation it sends the prompt to.';
-  if (!String(d.prompt || '').trim()) return 'Write the prompt it sends.';
-  if (String(d.prompt).length > PROMPT_MAX) return 'The prompt is longer than 20,000 characters.';
+  if (!isCommandDraft(d) && !String(d.prompt || '').trim()) return 'Write the prompt it sends.';
+  if (!isCommandDraft(d) && String(d.prompt).length > PROMPT_MAX) return 'The prompt is longer than 20,000 characters.';
   const tz = String(d.tz || '').trim();
   if (!zoneOk(tz)) return `"${tz}" is not a time zone this machine knows.`;
   const s = scheduleOf(d);
@@ -155,8 +211,22 @@ function draftError(d, { choice, now = Date.now(), folders = [], agents = newAge
   return '';
 }
 
-/* The task the fields make, for schedules.create; `choice` the conversation chosen, none for a new conversation. */
-function taskOf(d, choice) {
+/* The task the fields make, for schedules.create; `choice` the conversation chosen, none for a new conversation or a
+   command; opts.platform the system a command's folder is named on. */
+function taskOf(d, choice, { platform = process.platform } = {}) {
+  if (isCommandDraft(d)) {
+    return {
+      kind: 'command',
+      name: String(d.name || '').trim(),
+      target: { kind: 'none' },
+      command: { line: String(d.line || ''), cwd: pathsOf(platform).resolve(String(d.cwd || '').trim()), timeoutMinutes: int(d.timeout, 1, COMMAND_MINUTES_MAX) || COMMAND_MINUTES },
+      schedule: scheduleOf(d),
+      tz: String(d.tz || '').trim(),
+      catchUp: d.catchUp === true,
+      whenClosed: d.whenClosed === true,
+      createdBy: { kind: 'user' },
+    };
+  }
   if (startsNew(d.target)) {
     return {
       name: String(d.name || '').trim(),
@@ -188,6 +258,14 @@ function taskOf(d, choice) {
    settings and whether it is temporary. */
 function patchOf(task, next) {
   const out = {};
+  if (task.kind === 'command') {
+    const acts = (c) => JSON.stringify({ line: String((c && c.line) || ''), cwd: String((c && c.cwd) || ''), timeoutMinutes: Number(c && c.timeoutMinutes) || 0 });
+    for (const k of COMMAND_FIELDS) {
+      const same = k === 'command' ? acts(task.command) === acts(next.command) : JSON.stringify(task[k] === undefined ? null : task[k]) === JSON.stringify(next[k]);
+      if (!same) out[k] = next[k];
+    }
+    return out;
+  }
   const was = task.target || {};
   const acting = (t) => JSON.stringify({ kind: t.kind, engine: t.engine, cwd: t.cwd, settings: t.settings || null, temporary: t.temporary === true });
   const same = (k) => (k === 'target' ? (was.kind === 'new' || next.target.kind === 'new' ? acting(was) === acting(next.target)
@@ -240,6 +318,7 @@ function previewOf(d, { now = Date.now(), readerZone = '' } = {}) {
 /* The fields as the form starts with them, for task `task` (null for a new one); `folder` the one a new conversation
    is offered first, `agents` the agents it may be of (newAgents()), the first of them chosen. */
 function startOf(task, { readerZone = '', front = '', now = Date.now(), folder = '', agents = newAgents() } = {}) {
+  const c = task && task.kind === 'command' && task.command ? task.command : null;
   const t = task || {};
   const p = presetOf(t.schedule || { type: 'cron', cron: '0 9 * * 1-5' });
   const tz = zoneOk(t.tz) ? t.tz : zoneOk(readerZone) ? readerZone : 'UTC';
@@ -253,13 +332,16 @@ function startOf(task, { readerZone = '', front = '', now = Date.now(), folder =
     preset: p.preset, minute: p.minute === undefined ? 0 : p.minute, time: p.time || '09:00', weekday: p.weekday === undefined ? 1 : p.weekday,
     at: p.at || `${soon.year}-${pad(soon.month)}-${pad(soon.day)}T${pad(soon.hour)}:00`, cron: p.cron || '0 9 * * 1-5', minutes: p.minutes || 30,
     tz, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
+    kind: c ? 'command' : 'prompt', line: c ? String(c.line || '') : '', cwd: c ? String(c.cwd || '') : folder,
+    timeout: c && Number.isInteger(c.timeoutMinutes) ? c.timeoutMinutes : COMMAND_MINUTES, wake: 'none',
   };
 }
 
 /* The form's HTML for m: { title, editing, start (startOf()), choices, missing (the chosen one when it is not among
    them), zones, preview (previewOf()), error, newOn (whether a task may start a new conversation), folders ([{ path,
    here }], the folders a new conversation may work in), agents (the agents it may be of, by default newAgents()),
-   tempMinutes (how long a temporary one is kept once its turn has ended, by default 10),
+   tempMinutes (how long a temporary one is kept once its turn has ended, by default 10), commandsOn (whether a new task
+   may run a command),
    platform and home (the system and the user's home folder, which say whether macOS asks about a folder, by default
    this process's) }. */
 function formHtml(m) {
@@ -276,6 +358,9 @@ function formHtml(m) {
   const tempOf = (a) => { const why = words.tempText(a.engine); return why ? ` data-temp-why="${esc(why)}"` : ''; };
   const isNew = startsNew(s.target);
   const isTemp = s.target === NEW_TEMP;
+  const isCommand = s.kind === 'command';
+  /* Type is offered for a new task while commands are on, and shown greyed for a task being changed that runs one. */
+  const offerKind = (m.commandsOn === true && !m.editing) || (m.editing && isCommand);
   const minutes = Number.isInteger(m.tempMinutes) && m.tempMinutes >= 1 ? m.tempMinutes : 10;
   const offerNew = m.newOn === true || isNew;
   const groups = new Map();
@@ -290,8 +375,8 @@ function formHtml(m) {
       + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target, closedOf(c) + fencedOf(c.cwd))).join('') + '</optgroup>').join('')
     + (offerNew ? `<optgroup label="Each time">${opt(NEW, 'Start a new conversation', s.target === NEW)}${opt(NEW_TEMP, 'Start a new temporary conversation', isTemp)}</optgroup>` : '') + '</select>';
   const chosen = (m.missing && m.missing.key === s.target ? m.missing : null) || m.choices.find((c) => c.key === s.target) || null;
-  const closedWhy = isNew ? words.closedText(s.engine, 'new') : chosen ? words.closedText(chosen.engine) : '';
-  const fencedWhy = s.whenClosed && !closedWhy ? words.protectedText(isNew ? s.folder : chosen ? chosen.cwd : '', where) : '';
+  const closedWhy = isCommand ? '' : isNew ? words.closedText(s.engine, 'new') : chosen ? words.closedText(chosen.engine) : '';
+  const fencedWhy = s.whenClosed && !closedWhy ? words.protectedText(isCommand ? s.cwd : isNew ? s.folder : chosen ? chosen.cwd : '', where) : '';
   const folders = (Array.isArray(m.folders) ? m.folders : []).concat(isNew && s.folder && !(m.folders || []).some((f) => f.path === s.folder) ? [{ path: s.folder, here: false, missing: true }] : []);
   const folderSelect = `<select name="folder" id="folder">${folders.length ? '' : '<option value="" disabled selected>No trusted folder</option>'}`
     + folders.map((f) => opt(f.path, `${path.basename(f.path) || f.path}${f.here ? ' (this window)' : f.missing ? ' (not trusted now)' : ''} — ${f.path}`, f.path === s.folder, fencedOf(f.path))).join('') + '</select>';
@@ -305,6 +390,21 @@ function formHtml(m) {
     + typed('model', 'Model', s.model, '')
     + typed('effort', 'Effort', s.effort, '')
     + typed('mode', 'Mode', s.mode, 'One of the modes the agent offers, as its suggestions name them. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';
+  const win = where.platform === 'win32';
+  const fixed = m.editing ? ` disabled title="${esc(KIND_FIXED)}"` : '';
+  const radio = (v, label) => `<label class="check radio"${m.editing ? ` title="${esc(KIND_FIXED)}"` : ''}><input type="radio" name="kind" value="${v}"${s.kind === v ? ' checked' : ''}${fixed}><span>${esc(label)}</span></label>`;
+  const kindField = offerKind ? `<div class="field" role="radiogroup" aria-labelledby="kind-label"><span class="label" id="kind-label">Type</span><div class="kinds">${radio('prompt', 'Send a prompt')}${radio('command', 'Run a command')}</div></div>` : '';
+  const placesCmd = (Array.isArray(m.folders) ? m.folders : []);
+  const commandFields = offerKind ? `<div class="field p-command"><label for="line">Command</label>${win
+    ? `<input id="line" name="line" type="text" class="mono wide" maxlength="${COMMAND_MAX}" value="${esc(s.line)}" spellcheck="false" placeholder="npm test">`
+    : `<textarea id="line" name="line" rows="4" class="mono" maxlength="${COMMAND_MAX}" spellcheck="false" placeholder="npm test">${esc(s.line)}</textarea>`}`
+    + `<p class="hint">${esc(win ? COMMAND_HINTS.shellWin : COMMAND_HINTS.shell)}</p><p class="hint">${esc(COMMAND_HINTS.env)}</p></div>`
+    + `<div class="field p-command"><label for="cwd">Folder</label><input id="cwd" name="cwd" type="text" list="cwds" value="${esc(s.cwd)}" spellcheck="false">`
+    + `<datalist id="cwds">${placesCmd.map((f) => `<option value="${esc(f.path)}" label="${esc(`${path.basename(f.path) || f.path}${f.here ? ' (this window)' : ''}`)}">`).join('')}</datalist>`
+    + `<p class="hint">The command runs in this folder: one of this window's folders, or of the folders VS Code trusts in this machine's other windows, or a folder inside one.</p></div>`
+    + `<div class="field p-command"><label for="timeout">Time limit</label><span class="sub-line"><input id="timeout" name="timeout" type="number" min="1" max="${COMMAND_MINUTES_MAX}" value="${esc(s.timeout)}" class="small"> minutes</span>`
+    + '<p class="hint">Time while the machine sleeps does not count.</p></div>'
+    + `<div class="field p-command"><label for="wake">Wake</label><select id="wake" name="wake">${opt('none', "Don't wake a conversation", true)}</select></div>` : '';
   const presets = PRESETS.concat(s.preset === 'every' ? [['every', 'Every N minutes']] : []);
   const when = `<select name="preset" id="preset">${presets.map(([v, l]) => opt(v, l, v === s.preset)).join('')}</select>`;
   const field = (cls, html) => `<span class="sub ${cls}">${html}</span>`;
@@ -315,14 +415,14 @@ function formHtml(m) {
     + field('p-cron', `<input name="cron" type="text" value="${esc(s.cron)}" spellcheck="false" placeholder="minute hour day month weekday" class="mono">`)
     + field('p-every', `every <input name="minutes" type="number" min="1" value="${esc(s.minutes)}" class="small"> minutes`);
   const box = (name, on, label, hint, off = false) => `<label class="check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${esc(label)}</span></label><p class="hint">${esc(hint)}</p>`;
-  return `<form id="form" data-preset="${esc(s.preset)}" data-target="${isNew ? 'new' : 'conversation'}" data-temp="${isTemp}" autocomplete="off">
+  return `<form id="form" data-preset="${esc(s.preset)}" data-target="${isNew ? 'new' : 'conversation'}" data-temp="${isTemp}" data-kind="${isCommand ? 'command' : 'prompt'}" autocomplete="off">
 <h1>${esc(m.title)}</h1>
 <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="${NAME_MAX}" value="${esc(s.name)}" placeholder="Morning triage"></div>
-<div class="field"><label for="target">Conversation</label>${target}<p class="hint p-conversation">The prompt is sent to this conversation as a message, marked as coming from this scheduled task.</p>
+${kindField}${commandFields}<div class="field p-prompt"><label for="target">Conversation</label>${target}<p class="hint p-conversation">The prompt is sent to this conversation as a message, marked as coming from this scheduled task.</p>
 ${offerNew ? '<p class="hint p-new p-kept">Each run starts a conversation and sends it the prompt, marked as coming from this scheduled task; the latest 20 are kept and older ones archived.</p>'
     + `<p class="hint p-new p-temp">Each run starts a temporary conversation and sends it the prompt, marked as coming from this scheduled task. It stays out of the Conversations list and is deleted ${minutes} minute${minutes === 1 ? '' : 's'} after its turn ends, unless you open it from the run.</p>` : ''}</div>
 ${newFields}
-<div class="field"><label for="prompt">Prompt</label><textarea id="prompt" name="prompt" rows="6" maxlength="${PROMPT_MAX}" placeholder="What to ask each time">${esc(s.prompt)}</textarea></div>
+<div class="field p-prompt"><label for="prompt">Prompt</label><textarea id="prompt" name="prompt" rows="6" maxlength="${PROMPT_MAX}" placeholder="What to ask each time">${esc(s.prompt)}</textarea></div>
 <div class="field"><label for="preset">When</label><div class="when">${when}${subs}</div></div>
 <div class="field"><label for="tz">Time zone</label><input id="tz" name="tz" type="text" list="zones" value="${esc(s.tz)}" spellcheck="false">
 <datalist id="zones">${m.zones.map((z) => `<option value="${esc(z)}">`).join('')}</datalist></div>
@@ -366,6 +466,14 @@ form[data-preset=once] .p-once,form[data-preset=cron] .p-cron,form[data-preset=e
 form:not([data-preset=weekly]) .p-weekly-only{display:none}
 form:not([data-target=new]) .p-new,form[data-target=new] .p-conversation{display:none}
 form[data-temp=true] .p-kept,form:not([data-temp=true]) .p-temp{display:none}
+form[data-kind=command] .p-prompt,form[data-kind=command] .p-new,form:not([data-kind=command]) .p-command{display:none}
+.field>.label{display:block;font-weight:600;margin-bottom:4px}.kinds{display:flex;flex-wrap:wrap;gap:4px 18px}.kinds .check{margin:0}
+#cwd,#wake,.wide{width:100%}textarea.mono{width:100%}.sub-line{display:inline-flex;align-items:center;gap:6px}
+input[type=radio]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:50%;
+background:var(--vscode-checkbox-background);cursor:pointer}
+input[type=radio]:checked::before{content:'';position:absolute;left:4px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--vscode-checkbox-foreground)}
+input[type=radio]:focus{outline:none}input[type=radio]:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+input[type=radio]:disabled{opacity:.5;cursor:default}
 #folder,#engine,#model,#effort,#mode{width:100%}
 .field>label.check{display:flex;align-items:center;gap:8px;cursor:pointer;margin:6px 0 0}.check+.hint,.hint.why{margin-left:26px}
 input[type=checkbox]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:3px;
@@ -390,6 +498,7 @@ const draftOf = () => {
   const d = {};
   for (const el of Array.from(form.elements)) {
     if (!el.name) continue;
+    if (el.type === 'radio') { if (el.checked) d[el.name] = String(el.value); continue; }
     d[el.name] = el.type === 'checkbox' ? el.checked === true : String(el.value);
   }
   return d;
@@ -398,6 +507,9 @@ let busy = false;
 const setBusy = (on) => { busy = on; document.getElementById('save').disabled = on; };
 const closedBox = form.elements.whenClosed, closedWhy = document.getElementById('closed-why'), targetBox = form.elements.target, engineBox = form.elements.engine;
 const startsNew = () => !!targetBox && (targetBox.value === 'new' || targetBox.value === 'new-temp');
+/* The type chosen: a command's task runs while VS Code is closed whatever an agent can do. */
+const kindNow = () => { const k = Array.from(form.elements).find((el) => el.type === 'radio' && el.name === 'kind' && el.checked); return k ? String(k.value) : 'prompt'; };
+const commandNow = () => kindNow() === 'command';
 const startsTemp = () => !!targetBox && targetBox.value === 'new-temp';
 /* Why the chosen agent cannot start a temporary conversation, under it while the temporary choice is made. */
 const tempWhy = document.getElementById('temp-why');
@@ -411,7 +523,7 @@ const temped = () => {
 /* What macOS asks of the task's folder, under the box while it is on. */
 const fencedWhy = document.getElementById('protected-why'), folderBox = form.elements.folder;
 const fenced = () => {
-  if (!fencedWhy || !closedBox) return;
+  if (!fencedWhy || !closedBox || commandNow()) return;
   const box = startsNew() ? folderBox : targetBox;
   const o = box && box.options ? box.options[box.selectedIndex] : null;
   const why = closedBox.checked && !closedBox.disabled ? ((o && o.dataset && o.dataset.protectedWhy) || '') : '';
@@ -421,6 +533,7 @@ const fenced = () => {
 const changed = () => {
   form.dataset.preset = String(form.elements.preset.value);
   if (targetBox) { form.dataset.target = startsNew() ? 'new' : 'conversation'; form.dataset.temp = startsTemp() ? 'true' : 'false'; }
+  form.dataset.kind = kindNow();
   fenced();
   temped();
   vscode.postMessage({ type: 'preview', draft: draftOf() });
@@ -431,6 +544,7 @@ const askChoices = () => { if (startsNew() && engineBox && engineBox.value && en
 if (closedBox && closedWhy && targetBox && typeof targetBox.addEventListener === 'function') {
   let closedWas = closedBox.disabled ? true : closedBox.checked;
   const reason = () => {
+    if (commandNow()) return '';
     const box = startsNew() && engineBox ? engineBox : targetBox;
     const o = box.options ? box.options[box.selectedIndex] : null;
     return (o && o.dataset && o.dataset.closedWhy) || '';
@@ -445,6 +559,7 @@ if (closedBox && closedWhy && targetBox && typeof targetBox.addEventListener ===
     askChoices();
   };
   targetBox.addEventListener('change', follow);
+  for (const el of Array.from(form.elements)) if (el.type === 'radio' && el.name === 'kind' && typeof el.addEventListener === 'function') el.addEventListener('change', follow);
   if (engineBox && typeof engineBox.addEventListener === 'function') engineBox.addEventListener('change', follow);
 }
 askChoices();
@@ -461,6 +576,7 @@ window.addEventListener('message', (e) => {
   if (m.type === 'preview') {
     document.getElementById('preview').innerHTML = m.html;
     if (fault && typeof m.fault === 'string') { document.getElementById('error').textContent = m.fault; fault = !!m.fault; }
+    if (fencedWhy && commandNow() && typeof m.fenced === 'string') { fencedWhy.textContent = m.fenced; fencedWhy.hidden = !m.fenced; }
   }
   else if (m.type === 'titles' && targetBox && m.titles && typeof m.titles === 'object') {
     for (const o of targetBox.options) if (typeof m.titles[o.value] === 'string') o.textContent = m.titles[o.value];
@@ -503,7 +619,8 @@ const zones = () => {
  */
 function createForms({ vscode, client, choices = () => [], readerZone = () => '', front = () => '', now = () => Date.now(), say = () => {}, onSaved = () => {}, reopen = async () => null,
   newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false, newAgentsValue = () => ({}), newBarAgent = () => '',
-  missingAgents = () => [], tempMinutes = () => 10, platform = process.platform, home = os.homedir() }) {
+  missingAgents = () => [], tempMinutes = () => 10, commandsOn = () => false, isFolder = (f) => { try { return require('fs').statSync(f).isDirectory(); } catch (_) { return false; } },
+  platform = process.platform, home = os.homedir() }) {
   const open = new Map();
   function show(item, opts = {}) {
     const task = item && item.task ? item.task : null;
@@ -521,10 +638,11 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     const start = startOf(task, { readerZone: zone, front: opts && typeof opts.target === 'string' ? opts.target : front(), now: now(),
       folder: (places[0] || {}).path || '', agents });
     const offerNew = (() => { try { return newOn() === true; } catch (_) { return false; } })();
+    const offerCommand = (() => { try { return commandsOn() === true; } catch (_) { return false; } })();
     const list = choices();
     /* A task names its conversation by engine and session id; the one of the list that is it, else one kept as it was. */
     let missing = null;
-    if (task && task.target && task.target.kind !== 'new') {
+    if (task && task.target && task.target.kind !== 'new' && task.target.kind !== 'none') {
       const t = task.target;
       const listed = list.find((c) => c.engine === t.engine && c.sessionId === t.sessionId);
       if (listed) start.target = listed.key;
@@ -543,20 +661,24 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     const draw = () => {
       const p = previewOf(start, { now: now(), readerZone: zone });
       panel.webview.html = formShell(formHtml({ title: task ? `Edit Scheduled Task` : 'New Scheduled Task', editing: !!task, start, choices: list, missing, zones: zones(), preview: p, error: '',
-        newOn: offerNew, folders: places, agents, platform, home, tempMinutes: (() => { try { return Number(tempMinutes()) || 10; } catch (_) { return 10; } })() }),
+        newOn: offerNew, commandsOn: offerCommand, folders: places, agents, platform, home, tempMinutes: (() => { try { return Number(tempMinutes()) || 10; } catch (_) { return 10; } })() }),
         crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
     };
     const post = (m) => { try { panel.webview.postMessage(m); } catch (_) { /* closed */ } };
     /* What the fields `d` lack for a task, '' for nothing (draftError), and the conversation they choose. */
     const faultOf = (d) => {
-      const choice = startsNew(d.target) ? null : findChoice(String(d.target || ''));
-      return { choice, why: draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(startsNew(start.target) && start.folder ? [start.folder] : []), agents }) };
+      const choice = startsNew(d.target) || isCommandDraft(d) ? null : findChoice(String(d.target || ''));
+      /* A task being changed keeps its folder offered, trusted now or not: the host says it when it is not. */
+      const kept = isCommandDraft(d) ? (start.kind === 'command' && start.cwd ? [start.cwd] : []) : startsNew(start.target) && start.folder ? [start.folder] : [];
+      return { choice, why: draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(kept), agents, platform, isFolder }) };
     };
+    /* What macOS asks of a command's folder, for the box while it is on. */
+    const fencedOf = (d) => (isCommandDraft(d) && d.whenClosed ? words.protectedText(String(d.cwd || '').trim(), { platform, home }) : '');
     const save = async (d) => {
       const { choice, why } = faultOf(d);
       /* `fault`: the page says it again as the fields change, and no more once they lack nothing. */
       if (why) { post({ type: 'error', text: why, fault: true }); return; }
-      const next = taskOf(d, choice);
+      const next = taskOf(d, choice, { platform });
       const patch = task ? patchOf(task, next) : null;
       if (task && !Object.keys(patch).length) { panel.dispose(); return; }
       const send = () => (task ? client.update(task.id, entry.revision, patch) : client.create(next));
@@ -584,7 +706,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
         if (msg.type === 'ready') { if (!zone && zoneOk(msg.zone)) zone = msg.zone; return; }
         if (msg.type === 'cancel') { panel.dispose(); return; }
         const d = msg.draft && typeof msg.draft === 'object' ? draftFrom(msg.draft) : null;
-        if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })), fault: faultOf(d).why }); return; }
+        if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })), fault: faultOf(d).why, fenced: fencedOf(d) }); return; }
         if (msg.type === 'choices' && typeof msg.engine === 'string' && agents.some((a) => a.engine === msg.engine)) { post(Object.assign({ type: 'choices' }, choicesHtml(await newChoices(msg.engine)))); return; }
         if (msg.type === 'save' && d) { await save(d); return; }
         if (msg.type === 'reopen' && task) {
@@ -625,7 +747,8 @@ function draftFrom(raw) {
   const str = (k, max = 1000) => (typeof raw[k] === 'string' ? raw[k].slice(0, max) : '');
   return { name: str('name', 200), target: str('target', 400), prompt: str('prompt', PROMPT_MAX + 1), preset: str('preset', 20), minute: str('minute', 4), time: str('time', 8),
     weekday: str('weekday', 2), at: str('at', 20), cron: str('cron', 200), minutes: str('minutes', 8), tz: str('tz', 100), catchUp: raw.catchUp === true, whenClosed: raw.whenClosed === true,
-    folder: str('folder', 4096), engine: str('engine', 40), model: str('model', 200), effort: str('effort', 40), mode: str('mode', 60) };
+    folder: str('folder', 4096), engine: str('engine', 40), model: str('model', 200), effort: str('effort', 40), mode: str('mode', 60),
+    kind: raw.kind === 'command' ? 'command' : 'prompt', line: str('line', COMMAND_MAX + 1), cwd: str('cwd', 4096), timeout: str('timeout', 6), wake: str('wake', 20) };
 }
 
 /* The suggestions of the model, effort and mode inputs, from schedules.newChoices' answer: { models, efforts, modes },
@@ -637,4 +760,4 @@ function choicesHtml(c) {
     modes: list(c && c.modes, (x) => `${x.name || x.value}${x.unasked ? ' (runs every tool without asking)' : ''}`) };
 }
 
-module.exports = { createForms, presetOf, scheduleOf, draftError, taskOf, patchOf, choicesOf, previewOf, startOf, formHtml, formShell, previewHtml, draftFrom, choicesHtml, newAgents, SCRIPT, FORM, PRESETS, NEW, NEW_TEMP };
+module.exports = { createForms, presetOf, scheduleOf, draftError, commandError, taskOf, patchOf, COMMAND_HINTS, KIND_FIXED, COMMAND_MAX, choicesOf, previewOf, startOf, formHtml, formShell, previewHtml, draftFrom, choicesHtml, newAgents, SCRIPT, FORM, PRESETS, NEW, NEW_TEMP };

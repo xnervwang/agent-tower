@@ -76,6 +76,12 @@ If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user
 
 VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or 5 minutes on Windows. See [With portable VS Code or other folders](uninstall.md#with-portable-vs-code-or-other-folders).
 
+Agent Tower does not stop [processes that a scheduled command starts in the background](scheduled-tasks-commands.md#time-limit-and-stopping). On Windows, `taskkill` cannot reach a process whose parent has already exited. In a window running an earlier build of Agent Tower, [**Stop Background Conversations**](scheduled-tasks-commands.md#time-limit-and-stopping) stops the background process but leaves scheduled commands running.
+
+Agent Tower guesses the encoding when it displays [a command's output](scheduled-tasks-commands.md#output-and-logs) in the run list. If the program writes in a different encoding, you see the wrong characters there, but the log keeps the original bytes.
+
+On Linux and macOS, a command gets [your login shell's environment](scheduled-tasks-commands.md#where-the-command-runs) when no window has the task's folder open. Values set only by your desktop session, such as `SSH_AUTH_SOCK` for an SSH agent it starts, are missing unless your shell's startup files set them too.
+
 ## Limits in other chapters
 
 - The bell in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).

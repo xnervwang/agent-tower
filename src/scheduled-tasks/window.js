@@ -46,6 +46,14 @@
  * while no window was open. The task itself is named by its number and its name (words.js labelOf: #3 "Morning
  * triage") in the dialogs that ask about it (Delete, Resume, Approve, Reject) and the notices that say it was not done.
  *
+ * A task that runs a command (agentTower.chat.scheduledCommands, CMD_SETTING, on unless set off, which goes to
+ * enabled.json as `commands`; the form offers the kind while the host's list says it has such tasks, schedules.list
+ * kinds): Stop on its row stops the run under way (schedules.stopRun), and Open Log on a run, in the view and in the
+ * history tab, opens the file that run's output went to (openLog), or says it was deleted. Delete says that its runs and
+ * their logs go, and that a command running now is stopped. When such a task fails, or has not run three times in a
+ * row, and wakes no conversation, the host asks a window to say so (the window action `notice`, which this window takes
+ * on its link while scheduled tasks are on): a warning with Show Runs, which opens the task in the view, and Open Log.
+ *
  * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
  * Agent Tower may write it (ASK_TEXTS: crontab lines on Linux, a LaunchAgent on macOS, a scheduled task on Windows, the
@@ -79,8 +87,8 @@
  * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
  * leaves none on that is installed), lookForAgents() (the chat pages' look for the agents' programs, src/host.js, done
  * before a form opens), missingAgents() (the engines whose program the session list's sources say is not installed);
- * test seams: link() (in place of a
- * connectWindow link), stopped() (whether the user stopped the background conversations, stopped.js), base (for
+ * test seams: link(options) (in place of a
+ * connectWindow link, given the window actions it takes as options.actions), stopped() (whether the user stopped the background conversations, stopped.js), base (for
  * enabled.json and launcher.log), now(), pollMs, machine (this machine's id), autostart ({ reconcile, backend? } in place
  * of autostart.js), platform.
  */
@@ -101,6 +109,13 @@ const { targetsOf } = require('./alarms');
 const SETTING = 'agentTower.chat.scheduledTasks';
 /* Whether a task may start a new conversation each time; used only while SETTING is on. */
 const NEW_SETTING = 'agentTower.chat.scheduledNewConversations';
+/* Whether a task may run a command; used only while SETTING is on. */
+const CMD_SETTING = 'agentTower.chat.scheduledCommands';
+/* What Delete says of a task that runs a command, and what it adds while that command runs. */
+const COMMAND_DELETE_TEXT = 'It stops running. Its runs and their logs are deleted.';
+const COMMAND_RUNNING_TEXT = 'Its command is running now; deleting the task stops it.';
+const SHOW_RUNS = 'Show Runs';
+const OPEN_LOG = 'Open Log';
 /* How long a temporary conversation is kept once closed, which the host keeps a temporary task's conversation once its
    turn has ended. */
 const TEMP_SETTING = 'agentTower.temporaryConversations.deleteAfterMinutes';
@@ -142,11 +157,14 @@ const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
    (src/schedules/scheduler.js reckon): one of an agent whose conversations the host can continue with no window
    (src/engines/registry.js resumesWithoutWindow). */
 const runsClosed = (target) => {
+  if (target && target.kind === 'none') return true;
   const d = require('../engines/registry').byId(String((target && target.engine) || ''));
   return !!d && (target.kind === 'new' ? d.startsWithoutWindow : d.resumesWithoutWindow) === true;
 };
+/* A task that runs a command runs with no window while command tasks are on (schedules.list commands). */
 const entryNeeded = (list) => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
-  && x.task.target && (x.task.target.kind === 'conversation' || (x.task.target.kind === 'new' && list.newConversations === true))
+  && x.task.target && (x.task.target.kind === 'conversation' || (x.task.target.kind === 'new' && list.newConversations === true)
+    || (x.task.kind === 'command' && x.task.target.kind === 'none' && list.commands === true))
   && x.state.status === 'active' && x.task.whenClosed !== false && runsClosed(x.task.target)
   && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
 
@@ -160,6 +178,9 @@ function create(deps) {
   const on = () => { try { return conf().get('scheduledTasks', false) === true; } catch (_) { return false; } };
   const background = () => { try { return conf().get('runInBackground', true) !== false; } catch (_) { return true; } };
   const newOn = () => { try { return conf().get('scheduledNewConversations', true) !== false; } catch (_) { return true; } };
+  const cmdOn = () => { try { return conf().get('scheduledCommands', true) !== false; } catch (_) { return true; } };
+  /* Whether the form offers a task that runs a command: the setting is on and the host has such tasks. */
+  const commandsOffered = () => on() && cmdOn() && !!list && Array.isArray(list.kinds) && list.kinds.includes('command');
   const tempMinutes = () => { try { const v = Math.round(Number(vscode.workspace.getConfiguration('agentTower.temporaryConversations').get('deleteAfterMinutes', 10))); return v >= 1 && v <= 1440 ? v : 10; } catch (_) { return 10; } };
   const removeDays = () => { try { const v = conf().get('scheduledTasksRemoveOneTimeAfterDays', REMOVE_DAYS); return Number.isInteger(v) && v >= 0 ? v : REMOVE_DAYS; } catch (_) { return REMOVE_DAYS; } };
   const lang = () => { try { return langOf(vscode.env && vscode.env.language); } catch (_) { return 'en'; } };
@@ -234,7 +255,7 @@ function create(deps) {
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
-    newOn: () => on() && newOn(), tempMinutes, folders: newFolders, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
+    newOn: () => on() && newOn(), tempMinutes, folders: newFolders, commandsOn: commandsOffered, platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
     newAgentsValue: () => vscode.workspace.getConfiguration('agentTower.sessions').get('newConversationAgents', {}),
     newBarAgent: () => (deps.newAgent ? engineOf(deps.newAgent()) : ''),
     missingAgents: () => (deps.missingAgents ? deps.missingAgents() : []),
@@ -258,7 +279,34 @@ function create(deps) {
     if (r && r.temporary && r.temporary.state === 'deleted') { noticeTime.info(vscode, 'The temporary conversation this run started was deleted.'); return; }
     if (r) await openKey(r.conversationKey);
   };
-  const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey, openRun,
+  /* Opens the log of run `run` of task `id`, as the latest list has the run, else as it was drawn; says when it was
+     deleted. */
+  const openLog = async (id, run) => {
+    const item = itemOf(id);
+    const latest = item && Array.isArray(item.lastRuns) && run ? item.lastRuns.find((r) => r && r.runId === run.runId) : null;
+    const c = ((latest || run) && (latest || run).command) || {};
+    const file = !c.logGone && typeof c.log === 'string' && path.isAbsolute(c.log) ? c.log : '';
+    if (!file || !require('fs').existsSync(file)) { noticeTime.info(vscode, 'The log of this run was deleted.'); return; }
+    try { await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(file)), { preview: true }); }
+    catch (e) { noticeTime.warning(vscode, `The log was not opened: ${String((e && e.message) || e).slice(0, 200)}.`); }
+  };
+  /* The window action `notice` (src/agent-host/schedules.js noticeFor): shown at once, its buttons heard after it
+     answered. */
+  const notice = (args) => {
+    const a = args && typeof args === 'object' ? args : {};
+    const text = typeof a.text === 'string' ? a.text.slice(0, 600) : '';
+    if (closed || !on() || !text) return { outcome: 'notHere' };
+    const taskId = typeof a.taskId === 'string' ? a.taskId : '';
+    const log = typeof a.log === 'string' && path.isAbsolute(a.log) ? a.log : '';
+    Promise.resolve(noticeTime.warning(vscode, text, ...[SHOW_RUNS].concat(log ? [OPEN_LOG] : []))).then((pick) => {
+      if (closed) return undefined;
+      if (pick === SHOW_RUNS) { if (taskId) open.add(taskId); return showView(); }
+      if (pick === OPEN_LOG) return openLog(taskId, { runId: String(a.runId || ''), command: { log } });
+      return undefined;
+    }).catch((e) => say(`scheduled tasks: a notice: ${(e && e.message) || e}`));
+    return { outcome: 'shown' };
+  };
+  const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey, openRun, openLog,
     nameOf: (task) => (task && task.target && task.target.kind === 'conversation' ? nameOf(task.target) : '') });
 
   /* ── Renamed conversations ── */
@@ -328,14 +376,14 @@ function create(deps) {
   const writeEnabled = (always = false) => {
     if (!trusted()) return;
     if (!on() && !always && (enabledFile.read(...(deps.base ? [deps.base] : [])) || {}).enabled !== true) return;
-    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn(),
+    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn(), commands: cmdOn(),
       deleteAfterMinutes: tempMinutes(), removeOneTimeAfterDays: removeDays() });
     if (!r.written) say(`scheduled tasks: ${enabledFile.FILE} not written: ${r.reason}`);
     else entryDue = true;
   };
   function ask() {
     if (!client) {
-      link = deps.link ? deps.link() : require('../agent-host/remote').connectWindow({ log: say, shouldReconnect: () => !closed && on() });
+      link = deps.link ? deps.link({ actions: { notice } }) : require('../agent-host/remote').connectWindow({ log: say, shouldReconnect: () => !closed && on(), actions: { notice } });
       client = createClient({ link: () => link, log: say });
       subs.push(client.onConnect(() => { writeEnabled(); refresh(); }));
       subs.push(client.onChanged((id) => { refresh(); history.changed(id); }));
@@ -464,6 +512,12 @@ function create(deps) {
       if (run) await openRun(msg.id, run);
       return;
     }
+    if (msg.type === 'openLog' && typeof msg.id === 'string' && typeof msg.runId === 'string') {
+      const item = itemOf(msg.id);
+      const run = item && Array.isArray(item.lastRuns) ? item.lastRuns.find((r) => r && r.runId === msg.runId) : null;
+      if (run) await openLog(msg.id, run);
+      return;
+    }
     if (msg.type === 'open' && typeof msg.id === 'string') {
       const item = itemOf(msg.id);
       const t = item ? titleOf(item.task.target) : null;
@@ -492,12 +546,15 @@ function create(deps) {
       const yes = 'Delete';
       const starts = item.task.target && item.task.target.kind === 'new';
       const temp = starts && item.task.target.temporary === true;
+      const command = item.task.kind === 'command';
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task ${name}?`, { modal: true,
-        detail: temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.'
-          : 'It stops running. Its conversation stays as it is.' }, yes);
+        detail: command ? (item.running === true ? `${COMMAND_DELETE_TEXT} ${COMMAND_RUNNING_TEXT}` : COMMAND_DELETE_TEXT)
+          : temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.'
+            : 'It stops running. Its conversation stays as it is.' }, yes);
       if (pick !== yes) return;
       r = await ask().remove(item.task.id);
     } else if (a === 'run') r = await ask().runNow(item.task.id);
+    else if (a === 'stop') r = await ask().stopRun(item.task.id);
     else if (a === 'pause') r = await ask().pause(item.task.id);
     else if (a === 'resume') {
       /* A task whose new conversation ran with more unasked than its runs found before runs so again once resumed. */
@@ -514,7 +571,7 @@ function create(deps) {
     else return;
     const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
       : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
-    if (failed) noticeTime.warning(vscode, `${name} was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
+    if (failed) noticeTime.warning(vscode, `${name} was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed', stop: 'stopped' }[a]}: ${failed}.`);
     await refresh();
   }
 
@@ -616,7 +673,7 @@ function create(deps) {
 
   /* ── The setting ── */
   const changes = vscode.workspace.onDidChangeConfiguration((e) => {
-    if ((e.affectsConfiguration(NEW_SETTING) || e.affectsConfiguration(TEMP_SETTING) || e.affectsConfiguration(REMOVE_SETTING)) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
+    if ((e.affectsConfiguration(NEW_SETTING) || e.affectsConfiguration(TEMP_SETTING) || e.affectsConfiguration(REMOVE_SETTING) || e.affectsConfiguration(CMD_SETTING)) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
     if (e.affectsConfiguration(SETTING)) {
       writeEnabled(true);
       if (on()) { told = false; ask(); refresh(); tellPages(); } else { stop(); forms.dispose(); paint(); }
@@ -653,4 +710,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

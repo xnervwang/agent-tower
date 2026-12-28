@@ -4077,7 +4077,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
-      tell, log, askHost: (method) => require('../src/agent-host/remote').askHost(method, { log }),
+      tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
       markStopped: () => require('../src/agent-host/remote').markStopped(), unmark: () => require('../src/agent-host/remote').unmarkStopped(),
     })),
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({

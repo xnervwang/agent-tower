@@ -10,7 +10,7 @@ If you changed `agentTower.chat.codex.skillsListBudget` or `agentTower.chat.code
 
 Run **Clear Amazon Bedrock API Key** if you stored a Bedrock API key with **Set Amazon Bedrock API Key**. Uninstalling removes both commands but leaves the key in VS Code's secret storage on your computer, where a reinstalled Agent Tower finds it again.
 
-With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower. It keeps running after you uninstall until you reload every window that had Agent Tower; then it stops, together with the OpenCode process it runs and anything your conversations were still doing. To stop it before you uninstall, run **Stop Background Conversations**.
+With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower. It keeps running after you uninstall until you reload every window that had Agent Tower; then it stops, together with the OpenCode process it runs and anything your conversations were still doing. To stop it before you uninstall, run **Stop Background Conversations**, which stops any running scheduled commands first. When you uninstall, Agent Tower asks each scheduled command still running to stop. The next time an Agent Tower background process runs, it records each of those runs as `Stopped` with `Agent Tower was uninstalled`. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
 
 ## Uninstall it
 
@@ -21,7 +21,7 @@ The uninstall script removes the work plan plugins from Claude Code, Codex and A
 
 If no other editor on the machine still has Agent Tower, the uninstall script also removes the system entry that starts the background process for [scheduled tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks). It removes the two crontab lines on Linux, the LaunchAgent on macOS or the scheduled task on Windows, along with the launcher in `~/.agent-tower/bin/` that the entry runs.
 
-If the uninstall script cannot remove the entry, the launcher checks, the next time the system runs it, whether any editor still has Agent Tower installed. If none does, the launcher removes the entry and itself. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`.
+If the uninstall script cannot remove the entry, the launcher checks, the next time the system runs it, whether any editor still has Agent Tower installed. If none does, the launcher removes the entry and itself. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`. If a task runs a command, its logs stay there next to its run records.
 
 ### Uninstall with no VS Code window open
 

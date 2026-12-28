@@ -37,6 +37,7 @@
 - [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
 - [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): each run starts one in a folder you choose
 - [Tasks a model asks for](scheduled-tasks-models.md): approving or rejecting them
+- [Tasks that run a command](scheduled-tasks-commands.md): a command run at set times, its output, logs, time limit and stopping
 - [Skill search](skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](request-limit.md): why a webview tab can stay blank, and the fix
 
