@@ -20,9 +20,9 @@
  *   untag()         in the page: takes the tags off
  *   offenders(before, after)
  *                   the marks that showed and no longer do ('gone': no fill, gradient or edge left; 'unfilled': its
- *                   edge left but the fill or the gradient inside it gone), that keep a colour of their own rather than
- *                   a system colour ('own colour'), or that are faded under half their strength while they were not
- *                   ('faint'): [{ what, pseudo, why, before, after }]
+ *                   edge left but the fill or the gradient inside it gone), that keep a colour of their own that reads
+ *                   at less than 3 to 1 on the page's ground ('faint colour'; an SVG by the best of its colours), or that
+ *                   are faded under half their strength while they were not ('faint'): [{ what, pseudo, why, before, after }]
  */
 
 /* In the page. */
@@ -30,10 +30,16 @@ function mark() {
   const MAX = 48;
   const out = [];
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? Number(p[3]) : 1; };
+  const name = (e) => {
+    const c = e.getAttribute('class');
+    const cls = c ? c.trim().split(/\s+/).filter(Boolean).slice(0, 3).join('.') : '';
+    return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${cls ? '.' + cls : ''}`;
+  };
+  /* The element, and the nearest one above it with an id or a class. */
   const what = (e) => {
-    const cls = typeof e.className === 'string' ? e.className.trim().split(/\s+/).filter(Boolean).slice(0, 3).join('.') : '';
-    const up = e.parentElement && typeof e.parentElement.className === 'string' ? e.parentElement.className.trim().split(/\s+/)[0] : '';
-    return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${cls ? '.' + cls : ''}${up ? ' in .' + up : ''}`;
+    let up = e.parentElement;
+    for (let i = 0; up && i < 4 && !up.id && !up.getAttribute('class'); i++) up = up.parentElement;
+    return `${name(e)}${up && up !== document.body ? ' in ' + name(up) : ''}`;
   };
   const faded = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return Math.round(o * 100) / 100; };
   const seen = (e) => { const s = getComputedStyle(e); return e.getClientRects().length > 0 && s.visibility === 'visible' && s.display !== 'none'; };
@@ -55,7 +61,7 @@ function mark() {
           .filter((c) => (c.stroke && c.stroke !== 'none' && alpha(c.stroke) > 0.15) || (c.fill && c.fill !== 'none' && alpha(c.fill) > 0.15));
         if (inks.length) parts.push({ pseudo: '', svg: true, inks });
       }
-    } else if (!/^(textarea|select|img|video|canvas|iframe)$/.test(tag) && !(tag === 'input' && !choice)
+    } else if (!/^(textarea|select|img|video|canvas|iframe|button|summary)$/.test(tag) && !(tag === 'input' && !choice)
       && (choice || (!own && !e.textContent.trim() && !e.children.length))) {
       if (box.width > 0 && box.height > 0 && ((box.width <= MAX && box.height <= MAX) || box.width <= 3 || box.height <= 3)) parts.push({ pseudo: '' });
     }
@@ -97,6 +103,15 @@ function read() {
   const system = {};
   for (const s of SYSTEM) { probe.style.color = ''; probe.style.color = s; system[s] = getComputedStyle(probe).color; }
   probe.remove();
+  /* How a colour reads on the page's ground: its contrast with Canvas, the colour painted over Canvas where it is
+     see-through. */
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgbOf = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = system.Canvas; cx.fillRect(0, 0, 1, 1); cx.fillStyle = system.Canvas; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const lum = (c) => c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ground = lum(rgbOf(system.Canvas));
+  const ratio = (c) => { if (!c || c === 'none') return 0; const l = lum(rgbOf(c)); const [x, y] = [l, ground].sort((m, n) => n - m); return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100; };
   const faded = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return Math.round(o * 100) / 100; };
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? Number(p[3]) : 1; };
   const marks = [];
@@ -109,7 +124,8 @@ function read() {
       const inks = e.tagName.toLowerCase() === 'svg' ? [...e.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')]
         .map((s) => { const x = getComputedStyle(s); return { stroke: x.stroke, fill: x.fill, width: x.strokeWidth }; })
         .filter((x) => (x.stroke && x.stroke !== 'none' && alpha(x.stroke) > 0.15) || (x.fill && x.fill !== 'none' && alpha(x.fill) > 0.15)) : null;
-      marks.push({ key, seen, ink: c.backgroundColor, image: c.backgroundImage === 'none' ? false : /gradient\(/.test(c.backgroundImage) ? 'gradient' : 'url', mask: (c.maskImage || c.webkitMaskImage || 'none') !== 'none',
+      const best = inks ? Math.max(0, ...inks.map((x) => Math.max(ratio(x.stroke), ratio(x.fill)))) : ratio(c.backgroundColor);
+      marks.push({ key, seen, best, ink: c.backgroundColor, image: c.backgroundImage === 'none' ? false : /gradient\(/.test(c.backgroundImage) ? 'gradient' : 'url', mask: (c.maskImage || c.webkitMaskImage || 'none') !== 'none',
         adjust: c.forcedColorAdjust, edge: edgeW > 0 && alpha(c.borderTopColor) > 0.15 ? c.borderTopColor : '', inks, opacity: faded(e) * Number(c.opacity) });
     }
   }
@@ -124,7 +140,7 @@ function untag() {
 /* In the page: rows and parts that are not on a page at rest, added to the log and the body with the classes the
    page's script gives them, so that their marks are swept too: a running call, one waiting for you, a command left
    running, one that failed and one stopped, Compacting, a todo in progress and one done, a question's checked box and
-   picked option, a switch that is on, the effort's steps and the working line's dots. untag() takes them away. */
+   picked option, a switch that is on and the working line's dots. untag() takes them away. */
 function samples() {
   const log = document.getElementById('log');
   const add = (parent, html) => { const t = document.createElement('div'); t.innerHTML = html; const e = t.firstElementChild; e.setAttribute('data-fs-sample', ''); parent.appendChild(e); return e; };
@@ -137,7 +153,6 @@ function samples() {
     add(log, '<div class="question"><div class="q-field"><label class="q-option"><input type="checkbox" checked><span>One</span></label><label class="q-option"><input type="radio" checked><span>Two</span></label><label class="q-option"><input type="radio"><span>Three</span></label></div></div>');
   }
   add(document.body, '<span class="switch-track on" style="position:fixed;left:4px;top:40px"><span class="switch-thumb"></span></span>');
-  add(document.body, '<div class="model-effort-steps" style="position:fixed;left:4px;top:70px"><span class="effort-step filled"></span><span class="effort-step current"></span><span class="effort-step"></span></div>');
   const status = document.getElementById('status');
   if (status) add(status, '<span class="st-dots"><i></i><i></i><i></i></span>');
 }
@@ -157,9 +172,9 @@ function offenders(before, after) {
     const say = (why) => out.push({ what: b.what, pseudo: b.pseudo, why, before: { ink: b.ink, image: b.image, mask: b.mask, edge: b.edge, inks: b.inks, opacity: b.opacity },
       after: { ink: a.ink, image: a.image, mask: a.mask, edge: a.edge, adjust: a.adjust, inks: a.inks, opacity: a.opacity } });
     if (b.svg) {
-      const own = (a.inks || []).some((x) => [x.stroke, x.fill].some((c) => c && c !== 'none' && alpha(c) > 0.15 && !sys.has(c.replace(/^rgba\((\d+), (\d+), (\d+), 1\)$/, 'rgb($1, $2, $3)'))));
+      /* An SVG keeps its own colours (forced-color-adjust: preserve-parent-color), which may not read on the ground. */
       if (!(a.inks || []).length) say('gone');
-      else if (own) say('own colour');
+      else if (a.best < 3) say(`faint colour, ${a.best} to 1 at best`);
     } else {
       /* A fill the browser keeps: a system colour, or any colour under forced-color-adjust: none. */
       const fillKept = filled(a.ink) && (a.adjust === 'none' || sys.has(a.ink));
@@ -168,7 +183,7 @@ function offenders(before, after) {
       const edgeKept = !!a.edge && a.edge !== canvas;
       const drewFill = b.image || b.mask || filled(b.ink);
       if (drewFill && !fillKept && !imageKept) say(edgeKept ? 'unfilled' : 'gone');
-      else if (a.adjust === 'none' && filled(a.ink) && !sys.has(a.ink)) say('own colour');
+      else if (a.adjust === 'none' && filled(a.ink) && !sys.has(a.ink) && a.best < 3) say(`faint colour, ${a.best} to 1`);
     }
     if (b.opacity >= 0.5 && a.opacity < 0.5) say('faint');
   }
