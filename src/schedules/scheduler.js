@@ -188,26 +188,13 @@ const NAME_MAX = 200;
 const PROMPT_MAX = 50000;
 const SUMMARY_MAX = 300;
 
-/* What looks like a credential in a reply's first paragraph. */
-const SECRETS = [
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
-  /\bbearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi,
-  /\b(?:token|password|passwd|secret|api[_-]?key|access[_-]?key)\s*[:=]\s*\S+/gi,
-];
-/* A long run of letters and digits mixed, as a key or a token is; a long word or a path is left. */
-const OPAQUE = /[A-Za-z0-9+_=-]{32,}/g;
-const mixed = (m) => (m.match(/\d/g) || []).length >= 4 && (m.match(/[A-Za-z]/g) || []).length >= 4;
+const { redact } = require('./redact');
 
-/* The first paragraph of `text`, on one line, what looks like a credential taken out, at most SUMMARY_MAX long. */
+/* The first paragraph of `text`, on one line, what looks like a credential taken out (redact.js), at most SUMMARY_MAX
+   long. */
 function summaryOf(text) {
   const first = String(text == null ? '' : text).replace(/\r\n/g, '\n').trim().split(/\n\s*\n/)[0] || '';
-  let s = first.replace(/\s+/g, ' ').trim();
-  for (const re of SECRETS) s = s.replace(re, '[redacted]');
-  s = s.replace(OPAQUE, (m) => (mixed(m) ? '[redacted]' : m));
+  const s = redact(first.replace(/\s+/g, ' ').trim());
   return s.length > SUMMARY_MAX ? `${s.slice(0, SUMMARY_MAX - 1)}…` : s;
 }
 
