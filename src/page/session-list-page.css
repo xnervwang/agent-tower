@@ -325,3 +325,36 @@ body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-l
 @keyframes sl-usage-late { from, to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sl-usage-loading::before { animation: none; } }
 @media (forced-colors: active) { .sl-usage-loading::before { border-top-color: Canvas !important; } }
+/* What's contributing to your limits usage? under the usage (session-list-page.js insightsPart), as the chat page draws
+   it: its heading, its notes in the quiet ink, Day and Week a pair of buttons on a well with the one picked raised on the
+   hover fill, the period's span beside them; each row its share first, at the right of a column of its own, then its
+   words, a skill, subagent, plugin or MCP server with its kind a step smaller after its name; Open session to fix a
+   button as wide as its words under the advice, and Show N more in the quiet ink. */
+.sl-insights { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
+.sl-insights-title { margin-top: 0; }
+.sl-insights-body { display: flex; flex-direction: column; gap: 2px; }
+.sl-insights-period { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 4px; }
+.sl-insights-pick { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 5px;
+  border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); }
+.sl-insights-choice { min-height: 22px; margin: 0; padding: 0 12px; border: 0; border-radius: 3px; background: transparent; cursor: pointer;
+  font: inherit; font-size: .92em; font-weight: 500; color: var(--vscode-descriptionForeground); }
+.sl-insights-choice:hover, .sl-insights-choice[aria-pressed="true"] { color: var(--vscode-foreground); }
+.sl-insights-choice[aria-pressed="true"] { background: var(--vscode-toolbar-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 14%, transparent));
+  box-shadow: inset 0 0 0 1px var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
+.sl-insights-choice:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.sl-insight-row { display: flex; align-items: baseline; line-height: 1.4; }
+.sl-insight-pct { order: -1; flex: none; width: 2.4em; margin-right: .9em; text-align: end; font-variant-numeric: tabular-nums; }
+.sl-insight-advice > .sl-insight-pct { font-weight: 600; }
+.sl-insight-title { display: flex; flex-direction: column; min-width: 0; }
+.sl-insight-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+.sl-insight-term { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-insight-uses { display: flex; flex-direction: column; margin-top: 6px; }
+.sl-insight-share { margin-bottom: 2px; }
+.sl-insight-fix { align-self: flex-start; margin: 4px 0; padding: 3px 12px; border-radius: 3px; cursor: pointer; font-family: inherit; font-size: inherit;
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 35%, transparent)));
+  background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.sl-insight-fix:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.sl-insight-fix:focus-visible, .sl-insight-more:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.sl-insight-more { align-self: flex-start; margin: 2px 0 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: .92em;
+  color: var(--vscode-descriptionForeground); }
+.sl-insight-more:hover { color: var(--vscode-foreground); }

@@ -2382,10 +2382,25 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!inPlace) { run(); return undefined; }
     return Promise.resolve(vscode.commands.executeCommand(inPlace, ...args)).then((r) => {
       const view = r && typeof r === 'object' && r.view && typeof r.view === 'object' ? r.view : null;
-      if (view) return { usageDialog: view };
+      /* `link`: the link the dialog was opened by, which its Open session to fix runs (accountOpen). */
+      if (view) return { usageDialog: view, link: { command, args } };
       run();
       return undefined;
     }, (err) => { failed(err); run(); return undefined; });
+  }
+
+  /* Open session to fix in the dialog drawn in place: `link`, the link the dialog was opened by (accountLink), not the
+     one at its place in the list now, which may be Log out or another conversation's. It opens the Account and usage
+     of that conversation's chat page, whose Fix sends the fix there, as Claude Code's session list opens the session's
+     own dialog; a link whose dialog is not drawn in place runs nothing. */
+  function accountOpen(link) {
+    const command = link && typeof link.command === 'string' ? link.command : '';
+    if (!IN_PLACE[command]) return undefined;
+    const args = Array.isArray(link.args) ? link.args : [];
+    return Promise.resolve(vscode.commands.executeCommand(command, ...args)).then((r) => {
+      if (r === false) tell('That conversation could not be opened to show its Account and usage.');
+      return r;
+    }, (err) => say(`session list: ${command}: ${(err && err.message) || err}`));
   }
 
   /* ── refreshing ── */
@@ -2522,7 +2537,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
+    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, accountOpen, noticeAction, sweep,
     /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
     missingAgents,
