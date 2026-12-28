@@ -236,3 +236,26 @@ test('its look takes each page\'s own colours, the same rules on every page', ()
   assert.match(chat, /body\[data-look="codex"\]:not\(\.vscode-high-contrast\) \{[^}]*--at-main-button-fill: var\(--cx-accent-fill\);/);
   assert.match(rule('.map-sched-status.tone-bad, .map-sched-out.tone-bad'), /color: var\(--vscode-errorForeground\);/, 'a task in trouble in the theme\'s error colour');
 });
+
+test("a task's number comes before its name on its card, keeps its room, and starts its hover text; the card over the message box names the task by it", () => {
+  const card = ST.mapItems([row({ number: 3 })], { el, metaParts, acting: new Set() })[0].find(has('map-card'));
+  const line = card.find(has('map-line'));
+  assert.deepEqual(line.children.map((c) => [c.className, c.textContent]), [['map-dot dot-timer', ''], ['map-sched-num', '#3'], ['map-name', 'Morning triage']],
+    'the dot, the number, then the name');
+  assert.match(card.title, /^#3 Morning triage\n/, 'its hover text starts with its number and its name');
+  const none = ST.mapItems([row({ number: 0 }), row({ key: 'schedule:a2a2a2a2a2a2', id: 'a2a2a2a2a2a2', number: '3' })], { el, metaParts, acting: new Set() });
+  assert.deepEqual(none.map((x) => [x.find(has('map-sched-num')), x.find(has('map-card')).title.split('\n')[0]]), [[null, 'Morning triage'], [null, 'Morning triage']],
+    'no number for a task that holds none, nor for one that is not a whole number');
+  const css = fs.readFileSync(path.join(MEDIA, 'scheduled-tasks.css'), 'utf8');
+  assert.match(css, /\.map-sched-num \{[^}]*flex: 0 0 auto;/, 'the number keeps its room while the name is cut short');
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const part = ST.create({ api: { postMessage: () => {} }, el, dock, form, joined: [] });
+  const ask = { id: 'a7a7a7a7a7a7', revision: 1, number: 4, name: 'From the model', prompt: 'p', made: 'made', by: { title: '', self: true }, schedule: 'Every 30 minutes', zone: 'UTC',
+    next: [], local: [], localZone: '', target: '', catchUp: true, whenClosed: true, expires: '', permission: '' };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const box = dock.find(has('task-ask'));
+  assert.deepEqual([box.find(has('task-ask-title')).textContent, box.getAttribute('aria-label')],
+    ['Approve the scheduled task #4 "From the model"?', 'Scheduled task waiting for your approval: #4 From the model']);
+});

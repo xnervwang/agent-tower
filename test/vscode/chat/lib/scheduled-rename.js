@@ -48,7 +48,8 @@ async function run(t) {
     if (!task) return;
     /* A model's task for the same conversation, waiting for approval. */
     const asked = Object.assign({}, task, { id: MODEL, name: 'Model asked', createdBy: { kind: 'model', key }, approval: { state: 'pending', revision: 1, at: 0 }, revision: 1 });
-    delete asked.format; delete asked.writer;
+    /* Without the number the copy would carry: the host gives it one of its own (2). */
+    delete asked.format; delete asked.writer; delete asked.number;
     store.put(asked, { status: 'pending', pausedReason: 'approval-needed', nextDueAt: 0, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
     /* The view reads the list again once shown again. */
     let f = await k.view();
@@ -99,7 +100,7 @@ async function run(t) {
     // N3. Save in the form opened before the rename.
     if (ef) {
       await k.fill(ef, { name: `${TASK}, saved` });
-      const saved = await k.save(ef, `Edit "${TASK}"`);
+      const saved = await k.save(ef, `Edit #${task.number} "${TASK}"`);
       const after = saved ? await until(() => { const x = store.task(task.id); return x && x.name === `${TASK}, saved` ? x : null; }, 15000) : null;
       check(!!after && after.target.title === NEW, `${NAME}: Save in the form opened before the rename saves, with no word of a conflict, and the task keeps the new title`,
         after || (await k.readForm(ef)));

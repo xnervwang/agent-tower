@@ -104,6 +104,19 @@
  * conversation a task sends to (target.title), when it was renamed: shown only, so the task keeps its revision and
  * its approval, and a form opened on it before saves as it would have.
  *
+ * Numbers. Each task has a number (`number`), a positive whole number for the user to know it by in the view and to
+ * name it to a model, which every list and message that names the task shows; its id stays what everything else goes
+ * by. A new task takes the least number no task in the store holds, another machine's included, so that the number of a
+ * task deleted (by the user's Delete, or a one-time task removed days after it ran) goes to the next new one. Only this
+ * host gives numbers, in a request or a pass, each made whole before the next begins. A task that holds none (one an
+ * earlier build made, which knows no numbers; it keeps a number it finds, as it writes a task back whole) is given the
+ * least number free at the next pass or list, those that hold none in the order they were made (createdAt, then id), a
+ * number already held left as it is. Two tasks of one number (two hosts that made one at once, on two machines that share
+ * the store) are told apart the same way: the one made first keeps it, and the later, once a host that may change it
+ * looks, takes the least free; until then the lists give the later none. A task this host leaves alone (another
+ * machine's, a newer format's, an agent's not known here) is never numbered here: its own host numbers it. Giving a
+ * number is no change of the task's: its revision, its approval and its change time stay as they are.
+ *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
  * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), onRetire(task, keys)
@@ -205,6 +218,24 @@ const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const TITLE_MAX = 200;
 /* A target without what is only shown of it, for telling whether a change changes what the task does. */
 const acting = (t) => (t && typeof t === 'object' ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'title')) : t);
+
+/* A task's number; 0 for none. */
+const numberOf = (task) => (task && Number.isSafeInteger(task.number) && task.number > 0 ? task.number : 0);
+/* Tasks in the order they were made: by createdAt, then by id. */
+const byAge = (a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+/* The number each of `tasks` holds, by id: its own, unless a task made before it holds it too. */
+function holders(tasks) {
+  const out = new Map(), taken = new Set();
+  for (const t of [...tasks].sort(byAge)) {
+    const n = numberOf(t);
+    if (!n || taken.has(n)) continue;
+    taken.add(n);
+    out.set(t.id, n);
+  }
+  return out;
+}
+/* The least positive whole number not in `taken`. */
+const leastFree = (taken) => { let n = 1; while (taken.has(n)) n++; return n; };
 
 /* The dispatch until one that delivers is given: records the run as done without touching any conversation. */
 const stubDispatch = async () => ({ outcome: 'done', reason: 'dispatch-stub' });
@@ -319,6 +350,30 @@ function createScheduler(deps = {}) {
       queue.splice(queue.indexOf(q), 1);
       if (reason) note(id, q.slot, 'skipped', reason, q.extra);
     }
+  }
+
+  /* ---------- numbers ---------- */
+
+  /* Every task in the store, but one removed while a run of it is under way. */
+  const allTasks = () => store.ids().map((id) => (deleted.has(id) ? null : store.task(id))).filter((t) => t && typeof t.id === 'string');
+
+  /* Gives each task this host may change that holds no number (holders()) the least one free, in the order they were
+     made, and tells the windows; the numbers held afterwards, by id. A task that cannot be written keeps none. */
+  function number(all = allTasks()) {
+    const held = holders(all);
+    const taken = new Set(held.values());
+    for (const task of [...all].sort(byAge)) {
+      if (held.has(task.id) || readOnlyOf(task, store.state(task.id))) continue;
+      const n = leastFree(taken);
+      const next = Object.assign({}, task, { number: n });
+      delete next.format; delete next.writer;
+      try { store.putTask(next); } catch (e) { say(`numbering task ${task.id}: ${(e && e.message) || e}`); continue; }
+      taken.add(n);
+      held.set(task.id, n);
+      say(`task ${task.id} numbered ${n}`);
+      emit(task.id);
+    }
+    return held;
   }
 
   /* ---------- the claim ---------- */
@@ -486,6 +541,7 @@ function createScheduler(deps = {}) {
     on = sw.enabled && sw.runInBackground && !blockedWhy;
     newOn = on && sw.newConversations === true;
     const days = Number(sw.removeOneTimeAfterDays);
+    number();
     beat();
     expireQueue();
     removeSoonest = 0;
@@ -817,6 +873,7 @@ function createScheduler(deps = {}) {
     const tasks = [];
     /* The days a one-time task stays, while tasks are removed after them. */
     const days = on ? store.enabled().removeOneTimeAfterDays : 0;
+    const held = number();
     for (const id of store.ids()) {
       const task = store.task(id);
       if (!task || (model && !ownBy(task, by.key))) continue;
@@ -831,7 +888,7 @@ function createScheduler(deps = {}) {
       /* A one-time task whose run now is its run has no time to come. */
       const next = !readOnly && executable(task) && state.status === 'active' && !(oneShot(task) && Number(state.runNowSlot) > 0) ? time.upcoming(task, now(), 3) : [];
       const removeAt = readOnly ? 0 : removeAtOf(task, state, days);
-      tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}) });
+      tasks.push({ task, state, number: held.get(id) || 0, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}) });
     }
     return { tasks, on, newConversations: newOn, machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
   }
@@ -862,7 +919,9 @@ function createScheduler(deps = {}) {
     const t = now();
     let id = '';
     do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
-    const task = Object.assign({ id, revision: 1, name: fields.name, machine, machineLabel }, fields, {
+    /* The tasks that hold none are numbered first, so that the new one comes after them. */
+    const taken = new Set(number().values());
+    const task = Object.assign({ id, number: leastFree(taken), revision: 1, name: fields.name, machine, machineLabel }, fields, {
       createdBy: model ? { kind: 'model', key: text(by.key, 260) } : { kind: 'user' },
       approval: model ? { state: 'pending', revision: 1, at: 0 } : { state: 'approved', revision: 1, at: t },
       trust: fields.trust || null, createdAt: t, updatedAt: t });
@@ -1147,14 +1206,14 @@ function createScheduler(deps = {}) {
   }
 
   /* Page `page` of task `id`'s history, the page numbers standing on `anchor` runs (0 for all there are), with the
-     task and whether a run of it is under way. */
+     task, its number as the list gives it, and whether a run of it is under way. */
   function history(args) {
     const id = String((args && args.id) || '');
     const task = store.task(id);
     if (!task) return refuse('there is no such task');
     const page = Number.isSafeInteger(args.page) && args.page > 0 ? args.page : 1;
     const anchor = Number.isSafeInteger(args.anchor) && args.anchor > 0 ? args.anchor : 0;
-    return Object.assign({ task, running: running.has(id) || queue.some((q) => q.id === id) }, store.history(id, { page, anchor }));
+    return Object.assign({ task, number: holders(allTasks()).get(id) || 0, running: running.has(id) || queue.some((q) => q.id === id) }, store.history(id, { page, anchor }));
   }
 
   function start() {

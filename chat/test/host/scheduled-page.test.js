@@ -174,3 +174,9 @@ test('every chat page has it, whatever its agent', () => {
   const panelSrc = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(panelSrc, /\* {3}schedules {2}\{ schedules\(\), act\(entry, action\), onDidChange\(fn\) \}/, 'the panel says what the option is');
 });
+
+test("the agent map keeps a task's number, a positive whole number only", () => {
+  const snap = { title: 'T', activity: 'stopped', background: [] };
+  const m = agentMap.mapOf(snap, [], { schedules: [row('a1a1a1a1a1a1', { number: 3 }), row('a2a2a2a2a2a2', { number: 0 }), row('a3a3a3a3a3a3', { number: '4' }), row('a4a4a4a4a4a4')] });
+  assert.deepEqual(m.schedules.map((e) => [e.id, 'number' in e ? e.number : null]), [['a1a1a1a1a1a1', 3], ['a2a2a2a2a2a2', null], ['a3a3a3a3a3a3', null], ['a4a4a4a4a4a4', null]]);
+});

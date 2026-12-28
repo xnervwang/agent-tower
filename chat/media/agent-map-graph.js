@@ -771,7 +771,7 @@
     const timers = [
       ...list(m.scheduled).map((e) => ({ kind: 'scheduled', e, title: str(e.prompt) || W.scheduled, meta: W.scheduled })),
       ...list(m.wakeups).map((e) => ({ kind: 'wakeup', e, title: str(e.prompt) || W.wakeup, meta: [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : ''].filter(Boolean).join(' · ') })),
-      ...list(m.schedules).map((e) => ({ kind: 'schedule', e, title: str(e.name) || W.task, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
+      ...list(m.schedules).map((e) => ({ kind: 'schedule', e, title: `${Number.isSafeInteger(e.number) && e.number > 0 ? `#${e.number} ` : ''}${str(e.name) || W.task}`, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
       ...(m.goal && typeof m.goal === 'object' ? [{ kind: 'goal', e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),
     ];
     for (const t of timers) {

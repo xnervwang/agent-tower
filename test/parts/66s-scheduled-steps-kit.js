@@ -69,6 +69,8 @@ module.exports = async ({ eq, tmp, root }) => {
       V.body(V.model(list, { ...ctx, consent: true, entry: { needed: true, consent: true, state: 'failed', reason: 'denied: no' } })),
       V.body(V.model({ machine: 'm-here', removeOneTimeAfterDays: 3, tasks: [{ task: task('g00000000008', { schedule: { type: 'at', at: '2026-12-01T09:00' } }),
         state: { status: 'done', endedAt: NOW - 60e3 }, removeAt: NOW + 3 * 86400e3, unseen: 0, lastRuns: [] }] }, ctx)),
+      /* A task with its number before its name. */
+      V.body(V.model({ machine: 'm-here', tasks: [{ task: task('n00000000009'), state: { status: 'active' }, number: 3, unseen: 0, lastRuns: [] }] }, ctx)),
     ];
     const start = F.startOf(null, { readerZone: 'UTC', now: NOW });
     const choice = { key: 'opencode\ns1', sourceId: 'opencode', sessionId: 's1', engine: 'opencode', title: 'Conversation', cwd: '/w/ws', agent: 'OpenCode', here: true };
@@ -91,7 +93,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const runs = Array.from({ length: 12 }, (_, i) => ({ runId: `a-${i}`, slot: NOW - i * 60e3, n: 1, outcome: 'done', summary: 'All green.', dispatchedAt: NOW - i * 60e3, endedAt: NOW - i * 60e3 + 1000, seen: true }));
     for (const answer of [{ task: task('a00000000001'), rows: runs, total: 120, anchor: 120, newer: 0, page: 2, pages: 3, size: 50 },
       { task: task('a00000000001'), rows: [], total: 0, anchor: 0, newer: 0, page: 1, pages: 1, size: 50 }, { gone: true }]) {
-      pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task' })), 'nonce', 'csp'));
+      pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task', number: 3 })), 'nonce', 'csp'));
     }
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
