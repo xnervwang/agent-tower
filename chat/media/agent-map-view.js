@@ -28,11 +28,12 @@
  * one showing pressed in the colour the pill under the message box has while the view shows, which calls mode(m) with 'graph' or 'table' as it changes; and
  * Dependencies, which calls graph() and opens the dependency graph on this conversation. The canvas keeps the
  * column's room, SIDE_ROOM, at its right inside it, so the picture is laid out in the width left (widthFor of the
- * canvas's width less its padding) and no card or line runs under a button. In a view narrower than SIDE_MIN, where that
- * room would leave the picture's two columns too little, they go to the right end of the bar at the top, as the
- * page's smaller buttons, the switch's cells side by side, onto a line of their own in the bar where it has no room
- * for them beside the title and Show ended; the canvas then has the view's whole width. Where the buttons go follows the
- * view's width, whether it shows the picture or the tables.
+ * canvas's width less its padding) and no card or line runs under a button; a canvas too narrow for the picture's two
+ * columns beside that room takes the picture's narrow layout. Only in a view narrower than SIDE_MIN of a page that draws
+ * no rail at rest (restingRail), where the column would have no rail's place to stand in, do they go to the right end
+ * of the bar at the top, as the page's smaller buttons, the switch's cells side by side, onto a line of their own in
+ * the bar where it has no room for them beside the title and Show ended; the canvas then has the view's whole width.
+ * Where the buttons go follows the view's width and the rail, whether the view shows the picture or the tables.
  *
  * create({ middle, pick, answer, back, graph, mode, actions, numbers, facts }) puts the view in `middle` (#middle) and returns
  * { el, update(data), show(on), shown(), select(id), light(id), asks(n), mode(), setMode(m) }; `data` is { map, links,
@@ -53,7 +54,8 @@
   const LIT_CHECK_MS = 400;
   const MIN_SCALE = 0.75;
   /* The room the canvas keeps at its right for the column of the view's buttons (agent-map-view.css .mv-side), and the
-     narrowest view that has the column there: the picture's two columns made smaller to MIN_SCALE take about 405px. */
+     narrowest view that has the column there on a page that draws no rail at rest: the picture's two columns made
+     smaller to MIN_SCALE take about 405px. */
   const SIDE_ROOM = 44;
   const SIDE_MIN = 480;
   /* What the column keeps clear of the bar at the top and of the view's foot, as the rail keeps 4px clear of the log's
@@ -634,13 +636,23 @@
     }
     /* The column's middle last given it (--mv-side-mid), '' for none. */
     let sideMid = '';
-    /* The middle of the conversation's rail (#rail) from the top of the view's box `v`, or null on a page that draws no
-       rail or hides it for want of room over an open request (rail-over.js rail-by): the rail is hidden while the view
-       shows (agent-map-view.css) but keeps its place. */
-    function railMiddle(v) {
+    /* The conversation's rail (#rail) where the page draws it at rest, else null: a page that draws no rail, a rail
+       hidden for want of room over an open request (rail-over.js rail-by), and the rail of a page of the panel's look
+       400px wide or narrower, drawn only while it is in use (rail-peek.js RAIL_NARROW, claude-row-look.css). The rail
+       is hidden while the view shows (agent-map-view.css) but keeps its place. */
+    function restingRail() {
       const rail = doc && typeof doc.getElementById === 'function' ? doc.getElementById('rail') : null;
       if (!rail || typeof rail.getClientRects !== 'function' || !rail.getClientRects().length) return null;
       if (rail.classList && rail.classList.contains('rail-by')) return null;
+      const peek = root.RailPeek && root.RailPeek.RAIL_NARROW;
+      const look = doc.body && doc.body.dataset ? doc.body.dataset.look : '';
+      if (peek && look === 'panel' && typeof root.matchMedia === 'function' && root.matchMedia(peek).matches) return null;
+      return rail;
+    }
+    /* The middle of the resting rail from the top of the view's box `v`, or null where there is none. */
+    function railMiddle(v) {
+      const rail = restingRail();
+      if (!rail) return null;
       const r = rail.getBoundingClientRect();
       return r.height > 0 ? r.top + r.height / 2 - v.top : null;
     }
@@ -658,10 +670,12 @@
       const lo = under + SIDE_EDGE + half, hi = v.height - SIDE_EDGE - half;
       return mid === null || lo > hi ? centre : Math.min(Math.max(mid, lo), hi);
     }
-    /* The view's buttons over the canvas's right end, where the rail stands, in a view SIDE_MIN wide or wider; else at
-       the right end of the bar at the top. */
+    /* The view's buttons over the canvas's right end, where the rail stands, wherever the page draws its rail at rest
+       or the view is SIDE_MIN wide or wider; else, in a narrower view of a page that shows no rail, at the right end of
+       the bar at the top. The canvas keeps the column's room either way, and in a view too narrow for the picture's two
+       columns beside that room the picture takes its narrow layout (resized). */
     function placeSide() {
-      const up = view.clientWidth > 0 && view.clientWidth < SIDE_MIN;
+      const up = view.clientWidth > 0 && view.clientWidth < SIDE_MIN && !restingRail();
       const into = up ? headEl : body;
       if (side.parentNode !== into) into.append(side);
       side.classList.toggle('mv-side-up', up);

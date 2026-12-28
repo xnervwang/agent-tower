@@ -203,9 +203,26 @@ test('the column\'s middle is the rail\'s, read on the rail from the view\'s top
   railShown = false;
   assert.equal(at(), '315px', 'a page with no rail: halfway down the room under the bar');
   railShown = true;
-  el.width = MV.SIDE_MIN - 1;
-  assert.equal(at(), undefined, 'up in the bar: no middle of its own');
+  /* Narrower than SIDE_MIN, the column stays at the rail's place wherever the page draws its rail at rest. */
+  el.width = MV.SIDE_MIN - 60;
+  root.document.body.dataset.look = 'panel';
+  let narrowPage = false;
+  root.RailPeek = { RAIL_NARROW: '(max-width: 400px)' };
+  root.matchMedia = (q) => ({ matches: q === '(max-width: 400px)' && narrowPage });
+  assert.equal(at(), '343px', 'a page 420px wide draws its rail at rest: the column at its middle');
+  assert.match(el.className, /\bmv-side-right\b/, 'with the column\'s room kept');
+  assert.ok(body.children.includes(side), 'over the canvas, not in the bar at the top');
+  narrowPage = true;
+  assert.equal(at(), undefined, 'a page of the panel\'s look 400px wide or narrower draws its rail only in use: up in the bar, no middle of its own');
   assert.doesNotMatch(el.className, /\bmv-side-right\b/, 'and the canvas has the view\'s whole width');
+  assert.ok(head.children.includes(side), 'in the bar at the top');
+  root.document.body.dataset.look = 'codex';
+  assert.equal(at(), '343px', 'a Codex page draws its rail at rest at that width too: the column at its middle');
+  railBy = true;
+  assert.equal(at(), undefined, 'its rail hidden for want of room over a request: up in the bar');
+  railBy = false;
+  railShown = false;
+  assert.equal(at(), undefined, 'a page with no rail: up in the bar');
 });
 
 test('in a view narrower than SIDE_MIN the buttons go to the right end of the bar at the top, and back over the canvas in a wider one', () => {

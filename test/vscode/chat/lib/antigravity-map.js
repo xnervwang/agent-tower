@@ -14,10 +14,14 @@
  * whose Work left running section has Antigravity's note on its heading. Nothing is stopped: a click on the greyed Stop
  * sends the host nothing. With the tables showing, the view's column of buttons stands where the conversation's rail
  * stood, at the left of the scroll bar down the page's right edge, its middle and its right edge the rail's within 1 px
- * (lib/agent-map-view.js readSide, sideFaults). The channel and the tab are put back.
+ * (lib/agent-map-view.js readSide, sideFaults). So is the view of an Antigravity conversation in the secondary side bar,
+ * as wide as the side bar opens and as wide as the editor area (lib/agent-map-view.js sideBarCells): the buttons up in
+ * the bar at the top where the page is narrow enough to draw its rail only in use. The readings are written to
+ * antigravity-side-align.json in the run's folder. The channel, the tab and the side bar are put back.
  */
 const MAP_DIALOG = require('./map-dialog');
 const AMV = require('./agent-map-view');
+const fs = require('fs');
 const path = require('path');
 const agy = require('./agy');
 
@@ -51,9 +55,10 @@ function readMap() {
       return { key: it.dataset.key || '', words: t(it).slice(0, 200), stop: b ? { tip: b.title, off: b.getAttribute('aria-disabled') === 'true' || b.classList.contains('off'), disabled: b.disabled } : null }; }) : [] };
 }
 
-/* t: { page, call, check, shot, until, sleep, root } */
+/* t: { page, call, check, shot, until, sleep, root, out } */
 async function run(t) {
   const { page, check, shot, until, sleep, root } = t;
+  AMV.ALIGN.length = 0;
   const k = agy.kit(t);
   const was = await k.was();
   let id = '';
@@ -101,9 +106,19 @@ async function run(t) {
     await MAP_DIALOG.leave(f).catch(() => {});
     await f.evaluate(post, { type: 'agentMap', shown: false });
     await sleep(300);
+
+    // The same page in the secondary side bar: a conversation of its own, one message and the same map.
+    const SAID = 'Leave a run going in the side bar.';
+    await AMV.sideBarCells(t, { engine: 'antigravity', label: 'Antigravity', prepare: async (sf) => {
+      await k.send(sf, `text ${SAID}`);
+      if (!(await until(() => k.answered(SAID), 20000, 300))) return false;
+      await sf.evaluate(post, map);
+      return !!(await until(async () => { const x = await sf.evaluate(readMap).catch(() => null); return x && x.pill ? x : null; }, 5000, 100));
+    } });
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
+    if (t.out) fs.writeFileSync(path.join(t.out, 'antigravity-side-align.json'), JSON.stringify(AMV.ALIGN, null, 1));
   }
 }
 
