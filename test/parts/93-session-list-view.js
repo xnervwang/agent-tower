@@ -208,6 +208,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         [[59, 4.62], [72, 4.66], [70, 10.02], [70, 5.49], [99, 4.66]],
       'a dimmed title keeps 4.5:1 against the list');
       eq([Math.round(page.contrastOf([255, 255, 255], [0, 0, 0]) * 100) / 100, page.contrastOf([24, 24, 24], [24, 24, 24])], [21, 1], 'contrastOf() gives 21 for white on black and 1 for a colour on itself');
+      const notice = 'OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.';
+      const parts = typeof page.noteParts === 'function' ? page.noteParts(notice) : [];
+      const brokenAt = (ps) => ps.map((x) => (x.wbr ? '|' : x.text)).join('');
+      eq([brokenAt(parts), parts.map((x) => x.text || '').join('') === notice, brokenAt(typeof page.noteParts === 'function' ? page.noteParts('Claude Code 2.1.358 is not supported yet.') : [])],
+        ['OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.|chat.|opencode.|path.', true,
+          'Claude Code 2.1.358 is not supported yet.'],
+        'a note under the New bar may break a setting\'s name after each of its dots, its words unchanged, and nowhere else: not after a sentence\'s full stop nor inside a version');
     }
     view.say({ kind: 'ready' });
     await wait(0);

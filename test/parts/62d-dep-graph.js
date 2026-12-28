@@ -97,10 +97,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const card = { key: A, sessionId: A, title: 'Add CSV export', where: { kind: 'window', label: 'proj' }, dot: 'working', doing: 1, waitsUser: 2, waitsUnknown: 1, waitedBy: 3,
     subagents: 2, supervisor: true, last: 'Wrote the exporter', lastAt: t(14, 5), rows: [{ number: '1', title: 'Write the exporter', state: 'doing' }, { number: '2', title: 'Column order', state: 'waiting' }] };
   eq(page.cardTip(card, wEn, t(14, 30)).split('\n'), ['Add CSV export', 'window proj', 'working', 'Rows: 1 doing, 1 waiting', '1. Write the exporter', '2 rows wait on your answer',
-    '1 rows wait on a conversation the plan does not name', '3 rows of other conversations wait on it', '2 subagents running', 'Supervises other conversations', 'Latest, 14:05: Wrote the exporter'],
+    '1 row waits on a conversation the plan does not name', '3 rows of other conversations wait on it', '2 subagents running', 'Supervises other conversations', 'Latest, 14:05: Wrote the exporter'],
   'a card\'s hover says all the model has of it: where, its state, its rows, what each badge counts, who waits on it, its subagents and its latest line with its time');
-  eq(page.othersTip({ count: 3, waitsUser: 1, titles: ['Budget alerts', 'Docs site refresh'] }, wEn).split('\n'), ['3 more · 1 wait on you', 'A click draws them all', 'Folded into this box:', 'Budget alerts', 'Docs site refresh', '\u2026'],
+  eq(page.othersTip({ count: 3, waitsUser: 1, titles: ['Budget alerts', 'Docs site refresh'] }, wEn).split('\n'), ['3 more · 1 waits on you', 'A click draws them all', 'Folded into this box:', 'Budget alerts', 'Docs site refresh', '\u2026'],
     'the more box\'s hover: its words whole, what a click does, and the titles folded into it');
+  eq(page.cardTip({ ...card, rows: [], doing: 0, waitsUser: 1, waitsUnknown: 2, waitedBy: 1, subagents: 1, supervisor: false, last: '' }, wEn, t(14, 30)).split('\n').slice(2),
+    ['working', '1 row waits on your answer', '2 rows wait on a conversation the plan does not name', '1 row of other conversations waits on it', '1 subagent running'],
+    'a count of one reads in the singular: 1 row waits, 1 subagent');
+  eq([page.othersText({ count: 2, waitsUser: 2 }, wEn), page.othersText({ count: 2, waitsUser: 0 }, wEn),
+    page.edgeTips({ kind: 'wait', from: A, to: B, count: 1, rows: [] }, (k) => k, wEn).countTip], ['2 more · 2 wait on you', '2 more', '1 row waits'],
+    'the more box and a line\'s count in the plural for more than one, in the singular for one');
   const named = (k) => ({ [A]: 'Add CSV export', [B]: 'Review' }[k] || k);
   eq([page.edgeTips({ kind: 'wait', from: A, to: B, count: 2, mutual: true, rows: [{ number: '2', title: 'Rounding' }] }, named, wEn),
     page.edgeTips({ kind: 'manage', from: B, to: A, lead: false, rows: [] }, named, wEn).tip],

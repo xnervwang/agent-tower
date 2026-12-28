@@ -180,6 +180,11 @@ body.cx-tl .question.q-async:has(> .cx-ask-text) > .q-self {
 .cx-ask-own::placeholder {
   color: var(--muted);
 }
+/* A placeholder wider than the box ends in an ellipsis, as the box for other words on a request card does
+   (chat-look.css), rather than in the middle of a word. Words typed in are not cut. */
+.cx-ask-own:placeholder-shown {
+  text-overflow: ellipsis;
+}
 .cx-ask-skip, .cx-ask-send {
   flex: none;
   padding: 3px 10px;
