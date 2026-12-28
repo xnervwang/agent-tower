@@ -1737,7 +1737,6 @@ async function subagentEvents(file, priced, seen = () => {}, meta = null) {
  * `text` is what the message's userMessage shows (typedMessage()).
  */
 async function userMessagesOf(file, { upTo = '', through = '', figures = null } = {}) {
-  if (!through) return typedLately(file, { upTo, figures });
   const typed = [];
   /* `through` may name a record that is not a typed message: the messages after its line are left out. */
   const last = through ? `"uuid":"${through}"` : '';
@@ -1758,154 +1757,10 @@ async function userMessagesOf(file, { upTo = '', through = '', figures = null } 
       typed.push({ r });
     });
   } catch (_) { /* gone */ }
-  return typedOut(typed, { leaf, parents, upTo, figures });
-}
-
-/* What userMessagesOf() gives of typed records `typed`, as read with `leaf` and `parents`. */
-function typedOut(typed, { leaf, parents, upTo, figures }) {
-  const out = upToRecord(activeBranch(typed, { leaf, parents }), upTo).map(({ r }) => ({ messageId: r.uuid || '',
-    text: typeof r[SHOWN] === 'string' ? r[SHOWN] : shownText(userText(shownContentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
+  const out = upToRecord(activeBranch(typed, { leaf, parents }), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(shownContentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;
-}
-
-/*
- * What userMessagesOf() reads of each transcript read lately without `through`, so that one that has grown is read
- * only from where the last reading stopped: by file, the file's dev, ino, size and mtimeMs then, the offset `pos` after
- * the last line end read (a last line still being written is left for the next reading), the offset `from` that
- * reading began at, the TAIL_BYTES bytes before `pos`, and the typed records, parents and leaf gathered up to `pos`. A
- * transcript grows only by lines added at its end; one that is another file now (a rewind or a copy writes a new one),
- * shorter, changed without growing, or whose bytes before `pos` differ (written again in place) is read again from its
- * start. The latest TYPED_KEEP files are kept. Readings of one file wait for each other, so that two cannot add the
- * same lines.
- */
-const TYPED_KEEP = 4;
-const TAIL_BYTES = 256;
-const typedRead = new Map();
-const typedTurns = new Map();
-/* A typed record kept between readings holds only what activeBranch() and typedOut() read, so that it does not keep a
-   message's images: its text as shown is under SHOWN. */
-const SHOWN = Symbol('shown');
-function slimTyped(r) {
-  const out = { type: 'user', uuid: r.uuid, parentUuid: r.parentUuid, timestamp: r.timestamp };
-  if (typeof r.logicalParentUuid === 'string') out.logicalParentUuid = r.logicalParentUuid;
-  out[TURN] = { origin: 'typed', starts: true };
-  out[SHOWN] = shownText(userText(shownContentOf(r)));
-  return out;
-}
-
-/* Calls take(line) for each line of `file` from offset `from` that ends before offset `size`; resolves with the offset
-   after the last of those line ends, `from` when there is none. A line longer than LINE_MAX is cut as eachLine() cuts
-   it. */
-async function linesUpTo(file, from, size, take) {
-  const fh = await fs.promises.open(file, 'r');
-  try {
-    let carry = Buffer.alloc(0), pos = from, done = from;
-    const buf = Buffer.allocUnsafe(CHUNK);
-    while (pos < size) {
-      const { bytesRead } = await fh.read(buf, 0, Math.min(CHUNK, size - pos), pos);
-      if (!bytesRead) break;
-      const start = pos, kept = carry.length;
-      pos += bytesRead;
-      const data = kept ? Buffer.concat([carry, buf.subarray(0, bytesRead)]) : buf.subarray(0, bytesRead);
-      let at = 0, nl;
-      while ((nl = data.indexOf(0x0a, at)) >= 0) {
-        if (nl > at) take(data.subarray(at, nl));
-        at = nl + 1;
-        done = start + (nl - kept) + 1;
-      }
-      const rest = data.subarray(at);
-      carry = rest.length > LINE_MAX ? rest.subarray(0, HEAD_KEEP) : Buffer.from(rest);
-    }
-    return done;
-  } finally {
-    await fh.close().catch(() => {});
-  }
-}
-
-/* The `n` bytes of `file` from offset `from`, or fewer at its end. */
-async function bytesAt(file, from, n) {
-  const fh = await fs.promises.open(file, 'r');
-  try {
-    const buf = Buffer.alloc(n);
-    let got = 0;
-    while (got < n) {
-      const { bytesRead } = await fh.read(buf, got, n - got, from + got);
-      if (!bytesRead) break;
-      got += bytesRead;
-    }
-    return buf.subarray(0, got);
-  } finally {
-    await fh.close().catch(() => {});
-  }
-}
-
-/* The TAIL_BYTES bytes of `file` before offset `pos`, as latin1; '' at the start. */
-const tailBefore = async (file, pos) => (pos > 0 ? (await bytesAt(file, pos - Math.min(TAIL_BYTES, pos), Math.min(TAIL_BYTES, pos))).toString('latin1') : '');
-
-function typedLately(file, opts) {
-  const run = (typedTurns.get(file) || Promise.resolve()).then(() => readTypedLately(file, opts));
-  const settled = run.then(() => {}, () => {});
-  typedTurns.set(file, settled);
-  settled.then(() => { if (typedTurns.get(file) === settled) typedTurns.delete(file); });
-  return run;
-}
-
-/* For the tests: where the last reading of `file` began and stopped, and the size it saw, or null for one not kept. */
-function typedReadOf(file) {
-  const c = typedRead.get(file);
-  return c ? { from: c.from, pos: c.pos, size: c.size } : null;
-}
-
-async function readTypedLately(file, { upTo, figures }) {
-  let st;
-  try { st = await fs.promises.stat(file); } catch (_) { typedRead.delete(file); return []; }
-  let c = typedRead.get(file);
-  let same = !!c && c.dev === st.dev && c.ino === st.ino && st.size >= c.size && !(st.size === c.size && st.mtimeMs !== c.mtimeMs);
-  if (same && st.size > c.pos && c.pos > 0) same = await tailBefore(file, c.pos).then((t) => t === c.tail, () => false);
-  if (!same) c = { dev: st.dev, ino: st.ino, size: 0, mtimeMs: 0, pos: 0, from: 0, tail: '', typed: [], parents: new Map(), leaf: '' };
-  typedRead.delete(file);
-  let whole = true;
-  if (st.size > c.pos) {
-    c.from = c.pos;
-    try {
-      c.pos = await linesUpTo(file, c.pos, st.size, (line) => {
-        const named = leafOn(line);
-        if (named !== null) c.leaf = named;
-        noteParent(c.parents, line);
-        if (line.indexOf('"type":"user"') < 0 || line.indexOf('"type":"tool_result"') >= 0) return;
-        const r = parse(line.toString('utf8'));
-        if (originOf(r) !== 'typed' || !startsTurn(r)) return;
-        c.typed.push({ r: slimTyped(r) });
-      });
-      c.tail = await tailBefore(file, c.pos);
-    } catch (_) { whole = false; }
-  }
-  if (whole) {
-    Object.assign(c, { size: st.size, mtimeMs: st.mtimeMs });
-    typedRead.set(file, c);
-    while (typedRead.size > TYPED_KEEP) typedRead.delete(typedRead.keys().next().value);
-  }
-  /* A last line with no line end after it that is a whole record counts in this reading, as in eachLine()'s, and is
-     read again with its line end next time; one still being written does not parse. */
-  let { typed, leaf, parents } = c;
-  if (whole && st.size > c.pos && st.size - c.pos <= LINE_MAX) {
-    const tail = await bytesAt(file, c.pos, st.size - c.pos).catch(() => null);
-    const r = tail && tail.length ? parse(tail.toString('utf8')) : null;
-    if (r && typeof r === 'object') {
-      const named = leafOn(tail);
-      if (named !== null) leaf = named;
-      const extra = new Map();
-      noteParent(extra, tail);
-      if (extra.size) {
-        const base = c.parents;
-        parents = { has: (u) => extra.has(u) || base.has(u), get: (u) => (extra.has(u) ? extra.get(u) : base.get(u)), size: base.size + extra.size };
-      }
-      if (tail.indexOf('"type":"user"') >= 0 && tail.indexOf('"type":"tool_result"') < 0 && originOf(r) === 'typed' && startsTurn(r)) typed = typed.concat([{ r: slimTyped(r) }]);
-    }
-  }
-  return typedOut(typed, { leaf, parents, upTo, figures });
 }
 
 /*
@@ -1995,5 +1850,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, typedReadOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, TURN, turnOf, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, TURN, turnOf, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

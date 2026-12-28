@@ -56,10 +56,7 @@ function activate(context) {
     modelCalls: [],
     /* configure({ notInstalled: true }) says Codex's program is not installed here; with foundOnLook, the next look the
        core asks for (agentTower newAgent.onDidWantAgents), counted in `looks`, finds it. */
-    notInstalled: false, foundOnLook: false, looks: 0,
-    /* Each conversation's record as userMessages() gives it: the answers it took (outcome submitted), after the messages
-       configure({ records: { <session id>: [{ text, at }] } }) puts in it as sent from another window. */
-    records: {}, taken: {} };
+    notInstalled: false, foundOnLook: false, looks: 0 };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
@@ -145,7 +142,7 @@ function activate(context) {
     /* configure({ supervise: true }) offers its conversations as supervisors too, for the Supervisor panel's step. */
     get features() {
       return ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList',
-        'stewardManaged', 'setModel', 'userMessages'].concat(state.supervise ? ['supervise'] : []);
+        'stewardManaged', 'setModel'].concat(state.supervise ? ['supervise'] : []);
     },
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     /* None, so that its rows draw the logo, except while its program is not installed: then the New bar's grey icon
@@ -176,10 +173,8 @@ function activate(context) {
     canDeliver: (id) => (state.canDeliver === 'tabs' ? panels.has(id) : state.canDeliver),
     deliverAnswer: async (id, text, opts) => {
       state.answers.push({ sessionId: id, text, deliveryId: opts && opts.deliveryId });
-      if (state.outcome && state.outcome.outcome === 'submitted') (state.taken[id] = state.taken[id] || []).push({ text, at: Date.now() });
       return state.outcome;
     },
-    userMessages: async (id) => [...(state.records[id] || []), ...(state.taken[id] || [])].sort((a, b) => a.at - b.at),
     planNotice: () => state.notice,
     onDidChangePlanNotice: noticeChanged.event,
     /* Messages: this agent has the shared command and no channel of its own, and says a conversation made a request when
