@@ -4641,6 +4641,7 @@ function start(context, log, gate, channel, core) {
     onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
     isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
+    userMessages: (id) => require('./src/host/user-messages').userMessagesOf(id, { backend, manager }),
     planDir: () => workplan.planDir(),
     planPath: (id) => workplan.planPath(id),
     brief: () => plan.brief(),

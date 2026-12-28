@@ -14,6 +14,10 @@ module.exports = {
     await answer.locator('#send').click();
     const said = await until(async () => { const s = await answerSays(answer); return /^Not sent: no VS Code window with this conversation open took it\. Copied to the clipboard\.$/.test(s.status) && s; }, 40000, 500);
     check(!!said, 'when no window takes an answer in 15 seconds, the view says it was not sent and copies it to the clipboard', said || await answerSays(answer));
+    const listed = await answerLog(answer);
+    const end = listed.items.slice(-1)[0];
+    check(!!end && end.text === 'From the hotfix branch.' && /^\d\d:\d\d · Not sent; copied to the clipboard$/.test(end.when) && end.failed,
+      'the list has it last, in red, saying it was not sent and is on the clipboard', listed);
     const fits = await answerFits(answer);
     check(fitsWide(fits), 'that line too takes at least half the view, and nothing runs past the view\'s edge', fits);
     const clip = await call('return vscode.env.clipboard.readText();');

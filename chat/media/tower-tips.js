@@ -276,6 +276,10 @@
       en: ['Set Chat: Transcript Width to full to fill the tab or panel.'],
       zh: ['把 Chat: Transcript Width 设成 full，对话记录占满整个标签页或面板。'],
       'zh-tw': ['把 Chat: Transcript Width 設成 full，對話記錄佔滿整個分頁或面板。'] }),
+    tip('answer-log', 'conversations-panel.md#your-answers', ['workPlan', 'conversationsView'], {
+      en: ['Answer lists each answer you sent and what became of it.'],
+      zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],
+      'zh-tw': ['Answer 裡列出你對這個問題發過的每則回答，以及它有沒有送出。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

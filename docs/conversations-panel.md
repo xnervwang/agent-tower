@@ -77,9 +77,9 @@ You can switch questions and come back to what you typed. While the window stays
 
 The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
 
-Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` under the `Row N` line and on the status line (see [What the status line says](#what-the-status-line-says)).
+Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If `Your answers` is visible, the list stays and the same message appears at the top of the list. If no answers are listed, you see the message under the `Row N` line.
 
-If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer.
+If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer. As with a different question, the list starts empty and shows answers sent since the row asked it this time. If the question repeats while an answer is still on its way, that answer stays in the list.
 
 ### What the status line says
 
@@ -95,6 +95,29 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 | `Not sent: <reason>. Copied to the clipboard.` | `<reason>` varies; for a stopped conversation that couldn't open, see the reasons below |
 | `Handed over at 14:05, and whether it arrived is not known. Look in the conversation before sending it again; the answer is kept here.` | A window took it, and no outcome came back. It may still arrive, so it is not copied, and it stays in the box |
 | `Not sent: it could not be handed over. Copied to the clipboard.` | Agent Tower could not pass the answer on to any window; your answer is on the clipboard |
+
+### Your answers
+
+You see `Your answers` below `Row details` and above the answer box when there's at least one answer to this question. The oldest answer is at the top and the newest at the bottom. Once the list grows past about six lines, you can scroll it without moving the answer box.
+
+The line above each answer's text shows the time and what happened to the answer. Times are in your time zone, as on the status line.
+
+| Line above the answer | What it means |
+| --- | --- |
+| `14:05 · Sent` | The conversation has the answer as a message. |
+| `14:05 · Sent, passed on by "<title>"` | The [supervisor conversation](supervisor.md) named in quotes passed the answer on to this conversation as a separate message in the same form as an answer you send from **Answer**. |
+| `14:05 · In the conversation's input box, not sent` | The answer is waiting in the conversation's input box. Send it from there. |
+| `14:05 · Not sent; copied to the clipboard` | Your answer didn't reach the conversation and is on your clipboard. You see this line in red for any [status line](#what-the-status-line-says) message that starts with `Not sent`. |
+| `14:05 · Handed over; whether it arrived is not known` | A window took the answer but didn't report whether it arrived. The line changes to `Sent` once the answer appears in the conversation's record. |
+| `14:05 · Sending...` or `14:05 · Opening the conversation...` | Your answer is on its way. |
+
+Answers listed from the conversation's record show as `Sent`. These include answers sent from other VS Code windows on this machine and answers a supervisor passed on. An answer you sent from this window appears only once, even after it's in the record.
+
+If an answer wasn't sent or is still in the conversation's input box, it's listed only in the window where you tried to send it. Once you send a waiting answer from that box, it shows as `Sent` in the other windows too. After you reload the window, **Answer** uses the record to list only the answers that reached the conversation.
+
+**Answer** checks the record when you open the question or when the conversation has been active since the last check. It also checks after you get a result for an answer you sent and when the row stops asking the question. It checks at most once every 5 seconds.
+
+Claude Code, Codex and OpenCode conversations make their records available to **Answer**. An Antigravity conversation does so only while you have it open in this window.
 
 ## Answer a conversation that is in another window or not running
 
@@ -157,7 +180,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## Restricted Mode
 
-In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box and **Send** are disabled. Suggestions from a supervisor don't appear in the box.
+In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box and **Send** are disabled. Suggestions from a supervisor don't appear in the box. **Answer** doesn't read the conversation's record in this mode, so `Your answers` shows only answers sent from this window.
 
 Once you trust the workspace, you can use **Answer** without reloading the window. See [Restricted Mode](known-limits.md#restricted-mode).
 
@@ -171,7 +194,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
-A conversation added by another extension has a brief, and takes a supervisor's suggested answers, only if that extension supports them. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension has a brief, takes a supervisor's suggested answers, and lists the answers sent to it from other windows, only if that extension supports them. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 ## See also
 
