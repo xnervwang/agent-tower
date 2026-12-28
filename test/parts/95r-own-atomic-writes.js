@@ -13,8 +13,10 @@
 const fs = require('fs');
 const path = require('path');
 
-/* The files that may still write and rename on their own, and how many times each may: none. */
-const LEFT = new Map([]);
+/* The files that may still write and rename on their own, and how many times each may: the keeper of a scheduled
+   command, which is copied alone, by the hash of its bytes, and uses Node's own modules only, so it cannot require
+   src/files.js. */
+const LEFT = new Map([['src/agent-host/command-run.js', 1]]);
 
 /* The lines of `text` with a renameSync call that comes within four lines after a write. */
 function ownWrites(text) {

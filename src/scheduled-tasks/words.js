@@ -8,11 +8,15 @@
  * state and the reason the scheduler gives, and how they write a time.
  *
  *   outcomeOf(run)        { text, tone, why }: tone 'ok', 'busy', 'warn' (it did not run) or 'bad' (it ran and failed,
- *                         or nobody knows how it ended); `why` the reason in words, '' for none
+ *                         or nobody knows how it ended); `why` the reason in words, '' for none. A run of a task that runs
+ *                         a command (one whose record has `command`) says how its command ended: "Exit 0", "Failed: exit
+ *                         code 2", "Program not found: exit code 127", "Ended by SIGSEGV", "Timed out", "Could not
+ *                         start", "Stopped", and its slots skipped in a row counted ("Skipped 5 times")
+ *   durationText(ms)      how long a command ran: "<1 s", "12 s", "1 min 12 s", "2 h 3 min"; '' for none
  *   statusOf(task, state, machine)
  *                         { text, tone, auto }: the state in words ('' for an active task), `auto` true for a pause the
  *                         scheduler made itself
- *   unsuccessful(run)     whether a run's outcome is one the summary counts as not succeeded
+ *   unsuccessful(run)     whether a run's outcome is one the summary counts as not succeeded; a command stopped is not
  *   timeText(ms, tz, now) "Mon, Dec 21, 09:03 PST" in zone `tz`, with the year when it is not `now`'s; '' for no time
  *   frequencyOf(schedule, tz, { lang, now })
  *                         { text, title }: how often a task runs, in the language `lang` (text.js): "Every day at 09:00 ·
@@ -100,6 +104,20 @@ const REASONS = Object.freeze({
   'start-failed': 'the new conversation could not be started',
   'unasked-unconfirmed': 'its new conversations would run every tool without asking, which you have not confirmed',
   'temporary-unsupported': 'its agent cannot start temporary conversations',
+  /* What a task that runs a command says (src/agent-host/schedule-commands.js, src/schedules/scheduler.js). */
+  exit: 'its command ended with an exit code other than 0',
+  'not-found': 'its command\'s program was not found',
+  signal: 'its command was ended by a signal',
+  'cannot-start': 'its command could not start',
+  'registry-failed': 'your user and system environment could not be read from the registry',
+  stopped: 'it was stopped',
+  'keeper-gone': 'the process that ran its command stopped before it recorded the end; processes it started may be left',
+  'command-busy': 'the run before it was still running',
+  'commands-off': 'tasks that run a command are turned off',
+  'not-running': 'no command of this task is running',
+  'wake-unsupported': 'this version of Agent Tower runs a command without waking a conversation',
+  'command-unsupported': 'a model cannot ask for a task that runs a command in this version of Agent Tower',
+  'kind-fixed': 'a task keeps its type; make a new task to change it',
 });
 
 /* A pause after three runs in a row that ended alike (src/schedules/scheduler.js): pausedReason `failures: <class>`, the
@@ -108,10 +126,13 @@ const REASONS = Object.freeze({
 function failuresText(cls) {
   if (cls === 'waiting-approval') return `it was skipped three times in a row because ${REASONS['waiting-approval']}`;
   if (cls === 'timeout') return 'it timed out three times in a row';
+  if (/^signal /.test(String(cls))) return `its command was ended by ${String(cls).slice(7)} three times in a row`;
   if (!cls || cls === 'failed') return REASONS.failures;
   return `${REASONS.failures} (${typeof REASONS[cls] === 'string' ? REASONS[cls] : cls})`;
 }
 
+/* The reasons whose detail says no more than their words. */
+const SAID = new Set(['command-busy']);
 function reasonText(reason) {
   const s = String(reason || '').trim();
   if (!s) return '';
@@ -119,7 +140,7 @@ function reasonText(reason) {
   const word = i < 0 ? s : s.slice(0, i).trim(), detail = i < 0 ? '' : s.slice(i + 1).trim();
   if (word === 'failures') return failuresText(detail);
   const known = REASONS[word];
-  return known ? (detail ? `${known} (${detail})` : known) : s;
+  return known ? (detail && !SAID.has(word) ? `${known} (${detail})` : known) : s;
 }
 
 const OUTCOMES = Object.freeze({
@@ -134,11 +155,52 @@ const OUTCOMES = Object.freeze({
 });
 const UNSUCCESSFUL = new Set(['failed', 'timeout', 'unknown', 'waiting-approval', 'skipped', 'discarded']);
 
+function durationText(ms) {
+  const s = Math.round(Math.max(0, Number(ms) || 0) / 1000);
+  if (!(Number(ms) > 0)) return '';
+  if (Number(ms) < 1000) return '<1 s';
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}
+
+/* How a command's run ended, in words, for a record that has `command`; null for another. */
+function commandOutcome(run) {
+  const c = run && run.command && typeof run.command === 'object' ? run.command : null;
+  if (!c) return null;
+  const word = String(run.reason || '').split(':')[0].trim();
+  const detail = String(run.reason || '').split(':').slice(1).join(':').trim();
+  const code = Number.isInteger(c.exitCode) ? c.exitCode : null;
+  switch (run.outcome) {
+    case 'dispatched': return { text: 'Running', tone: 'busy', why: '' };
+    case 'done': return { text: `Exit ${code === null ? 0 : code}`, tone: 'ok', why: '' };
+    /* Its own reason says the time limit: "the command ran longer than 30 minutes and was stopped". */
+    case 'timeout': return { text: 'Timed out', tone: 'bad', why: detail };
+    case 'skipped': {
+      const n = Number(c.count) || 1;
+      return { text: n > 1 ? `Skipped ${n} times` : 'Skipped', tone: 'warn', why: reasonText(run.reason) };
+    }
+    case 'failed':
+      if (word === 'exit') return { text: `Failed: exit code ${code === null ? detail.replace(/^code /, '').split(',')[0] : code}`, tone: 'bad', why: /ended by a signal/.test(detail) ? 'it may mean it was ended by a signal' : '' };
+      if (word === 'not-found') return { text: `Program not found: exit code ${code === null ? detail.replace(/^exit code /, '') : code}`, tone: 'bad', why: '' };
+      if (word === 'signal') return { text: `Ended by ${detail || c.signal || 'a signal'}`, tone: 'bad', why: '' };
+      if (word === 'stopped') return { text: 'Stopped', tone: 'warn', why: detail };
+      if (word === 'cannot-start' || word === 'env-failed' || word === 'registry-failed') return { text: 'Could not start', tone: 'bad', why: reasonText(run.reason) };
+      return null;
+    default: return null;
+  }
+}
+
 function outcomeOf(run) {
+  const c = commandOutcome(run);
+  if (c) return c;
   const o = OUTCOMES[run && run.outcome] || { text: String((run && run.outcome) || 'Unknown'), tone: 'bad' };
   return { text: o.text, tone: o.tone, why: reasonText(run && run.reason) || o.why || '' };
 }
-const unsuccessful = (run) => !!run && UNSUCCESSFUL.has(run.outcome);
+/* A command the user stopped (Stop, Delete, the setting, Stop Background Conversations) did not fail. */
+const unsuccessful = (run) => !!run && UNSUCCESSFUL.has(run.outcome) && !(run.command && String(run.reason || '').split(':')[0].trim() === 'stopped');
 
 /* An active task says nothing; a pause the user made says Paused. */
 function statusOf(task, state, machine = '') {
@@ -294,4 +356,4 @@ function labelOf(name, number) {
   return Number.isSafeInteger(number) && number > 0 ? `#${number} ${named}` : named;
 }
 
-module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, frequencyOf, removalText, labelOf, REASONS };
+module.exports = { outcomeOf, durationText, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, frequencyOf, removalText, labelOf, REASONS };

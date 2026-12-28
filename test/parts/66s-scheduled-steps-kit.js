@@ -95,6 +95,14 @@ module.exports = async ({ eq, tmp, root }) => {
       { task: task('a00000000001'), rows: [], total: 0, anchor: 0, newer: 0, page: 1, pages: 1, size: 50 }, { gone: true }]) {
       pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task', number: 3 })), 'nonce', 'csp'));
     }
+    /* One that runs a command, its run with a log, and the form with Type and the command's fields. */
+    const cmdTask = task('f00000000009', { kind: 'command', target: { kind: 'none' }, prompt: '', command: { line: 'make check', cwd: '/w/ws', timeoutMinutes: 30, origin: 'user' } });
+    const cmdList = { machine: 'm-here', commands: true, kinds: ['prompt', 'command'], tasks: [{ task: cmdTask, state: { status: 'active' }, unseen: 0,
+      lastRuns: [{ runId: 'c-1', outcome: 'done', reason: null, summary: 'ok', seen: true, dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3, command: { exitCode: 0, activeMs: 1200, log: '/w/c-1.log', logGone: false } }] }] };
+    pages.push(V.body(V.model(cmdList, { ...ctx, open: new Set(['f00000000009']) })));
+    pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start: { ...start, kind: 'command', line: 'make check', cwd: '/w/ws', timeout: 30 }, choices: [choice], missing: null,
+      zones: ['UTC'], preview, error: '', commandsOn: true, folders: [{ path: '/w/ws', here: true }] }), 'nonce', 'csp'));
+    pages.push(H.shell(H.pageHtml(H.pageModel({ task: cmdTask, rows: cmdList.tasks[0].lastRuns, total: 1, anchor: 1, newer: 0, page: 1, pages: 1, size: 50 }, { now: NOW, name: 'Task', number: 4 })), 'nonce', 'csp'));
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');

@@ -30,7 +30,8 @@
  *     'loading', 'gone' (no host answers), 'refused' (the task is not there) or 'failed', with `text` saying so
  *   pageHtml(m) -> its HTML
  *   titleOf(name, number) -> the tab's title
- *   createHistory({ vscode, client, now(), say, openKey(key), openRun(taskId, run), nameOf(task) }) -> { open(item),
+ *   A task that runs a command says the command it runs, and each run with a log has Open Log (openLog(taskId, run)).
+ *   createHistory({ vscode, client, now(), say, openKey(key), openRun(taskId, run), openLog(taskId, run), nameOf(task) }) -> { open(item),
  *     changed(id), renamed(), isOpen(id), dispose }: `client` client.js's (history, markSeen), `item` an entry of
  *     schedules.list, `openKey` opens the conversation of a host key, `openRun` the one a run started, as the view's
  *     Open Conversation does (by default openKey of its key), `nameOf` names a task's conversation ('' for none)
@@ -52,7 +53,7 @@ function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = 
   const task = a && a.task && typeof a.task === 'object' ? a.task : null;
   const named = String((task && task.name) || name || '').trim() || 'Untitled task';
   const base = { name: named, number: a && Number.isInteger(a.number) ? numbered(a.number) : numbered(number), sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [],
-    taskId: task ? String(task.id || '') : '' };
+    taskId: task ? String(task.id || '') : '', runs: task && task.kind === 'command' && task.command ? String(task.command.line || '') : '' };
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });
@@ -78,7 +79,7 @@ function pageHtml(m) {
     + `<span class="count">${plural(m.total, 'run', 'runs')}${m.newer ? ` · ${count(m.newer)} newer` : ''}</span>`;
   const pager = (cls) => `<div class="pager${cls}">${btn('first', 'First', first)}${btn('prev', 'Previous', first)}${where}${btn('next', 'Next', last)}${btn('last', 'Last', last)}</div>`;
   const runs = m.rows.length ? `<ol class="runs">${m.rows.map((x) => viewPart.runHtml(x, m.taskId)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>';
-  const sends = m.sendsTo ? `Sends to ${esc(m.sendsTo)}. ` : '';
+  const sends = m.runs ? `Runs <code>${esc(m.runs.length > 120 ? `${m.runs.slice(0, 119)}…` : m.runs)}</code>. ` : m.sendsTo ? `Sends to ${esc(m.sendsTo)}. ` : '';
   return `<div class="hist">${head}<p class="sub">${sends}Every run of this task, newest first.</p>${pager('')}${runs}${m.rows.length > 10 ? pager(' bottom') : ''}</div>`;
 }
 
@@ -102,6 +103,8 @@ window.addEventListener('message', (e) => {
 document.addEventListener('click', (e) => {
   const o = e.target.closest('a[data-run]');
   if (o) { e.preventDefault(); vscode.postMessage({ type: 'openRun', runId: o.dataset.run }); return; }
+  const g = e.target.closest('a[data-log]');
+  if (g) { e.preventDefault(); vscode.postMessage({ type: 'openLog', runId: g.dataset.log }); return; }
   const b = e.target.closest('button[data-page]');
   if (b && !b.disabled) vscode.postMessage({ type: 'page', to: b.dataset.page });
 });
@@ -113,7 +116,7 @@ function shell(content, nonce, cspSource) {
 <style>${STYLE}</style></head><body><div id="body">${content}</div><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
-function createHistory({ vscode, client, now = () => Date.now(), say = () => {}, openKey = async () => {}, openRun = null, nameOf = () => '' }) {
+function createHistory({ vscode, client, now = () => Date.now(), say = () => {}, openKey = async () => {}, openRun = null, openLog = async () => {}, nameOf = () => '' }) {
   const openOf = typeof openRun === 'function' ? openRun : (taskId, r) => openKey(r.conversationKey);
   const open = new Map();
 
@@ -183,6 +186,11 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
           const rows = e.answer && Array.isArray(e.answer.rows) ? e.answer.rows : [];
           const r = rows.find((x) => x && x.runId === msg.runId && typeof x.conversationKey === 'string' && x.conversationKey);
           if (r) await openOf(e.id, r);
+        }
+        if (msg.type === 'openLog' && typeof msg.runId === 'string') {
+          const rows = e.answer && Array.isArray(e.answer.rows) ? e.answer.rows : [];
+          const r = rows.find((x) => x && x.runId === msg.runId && x.command && x.command.log && !x.command.logGone);
+          if (r) await openLog(e.id, r);
         }
       }).catch((err) => say(`scheduled task history: ${(err && err.message) || err}`));
     });
