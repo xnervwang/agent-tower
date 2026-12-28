@@ -288,6 +288,14 @@
       en: ['Answer lists each answer you sent and what became of it.'],
       zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],
       'zh-tw': ['Answer 裡列出你對這個問題發過的每則回答，以及它有沒有送出。'] }),
+    tip('plugin-install', 'claude.md#claude-codes-dialogs-cards-and-commands', [], {
+      en: ['/plugin install name@marketplace jumps to its install.'],
+      zh: ['输入 /plugin install 插件名@市场，直达安装步骤。'],
+      'zh-tw': ['輸入 /plugin install 外掛名@市集，直達安裝步驟。'] }),
+    tip('codex-spend', 'codex.md#what-depends-on-how-codex-is-signed-in', [], {
+      en: ['Codex\'s /status shows your provider\'s monthly spend.'],
+      zh: ['Codex 的 /status 显示服务商报的本月花费。'],
+      'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
