@@ -8,8 +8,9 @@
  * lets it go, while its turn waits on a permission prompt: the program takes its input closing as a refusal of the call
  * and the model would go on, so the program is killed once it has refused the call, or after askedStopMs when it does
  * not, as Claude Code's own extension ends its programs when the window closes. A plan's prompt is handled the same
- * way. For a question the program ends the turn by itself, and a turn whose prompt was answered goes on to its end as
- * before. The engine's dispose() waits for such a program to exit, so that its window does not close first. Against a
+ * way. A program whose question waits is killed at once with its input left open, so that it answers nothing and its
+ * transcript keeps the call without a result, as Claude Code's panel leaves it; a turn whose prompt was answered goes
+ * on to its end as before. The engine's dispose() waits for such a program to exit, so that its window does not close first. Against a
  * stand-in program with made-up ids.
  */
 const fs = require('fs');
@@ -188,16 +189,17 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       [true, true, true, true], 'a program that says nothing of the call once its input closed is killed after askedStopMs');
     }
 
-    /* ---------- a question waits: the program ends the turn itself ---------- */
+    /* ---------- a question waits: the program is killed, its input left open ---------- */
     {
       const { c, lines, said } = open('question', { FAKE_TOOL: 'AskUserQuestion' });
       const { ask } = await promptWaits(c);
       const pid = c.pid();
       c.dispose();
       const out = await exited(c, 6000);
-      eq([!!ask && ask.type, out, said().includes('interrupted itself'), said().includes('SIGTERM'),
-        lines.includes(`claude (pid ${pid}): the engine stops it: the conversation was closed; not killed: it finishes the turn it runs, then exits`)],
-      ['question', true, true, false, true], 'a conversation let go while a question waits is left to finish: the program ends the turn as interrupted by itself, as before');
+      eq([!!ask && ask.type, out, said().includes('end of input'), said().includes('interrupted itself'), said().includes('SIGTERM'),
+        lines.includes(`claude (pid ${pid}): the engine stops it: the conversation was closed; a question for the user waited, so it is killed now and the call keeps no result`),
+        lines.includes(`claude (pid ${pid}): killed, since a question for the user waited`)],
+      ['question', true, false, false, true, true, true], 'a conversation let go while a question waits has its program killed with its input open, so that the call keeps no result, as Claude Code\'s panel leaves it');
     }
 
     /* ---------- the prompt was answered: the turn goes on to its end ---------- */

@@ -2925,13 +2925,13 @@
       {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
       },
       {
         "command": "agentTower.chat.toggleFocusView",
         "args": { "where": "sidebar" },
         "key": "ctrl+alt+f",
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",

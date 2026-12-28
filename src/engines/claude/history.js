@@ -132,7 +132,7 @@ const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, addedFilesOf, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
-const { ASK_TOOL, settledQuestion } = require('./question-answer');
+const { ASK_TOOL, settledQuestion, questionForm, earlierAnswers } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
 const { agentStopped, createCallRuns, callEnd, unansweredOf } = require('./call-end');
@@ -313,6 +313,33 @@ function typedMessage(rec, at) {
   const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec), ...addedFilesOf(said).added];
   if (attached.length) ev.attachments = attached;
   return ev;
+}
+
+/*
+ * The AskUserQuestion calls of `out` the transcript keeps no result of (`asks`: { input, at } by id), as when the
+ * program was stopped while the question waited: one the user answered since with a message in Claude Code's panel's
+ * words (question-answer.js earlierAnswers) is answered with that message's answers, its question settled just before
+ * it; the last one with no message of the user's after it waits for an answer again, as the panel offers its card again
+ * for it: its question, `earlier` (the answer goes as such a message, conversation.js respondQuestion) and not
+ * `blocking`, since no program waits on it. Any other stays a call with no result.
+ */
+function earlierAsks(out, asks) {
+  const typedAfter = (from) => out.findIndex((e, k) => k > from && e && e.type === 'userMessage' && !e.synthetic && typeof e.text === 'string' && e.text.trim() && !e.text.startsWith('<'));
+  let waits = null;
+  for (const [id, ask] of asks) {
+    const i = out.findIndex((e) => e && e.type === 'toolCall' && e.id === id);
+    if (i < 0) continue;
+    const qs = ask.input && Array.isArray(ask.input.questions) ? ask.input.questions : [];
+    const j = typedAfter(i);
+    if (j < 0) { waits = { id, ask, qs }; continue; }
+    const answers = earlierAnswers(out[j].text, qs);
+    const asked = answers ? settledQuestion(id, ask.input, { account: { questions: qs, answers } }, ask.at) : null;
+    if (asked) out.splice(j, 0, asked);
+  }
+  if (waits && waits.qs.length) {
+    const form = questionForm(waits.ask.input);
+    out.push({ type: 'question', requestId: `ask:${waits.id}`, message: form.message, schema: form.schema, toolId: waits.id, blocking: false, earlier: true, questions: waits.qs, at: waits.ask.at });
+  }
 }
 
 /* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
@@ -1500,6 +1527,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      endUnknown: the Claude Code panel draws such a task as ended without saying how. No `background` event
      says it ended: its program may still be running it. */
   for (const c of taskCalls.values()) if (c.taskId && !c.ended && c.result) c.result.endUnknown = true;
+  if (asks.size) earlierAsks(out, asks);
   decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });

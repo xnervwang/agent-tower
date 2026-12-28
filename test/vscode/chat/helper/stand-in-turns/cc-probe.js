@@ -64,6 +64,8 @@
  *              thinking_tokens system message every THINKHOLD.stepMs); then the block closes, the model says
  *              THINKHOLD.done and the turn ends. Each page shows its working line, with the word for thinking, as
  *              long as the gate stays shut
+ *   deny       the model runs a command, then another that asks for permission; declined, it ends the turn with
+ *              ASKROWS.denied
  *   ask        the model runs a command, then asks with AskUserQuestion the questions of one of ASKROWS' cases and
  *              waits for the answer; answered, it runs another command, held until gate `ask-after` opens, and ends
  *              the turn; declined, it ends the turn with a reply. Its records are in Claude Code 2.1.358's shapes
@@ -252,6 +254,9 @@ const ASKROWS = Object.freeze({
   done: 'Noted, I will write the release notes that way.',
   refused: 'No answer, so I left the release notes as they are.',
   gate: 'ask-after',
+  /* `[turn:cc-probe] deny`: a command that asks for permission, which the probe declines. */
+  deny: Object.freeze({ command: 'rm -rf build/output', description: 'Clear the build output' }),
+  denied: 'Left the build output as it is.',
   head: 'The user answered: ',
   tail: '. Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say.',
 });
@@ -630,6 +635,21 @@ async function play(ctx, words) {
     ran(afterCall, N.afterOutput);
     ctx.answer([{ type: 'text', text: N.done }], 'end_turn');
     ctx.end(N.done, { num_turns: 5 });
+  } else if (what === 'deny') {
+    const A = ASKROWS;
+    const first = ctx.id('toolu');
+    ctx.answer([{ type: 'text', text: A.opening }, { type: 'tool_use', id: first, name: 'Bash', input: A.first }], 'tool_use');
+    ctx.result(first, A.firstOutput, { stdout: A.firstOutput, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    const call = ctx.id('toolu');
+    ctx.answer([{ type: 'tool_use', id: call, name: 'Bash', input: A.deny }], 'tool_use');
+    const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input: A.deny, tool_use_id: call });
+    if (answer && answer.behavior === 'allow') ctx.result(call, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
+    else {
+      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : "The user doesn't want to proceed with this tool use.";
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+    }
+    ctx.answer([{ type: 'text', text: A.denied }], 'end_turn');
+    ctx.end(A.denied);
   } else if (what === 'ask') {
     const A = ASKROWS;
     const which = String(words || '').trim().split(/\s+/)[1] || 'one';
@@ -648,8 +668,21 @@ async function play(ctx, words) {
       try { fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, askrows: true, case: which, at: Date.now(), answered: answer })}\n`); } catch (_) { /* no log */ }
     }
     const given = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers && typeof answer.updatedInput.answers === 'object' ? answer.updatedInput : null;
+    /* Interrupted while it waited (the request withdrawn, { cancelled }): the call ends stopped and the turn with the
+       interrupt's mark, as the program ends a turn the user stopped. Stopped outright, the program writes nothing more,
+       and the call stays without a result. */
+    if (answer && answer.cancelled === true) {
+      const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: INTERRUPT, is_error: true }] };
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base() });
+      ctx.keep({ type: 'user', message, toolUseResult: `Error: ${INTERRUPT}` });
+      const mark = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
+      ctx.out({ type: 'user', message: mark, parent_tool_use_id: null, ...ctx.base() });
+      ctx.keep({ type: 'user', message: mark });
+      ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
+      return;
+    }
     if (!given) {
-      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : 'The user refused this call.';
+      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : "The user doesn't want to proceed with this tool use.";
       const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: true }] };
       ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${said}` });
       ctx.keep({ type: 'user', message, toolUseResult: `Error: ${said}` });

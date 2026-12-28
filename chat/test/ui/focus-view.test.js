@@ -73,6 +73,8 @@ test('once none runs the row says what the calls did, as the panel words its fol
   assert.equal(words([call('Task')]), 'Ran an agent');
   assert.equal(words([call('Task'), call('Agent')]), 'Ran 2 agents');
   assert.equal(words([call('AskUserQuestion')]), 'Asked a question');
+  assert.equal(words([call('AskUserQuestion', { questionCount: 2 })]), 'Asked 2 questions', 'one call that asks two questions asks two, as the panel counts them');
+  assert.equal(words([call('Bash'), call('AskUserQuestion', { questionCount: 2 }), call('Bash')]), 'Ran 2 commands, asked 2 questions');
   assert.equal(words([call('ExitPlanMode')]), 'Proposed a plan');
   assert.equal(words([call('EnterPlanMode')]), 'Entered plan mode');
   assert.equal(words([call('Skill'), call('Skill')]), 'Used a tool', 'tools are counted by name');
@@ -300,4 +302,10 @@ test('the styles: Run in background framed at the right with no dot, the right e
   assert.match(rule('.focus-state.failed'), /color: var\(--vscode-errorForeground\);/);
   assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before'), /background: var\(--cc-mark\);/,
     "on a Claude Code page a running line's dot is a running call's");
+});
+
+test("Focus view turned on or off while the log follows its end leaves it at its end, as the panel's does", () => {
+  assert.match(PAGE, /function keepingEnd\(fn\) \{\n\s*const was = stick;\n\s*fn\(\);\n\s*if \(was\) \{ stick = true; scrollEnd\(\); scheduleEnd\(\); \}\n\s*\}/, 'a log at its end is put back there once the rows have folded or opened');
+  const ways = PAGE.match(/keepingEnd\(\(\) => renderSide\(\)\);/g) || [];
+  assert.equal(ways.length, 3, 'by its button, by its key or another page (the view the extension sends) and by setFocusView');
 });

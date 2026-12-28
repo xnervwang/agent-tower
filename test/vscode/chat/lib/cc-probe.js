@@ -1653,10 +1653,78 @@ const askId = async (P) => (P.side === 'tower' ? P.frame.evaluate(() => document
 /* Focus view turned on or off with its key from the message box, as `state.focus` says it now is. */
 async function askFocus(P, state, on) {
   if (state.focus === on) return;
+  const before = P.frame ? await scroll.where(P.frame, { at: 'end' }).catch(() => null) : null;
   await P.box();
   await P.key('Control+Alt+f');
   state.focus = on;
   await sleep(1200);
+  /* Where the log is just before and after the key, for whether turning Focus view on or off leaves its end. */
+  const after = P.frame ? await scroll.where(P.frame, { at: 'end' }).catch(() => null) : null;
+  const got = P.frame ? await P.frame.evaluate(askState).catch(() => null) : null;
+  P.note('focus key', { on, focusView: got && got.focusView, before: before && { ok: !!before.ok, left: before.left }, after: after && { ok: !!after.ok, left: after.left } });
+}
+
+/* The context keys askSideKey() notes while a page's box has the keyboard, each on a key of its own. */
+const SIDE_CONTEXT = [
+  ["focusedView of Agent Tower's", "focusedView == 'agentTower.chat.sidebarSecondary' || focusedView == 'agentTower.chat.sidebar'"],
+  ['any focusedView', 'focusedView'],
+  ['auxiliaryBarFocus', 'auxiliaryBarFocus'],
+  ['claude-vscode.sideBarActive', 'claude-vscode.sideBarActive'],
+  ['always', 'true'],
+];
+const SIDE_COMMAND = 'agentTowerTest.askSideContext';
+/* Writes the window's keybindings.json with the context keys' keys and `extra` entries; returns what it held. */
+function sideKeys(user, extra = []) {
+  const file = path.join(user, 'User', 'keybindings.json');
+  let was = null;
+  try { was = fs.readFileSync(file, 'utf8'); } catch (_) { was = null; }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify([...SIDE_CONTEXT.map(([name, when], i) => ({ key: `ctrl+alt+shift+f${i + 1}`, command: SIDE_COMMAND, args: name, when })), ...extra], null, 1));
+  return { file, was };
+}
+/* Agent Tower's page in the side bar: which context keys hold while its box has the keyboard; whether Ctrl+Alt+F turns
+   its Focus view on; whether the command the key names does, when called; and whether the key does once the window's
+   keybindings.json takes Claude Code's own Ctrl+Alt+F away. Into <side>-sidekey.json; Focus view is left off. */
+async function askSideKey(P) {
+  if (!P.t.user) { P.note('side key: no user folder', {}); return; }
+  const out = {};
+  const fv = async () => { const s = await P.frame.evaluate(askState).catch(() => null); return !!(s && s.focusView); };
+  const contexts = async () => {
+    await P.box();
+    await P.t.call('globalThis.__askSide.length = 0; return true;');
+    for (let i = 0; i < SIDE_CONTEXT.length; i++) { await P.key(`Control+Alt+Shift+F${i + 1}`); await sleep(200); }
+    return P.t.call('return globalThis.__askSide.slice();').catch(() => []);
+  };
+  await P.t.call(`if (!globalThis.__askSide) { globalThis.__askSide = []; vscode.commands.registerCommand(${JSON.stringify(SIDE_COMMAND)}, (a) => { globalThis.__askSide.push(a); }); } return true;`);
+  let keys = sideKeys(P.t.user);
+  try {
+    await sleep(2500);
+    out.contexts = await contexts();
+    out.before = await fv();
+    await P.box();
+    await P.key('Control+Alt+f');
+    await sleep(1200);
+    out.byKey = await fv();
+    if (out.byKey !== out.before) { await P.box(); await P.key('Control+Alt+f'); await sleep(1200); }
+    out.byCommand = await P.t.call('return vscode.commands.executeCommand("agentTower.chat.toggleFocusView", { where: "sidebar" });').catch((e) => `failed: ${e.message}`);
+    await sleep(1200);
+    out.byCommandShown = await fv();
+    if (out.byCommandShown) { await P.t.call('return vscode.commands.executeCommand("agentTower.chat.toggleFocusView", { where: "sidebar" });').catch(() => {}); await sleep(1200); }
+    fs.writeFileSync(keys.file, keys.was === null ? '[]\n' : keys.was);
+    keys = sideKeys(P.t.user, [{ key: 'ctrl+alt+f', command: '-claude-vscode.toggleFocusView' }]);
+    await sleep(2500);
+    out.contextsWithout = await contexts();
+    await P.box();
+    await P.key('Control+Alt+f');
+    await sleep(1200);
+    out.byKeyWithout = await fv();
+    if (out.byKeyWithout) { await P.box(); await P.key('Control+Alt+f'); await sleep(1200); }
+  } finally {
+    fs.writeFileSync(keys.file, keys.was === null ? '[]\n' : keys.was);
+  }
+  out.after = await fv();
+  fs.writeFileSync(path.join(P.dir, `${P.side}-sidekey.json`), JSON.stringify(out, null, 1));
+  P.note('side key', out);
 }
 
 /* askrows and askrows-side: in a new conversation, each case of askCases() a turn of its own (the stand-in's ask turn):
@@ -1665,6 +1733,7 @@ async function askFocus(P, state, on) {
    reloaded and the conversation opened again: each case's turn pictured with Focus view off and on. */
 async function askRowsRun(P) {
   if (!(await P.open('empty'))) return;
+  if (P.place.where === 'sidebar' && P.side === 'tower') await askSideKey(P).catch((e) => P.note('side key failed', { error: e.message }));
   const view = { focus: false };
   const cases = askCases();
   try {
@@ -1684,6 +1753,7 @@ async function askRowsRun(P) {
         await askFocus(P, view, true);
         await askRead(P, `${c}-answered-focus`);
         await askFocus(P, view, false);
+        await askRead(P, `${c}-answered-off`, { snap: false, settle: false });
         P.gate(ASKROWS.gate);
         if (!(await P.waitText(ASKROWS.done, 20000))) P.note('the turn did not end', { case: c });
         await askRead(P, `${c}-ended`);
@@ -1696,8 +1766,39 @@ async function askRowsRun(P) {
     P.gate(ASKROWS.gate);
     if (view.focus) await askFocus(P, view, false);
   }
+  /* In the editor tab, the dot of Focus view's row of a run with a declined command, and of one whose command was
+     stopped (the stoppable turn), beside the ring of a run whose only miss is a declined question. */
+  if (P.place.where === 'tab') {
+    try {
+      await P.box();
+      await P.send('[turn:cc-probe] deny');
+      if (await until(() => P.frame.evaluate(() => /Clear the build output/.test(document.body.innerText)).catch(() => false), 20000, 300)) {
+        await sleep(1500);
+        await P.box();
+        await P.key('Escape');
+        if (!(await P.waitText(ASKROWS.denied, 20000))) P.note('the denied turn did not end', {});
+        await askFocus(P, view, true);
+        await askRead(P, 'deny-ended-focus');
+        await askFocus(P, view, false);
+      }
+      await P.box();
+      await P.send('[turn:cc-probe] stoppable');
+      if (await P.waitText(TURNS.STOPPABLE.opening, 20000)) {
+        await sleep(1500);
+        await P.box();
+        await P.key('Escape');
+        await sleep(3000);
+        await askFocus(P, view, true);
+        await askRead(P, 'stop-ended-focus');
+        await askFocus(P, view, false);
+      }
+    } finally {
+      P.gate('stoppable');
+      if (view.focus) await askFocus(P, view, false);
+    }
+  }
   const id = await askId(P);
-  const last = cases[cases.length - 1] === 'esc' ? ASKROWS.refused : ASKROWS.done;
+  const last = P.place.where === 'tab' ? TURNS.STOPPABLE.opening : cases[cases.length - 1] === 'esc' ? ASKROWS.refused : ASKROWS.done;
   /* Each case's turn in the middle of the log: its question with Focus view off, its message with it on, which folds
      the question away. */
   const look = async (tag) => {

@@ -2010,3 +2010,72 @@ body.vscode-high-contrast[data-look="panel"] .cl-cover :is(.cl-export-actions, .
 :root[data-place="tab"] .signin-root.cl-signin {
   --signin-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
+
+/* A question whose options have previews (chat.js q-has-preview), as the panel's card lays it out: from 576px wide the
+   question and its options in a column two fifths wide and, 12px to their right, the preview of the option picked in a
+   column of three fifths; narrower, the preview under the options. The question's legend is floated, which makes it an
+   item of the grid rather than the fieldset's caption, so that it stands in the first column. The preview is a box of
+   its own, a 1px border in the widget's border colour round the code background, with its option's name over it in
+   the quiet ink and its words in the editor's font; the answered row shows the answer alone. */
+body[data-look="panel"] .question.cc-ask .q-field.q-has-preview {
+  display: flex;
+  flex-direction: column;
+}
+body[data-look="panel"] .question.cc-ask .q-field.q-has-preview > legend {
+  float: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+body[data-look="panel"] .question.cc-ask .q-field.q-has-preview > .q-preview {
+  min-height: min(8em, 13vh);
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+@media (min-width: 576px) {
+  body[data-look="panel"] .question.cc-ask .q-field.q-has-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 12px;
+    align-content: start;
+  }
+  body[data-look="panel"] .question.cc-ask .q-field.q-has-preview > * {
+    grid-column: 1;
+  }
+  body[data-look="panel"] .question.cc-ask .q-field.q-has-preview > .q-preview {
+    grid-column: 2;
+    grid-row: 1 / span 40;
+    align-self: start;
+    margin-top: 0;
+    min-height: min(10em, 40vh);
+  }
+}
+body[data-look="panel"] .question.cc-ask .q-preview {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: auto;
+  padding: 0 8px 8px;
+  border: 1px solid var(--vscode-editorWidget-border, transparent);
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, .15));
+}
+body[data-look="panel"] .question.cc-ask .q-preview-label {
+  margin: 0 -8px 4px;
+  padding: 4px 8px;
+  color: var(--vscode-descriptionForeground, var(--cc-quiet, var(--at-ink-quiet)));
+  font-size: .85em;
+}
+body[data-look="panel"] .question.cc-ask .q-preview-text {
+  margin: 0;
+  max-height: 35vh;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 12px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body[data-look="panel"] .question.settled .q-preview {
+  display: none;
+}
+body[data-look="panel"] .question.settled .q-field.q-has-preview {
+  display: block;
+}

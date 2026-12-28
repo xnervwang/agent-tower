@@ -2639,10 +2639,17 @@
     return list[h % list.length];
   }
   /* How long a running turn has worked, as the Claude Code panel's new look counts it on its working line: the time since
-     it started at `turnAt` less the time it waited for you to allow a request or answer a question (`waiting` now).
-     `kept` is what the last call returned for the same turn; returns { kept, ms }. */
-  function turnWorked(kept, turnAt, waiting, now) {
+     it started at `turnAt` less the time it waited for you to allow a request or answer a question. `told`, the page's
+     head, gives those waits from the requests' own times (src/ui/view-model.js turnWaits: `turnWaitedMs`, the waits that
+     are over, and `turnWaitingSince`, the start of the one going on), so that a page opened during a wait, or after
+     one, counts the waits from before it too. Without them, the waits this page saw (`waiting` now): `kept` is what the
+     last call returned for the same turn. Returns { kept, ms }. */
+  function turnWorked(kept, turnAt, waiting, now, told) {
     if (!(Number(turnAt) > 0)) return { kept: null, ms: 0 };
+    if (told && Number.isFinite(told.turnWaitedMs)) {
+      const since = Number(told.turnWaitingSince) > 0 ? Number(told.turnWaitingSince) : now;
+      return { kept: null, ms: Math.max(0, since - turnAt - Math.max(0, told.turnWaitedMs)) };
+    }
     const k = kept && kept.turn === turnAt ? { ...kept } : { turn: turnAt, paused: 0, since: 0 };
     if (waiting && !k.since) k.since = now;
     else if (!waiting && k.since) { k.paused += Math.max(0, now - k.since); k.since = 0; }
@@ -6347,6 +6354,25 @@
           box.append(other);
           inputs.push(other);
         }
+        /* A Claude Code question whose options have previews shows the one picked, else the first that has one, in a
+           pane beside the options, or under them on a narrow page (claude-look.css q-has-preview), with its option's
+           name over it, as the panel's card does; the answered row shows the answer alone. */
+        if (cc && f.options.some((o) => o.preview)) {
+          const pane = el('div', 'q-preview');
+          const named = el('div', 'q-preview-label');
+          const text = el('pre', 'q-preview-text');
+          pane.append(named, text);
+          box.append(pane);
+          const showPreview = () => {
+            const picked = [...box.querySelectorAll('input:checked')].map((i) => f.options.find((o) => o.value === i.value)).find(Boolean);
+            const shown = picked && picked.preview ? picked : picked ? null : f.options.find((o) => o.preview);
+            pane.hidden = !shown;
+            if (shown) { named.textContent = shown.label; text.textContent = shown.preview; }
+          };
+          box.addEventListener('change', showPreview);
+          showPreview();
+          box.classList.add('q-has-preview');
+        }
       } else if (f.type === 'boolean' && f.required && hook('yesNoChoices') && !look) {
         /* A yes-or-no that must be answered is two choices on Codex's form, Yes and No, neither picked at first. */
         for (const { label, input } of hook('yesNoChoices')(f, name)) {
@@ -6744,7 +6770,9 @@
        as the card would be with the row out of the way: its height less the room the row takes over the questions. */
     entry.paintOneHead = () => {
       const card = entry.el;
-      const open = !!entry.askOneTab && !entry.askFolded && card.classList.contains('docked') && !(entry.item && entry.item.decision);
+      /* A question with previews keeps its header over them, as the panel's card does. The field says so: the card's
+         own classes are written anew each time it is filled. */
+      const open = !!entry.askOneTab && !entry.askFolded && !card.querySelector('.q-field.q-has-preview') && card.classList.contains('docked') && !(entry.item && entry.item.decision);
       if (!open && entry.oneHeadWatch && entry.item && entry.item.decision) { entry.oneHeadWatch.disconnect(); entry.oneHeadWatch = null; }
       if (!open || typeof getComputedStyle !== 'function' || typeof card.scrollHeight !== 'number') { delete card.dataset.oneHead; return; }
       const cut = card.dataset.oneHead === 'cut';
@@ -11630,7 +11658,9 @@
           if (entry.paintOneHead) entry.paintOneHead();
           if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: 'AskUserQuestion', doc: document });
         }
-        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
+        /* The choices left out of the answered row, as the Claude Code panel counts them: its options, not the Other row's
+           own pick, which it never lists as a choice. */
+        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not([data-other]):not(.q-other)').length : 0;
         paintAllOptions(entry, decided, unpicked);
         for (const e of nodes.values()) if (e.item && e.item.kind === 'tool' && e.item.questionItem === item.id) fill(e, e.item);
         break;
@@ -13234,12 +13264,20 @@
     if (focusBtn.title !== label) { focusBtn.title = label; focusBtn.setAttribute('aria-label', label); }
   }
   /* Focus view on or off, as the button under the box turns it, the calls opened in it folded again. */
+  /* Focus view turned on or off while the log follows its end: it still does once the rows have folded or opened. The
+     browser keeps a row in view in place as the rows above it fold away or come back (scroll anchoring), which leaves
+     a log whose rows came back short of its end, as the Claude Code panel's never is. */
+  function keepingEnd(fn) {
+    const was = stick;
+    fn();
+    if (was) { stick = true; scrollEnd(); scheduleEnd(); }
+  }
   function setFocusView(on) {
     focusOpen.clear();
     if (view.focus === on) { renderSide(); paintFocus(); return; }
     view = { ...view, focus: on };
     paintFocus();
-    renderSide();
+    keepingEnd(() => renderSide());
     renderStatus();
     tellView({ type: 'setFocusView', on: view.focus });
   }
@@ -13252,7 +13290,7 @@
     }
     view = { ...view, focus: !view.focus };
     paintFocus();
-    renderSide();
+    keepingEnd(() => renderSide());
     renderStatus();
     tellView({ type: 'setFocusView', on: view.focus });
   });
@@ -16866,7 +16904,7 @@
       }
       return;
     }
-    worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());
+    worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow(), head);
     /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. On
        another page a retry is the turn's working line with a note under it, naming why when the program says, as the
        Claude Code panel's new look writes its spinner row (media/retry-note.js); it is over 2 seconds after it was due
@@ -21613,7 +21651,7 @@
       if (!behind && MV && (m.mapMode === 'graph' || m.mapMode === 'table')) MV.setMode(m.mapMode);
       /* The conversation's subagent filter as the extension keeps it. */
       if (!behind && typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
-      else renderSide();
+      else keepingEnd(() => renderSide());
       renderStatus();
       opened('view');
     } else if (m.type === 'menuOf') {
