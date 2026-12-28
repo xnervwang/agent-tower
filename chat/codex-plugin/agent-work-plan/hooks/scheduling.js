@@ -328,10 +328,13 @@ function request(op, caller, call, { via = 'tool', zone = '', wait = WAIT, claim
   }
 }
 
-/* One task of a list, as a line and its prompt on the next. Its state starts with whether the user approved it:
+/* One task of a list, as a line and its prompt on the next: its number first (#3, as the Scheduled tasks view shows it,
+   for a task that holds one), its name, its id and revision. Its state starts with whether the user approved it:
    approved, waiting for their approval, or the approval's state, such as rejected, after the task's own. */
 function taskLine(t) {
-  const bits = [`${pyStr(or(get(t, 'name'), '(no name)'))} (id ${pyStr(get(t, 'id'))}, revision ${pyStr(get(t, 'revision'))})`];
+  const n = get(t, 'number');
+  const num = Number.isSafeInteger(n) && n > 0 ? `#${n} ` : '';
+  const bits = [`${num}${pyStr(or(get(t, 'name'), '(no name)'))} (id ${pyStr(get(t, 'id'))}, revision ${pyStr(get(t, 'revision'))})`];
   let state = or(get(t, 'status'), 'active');
   if (get(t, 'approval') !== 'approved') {
     state = state === 'pending' || get(t, 'approval') === 'pending' ? 'waiting for the user\'s approval' : `${pyStr(state)}, ${pyStr(get(t, 'approval'))}`;

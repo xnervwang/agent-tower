@@ -6,7 +6,9 @@
 /*
  * The Scheduled tasks view, a webview alone in a tab of its own in the bottom panel (package.json's container
  * agentTowerScheduledTasks), shown while agentTower.chat.scheduledTasks is on, as it is by default. It lists the tasks the conversation host's scheduler keeps (every project's on
- * this machine), grouped by the folder each runs in, the folders of this window first; under each task the conversation
+ * this machine), grouped by the folder each runs in, the folders of this window first; each task's number (#3, the
+ * scheduler's, schedules.list `number`) before its name, which keeps its room in a narrow view where the name gives
+ * way, and none for a task that holds none yet; under each task the conversation
  * it sends its prompt to, its next time in the task's own zone, how often it runs (words.js frequencyOf), and how its
  * last run ended; a one-time task that has run, or was missed, says how long it stays before the scheduler removes it
  * (schedules.list removeAt; agentTower.chat.scheduledTasksRemoveOneTimeAfterDays). Each task can be run now,
@@ -125,7 +127,7 @@ function runOf(r, task, now) {
  * Returns { host, background, trusted, loaded, active, unseen, attention, entry, closed, groups: [{ key, name, folder, here,
  * rows }] }, `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
  * ({ pressed, act, label, title }).
- * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
+ * A row: { id, number (0 for none), name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
  * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, open,
  * runs: [runOf()] }.
  */
@@ -219,7 +221,7 @@ function model(list, ctx = {}) {
     out.unseen += unseen;
     if (attention) out.attention++;
     const row = {
-      id: task.id, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
+      id: task.id, number: Number.isSafeInteger(item.number) && item.number > 0 ? item.number : 0, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
       target: target.kind === 'new'
         ? { title: `New ${target.temporary === true ? 'temporary ' : ''}conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
         : { title: conversationName(target, named.title),
@@ -326,7 +328,7 @@ function row(m, r) {
   const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => runHtml(x, r.id)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
   return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
-    + `<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
+    + `${r.number ? `<span class="num" title="Task #${r.number}">#${r.number}</span>` : ''}<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
     + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>${freq}`
     + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}${removal}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
 }
@@ -383,6 +385,7 @@ button.toggle{display:inline-flex;align-items:center;gap:4px;margin-left:auto;wh
 .task:hover,.task:focus-within{background:var(--vscode-list-hoverBackground)}
 .l1{display:flex;align-items:center;gap:4px;min-width:0}.l2,.l3{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding-left:22px;min-width:0;font-size:.92em}
 .l2{opacity:.9}.l3{opacity:.85}
+.num{flex:0 0 auto;opacity:.7;font-variant-numeric:tabular-nums;white-space:nowrap}
 .name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .task.unseen .name{color:var(--vscode-list-highlightForeground,var(--vscode-foreground))}
 .new{flex:0 0 auto;min-width:16px;box-sizing:border-box;padding:0 5px;border-radius:9px;font-size:.8em;line-height:16px;text-align:center;

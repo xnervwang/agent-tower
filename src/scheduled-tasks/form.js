@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The form that makes or changes a scheduled task, a tab in the editor area: New Scheduled Task, or Edit "<name>" for a
- * task of the view. It is a tab rather than a run of input boxes because a prompt runs to several lines and the user
- * should see, while choosing the times, when the task will run next; and it keeps what was typed while the user looks
- * at another tab.
+ * The form that makes or changes a scheduled task, a tab in the editor area: New Scheduled Task, or Edit #<number>
+ * "<name>" for a task of the view (words.js labelOf; the name alone for one that holds no number). It is a tab rather
+ * than a run of input boxes because a prompt runs to several lines and the user should see, while choosing the times,
+ * when the task will run next; and it keeps what was typed while the user looks at another tab.
  *
  * Its fields: the name; the conversation it sends the prompt to, one of this machine's conversations of an agent the
  * background host runs, as the session list and the other windows' lists have them, by folder, this window's first;
@@ -525,7 +525,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
       }
     } else if (!startsNew(start.target) && !list.some((c) => c.key === start.target)) start.target = '';
     const findChoice = (k) => list.find((c) => c.key === k) || (missing && missing.key === k ? missing : null);
-    const title = task ? `Edit "${String(task.name || 'Untitled task')}"` : 'New Scheduled Task';
+    const title = task ? `Edit ${require('./words').labelOf(task.name, item.number)}` : 'New Scheduled Task';
     const panel = vscode.window.createWebviewPanel(FORM, title, { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
     const entry = { panel, task, revision: task ? Number(task.revision) || 0 : 0, list };

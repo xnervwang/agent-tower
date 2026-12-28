@@ -120,13 +120,15 @@ function scheduleText(s) {
   return String(s.type || '');
 }
 
-/* A task of the scheduler's list as the tools give it to conversation `caller`. */
+/* A task of the scheduler's list as the tools give it to conversation `caller`: `number` the one the Scheduled tasks view
+   shows, by which the user may name it, absent for a task that holds none. */
 function shownTask(item, caller) {
   const t = item.task || {}, s = item.state || {};
   const by = t.createdBy || {};
   const approved = !!t.approval && t.approval.state === 'approved' && t.approval.revision === t.revision;
   return {
-    id: t.id, name: t.name, revision: t.revision, status: s.status || 'active', pausedReason: s.pausedReason || null,
+    id: t.id, ...(Number.isSafeInteger(item.number) && item.number > 0 ? { number: item.number } : {}), name: t.name, revision: t.revision,
+    status: s.status || 'active', pausedReason: s.pausedReason || null,
     approval: approved ? 'approved' : String((t.approval && t.approval.state) || 'pending'),
     madeBy: by.kind === 'model' ? (by.key === caller ? 'this conversation' : 'another conversation') : 'the user',
     sendsTo: t.target && t.target.key === caller ? 'this conversation' : 'another conversation',
