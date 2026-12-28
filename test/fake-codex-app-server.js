@@ -194,8 +194,8 @@ function handle(msg) {
     ], nextCursor: null });
     case 'thread/start': {
       const t = thread(uuid(), params.cwd || '/w');
-      threads.set(t.id, t);
       if (params.config && typeof params.config === 'object') startConfigs.set(t.id, params.config);
+      threads.set(t.id, t);
       const answer = () => reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...asking(t.cwd) });
       const ms = Number(process.env.FAKE_CODEX_START_MS) || 0;
       if (ms > 0) { setTimeout(answer, ms); return undefined; }

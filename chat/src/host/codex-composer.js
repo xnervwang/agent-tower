@@ -894,5 +894,5 @@ function mentionsOf(list) {
 }
 
 module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, PERSISTENT_GOAL, APPROVE,
-  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES };
+  speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
+  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES, PERSISTENT_GOAL };
