@@ -61,6 +61,31 @@ function every(fn, ms) {
 const SCALE = Number(process.env.AGENT_TOWER_UI_SCALE) > 0 && Number(process.env.AGENT_TOWER_UI_SCALE) !== 1
   ? [`--force-device-scale-factor=${Number(process.env.AGENT_TOWER_UI_SCALE)}`] : [];
 
+/* The screen, in CSS pixels, that a window of the test is laid out on: the one xvfb-run gives the window test on Linux
+   (.github/workflows/vscode.yml). */
+const SCREEN = { width: 1600, height: 1000 };
+/* The pixels per CSS pixel of a window started with `args`: the last --force-device-scale-factor among them, else 1. */
+function scaleOf(args) {
+  let scale = 1;
+  for (const a of args) {
+    const m = /^--force-device-scale-factor=([\d.]+)$/.exec(String(a));
+    if (m && Number(m[1]) > 0) scale = Number(m[1]);
+  }
+  return scale;
+}
+/* The program and arguments that start VS Code `exe` with `args` on `platform`. On Linux a window drawn at a scale other
+   than 1, such as a look run's at twice the pixel density (ui.js), gets a screen of its own under xvfb-run, SCREEN made
+   that much larger, so that it is laid out on as many CSS pixels as a window at no scale is: on the screen the run was
+   given, VS Code would fit the window to that screen's pixels, and a window at twice the density would have half as
+   many CSS pixels each way. Elsewhere, and at no scale, VS Code is started as it is. The windows opened after it take
+   its display (openWindow()). */
+function launch(exe, args, platform = process.platform) {
+  const scale = scaleOf(args);
+  if (platform !== 'linux' || scale === 1) return [exe, args];
+  const screen = `${Math.round(SCREEN.width * scale)}x${Math.round(SCREEN.height * scale)}`;
+  return ['xvfb-run', ['-a', `--server-args=-screen 0 ${screen}x24`, exe, ...args]];
+}
+
 /* `profile` comes from run.js as { exts, user, folder, control }; with `trust` the window's settings decide workspace
    trust. An `env` that leaves the home folder, or Claude Code's or Codex's folder, in the real home folder is refused
    before anything starts (test/lib/real-home.js). */
@@ -73,7 +98,8 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
     `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...SCALE, ...more];
-  const proc = spawn(exe, args, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  const [prog, argv] = launch(exe, args);
+  const proc = spawn(prog, argv, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
   proc.stderr.pipe(out);
@@ -182,4 +208,4 @@ function channel(control) {
   return { call, hostUp };
 }
 
-module.exports = { open, until, sleep, every, SECRETS, FLAGS };
+module.exports = { open, until, sleep, every, launch, scaleOf, SCREEN, SECRETS, FLAGS };
